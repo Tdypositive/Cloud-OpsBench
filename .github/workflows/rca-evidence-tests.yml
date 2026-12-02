@@ -1,0 +1,25 @@
+name: RCA evidence research tests
+on:
+  push:
+    branches:
+      - research/rca-evidence-foundation
+    paths:
+      - 'research/rca_evidence/**'
+      - '.github/workflows/rca-evidence-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m compileall -q research/rca_evidence
+      - run: python -m unittest discover -s research/rca_evidence -p 'test_*.py' -v
