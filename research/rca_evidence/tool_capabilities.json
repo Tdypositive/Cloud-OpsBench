@@ -1,0 +1,787 @@
+{
+  "schema_version": 1,
+  "source": "agents/cloudops_agent/tools/cloudops.py and snapshot.py",
+  "tools": [
+    {
+      "name": "GetResources",
+      "required": [
+        "resource_type"
+      ],
+      "optional": [
+        "namespace",
+        "name",
+        "show_labels",
+        "output_wide",
+        "label_selector"
+      ],
+      "preconditions": [
+        "resource_type"
+      ],
+      "possible_outputs": [
+        "service_inventory",
+        "pod_inventory",
+        "node_inventory",
+        "workload_status",
+        "account_inventory",
+        "secret_inventory",
+        "endpoint_state",
+        "quota",
+        "pvc_state",
+        "pv_inventory",
+        "storage_class"
+      ],
+      "notes": "V1: label_selector only simple key=value for pods/services/deployments/PVCs; show_labels and output_wide mutually exclusive; namespace required unless cluster-scoped.",
+      "variant": "v1"
+    },
+    {
+      "name": "GetResources",
+      "required": [
+        "resource_type"
+      ],
+      "optional": [
+        "namespace",
+        "name",
+        "show_labels",
+        "output_wide",
+        "output_yaml"
+      ],
+      "preconditions": [
+        "resource_type"
+      ],
+      "possible_outputs": [
+        "service_inventory",
+        "pod_inventory",
+        "node_inventory",
+        "workload_status",
+        "account_inventory",
+        "secret_inventory",
+        "endpoint_state",
+        "quota",
+        "pvc_state",
+        "pv_inventory",
+        "storage_class",
+        "workload_config",
+        "service_config",
+        "gateway_config"
+      ],
+      "notes": "V2: TrainTicket or Boutique code-defect harness configuration; YAML only deployments,statefulsets,services,configmaps,secrets,ingresses,networkpolicies,serviceaccounts; output modes mutually exclusive. Use instantiated schema, not hidden case labels.",
+      "variant": "v2"
+    },
+    {
+      "name": "DescribeResource",
+      "required": [
+        "resource_type",
+        "name"
+      ],
+      "optional": [
+        "namespace"
+      ],
+      "preconditions": [
+        "resource_type",
+        "resource_name"
+      ],
+      "possible_outputs": [
+        "pod_spec",
+        "pod_state",
+        "node_placement",
+        "node_resources",
+        "node_inventory",
+        "workload_status",
+        "workload_config",
+        "creation_event",
+        "scheduler_event",
+        "image_event",
+        "probe_event",
+        "probe_config",
+        "storage_event",
+        "pvc_state",
+        "pv_inventory",
+        "quota",
+        "request",
+        "service_config",
+        "endpoint_state"
+      ],
+      "notes": "Exact name; namespace unless cluster scoped; describing namespaces unsupported.",
+      "variant": "common"
+    },
+    {
+      "name": "GetAppYAML",
+      "required": [
+        "app_name"
+      ],
+      "optional": [],
+      "preconditions": [
+        "app"
+      ],
+      "possible_outputs": [
+        "workload_config",
+        "pod_spec",
+        "probe_config",
+        "client_config",
+        "service_config",
+        "gateway_config",
+        "db_config"
+      ],
+      "notes": "Static configuration; effective runtime values require independent corroboration.",
+      "variant": "common"
+    },
+    {
+      "name": "GetRecentLogs",
+      "required": [
+        "namespace",
+        "service_name"
+      ],
+      "optional": [],
+      "preconditions": [
+        "namespace",
+        "app"
+      ],
+      "possible_outputs": [
+        "logs",
+        "client_failure",
+        "db_error",
+        "listener",
+        "dns_measurement",
+        "startup_timing",
+        "execution_link",
+        "resource_measurement",
+        "network_measurement",
+        "io_measurement"
+      ],
+      "notes": "Conditional extraction only if explicit relevant measurements/observations appear. No arbitrary time-range argument.",
+      "variant": "common"
+    },
+    {
+      "name": "GetErrorLogs",
+      "required": [
+        "namespace",
+        "service_name"
+      ],
+      "optional": [],
+      "preconditions": [
+        "namespace",
+        "app"
+      ],
+      "possible_outputs": [
+        "db_error",
+        "client_failure"
+      ],
+      "notes": "Aggregated patterns; no event-time or completeness assumption.",
+      "variant": "common"
+    },
+    {
+      "name": "CheckServiceConnectivity",
+      "required": [
+        "service_name",
+        "port",
+        "namespace"
+      ],
+      "optional": [],
+      "preconditions": [
+        "service",
+        "port",
+        "namespace"
+      ],
+      "possible_outputs": [],
+      "notes": "Internal TCP only; not a latency, loss, DNS or actual listener test. Cache miss returns Connection failed.",
+      "variant": "common"
+    },
+    {
+      "name": "GetServiceDependencies",
+      "required": [
+        "service_name"
+      ],
+      "optional": [],
+      "preconditions": [
+        "app"
+      ],
+      "possible_outputs": [
+        "dependency"
+      ],
+      "notes": "Topology, not verified propagation.",
+      "variant": "common"
+    },
+    {
+      "name": "GetClusterConfiguration",
+      "required": [],
+      "optional": [],
+      "preconditions": [],
+      "possible_outputs": [
+        "node_inventory",
+        "node_resources"
+      ],
+      "notes": "Recorded node details; resources only if allocations actually reported.",
+      "variant": "common"
+    },
+    {
+      "name": "GetAlerts",
+      "required": [],
+      "optional": [],
+      "preconditions": [],
+      "possible_outputs": [],
+      "notes": "Recorded alert, not raw metric series; may guide candidate generation.",
+      "variant": "common"
+    },
+    {
+      "name": "CheckNodeServiceStatus",
+      "required": [
+        "node_name",
+        "service_name"
+      ],
+      "optional": [],
+      "preconditions": [
+        "node",
+        "component"
+      ],
+      "possible_outputs": [
+        "node_component"
+      ],
+      "notes": "Supported node/component enum from actual tool schema.",
+      "variant": "common"
+    },
+    {
+      "name": "ListCodeFiles",
+      "required": [
+        "app_name"
+      ],
+      "optional": [],
+      "preconditions": [
+        "app"
+      ],
+      "possible_outputs": [
+        "file_path"
+      ],
+      "notes": "Boutique only; exact listed paths.",
+      "variant": "common"
+    },
+    {
+      "name": "GetSourceCode",
+      "required": [
+        "app_name",
+        "file_path"
+      ],
+      "optional": [],
+      "preconditions": [
+        "app",
+        "file_path"
+      ],
+      "possible_outputs": [
+        "code"
+      ],
+      "notes": "Boutique only; source presence not execution proof.",
+      "variant": "common"
+    }
+  ],
+  "checks": [
+    {
+      "id": "list_pods",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "pods",
+        "namespace": "$namespace",
+        "show_labels": true
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "pod_inventory",
+        "pod"
+      ],
+      "note": "Unfiltered complete list required for negative selector claims."
+    },
+    {
+      "id": "list_placement",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "pods",
+        "namespace": "$namespace",
+        "output_wide": true
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "pod",
+        "node",
+        "node_placement"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_workloads",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "deployments",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "workload",
+        "workload_status"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_services",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "services",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "service",
+        "port",
+        "service_inventory"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_accounts",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "serviceaccounts",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "account_inventory"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_secrets",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "secrets",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "secret_inventory"
+      ],
+      "note": "Names only unless key metadata safely available; never expose payload."
+    },
+    {
+      "id": "list_quotas",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "resourcequotas",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "quota"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_endpoints",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "endpoints",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "endpoint_state"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_pvcs",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "pvc",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace"
+      ],
+      "possible_outputs": [
+        "pvc",
+        "pvc_state"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_pvs",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "pv"
+      },
+      "requires": [],
+      "possible_outputs": [
+        "pv",
+        "pv_inventory"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_storageclasses",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "storageclasses"
+      },
+      "requires": [],
+      "possible_outputs": [
+        "storage_class"
+      ],
+      "note": ""
+    },
+    {
+      "id": "list_nodes",
+      "tool": "GetResources",
+      "args": {
+        "resource_type": "nodes",
+        "show_labels": true
+      },
+      "requires": [],
+      "possible_outputs": [
+        "node",
+        "node_inventory"
+      ],
+      "note": ""
+    },
+    {
+      "id": "describe_pod",
+      "tool": "DescribeResource",
+      "args": {
+        "resource_type": "pod",
+        "name": "$pod",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "pod",
+        "namespace"
+      ],
+      "possible_outputs": [
+        "pod_spec",
+        "pod_state",
+        "node_placement",
+        "probe_config",
+        "probe_event",
+        "image_event",
+        "scheduler_event",
+        "storage_event",
+        "node",
+        "pvc"
+      ],
+      "note": ""
+    },
+    {
+      "id": "describe_workload",
+      "tool": "DescribeResource",
+      "args": {
+        "resource_type": "deployment",
+        "name": "$workload",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace",
+        "workload"
+      ],
+      "possible_outputs": [
+        "workload_status",
+        "workload_config",
+        "creation_event",
+        "request",
+        "replicaset"
+      ],
+      "note": ""
+    },
+    {
+      "id": "describe_rs",
+      "tool": "DescribeResource",
+      "args": {
+        "resource_type": "replicaset",
+        "name": "$replicaset",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace",
+        "replicaset"
+      ],
+      "possible_outputs": [
+        "creation_event",
+        "request",
+        "workload_config"
+      ],
+      "note": ""
+    },
+    {
+      "id": "describe_service",
+      "tool": "DescribeResource",
+      "args": {
+        "resource_type": "service",
+        "name": "$service",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace",
+        "service"
+      ],
+      "possible_outputs": [
+        "service_config",
+        "endpoint_state",
+        "port"
+      ],
+      "note": ""
+    },
+    {
+      "id": "describe_node",
+      "tool": "DescribeResource",
+      "args": {
+        "resource_type": "node",
+        "name": "$node"
+      },
+      "requires": [
+        "node"
+      ],
+      "possible_outputs": [
+        "node_inventory",
+        "node_resources"
+      ],
+      "note": ""
+    },
+    {
+      "id": "describe_pvc",
+      "tool": "DescribeResource",
+      "args": {
+        "resource_type": "pvc",
+        "name": "$pvc",
+        "namespace": "$namespace"
+      },
+      "requires": [
+        "namespace",
+        "pvc"
+      ],
+      "possible_outputs": [
+        "pvc_state",
+        "storage_event",
+        "pv"
+      ],
+      "note": ""
+    },
+    {
+      "id": "describe_pv",
+      "tool": "DescribeResource",
+      "args": {
+        "resource_type": "pv",
+        "name": "$pv"
+      },
+      "requires": [
+        "pv"
+      ],
+      "possible_outputs": [
+        "pv_inventory"
+      ],
+      "note": ""
+    },
+    {
+      "id": "app_yaml",
+      "tool": "GetAppYAML",
+      "args": {
+        "app_name": "$app"
+      },
+      "requires": [
+        "app"
+      ],
+      "possible_outputs": [
+        "workload_config",
+        "pod_spec",
+        "probe_config",
+        "client_config",
+        "service_config",
+        "gateway_config",
+        "db_config"
+      ],
+      "note": ""
+    },
+    {
+      "id": "recent_logs",
+      "tool": "GetRecentLogs",
+      "args": {
+        "namespace": "$namespace",
+        "service_name": "$app"
+      },
+      "requires": [
+        "namespace",
+        "app"
+      ],
+      "possible_outputs": [
+        "logs",
+        "client_failure",
+        "db_error",
+        "listener",
+        "dns_measurement",
+        "startup_timing",
+        "execution_link",
+        "resource_measurement",
+        "network_measurement",
+        "io_measurement"
+      ],
+      "note": "Only actual explicit observations; not guaranteed."
+    },
+    {
+      "id": "error_logs",
+      "tool": "GetErrorLogs",
+      "args": {
+        "namespace": "$namespace",
+        "service_name": "$app"
+      },
+      "requires": [
+        "namespace",
+        "app"
+      ],
+      "possible_outputs": [
+        "db_error",
+        "client_failure"
+      ],
+      "note": ""
+    },
+    {
+      "id": "dependency",
+      "tool": "GetServiceDependencies",
+      "args": {
+        "service_name": "$app"
+      },
+      "requires": [
+        "app"
+      ],
+      "possible_outputs": [
+        "dependency"
+      ],
+      "note": ""
+    },
+    {
+      "id": "tcp_probe",
+      "tool": "CheckServiceConnectivity",
+      "args": {
+        "namespace": "$namespace",
+        "service_name": "$service",
+        "port": "$port"
+      },
+      "requires": [
+        "namespace",
+        "service",
+        "port"
+      ],
+      "possible_outputs": [],
+      "note": "Diagnostic observation recorded separately; cannot establish DNS/loss/latency."
+    },
+    {
+      "id": "cluster",
+      "tool": "GetClusterConfiguration",
+      "args": {},
+      "requires": [],
+      "possible_outputs": [
+        "node_inventory",
+        "node_resources",
+        "node"
+      ],
+      "note": ""
+    },
+    {
+      "id": "alerts",
+      "tool": "GetAlerts",
+      "args": {},
+      "requires": [],
+      "possible_outputs": [],
+      "note": ""
+    },
+    {
+      "id": "node_component",
+      "tool": "CheckNodeServiceStatus",
+      "args": {
+        "node_name": "$node",
+        "service_name": "$component"
+      },
+      "requires": [
+        "node",
+        "component"
+      ],
+      "possible_outputs": [
+        "node_component"
+      ],
+      "note": ""
+    },
+    {
+      "id": "code_list",
+      "tool": "ListCodeFiles",
+      "args": {
+        "app_name": "$app"
+      },
+      "requires": [
+        "app"
+      ],
+      "possible_outputs": [
+        "file_path"
+      ],
+      "note": ""
+    },
+    {
+      "id": "source_code",
+      "tool": "GetSourceCode",
+      "args": {
+        "app_name": "$app",
+        "file_path": "$file_path"
+      },
+      "requires": [
+        "app",
+        "file_path"
+      ],
+      "possible_outputs": [
+        "code"
+      ],
+      "note": ""
+    }
+  ],
+  "derived_information": [
+    {
+      "output": "backend_binding",
+      "requires": [
+        "service_config",
+        "pod_inventory",
+        "workload_config"
+      ],
+      "condition": "Independently establish intended backend; faulty selector alone insufficient"
+    },
+    {
+      "output": "event_link",
+      "requires": [
+        "dependency",
+        "client_failure"
+      ],
+      "condition": "Verify event and time, target and causal consequence; other event families require corresponding event and workload identity instead"
+    },
+    {
+      "output": "api_contract",
+      "requires": [
+        "code"
+      ],
+      "condition": "Independent contract verified from available interface definitions; not assumed"
+    },
+    {
+      "output": "db_capacity",
+      "requires": [
+        "db_error"
+      ],
+      "condition": "Explicit authoritative exhaustion response; no fabricated counts"
+    }
+  ],
+  "limitations": "Outputs are possible, not guaranteed; planner must use scoped instantiated checks, actual runtime registry, known supported targets and verified data availability. No case labels or cache inventory exposed."
+}
