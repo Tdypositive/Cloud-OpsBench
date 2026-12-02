@@ -4,7 +4,7 @@ from dataclasses import asdict
 from validators import Check, choose_check
 from adapter import Record
 from semantic import (RULES, CHECKS, decode_json, add_hypotheses,
-    filter_assertions, apply_review, proposal_prompt, review_prompt, eligible)
+    filter_assertions, apply_review, proposal_prompt, review_prompt, eligible, prior_reviews, revoke_unreviewed)
 
 def canonical(tool,args):
     return (tool,json.dumps(args,sort_keys=True,ensure_ascii=False,separators=(",",":")))
@@ -107,9 +107,14 @@ class EvidenceAgent:
         if proposal is None: return False
         add_hypotheses(proposal.get("hypotheses"),self.hypotheses,self.records,self.allowed_targets,self.namespace,self.max_candidates)
         assertions=filter_assertions(proposal.get("assertions"),self.hypotheses,self.records)
+        for p in prior_reviews(self.hypotheses):
+            prior=filter_assertions([p],self.hypotheses,self.records)
+            for checked in prior:
+                assertions.append({**checked,"index":len(assertions),"prior":True})
         if assertions:
             review=self._model(review_prompt(question,self.records,self.hypotheses,assertions),"review")
             if review is None: return False
+            revoke_unreviewed(assertions,review.get("accepted"),self.hypotheses)
             apply_review(assertions,review.get("accepted"),self.hypotheses,self.records)
         return True
 
@@ -165,6 +170,7 @@ class EvidenceAgent:
                 "verification_mode":"two_pass_semantic_review_with_numeric_gates",
                 "steps_used":len(self.executed),"steps":self.steps,"model_calls":self.model_calls,
                 "errors":self.errors,"hypotheses":[{"key":h.key,"state":h.state,"bindings":h.bindings,
-                    "items":h.items,"predicates":h.predicates,"exclusions":h.exclusions,
+                    "items":h.items,"facts":h.facts,"predicates":h.predicates,"exclusions":h.exclusions,
+                    "scope_citations":h.scope_citations,"review_history":h.review_history,
                     "scope_verified":h.scope_verified,"binding_conflicts":sorted(h.conflicts)} for h in self.hypotheses.values()],
                 "observations":[r.to_dict() for r in self.records.values()]}
