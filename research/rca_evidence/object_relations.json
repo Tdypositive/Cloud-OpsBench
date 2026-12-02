@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "relations": [
+    {
+      "id": "owns",
+      "from": "deployment",
+      "to": "replicaset",
+      "condition": "ownerReference UID or verified equivalent lineage"
+    },
+    {
+      "id": "owns",
+      "from": "replicaset",
+      "to": "pod",
+      "condition": "ownerReference UID or verified equivalent lineage"
+    },
+    {
+      "id": "owns",
+      "from": "statefulset",
+      "to": "pod",
+      "condition": "ownerReference UID or verified equivalent lineage"
+    },
+    {
+      "id": "intended_backend",
+      "from": "service",
+      "to": "app",
+      "condition": "independent workload identity/configuration; never infer solely from faulty selector"
+    },
+    {
+      "id": "selects",
+      "from": "service",
+      "to": "pod",
+      "condition": "all selector labels match same namespace; not intended backend proof"
+    },
+    {
+      "id": "routes_to",
+      "from": "service_port",
+      "to": "endpoint",
+      "condition": "effective targetPort and endpoint identity"
+    },
+    {
+      "id": "calls",
+      "from": "app",
+      "to": "service",
+      "condition": "observed dependency or request destination; not causal by itself"
+    },
+    {
+      "id": "scheduled_on",
+      "from": "pod",
+      "to": "node",
+      "condition": "observed placement with matching generation"
+    },
+    {
+      "id": "references_account",
+      "from": "pod",
+      "to": "serviceaccount",
+      "condition": "effective spec incl default and namespace"
+    },
+    {
+      "id": "references_secret",
+      "from": "pod",
+      "to": "secret_key",
+      "condition": "effective reference, optional flag and namespace; no values"
+    },
+    {
+      "id": "claims",
+      "from": "pod",
+      "to": "pvc",
+      "condition": "effective volume reference in same namespace"
+    },
+    {
+      "id": "binds",
+      "from": "pvc",
+      "to": "pv",
+      "condition": "claim UID and volumeName, not just name"
+    },
+    {
+      "id": "uses_class",
+      "from": "pvc",
+      "to": "storageclass",
+      "condition": "effective class and provisioning semantics"
+    },
+    {
+      "id": "quota_applies",
+      "from": "quota",
+      "to": "request",
+      "condition": "namespace, scope, resource dimension and attempt"
+    },
+    {
+      "id": "hosts_component",
+      "from": "node",
+      "to": "system_component",
+      "condition": "exact node/component"
+    },
+    {
+      "id": "runs_version",
+      "from": "container",
+      "to": "code_version",
+      "condition": "deployed version independently verified"
+    },
+    {
+      "id": "event_for",
+      "from": "event",
+      "to": "object",
+      "condition": "involved object UID or verified lineage, time and attempt"
+    },
+    {
+      "id": "incident_affects",
+      "from": "incident",
+      "to": "request",
+      "condition": "observed symptom and applicable time range"
+    },
+    {
+      "id": "causal_link",
+      "from": "mechanism",
+      "to": "incident",
+      "condition": "mechanism-specific attribution predicate with observation IDs"
+    }
+  ],
+  "constraints": [
+    "Relations are directional and scoped; no identity equivalence from string prefix",
+    "A dependency edge is not an incident propagation proof",
+    "Historical events require time/attempt/owner correlation",
+    "Object equivalence must preserve root-cause target granularity"
+  ]
+}
