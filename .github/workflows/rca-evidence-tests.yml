@@ -21,5 +21,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -m pip install -r agents/cloudops_agent/requirements.txt
       - run: python -m compileall -q research/rca_evidence
       - run: python -m unittest discover -s research/rca_evidence -p 'test_*.py' -v
