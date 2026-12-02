@@ -1,7 +1,7 @@
 import unittest
 from adapter import AccessLog, SnapshotAdapter, Record
 from predicates import quantity, quota_events, deployment_desired, resource_rows
-from semantic import Hypothesis, filter_assertions, apply_review, eligible, RULES
+from semantic import Hypothesis, filter_assertions, apply_review, eligible, RULES, prior_reviews, revoke_unreviewed
 from agent import EvidenceAgent, canonical, choose_for
 import json
 
@@ -79,6 +79,32 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result["decision"],"Abstain")
         self.assertEqual(result["steps_used"],1)
         self.assertEqual(result["steps"][0]["action_name"],"GetResources")
+    def test_scoped_facts_and_revalidation(self):
+        h=Hypothesis("deployment_zero_replicas","app/frontend",{"namespace":"boutique","workload":"frontend"})
+        text="Replicas: 0 desired | 0 updated | 0 total"
+        record=Record("o1","DescribeResource",{"resource_type":"deployment","name":"frontend","namespace":"boutique"},"fixture","recorded",text)
+        records={"o1":record}
+        hs={h.key:h}
+        citation=[{"observation_id":"o1","quote":text}]
+        def item(name,identity):
+            return {"hypothesis":h.key,"kind":"item","name":name,"value":True,
+                "fact":{"identity":identity,"time_scope":"snapshot fixture","observed_value":{"desired":0}},
+                "citations":citation}
+        assertions=[
+            item("workload_config",{"namespace":"boutique","app":"frontend"}),
+            item("workload_status",{"namespace":"boutique","workload":"frontend"}),
+            {"hypothesis":h.key,"kind":"predicate","name":h.mechanism+".support","value":True,"citations":citation}
+        ]
+        valid=filter_assertions(assertions,hs,records)
+        self.assertEqual(len(valid),3)
+        apply_review(valid,[0,1,2],hs,records)
+        self.assertEqual(h.state,"S")
+        self.assertEqual(h.facts["workload_config"][0]["fact"]["observed_value"]["desired"],0)
+        self.assertFalse(eligible(h,hs))
+        old=[{**a,"prior":True,"index":i} for i,a in enumerate(prior_reviews(hs))]
+        revoke_unreviewed(old,[],hs)
+        self.assertEqual(h.state,"U")
+        self.assertTrue(h.review_history)
     def test_budget_abstention(self):
         a=SnapshotAdapter(FakeSnapshot(),"fixture")
         def model(_): return '{"hypotheses":[],"assertions":[]}'
