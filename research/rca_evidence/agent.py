@@ -110,7 +110,7 @@ class EvidenceAgent:
         if assertions:
             review=self._model(review_prompt(question,self.records,self.hypotheses,assertions),"review")
             if review is None: return False
-            apply_review(assertions,review.get("accepted"),self.hypotheses)
+            apply_review(assertions,review.get("accepted"),self.hypotheses,self.records)
         return True
 
     def _next(self):
@@ -162,9 +162,9 @@ class EvidenceAgent:
             h=accepted[0]
             prediction={"fault_object":h.target,"root_cause":h.mechanism}
         return {"decision":decision,"stop_reason":reason,"prediction":prediction,
-                "verification_mode":"two_pass_semantic_review",
+                "verification_mode":"two_pass_semantic_review_with_numeric_gates",
                 "steps_used":len(self.executed),"steps":self.steps,"model_calls":self.model_calls,
                 "errors":self.errors,"hypotheses":[{"key":h.key,"state":h.state,"bindings":h.bindings,
                     "items":h.items,"predicates":h.predicates,"exclusions":h.exclusions,
-                    "binding_conflicts":sorted(h.conflicts)} for h in self.hypotheses.values()],
+                    "scope_verified":h.scope_verified,"binding_conflicts":sorted(h.conflicts)} for h in self.hypotheses.values()],
                 "observations":[r.to_dict() for r in self.records.values()]}
