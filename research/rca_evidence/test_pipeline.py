@@ -3,6 +3,7 @@ from adapter import AccessLog, SnapshotAdapter, Record
 from predicates import quantity, quota_events, deployment_desired, resource_rows
 from semantic import Hypothesis, filter_assertions, apply_review, eligible, RULES
 from agent import EvidenceAgent, canonical, choose_for
+import json
 
 class FakeSnapshot:
     system="boutique"
@@ -62,6 +63,22 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(eligible(h,{h.key:h}))
         h.conflicts.add("workload")
         self.assertFalse(eligible(h,{h.key:h}))
+    def test_online_planning_then_abstention(self):
+        class ScriptAdapter:
+            snapshot_id="fixture"
+            catalog={"GetResources": {}}
+            def validate(self,tool,args):
+                if tool!="GetResources": raise ValueError("unsupported")
+            def execute(self,tool,args):
+                return Record("o1",tool,args,self.snapshot_id,"recorded","NAME  READY\nfrontend  0/0")
+        def model(prompt):
+            if "Independently audit" in prompt: return '{"accepted":[]}'
+            return json.dumps({"hypotheses":[{"mechanism":"deployment_zero_replicas",
+                "target":"app/frontend","citations":[{"observation_id":"question","quote":"frontend"}]}],"assertions":[]})
+        result=EvidenceAgent(ScriptAdapter(),model,{"app":{"frontend"},"namespace":{"boutique"}},"boutique",max_checks=1).run("frontend unavailable")
+        self.assertEqual(result["decision"],"Abstain")
+        self.assertEqual(result["steps_used"],1)
+        self.assertEqual(result["steps"][0]["action_name"],"GetResources")
     def test_budget_abstention(self):
         a=SnapshotAdapter(FakeSnapshot(),"fixture")
         def model(_): return '{"hypotheses":[],"assertions":[]}'
