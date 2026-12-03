@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from urllib.parse import parse_qs, urlsplit
 
 
 HERE = Path(__file__).resolve().parent
@@ -31,6 +32,23 @@ def endpoint_count(doc):
     return sum(len(subset.get("addresses", ())) for subset in doc.get("subsets", ()))
 
 
+def matches_proxy_request(audit, uri, report):
+    obj = audit.get("objectRef", {})
+    if (audit.get("stage") != "ResponseComplete" or audit.get("verb") != "get"
+            or obj.get("namespace") != report["namespace"] or obj.get("resource") != "services"
+            or obj.get("subresource") != "proxy"):
+        return False
+    observed = urlsplit(audit.get("requestURI", ""))
+    expected = urlsplit(uri)
+    query = parse_qs(observed.query, keep_blank_values=True)
+    # kubectl adds its request timeout to the URI sent to the API server.
+    timeout = query.pop("timeout", None)
+    return (observed.path == expected.path
+            and query == parse_qs(expected.query, keep_blank_values=True)
+            and query.get("rca_request") == [report["request_id"]]
+            and (timeout is None or len(timeout) == 1 and bool(timeout[0])))
+
+
 def run(folder):
     with (folder / "apiserver-audit.jsonl").open(encoding="utf-8") as handle:
         audit = [json.loads(line) for line in handle if line.strip()]
@@ -41,9 +59,7 @@ def run(folder):
         frontend = observation["frontend_observation"]
         require(frontend["received_request_id"] == report["request_id"],
                 f"{phase}: frontend received a different request than the report")
-        matching = [row for row in audit if row.get("stage") == "ResponseComplete"
-                    and row.get("requestURI") == frontend["proxy_uri"]
-                    and frontend["proxy_uri"].endswith("?rca_request=" + report["request_id"])]
+        matching = [row for row in audit if matches_proxy_request(row, frontend["proxy_uri"], report)]
         require(len(matching) == 1, f"{phase}: missing or ambiguous proxy audit entry")
         event = matching[0]
         when = instant(event["requestReceivedTimestamp"])
