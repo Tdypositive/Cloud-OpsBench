@@ -1,0 +1,99 @@
+"""Replay archived Qwen responses through both packaged entry points without an API key."""
+
+import argparse
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from adapters import DUAL, REPO, STUDY, engine
+from asrs import snapshot_hooks
+from ledger import restore, sha
+from run_agent import dispatch_incident
+
+
+SNAPSHOT = f"{STUDY}/{DUAL}/v3.1工作负载清单在线验收/results/workload-inventory-live-20261207-r2/live/model.jsonl"
+INCIDENT = f"{STUDY}/{DUAL}/v3.1配额报障在线验收/results/quota-incident-directional-20261207"
+RECEIPT = f"{STUDY}/{DUAL}/v3.1证据身份复用在线预实验/results/receipt-identity-20261207"
+
+
+def replay(path):
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    consumed = []
+
+    def completion(**kwargs):
+        row = rows[len(consumed)]
+        if row["prompt_sha256"] != sha(kwargs["messages"][0]["content"].encode()):
+            raise ValueError(f"Archived prompt differs at request {len(consumed) + 1}")
+        consumed.append(row)
+        usage = None if row["usage"] is None else SimpleNamespace(model_dump=lambda **_kwargs: row["usage"])
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=row["text"]),
+                                                        finish_reason=row["finish_reason"])],
+                               usage=usage, model=row["model"], id=row["response_id"])
+
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed, len(rows)
+
+
+def scripted_alias_check(bundle):
+    namespace = bundle["report"]["namespace"]
+    inputs = [
+        ("ReadReport", {}),
+        ("GetRequestAudit", {"request_id": bundle["report"]["request_id"], "namespace": namespace}),
+        ("ReadObservedBackend", {}),
+        ("ReadHistoricalDenial", {}),
+        ("GetAdmissionAudit", {"name": bundle["admission"]["attempt_id"], "namespace": namespace}),
+    ]
+    draft = {"key_evidence_summary": "Fixed fixture for equivalent admission reads.", "top_3_predictions": [
+        {"rank": rank, "fault_object": namespace, "root_cause": cause} for rank, cause in enumerate((
+            "namespace_pod_quota_exceeded", "lab_current_quota_attribution_refuted", "lab_current_quota_attribution_unverified"), 1)]}
+    actions = iter([*inputs, ("Submit", draft)])
+
+    def completion(**kwargs):
+        if kwargs.get("response_format"):
+            content = json.dumps({"candidate_id": "C1", "verdict": "supported", "evidence_ids": ["E4.0"]})
+        else:
+            action, args = next(actions)
+            content = f"Thought: Test the documented receipt path.\nAction: {action}\nAction Input: {json.dumps(args)}"
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content), finish_reason="stop")],
+                               usage=None, model="local-release-fixture", id="local-fixture")
+
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+
+
+def main(data_root):
+    with TemporaryDirectory(prefix="rca-v31-smoke-") as directory, engine(data_root) as runtime:
+        path = Path(directory)
+        restore(path, prefixes=(SNAPSHOT, INCIDENT + "/r01/model.jsonl", INCIDENT + "/tool_views.json",
+                                RECEIPT + "/tool_views.json", RECEIPT + "/already_read/on/model.jsonl"))
+        import quota_online
+        r = runtime.kernel.r
+        sdk, consumed, expected = replay(path / SNAPSHOT)
+        snap = runtime.kernel.dispatch("boutique/admission/41", path / "snapshot", r.Settings(), sdk, snapshot_hooks(runtime), quota_online.QuotaContext)
+        if len(consumed) != expected or snap["status"] != "accept" or snap["predictions"][0]["root_cause"] != "namespace_pod_quota_exceeded":
+            raise ValueError(f"Snapshot contract failed: {len(consumed)}/{expected} archived responses and {snap['status']}")
+        inputs = json.loads((path / INCIDENT / "tool_views.json").read_text(encoding="utf-8"))["r01"]
+        sdk, consumed, expected = replay(path / INCIDENT / "r01/model.jsonl")
+        result = dispatch_incident(runtime, inputs, path / "incident", r.Settings(goal=r.INCIDENT_GOAL), sdk, legacy=True)
+        if len(consumed) != expected or result["status"] != "accept" or result["predictions"][0]["root_cause"] != "namespace_pod_quota_exceeded":
+            raise ValueError(f"Incident contract failed: {len(consumed)}/{expected} archived responses and {result['status']}")
+        current = json.loads((path / RECEIPT / "tool_views.json").read_text(encoding="utf-8"))["blocked"]
+        sdk, consumed, expected = replay(path / RECEIPT / "already_read/on/model.jsonl")
+        with patch.object(runtime.receipt_pilot, "OUT", path / "receipt-replay"):
+            receipt = runtime.receipt_pilot.run("already_read", "on", current, r.Settings(goal=r.INCIDENT_GOAL), sdk)
+        if len(consumed) != expected or receipt["status"] != "accept" or receipt["tools"] != 4:
+            raise ValueError("Archived receipt-identity run did not reproduce")
+        alias = dispatch_incident(runtime, current, path / "alias", r.Settings(goal=r.INCIDENT_GOAL), scripted_alias_check(current))
+        reuses = json.loads((path / "alias/receipt_reuse.json").read_text(encoding="utf-8"))
+        if alias["status"] != "accept" or alias["tools"] != 4 or len(reuses) != 1:
+            raise ValueError("Published entry did not reuse an equivalent admission receipt")
+        print(json.dumps({"snapshot": {"status": snap["status"], "archived_responses": snap["model_calls"]},
+                          "incident": {"status": result["status"], "archived_responses": result["model_calls"]},
+                          "receipt_identity": {"status": receipt["status"], "archived_responses": receipt["model_calls"],
+                                               "published_entry_alias_reuses": len(reuses)}, "live_model_requests": 0}))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data-root", type=Path, default=REPO)
+    main(parser.parse_args().data_root)
