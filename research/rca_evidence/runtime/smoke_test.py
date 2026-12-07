@@ -63,6 +63,11 @@ def scripted_alias_check(bundle):
 
 def main(data_root):
     with TemporaryDirectory(prefix="rca-v31-smoke-") as directory, engine(data_root) as runtime:
+        import model_runtime
+        if (runtime.model_module is not model_runtime
+                or runtime.model_class is not model_runtime.BudgetModel
+                or runtime.kernel.core.BudgetModel is not model_runtime.BudgetModel):
+            raise ValueError("Runtime did not bind both diagnostic routes to the extracted model")
         path = Path(directory)
         restore(path, prefixes=(SNAPSHOT, INCIDENT + "/r01/model.jsonl", INCIDENT + "/tool_views.json",
                                 RECEIPT + "/tool_views.json", RECEIPT + "/already_read/on/model.jsonl"))
