@@ -100,6 +100,14 @@ def competition_followup_probe(initial, proposed, registry, runtime, rules, stra
                                  for c, _ in evaluated}}
 
 
+def condition_checkpoint(evaluated, calls):
+    """Actual validator state at a read prefix, not nominal branch readiness."""
+    conditions = {c.identity: {k: v.value for k, v in c.conditions.items()} for c, _ in evaluated}
+    local = sorted(key for key, values in conditions.items()
+                   if all(values[k] == "supported" for k in "BML"))
+    return {"calls": calls, "local_bml": local, "conditions": conditions}
+
+
 def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
     """Exercise actual Advisor discovery and selection after each native read.
 
@@ -119,6 +127,7 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                 ledger, executed, plans = initial_ledger(), [], []
                 tools = SimpleNamespace(remaining=budget)
                 advisor = CDEAAdvisor(None, registry, tools)
+                checkpoints = [condition_checkpoint(evaluate_snapshot_candidates(ledger, [], runtime.component, rules), 0)]
                 while True:
                     tools.remaining = budget - len(executed)
                     state = SimpleNamespace(metadata={"namespace": ledger.namespace},
@@ -132,6 +141,7 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                     wire = {"tool": check.tool, "arguments": check.arguments}
                     append(ledger, registry, wire)
                     executed.append({"action": wire, "status": ledger.entries[-1]["status"]})
+                    checkpoints.append(condition_checkpoint(evaluate_snapshot_candidates(ledger, [], runtime.component, rules), len(executed)))
                     if len(executed) > budget:
                         raise ValueError("Advisor exceeded declared follow-up budget")
                 final = evaluate_snapshot_candidates(ledger, [], runtime.component, rules)
@@ -143,6 +153,8 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                                 "plan_shapes": dict(Counter(plan_shape(p) for p in plans)),
                                 "validator_batch_plans": sum("read_goal_scope" in p for p in plans),
                                 "competition_gaps": gaps,
+                                "condition_checkpoints": checkpoints,
+                                "seed_reads": len(ledger.entries)-len(executed),
                                 "competition_followup_probes": [competition_followup_probe(
                                     ledger, gap["proposed"], registry, runtime, rules, strategy) for gap in gaps],
                                 "final_conditions": {c.identity: {k: v.value for k, v in c.conditions.items()}
