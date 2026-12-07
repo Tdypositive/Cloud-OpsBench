@@ -97,6 +97,43 @@ def configured_account(view):
     return account if account and account == one(view["replica"].text) else None
 
 
+def event_age_interval(line):
+    """Conservative relative age range in a single ReplicaSet event view.
+
+    The leading age is the last displayed occurrence; an aggregated event
+    still has no stable attempt identity. No ordering across captures.
+    """
+    match = re.match(r"^\s*Warning\s+FailedCreate\s+((?:\d+[dhms])+)\s+", line)
+    if not match:
+        return None
+    units = {"d": 86400, "h": 3600, "m": 60, "s": 1}
+    parts = re.findall(r"(\d+)([dhms])", match[1])
+    widths = [units[unit] for _, unit in parts]
+    if any(a <= b for a, b in zip(widths, widths[1:])):
+        return None
+    seconds = sum(int(value) * width for (value, _), width in zip(parts, widths))
+    return [max(0, seconds - widths[-1]), seconds + widths[-1]]
+
+
+def latest_observed(events):
+    """Earlier displayed events stay evidence of M, not current L.
+
+    Missing or overlapping ages do not establish temporal order. A newer
+    unknown mechanism still blocks the inference that the old one persists.
+    """
+    recent = []
+    for event in events:
+        age = event["last_displayed_age_seconds"]
+        older = age is not None and any(
+            other["last_displayed_age_seconds"] is not None
+            and age[0] > other["last_displayed_age_seconds"][1]
+            for other in events if other is not event)
+        event["definitely_older_than_an_observed_rejection"] = older
+        if not older:
+            recent.append(event)
+    return recent
+
+
 def creation_mechanisms(view, namespace):
     """Classify explicit rejections; never infer an omitted mechanism is absent."""
     from quota_scope import ATTEMPT
@@ -123,8 +160,10 @@ def creation_mechanisms(view, namespace):
         lookup = re.search(r"service account ([a-z0-9.-]+)/([a-z0-9.-]+)", line, re.I)
         if account and absent and lookup and absent[1] == account and lookup.groups() == (namespace, account):
             matches.add(ACCOUNT_CAUSE)
-        events.append({"pod_attempt_name": attempt[1], "mechanisms": sorted(matches),
-                       "quota_dimensions": sorted(exceeded), "source": view["replica"].id})
+        events.append({"pod_name_in_event": attempt[1], "attempt_identity": "unverified",
+                       "mechanisms": sorted(matches), "quota_dimensions": sorted(exceeded),
+                       "last_displayed_age_seconds": event_age_interval(line),
+                       "source": view["replica"].id})
     return dimensions, account, events
 
 
@@ -179,21 +218,38 @@ def creation_conditions(ledger, proposal):
     if "replica" not in view:
         return Candidate(identity, "snapshot", b, m, l, x), info
     dimensions, account, events = creation_mechanisms(view, namespace)
+    current = capture_context(view, namespace, account)
+    recent = latest_observed(events)
     info.update(exceeded_dimensions=sorted(dimensions), configured_account=account,
-                recorded_rejections=events, current_context=capture_context(view, namespace, account))
+                recorded_rejections=events, current_context=current,
+                event_scope="one_active_controller_view_not_attempt_history")
     if cause == ACCOUNT_CAUSE and not account:
         b = Finding()
         info["reason"] = "configured_account_not_bound"
     found = {mechanism for event in events for mechanism in event["mechanisms"]}
+    latest = {mechanism for event in recent for mechanism in event["mechanisms"]}
+    # Capture-time existence cannot refute an earlier missing-account event,
+    # but that event alone cannot establish a current missing-account link.
+    linked = set(latest) if view["shortfall"] else set()
+    if current["configured_account_present_refs"]:
+        linked.discard(ACCOUNT_CAUSE)
+    # An unclassified most-recent rejection leaves the local association open.
+    if any(not event["mechanisms"] for event in recent):
+        linked.clear()
+        info["link_limit"] = "unclassified_recent_rejection"
+    info["historical_mechanisms"] = sorted(found)
+    info["locally_linked_mechanisms"] = sorted(linked)
     refs = view["binding"].positive
     if cause in found and b.positive:
         m = Finding(refs)
-        if view["shortfall"]:
+        if cause in linked:
             l = Finding(refs)
-    # Different observed rejections of one active controller are competing
-    # explanations for its captured shortfall, not proof of the same attempt.
+        else:
+            info.setdefault("link_limit", "current_link_not_established")
+    # Only locally linked rivals count as positive rival evidence. Earlier
+    # or unresolved rejections do not establish X in either direction.
     rivals = CREATION_CAUSES - {cause}
-    supported = {rival: Finding(refs) for rival in rivals & found if view["shortfall"]}
+    supported = {rival: Finding(refs) for rival in rivals & linked}
     x = exclusion(rivals, supported)
     info["supported_rivals"] = sorted(supported)
     info["competitors"] = {rival: {"verdict": supported.get(rival, Finding()).verdict.value,
