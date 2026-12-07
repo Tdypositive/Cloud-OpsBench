@@ -11,9 +11,95 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine):
-    return partial(engine.component.ComponentASRS, component_rules=engine.component.load_rules(),
-                   controller_route=True, template_route=True, workload_route=True)
+def snapshot_hooks(engine, *, strict=False):
+    rules = engine.component.load_rules()
+    base = engine.component.ComponentASRS
+    options = dict(component_rules=rules, controller_route=True, template_route=True, workload_route=True)
+    if not strict:
+        return partial(base, **options)
+
+    from claim_integration import ClaimHooks
+    from numbered_review import ReviewPacket
+    from shared_gap_loop import append_observation
+    from asrs_snapshot import evaluate_snapshot
+    from asrs_gaps import Gap, plan as gap_plan
+    from cdea import Action
+
+    class StrictSnapshotASRS(base):
+        """Scope-limited experimental gate over real benchmark observations."""
+        def after_action(self, state, step):
+            if step.action_type != "submit" or step.error:
+                return super().after_action(state, step)
+            hold = ClaimHooks.hold
+            packet = ReviewPacket.from_draft(self.ledger, step.action_input)
+            lead = packet.candidates[packet.lead]
+            event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
+                     "lead_candidate": lead, "review_attempts": [], "asrs_policy": "strict_snapshot",
+                     "strict_followups": []}
+            self.events.append(event)
+            if self.agent.remaining <= 0:
+                return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
+            review, _ = self.request_review(state, packet, event)
+            if review is None:
+                status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
+                return hold(state, step, event, status, "The numbered review could not be validated.")
+            event.update(verdict=review["verdict"], evidence=review["evidence"],
+                         reviewed_candidate=packet.candidates[review["candidate_id"]])
+            proposed = f"{lead['root_cause']}@{lead['fault_object']}"
+            attempted = set()
+            try:
+                while True:
+                    evaluated = [evaluate_snapshot(self.ledger, row, engine.component, rules)
+                                 for row in packet.candidates.values()]
+                    candidates = [candidate for candidate, _ in evaluated]
+                    event["asrs_conditions"] = [details for _, details in evaluated]
+                    lead_candidate, details = evaluated[0]
+                    # Only validator-generated checks for the lead are eligible.
+                    # A refuted or conflicting condition cannot be repaired by
+                    # reading the same source again.
+                    checks = details["next_checks"] if not any(
+                        f in ("refuted", "conflict") for f in lead_candidate.conditions.values()) else []
+                    _, admitted = select_check(checks, self.ledger, self.registry)
+                    wires = {}
+                    for row in admitted:
+                        args = validated_arguments(row["tool"], row["arguments"], self.registry, self.ledger.namespace)
+                        if args is not None:
+                            key = json.dumps([row["tool"], args], sort_keys=True)
+                            wires[key] = {"tool": row["tool"], "arguments": args}
+                    moves = [Action(key, frozenset({"verify:snapshot_controller"})) for key in wires]
+                    plan = gap_plan([Gap("verify:snapshot_controller", "missing")], (), moves,
+                                    attempted, max(0, self.tools.remaining))
+                    event["runtime_plan"] = plan
+                    action = wires.get(plan["selected"])
+                    result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
+                                    remaining_tools=max(0, self.tools.remaining),
+                                    remaining_models=max(0, self.agent.remaining),
+                                    next_action=action, next_action_model_cost=2)
+                    event["asrs_decision"] = result
+                    if result["decision"] != "continue":
+                        break
+                    attempted.add(plan["selected"])
+                    read = execute_planned_read(self.ledger, self.tools, action, append=append_observation)
+                    event["strict_followups"].append({"decision_before": result, **read})
+                    if read["status"] != "read":
+                        result = dict(result, decision="abstain", next_action=None, reason="automatic_read_not_executed")
+                        event["asrs_decision"] = result
+                        break
+            except Exception as exc:
+                event["asrs_error"] = type(exc).__name__
+                return hold(state, step, event, "abstain", "Strict snapshot evidence validation failed.")
+            if result["decision"] == "accept":
+                if event["strict_followups"]:
+                    event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required")
+                    self.pending = {"reason": "New observations require a fresh draft and review."}
+                    return hold(state, step, event, "continue", self.pending["reason"])
+                if review["verdict"] == "supported" and review["candidate_id"] == lead["id"]:
+                    event.update(decision="accept", verification="strict_snapshot", reason=result["reason"])
+                    return step
+                event["asrs_decision"] = dict(result, decision="abstain", reason="review_guard")
+            return hold(state, step, event, "abstain", "Strict snapshot ASRS: " + event["asrs_decision"]["reason"])
+
+    return partial(StrictSnapshotASRS, **options)
 
 
 def incident_hooks(engine, *, legacy=False, strict=False):
