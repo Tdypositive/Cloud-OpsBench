@@ -24,13 +24,12 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r agents/cloudops_agent/requirements.txt
       - run: python -m compileall -q research/rca_evidence
-      - run: python -m unittest discover -s research/rca_evidence -p 'test_*.py' -v
+      - name: Foundation prototype tests
+        if: github.ref_name == 'research/rca-evidence-foundation'
+        run: python -m unittest discover -s research/rca_evidence -p 'test_*.py' -v
       - name: Current runtime unit tests
         if: github.ref_name == 'research/rca-runtime-cleanup'
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py' -v
-      - name: Isolated admission probe unit tests (mock API only)
-        if: github.ref_name == 'research/rca-runtime-cleanup'
-        run: python -m unittest discover -s research/rca_evidence/legacy/admission_probe -p 'test_*.py' -v
   frozen-replay:
     if: github.ref_name == 'research/rca-runtime-cleanup'
     runs-on: ubuntu-latest

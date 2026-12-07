@@ -1,33 +1,40 @@
 # Runtime cleanup status
 
-Base: a82669b. This branch changes organization before changing algorithms.
-The original agents, benchmark data, knowledge files, and frozen pilot archive
-remain unchanged.
+The cleanup branch starts from a82669b. The original agents, benchmark data,
+shared knowledge files, scoring code outside the research directory, and frozen
+pilot archive remain unchanged.
 
-- Main entry: runtime/run_agent.py. Its archived engine is still required.
-- Optional live admission probes: legacy/admission_probe/ (byte-for-byte move).
-- The old v0.2 prototype and its tests still live at the research root; do not
-  delete or move them until archive imports and shared knowledge paths are audited.
-- The original archive is a reproducibility record, not a disposable cache.
+## Removed obsolete working-tree files
 
-From the repository root, use separate Python processes:
+The standalone v0.2 prototype (seven source files and three tests) and eight
+optional admission-probe files were removed from the current branch. Their full
+contents and original entry points are retained at
+[bc60b17](https://github.com/Tdypositive/Cloud-OpsBench/tree/bc60b17b8c32456e808cbc04c3bf4ace60e9fa1a/research/rca_evidence).
+For historical reproduction, use a separate checkout of that commit rather than
+mixing old modules into the current runtime.
+
+Before removal, workflow 47878789868 passed all 123 unit tests and the frozen
+replay. The import audit observed no research-root Python modules and found
+114 archived source paths. The observed predicates module came from the archive.
+This is evidence for the exercised routes only, not an exhaustive proof about
+unseen execution paths. Post-removal regression is required.
+
+## Current validation
 
 ```sh
-python -m unittest discover -s research/rca_evidence -p 'test_*.py' -v
+python -m pip install -r research/rca_evidence/runtime/requirements.txt
 python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py' -v
-python -m unittest discover -s research/rca_evidence/legacy/admission_probe -p 'test_*.py' -v
 python research/rca_evidence/runtime/audit_runtime_imports.py
+python research/rca_evidence/runtime/export_observed_sources.py --out results/observed-sources
 ```
 
-The last command runs the existing frozen smoke replay with an origin inventory
-of Python modules before and after replay. It needs the full checkout, including
-the pilot archive and official agent, and runtime dependencies. It does not
-make model API calls. The report includes actual loaded paths and SHA-256 values,
-archive manifest hashes and other visible top-level import candidates. A
-mismatch can be due to the existing temporary path migration; investigate it,
-do not treat it as permission to rewrite history.
+The runtime audit replays frozen trajectories without model API calls. It records
+actual loaded paths, hashes and alternative import candidates. The export utility
+recovers the observed archive sources without altering their bytes.
 
-An observed import list is only a lower bound. It does not prove that unseen
-branches are unused. Next, inspect the listed sources and their static/dynamic
-imports, migrate required sources with origin provenance, and compare the
-frozen smoke outputs before replacing the archive-backed loader.
+The archive and manifest are still required by runtime/adapters.py and historical
+reproduction. Do not delete them. Next, separate reusable runtime logic from
+historical experiment runners, migrate verified sources and re-run frozen
+trajectories before switching loaders. The current code is not a completed
+replacement for the official scorer; the removed v0.2 evaluator is available in
+Git history and its historical scoring protocol remains unchanged.
