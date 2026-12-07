@@ -1,9 +1,10 @@
 """Independent evidence findings for the request-window Pod quota candidate.
 
-Shadow evaluation only: X remains unknown until the competitor set is verified.
+Shadow evaluation only: X cannot be supported until competitor coverage is verified.
 No model verdict or legacy assessment status is an input to these findings.
 """
 from asrs_decision import Candidate, Finding
+from asrs_competitors import quota_exclusion
 from asrs_receipts import scoped_requests, response_conflicts, audit_field_conflicts
 
 POD_DIMENSIONS = {"pods", "count/pods"}
@@ -15,6 +16,7 @@ def evaluate(ledger, quota, admission_receipts):
     binding = mechanism = linkage = Finding()
     issues = []
     other_dimensions = set()
+    dimension_refs = frozenset()
     conflicts = response_conflicts(requests) + audit_field_conflicts(requests, quota)
     admission_conflict_refs = []
     if conflicts:
@@ -59,8 +61,9 @@ def evaluate(ledger, quota, admission_receipts):
                 and quota.instant(backend.timestamp) <= quota.instant(report["window_end"])):
             exceeded = {row["dimension"] for row in quota.quota_events(attempt.message) if row["exceeds"]}
             other_dimensions = exceeded - POD_DIMENSIONS
+            dimension_refs = frozenset({report_ref.id, br.id}) | attempt_refs
             if exceeded & POD_DIMENSIONS:
-                mechanism = Finding(frozenset({report_ref.id, br.id}) | attempt_refs)
+                mechanism = Finding(dimension_refs)
     # No arbitrary selection among multiple or conflicting current requests.
     if not conflicts and len(requests) == 1:
         rr, request = requests[0]
@@ -79,13 +82,18 @@ def evaluate(ledger, quota, admission_receipts):
                     and attempt.verdict == "pod_create_rejected"
                     and all(type(n) is int for n in counts) and counts[0] > 0 and counts[1:] == (0, 0)):
                 linkage = Finding(refs)
-    candidate = Candidate(f"{quota.FAULT}@namespace/{ns}", "incident", binding, mechanism, linkage, Finding())
+    exclusion, rivals = quota_exclusion(binding, linkage, other_dimensions, dimension_refs)
+    candidate = Candidate(f"{quota.FAULT}@namespace/{ns}", "incident", binding, mechanism, linkage, exclusion)
     return candidate, {"issues": issues, "request_conflicts": conflicts,
                        "admission_conflict_refs": admission_conflict_refs,
                        "request_id": report.get("request_id") if report else None,
                        "capture": backend.capture if backend is not None else (report or {}).get("capture"),
                        "other_exceeded_dimensions": sorted(other_dimensions),
-                       "exclusion_status": "competitor_universe_not_validated"}
+                       "exclusion_status": "competitor_universe_not_validated",
+                       "competitors": {key: {"verdict": finding.verdict.value,
+                                             "positive": sorted(finding.positive),
+                                             "negative": sorted(finding.negative)}
+                                       for key, finding in rivals.items()}}
 
 
 def trace(ledger, quota, admission_receipts):
