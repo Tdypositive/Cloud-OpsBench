@@ -6,7 +6,7 @@ import json
 
 from asrs_quota_conditions import evaluate, trace
 from asrs_decision import decide
-from asrs_runtime_plan import registered_plan
+from asrs_runtime_plan import registered_plan, execute_planned_read
 from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
@@ -26,14 +26,15 @@ def incident_hooks(engine, *, legacy=False, strict=False):
     if strict:
         from claim_integration import ClaimHooks
         from numbered_review import ReviewPacket
+        from shared_gap_loop import append_observation
 
         class StrictQuotaASRS(receipts.ReceiptASRS):
             """Apply the four-condition gate at the actual submit boundary.
 
             Scope is the request-window Pod quota candidate only. Historical
             negative propositions are not certified positive RCA diagnoses.
-            A selected read is guidance to the native Agent, not an executed
-            observation. No historical automatic follow-up can bypass the gate.
+            Selected reads use the same guarded tool executor and evidence ledger.
+            A changed ledger requires independent reassessment and fresh review.
             """
 
             def __init__(self, *args, **kwargs):
@@ -69,41 +70,57 @@ def incident_hooks(engine, *, legacy=False, strict=False):
                 event.update(verdict=review["verdict"], evidence=review["evidence"],
                              reviewed_candidate=packet.candidates[review["candidate_id"]])
                 proposed = f"{lead['root_cause']}@{lead['fault_object']}"
+                automatic_reads = event["strict_followups"] = []
                 try:
-                    evaluated = evaluate(self.ledger, receipts.quota, receipts.admission_receipts)
-                    candidate, _ = evaluated
-                    details = trace(self.ledger, receipts.quota, receipts.admission_receipts, evaluated=evaluated)
-                    event["asrs_conditions"] = details
-                    actual = self.assess_current(self.ledger)
-                    event["scope_finding"] = {"status": actual.status, "details": actual.proof}
-                    plan = registered_plan(
-                        self.ledger, receipts.quota, self.registry, actual, details, self.tools.remaining,
-                        select_check=select_check, validated_arguments=validated_arguments, action_key=action_key)
-                    plan["mode"] = "strict_guidance"
-                    event["runtime_plan"] = plan
-                    next_action = plan["selected_action"] if proposed == candidate.identity else None
-                    signature = (json.dumps([next_action["tool"], next_action["arguments"]], sort_keys=True)
-                                 if next_action else None)
-                    if signature in self.strict_suggested:
-                        next_action = None
-                    result = decide([candidate], scope="incident", proposed=proposed, format_valid=True,
-                                    remaining_tools=max(0, self.tools.remaining),
-                                    remaining_models=max(0, self.agent.remaining),
-                                    next_action=next_action, next_action_model_cost=3)
+                    while True:
+                        evaluated = evaluate(self.ledger, receipts.quota, receipts.admission_receipts)
+                        candidate, _ = evaluated
+                        details = trace(self.ledger, receipts.quota, receipts.admission_receipts, evaluated=evaluated)
+                        event["asrs_conditions"] = details
+                        actual = self.assess_current(self.ledger)
+                        event["scope_finding"] = {"status": actual.status, "details": actual.proof}
+                        plan = registered_plan(
+                            self.ledger, receipts.quota, self.registry, actual, details, self.tools.remaining,
+                            select_check=select_check, validated_arguments=validated_arguments, action_key=action_key)
+                        plan["mode"] = "strict_auto"
+                        event["runtime_plan"] = plan
+                        next_action = plan["selected_action"] if proposed == candidate.identity else None
+                        signature = (json.dumps([next_action["tool"], next_action["arguments"]], sort_keys=True)
+                                     if next_action else None)
+                        if signature in self.strict_suggested:
+                            next_action = None
+                        result = decide([candidate], scope="incident", proposed=proposed, format_valid=True,
+                                        remaining_tools=max(0, self.tools.remaining),
+                                        remaining_models=max(0, self.agent.remaining),
+                                        next_action=next_action, next_action_model_cost=2)
+                        event["asrs_decision"] = result
+                        if result["decision"] != "continue":
+                            break
+                        self.strict_suggested.add(signature)
+                        read = execute_planned_read(self.ledger, self.tools, next_action, append=append_observation)
+                        automatic_reads.append({"decision_before": result, "conditions_before": details, **read})
+                        if read["status"] != "read":
+                            result = dict(result, decision="abstain", next_action=None,
+                                          reason="automatic_read_not_executed")
+                            event["asrs_decision"] = result
+                            break
                 except Exception as exc:
                     event["asrs_error"] = type(exc).__name__
                     return hold(state, step, event, "abstain", "Strict evidence validation failed.")
-                event["asrs_decision"] = result
+                if result["decision"] == "accept" and automatic_reads:
+                    # The previous review did not have access to these new observations.
+                    # Never accept a changed evidence state using that stale review.
+                    event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required")
+                    self.pending = {"reason": "The independent evidence changed. Submit a fresh draft for review.",
+                                    "new_observations": [{"receipt": read["receipt"],
+                                        "observation": self.ledger.raw(read["receipt"]["step"])}
+                                        for read in automatic_reads if read["status"] == "read"]}
+                    return hold(state, step, event, "continue", self.pending["reason"])
                 if result["decision"] == "accept":
                     if details["issues"] or actual.status != "supported" or review["verdict"] != "supported" or review["candidate_id"] != lead["id"]:
                         event["asrs_decision"] = dict(result, decision="abstain", reason="independent_or_review_guard")
                         return hold(state, step, event, "abstain", "Independent proof or review did not qualify the proposal.")
                     return self.submit_verified(step, event, actual)
-                if result["decision"] == "continue":
-                    self.strict_suggested.add(signature)
-                    self.pending = {"reason": result["reason"], "selected_check": next_action,
-                                    "open_gaps": details["diagnostic_gaps"]}
-                    return hold(state, step, event, "continue", "Acquire the selected scoped evidence and reassess the claim.")
                 return hold(state, step, event, "abstain", "Strict ASRS: " + result["reason"])
 
         return partial(StrictQuotaASRS, reuse=True)
