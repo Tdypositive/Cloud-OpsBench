@@ -1,0 +1,104 @@
+"""Label-blind native-read probe of the Boutique scheduling category.
+
+The recorded query-key enumeration is an oracle source-availability analysis,
+not the autonomous Agent's trajectory, accuracy, or efficiency.
+"""
+from argparse import ArgumentParser
+from collections import Counter
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+from benchmark_evidence_audit import ROOT, case_paths, parsed_queries, RESOURCE_KINDS
+from asrs_scheduling import CAUSES
+from asrs_decision import decide
+from observation_helpers import response_status
+
+
+def probe(root):
+    from adapters import engine
+    from evidence_ledger import EvidenceLedger
+    from asrs_snapshot import evaluate_snapshot
+    rows = []
+    with engine(root) as runtime:
+        from tools.snapshot import KubernetesTools
+        rules = runtime.component.load_rules()
+        for cache, case in case_paths(root, "boutique"):
+            if case.split("/")[1] != "scheduling":
+                continue
+            recorded = json.loads(cache.read_bytes())
+            native = KubernetesTools(str(cache.parent), system="boutique", namespace="boutique")
+            ledger = EvidenceLedger("boutique")
+            seen = set()
+            for tool, args, _ in parsed_queries(recorded):
+                kind = RESOURCE_KINDS.get(args.get("resource_type"))
+                if tool == "DescribeResource":
+                    if kind not in {"pod", "replicaset", "deployment", "node"} or not args.get("name"):
+                        continue
+                    if kind != "node" and args.get("namespace") != "boutique":
+                        continue
+                    args = dict(args)
+                    args.setdefault("namespace", None)
+                elif tool not in {"GetClusterConfiguration", "GetAppYAML"}:
+                    continue
+                signature = (tool, json.dumps(args, sort_keys=True))
+                if signature in seen:
+                    continue
+                seen.add(signature)
+                try:
+                    raw = getattr(native, tool)(**args)
+                    error = None
+                except (TypeError, ValueError) as exc:
+                    raw, error = "", type(exc).__name__
+                if not isinstance(raw, str):
+                    raw = json.dumps(raw, ensure_ascii=False)
+                ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_name=tool,
+                              action_input=args, observation=raw, error=error))
+            apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
+                    if pod["status"] == "Pending" and pod["scheduler_events"] and (pod.get("labels") or {}).get("app")}
+            candidates, details = [], []
+            for app in sorted(apps):
+                for cause in sorted(CAUSES):
+                    candidate, info = evaluate_snapshot(ledger, {"root_cause": cause, "fault_object": "app/" + app},
+                                                        runtime.component, rules)
+                    candidates.append(candidate)
+                    details.append({"identity": candidate.identity,
+                                    "conditions": {k: v.value for k, v in candidate.conditions.items()},
+                                    "blocked_nodes": info.get("blocked_nodes", {}),
+                                    "link_limit": info.get("link_limit"), "reason": info.get("reason"),
+                                    "unclassified_restrictions": info.get("unclassified_restrictions", [])})
+            local = [candidate.identity for candidate in candidates
+                     if decide(candidates, scope="snapshot", proposed=candidate.identity, format_valid=True,
+                               remaining_tools=0, remaining_models=0,
+                               acceptance_policy="bml_ablation")["decision"] == "accept"]
+            rows.append({"case": case, "native_reads": len(ledger.entries), "pending_apps": sorted(apps),
+                         "candidates": details, "local_ablation_opportunities": local})
+    if not rows:
+        raise ValueError("No Boutique scheduling caches found")
+    candidates = [c for row in rows for c in row["candidates"]]
+    local = [identity for row in rows for identity in row["local_ablation_opportunities"]]
+    by_cause = dict(Counter(identity.split("@", 1)[0] for identity in local))
+    bml = [c for c in candidates if all(c["conditions"][k] == "supported" for k in "BML")]
+    return {"scope": "oracle_native_read_opportunity_not_agent_performance",
+            "cases": len(rows), "cases_with_pending_apps": sum(bool(row["pending_apps"]) for row in rows),
+            "candidate_count": len(candidates), "bml_supported": len(bml),
+            "bml_supported_by_x": dict(Counter(c["conditions"]["X"] for c in bml)),
+            "fully_qualified": sum(all(v == "supported" for v in c["conditions"].values()) for c in candidates),
+            "cases_with_unique_local_ablation_opportunity": len(local),
+            "local_opportunities_by_cause": by_cause, "case_rows": rows, "live_model_requests": 0}
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, default=ROOT)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    result = probe(args.data_root)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with args.out.open("x", encoding="utf-8") as stream:
+        json.dump(result, stream, ensure_ascii=False, indent=2, sort_keys=True)
+    print(json.dumps({k: v for k, v in result.items() if k != "case_rows"}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
