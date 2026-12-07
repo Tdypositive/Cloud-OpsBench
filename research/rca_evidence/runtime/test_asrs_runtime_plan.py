@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace as NS
 from datetime import datetime
 
-from asrs_runtime_plan import registered_plan
+from asrs_runtime_plan import registered_plan, execute_planned_read
 
 
 class RuntimePlanTest(unittest.TestCase):
@@ -78,5 +78,49 @@ class RuntimePlanTest(unittest.TestCase):
     def test_refuted_candidate_no_forced_search(self):
         self.details['conditions']['L']['verdict']='refuted'
         self.assertEqual(self.run_plan()['availability'],[])
+
+class SharedReadTest(unittest.TestCase):
+    def setUp(self):
+        self.action = {"tool": "GetAdmissionAudit", "arguments": {"name": "a", "namespace": "ns"}}
+        self.ledger = NS(entries=[])
+        self.tools = NS(calls=0, remaining=1, reused={1: 7}, rejected={})
+        self.tools.execute = self.real_read
+
+    def real_read(self, tool, args):
+        self.tools.calls += 1
+        self.tools.remaining -= 1
+        return {"observation": "actual read", "error": None}
+
+    def append(self, ledger, tool, args, observation, error):
+        ledger.entries.append({"step": -1, "tool": tool, "args": args, "observation": observation, "error": error})
+
+    def test_read_charges_shared_budget_and_appends_once(self):
+        result = execute_planned_read(self.ledger, self.tools, self.action, append=self.append)
+        self.assertEqual(result["status"], "read")
+        self.assertEqual(self.tools.calls, 1)
+        self.assertEqual(result["receipt"], self.ledger.entries[0])
+        self.assertEqual(execute_planned_read(self.ledger, self.tools, self.action, append=self.append)["status"], "budget")
+        self.assertEqual(len(self.ledger.entries), 1)
+
+    def test_reuse_does_not_append_or_pollute_native_step(self):
+        def reuse(tool, args):
+            self.tools.reused[2] = 1
+            return {"observation": "reuse marker", "error": None}
+        self.tools.execute = reuse
+        self.assertEqual(execute_planned_read(self.ledger, self.tools, self.action, append=self.append)["status"], "no_new_read")
+        self.assertEqual(self.tools.reused, {1: 7})
+        self.assertEqual(self.ledger.entries, [])
+
+    def test_rejection_does_not_append(self):
+        def reject(tool, args):
+            self.tools.rejected[2] = "invalid"
+            return {"observation": None, "error": "invalid"}
+        self.tools.execute = reject
+        result = execute_planned_read(self.ledger, self.tools, self.action, append=self.append)
+        self.assertEqual(result["status"], "no_new_read")
+        self.assertEqual(result["response"]["error"], "invalid")
+        self.assertEqual(self.tools.rejected, {})
+        self.assertEqual(self.ledger.entries, [])
+
 
 if __name__=='__main__': unittest.main()
