@@ -4,11 +4,11 @@ import re
 
 import yaml
 
-from advisor import resource_type
-from evidence_aware_advisor import action_key
-from mechanism_evidence import cluster_snapshot
-from run_pilot import field, label_map, named, response_status, rows, sha
-from scoped_advisor import SCHEDULING_EVENT, REASON_SEPARATOR
+from observation_helpers import (
+    resource_type, action_key, cluster_snapshot, SCHEDULING_EVENT, REASON_SEPARATOR,
+)
+from ledger import sha
+from run_pilot import field, label_map, named, response_status, rows
 
 
 def deployment_manifest(raw, namespace, name):
