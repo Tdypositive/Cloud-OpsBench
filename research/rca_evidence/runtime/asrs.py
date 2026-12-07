@@ -30,6 +30,15 @@ def incident_hooks(engine, *, legacy=False):
                     except Exception as exc:
                         # A diagnostic-only observer must not change the frozen stopping policy.
                         details = {"trace_error": type(exc).__name__}
+                    if "trace_error" not in details and hasattr(self, "registry") and hasattr(self, "tools"):
+                        try:
+                            from claim_review import action_key, select_check, validated_arguments
+                            from asrs_runtime_plan import registered_plan
+                            details["runtime_plan"] = registered_plan(
+                                ledger, receipts.quota, self.registry, finding, details, self.tools.remaining,
+                                select_check=select_check, validated_arguments=validated_arguments, action_key=action_key)
+                        except Exception as exc:
+                            details["runtime_plan_error"] = type(exc).__name__
                     self.events[-1].setdefault("asrs_shadow", []).append(details)
                 return finding
 
