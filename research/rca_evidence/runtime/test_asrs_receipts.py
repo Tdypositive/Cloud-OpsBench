@@ -10,15 +10,17 @@ class ReceiptGuardTests(unittest.TestCase):
         self.report = {"namespace": "shop", "request_id": "r1", "target": "front",
                        "window_start": "2026-12-07T00:00:00+00:00",
                        "window_end": "2026-12-07T00:01:00+00:00"}
-        self.ledger = SimpleNamespace(namespace="shop", rows={"ReadReport": [(None, self.report)], "ReadRequest": []})
+        self.ledger = SimpleNamespace(namespace="shop", rows={"ReadReport": [(SimpleNamespace(id=0), self.report)], "ReadRequest": []})
         self.quota = SimpleNamespace(REQUEST_TOOL="ReadRequest", only=lambda ledger, tool: ledger.rows[tool],
                                      instant=lambda s: datetime.fromisoformat(s) if s else None,
                                      Assessment=lambda status, known, proof: SimpleNamespace(status=status, known=known, proof=proof))
         self.calls = 0
+        self.status = "supported"
+        self.proof = {"request_ref": 1}
 
         def original(ledger):
             self.calls += 1
-            return self.quota.Assessment("supported", frozenset({"request"}), {})
+            return self.quota.Assessment(self.status, frozenset({"request"}), self.proof)
 
         self.guard = guard_receipt_assessor(self.quota, original)
 
@@ -84,12 +86,60 @@ class ReceiptGuardTests(unittest.TestCase):
         self.add(200, 5).arguments = {}
         self.assertEqual(self.guard(self.ledger).status, "supported")
 
-    def test_missing_context_delegates(self):
+    def test_missing_context_blocks_terminal_proof(self):
         self.ledger.rows["ReadReport"] = []
-        self.assertEqual(self.guard(self.ledger).status, "supported")
+        self.assertEqual(self.guard(self.ledger).status, "unresolved")
+        self.assertEqual(self.calls, 1)
 
     def test_guard_idempotent(self):
         self.assertIs(guard_receipt_assessor(self.quota, self.guard), self.guard)
+
+    def test_cross_capture_terminal_proof_blocked_both_directions(self):
+        self.report["capture"] = "c1"
+        self.add(200, 1, capture="c2")
+        for status in ("supported", "refuted"):
+            self.status = status
+            result = self.guard(self.ledger)
+            self.assertEqual(result.status, "unresolved")
+            self.assertEqual(result.proof["status"], "terminal_proof_outside_request_scope")
+            self.assertFalse(result.known)
+
+    def test_scoped_refutation_and_references(self):
+        self.add(200, 1)
+        self.status = "refuted"
+        result = self.guard(self.ledger)
+        self.assertEqual(result.status, "refuted")
+        self.assertEqual(result.proof["request_scope"], {"report_ref": 0, "request_refs": [1], "report_bound": True})
+
+    def test_missing_proof_reference_blocks_terminal_status(self):
+        self.add(503, 1)
+        self.proof = {}
+        self.assertEqual(self.guard(self.ledger).status, "unresolved")
+
+    def test_same_audit_field_conflict(self):
+        self.add(503, 1, service_uid="a", failure_reason="downstream_no_eligible_backend")
+        self.add(503, 2, service_uid="b", failure_reason="other_failure")
+        result = self.guard(self.ledger)
+        self.assertEqual(result.status, "competing")
+        self.assertEqual(self.calls, 0)
+        self.assertEqual({row["field"] for row in result.proof["audit_field_conflicts"]}, {"service_uid", "failure_reason"})
+
+    def test_equivalent_timezones_and_missing_fields_not_conflict(self):
+        self.add(503, 1, service_uid="a")
+        self.add(503, 2, timestamp="2026-12-07T09:00:30+09:00")
+        self.assertEqual(self.guard(self.ledger).status, "supported")
+
+    def test_distinct_audits_do_not_create_field_conflict(self):
+        self.add(503, 1, service_uid="a")
+        self.add(503, 2, observation_id="audit2", service_uid="b")
+        self.assertEqual(self.guard(self.ledger).status, "supported")
+
+    def test_unresolved_remains_unresolved(self):
+        self.status = "unresolved"
+        self.proof = {"missing": ["request"]}
+        result = self.guard(self.ledger)
+        self.assertEqual(result.status, "unresolved")
+        self.assertEqual(result.proof["missing"], ["request"])
 
 
 if __name__ == "__main__":
