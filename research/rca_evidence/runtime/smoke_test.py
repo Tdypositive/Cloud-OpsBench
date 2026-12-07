@@ -19,14 +19,19 @@ INCIDENT = f"{STUDY}/{DUAL}/v3.1配额报障在线验收/results/quota-incident-
 RECEIPT = f"{STUDY}/{DUAL}/v3.1证据身份复用在线预实验/results/receipt-identity-20261207"
 
 
-def replay(path):
+def replay(path, *, prompt_mismatches=None):
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     consumed = []
 
     def completion(**kwargs):
         row = rows[len(consumed)]
-        if row["prompt_sha256"] != sha(kwargs["messages"][0]["content"].encode()):
-            raise ValueError(f"Archived prompt differs at request {len(consumed) + 1}")
+        actual = sha(kwargs["messages"][0]["content"].encode())
+        if row["prompt_sha256"] != actual:
+            if prompt_mismatches is None:
+                raise ValueError(f"Archived prompt differs at request {len(consumed) + 1}")
+            # Explicit fixed-response integration fixture, not exact replay.
+            prompt_mismatches.append({"request": len(consumed) + 1,
+                                      "archived": row["prompt_sha256"], "current": actual})
         consumed.append(row)
         usage = None if row["usage"] is None else SimpleNamespace(model_dump=lambda **_kwargs: row["usage"])
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=row["text"]),
@@ -388,11 +393,17 @@ def main(data_root):
                 or bml_snapshot["status"] != "accept" or local_conditions["X"] != "unknown"
                 or local_event["verification"] != "local_bml_ablation"):
             raise ValueError("BML ablation did not reproduce its separate local attribution contract")
-        sdk, consumed, expected = replay(path / SNAPSHOT)
+        # A different acquisition policy may change the prompt. Test the
+        # runtime and scoring contracts with a fixed response sequence,
+        # not counterfactual model quality or exact prompt equivalence.
+        direct_prompt_mismatches = []
+        sdk, consumed, expected = replay(path / SNAPSHOT, prompt_mismatches=direct_prompt_mismatches)
         direct_snapshot = runtime.kernel.dispatch("boutique/admission/41", path / "direct-snapshot",
                           r.Settings(acquisition="direct_fill"), sdk, snapshot_hooks(runtime, bml_ablation=True),
                           quota_online.QuotaContext)
         direct_reviews = json.loads((path / "direct-snapshot/reviews.json").read_text(encoding="utf-8"))
+        if not direct_reviews:
+            raise ValueError("Direct-fill fixed-response fixture did not reach a review: " + direct_snapshot["status"])
         direct_event = direct_reviews[-1]
         if (len(consumed) != expected or direct_snapshot["status"] != "accept"
                 or direct_snapshot["settings"]["acquisition"] != "direct_fill"
@@ -466,9 +477,11 @@ def main(data_root):
             raise ValueError("Strict automatic follow-up did not record, charge and reassess the admitted read")
         print(json.dumps({"development_frozen_pair": {"complete_cases": paired["complete_all_arm_cases"],
                                                        "acquisition_comparison": paired["acquisition_comparison"],
+                                                       "direct_fill_prompt_mismatches": direct_prompt_mismatches,
+                                                       "direct_fill_fixture": "fixed_responses_not_exact_replay",
                                                        "statuses": {k: v["status_counts"] for k, v in paired["arms"].items()},
                                                        "official_metrics": official,
-                                                       "scope": "one_replayed_development_case_not_live_accuracy"},
+                                                       "scope": "one_development_fixed_response_fixture_not_live_accuracy"},
                           "bml_ablation_snapshot": {"status": bml_snapshot["status"],
                                                        "conditions": local_conditions,
                                                        "qualification": local_gate["qualification"]},
