@@ -8,6 +8,7 @@ from decimal import Decimal
 import re
 
 from asrs_decision import Candidate, Finding
+from asrs_scheduling import CAUSES as SCHEDULING_CAUSES, scheduling_conditions
 
 QUOTA_CAUSES = {
     "namespace_cpu_quota_exceeded",
@@ -299,6 +300,8 @@ def evaluate_snapshot(ledger, proposal, component, rules):
     cause = proposal["root_cause"]
     if cause in CREATION_CAUSES:
         candidate, info = creation_conditions(ledger, proposal)
+    elif cause in SCHEDULING_CAUSES:
+        candidate, info = scheduling_conditions(ledger, proposal)
     elif cause in rules:
         candidate, info = component_conditions(ledger, proposal, component, rules[cause])
     else:
