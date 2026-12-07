@@ -39,10 +39,13 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
         if candidate.scope != "snapshot" or not unknown or any(
                 value in {"refuted", "conflict"} for value in relevant_conditions):
             continue
-        checks = info.get("next_checks", [])
+        if competition_mode:
+            from asrs_competition_plan import rival_read_set
+            checks, together, read_scope = rival_read_set(info)
+        else:
+            checks, together, read_scope = info.get("next_checks", []), bool(info.get("all_next_checks_required")), "local_condition"
         if not checks:
             continue
-        together = bool(info.get("all_next_checks_required"))
         current, rejected = {}, 0
         for row in checks:
             # Validate each offer independently. Global deduplication before
@@ -63,7 +66,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             current[key] = {"tool": wire["tool"], "arguments": args}
         complete = bool(current) and (not together or not rejected)
         count = len(current) if together else 1
-        group = {"candidate": candidate.identity, "unknown_local_conditions": unknown,
+        group = {"candidate": candidate.identity, "unknown_local_conditions": unknown, "read_scope": read_scope,
                  "required_together": together, "offered": len(checks),
                  "admitted_distinct_reads": len(current), "rejected_offers": rejected,
                  "nominal_reads_to_current_batch": count if complete else None,
