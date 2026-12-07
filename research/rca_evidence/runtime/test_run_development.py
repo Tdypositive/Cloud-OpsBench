@@ -1,0 +1,66 @@
+"""Development planning and paired accounting tests; no model or label access."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from run_development import ARMS, make_plan, verify_plan, summarize_records, arm_record
+
+
+class DevelopmentTest(unittest.TestCase):
+    def test_plan_freezes_explicit_cases_and_fingerprints(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            case = root / "benchmark/boutique/admission/41"
+            case.mkdir(parents=True)
+            (case / "tool_cache.json").write_text("{}", encoding="utf-8")
+            (case / "metadata.json").write_text("not parsed during planning", encoding="utf-8")
+            options = dict(model="fixture", temperature=0.6, qwen=False, tools=20, models=30,
+                           diagnostic_tokens=550, review_tokens=550, seed=7, code_revision="abc")
+            cases = ["boutique/admission/41"]
+            plan = make_plan(root, cases, **options)
+            self.assertEqual(make_plan(root, cases, **options), plan)
+            self.assertEqual(set(plan["assignments"][0]["arms"]), set(ARMS))
+            verify_plan(root, plan, "abc")
+            with self.assertRaises(ValueError):
+                verify_plan(root, plan, "different")
+            (case / "tool_cache.json").write_text('{"changed": true}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                verify_plan(root, plan, "abc")
+
+    def test_summary_does_not_drop_missing_pairs_or_claim_accuracy(self):
+        def row(status, tools, *, x=False):
+            return dict(status=status, tools=tools, model_calls=6, settings={"tools": 20, "models": 30},
+                        native_tool_steps=tools - 1, ledger_automatic_reads=1,
+                        x_only_block=x, gate_reason=None)
+        a, b = "boutique/admission/41", "boutique/admission/42"
+        records = {(a, "historical"): row("accept", 4), (a, "strict"): row("abstain", 5, x=True),
+                   (a, "bml_ablation"): row("accept", 5), (b, "historical"): row("accept", 4)}
+        result = summarize_records([a, b], records)
+        self.assertEqual(result["complete_three_arm_cases"], 1)
+        self.assertEqual(result["arms"]["strict"]["missing"], 1)
+        self.assertEqual(result["arms"]["strict"]["x_only_abstentions"], 1)
+        self.assertEqual(result["paired_transitions"]["strict"]["status_pairs"], {"accept->abstain": 1})
+        self.assertEqual(result["paired_transitions"]["strict"]["mean_paired_tool_delta"], 1)
+        self.assertEqual(result["arms"]["bml_ablation"]["accept_rate_planned_lower_bound"], 0.5)
+
+    def test_report_rejects_nonqualified_strict_accept(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            case = "boutique/admission/41"
+            rows = {
+                "result": {"case": case, "status": "accept", "predictions": [{}], "tools": 1,
+                           "model_calls": 2, "settings": {"tools": 20, "models": 30}},
+                "reviews": [{"asrs_decision": {"acceptance_policy": "strict", "decision": "accept",
+                            "proposed": "h", "conditions": {"h": dict(B="supported", M="supported", L="supported", X="unknown")}}}],
+                "ledger": [{"step": 1}],
+                "trace": {"steps": [{"action_type": "tool"}]},
+            }
+            for name, value in rows.items():
+                (path / (name + ".json")).write_text(json.dumps(value), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                arm_record(path, "strict", case)
+
+
+if __name__ == "__main__":
+    unittest.main()
