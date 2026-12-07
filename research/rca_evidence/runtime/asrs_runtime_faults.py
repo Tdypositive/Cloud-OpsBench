@@ -44,23 +44,27 @@ def probe_evidence(raw):
         return info
     # Reject multi-container views (including sidecars); the event must
     # refer to the one observed container, not a different service.
-    names = re.findall(r"(?m)^  ([a-z0-9][-a-z0-9]*):[ \t]*$", raw)
-    states = re.findall(r"(?m)^[ \t]+State:[ \t]*(\S+)[ \t]*$", raw)
+    containers = re.search(r"(?ms)^Containers:[ \t]*\r?\n(.*?)(?=^[^ \t\r\n][^\r\n]*:|\Z)", raw)
+    if not containers:
+        return info
+    body = containers[1]
+    names = re.findall(r"(?m)^  ([a-z0-9][-a-z0-9]*):[ \t]*$", body)
+    states = re.findall(r"(?m)^[ \t]+State:[ \t]*(\S+)[ \t]*$", body)
     if len(names) != 1 or states != ["Running"]:
         return info
-    port = one(raw, r"^[ \t]+Port:[ \t]*(\d+)/TCP[ \t]*$")
+    port = one(body, r"^[ \t]+Port:[ \t]*(\d+)/TCP[ \t]*$")
     ip = top_field(raw, "IP")
     try:
         if not ip or ipaddress.ip_address(ip).version != 4:
             return info
     except ValueError:
         return info
-    live, ready = probe_config(raw, "Liveness"), probe_config(raw, "Readiness")
+    live, ready = probe_config(body, "Liveness"), probe_config(body, "Readiness")
     if not port or not live or not ready:
         return info
     port = int(port)
     events = [line for line in raw.splitlines() if re.match(r"\s*Warning\s+Unhealthy\s+", line)]
-    restart = one(raw, r"^[ \t]+Restart Count:[ \t]*(\d+)[ \t]*$")
+    restart = one(body, r"^[ \t]+Restart Count:[ \t]*(\d+)[ \t]*$")
     killed = any(re.match(r"\s*Normal\s+Killing\s+", line)
                  and f"Container {names[0]} failed liveness probe, will be restarted" in line
                  for line in raw.splitlines())
@@ -100,10 +104,10 @@ def probe_evidence(raw):
 def memory_context(raw):
     # A sandbox OOM hint does not identify a container cgroup limit. Keep
     # the observed memory limit and error separate from causal conclusions.
-    match = re.search(r"(?m)^[ \t]+Limits:[ \t]*\n((?:[ \t]+[^\r\n]+\n)+)", raw)
+    match = re.search(r"(?m)^([ \t]+)Limits:[ \t]*\r?\n((?:\1[ \t]+[^\r\n]+\r?\n)+)", raw)
     limit = None
     if match:
-        value = one(match[1], r"^[ \t]+memory:[ \t]*(\S+)[ \t]*$")
+        value = one(match[2], r"^[ \t]+memory:[ \t]*(\S+)[ \t]*$")
         if value:
             parsed = quantity(value, "memory")
             if parsed is not None:
