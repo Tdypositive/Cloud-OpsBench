@@ -75,13 +75,19 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     for batch_key, batch in sorted(distinct_batches.items()):
         options = ((frozenset(batch["reads"]),) if batch["together"] else
                    tuple(frozenset({key}) for key in batch["reads"]))
-        joint = min((len(lead | rival) for lead in lead_options for rival in options), default=None)
+        costs = [(rival, min((len(lead | rival) for lead in lead_options), default=None))
+                 for rival in options]
+        joint = min((cost for _, cost in costs if cost is not None), default=None)
         batch["joint_minimum"] = joint
-        if joint is None or joint > remaining:
+        compatible = set().union(*(option for option, cost in costs if cost is not None and cost <= remaining))
+        batch["jointly_admitted_reads"] = sorted(compatible)
+        if not compatible:
             budget_incompatible.append(batch_key)
             continue
         slots = set()
         for key, wire in batch["reads"].items():
+            if key not in compatible:
+                continue
             slot = json.dumps([batch_key, key], ensure_ascii=False)
             slots.add(slot)
             wires[key] = wire
@@ -106,6 +112,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                 distinct_read_batches=[{"candidates": sorted(batch["candidates"]),
                                         "reads": sorted(batch["reads"]), "required_together": batch["together"],
                                         "nominal_joint_calls_with_lead": batch["joint_minimum"],
+                                        "jointly_admitted_reads": batch["jointly_admitted_reads"],
                                         "jointly_within_budget": batch["joint_minimum"] is not None and batch["joint_minimum"] <= remaining}
                                        for _, batch in sorted(distinct_batches.items())],
                 budget_incompatible_batches=len(budget_incompatible),
