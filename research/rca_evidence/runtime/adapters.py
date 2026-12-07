@@ -35,6 +35,12 @@ def engine(data_root):
             raw = path.read_bytes()
             migrated = raw.replace(b'D:/RCA/data/Cloud-OpsBench', data_root.as_posix().encode()).replace(
                 b'$WORKSPACE', workspace.as_posix().encode())
+            # Bind the shared action gate before any historical consumer imports
+            # claim_review. Retain the frozen callables only for parity tests.
+            if path.relative_to(workspace).as_posix() == f"{STUDY}/CDEA嵌入Agent/claim_review.py":
+                migrated += (b"\n\n_frozen_select_check = select_check\n"
+                             b"_frozen_validated_arguments = validated_arguments\n"
+                             b"from cdea_actions import select_check, validated_arguments\n")
             if raw != migrated:
                 path.write_bytes(migrated)
         dual = workspace / STUDY / DUAL
@@ -65,6 +71,11 @@ def engine(data_root):
         if (Path(evidence_ledger.__file__).resolve() != HERE / "evidence_ledger.py"
                 or kernel.core.EvidenceLedger is not evidence_ledger.EvidenceLedger):
             raise RuntimeError("Runtime evidence ledger is not the extracted implementation")
+        import claim_review
+        import cdea_actions
+        if (claim_review.select_check is not cdea_actions.select_check
+                or claim_review.validated_arguments is not cdea_actions.validated_arguments):
+            raise RuntimeError("Runtime did not bind the shared CDEA action gate")
         kernel.core.SOURCE = data_root
         yield SimpleNamespace(kernel=kernel, component=raw_component, target=target, model_module=budget_model,
                               model_class=BudgetModel, registry=registry, prefix=prefix, request_context=RequestContext,
