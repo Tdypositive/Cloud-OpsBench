@@ -62,13 +62,14 @@ def main():
         mode.add_argument("--models", type=int, default=30)
         mode.add_argument("--diagnostic-tokens", type=int, default=550)
         mode.add_argument("--review-tokens", type=int, default=550)
+        mode.add_argument("--asrs-policy", choices=("historical", "strict"), default="historical",
+                          help="Strict applies experimental scope-specific four-condition validators.")
         if name == "snapshot":
             mode.add_argument("--case", required=True, help="Snapshot path relative to benchmark/, e.g. boutique/admission/41")
         else:
             mode.add_argument("--receipts", required=True, type=Path, help="Trusted collector's normalized quota-request receipts")
             mode.add_argument("--window", help="A named window when the JSON file has multiple windows")
-            mode.add_argument("--asrs-policy", choices=("historical", "strict"), default="historical",
-                              help="Strict applies the four-condition gate to the supported request-window candidate.")
+
     parser.add_argument("--data-root", type=Path, default=REPO)
     args = parser.parse_args()
     if args.mode == "restore":
@@ -89,7 +90,7 @@ def main():
                 if len(parts) != 3 or parts[0] != "boutique" or not parts[2].isdecimal() or parts[1] in (".", ".."):
                     parser.error("The packaged snapshot route expects boutique/<fault-group>/<numeric-case>")
                 import quota_online
-                result = runtime.kernel.dispatch(args.case, args.output, settings, sdk, snapshot_hooks(runtime), quota_online.QuotaContext)
+                result = runtime.kernel.dispatch(args.case, args.output, settings, sdk, snapshot_hooks(runtime, strict=args.asrs_policy == "strict"), quota_online.QuotaContext)
             else:
                 supplied = decode(args.receipts)
                 result = dispatch_incident(runtime, supplied[args.window] if args.window else supplied, args.output, settings, sdk,
