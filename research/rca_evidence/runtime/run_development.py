@@ -25,6 +25,15 @@ from cdea import DEFAULT_TOOL_LIMIT
 
 ROOT = Path(__file__).resolve().parents[3]
 ARMS = ("historical", "strict", "bml_ablation")
+FACTORIAL_ARMS = ARMS + ("bml_direct_fill",)
+
+
+def acquisition(arm):
+    return "direct_fill" if arm == "bml_direct_fill" else "cdea"
+
+
+def acceptance(arm):
+    return "bml_ablation" if arm == "bml_direct_fill" else arm
 METRICS = ("CA", "FA", "JRA", "MC", "EOC", "ECR", "EE", "steps", "RAR", "invalid_actions")
 
 
@@ -71,22 +80,23 @@ def case_fingerprint(root, case):
 
 
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False):
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
     if not model or tools < 0 or min(models, diagnostic_tokens, review_tokens) <= 0:
         raise ValueError("Invalid model or budget")
+    selected_arms = FACTORIAL_ARMS if include_cdea_ablation else ARMS
     rng = random.Random(seed)
     order = sorted(cases)
     rng.shuffle(order)
     assignments = []
     for case in order:
-        arms = list(ARMS)
+        arms = list(selected_arms)
         rng.shuffle(arms)
         assignments.append({"case": case, "arms": arms, "files": case_fingerprint(root, case)})
     return {"schema": 1, "purpose": "development_only_not_confirmatory_test",
             "code_revision": code_revision, "seed": seed, "model": model,
-            "temperature": temperature, "qwen": qwen, "arms": list(ARMS),
+            "temperature": temperature, "qwen": qwen, "arms": list(selected_arms),
             "settings": {"tools": tools, "models": models,
                          "diagnostic_tokens": diagnostic_tokens, "review_tokens": review_tokens},
             "assignments": assignments}
@@ -94,18 +104,18 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
 
 def verify_plan(root, plan, code_revision):
     if (plan.get("schema") != 1 or plan["code_revision"] != code_revision
-            or tuple(plan["arms"]) != ARMS or not plan["assignments"]):
+            or tuple(plan["arms"]) not in (ARMS, FACTORIAL_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
     cases = [a["case"] for a in plan["assignments"]]
     if len(set(cases)) != len(cases):
         raise ValueError("Duplicate planned case")
     for item in plan["assignments"]:
-        if sorted(item["arms"]) != sorted(ARMS) or item["files"] != case_fingerprint(root, item["case"]):
+        if sorted(item["arms"]) != sorted(plan["arms"]) or item["files"] != case_fingerprint(root, item["case"]):
             raise ValueError("Plan or case data changed: " + item["case"])
 
 
 def arm_path(output, case, arm):
-    if arm not in ARMS or not re.fullmatch(r"boutique/[a-z_]+/\d+", case):
+    if arm not in FACTORIAL_ARMS or not re.fullmatch(r"boutique/[a-z_]+/\d+", case):
         raise ValueError("Invalid case or arm")
     return output / case / arm
 
@@ -121,7 +131,8 @@ def run_plan(root, plan, output, api_base):
     with engine(root) as runtime:
         import quota_online
         r = runtime.kernel.r
-        settings = r.Settings(goal=r.SNAPSHOT_GOAL, **plan["settings"])
+        settings = {arm: r.Settings(goal=r.SNAPSHOT_GOAL, acquisition=acquisition(arm), **plan["settings"])
+                    for arm in plan["arms"]}
         args = SimpleNamespace(api_base=api_base, model=plan["model"], qwen=plan["qwen"],
                                temperature=plan["temperature"])
         with model_client(args, runtime) as sdk:
@@ -130,8 +141,8 @@ def run_plan(root, plan, output, api_base):
                     case = item["case"]
                     try:
                         result = runtime.kernel.dispatch(
-                            case, arm_path(output, case, arm), settings, sdk,
-                            snapshot_hooks(runtime, strict=arm == "strict", bml_ablation=arm == "bml_ablation"),
+                            case, arm_path(output, case, arm), settings[arm], sdk,
+                            snapshot_hooks(runtime, strict=arm == "strict", bml_ablation=acceptance(arm) == "bml_ablation"),
                             quota_online.QuotaContext)
                         print(json.dumps({"case": case, "arm": arm, "status": result["status"],
                                           "tools": result["tools"], "model_calls": result["model_calls"]}), flush=True)
@@ -157,13 +168,15 @@ def arm_record(path, arm, case):
     ledger = read(path / "ledger.json")
     trace = read(path / "trace.json")
     gate = next((e["asrs_decision"] for e in reversed(events) if "asrs_decision" in e), {})
-    if gate and gate.get("acceptance_policy") != arm:
+    if result["settings"].get("acquisition", "cdea") != acquisition(arm):
+        raise ValueError("Result acquisition differs from planned arm")
+    if gate and gate.get("acceptance_policy") != acceptance(arm):
         raise ValueError("Result policy differs from planned arm")
     conditions = gate.get("conditions", {}).get(gate.get("proposed"), {})
     if arm != "historical" and result["status"] == "accept":
         if (not gate or gate["decision"] != "accept"
                 or arm == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
-                or arm == "bml_ablation" and gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"):
+                or acceptance(arm) == "bml_ablation" and gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"):
             raise ValueError("Accepted result lacks its required policy decision")
     return {"case": case, "arm": arm, "status": result["status"], "tools": result["tools"],
             "model_calls": result["model_calls"], "settings": result["settings"],
@@ -180,14 +193,16 @@ def mean(values):
     return sum(values) / len(values) if values else None
 
 
-def summarize_records(cases, records):
-    by_case = {case: {arm: records.get((case, arm)) for arm in ARMS} for case in cases}
+def summarize_records(cases, records, arms=ARMS):
+    def comparable(settings):
+        return {k: v for k, v in settings.items() if k != "acquisition"}
+    by_case = {case: {arm: records.get((case, arm)) for arm in arms} for case in cases}
     paired = [case for case, arms in by_case.items() if all(arms.values())]
     for case in paired:
-        if any(by_case[case][arm]["settings"] != by_case[case][ARMS[0]]["settings"] for arm in ARMS[1:]):
+        if any(comparable(by_case[case][arm]["settings"]) != comparable(by_case[case][ARMS[0]]["settings"]) for arm in arms[1:]):
             raise ValueError("Compared arms used different settings: " + case)
     arm_summary = {}
-    for arm in ARMS:
+    for arm in arms:
         completed = [r[arm] for r in by_case.values() if r[arm]]
         accepted = sum(r["status"] == "accept" for r in completed)
         arm_summary[arm] = {
@@ -203,14 +218,26 @@ def summarize_records(cases, records):
             "gate_reasons": dict(Counter(r["gate_reason"] for r in completed if r["gate_reason"])),
         }
     transitions = {}
-    for arm in ARMS[1:]:
+    for arm in arms[1:]:
         transitions[arm] = {
             "status_pairs": dict(Counter(by_case[c]["historical"]["status"] + "->" + by_case[c][arm]["status"] for c in paired)),
             "mean_paired_tool_delta": mean([by_case[c][arm]["tools"] - by_case[c]["historical"]["tools"] for c in paired]),
             "mean_paired_model_delta": mean([by_case[c][arm]["model_calls"] - by_case[c]["historical"]["model_calls"] for c in paired]),
         }
+    acquisition_pair = [case for case, values in by_case.items()
+                        if "bml_direct_fill" in values and values["bml_direct_fill"] and values["bml_ablation"]]
+    acquisition_comparison = None
+    if "bml_direct_fill" in arms:
+        for case in acquisition_pair:
+            if comparable(by_case[case]["bml_ablation"]["settings"]) != comparable(by_case[case]["bml_direct_fill"]["settings"]):
+                raise ValueError("Acquisition pair settings differ: " + case)
+        acquisition_comparison = {"paired_cases": len(acquisition_pair),
+            "status_pairs": dict(Counter(by_case[c]["bml_direct_fill"]["status"] + "->" + by_case[c]["bml_ablation"]["status"] for c in acquisition_pair)),
+            "mean_cdea_minus_direct_fill_tools": mean([by_case[c]["bml_ablation"]["tools"] - by_case[c]["bml_direct_fill"]["tools"] for c in acquisition_pair]),
+            "mean_cdea_minus_direct_fill_models": mean([by_case[c]["bml_ablation"]["model_calls"] - by_case[c]["bml_direct_fill"]["model_calls"] for c in acquisition_pair])}
     return {"scope": "development_decisions_no_accuracy_claim", "planned_cases": len(cases),
-            "complete_three_arm_cases": len(paired), "arms": arm_summary,
+            "complete_three_arm_cases": sum(all(by_case[c].get(a) for a in ARMS) for c in cases),
+            "complete_all_arm_cases": len(paired), "acquisition_comparison": acquisition_comparison, "arms": arm_summary,
             "paired_transitions": transitions,
             "note": "Charged reads and native tool steps are different; automatic evidence may reside in the ledger sidecar."}
 
@@ -219,11 +246,11 @@ def report(output):
     plan = read(output / "plan.json")
     cases = [a["case"] for a in plan["assignments"]]
     records = {(case, arm): arm_record(arm_path(output, case, arm), arm, case)
-               for case in cases for arm in ARMS}
+               for case in cases for arm in plan["arms"]}
     for record in records.values():
         if record is not None and any(record["settings"].get(k) != v for k, v in plan["settings"].items()):
             raise ValueError("Completed run does not match the frozen budgets")
-    return summarize_records(cases, records)
+    return summarize_records(cases, records, tuple(plan["arms"]))
 
 
 def score(root, output):
@@ -240,7 +267,7 @@ def score(root, output):
         for case in cases:
             _, category, name = case.split("/")
             label_root = root / "process-label/boutique" / category
-            for arm in ARMS:
+            for arm in plan["arms"]:
                 path = arm_path(output, case, arm)
                 if not (path / "result.json").is_file() or not (path / "trace.json").is_file():
                     missing.append({"case": case, "arm": arm, "reason": "missing_run"})
@@ -256,12 +283,12 @@ def score(root, output):
                 shutil.copyfile(path / "trace.json", target)
                 detail = evaluate_case(name, label_root, agent_root)
                 details[(case, arm)] = detail["metrics"]
-    common = [case for case in cases if all((case, arm) in details for arm in ARMS)]
+    common = [case for case in cases if all((case, arm) in details for arm in plan["arms"])]
     return {"scope": "official_evaluator_on_unchanged_native_traces",
             "planned_cases": len(cases), "common_scored_cases": len(common),
             "missing": missing, "metrics_on_common_cases": {
                 arm: {metric: mean([details[(case, arm)][metric] for case in common]) for metric in METRICS}
-                for arm in ARMS}, "diagnostics": diagnostics}
+                for arm in plan["arms"]}, "diagnostics": diagnostics}
 
 
 def main():
@@ -278,6 +305,7 @@ def main():
     prepare.add_argument("--models", type=int, default=30)
     prepare.add_argument("--diagnostic-tokens", type=int, default=550)
     prepare.add_argument("--review-tokens", type=int, default=550)
+    prepare.add_argument("--include-cdea-ablation", action="store_true")
     prepare.add_argument("--seed", type=int, default=20261208)
     execute = commands.add_parser("run")
     execute.add_argument("--plan", type=Path, required=True)
@@ -293,9 +321,9 @@ def main():
         plan = make_plan(root, args.case, model=args.model, temperature=args.temperature,
                          qwen=args.qwen, tools=args.tools, models=args.models,
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
-                         seed=args.seed, code_revision=revision(ROOT))
+                         seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation)
         write(args.plan, plan)
-        print(json.dumps({"cases": len(plan["assignments"]), "arms": list(ARMS), "plan": str(args.plan)}))
+        print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
     elif args.command == "run":
         run_plan(root, read(args.plan), args.output, args.api_base)
     else:
