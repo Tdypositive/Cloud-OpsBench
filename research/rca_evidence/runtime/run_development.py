@@ -1,0 +1,305 @@
+"""Matched snapshot development experiments, with separate post-run scoring.
+
+prepare: freeze explicit development cases, settings, case fingerprints and arm order.
+run: execute the three arms using the same native snapshot harness and model.
+report: summarize decisions and actual budgets without labels.
+score: invoke the original Cloud-OpsBench evaluator on the unchanged native traces.
+
+No API requests are made by prepare/report/score. The explicit run command
+requires the approved model endpoint and credentials configured by adapters.
+"""
+import argparse
+from collections import Counter
+from hashlib import sha256
+import json
+from pathlib import Path
+import random
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from cdea import DEFAULT_TOOL_LIMIT
+
+ROOT = Path(__file__).resolve().parents[3]
+ARMS = ("historical", "strict", "bml_ablation")
+METRICS = ("CA", "FA", "JRA", "MC", "EOC", "ECR", "EE", "steps", "RAR", "invalid_actions")
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as f:
+        json.dump(value, f, ensure_ascii=False, indent=2, sort_keys=True)
+
+
+def sha_file(path):
+    return sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def revision(root):
+    result = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                            check=True, capture_output=True, text=True)
+    return result.stdout.strip()
+
+
+def case_path(root, case):
+    if not re.fullmatch(r"boutique/[a-z_]+/\d+", case):
+        raise ValueError("Expected an explicit boutique/<category>/<case> identifier")
+    path = (root / "benchmark" / case).resolve()
+    if not path.is_relative_to((root / "benchmark").resolve()) or not (path / "tool_cache.json").is_file():
+        raise ValueError("Benchmark case not found: " + case)
+    return path
+
+
+def case_fingerprint(root, case):
+    path = case_path(root, case)
+    files = {name: sha_file(path / name) for name in ("tool_cache.json", "raw_data/logs.json", "metadata.json")}
+    # Hash metadata bytes only; no result field is parsed before scoring.
+    # The code directory is tool-visible snapshot data, not a label source.
+    code = path / "code"
+    if code.is_dir():
+        for source in sorted(code.rglob("*")):
+            if source.is_file() and source.resolve().is_relative_to(code.resolve()):
+                files[source.relative_to(path).as_posix()] = sha_file(source)
+    return files
+
+
+def make_plan(root, cases, *, model, temperature, qwen, tools, models,
+              diagnostic_tokens, review_tokens, seed, code_revision):
+    if not cases or len(set(cases)) != len(cases):
+        raise ValueError("Provide distinct explicit development cases")
+    if not model or tools < 0 or min(models, diagnostic_tokens, review_tokens) <= 0:
+        raise ValueError("Invalid model or budget")
+    rng = random.Random(seed)
+    order = sorted(cases)
+    rng.shuffle(order)
+    assignments = []
+    for case in order:
+        arms = list(ARMS)
+        rng.shuffle(arms)
+        assignments.append({"case": case, "arms": arms, "files": case_fingerprint(root, case)})
+    return {"schema": 1, "purpose": "development_only_not_confirmatory_test",
+            "code_revision": code_revision, "seed": seed, "model": model,
+            "temperature": temperature, "qwen": qwen, "arms": list(ARMS),
+            "settings": {"tools": tools, "models": models,
+                         "diagnostic_tokens": diagnostic_tokens, "review_tokens": review_tokens},
+            "assignments": assignments}
+
+
+def verify_plan(root, plan, code_revision):
+    if (plan.get("schema") != 1 or plan["code_revision"] != code_revision
+            or tuple(plan["arms"]) != ARMS or not plan["assignments"]):
+        raise ValueError("Plan revision or schema mismatch")
+    cases = [a["case"] for a in plan["assignments"]]
+    if len(set(cases)) != len(cases):
+        raise ValueError("Duplicate planned case")
+    for item in plan["assignments"]:
+        if sorted(item["arms"]) != sorted(ARMS) or item["files"] != case_fingerprint(root, item["case"]):
+            raise ValueError("Plan or case data changed: " + item["case"])
+
+
+def arm_path(output, case, arm):
+    if arm not in ARMS or not re.fullmatch(r"boutique/[a-z_]+/\d+", case):
+        raise ValueError("Invalid case or arm")
+    return output / case / arm
+
+
+def run_plan(root, plan, output, api_base):
+    from adapters import engine, model_client
+    from asrs import snapshot_hooks
+
+    verify_plan(root, plan, revision(ROOT))
+    output.mkdir(parents=True, exist_ok=False)
+    write(output / "plan.json", plan)
+    errors = []
+    with engine(root) as runtime:
+        import quota_online
+        r = runtime.kernel.r
+        settings = r.Settings(goal=r.SNAPSHOT_GOAL, **plan["settings"])
+        args = SimpleNamespace(api_base=api_base, model=plan["model"], qwen=plan["qwen"],
+                               temperature=plan["temperature"])
+        with model_client(args, runtime) as sdk:
+            for item in plan["assignments"]:
+                for arm in item["arms"]:
+                    case = item["case"]
+                    try:
+                        result = runtime.kernel.dispatch(
+                            case, arm_path(output, case, arm), settings, sdk,
+                            snapshot_hooks(runtime, strict=arm == "strict", bml_ablation=arm == "bml_ablation"),
+                            quota_online.QuotaContext)
+                        print(json.dumps({"case": case, "arm": arm, "status": result["status"],
+                                          "tools": result["tools"], "model_calls": result["model_calls"]}), flush=True)
+                    except Exception as exc:
+                        # Record only the error type; provider exceptions may include
+                        # request details. Never fabricate results or rerun silently.
+                        errors.append({"case": case, "arm": arm, "error": type(exc).__name__})
+                        print(json.dumps(errors[-1]), flush=True)
+    write(output / "run_errors.json", errors)
+
+
+def arm_record(path, arm, case):
+    result_path = path / "result.json"
+    if not result_path.is_file():
+        return None
+    result = read(result_path)
+    if result["case"] != case or (result["status"] == "accept") != bool(result["predictions"]):
+        raise ValueError("Result identity or submission status differs from trace contract")
+    if not (0 <= result["tools"] <= result["settings"]["tools"]
+            and 0 <= result["model_calls"] <= result["settings"]["models"]):
+        raise ValueError("Result budget exceeded")
+    events = read(path / "reviews.json")
+    ledger = read(path / "ledger.json")
+    trace = read(path / "trace.json")
+    gate = next((e["asrs_decision"] for e in reversed(events) if "asrs_decision" in e), {})
+    if gate and gate.get("acceptance_policy") != arm:
+        raise ValueError("Result policy differs from planned arm")
+    conditions = gate.get("conditions", {}).get(gate.get("proposed"), {})
+    if arm != "historical" and result["status"] == "accept":
+        if (not gate or gate["decision"] != "accept"
+                or arm == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
+                or arm == "bml_ablation" and gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"):
+            raise ValueError("Accepted result lacks its required policy decision")
+    return {"case": case, "arm": arm, "status": result["status"], "tools": result["tools"],
+            "model_calls": result["model_calls"], "settings": result["settings"],
+            "native_tool_steps": sum(s.get("action_type") == "tool" for s in trace["steps"]),
+            "ledger_automatic_reads": sum(e["step"] < 0 for e in ledger),
+            "conditions": conditions, "gate_reason": gate.get("reason"),
+            "qualification": gate.get("qualification"),
+            "x_only_block": bool(result["status"] == "abstain"
+                            and all(conditions.get(k) == "supported" for k in "BML")
+                            and conditions.get("X") == "unknown")}
+
+
+def mean(values):
+    return sum(values) / len(values) if values else None
+
+
+def summarize_records(cases, records):
+    by_case = {case: {arm: records.get((case, arm)) for arm in ARMS} for case in cases}
+    paired = [case for case, arms in by_case.items() if all(arms.values())]
+    for case in paired:
+        if any(by_case[case][arm]["settings"] != by_case[case][ARMS[0]]["settings"] for arm in ARMS[1:]):
+            raise ValueError("Compared arms used different settings: " + case)
+    arm_summary = {}
+    for arm in ARMS:
+        completed = [r[arm] for r in by_case.values() if r[arm]]
+        accepted = sum(r["status"] == "accept" for r in completed)
+        arm_summary[arm] = {
+            "completed": len(completed), "missing": len(cases) - len(completed),
+            "status_counts": dict(Counter(r["status"] for r in completed)),
+            "accept_rate_completed": accepted / len(completed) if completed else None,
+            "accept_rate_planned_lower_bound": accepted / len(cases) if cases else None,
+            "mean_charged_tools": mean([r["tools"] for r in completed]),
+            "mean_model_calls": mean([r["model_calls"] for r in completed]),
+            "mean_native_tool_steps": mean([r["native_tool_steps"] for r in completed]),
+            "automatic_ledger_reads": sum(r["ledger_automatic_reads"] for r in completed),
+            "x_only_abstentions": sum(r["x_only_block"] for r in completed),
+            "gate_reasons": dict(Counter(r["gate_reason"] for r in completed if r["gate_reason"])),
+        }
+    transitions = {}
+    for arm in ARMS[1:]:
+        transitions[arm] = {
+            "status_pairs": dict(Counter(by_case[c]["historical"]["status"] + "->" + by_case[c][arm]["status"] for c in paired)),
+            "mean_paired_tool_delta": mean([by_case[c][arm]["tools"] - by_case[c]["historical"]["tools"] for c in paired]),
+            "mean_paired_model_delta": mean([by_case[c][arm]["model_calls"] - by_case[c]["historical"]["model_calls"] for c in paired]),
+        }
+    return {"scope": "development_decisions_no_accuracy_claim", "planned_cases": len(cases),
+            "complete_three_arm_cases": len(paired), "arms": arm_summary,
+            "paired_transitions": transitions,
+            "note": "Charged reads and native tool steps are different; automatic evidence may reside in the ledger sidecar."}
+
+
+def report(output):
+    plan = read(output / "plan.json")
+    cases = [a["case"] for a in plan["assignments"]]
+    records = {(case, arm): arm_record(arm_path(output, case, arm), arm, case)
+               for case in cases for arm in ARMS}
+    return summarize_records(cases, records)
+
+
+def score(root, output):
+    """Post-run official metrics; labels are accessed only in this phase."""
+    plan = read(output / "plan.json")
+    verify_plan(root, plan, revision(ROOT))
+    diagnostics = report(output)
+    cases = [a["case"] for a in plan["assignments"]]
+    sys.path.insert(0, str(root / "agents/cloudops_skill_agent"))
+    from evaluation import evaluate_case
+
+    details, missing = {}, []
+    with TemporaryDirectory(prefix="rca-dev-official-") as temp:
+        for case in cases:
+            _, category, name = case.split("/")
+            label_root = root / "process-label/boutique" / category
+            for arm in ARMS:
+                path = arm_path(output, case, arm)
+                if not (path / "result.json").is_file() or not (path / "trace.json").is_file():
+                    missing.append({"case": case, "arm": arm, "reason": "missing_run"})
+                    continue
+                if not (label_root / name / "milestone.json").is_file():
+                    missing.append({"case": case, "arm": arm, "reason": "missing_process_label"})
+                    continue
+                # Preserve the official evaluator's path and scoring convention.
+                # Copy the native trace, do not inject sidecar reads or rerank.
+                agent_root = Path(temp) / arm / category
+                target = agent_root / name / (name + ".json")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path / "trace.json", target)
+                detail = evaluate_case(name, label_root, agent_root)
+                details[(case, arm)] = detail["metrics"]
+    common = [case for case in cases if all((case, arm) in details for arm in ARMS)]
+    return {"scope": "official_evaluator_on_unchanged_native_traces",
+            "planned_cases": len(cases), "common_scored_cases": len(common),
+            "missing": missing, "metrics_on_common_cases": {
+                arm: {metric: mean([details[(case, arm)][metric] for case in common]) for metric in METRICS}
+                for arm in ARMS}, "diagnostics": diagnostics}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, default=ROOT)
+    commands = parser.add_subparsers(dest="command", required=True)
+    prepare = commands.add_parser("prepare")
+    prepare.add_argument("--case", action="append", required=True)
+    prepare.add_argument("--plan", type=Path, required=True)
+    prepare.add_argument("--model", required=True)
+    prepare.add_argument("--temperature", type=float, default=0.6)
+    prepare.add_argument("--qwen", action="store_true")
+    prepare.add_argument("--tools", type=int, default=DEFAULT_TOOL_LIMIT)
+    prepare.add_argument("--models", type=int, default=30)
+    prepare.add_argument("--diagnostic-tokens", type=int, default=550)
+    prepare.add_argument("--review-tokens", type=int, default=550)
+    prepare.add_argument("--seed", type=int, default=20261208)
+    execute = commands.add_parser("run")
+    execute.add_argument("--plan", type=Path, required=True)
+    execute.add_argument("--output", type=Path, required=True)
+    execute.add_argument("--api-base")
+    for name in ("report", "score"):
+        command = commands.add_parser(name)
+        command.add_argument("--output", type=Path, required=True)
+        command.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    root = args.data_root.resolve()
+    if args.command == "prepare":
+        plan = make_plan(root, args.case, model=args.model, temperature=args.temperature,
+                         qwen=args.qwen, tools=args.tools, models=args.models,
+                         diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
+                         seed=args.seed, code_revision=revision(ROOT))
+        write(args.plan, plan)
+        print(json.dumps({"cases": len(plan["assignments"]), "arms": list(ARMS), "plan": str(args.plan)}))
+    elif args.command == "run":
+        run_plan(root, read(args.plan), args.output, args.api_base)
+    else:
+        result = report(args.output) if args.command == "report" else score(root, args.output)
+        write(args.out, result)
+        print(json.dumps(result, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
