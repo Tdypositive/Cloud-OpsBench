@@ -66,6 +66,7 @@ def main():
         mode.add_argument("--asrs-policy", choices=policies, default="historical",
                           help="Strict requires all four conditions; bml_ablation is a local-attribution experiment only.")
         if name == "snapshot":
+            mode.add_argument("--acquisition", choices=("cdea", "direct_fill"), default="cdea")
             mode.add_argument("--case", required=True, help="Snapshot path relative to benchmark/, e.g. boutique/admission/41")
         else:
             mode.add_argument("--receipts", required=True, type=Path, help="Trusted collector's normalized quota-request receipts")
@@ -83,6 +84,7 @@ def main():
                               "component_rules": sorted(runtime.component.load_rules())}))
             return
         settings = r.Settings(goal=r.INCIDENT_GOAL if args.mode == "incident" else r.SNAPSHOT_GOAL,
+                              acquisition=getattr(args, 'acquisition', 'cdea'),
                               tools=args.tools, models=args.models, diagnostic_tokens=args.diagnostic_tokens,
                               review_tokens=args.review_tokens)
         with model_client(args, runtime) as sdk:
