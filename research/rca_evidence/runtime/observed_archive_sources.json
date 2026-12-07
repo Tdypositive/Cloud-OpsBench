@@ -4,7 +4,7 @@
   "workflow_run": 47878095866,
   "job": 146835129301,
   "replay_status": "failed",
-  "scope": "observed imports only; not complete or minimal dependency closure",
+  "scope": "historically observed imports plus explicitly marked manifest-located dependency candidates; not complete or minimal dependency closure",
   "sources": [
     {
       "module": "advisor",
@@ -575,6 +575,18 @@
       "module": "controller",
       "path": "预实验_v2.2_2026-11-30/集成预实验/controller.py",
       "sha256": "7b46c1b4b44c69f4d4d82e245c31971fe16b58bfa91951044ec54a93cc4ec895"
+    },
+    {
+      "module": "audit_cold_start",
+      "path": "cloudopsbench_path_audit/audit_cold_start.py",
+      "sha256": "ed2da903fe4b95c050c668c9e4a39c5b1e1eaaceb436c8608874d26b14b90b09",
+      "selection": "manifest-located dependency candidate"
+    },
+    {
+      "module": "evidence_semantics",
+      "path": "cloudopsbench_path_audit/evidence_semantics.py",
+      "sha256": "d1aacd2a3c2021c60b46ab2f5da4a326cf04f8b110095f92bf3cacc29d152f81",
+      "selection": "manifest-located dependency candidate"
     }
   ]
 }
