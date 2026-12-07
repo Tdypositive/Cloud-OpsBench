@@ -446,8 +446,12 @@ def main(data_root):
                     or event["asrs_decision"]["acceptance_policy"] != "bml_ablation"
                     or event["runtime_plan"]["strategy"] != strategy):
                 raise ValueError("Controlled acquisition fixture did not bind its selected policy")
+            advice = json.loads((path / folder / "advice.json").read_text(encoding="utf-8"))
+            decisions = [row["decision"] for row in advice if row.get("decision")]
+            if not decisions or any(row.get("strategy") != strategy for row in decisions):
+                raise ValueError("BudgetAdvisor did not use the configured acquisition strategy")
             fixture_results[strategy] = {"status": fixture["status"], "tools": fixture["tools"],
-                                         "model_calls": fixture["model_calls"]}
+                                         "model_calls": fixture["model_calls"], "advisor_decisions": len(decisions)}
         from run_development import make_plan, write, report as development_report, score as development_score, arm_path, revision
         from shutil import copytree
         development = path / "development-replay"
