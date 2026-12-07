@@ -154,6 +154,10 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                                 "validator_batch_plans": sum("read_goal_scope" in p for p in plans),
                                 "competition_gaps": gaps,
                                 "condition_checkpoints": checkpoints,
+                                "local_link_priority": {
+                                    "plans_with_feasible_test": sum(bool(p.get("local_link_test_priority", {}).get("nominal_costs")) for p in plans),
+                                    "plans_with_changed_cdea_selection": sum(bool(p.get("local_link_test_priority", {}).get("priority_changed_selection")) for p in plans),
+                                    "actual_selected_priority_actions": sum(p.get("reason") == "prioritize_feasible_local_link_test" for p in plans)},
                                 "seed_reads": len(ledger.entries)-len(executed),
                                 "competition_followup_probes": [competition_followup_probe(
                                     ledger, gap["proposed"], registry, runtime, rules, strategy) for gap in gaps],
