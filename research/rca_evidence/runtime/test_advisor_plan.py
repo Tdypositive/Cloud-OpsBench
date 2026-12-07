@@ -72,6 +72,19 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertIsNone(self.choices([self.row(["pod-a", self.offer("pod-b", 99)])]))
         self.assertIsNone(self.choices([self.row(["pod-a", "pod-b"])], 1))
 
+    def test_advisor_specific_batch_retains_both_read_obligations(self):
+        primary = self.offer("pod-a")
+        second = self.offer("pod-b")
+        row = self.candidate, {"next_checks": [primary],
+                               "advisor_read_batch": [primary, second]}
+        question, checks, _ = self.choices([row], 2)
+        decision = advice_decision(question, checks, 2)
+        self.assertEqual(len(checks), 2)
+        self.assertEqual(len(decision["branches"]), 1)
+        self.assertEqual(decision["nominal_calls_to_branch"], 2)
+        self.assertEqual(decision["verified_slots"], [])
+        self.assertIsNone(self.choices([row], 1))
+
     def test_removed_member_is_not_a_verified_read(self):
         question, checks, _ = self.choices([self.row(["pod-a", "pod-b"])])
         decision = advice_decision(question, checks[:1], 3)
