@@ -1,6 +1,7 @@
 """Label-blind inventory of Cloud-OpsBench snapshot evidence sources.
 
-Only tool_cache.json and raw_data/logs.json are inspected. Presence of a
+Only tool_cache.json, raw_data/logs.json, and existence of listed code files
+are inspected; no labels or code contents are read. Presence of a
 source family is a necessary input opportunity, never a certified condition,
 proof of completeness, or a score. The optional creation probe uses actual
 native snapshot reads with oracle access to recorded query keys; it is NOT
@@ -95,7 +96,7 @@ def inventory_query(args):
     return not any(args.get(k) for k in ("name", "label_selector", "output_yaml", "output"))
 
 
-def source_families(cache, *, raw_logs_available=False):
+def source_families(cache, *, raw_logs_available=False, listed_code_available=False):
     families, statuses = set(), Counter()
     for tool, args, raw in parsed_queries(cache):
         kind = RESOURCE_KINDS.get(args.get("resource_type"))
@@ -107,6 +108,12 @@ def source_families(cache, *, raw_logs_available=False):
         if not source:
             continue
         status = response_status(raw)
+        if status == "observed" and tool == "GetResources":
+            lines = [line for line in raw.splitlines() if line.strip()] if isinstance(raw, str) else []
+            header = lines[0].split() if lines else []
+            if len(lines) < 2 or not (header[:1] == ["NAME"] or
+                    (kind == "event" and "REASON" in header and "MESSAGE" in header)):
+                status = "unknown"
         statuses[source + ":" + status] += 1
         if status != "observed":
             continue
@@ -127,7 +134,28 @@ def source_families(cache, *, raw_logs_available=False):
                         families.add(label)
     if raw_logs_available:
         families.add("recent_logs")
+    if listed_code_available:
+        families.add("source_code")
     return families, statuses
+
+
+def listed_code_exists(case_path, cache):
+    """Check only paths exposed by ListCodeFiles, never traverse code blindly."""
+    root = (case_path / "code").resolve()
+    for tool, args, raw in parsed_queries(cache):
+        app = args.get("app_name")
+        if tool != "ListCodeFiles" or not isinstance(app, str) or not isinstance(raw, dict):
+            continue
+        service = (root / app).resolve()
+        if service == root or not service.is_relative_to(root):
+            continue
+        for item in raw.get("files", []):
+            if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+                continue
+            path = (service / item["path"]).resolve()
+            if path.is_relative_to(service) and path.is_file() and path.stat().st_size:
+                return True
+    return False
 
 
 def requirement_available(key, families):
@@ -168,7 +196,8 @@ def audit(root, rule_path, *, system=None):
                     raw_logs_available = isinstance(log_data, dict) and any(bool(v) for v in log_data.values())
                 except (ValueError, OSError):
                     pass
-            families, statuses = source_families(recorded, raw_logs_available=raw_logs_available)
+            families, statuses = source_families(recorded, raw_logs_available=raw_logs_available,
+                                                  listed_code_available=listed_code_exists(cache.parent, recorded))
         except (OSError, ValueError, TypeError) as exc:
             errors.append({"case": case, "error": type(exc).__name__})
             continue
