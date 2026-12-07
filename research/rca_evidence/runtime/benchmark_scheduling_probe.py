@@ -88,18 +88,18 @@ def probe(root, category="scheduling"):
                 proposals = [{"root_cause": cause, "fault_object": "node/" + node}
                              for cause, node in sorted(identities)]
             for proposal in proposals:
-                    candidate, info = evaluate_snapshot(ledger, proposal, runtime.component, rules)
-                    candidates.append(candidate)
-                    details.append({"identity": candidate.identity,
-                                    "conditions": {k: v.value for k, v in candidate.conditions.items()},
-                                    "blocked_nodes": info.get("blocked_nodes", {}),
-                                    "link_limit": info.get("link_limit"), "reason": info.get("reason"),
-                                    "unclassified_restrictions": info.get("unclassified_restrictions", []),
-                                    "local_mechanisms": info.get("local_mechanisms", []),
-                                    "placement_sets": info.get("placement_sets", {}),
-                                    "anti_affinity_witness_refs": info.get("anti_affinity_witness_refs", {}),
-                                    "secret_context": info.get("secret_context", {}),
-                                    "coverage_limits": info.get("coverage_limits", [])})
+                candidate, info = evaluate_snapshot(ledger, proposal, runtime.component, rules)
+                candidates.append(candidate)
+                details.append({"identity": candidate.identity,
+                                "conditions": {k: v.value for k, v in candidate.conditions.items()},
+                                "blocked_nodes": info.get("blocked_nodes", {}),
+                                "link_limit": info.get("link_limit"), "reason": info.get("reason"),
+                                "unclassified_restrictions": info.get("unclassified_restrictions", []),
+                                "local_mechanisms": info.get("local_mechanisms", []),
+                                "placement_sets": info.get("placement_sets", {}),
+                                "anti_affinity_witness_refs": info.get("anti_affinity_witness_refs", {}),
+                                "secret_context": info.get("secret_context", {}),
+                                "coverage_limits": info.get("coverage_limits", [])})
             local = [candidate.identity for candidate in candidates
                      if decide(candidates, scope="snapshot", proposed=candidate.identity, format_valid=True,
                                remaining_tools=0, remaining_models=0,
