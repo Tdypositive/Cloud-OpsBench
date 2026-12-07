@@ -98,15 +98,22 @@ class QuotaConditionsTest(unittest.TestCase):
         self.ledger.rows["GetRequestAudit"].append((self.record(4, request_id="r1", namespace="shop"),
             self.request | {"http_status": 200, "failure_reason": "successful_response"}))
         result, v = self.findings()
-        self.assertEqual(v["L"], "unknown")
+        self.assertEqual(v["L"], "conflict")
+        self.assertEqual(v["B"], "conflict")
+        self.assertEqual(v["M"], "supported")
+        self.assertEqual(result["conditions"]["L"]["source_conflicts"], [2, 4])
+        self.assertEqual(result["conditions"]["L"]["positive"], [])
+        self.assertEqual(result["conditions"]["L"]["negative"], [])
         self.assertIn("conflicting_request_receipts", result["issues"])
 
     def test_admission_conflict_blocks_mechanism_and_binding(self):
         from dataclasses import replace
         self.admissions.append((4, replace(self.admissions[0][1], message="cpu")))
         result, v = self.findings()
-        self.assertEqual(v["M"], "unknown")
-        self.assertEqual(v["B"], "unknown")
+        self.assertEqual(v["M"], "conflict")
+        self.assertEqual(v["B"], "conflict")
+        self.assertEqual(v["L"], "conflict")
+        self.assertEqual(result["conditions"]["M"]["source_conflicts"], [3, 4])
         self.assertIn("conflicting_admission_receipts", result["issues"])
         self.assertEqual(result["admission_conflict_refs"], [3, 4])
 
