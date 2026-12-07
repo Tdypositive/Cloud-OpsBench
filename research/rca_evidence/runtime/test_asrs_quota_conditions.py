@@ -55,16 +55,35 @@ class QuotaConditionsTest(unittest.TestCase):
         from dataclasses import replace
         self.admissions = [(3, replace(self.admissions[0][1], message="cpu"))]
         result, v = self.findings()
-        self.assertEqual(v, dict(B="supported", M="unknown", L="supported", X="unknown"))
+        self.assertEqual(v, dict(B="supported", M="unknown", L="supported", X="refuted"))
         self.assertEqual(result["other_exceeded_dimensions"], ["cpu"])
 
-    def test_mixed_dimensions_not_excluded(self):
+    def test_mixed_dimensions_refute_unique_exclusion(self):
         from dataclasses import replace
         self.admissions = [(3, replace(self.admissions[0][1], message="pods cpu"))]
         result, v = self.findings()
         self.assertEqual(v["M"], "supported")
-        self.assertEqual(v["X"], "unknown")
+        self.assertEqual(v["X"], "refuted")
         self.assertEqual(result["other_exceeded_dimensions"], ["cpu"])
+        self.assertEqual(result["conditions"]["X"]["negative"], [0, 1, 2, 3])
+        self.assertEqual(result["competitors"]["namespace_cpu_quota_exceeded"]["verdict"], "supported")
+        self.assertEqual(result["competitors"]["missing_service_account"]["verdict"], "unknown")
+
+    def test_competitor_without_current_link_is_not_supported(self):
+        from dataclasses import replace
+        self.admissions = [(3, replace(self.admissions[0][1], message="pods cpu"))]
+        self.request.update(http_status=200, failure_reason="successful_response")
+        result, v = self.findings()
+        self.assertEqual(v["L"], "refuted")
+        self.assertEqual(v["X"], "unknown")
+        self.assertEqual(result["competitors"]["namespace_cpu_quota_exceeded"]["verdict"], "unknown")
+
+    def test_unmapped_dimension_does_not_establish_rival(self):
+        from dataclasses import replace
+        self.admissions = [(3, replace(self.admissions[0][1], message="pods requests.storage"))]
+        result, v = self.findings()
+        self.assertEqual(v["X"], "unknown")
+        self.assertEqual(result["competitors"]["quota_dimension:requests.storage"]["verdict"], "unknown")
 
     def test_wrong_uid_and_capture(self):
         self.request["service_uid"] = "other"
