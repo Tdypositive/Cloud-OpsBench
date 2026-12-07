@@ -1,7 +1,8 @@
 """Plan current validator-requested read sets across snapshot candidates.
 
-Each slot is a candidate-specific *read obligation*, not a verified evidence
-condition. A shared canonical tool call may discharge several nominal slots.
+Each slot is a current read-batch obligation, not a verified evidence
+condition. Identical candidate read batches collapse; a shared canonical tool
+call may discharge several distinct nominal slots.
 The validator must be rerun after every actual observation. Future names that
 are not yet observed are not predicted or admitted here.
 """
@@ -14,6 +15,7 @@ from cdea_actions import select_check, validated_arguments
 def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy):
     attempted = frozenset(attempted)
     groups, wires, outputs, branches = [], {}, {}, []
+    distinct_batches = {}
     lead_reachable = False
     lead_reads, lead_minimum = set(), None
     for candidate, info in evaluated:
@@ -53,25 +55,30 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                  "within_budget": complete and count <= remaining,
                  "read_signatures": sorted(current)}
         groups.append(group)
-        if not complete:
+        if not group["within_budget"]:
             continue
         if candidate.identity == proposed and group["within_budget"]:
             lead_reachable = True
             lead_reads, lead_minimum = set(current), count
+        # Multiple hypotheses may ask for exactly the same read batch.
+        # Collapse that batch before ranking so adding more cause labels
+        # cannot inflate its priority without adding a distinct obligation.
+        batch_key = json.dumps([together, sorted(current)], ensure_ascii=False)
+        batch = distinct_batches.setdefault(batch_key, {"candidates": [], "reads": current, "together": together})
+        batch["candidates"].append(candidate.identity)
+    for batch_key, batch in sorted(distinct_batches.items()):
         slots = set()
-        for key, wire in current.items():
-            # Canonical read identity is shared, but obligations and
-            # provenance are candidate-specific.
-            slot = json.dumps([candidate.identity, key], ensure_ascii=False)
+        for key, wire in batch["reads"].items():
+            slot = json.dumps([batch_key, key], ensure_ascii=False)
             slots.add(slot)
             wires[key] = wire
             outputs.setdefault(key, set()).add(slot)
-            if not together:
-                branches.append(Branch(candidate.identity, frozenset({slot}),
-                                       "re-evaluate this candidate after its requested read"))
-        if together:
-            branches.append(Branch(candidate.identity, frozenset(slots),
-                                   "re-evaluate this candidate after all currently required reads"))
+            if not batch["together"]:
+                branches.append(Branch(batch_key, frozenset({slot}),
+                                       "re-evaluate candidates sharing this requested read batch"))
+        if batch["together"]:
+            branches.append(Branch(batch_key, frozenset(slots),
+                                   "re-evaluate candidates after all currently required reads"))
     # Do not initiate broad rival exploration when the lead's own current
     # batch is unachievable. This is a conservative experimental boundary,
     # not a claim that no alternative diagnosis can be found.
@@ -83,6 +90,9 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     plan.update(read_goal_scope="current_validator_batch_not_verified_condition",
                 candidate_read_sets=groups, lead_batch_within_budget=lead_reachable,
                 lead_batch_budget_reserved=reserve,
+                distinct_read_batches=[{"candidates": sorted(batch["candidates"]),
+                                        "reads": sorted(batch["reads"]), "required_together": batch["together"]}
+                                       for _, batch in sorted(distinct_batches.items())],
                 shared_read_actions=sum(len(slots) > 1 for slots in outputs.values()),
                 required_together=any(g["required_together"] for g in groups))
     if not lead_reachable:
