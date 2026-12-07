@@ -7,14 +7,12 @@ from dataclasses import replace
 import json
 import re
 
-from cdea import Action, Branch, Question, select
+from cdea import Action, Branch, Question, select, remaining_tools
 from observation_helpers import (
     ALIASES, resource_type, action_key, field, named, response_status, rows,
-    SCHEDULING_EVENT, REASON_SEPARATOR,
+    SCHEDULING_EVENT, REASON_SEPARATOR, inventory, scoped_warnings,
 )
-from cdea_control import inventory, scoped_warnings
-from controller import Check
-from run_v210 import DEFAULT_TOOL_LIMIT
+from cdea_actions import Check
 
 
 def select_advice(question, checks, available):
@@ -121,7 +119,7 @@ class CDEAAdvisor:
 
     def build(self, state):
         prompt = self.base_context.build(state)
-        available = DEFAULT_TOOL_LIMIT - self.tools.calls
+        available = remaining_tools(self.tools)
         question, checks, references = self.choices(state) if available > 0 else (None, [], [])
         warnings = self.highlights(state)
         choice = None
@@ -187,7 +185,7 @@ class ScopedAdvisor(CDEAAdvisor):
 
     def build(self, state):
         prompt = self.base_context.build(state)
-        available = DEFAULT_TOOL_LIMIT - self.tools.calls
+        available = remaining_tools(self.tools)
         question, checks, references = self.choices(state) if available > 0 else (None, [], [])
         scope = scheduling_scope(state)
         if scope:
