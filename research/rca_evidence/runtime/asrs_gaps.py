@@ -38,7 +38,7 @@ def gaps(trace):
     return sorted(result, key=lambda gap: (gap.kind, gap.slot))
 
 
-def plan(goals, known, actions, attempted, remaining, *, independent_outputs=()):
+def plan(goals, known, actions, attempted, remaining, *, independent_outputs=(), strategy='cdea'):
     """Nominal CDEA plan over a caller-validated, single-scope action pool.
 
     independent_outputs contains (action signature, resolution slot) pairs
@@ -60,5 +60,5 @@ def plan(goals, known, actions, attempted, remaining, *, independent_outputs=())
     question = Question('Acquire evidence for ASRS open goals', tuple(
         Branch(slot, frozenset({slot}), 're-evaluate; not an acceptance proof')
         for slot in sorted(targets)))
-    result = select(question, known, filtered, attempted, remaining, 'cdea')
-    return dict(result, priority='conflict' if conflicts else 'missing_or_coverage')
+    result = select(question, known, filtered, attempted, remaining, strategy)
+    return dict(result, strategy=strategy, priority='conflict' if conflicts else 'missing_or_coverage')
