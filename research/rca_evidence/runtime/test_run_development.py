@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from run_development import ARMS, FOUR_ARMS, acquisition, acceptance, load_cohort, make_plan, verify_plan, summarize_records, arm_record
+from run_development import ARMS, FOUR_ARMS, acquisition, acceptance, load_cohort, make_plan, verify_plan, summarize_records, arm_record, scored_outcomes
 
 
 class DevelopmentTest(unittest.TestCase):
@@ -76,6 +76,26 @@ class DevelopmentTest(unittest.TestCase):
         records[(case, "bml_direct_fill")]["settings"]["tools"] = 30
         with self.assertRaises(ValueError):
             summarize_records([case], records, FOUR_ARMS)
+
+    def test_planned_denominator_and_selective_accuracy(self):
+        cases = ["a", "b", "c", "d", "e"]
+        statuses = {("a", "historical"): "accept", ("b", "historical"): "accept",
+                    ("c", "historical"): "abstain", ("d", "historical"): "accept",
+                    ("a", "strict"): "abstain"}
+        scores = {("a", "historical"): {"JRA": 1}, ("b", "historical"): {"JRA": 0},
+                  ("c", "historical"): {"JRA": 0}, ("a", "strict"): {"JRA": 0}}
+        result = scored_outcomes(cases, ("historical", "strict"), scores, statuses)
+        row = result["arms"]["historical"]
+        self.assertEqual(row["outcome_counts"], dict(correct_accept=1, wrong_accept=1,
+                         not_accepted=1, accepted_unscored=1, missing_run=1))
+        self.assertEqual(row["jra_planned_lower_bound"], 0.2)
+        self.assertEqual(row["jra_planned_upper_bound"], 0.6)
+        self.assertEqual(row["accept_coverage_planned"], 0.6)
+        self.assertEqual(row["accepted_accuracy_scored_only"], 0.5)
+        self.assertEqual(result["outcome_transitions_all_planned"]["historical->strict"]["correct_accept->not_accepted"], 1)
+        scores[("a", "strict")]["JRA"] = 1
+        with self.assertRaises(ValueError):
+            scored_outcomes(cases, ("historical", "strict"), scores, statuses)
 
     def test_report_rejects_nonqualified_strict_accept(self):
         with TemporaryDirectory() as directory:
