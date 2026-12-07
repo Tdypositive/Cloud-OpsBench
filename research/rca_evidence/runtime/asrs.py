@@ -71,7 +71,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
                             wires[key] = {"tool": row["tool"], "arguments": args}
                     moves = [Action(key, frozenset({"verify:snapshot_controller"})) for key in wires]
                     plan = gap_plan([Gap("verify:snapshot_controller", "missing")], (), moves,
-                                    attempted, max(0, self.tools.remaining))
+                                    attempted, max(0, self.tools.remaining), strategy=self.settings.acquisition)
                     event["runtime_plan"] = plan
                     action = wires.get(plan["selected"])
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
