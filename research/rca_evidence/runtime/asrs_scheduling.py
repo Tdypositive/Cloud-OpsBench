@@ -35,7 +35,9 @@ def event_counts(restrictions):
     counts = {}
     taints = []
     unknown = []
-    for part in restrictions:
+    # The legacy ledger splits only "node(s)" clauses. CPU/memory clauses
+    # have no such token; split those too without breaking a taint payload.
+    for part in re.split(r",\s*(?=\d+\s+(?:node\(s\)|Insufficient\s))", ", ".join(restrictions), flags=re.I):
         for cause, pattern in EVENT_PATTERNS.items():
             match = re.fullmatch(pattern, part.strip().rstrip("."), re.I)
             if match:
