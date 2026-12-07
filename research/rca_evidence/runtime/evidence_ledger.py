@@ -6,9 +6,9 @@ import yaml
 
 from observation_helpers import (
     resource_type, action_key, cluster_snapshot, SCHEDULING_EVENT, REASON_SEPARATOR,
+    field, label_map, named, response_status, rows,
 )
 from ledger import sha
-from run_pilot import field, label_map, named, response_status, rows
 
 
 def deployment_manifest(raw, namespace, name):
