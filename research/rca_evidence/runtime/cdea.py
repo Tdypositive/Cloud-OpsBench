@@ -36,6 +36,14 @@ class Question:
     branches: tuple
 
 
+def advice_decision(question, checks, remaining, strategy="cdea"):
+    """One selection interface for advice over a common single-read pool."""
+    signatures = tuple(dict.fromkeys(check.signature for check in checks))
+    actions = [Action(signature, frozenset({signature})) for signature in signatures]
+    branches = tuple(Branch("supports", action.outputs, question) for action in actions)
+    return select(Question(question, branches), set(), actions, set(), remaining, strategy)
+
+
 def expand(start, actions, *, backward=False):
     result = set(start)
     while True:
