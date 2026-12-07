@@ -114,20 +114,31 @@ def service_conditions(ledger, proposal):
                 if e["tool"] == "DescribeResource" and e["args"].get("resource_type") in {"service", "services", "svc"}
                 and e["args"].get("namespace") == ns and e["args"].get("name") == app]
     service_ref, service = same_read(services)
-    if not service or not named(service, ns, app):
-        if len(services) > 1:
-            b = Finding(source_conflicts=frozenset(ref for ref, _ in services))
+    if len(services) > 1 and service is None:
+        b = Finding(source_conflicts=frozenset(ref for ref, _ in services))
         return finish()
-    # The same-name Service and a separately bound active application Pod
-    # are required. Never infer ownership from a substring.
+    # Bind the backend first. This makes the missing Service read an
+    # evidence-anchored check rather than a guess from the draft.
     names = app_pods(ledger, app, state="Running")
     if len(names) != 1:
         info["reason"] = "single_running_backend_not_bound"
         return finish()
-    b, pod = bound_pod(ledger, app, names[0], rows, info)
-    if not b.positive:
+    backend, pod = bound_pod(ledger, app, names[0], rows, info)
+    if not backend.positive:
+        b = backend
         return finish()
-    refs = b.positive | {service_ref}
+    if not services:
+        for e, raw in rows:
+            if e["step"] in backend.positive and named(raw, ns, app):
+                info["next_checks"] = [check("DescribeResource",
+                    {"resource_type": "services", "name": app, "namespace": ns}, e["step"],
+                    "The same-name Service has a route configuration inconsistent with the bound backend.",
+                    "The Service observation does not establish the proposed route mismatch.")]
+                break
+        return finish()
+    if not service or not named(service, ns, app):
+        return finish()
+    refs = backend.positive | {service_ref}
     b = Finding(refs)
     if not ready_pod(pod):
         info["reason"] = "backend_readiness_unverified"
