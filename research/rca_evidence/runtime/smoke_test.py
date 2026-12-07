@@ -138,6 +138,75 @@ def verify_advisor_parity(directory):
         raise ValueError("CDEA treated missing snapshot data as a retryable failure")
 
 
+def verify_snapshot_conditions(runtime):
+    """Exercise real archived observation adapters against controlled observations."""
+    from asrs_snapshot import evaluate_snapshot
+    from evidence_ledger import EvidenceLedger
+
+    rules = runtime.component.load_rules()
+    namespace = "demo"
+    deploy = ("Name: app\nNamespace: demo\nReplicas: 1 desired | 0 updated | 0 total | 0 available\n"
+              "NewReplicaSet: app-rs (0/1 replicas created)\nReplicaFailure True FailedCreate\n")
+    replica = ("Name: app-rs\nNamespace: demo\nControlled By: Deployment/app\n"
+               "Replicas: 0 current / 1 desired\n")
+
+    def append(ledger, kind, name, raw):
+        ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_name="DescribeResource",
+                      action_input={"namespace": namespace, "resource_type": kind, "name": name},
+                      observation=raw, error=None))
+
+    def denial(dimension, value):
+        return (f'Warning FailedCreate Error creating: pods "app-rs-p1" is forbidden: exceeded quota: demo, '
+                f'requested: {dimension}={value}, used: {dimension}={value}, limited: {dimension}={value}\n')
+
+    def evaluate(ledger, cause, target="namespace/demo"):
+        candidate, details = evaluate_snapshot(ledger, {"root_cause": cause, "fault_object": target},
+                                               runtime.component, rules)
+        return {k: v.value for k, v in candidate.conditions.items()}, details
+
+    cases = (("pod", "pods", "1"), ("cpu", "requests.cpu", "100m"),
+             ("memory", "requests.memory", "1Gi"))
+    for short, dimension, value in cases:
+        cause = "namespace_" + short + "_quota_exceeded"
+        ledger = EvidenceLedger(namespace)
+        append(ledger, "deployment", "app", deploy)
+        verdicts, details = evaluate(ledger, cause)
+        if any(v != "unknown" for v in verdicts.values()) or len(details["next_checks"]) != 1:
+            raise ValueError("Missing ReplicaSet must remain a scoped evidence gap")
+        append(ledger, "replicaset", "app-rs", replica + denial(dimension, value))
+        verdicts, details = evaluate(ledger, cause)
+        if verdicts != dict(B="supported", M="supported", L="supported", X="unknown"):
+            raise ValueError("Snapshot quota validator failed: " + short + str(verdicts))
+        if any(v != "unknown" for v in evaluate(ledger, cause, "namespace/other")[0].values()):
+            raise ValueError("Snapshot accepted a different namespace")
+        if short == "pod":
+            mixed = EvidenceLedger(namespace)
+            append(mixed, "deployment", "app", deploy)
+            append(mixed, "replicaset", "app-rs", replica + denial(dimension, value)
+                   + denial("requests.cpu", "100m"))
+            if evaluate(mixed, cause)[0]["X"] != "refuted":
+                raise ValueError("Observed CPU rival did not block unique Pod quota attribution")
+            append(ledger, "replicaset", "app-rs", replica + denial("requests.cpu", "100m"))
+            if evaluate(ledger, cause)[0]["M"] != "conflict":
+                raise ValueError("Conflicting ReplicaSet reads were not preserved")
+
+    if rules:
+        cause, rule = next(iter(rules.items()))
+        ledger = EvidenceLedger(namespace)
+        raw = (f"Service: {rule.component}\nNode: node-a\nStatus: {rule.component}.service\n"
+               "   Active: inactive (dead)\n")
+        ledger.append(SimpleNamespace(step_id=1, action_name="CheckNodeServiceStatus",
+                      action_input={"node_name": "node-a", "service_name": rule.component},
+                      observation=raw, error=None))
+        verdicts, _ = evaluate(ledger, cause, "node/node-a")
+        if verdicts != dict(B="supported", M="unknown", L="unknown", X="unknown"):
+            raise ValueError("Local stopped component was incorrectly treated as a function outage")
+
+    verdicts, details = evaluate(EvidenceLedger(namespace), "unsupported_fixture")
+    if details["validator"] != "uncovered" or any(v != "unknown" for v in verdicts.values()):
+        raise ValueError("An uncovered mechanism cannot be certified")
+
+
 def main(data_root):
     with TemporaryDirectory(prefix="rca-v31-smoke-") as directory, engine(data_root) as runtime, ExitStack() as stack:
         import cdea
@@ -248,6 +317,7 @@ def main(data_root):
             raise ValueError("Diagnostic advisor does not use the consolidated implementation")
         path = Path(directory)
         verify_advisor_parity(path)
+        verify_snapshot_conditions(runtime)
         restore(path, prefixes=(SNAPSHOT, INCIDENT + "/r01/model.jsonl", INCIDENT + "/tool_views.json",
                                 RECEIPT + "/tool_views.json", RECEIPT + "/already_read/on/model.jsonl"))
         import quota_online
@@ -256,6 +326,17 @@ def main(data_root):
         snap = runtime.kernel.dispatch("boutique/admission/41", path / "snapshot", r.Settings(), sdk, snapshot_hooks(runtime), quota_online.QuotaContext)
         if len(consumed) != expected or snap["status"] != "accept" or snap["predictions"][0]["root_cause"] != "namespace_pod_quota_exceeded":
             raise ValueError(f"Snapshot contract failed: {len(consumed)}/{expected} archived responses and {snap['status']}")
+        sdk, consumed, expected = replay(path / SNAPSHOT)
+        strict_snapshot = runtime.kernel.dispatch("boutique/admission/41", path / "strict-snapshot",
+                          r.Settings(), sdk, snapshot_hooks(runtime, strict=True), quota_online.QuotaContext)
+        snapshot_reviews = json.loads((path / "strict-snapshot/reviews.json").read_text(encoding="utf-8"))
+        strict_event = snapshot_reviews[-1]
+        strict_lead = strict_event["asrs_conditions"][0]
+        if (len(consumed) != expected or strict_snapshot["status"] != "abstain" or strict_snapshot["predictions"]
+                or strict_event.get("asrs_error") or strict_event["asrs_decision"]["decision"] != "abstain"
+                or strict_lead["validator"] != "snapshot_quota"
+                or strict_lead["conditions"]["X"]["verdict"] != "unknown"):
+            raise ValueError("Strict benchmark snapshot accepted without validated competitor coverage")
         inputs = json.loads((path / INCIDENT / "tool_views.json").read_text(encoding="utf-8"))["r01"]
         sdk, consumed, expected = replay(path / INCIDENT / "r01/model.jsonl")
         result = dispatch_incident(runtime, inputs, path / "incident", r.Settings(goal=r.INCIDENT_GOAL), sdk, legacy=True)
@@ -297,7 +378,10 @@ def main(data_root):
                 or events[-1]["asrs_conditions"]["conditions"]["X"]["verdict"] != "unknown"
                 or events[-1]["asrs_decision"]["decision"] != "abstain"):
             raise ValueError("Strict automatic follow-up did not record, charge and reassess the admitted read")
-        print(json.dumps({"strict_followup": {"status": follow["status"], "tools": follow["tools"],
+        print(json.dumps({"strict_snapshot": {"status": strict_snapshot["status"],
+                                                "conditions": strict_event["asrs_decision"]["conditions"],
+                                                "tools": strict_snapshot["tools"]},
+                          "strict_followup": {"status": follow["status"], "tools": follow["tools"],
                                                 "automatic_reads": len(reads),
                                                 "conditions": events[-1]["asrs_decision"]["conditions"]},
                           "strict_incident": {"status": strict["status"], "conditions": gate["conditions"],
