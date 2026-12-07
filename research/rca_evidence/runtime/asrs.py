@@ -11,13 +11,24 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
-    if strict and bml_ablation:
-        raise ValueError("Strict and BML ablation policies are mutually exclusive")
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False):
+    if sum((strict, bml_ablation, autonomous)) > 1:
+        raise ValueError("Snapshot acceptance policies are mutually exclusive")
     acceptance_policy = "bml_ablation" if bml_ablation else "strict"
     rules = engine.component.load_rules()
     base = engine.component.ComponentASRS
     options = dict(component_rules=rules, controller_route=True, template_route=True, workload_route=True)
+    if autonomous:
+        class AutonomousSnapshot(base):
+            """Same research harness and tool history; native format-only submit."""
+            def after_action(self, state, step):
+                if step.action_type == "submit" and not step.error:
+                    self.events.append({"round": step.step_id, "decision": "accept",
+                                        "asrs_policy": "autonomous_format_only",
+                                        "review_attempts": [], "draft": step.action_input})
+                    return step
+                return super().after_action(state, step)
+        return partial(AutonomousSnapshot, **options)
     if not strict and not bml_ablation:
         return partial(base, **options)
 
