@@ -1,7 +1,7 @@
 """Matched snapshot development experiments, with separate post-run scoring.
 
 prepare: freeze explicit development cases, settings, case fingerprints and arm order.
-run: execute three stopping arms and optional fourth acquisition arm.
+run: execute the frozen historical, factorial, or acquisition-only matrix.
 report: summarize decisions and actual budgets without labels.
 score: invoke the original Cloud-OpsBench evaluator on the unchanged native traces.
 
@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[3]
 ARMS = ("historical", "strict", "bml_ablation")
 FOUR_ARMS = ARMS + ("bml_direct_fill",)
 FACTORIAL_ARMS = ("direct_autonomous", "cdea_autonomous", "direct_strict", "cdea_strict")
+ACQUISITION_ARMS = FACTORIAL_ARMS[:2]
 ALL_ARMS = FOUR_ARMS + FACTORIAL_ARMS
 FACTORIAL_CONTRASTS = (("direct_autonomous", "cdea_autonomous"), ("direct_strict", "cdea_strict"),
                        ("direct_autonomous", "direct_strict"), ("cdea_autonomous", "cdea_strict"),
@@ -137,14 +138,15 @@ def validate_configuration(model, temperature, qwen, settings):
 
 
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False):
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
     validate_configuration(model, temperature, qwen, dict(tools=tools, models=models,
                             diagnostic_tokens=diagnostic_tokens, review_tokens=review_tokens))
-    if factorial and include_cdea_ablation:
-        raise ValueError("Choose the factorial or historical development matrix, not both")
-    selected_arms = FACTORIAL_ARMS if factorial else FOUR_ARMS if include_cdea_ablation else ARMS
+    if sum((factorial, include_cdea_ablation, acquisition_only)) > 1:
+        raise ValueError("Choose only one experimental matrix")
+    selected_arms = (ACQUISITION_ARMS if acquisition_only else FACTORIAL_ARMS if factorial else
+                     FOUR_ARMS if include_cdea_ablation else ARMS)
     rng = random.Random(seed)
     order = sorted(cases)
     rng.shuffle(order)
@@ -165,7 +167,7 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
 def verify_plan(root, plan, code_revision):
     if (plan.get("schema") != 1 or plan.get("purpose") != "development_only_not_confirmatory_test"
             or plan["code_revision"] != code_revision
-            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS) or not plan["assignments"]):
+            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
     validate_configuration(plan["model"], plan["temperature"], plan["qwen"], plan["settings"])
     if "native_source_fingerprint" in plan and plan["native_source_fingerprint"] != native_source_fingerprint(root):
@@ -351,8 +353,10 @@ def summarize_records(cases, records, arms=ARMS):
             "mean_cdea_minus_direct_fill_tools": mean([by_case[c]["bml_ablation"]["tools"] - by_case[c]["bml_direct_fill"]["tools"] for c in acquisition_pair]),
             "mean_cdea_minus_direct_fill_models": mean([by_case[c]["bml_ablation"]["model_calls"] - by_case[c]["bml_direct_fill"]["model_calls"] for c in acquisition_pair])}
     factorial_comparison = {}
-    if tuple(arms) == FACTORIAL_ARMS:
+    if tuple(arms) in (FACTORIAL_ARMS, ACQUISITION_ARMS):
         for left, right in FACTORIAL_CONTRASTS:
+            if left not in arms or right not in arms:
+                continue
             matched = [c for c in cases if by_case[c][left] and by_case[c][right]]
             if any(comparable(by_case[c][left]["settings"]) != comparable(by_case[c][right]["settings"]) for c in matched):
                 raise ValueError("Factorial contrast settings differ")
@@ -466,8 +470,10 @@ def score(root, output):
     acquisition_cases = [case for case in cases if (case, 'bml_ablation') in details and (case, 'bml_direct_fill') in details]
     acquisition_metrics = {metric: mean([details[(c, 'bml_ablation')][metric] - details[(c, 'bml_direct_fill')][metric] for c in acquisition_cases]) for metric in METRICS} if 'bml_direct_fill' in plan['arms'] else None
     factorial_metrics = {}
-    if tuple(plan["arms"]) == FACTORIAL_ARMS:
+    if tuple(plan["arms"]) in (FACTORIAL_ARMS, ACQUISITION_ARMS):
         for left, right in FACTORIAL_CONTRASTS:
+            if left not in plan["arms"] or right not in plan["arms"]:
+                continue
             matched = [c for c in cases if (c, left) in details and (c, right) in details]
             factorial_metrics[left + "->" + right] = {"paired_cases": len(matched),
                 "right_minus_left": {m: mean([details[(c, right)][m]-details[(c, left)][m] for c in matched]) for m in METRICS}}
@@ -503,6 +509,7 @@ def main():
     matrix = prepare.add_mutually_exclusive_group()
     matrix.add_argument("--include-cdea-ablation", action="store_true")
     matrix.add_argument("--factorial", action="store_true", help="A/B/C/D autonomous vs strict, direct-fill vs CDEA")
+    matrix.add_argument("--acquisition-only", action="store_true", help="A/B autonomous pair for first live RQ1 development pilot")
     prepare.add_argument("--validator-advisor", action="store_true",
                          help="Use observed validator read batches in every experimental arm")
     prepare.add_argument("--seed", type=int, default=20261208)
@@ -530,7 +537,8 @@ def main():
                          qwen=args.qwen, tools=args.tools, models=args.models,
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
                          seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation,
-                         cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor, factorial=args.factorial)
+                         cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor, factorial=args.factorial,
+                         acquisition_only=args.acquisition_only)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
     elif args.command == "preflight":
