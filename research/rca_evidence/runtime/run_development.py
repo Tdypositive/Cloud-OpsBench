@@ -91,6 +91,24 @@ def case_fingerprint(root, case):
     return files
 
 
+def native_source_fingerprint(root):
+    """Bind tool, harness, skills and official evaluator inputs, not credentials."""
+    native = root / "agents" / "cloudops_skill_agent"
+    files = {}
+    for folder in ("harness", "runtime", "tools", "evaluation_utils"):
+        base = native / folder
+        if base.is_dir():
+            for path in sorted(base.rglob("*")):
+                if (path.is_file() and "__pycache__" not in path.parts
+                        and path.suffix in {".py", ".json", ".yaml", ".yml", ".md", ".txt"}
+                        and path.resolve().is_relative_to(native.resolve())):
+                    files[path.relative_to(native).as_posix()] = sha_file(path)
+    for name in ("run.py", "evaluation.py"):
+        if (native / name).is_file():
+            files[name] = sha_file(native / name)
+    return files
+
+
 def load_cohort(path):
     raw = path.read_bytes()
     cohort = json.loads(raw)
@@ -136,7 +154,8 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
         rng.shuffle(arms)
         assignments.append({"case": case, "arms": arms, "files": case_fingerprint(root, case)})
     return {"schema": 1, "purpose": "development_only_not_confirmatory_test",
-            "code_revision": code_revision, "cohort_sha256": cohort_sha256, "seed": seed, "model": model,
+            "code_revision": code_revision, "native_source_fingerprint": native_source_fingerprint(root),
+            "cohort_sha256": cohort_sha256, "seed": seed, "model": model,
             "temperature": temperature, "qwen": qwen, "arms": list(selected_arms),
             "settings": {"tools": tools, "models": models,
                          "diagnostic_tokens": diagnostic_tokens, "review_tokens": review_tokens},
@@ -149,6 +168,8 @@ def verify_plan(root, plan, code_revision):
             or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
     validate_configuration(plan["model"], plan["temperature"], plan["qwen"], plan["settings"])
+    if "native_source_fingerprint" in plan and plan["native_source_fingerprint"] != native_source_fingerprint(root):
+        raise ValueError("Native Agent, tools or evaluator source changed after planning")
     if plan.get("advisor_model", "legacy_flat") not in {"legacy_flat", "observed_validator_batches"}:
         raise ValueError("Unknown Advisor evidence model")
     cases = [a["case"] for a in plan["assignments"]]
