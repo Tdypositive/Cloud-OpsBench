@@ -15,7 +15,9 @@ def decode(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def dispatch_incident(runtime, receipts, output, settings, sdk, *, legacy=False):
+def dispatch_incident(runtime, receipts, output, settings, sdk, *, legacy=False, strict=False):
+    if legacy and strict:
+        raise ValueError("Historical and strict ASRS modes are mutually exclusive")
     kernel, core, r = runtime.kernel, runtime.kernel.core, runtime.kernel.r
     namespace = receipts["report"]["namespace"]
     if receipts["request"]["request_id"] != receipts["report"]["request_id"]:
@@ -31,7 +33,7 @@ def dispatch_incident(runtime, receipts, output, settings, sdk, *, legacy=False)
              runtime.receipts.ReceiptTools(registry, ledger, state, settings, reuse=True))
     model = runtime.model_class(r.with_token_limit(sdk, settings.diagnostic_tokens), state, output / "model.jsonl")
     agent = core.CaseBudgetModel(model, state)
-    hook = incident_hooks(runtime, legacy=legacy)(ledger, tools, agent, registry, description, settings=settings,
+    hook = incident_hooks(runtime, legacy=legacy, strict=strict)(ledger, tools, agent, registry, description, settings=settings,
                                                   review_model=r.ReviewView(model, sdk, settings))
     context = runtime.request_context(hook, description, namespace)
     skills = core.SymptomDagRegistry({}, {})
@@ -65,6 +67,8 @@ def main():
         else:
             mode.add_argument("--receipts", required=True, type=Path, help="Trusted collector's normalized quota-request receipts")
             mode.add_argument("--window", help="A named window when the JSON file has multiple windows")
+            mode.add_argument("--asrs-policy", choices=("historical", "strict"), default="historical",
+                              help="Strict applies the four-condition gate to the supported request-window candidate.")
     parser.add_argument("--data-root", type=Path, default=REPO)
     args = parser.parse_args()
     if args.mode == "restore":
@@ -88,7 +92,8 @@ def main():
                 result = runtime.kernel.dispatch(args.case, args.output, settings, sdk, snapshot_hooks(runtime), quota_online.QuotaContext)
             else:
                 supplied = decode(args.receipts)
-                result = dispatch_incident(runtime, supplied[args.window] if args.window else supplied, args.output, settings, sdk)
+                result = dispatch_incident(runtime, supplied[args.window] if args.window else supplied, args.output, settings, sdk,
+                                           strict=args.asrs_policy == "strict")
     print(json.dumps(result, ensure_ascii=False))
 
 
