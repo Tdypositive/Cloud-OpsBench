@@ -1,6 +1,6 @@
 """Independent evidence findings for the request-window Pod quota candidate.
 
-Shadow evaluation only: X cannot be supported until competitor coverage is verified.
+X cannot be supported until competitor coverage is verified.
 No model verdict or legacy assessment status is an input to these findings.
 """
 from asrs_decision import Candidate, Finding
@@ -97,8 +97,8 @@ def evaluate(ledger, quota, admission_receipts):
                                        for key, finding in rivals.items()}}
 
 
-def trace(ledger, quota, admission_receipts):
-    candidate, details = evaluate(ledger, quota, admission_receipts)
+def trace(ledger, quota, admission_receipts, *, evaluated=None):
+    candidate, details = evaluated if evaluated is not None else evaluate(ledger, quota, admission_receipts)
     findings = (candidate.binding, candidate.mechanism, candidate.linkage, candidate.exclusion)
     result = {"candidate": candidate.identity, "scope": candidate.scope, **details,
             "conditions": {key: {"verdict": finding.verdict.value,
