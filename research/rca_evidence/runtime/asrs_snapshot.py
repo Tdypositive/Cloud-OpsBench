@@ -228,6 +228,28 @@ def creation_conditions(ledger, proposal):
     if cause == ACCOUNT_CAUSE and not account:
         b = Finding()
         info["reason"] = "configured_account_not_bound"
+    elif cause == ACCOUNT_CAUSE:
+        # A positive identity read can establish capture-time existence,
+        # never presence at the earlier rejection attempt. Cache misses
+        # remain unknown. Only strict competition investigation uses this.
+        present = current["configured_account_present_refs"]
+        if present:
+            info["capture_counterwitness"] = {
+                "kind": "configured_account_present_at_capture",
+                "refs": sorted(set(present) | view["binding"].positive),
+                "limit": "not_attempt_bound"}
+        else:
+            info["competition_next_checks"] = [{
+                "tool": "DescribeResource",
+                "arguments": {"namespace": namespace, "resource_type": "serviceaccount", "name": account},
+                "basis": view["replica"].id,
+                "supports": "The configured account is independently observed at capture.",
+                "challenges": "The returned observation does not establish capture-time account existence."},
+                {"tool": "GetResources",
+                 "arguments": {"namespace": namespace, "resource_type": "serviceaccounts"},
+                 "basis": view["replica"].id,
+                 "supports": "The captured account inventory contains the configured identity.",
+                 "challenges": "The inventory does not establish that identity at capture."}]
     found = {mechanism for event in events for mechanism in event["mechanisms"]}
     latest = {mechanism for event in recent for mechanism in event["mechanisms"]}
     # Capture-time existence cannot refute an earlier missing-account event,
