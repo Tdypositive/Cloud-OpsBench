@@ -70,6 +70,10 @@ jobs:
         run: python research/rca_evidence/runtime/benchmark_evidence_audit.py --probe-creation --out "${{ runner.temp }}/benchmark-evidence-audit.json"
       - name: Prepare exposed development cohort without model access
         run: python research/rca_evidence/runtime/run_development.py prepare --cohort research/rca_evidence/runtime/development_cohort.json --include-cdea-ablation --model frozen-fixture-not-live --plan "${{ runner.temp }}/development-cohort-validation.json"
+      - name: Freeze and preflight full exposed factorial matrix without model access
+        run: |
+          python research/rca_evidence/runtime/run_development.py prepare --expanded-cohort research/rca_evidence/runtime/development_cohort.json --factorial --validator-advisor --model frozen-fixture-not-live --plan "${{ runner.temp }}/factorial-exposed-plan.json"
+          python research/rca_evidence/runtime/run_development.py preflight --plan "${{ runner.temp }}/factorial-exposed-plan.json" --out "${{ runner.temp }}/factorial-exposed-preflight.json"
       - name: Probe recorded scheduling placement
         run: python research/rca_evidence/runtime/benchmark_scheduling_probe.py --out "${{ runner.temp }}/benchmark-scheduling-probe.json"
       - name: Probe recorded service and startup evidence
@@ -82,6 +86,8 @@ jobs:
         run: python research/rca_evidence/runtime/benchmark_scheduling_probe.py --category runtime --out "${{ runner.temp }}/benchmark-runtime-probe.json"
       - name: Probe performance alert context
         run: python research/rca_evidence/runtime/benchmark_scheduling_probe.py --category performance --out "${{ runner.temp }}/benchmark-performance-probe.json"
+      - name: Consolidate source and strict X coverage boundary
+        run: python research/rca_evidence/runtime/snapshot_coverage_audit.py --directory "${{ runner.temp }}" --out "${{ runner.temp }}/snapshot-coverage-summary.json"
       - name: Probe staged acquisition decisions on exposed native snapshots
         run: python research/rca_evidence/runtime/benchmark_plan_probe.py --out "${{ runner.temp }}/benchmark-plan-probe.json"
       - name: Probe expanded exposed development Advisor trajectories
@@ -99,5 +105,9 @@ jobs:
             ${{ runner.temp }}/benchmark-performance-probe.json
             ${{ runner.temp }}/benchmark-plan-probe.json
             ${{ runner.temp }}/benchmark-advisor-probe.json
+            ${{ runner.temp }}/factorial-exposed-plan.json
+            ${{ runner.temp }}/factorial-exposed-preflight.json
+            ${{ runner.temp }}/snapshot-coverage-summary.json
+            ${{ runner.temp }}/development-cohort-validation.json
           if-no-files-found: error
           retention-days: 30
