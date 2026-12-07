@@ -150,14 +150,26 @@ def engine(data_root):
                               request_question=QUESTION, data_root=data_root, receipts=receipts, receipt_pilot=receipt_pilot)
 
 
+def model_configuration(args):
+    """Validate connection configuration without network requests or logging secrets."""
+    from urllib.parse import urlsplit
+    endpoint = args.api_base or os.environ.get("RCA_API_BASE") or os.environ.get("OPENAI_BASE_URL")
+    secret = os.environ.get("RCA_API_KEY") or os.environ.get("OPENAI_API_KEY") or os.environ.get("DASHSCOPE_API_KEY")
+    if not args.model or not endpoint or not secret or not secret.strip():
+        raise ValueError("Set the model ID, an approved endpoint via --api-base or RCA_API_BASE, and RCA_API_KEY")
+    parsed = urlsplit(endpoint)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("Model endpoint must be an HTTP(S) base URL without embedded credentials")
+    if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise ValueError("Use HTTPS for non-loopback model endpoints")
+    return endpoint, secret
+
+
 @contextmanager
 def model_client(args, runtime):
     from openai import OpenAI
 
-    endpoint = args.api_base or os.environ.get("RCA_API_BASE") or os.environ.get("OPENAI_BASE_URL")
-    secret = os.environ.get("RCA_API_KEY") or os.environ.get("OPENAI_API_KEY") or os.environ.get("DASHSCOPE_API_KEY")
-    if not args.model or not endpoint or not secret:
-        raise ValueError("Set the model ID, an approved endpoint via --api-base or RCA_API_BASE, and RCA_API_KEY")
+    endpoint, secret = model_configuration(args)
     runtime.model_module.MODEL = args.model
     runtime.model_module.TEMPERATURE = args.temperature
     with OpenAI(base_url=endpoint, api_key=secret, max_retries=0, timeout=60) as sdk:
