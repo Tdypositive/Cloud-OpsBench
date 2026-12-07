@@ -107,5 +107,34 @@ class SnapshotPlanTest(unittest.TestCase):
         self.assertEqual(wire["arguments"]["name"], "node-a")
 
 
+    def test_rival_batch_cannot_spend_reserved_lead_budget(self):
+        # Lead requires three reads and the rival requires two disjoint reads.
+        # Four calls suffice for either batch alone, but not for both.
+        self.ledger.steps[0].observation += " node-c node-y"
+        rows = [self.row("lead", ["node-a", "node-b", "node-c"], True),
+                self.row("rival", ["node-y", "node-z"], True)]
+        for strategy in ("cdea", "direct_fill"):
+            plan, wire = self.plan(rows, 4, strategy)
+            self.assertIn(wire["arguments"]["name"], {"node-a", "node-b", "node-c"})
+            self.assertEqual(plan["budget_incompatible_batches"], 1)
+            rival = next(b for b in plan["distinct_read_batches"] if b["candidates"] == ["rival"])
+            self.assertEqual(rival["nominal_joint_calls_with_lead"], 5)
+            self.assertFalse(rival["jointly_within_budget"])
+        plan, wire = self.plan(rows, 5)
+        self.assertEqual(plan["budget_incompatible_batches"], 0)
+        self.assertIn(wire["arguments"]["name"], {"node-y", "node-z"})
+
+    def test_shared_batch_read_counts_once_for_joint_budget(self):
+        self.ledger.steps[0].observation += " node-c"
+        rows = [self.row("lead", ["node-a", "node-b", "node-c"], True),
+                self.row("rival", ["node-a", "node-z"], True)]
+        plan, wire = self.plan(rows, 4)
+        rival = next(b for b in plan["distinct_read_batches"] if b["candidates"] == ["rival"])
+        self.assertEqual(rival["nominal_joint_calls_with_lead"], 4)
+        self.assertTrue(rival["jointly_within_budget"])
+        self.assertEqual(plan["budget_incompatible_batches"], 0)
+        self.assertEqual(plan["shared_read_actions"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
