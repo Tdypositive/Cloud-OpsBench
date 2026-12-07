@@ -1,0 +1,103 @@
+"""Scope, budget, and evidence boundaries for strict rival investigation."""
+import unittest
+from types import SimpleNamespace
+
+from pydantic import BaseModel
+
+from asrs_competition_plan import competition_gaps
+from asrs_decision import Candidate, Finding, decide
+from snapshot_read_plan import snapshot_read_plan
+
+
+class Describe(BaseModel):
+    namespace: str
+    resource_type: str
+    name: str
+
+
+class CompetitionPlanTest(unittest.TestCase):
+    def setUp(self):
+        self.registry = {"DescribeResource": SimpleNamespace(args_schema=Describe)}
+        self.ledger = SimpleNamespace(namespace="demo",
+            entries=[{"step": 1, "tool": "ReadInventory", "args": {}, "status": "observed"}],
+            steps=[SimpleNamespace(action_input={}, observation="node-a node-b node-c")])
+        self.scope = ["captured_pending_pod_placement", "demo", "app/app"]
+        self.positive = Finding(frozenset({1}))
+        self.negative = Finding(negative=frozenset({1}))
+        self.unknown = Finding()
+        self.lead = Candidate("lead@app/app", "snapshot", self.positive,
+                              self.positive, self.positive, self.unknown)
+        self.lead_info = {"competition_scope_key": self.scope,
+                          "known_rival_causes": ["rival"], "coverage": "unverified",
+                          "coverage_limits": ["attempt_scope_unverified"]}
+
+    def offer(self, name="node-a", basis=1):
+        return {"tool": "DescribeResource", "arguments": {"namespace": "demo",
+                "resource_type": "nodes", "name": name}, "basis": basis,
+                "supports": "The node corroborates the rival mechanism.",
+                "challenges": "The node does not corroborate the rival mechanism."}
+
+    def row(self, *, cause="rival", scope=None, mechanism=None, linkage=None, checks=None, together=False):
+        rival = Candidate(cause + "@app/app", "snapshot", self.positive,
+                          self.unknown if mechanism is None else mechanism,
+                          self.unknown if linkage is None else linkage, self.negative)
+        return rival, {"competition_scope_key": self.scope if scope is None else scope,
+                       "next_checks": [self.offer()] if checks is None else checks,
+                       "all_next_checks_required": together}
+
+    def plan(self, rows, remaining=2, strategy="cdea", enabled=True, attempted=()):
+        return snapshot_read_plan([(self.lead, self.lead_info), *rows], self.lead.identity,
+                                  self.ledger, self.registry, attempted, remaining, strategy,
+                                  investigate_competitors=enabled)
+
+    def test_investigate_bound_rival_even_when_its_own_exclusion_is_refuted(self):
+        for strategy in ("cdea", "direct_fill"):
+            plan, wire = self.plan([self.row()], strategy=strategy)
+            self.assertEqual(wire["arguments"]["name"], "node-a")
+            self.assertEqual(plan["competition_gaps"]["eligible_rivals"], ["rival@app/app"])
+            self.assertEqual(plan["read_goal_scope"], "known_rival_investigation_not_exclusion_proof")
+            self.assertEqual(plan["verified_slots"], [])
+            self.assertFalse(plan["competition_gaps"]["coverage_read_available"])
+            self.assertFalse(plan["lead_batch_within_budget"])
+            gate = decide([self.lead, self.row()[0]], scope="snapshot", proposed=self.lead.identity,
+                          format_valid=True, remaining_tools=2, remaining_models=2, next_action=wire)
+            self.assertEqual(gate["decision"], "continue")
+            self.assertEqual(gate["conditions"][self.lead.identity]["X"], "unknown")
+
+    def test_scope_mismatch_and_unlisted_rival_are_not_planned(self):
+        for rows in ([self.row(scope=["other", "demo", "app/app"])],
+                     [self.row(cause="unlisted")]):
+            plan, wire = self.plan(rows)
+            self.assertIsNone(wire)
+            self.assertEqual(plan["competition_gaps"]["rivals"][0]["state"], "not_bound")
+
+    def test_joint_budget_and_bad_anchor(self):
+        for checks, state, budget in (([self.offer(), self.offer("node-b")], "unknown_budget_blocked", 1),
+                                     ([self.offer(), self.offer("node-b", 99)], "unknown_no_admitted_batch", 2)):
+            plan, wire = self.plan([self.row(checks=checks, together=True)], remaining=budget)
+            self.assertIsNone(wire)
+            self.assertEqual(plan["competition_gaps"]["rivals"][0]["state"], state)
+
+    def test_local_refutation_not_a_coverage_certificate(self):
+        plan, wire = self.plan([self.row(mechanism=self.negative)])
+        self.assertIsNone(wire)
+        self.assertEqual(plan["competition_gaps"]["rivals"][0]["state"], "locally_refuted_not_global_exclusion")
+        gate = decide([self.lead, self.row(mechanism=self.negative)[0]], scope="snapshot",
+                      proposed=self.lead.identity, format_valid=True, remaining_tools=2, remaining_models=2)
+        self.assertEqual(gate["decision"], "abstain")
+        self.assertEqual(gate["conditions"][self.lead.identity]["X"], "unknown")
+
+    def test_disabled_policy_preserves_original_read_boundary(self):
+        plan, wire = self.plan([self.row()], enabled=False)
+        self.assertIsNone(wire)
+        self.assertNotIn("competition_gaps", plan)
+
+    def test_attempted_reads_do_not_reenter_pool(self):
+        plan, wire = self.plan([self.row()])
+        plan, wire = self.plan([self.row()], attempted={plan["selected"]})
+        self.assertIsNone(wire)
+        self.assertEqual(plan["competition_gaps"]["rivals"][0]["state"], "unknown_no_admitted_batch")
+
+
+if __name__ == "__main__":
+    unittest.main()
