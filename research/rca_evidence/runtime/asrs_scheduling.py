@@ -401,4 +401,6 @@ def scheduling_conditions(ledger, proposal):
                 "The node's recorded request balance is below the Pod request lower bound.",
                 "The recorded balance does not exclude this node under that lower bound.") for name in sorted(missing_nodes)]
         info["all_next_checks_required"] = True
+        if blockers[cause] | set(missing_nodes) == remaining:
+            info["read_goal_kind"] = "local_link_test"
     return finish()
