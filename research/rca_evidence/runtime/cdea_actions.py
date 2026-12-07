@@ -43,6 +43,14 @@ def validated_arguments(tool, args, registry, namespace):
         return None
     if "resource_type" in values:
         values["resource_type"] = resource_type(values)
+    # The native DescribeResource wrapper dispatches node and nodes to the
+    # same cluster-scoped lookup and discards namespace. Canonicalize only
+    # this verified equivalence, preserving required fields in older schemas.
+    if tool == "DescribeResource" and values.get("resource_type") in {"node", "nodes"}:
+        values["resource_type"] = "nodes"
+        field = schema.model_fields.get("namespace")
+        if field is not None and not field.is_required():
+            values.pop("namespace", None)
     return values
 
 
