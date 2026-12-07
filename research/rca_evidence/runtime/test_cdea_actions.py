@@ -4,8 +4,8 @@ import unittest
 
 from pydantic import BaseModel
 
-from cdea_actions import Check, select_check, validated_arguments
-from cdea import remaining_tools
+from cdea_actions import Check, select_check, validated_arguments, admitted_checks, named_action_pool
+from cdea import remaining_tools, advice_decision
 from cdea_advisor import CDEAAdvisor
 from observation_helpers import inventory, scoped_warnings
 
@@ -73,6 +73,29 @@ class ActionGateTests(unittest.TestCase):
 
 
 
+    def test_rejected_alias_does_not_inherit_admission(self):
+        valid = self.check()
+        rejected = self.check(basis=99)
+        alias = self.check(arguments=valid["arguments"] | {"resource_type": "pods"})
+        def typed(name, wire, outputs):
+            return SimpleNamespace(name=name, tool=wire["tool"], args=wire["arguments"],
+                                   outputs=frozenset(outputs), wire=lambda: wire)
+        wrong = typed("wrong", rejected, {"unverified"})
+        good = typed("good", valid, {"verified"})
+        duplicate = typed("alias", alias, {"different"})
+        admitted = admitted_checks([wrong, good, duplicate], self.ledger, self.registry)
+        self.assertEqual([item.name for item, _ in admitted], ["good"])
+        self.assertEqual(named_action_pool(admitted), {"good": good})
+        self.assertEqual(admitted[0][1]["resource_type"], "pods")
+        self.assertEqual(good.outputs, frozenset({"verified"}))
+
+    def test_duplicate_typed_name_cannot_overwrite_distinct_action(self):
+        a = SimpleNamespace(name="same", tool="one", args={})
+        b = SimpleNamespace(name="same", tool="two", args={})
+        with self.assertRaisesRegex(ValueError, "Ambiguous typed gap action name"):
+            named_action_pool([(a, {}), (b, {})])
+
+
 class CandidateContractTests(unittest.TestCase):
     def test_inventory_rejects_invalid_rows(self):
         raw = ("NAME READY STATUS RESTARTS AGE\npod-a 0/1 Pending 0 2m\n"
@@ -108,6 +131,16 @@ class CandidateContractTests(unittest.TestCase):
         tools.calls, tools.remaining = 20, 2
         self.assertIn("DescribeResource", advisor.build(state))
         self.assertEqual(advisor.records[-1]["recommended"], {"tool": check.tool, "arguments": check.arguments})
+
+
+    def test_common_advice_decision_deduplicates_exact_signature(self):
+        a = Check("pod", "DescribeResource", {"name": "a"})
+        b = Check("pod", "DescribeResource", {"name": "b"})
+        for strategy in ("cdea", "direct_fill"):
+            result = advice_decision("which", [b, a, a], 1, strategy)
+            self.assertEqual(result["selected"], a.signature)
+            self.assertEqual(len(result["pool"]), 2)
+            self.assertIsNone(advice_decision("which", [a], 0, strategy)["selected"])
 
     def test_advisor_import_without_pilot_modules(self):
         import subprocess
