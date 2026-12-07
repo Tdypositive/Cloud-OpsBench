@@ -19,6 +19,7 @@ class Check:
     arguments: dict
     read_groups: tuple = ()
     evidence_refs: tuple = ()
+    decision_groups: tuple = ()
 
     @property
     def signature(self):
