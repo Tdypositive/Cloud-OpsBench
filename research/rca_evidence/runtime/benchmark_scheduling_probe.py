@@ -81,6 +81,9 @@ def probe(root, category="scheduling"):
                                     "link_limit": info.get("link_limit"), "reason": info.get("reason"),
                                     "unclassified_restrictions": info.get("unclassified_restrictions", []),
                                     "local_mechanisms": info.get("local_mechanisms", []),
+                                    "placement_sets": info.get("placement_sets", {}),
+                                    "anti_affinity_witness_refs": info.get("anti_affinity_witness_refs", {}),
+                                    "secret_context": info.get("secret_context", {}),
                                     "coverage_limits": info.get("coverage_limits", [])})
             local = [candidate.identity for candidate in candidates
                      if decide(candidates, scope="snapshot", proposed=candidate.identity, format_valid=True,
@@ -95,6 +98,10 @@ def probe(root, category="scheduling"):
     by_cause = dict(Counter(identity.split("@", 1)[0] for identity in local))
     bml = [c for c in candidates if all(c["conditions"][k] == "supported" for k in "BML")]
     return {"scope": "oracle_native_read_opportunity_not_agent_performance",
+            "mechanism_supported_by_cause": dict(Counter(c["identity"].split("@", 1)[0] for c in candidates if c["conditions"]["M"] == "supported")),
+            "cases_with_joint_observed_cover": sum(any(c["placement_sets"].get("joint_cover_only") for c in row["candidates"]) for row in rows),
+            "cases_with_anti_affinity_witnesses": sum(any(c["anti_affinity_witness_refs"] for c in row["candidates"]) for row in rows),
+            "cases_with_matched_secret_warning": sum(any(c["secret_context"].get("template_warning_match") for c in row["candidates"]) for row in rows),
             "category": category, "cases": len(rows), "cases_with_candidate_apps": sum(bool(row["pending_apps"]) for row in rows),
             "cases_with_pending_apps": sum(bool(row["pending_apps"]) for row in rows) if category != "service" else None,
             "candidate_count": len(candidates), "bml_supported": len(bml),
