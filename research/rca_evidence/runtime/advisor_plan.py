@@ -1,0 +1,80 @@
+"""Observation-conditioned Advisor batches; enabled only for development runs.
+
+No future tool arguments are invented. A successful read may expose new
+identities; the next round rebuilds the pool from the actual observations.
+"""
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import replace
+
+from cdea_actions import Check, select_check, validated_arguments
+
+_context = ContextVar("snapshot_advisor_context", default=None)
+
+
+@contextmanager
+def validator_advice(component, rules):
+    token = _context.set((component, rules))
+    try:
+        yield
+    finally:
+        _context.reset(token)
+
+
+def current_choices(state, registry, remaining):
+    context = _context.get()
+    if context is None or remaining <= 0:
+        return None
+    from evidence_ledger import EvidenceLedger
+    from asrs_snapshot import evaluate_snapshot_candidates
+
+    ledger = EvidenceLedger(state.metadata["namespace"])
+    for step in state.history:
+        if (step.action_type == "tool" and isinstance(step.action_input, dict)
+                and isinstance(step.observation or "", str)):
+            ledger.append(step)
+    component, rules = context
+    evaluated = evaluate_snapshot_candidates(ledger, [], component, rules)
+    return candidate_choices(evaluated, ledger, registry, remaining)
+
+
+def candidate_choices(evaluated, ledger, registry, remaining):
+    """Convert independently admitted current validator batches to advice.
+
+    An alternative is a singleton goal; a joint batch is not partially
+    admitted. Identical obligations collapse regardless of candidate count.
+    """
+    pool, groups, refs = {}, {}, {}
+    for candidate, info in evaluated:
+        if (candidate.scope != "snapshot"
+                or not any(candidate.conditions[k] == "unknown" for k in "BML")
+                or any(v in {"refuted", "conflict"} for v in candidate.conditions.values())):
+            continue
+        together = bool(info.get("all_next_checks_required"))
+        current, rejected = {}, False
+        for offer in info.get("next_checks", []):
+            _, allowed = select_check([offer], ledger, registry)
+            if not allowed:
+                rejected = True
+                continue
+            wire = allowed[0]
+            args = validated_arguments(wire["tool"], wire["arguments"], registry, ledger.namespace)
+            if args is None:
+                rejected = True
+                continue
+            check = Check("validator_read", wire["tool"], args)
+            current.setdefault(check.signature, (check, set()))[1].add(wire["basis"])
+        if not current or (together and (rejected or len(current) > remaining)):
+            continue
+        batch = frozenset(current)
+        goals = (batch,) if together else tuple(frozenset({key}) for key in sorted(batch))
+        for key, (check, basis) in current.items():
+            pool[key] = check
+            groups.setdefault(key, set()).update((batch, goal) for goal in goals if key in goal)
+            refs.setdefault(key, set()).update(basis)
+    if not pool:
+        return None
+    checks = [replace(pool[key], read_groups=tuple(sorted(groups[key], key=lambda g: (sorted(g[0]), sorted(g[1])))),
+                      evidence_refs=tuple(sorted(refs[key]))) for key in sorted(pool)]
+    return ("Read current observation-bound candidate evidence gaps; re-evaluate after the returned observation.",
+            checks, sorted(set().union(*refs.values())))
