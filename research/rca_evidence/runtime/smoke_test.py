@@ -252,11 +252,18 @@ def verify_snapshot_conditions(runtime):
         raise ValueError("Current account presence was conflated with historical proof")
     if details["current_context"]["configured_account_present_refs"] != [3]:
         raise ValueError("Current account presence lost its evidence reference")
+    witness = details.get("capture_counterwitness", {})
+    if witness.get("refs") != [1, 2, 3] or witness.get("limit") != "not_attempt_bound" or details.get("competition_next_checks"):
+        raise ValueError("Account capture counterwitness was not bounded to its source observations")
 
     mixed = EvidenceLedger(namespace)
     append(mixed, "deployment", "app", deploy_account)
     append(mixed, "replicaset", "app-rs", replica_account + denied + cpu)
-    av, _ = evaluate(mixed, account_cause, account_target)
+    av, account_details = evaluate(mixed, account_cause, account_target)
+    offers = account_details.get("competition_next_checks", [])
+    if (len(offers) != 2 or offers[0]["arguments"]["name"] != "demo-sa"
+            or offers[0]["basis"] != 2 or account_details.get("next_checks")):
+        raise ValueError("Bound account rival capture offers were not independently anchored")
     cv, details = evaluate(mixed, cpu_cause)
     if (av["M"] != "supported" or av["L"] != "unknown" or cv["L"] != "supported" or cv["X"] != "unknown"
             or not details["recorded_rejections"][0]["definitely_older_than_an_observed_rejection"]):
