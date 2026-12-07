@@ -34,7 +34,7 @@ def choose(slots, branches, actions, attempted, remaining, policy):
     _, branch = min(reachable, key=lambda db: (len(db[1] - slots), db[0], sorted(db[1])))
     closure = branch - slots
     while True:
-        expanded = closure.union(*(a.prerequisites - slots for a in pending if a.outputs & closure))
+        expanded = closure.union(*(a.prerequisites - slots for a in pending if a.prerequisites <= reached and a.outputs & closure))
         if expanded == closure:
             break
         closure = expanded
@@ -102,7 +102,8 @@ def select(question, known, actions, attempted, remaining, strategy):
         details["reason"] = "prioritize_branch_readiness_or_single_branch_dependencies"
     else:
         missing = set().union(*(b.slots - known for b in branches))
-        dependencies = expand(missing, pending, backward=True) - known - missing
+        reachable_actions = [a for a in pending if a.prerequisites <= possible]
+        dependencies = expand(missing, reachable_actions, backward=True) - known - missing
         targets = [a for a in ready if a.outputs & missing]
         used = missing
         if not targets:
