@@ -112,11 +112,32 @@ def paired_bml_transitions(records):
             "scope": "paired_local_evidence_support_not_accuracy"}
 
 
+def competition_followup_summary(records):
+    counts, statuses, witness_kinds = Counter(), Counter(), Counter()
+    for row in records:
+        for probe in row.get("competition_followup_probes", []):
+            counts["probes"] += 1
+            counts["probes_with_reads"] += bool(probe["reads"])
+            counts["native_reads"] += len(probe["reads"])
+            statuses.update(r["status"] for r in probe["reads"])
+            before, after = probe["initial_gap"] or {}, probe["final_gap"] or {}
+            old = {r["cause"] for r in before.get("rivals", []) if r.get("capture_counterwitness")}
+            new = {r["cause"] for r in after.get("rivals", []) if r.get("capture_counterwitness")}
+            counts["probes_with_new_capture_counterwitness"] += bool(new-old)
+            witness_kinds.update(r["capture_counterwitness"]["kind"] for r in after.get("rivals", [])
+                                 if r.get("capture_counterwitness") and r["cause"] not in old)
+            final = probe["final_conditions"].get(probe["proposed"], {})
+            counts["probes_with_x_supported"] += final.get("X") == "supported"
+    return {"counts": dict(counts), "read_statuses": dict(statuses), "new_witness_kinds": dict(witness_kinds),
+            "scope": "separate_extra_two_read_budget_not_advisor_cost_or_accuracy"}
+
+
 def summarize(records):
     summary = advisor_summary(records)
     summary.pop("records")
     summary["final_condition_summary"] = final_condition_summary(records)
     summary["competition_summary"] = competition_summary(records)
+    summary["competition_followup_summary"] = competition_followup_summary(records)
     summary["paired_bml_transitions"] = paired_bml_transitions(records)
     return summary
 
