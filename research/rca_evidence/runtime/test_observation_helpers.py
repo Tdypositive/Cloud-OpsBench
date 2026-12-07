@@ -7,7 +7,7 @@ import unittest
 from audit_runtime_imports import origin
 from observation_helpers import (
     action_key, cluster_snapshot, decode_log, resource_type,
-    REASON_SEPARATOR, SCHEDULING_EVENT,
+    REASON_SEPARATOR, SCHEDULING_EVENT, field, rows, label_map, named, response_status,
 )
 
 
@@ -57,6 +57,45 @@ class ObservationHelperTests(unittest.TestCase):
                 self.assertEqual(origin(workspace / relative, root, runtime, "study"),
                                  ("archive", relative))
             self.assertIsNone(origin(root / "unrelated.py", root, runtime, "study"))
+
+
+    def test_field_and_identity(self):
+        raw = "Name:  first\n  Namespace: demo\nName: second\n"
+        self.assertEqual(field(raw, "Name"), "first")
+        self.assertEqual(field(raw, "Missing"), "")
+        self.assertTrue(named(raw, "demo", "first"))
+        self.assertFalse(named(raw, "other", "first"))
+
+    def test_table_and_labels(self):
+        self.assertEqual(rows("NAME STATUS\np1 Running\n\np2 Pending", ["NAME", "STATUS"]),
+                         {"p1": ["p1", "Running"], "p2": ["p2", "Pending"]})
+        self.assertEqual(rows("OTHER STATUS\np1 Running", ["NAME", "STATUS"]), {})
+        self.assertEqual(label_map("app=foo,version=a=b"), {"app": "foo", "version": "a=b"})
+        self.assertIsNone(label_map("app=foo,invalid"))
+        self.assertIsNone(label_map(""))
+
+    def test_response_status_is_conservative(self):
+        for raw in (None, [], {}, "", " NONE ", "No resources found", "No recent logs found",
+                    "Connection failed", "Error from server (NotFound)"):
+            self.assertEqual(response_status(raw), "unknown", repr(raw))
+        for raw in ("Error: denied", "An unexpected error occurred", "Traceback (most recent call last):"):
+            self.assertEqual(response_status(raw), "error")
+        for raw in ("NAME STATUS\np1 Running", {"items": []}, "0"):
+            self.assertEqual(response_status(raw), "observed")
+
+    def test_evidence_ledger_imports_in_fresh_process(self):
+        import subprocess
+        import sys
+        source = Path(__file__).resolve().parent
+        script = (
+            "import sys; import evidence_ledger; "
+            "assert evidence_ledger.EvidenceLedger('demo').entries == []; "
+            "assert not {'run_pilot','advisor','evidence_aware_advisor',"
+            "'mechanism_evidence','scoped_advisor','audit_cold_start',"
+            "'evidence_semantics'}.intersection(sys.modules)"
+        )
+        subprocess.run([sys.executable, "-c", script], cwd=source,
+                       check=True, capture_output=True, text=True)
 
 
 if __name__ == "__main__":
