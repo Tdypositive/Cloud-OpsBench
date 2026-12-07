@@ -181,6 +181,14 @@ def scheduling_conditions(ledger, proposal):
                 "namespace": namespace, "name": replica}, pod_ref,
                 "The observed Pod is owned by this application's ReplicaSet.",
                 "The ReplicaSet does not establish the application identity.")]
+        # Cluster inventory is independently admissible from this Pending Pod.
+        # The Advisor can plan both necessary reads together; ASRS retains its
+        # conservative sequential binding-first next_checks contract.
+        if not any(e["tool"] == "GetClusterConfiguration" for e in ledger.entries):
+            info["advisor_read_batch"] = info["next_checks"] + [check(
+                "GetClusterConfiguration", {}, pod_ref,
+                "The captured node inventory corroborates the scheduler event domain.",
+                "The captured node inventory does not corroborate the scheduler event domain.")]
         return finish()
     if rs is None:
         b = Finding(source_conflicts=frozenset(ref for ref, _ in rs_reads))
