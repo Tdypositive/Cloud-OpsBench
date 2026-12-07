@@ -10,6 +10,8 @@ import re
 
 from asrs_decision import Candidate, Finding
 from asrs_competitors import exclusion
+from asrs_placement_sets import placement_summary, anti_affinity_witnesses
+from evidence_ledger import deployment_manifest
 from observation_helpers import field, label_map, resource_type, named, cluster_snapshot
 
 CORDON = "node_cordon_mismatch"
@@ -299,6 +301,53 @@ def scheduling_conditions(ledger, proposal):
                 info["next_checks"] = [check("GetAppYAML", {"app_name": app}, dep_ref,
                         "The active Deployment template has a required node affinity rule.",
                         "The template does not establish the proposed node affinity rule.")]
+    if ANTI in counts:
+        dep_reads = descriptions(rows, namespace, "deployments", app)
+        dep_ref, dep = same_read(dep_reads)
+        yaml_reads = [(e["step"], text) for e, text in rows if e["tool"] == "GetAppYAML"
+                      and e["args"].get("app_name") == app]
+        yaml_ref, manifest = same_read(yaml_reads)
+        if dep and named(dep, namespace, app) and field(dep, "NewReplicaSet").split()[:1] == [replica] and manifest:
+            spec = deployment_manifest(manifest, namespace, app)
+            template = (spec or {}).get("template", {})
+            spec = template.get("spec", {}) if isinstance(template, dict) else {}
+            affinity = spec.get("affinity", {}) if isinstance(spec, dict) else {}
+            anti = affinity.get("podAntiAffinity", {}) if isinstance(affinity, dict) else {}
+            terms = anti.get("requiredDuringSchedulingIgnoredDuringExecution") if isinstance(anti, dict) else None
+            placed = []
+            for other_ref, other in ledger.facts("pod"):
+                other_name = other["name"]
+                if other_name == name or other["status"] != "Running" or not other.get("labels"):
+                    continue
+                other_reads = descriptions(rows, namespace, "pods", other_name)
+                _, other_raw = same_read(other_reads)
+                if not other_raw or not named(other_raw, namespace, other_name):
+                    continue
+                node = field(other_raw, "Node").split("/", 1)[0]
+                if node in node_map:
+                    placed.append({"node": node, "labels": other["labels"], "ref": other_ref})
+            try:
+                witnessed = anti_affinity_witnesses(terms, {n: v["labels"] for n, v in node_map.items()},
+                                                   placed, namespace)
+            except (TypeError, ValueError, KeyError, AttributeError):
+                witnessed = {}
+            blockers[ANTI] = set(witnessed) & remaining
+            if blockers[ANTI]:
+                refs[ANTI].update({dep_ref, yaml_ref})
+                for node in blockers[ANTI]:
+                    refs[ANTI].update(witnessed[node])
+                info["anti_affinity_witness_refs"] = {node: sorted(witnessed[node]) for node in sorted(blockers[ANTI])}
+        elif cause == ANTI:
+            if not dep_reads:
+                info["next_checks"] = [check("DescribeResource", {"resource_type": "deployment",
+                        "namespace": namespace, "name": app}, rs_ref,
+                        "This Deployment identifies the active ReplicaSet.",
+                        "The Deployment does not identify the active ReplicaSet.")]
+            elif dep and not yaml_reads:
+                info["next_checks"] = [check("GetAppYAML", {"app_name": app}, dep_ref,
+                        "The active template specifies required pod anti-affinity.",
+                        "The template does not establish the proposed rule.")]
+    info["placement_sets"] = placement_summary(remaining, blockers, template_only=(AFFINITY, ANTI, CORDON))
     info["blocked_nodes"] = {key: sorted(value) for key, value in sorted(blockers.items())}
     info["non_cordoned_nodes"] = sorted(remaining)
     if blockers[cause]:
@@ -319,9 +368,9 @@ def scheduling_conditions(ledger, proposal):
     rivals = {key: Finding(frozenset(refs[key])) for key in supported - {cause}}
     x = exclusion(CAUSES - {cause}, rivals)
     info["locally_linked_mechanisms"] = sorted(supported)
-    if cause == AFFINITY and blockers[AFFINITY]:
+    if cause in (AFFINITY, ANTI) and blockers[cause]:
         info["link_limit"] = "effective_pod_affinity_not_independently_observed"
-    if remaining and not supported and remaining <= set().union(*(blockers[k] for k in (SELECTOR, TAINT, CPU, MEMORY))):
+    if not supported and info["placement_sets"]["joint_cover_only"]:
         info["link_limit"] = "joint_or_ambiguous_placement_blockers"
     if missing_nodes and counts.get(cause) == len(remaining) and not (set(counts) - {CORDON, cause}) and not unknown:
         info["next_checks"] = [check("DescribeResource", {"resource_type": "nodes",
