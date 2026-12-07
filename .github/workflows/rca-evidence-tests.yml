@@ -44,4 +44,12 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Recover verified archived source candidates
+        run: python research/rca_evidence/runtime/export_observed_sources.py --out "${{ runner.temp }}/rca-observed-sources"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rca-observed-source-candidates
+          path: ${{ runner.temp }}/rca-observed-sources/
+          if-no-files-found: error
+          retention-days: 7
       - run: python research/rca_evidence/runtime/audit_runtime_imports.py

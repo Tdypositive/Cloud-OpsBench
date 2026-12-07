@@ -1,0 +1,580 @@
+{
+  "schema": "observed-runtime-sources-v1",
+  "baseline": "bc93d5548295fd4a96b53cc041d936c84c456dcf",
+  "workflow_run": 47878095866,
+  "job": 146835129301,
+  "replay_status": "failed",
+  "scope": "observed imports only; not complete or minimal dependency closure",
+  "sources": [
+    {
+      "module": "advisor",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/advisor.py",
+      "sha256": "23e795ca70e37f071aab92d155d22b82fbd39580cecfc6753680428d39383a57"
+    },
+    {
+      "module": "claim_integration",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/claim_integration.py",
+      "sha256": "90ac00d4a79a0ea7790d7cd14eb2b277074d79bd75b3d7c8f6d048f44287de99"
+    },
+    {
+      "module": "claim_review",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/claim_review.py",
+      "sha256": "c9801e3803ca3102fbb8c25730b3e5f5a51b8f95d6d4b99fc150e4c595bd094b"
+    },
+    {
+      "module": "evidence_aware_advisor",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/evidence_aware_advisor.py",
+      "sha256": "fb125936e2d1aa54c766e62a0430977bf1a64f147ccbb06872e10f9b9823c411"
+    },
+    {
+      "module": "evidence_ledger",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/evidence_ledger.py",
+      "sha256": "ca4aff893a36d41334eefd99387ddba4ce9681298a92450bdea0ce066406d58b"
+    },
+    {
+      "module": "ledger_integration",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/ledger_integration.py",
+      "sha256": "65f760cf9dc28ccdafdfe7c247189f66a85ee9330c479cc633d0cb4a50009da2"
+    },
+    {
+      "module": "ledger_review",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/ledger_review.py",
+      "sha256": "ff74cbf589327c51e1a6bd6a375319f4228a9b82cd5f066eae77366cce0f1ba7"
+    },
+    {
+      "module": "numbered_integration",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/numbered_integration.py",
+      "sha256": "11056b9557b3d4c3f68fefcfdbd32350a24982a37e53ae3673f8d6dfee01ad3a"
+    },
+    {
+      "module": "numbered_review",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/numbered_review.py",
+      "sha256": "fe8c88168d945c6e4df7e807833baa32943595330357b22ab590524247bcf01f"
+    },
+    {
+      "module": "placement_readout",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/placement_readout.py",
+      "sha256": "3d88829accb72720361d1ab8501686940c2da1caab17259c3a9d7727fb856079"
+    },
+    {
+      "module": "run_full_agent_batch",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/run_full_agent_batch.py",
+      "sha256": "35e529ed48bd086abbb705604363b3fb573c2cd57abf4098fbc561a3de97f881"
+    },
+    {
+      "module": "run_ledger_pilot",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/run_ledger_pilot.py",
+      "sha256": "040de0ba1c0aac663f1715239f6976ebc0008a68bd3ccefc3a1e1fcc3d73a61e"
+    },
+    {
+      "module": "run_new_batch",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/run_new_batch.py",
+      "sha256": "9023c547769b8e355588b621d83a7fefa0dc8c41067697fce970ee641f56f36e"
+    },
+    {
+      "module": "run_pairs",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/run_pairs.py",
+      "sha256": "a251cdfba274a586dcd3ba2e49dddebb28f6dec5c925dc45e5d5b2ddbe408ebe"
+    },
+    {
+      "module": "run_selector_joint_agent",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/run_selector_joint_agent.py",
+      "sha256": "08a0c68aaffce665582cd8f869b46f028461591f35aceec49574b722698c50ab"
+    },
+    {
+      "module": "run_symmetric_new_cases",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/run_symmetric_new_cases.py",
+      "sha256": "ebdeb5da8d18864dff508b5a7acf5b7328e15bd2e6b6d4da487a297d64023118"
+    },
+    {
+      "module": "scope_gate",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/scope_gate.py",
+      "sha256": "de2b91230c4a0462eb03f935f5029e0dd750c23e8887c0b9665ff0bc54aff47d"
+    },
+    {
+      "module": "scoped_advisor",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/scoped_advisor.py",
+      "sha256": "db12f833a49a1948a95543b93707b53593477d58f2501ecfcd15ce30188868e4"
+    },
+    {
+      "module": "selector_joint_policy",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/selector_joint_policy.py",
+      "sha256": "f90e823e36f72106f72bd78086a025215b5b02cd8789515a6e85ed823c920f0e"
+    },
+    {
+      "module": "structured_review_model",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/structured_review_model.py",
+      "sha256": "dcd803cef6a2c640ec73445b76aefbf253d0703902d7c56c9974d9e3480013fc"
+    },
+    {
+      "module": "symmetric_placement_review",
+      "path": "预实验_v2.2_2026-11-30/CDEA嵌入Agent/symmetric_placement_review.py",
+      "sha256": "e15114e733d2a5583ed43aa764014c113feeaec9b9644c199af9f4704dad3a87"
+    },
+    {
+      "module": "cdea_control",
+      "path": "预实验_v2.2_2026-11-30/CDEA证据缺口改进/cdea_control.py",
+      "sha256": "0424bcb0573a270848dfe7a60cf9f45558f08011916e11a04defc60d61b9bfdd"
+    },
+    {
+      "module": "creation_failure",
+      "path": "预实验_v2.2_2026-11-30/GitHub研究分支预实验/端口对照接入预实验/source/creation_failure.py",
+      "sha256": "eaf73d0855988b1b9157293a3d4db819013b7f80448f53f7478a6ee645d7f782"
+    },
+    {
+      "module": "fact_comparison",
+      "path": "预实验_v2.2_2026-11-30/GitHub研究分支预实验/端口对照接入预实验/source/fact_comparison.py",
+      "sha256": "8450508c722c78592d24e0d875280b707f430bca3bda1dea3908d5cf042d06b1"
+    },
+    {
+      "module": "grounding",
+      "path": "预实验_v2.2_2026-11-30/GitHub研究分支预实验/端口对照接入预实验/source/grounding.py",
+      "sha256": "45be0d9ca0b3419e704b7343932a7f5df99736444b4bf6c7c64f2b9eee22824a"
+    },
+    {
+      "module": "incident_binding",
+      "path": "预实验_v2.2_2026-11-30/GitHub研究分支预实验/端口对照接入预实验/source/incident_binding.py",
+      "sha256": "15be6f0ca9933b9d30ea0d624177afc809d7d749f639ab074bdf95acce1ac2f8"
+    },
+    {
+      "module": "observed_request",
+      "path": "预实验_v2.2_2026-11-30/GitHub研究分支预实验/端口对照接入预实验/source/observed_request.py",
+      "sha256": "a656b4c75af1198d4f27fa699ea25de284cf9ed5fc3cc977d2b3369b0940dc51"
+    },
+    {
+      "module": "predicates",
+      "path": "预实验_v2.2_2026-11-30/GitHub研究分支预实验/端口对照接入预实验/source/predicates.py",
+      "sha256": "f4bf29bcf04297221b0092ba4b7573c0397213ba6eac803db74b95f42ec6c3ad"
+    },
+    {
+      "module": "impact_chain",
+      "path": "预实验_v2.2_2026-11-30/GitHub研究分支预实验/跨对象归因预实验/impact_chain.py",
+      "sha256": "5a4fafa5214f4b5ee4bba9c074644aea9c459c8ad255d2b6dae946ef47c8fcdc"
+    },
+    {
+      "module": "verify_live_pilot",
+      "path": "预实验_v2.2_2026-11-30/GitHub研究分支预实验/跨对象归因预实验/真实集群采集/verify_live_pilot.py",
+      "sha256": "b7e6faffdb2678be44eca4b6344f63a8a71e7bba237d6dc1c9b69699a637b0b1"
+    },
+    {
+      "module": "run_pilot",
+      "path": "预实验_v2.2_2026-11-30/run_pilot.py",
+      "sha256": "84c9f5fb6f82c3d1a1f32918f7a252fa48e30841ed1242ca145560e6384eb6e6"
+    },
+    {
+      "module": "budget_model",
+      "path": "预实验_v2.2_2026-11-30/v2.10通用预算/budget_model.py",
+      "sha256": "18373c41a84020f4ec8f60dbc5e0b5fd3c76bb9ce852d8d2698fdb15938fe6ae"
+    },
+    {
+      "module": "method_v210",
+      "path": "预实验_v2.2_2026-11-30/v2.10通用预算/method_v210.py",
+      "sha256": "7236c3a51c1d66c994a82bd03f33b16ccb794fcbdb67f5a163da50019425a38f"
+    },
+    {
+      "module": "run_v210",
+      "path": "预实验_v2.2_2026-11-30/v2.10通用预算/run_v210.py",
+      "sha256": "4af26545fb0970b10815c45919c0259c3879cf3ae6630e5bc0ad30968483d5cc"
+    },
+    {
+      "module": "run_batch",
+      "path": "预实验_v2.2_2026-11-30/v2.6整批回归/run_batch.py",
+      "sha256": "24e4d52a0caf2b935f8356ad15365dbcff232a1d464afd8621ccbc75a94d2917"
+    },
+    {
+      "module": "coverage_control",
+      "path": "预实验_v2.2_2026-11-30/v2.6覆盖恢复回归/coverage_control.py",
+      "sha256": "669748dbbdfc5e1a94cf4bcf6b5a4ee81583e73cf745535734163f25d7b0c688"
+    },
+    {
+      "module": "mechanism_evidence",
+      "path": "预实验_v2.2_2026-11-30/v2.7通用证据改进/mechanism_evidence.py",
+      "sha256": "0d72bfd466e932419fb54ae2a78c9a090fde204d3cf9ae28dd771bc1e955ee86"
+    },
+    {
+      "module": "method_v27",
+      "path": "预实验_v2.2_2026-11-30/v2.7通用证据改进/method_v27.py",
+      "sha256": "74fdd1884e691bd60f278829863a168a23350f13473bbfe42a9ec2220fbeefd2"
+    },
+    {
+      "module": "run_v27",
+      "path": "预实验_v2.2_2026-11-30/v2.7通用证据改进/run_v27.py",
+      "sha256": "301167e6863af3c2b0bd311eb613246e7afef8e9da07c38702b43ef70877a862"
+    },
+    {
+      "module": "evidence_v28",
+      "path": "预实验_v2.2_2026-11-30/v2.8证据修复/evidence_v28.py",
+      "sha256": "5f9fe1261915e10d1a1a10d890515f91901b3f5a9c8f99299a0889659e9d2e60"
+    },
+    {
+      "module": "method_v28",
+      "path": "预实验_v2.2_2026-11-30/v2.8证据修复/method_v28.py",
+      "sha256": "e31e43d36ec487100a5e3bff026fe162be03345b268666e2100dbe17001c996c"
+    },
+    {
+      "module": "method_v29",
+      "path": "预实验_v2.2_2026-11-30/v2.9取证路径修复/method_v29.py",
+      "sha256": "195811bb226be5c8a4b149dd79e2d7cdc7b35d44913a1a1cc4720f10a4c90900"
+    },
+    {
+      "module": "run_paired_evaluation",
+      "path": "预实验_v2.2_2026-11-30/准确率与基线配对评估/run_paired_evaluation.py",
+      "sha256": "b04f92dd798c9ae909abebd02224e4e9215cbe0c927e384bf58bb891747c8ae8"
+    },
+    {
+      "module": "quota_by_dimension",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/Pod数量配额核验预实验/quota_by_dimension.py",
+      "sha256": "1705a4392948b9744257f201f288a7b352e601818b42b38b9f7cf19bedfb5635"
+    },
+    {
+      "module": "bound_template_online",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1具名工作负载在线验收/bound_template_online.py",
+      "sha256": "dba724b3b6f44f685d48ee41d26fa8852277ede6838c9d3b70af7d677d47c42b"
+    },
+    {
+      "module": "exposure_catalog",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1具名工作负载在线验收/exposure_catalog.py",
+      "sha256": "19a3613294a54a0c67b076f1d33c8c6a5a1554056e35500ccaef5905e931b8a2"
+    },
+    {
+      "module": "run_bound_template",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1具名工作负载在线验收/run_bound_template.py",
+      "sha256": "6770095f4a766c200ae5e15ec5f38958898090594dd1cfc626e604ad8a28feab"
+    },
+    {
+      "module": "run_workload_inventory",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1工作负载清单在线验收/run_workload_inventory.py",
+      "sha256": "952d59832f137301a8200998fd6ca75564ed9710f1a7d35192c568fce44d4aca"
+    },
+    {
+      "module": "workload_inventory_online",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1工作负载清单在线验收/workload_inventory_online.py",
+      "sha256": "b5573f3f0dab8e0d939d03ab7ca774510c61dd588185268e6a2b38cca04ad61c"
+    },
+    {
+      "module": "controller_online",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1控制器路由在线验收/controller_online.py",
+      "sha256": "8f9752b65a957b30939225ae9ffb4a43f9d14545ade29ccb5ef89aa16a1b1a48"
+    },
+    {
+      "module": "run_v31_r3",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1控制器路由在线验收/run_v31_r3.py",
+      "sha256": "3c82ccdc670a5def3e4a57b191c07100c6851aa6404d04b971566cd90a1a5a15"
+    },
+    {
+      "module": "component_availability",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1组件可用性核验/component_availability.py",
+      "sha256": "eafbd583a221ad322545954632d3ec44f7a481897c509160404162edb7b464b3"
+    },
+    {
+      "module": "run_component_live",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1组件可用性核验/run_component_live.py",
+      "sha256": "1874a27fc5f1a2f3458bbd4511444756e087c5b31e0a58344309015c64680e92"
+    },
+    {
+      "module": "run_v31",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1统一诊断入口/run_v31.py",
+      "sha256": "05aca5d6e80a1e99d69fc98766e63b69667887b0e15e4d2f5c177b58cfb49039"
+    },
+    {
+      "module": "runtime_v31",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1统一诊断入口/runtime_v31.py",
+      "sha256": "18e5141dcc6a1c024d95cced8fa17e94aa2515e3b1a971f19c490a1b57c3b806"
+    },
+    {
+      "module": "quota_request_adapter",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1补查闭环跨机制预实验/quota_request_adapter.py",
+      "sha256": "1606f7725139756f09b08d9ebe0b23d33cb425641deed05358dd44c04b22f33e"
+    },
+    {
+      "module": "shared_gap_loop",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1补查闭环跨机制预实验/shared_gap_loop.py",
+      "sha256": "2a65106ceb3268ad38801ecff145ec20a9daac00640b872828b9d9a089109453"
+    },
+    {
+      "module": "receipt_gate",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1证据身份复用在线预实验/receipt_gate.py",
+      "sha256": "3e89065f459308e36968f2a284eb853e8a943a18cfc5b7b762c21ee1892268da"
+    },
+    {
+      "module": "run_receipt_pilot",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1证据身份复用在线预实验/run_receipt_pilot.py",
+      "sha256": "9627e9549e553f63d03e675c17b98384850f65c4a0f06113bf847a1a35fda96e"
+    },
+    {
+      "module": "runtime_component_scope",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度停机恢复真实证据/runtime_component_scope.py",
+      "sha256": "792a71debcc998278ad285d422bef34a83e0068b7294476eab6caace04c6c694"
+    },
+    {
+      "module": "verify_outage",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度停机恢复真实证据/verify_outage.py",
+      "sha256": "ec3392c085d3a9072e9efc0acceb0531455b78643a49c631ca86e99a0a95e6ce"
+    },
+    {
+      "module": "audit_scheduler_pilot",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度判断端到端预实验/audit_scheduler_pilot.py",
+      "sha256": "2a6eb111a9f909c3226504446eea4d9638cbfe720f5ed39a4e802e02bd16759d"
+    },
+    {
+      "module": "lab_inputs",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度判断端到端预实验/lab_inputs.py",
+      "sha256": "4f8d73180375be4bfd8ef00e62d6e22e75ac2544e2d2d1b8e2ce5f0b3f25ac59"
+    },
+    {
+      "module": "run_scheduler_pilot",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度判断端到端预实验/run_scheduler_pilot.py",
+      "sha256": "1cda0e8eb275ddd542530c78950c1b091771bcbbc6fca1e81bfb460fad37e02b"
+    },
+    {
+      "module": "verify_handoff",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度接替真实证据/verify_handoff.py",
+      "sha256": "8428c59f2a34ff1e99891855235060305b9db315bafad30cce6d3f0007ee5722"
+    },
+    {
+      "module": "probe_event_followup",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度缺口补查闭环/probe_event_followup.py",
+      "sha256": "0685eca15f0c06b47e4f7e3814dadad47463ce2b987dd5ca1f761ac199f3f0f2"
+    },
+    {
+      "module": "run_followup_pilot",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度缺口补查闭环/run_followup_pilot.py",
+      "sha256": "b7bc0b1f8ddde4e78aa3b18f4831e841ec5667f20e7ec7ac455ebee5b8d130f8"
+    },
+    {
+      "module": "directed_gap",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度缺证据在线对照/directed_gap.py",
+      "sha256": "32f475817d58cafc84da54be9649ec3b7cb473ddd0d8230efc6e133a41318aba"
+    },
+    {
+      "module": "run_masked_pilot",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1调度缺证据在线对照/run_masked_pilot.py",
+      "sha256": "787304a251f17469b2f9275ce4b63cdf7df8e5359b0ec62f12784a6e80248b56"
+    },
+    {
+      "module": "named_template_audit",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1资源配额在线验收/named_template_audit.py",
+      "sha256": "81ed0705a43d0853569c0e2668901546ffb4885589ba4dcab2c0c34d6d144610"
+    },
+    {
+      "module": "quota_online",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1资源配额在线验收/quota_online.py",
+      "sha256": "796d4c3f9f9eef65f26a88a1152541eedd99e4dc5a86bfad1bc85b34ccf07a03"
+    },
+    {
+      "module": "run_resource_quota",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1资源配额在线验收/run_resource_quota.py",
+      "sha256": "19b845fda38ad9830aa68186396b9ae450c3349a61906d9f399f6cdc0d9da513"
+    },
+    {
+      "module": "runtime_kernel",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1资源配额在线验收/runtime_kernel.py",
+      "sha256": "d741bd574e722cfa1013490dcc64322110eb99fda41929d72489445d52ebffc8"
+    },
+    {
+      "module": "incident_quota_directional",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额报障在线验收/incident_quota_directional.py",
+      "sha256": "a60657634a6659e1b6902c2aa561df3313aeca3a24c379ccb213c940213218c1"
+    },
+    {
+      "module": "incident_quota_online",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额报障在线验收/incident_quota_online.py",
+      "sha256": "b9dfb8eb597b86bc4bdabf83aec07586f6fed3670d17c8c6a49b455530da0293"
+    },
+    {
+      "module": "run_quota_directional",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额报障在线验收/run_quota_directional.py",
+      "sha256": "edb320933c980c7142bdaa61cb4a29660b9eebfc5b0f8c4aa28710c87563ea79"
+    },
+    {
+      "module": "run_quota_incident_pilot",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额报障在线验收/run_quota_incident_pilot.py",
+      "sha256": "4f5e604f37ac4f0665cb0d60a85b806ac1946e790d3684dc999ccbd2e7fbda36"
+    },
+    {
+      "module": "controller_route_audit",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额接入验收/controller_route_audit.py",
+      "sha256": "4af7e90ab97f708632cc0617c7145ed08a3c97b828c0fd02560fa61b0299f122"
+    },
+    {
+      "module": "run_v31_r2",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额接入验收/run_v31_r2.py",
+      "sha256": "88720739ab6ef26b94665a7a0bf4d851dcfb64fb0ae0e4aa25d47987cf1e7033"
+    },
+    {
+      "module": "canonical_quota_target",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额独立采集对照/canonical_quota_target.py",
+      "sha256": "6659f49292e9d441b3c6b3cde139c3bf2071d872b8df2bc2cd5870467da8900d"
+    },
+    {
+      "module": "run_independent_quota",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额独立采集对照/run_independent_quota.py",
+      "sha256": "3577f92c2763f290c680c7794380e045f9036f176a309a16d1569a73d6c1695d"
+    },
+    {
+      "module": "pod_address_followup",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/具名Pod地址补查预实验/pod_address_followup.py",
+      "sha256": "62035db0627dc0be6bfb2e34afb5502a725e4f6759986b3d17754c09a3423965"
+    },
+    {
+      "module": "named_service_scope",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/具名服务发现在线预实验/named_service_scope.py",
+      "sha256": "1d3d4f4aeddca96a03632021a4ed66d432e75f45a6d7023468f35761839d3855"
+    },
+    {
+      "module": "quota_scope",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/准入配额范围核验预实验/quota_scope.py",
+      "sha256": "c04ec3d67c9764e682ea4c6455c472501fa2290dcbe6aa55afc2c5a0daf5ad72"
+    },
+    {
+      "module": "run_quota_scope",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/准入配额范围核验预实验/run_quota_scope.py",
+      "sha256": "634e59f80b919c6419bd12b1b8995ba2f12ba7d71fa370346961c97a2c2b9cb8"
+    },
+    {
+      "module": "run_new_disagreement",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/双候选核验新案例预实验/run_new_disagreement.py",
+      "sha256": "902169a1df06350e85165e3e0baba6e5934c39c7dfb76119887a3c6a1b8e6cbb"
+    },
+    {
+      "module": "address_online",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/地址补查在线接入预实验/address_online.py",
+      "sha256": "c65c6d05df883cd84a140174b9ebe9d6e4ecee70d917401132bf7a553557de54"
+    },
+    {
+      "module": "placement_phase",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/备选解释作用阶段预实验/placement_phase.py",
+      "sha256": "56a33e15d29ab324e6383c43b6cbb50475e8a531c53535ed7e8bf97d9c97f7b0"
+    },
+    {
+      "module": "conflict_evidence",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/复核冲突证据核验预实验/conflict_evidence.py",
+      "sha256": "f3a030922c46e9ae7d998d64a756b726d17db69d8399cbafcb04365865dca922"
+    },
+    {
+      "module": "disagreement_followup",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/复核分歧双候选预实验/disagreement_followup.py",
+      "sha256": "5718a95d40f12b7dd49165dd88344a9d138860ef3bc31f9bd129a69a151451ae"
+    },
+    {
+      "module": "layered_address_stop",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/快照与报障分层停止预实验/layered_address_stop.py",
+      "sha256": "c2e01071af59b8e82d9270a3845dbf57ed83266700f3011f06d536dda196560d"
+    },
+    {
+      "module": "run_new_conflicts",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/新快照冲突核验对照预实验/run_new_conflicts.py",
+      "sha256": "aca2ab7d54b59846d6f015513240f223cb2f83d1495ffaf044b4bb54b1b03572"
+    },
+    {
+      "module": "run_fresh_placement_phase",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/新快照阶段核验复测/run_fresh_placement_phase.py",
+      "sha256": "34a99e219038b069bba4b616a359fdbb68795c47315c168a672bb5fb67433f3f"
+    },
+    {
+      "module": "run_matched_stop",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/新案例同覆盖停止预实验/run_matched_stop.py",
+      "sha256": "c14f4ff3d987f274bb434165aeebf8ad088b08a41d8ac7238edd29776ee48669"
+    },
+    {
+      "module": "run_new_followup",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/新案例调度补查对照/run_new_followup.py",
+      "sha256": "5737f372a8d7485d1be2ac65c8f39aeb36b3176f611dd45bea79097c9e29bfbc"
+    },
+    {
+      "module": "service_evidence",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/服务取证掉队复盘预实验/service_evidence.py",
+      "sha256": "d0260c0cefdbb356db8ef3b9b5b50f8807bb90d083a894649b11737a26d0d756"
+    },
+    {
+      "module": "loopback_requests",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/真实请求地址归因预实验/loopback_requests.py",
+      "sha256": "cf73f7e3497fec5b5dd06634ad108bbc81ea0e1c6017c1bf427bcb898ba5b21b"
+    },
+    {
+      "module": "verify_requests",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/真实请求地址归因预实验/verify_requests.py",
+      "sha256": "cc066f50c2bfdfe812d8759d9d990161c97b8f470104aa21e2700abd134a5ec7"
+    },
+    {
+      "module": "short_reason_review",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/短理由复核预实验/short_reason_review.py",
+      "sha256": "018176ed6307e39c532d2fad7ae1ef1caa10966ddce23ab4fa1c098eff7d75d4"
+    },
+    {
+      "module": "compact_review",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/精简复核对照预实验/compact_review.py",
+      "sha256": "ab3d4aae9313a944db70e5f408a901b8fb04632d4b516dcfbd1f892ff3d2d471"
+    },
+    {
+      "module": "unified_runtime",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/统一入口预实验/unified_runtime.py",
+      "sha256": "abbd0289a58643d54e861aa382709e0fa7984a70ce84818709098d65c84014b2"
+    },
+    {
+      "module": "workload_binding",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/节点应用绑定预实验/workload_binding.py",
+      "sha256": "8ba3743afcef471e45622a079ba94b4213ac110bd36e957f0144e0ab07011e3e"
+    },
+    {
+      "module": "inventory_followup",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/调度前置取证预实验/inventory_followup.py",
+      "sha256": "0387618751d31647f5c6e1a4b4cbe4e358876e318d4a80fa8986f51771edfe73"
+    },
+    {
+      "module": "run_competition",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/调度竞争案例预实验/run_competition.py",
+      "sha256": "c604929ab0ac2c66d7f3b79f4bbb71ff0512469c10c13a9fdfa0aefb4da58ce4"
+    },
+    {
+      "module": "scheduling_followup",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/调度算法接入预实验/scheduling_followup.py",
+      "sha256": "bcd0f1f977461ac98b27788938d571e503f57cef75ae406d57c969baa6cdcebb"
+    },
+    {
+      "module": "verify_followup",
+      "path": "预实验_v2.2_2026-11-30/双轨冻结与基线预实验/调度算法接入预实验/verify_followup.py",
+      "sha256": "7acff4262edd62614a0014e4f4eb2cccd67a6dad20b44f5a803ed29d7bf2a9a3"
+    },
+    {
+      "module": "run_new_pairs",
+      "path": "预实验_v2.2_2026-11-30/新案例配对验证/run_new_pairs.py",
+      "sha256": "2da9ad3d72028ba96918a1d6d662515493c92dd44c4a515f9f42f7d16bfe1a1f"
+    },
+    {
+      "module": "prefixes",
+      "path": "预实验_v2.2_2026-11-30/真实LLM停止预实验/prefixes.py",
+      "sha256": "b3c686b6839255d548b48f95a5b4b2d75a6a163452866fcbd3ab006ef460f272"
+    },
+    {
+      "module": "run_stopping",
+      "path": "预实验_v2.2_2026-11-30/真实LLM停止预实验/run_stopping.py",
+      "sha256": "a1af381cb14de37e9a302b6093449aadd32a2fb8b5a50cef0e4a079fc73d0111"
+    },
+    {
+      "module": "run_selection",
+      "path": "预实验_v2.2_2026-11-30/真实LLM预实验/run_selection.py",
+      "sha256": "f39ab81e283e1c525a2249d816ef1a9124e0aaa69c70c7aa4fa17f71a8425990"
+    },
+    {
+      "module": "live_control",
+      "path": "预实验_v2.2_2026-11-30/端到端诊断预实验/live_control.py",
+      "sha256": "de5dcc398db3f55cdc31b9338e22e54cdcbeb8f8e82724b7fa0497f183da2abf"
+    },
+    {
+      "module": "run_end_to_end",
+      "path": "预实验_v2.2_2026-11-30/端到端诊断预实验/run_end_to_end.py",
+      "sha256": "af05d85bc0a99d5479657c0b9c098ce269f19098a0a7e756060334291efb8d35"
+    },
+    {
+      "module": "run_summary_regression",
+      "path": "预实验_v2.2_2026-11-30/证据摘要回归预实验/run_summary_regression.py",
+      "sha256": "71bb15740676fd23d7478665e154c18b9f3c997098469df7637f6f9ab79fe984"
+    },
+    {
+      "module": "controller",
+      "path": "预实验_v2.2_2026-11-30/集成预实验/controller.py",
+      "sha256": "7b46c1b4b44c69f4d4d82e245c31971fe16b58bfa91951044ec54a93cc4ec895"
+    }
+  ]
+}
