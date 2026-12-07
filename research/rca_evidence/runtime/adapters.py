@@ -26,7 +26,11 @@ def engine(data_root):
         raise ValueError("--data-root must contain the Cloud-OpsBench skill-agent source")
     with TemporaryDirectory(prefix="rca-v31-runtime-") as temporary:
         workspace = Path(temporary).resolve()
-        restore(workspace, include=lambda path: path.suffix == ".py" or path.name in {"component_policy.json", "evidence_rules.json"})
+        # The extracted ledger is the sole runtime implementation. Historical
+        # source restoration through ledger.restore remains unchanged.
+        archived_ledger = f"{STUDY}/CDEA嵌入Agent/evidence_ledger.py"
+        restore(workspace, include=lambda path: path.as_posix() != archived_ledger
+                and (path.suffix == ".py" or path.name in {"component_policy.json", "evidence_rules.json"}))
         for path in workspace.rglob("*.py"):
             raw = path.read_bytes()
             migrated = raw.replace(b'D:/RCA/data/Cloud-OpsBench', data_root.as_posix().encode()).replace(
@@ -57,6 +61,10 @@ def engine(data_root):
         raw_component = component.component
         raw_component.KNOWLEDGE = RESEARCH / "evidence_rules.json"
         kernel = component.r6.kernel
+        import evidence_ledger
+        if (Path(evidence_ledger.__file__).resolve() != HERE / "evidence_ledger.py"
+                or kernel.core.EvidenceLedger is not evidence_ledger.EvidenceLedger):
+            raise RuntimeError("Runtime evidence ledger is not the extracted implementation")
         kernel.core.SOURCE = data_root
         yield SimpleNamespace(kernel=kernel, component=raw_component, target=target, model_module=budget_model,
                               model_class=BudgetModel, registry=registry, prefix=prefix, request_context=RequestContext,
