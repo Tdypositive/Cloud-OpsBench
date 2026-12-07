@@ -1,4 +1,4 @@
-"""Pure, experimental ASRS decision gate; not yet wired into archived hooks.
+"""Pure ASRS decision gate for the strict runtime policy.
 
 Inputs are outputs of scope-specific evidence validators, not raw model claims.
 A positive/negative verdict must carry the IDs of admitted observations.
@@ -19,10 +19,12 @@ class Verdict(str, Enum):
 class Finding:
     positive: frozenset = frozenset()
     negative: frozenset = frozenset()
+    # Incompatible source records are not necessarily logical proof of both polarities.
+    source_conflicts: frozenset = frozenset()
 
     @property
     def verdict(self):
-        if self.positive and self.negative:
+        if self.source_conflicts or (self.positive and self.negative):
             return Verdict.CONFLICT
         if self.positive:
             return Verdict.SUPPORTED
