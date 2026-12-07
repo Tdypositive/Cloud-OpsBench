@@ -107,3 +107,39 @@ def response_status(raw):
         if TOOL_ERROR.match(raw):
             return "error"
     return "observed"
+
+
+# Extracted from the frozen cdea_control.py.
+RESOURCE_NAME = r"[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?"
+
+
+def inventory(raw):
+    parsed = {}
+    for name, parts in rows(raw, ["NAME", "READY", "STATUS", "RESTARTS"]).items():
+        if len(parts) < 5 or not re.fullmatch(RESOURCE_NAME, name):
+            continue
+        ready = re.fullmatch(r"(\d+)/(\d+)", parts[1])
+        restarted = re.fullmatch(r"\d+", parts[3])
+        if not ready or not restarted:
+            continue
+        available, desired = map(int, ready.groups())
+        parsed[name] = {"ready": available, "expected": desired,
+                        "status": parts[2], "restarts": int(restarted[0])}
+    return parsed
+
+
+def scoped_warnings(raw, namespace, pod, owner, ref):
+    if not named(raw, namespace, pod) or field(raw, "Controlled By") != f"ReplicaSet/{owner}":
+        return []
+    result = []
+    for line in raw.splitlines():
+        warning = re.match(r"^\s*Warning\s+([A-Za-z][A-Za-z0-9_-]*)\s+(.+)$", line)
+        if not warning:
+            continue
+        detail = warning[0].strip()
+        if len(detail) > 480:
+            detail = f"{detail[:200]} … {detail[-260:]}"
+        item = {"reason": warning[1], "excerpt": detail, "reference": ref, "namespace": namespace, "pod": pod}
+        if item not in result:
+            result.append(item)
+    return result
