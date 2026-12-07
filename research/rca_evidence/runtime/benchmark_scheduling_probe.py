@@ -13,10 +13,11 @@ from benchmark_evidence_audit import ROOT, case_paths, parsed_queries, RESOURCE_
 from asrs_scheduling import CAUSES
 from asrs_workload import SERVICE_CAUSES, STARTUP_CAUSES
 from asrs_runtime_faults import CAUSES as RUNTIME_CAUSES
+from asrs_performance import performance_proposals
 from asrs_decision import decide
 
 
-CAUSES_BY_CATEGORY = {"scheduling": CAUSES, "service": SERVICE_CAUSES, "startup": STARTUP_CAUSES, "infrastructure": frozenset(), "runtime": RUNTIME_CAUSES}
+CAUSES_BY_CATEGORY = {"scheduling": CAUSES, "service": SERVICE_CAUSES, "startup": STARTUP_CAUSES, "infrastructure": frozenset(), "runtime": RUNTIME_CAUSES, "performance": frozenset()}
 
 
 def probe(root, category="scheduling"):
@@ -46,6 +47,9 @@ def probe(root, category="scheduling"):
                         continue
                     args = dict(args)
                     args.setdefault("namespace", None)
+                elif tool == "GetAlerts" and category == "performance":
+                    if args:
+                        continue
                 elif tool == "CheckNodeServiceStatus" and category == "infrastructure":
                     if not args.get("node_name") or not args.get("service_name"):
                         continue
@@ -73,7 +77,7 @@ def probe(root, category="scheduling"):
             elif category == "runtime":
                 apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
                         if pod["status"] in {"Pending", "Running"} and (pod.get("labels") or {}).get("app")}
-            elif category == "infrastructure":
+            elif category in {"infrastructure", "performance"}:
                 apps = set()
             else:
                 apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
@@ -91,6 +95,8 @@ def probe(root, category="scheduling"):
                               and e["args"].get("node_name")}
                 proposals = [{"root_cause": cause, "fault_object": "node/" + node}
                              for cause, node in sorted(identities)]
+            if category == "performance":
+                proposals = performance_proposals(ledger)
             for proposal in proposals:
                 candidate, info = evaluate_snapshot(ledger, proposal, runtime.component, rules)
                 candidates.append(candidate)
@@ -105,6 +111,7 @@ def probe(root, category="scheduling"):
                                 "secret_context": info.get("secret_context", {}),
                                 "probe_context": info.get("probe_context", {}),
                                 "memory_context": info.get("memory_context", {}),
+                                "performance_context": info.get("performance_context", {}),
                                 "coverage_limits": info.get("coverage_limits", [])})
             local = [candidate.identity for candidate in candidates
                      if decide(candidates, scope="snapshot", proposed=candidate.identity, format_valid=True,
