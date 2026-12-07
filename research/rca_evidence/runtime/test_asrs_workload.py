@@ -137,6 +137,26 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(verdicts, dict(B="supported", M="unknown", L="unknown", X="unknown"))
         self.assertTrue(info["secret_retrieval_warning"])
 
+    def test_secret_warning_template_match_is_not_absence(self):
+        self.append("pods", self.name, self.waiting("failed to authorize: 401 Unauthorized",
+            "Warning FailedToRetrieveImagePullSecret 4s kubelet Unable to retrieve some image pull secrets (missing)\n"))
+        self.owners()
+        _, info = self.evaluate(PULL_SECRET, startup=True)
+        self.assertEqual(info["next_checks"][0]["tool"], "GetAppYAML")
+        self.ledger.append(SimpleNamespace(step_id=4, action_name="GetAppYAML",
+            action_input={"app_name": "app"}, observation=(
+                "kind: Deployment\nmetadata:\n  name: app\n  namespace: demo\nspec:\n"
+                "  template:\n    spec:\n      imagePullSecrets:\n      - name: missing\n"
+                f"      containers:\n      - name: main\n        image: {self.image}\n"), error=None))
+        verdicts, info = self.evaluate(PULL_SECRET, startup=True)
+        self.assertTrue(info["secret_context"]["template_warning_match"])
+        self.assertEqual(info["secret_context"]["matched_names"], ["missing"])
+        self.assertEqual(info["secret_context"]["absence"], "unverified")
+        self.assertEqual(verdicts["M"], "unknown")
+        self.ledger.append(SimpleNamespace(step_id=5, action_name="GetResources",
+            action_input={"namespace": "demo", "resource_type": "secrets"}, observation="", error=None))
+        self.assertEqual(self.evaluate(PULL_SECRET, startup=True)[1]["secret_context"]["absence"], "unverified")
+
     def test_ambiguous_pull_errors_block_linkage(self):
         raw = self.waiting("dial tcp: lookup registry.example.net on 127.0.0.53:53: no such host",
             f'Warning Failed 1s kubelet Failed to pull image "{self.image}": failed to authorize\n')
