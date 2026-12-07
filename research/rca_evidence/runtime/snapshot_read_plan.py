@@ -12,18 +12,32 @@ from cdea import Action, Branch, Question, select
 from cdea_actions import select_check, validated_arguments
 
 
-def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy):
+def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False):
     attempted = frozenset(attempted)
     groups, wires, outputs, branches = [], {}, {}, []
     distinct_batches = {}
     lead_reachable = False
     lead_reads, lead_minimum = set(), None
     lead_options = ()
+    competition = None
+    competition_mode = False
+    if investigate_competitors:
+        from asrs_competition_plan import competition_gaps
+        competition = competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining)
+        competition_mode = competition["active"]
+        if competition_mode:
+            # The lead's local BML needs no more reads. This does not
+            # establish X; it permits only scope-bound rival investigation.
+            lead_reachable, lead_minimum = True, 0
+            lead_options = (frozenset(),)
     for candidate, info in evaluated:
         conditions = candidate.conditions
         unknown = [k for k in "BML" if conditions[k] == "unknown"]
+        if competition_mode and candidate.identity not in competition["eligible_rivals"]:
+            continue
+        relevant_conditions = (conditions[k] for k in "BML") if competition_mode else conditions.values()
         if candidate.scope != "snapshot" or not unknown or any(
-                value in {"refuted", "conflict"} for value in conditions.values()):
+                value in {"refuted", "conflict"} for value in relevant_conditions):
             continue
         checks = info.get("next_checks", [])
         if not checks:
@@ -119,6 +133,12 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                 shared_read_actions=sum(len(slots) > 1 for key, slots in outputs.items()
                                         if not reserve or key in lead_reads),
                 required_together=any(g["required_together"] for g in groups))
+    if competition is not None:
+        plan["competition_gaps"] = competition
+    if competition_mode:
+        plan.update(read_goal_scope="known_rival_investigation_not_exclusion_proof",
+                    lead_batch_within_budget=False, lead_batch_budget_reserved=False,
+                    lead_local_bml_already_supported=True)
     if not lead_reachable:
         plan["scope_limit"] = "lead_current_read_batch_not_admitted_or_not_within_budget"
     return plan, wires.get(plan["selected"])
