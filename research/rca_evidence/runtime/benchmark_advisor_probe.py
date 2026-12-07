@@ -132,6 +132,49 @@ def competition_followup_summary(records):
             "scope": "separate_extra_two_read_budget_not_advisor_cost_or_accuracy"}
 
 
+def first_bml_cost(row):
+    # None is right-censored, not a zero-cost success. The seed cost is
+    # separated because oracle initialization has privileged information.
+    points = row["condition_checkpoints"]
+    if not points or [p["calls"] for p in points] != list(range(len(row["executed"])+1)):
+        raise ValueError("Incomplete evidence checkpoint sequence")
+    return next((p["calls"] for p in points if p["local_bml"]), None)
+
+
+def paired_first_bml(records):
+    pairs = {}
+    for row in records:
+        key = row["case"], row["candidate"], row["budget"]
+        pair = pairs.setdefault(key, {})
+        if row["strategy"] in pair:
+            raise ValueError("Duplicate BML cost arm")
+        pair[row["strategy"]] = row
+    counts, costs, hit_curve = Counter(), {"cdea": Counter(), "direct_fill": Counter()}, {}
+    for (case, candidate, budget), pair in sorted(pairs.items()):
+        if set(pair) != {"cdea", "direct_fill"}:
+            raise ValueError("Incomplete BML cost pair")
+        a, b = pair["cdea"], pair["direct_fill"]
+        left, right = first_bml_cost(a), first_bml_cost(b)
+        counts["pairs"] += 1
+        counts["both_reached"] += left is not None and right is not None
+        counts["neither_reached"] += left is None and right is None
+        counts["cdea_only_reached"] += left is not None and right is None
+        counts["direct_fill_only_reached"] += right is not None and left is None
+        if left is not None and right is not None:
+            counts["cdea_first_fewer_calls"] += left < right
+            counts["direct_fill_first_fewer_calls"] += right < left
+            counts["same_first_calls"] += left == right
+        for strategy, first in (("cdea", left), ("direct_fill", right)):
+            costs[strategy][str(first) if first is not None else "not_reached"] += 1
+            curve = hit_curve.setdefault(str(budget), {}).setdefault(strategy, [0]*(budget+1))
+            if first is not None:
+                for t in range(first, budget+1):
+                    curve[t] += 1
+    return {"counts": dict(counts), "first_read_cost_histograms": {k: dict(v) for k,v in costs.items()},
+            "ever_reached_by_followup_budget": hit_curve,
+            "scope": "first_observed_local_bml_not_accuracy_or_stable_acceptance"}
+
+
 def summarize(records):
     summary = advisor_summary(records)
     summary.pop("records")
@@ -139,6 +182,7 @@ def summarize(records):
     summary["competition_summary"] = competition_summary(records)
     summary["competition_followup_summary"] = competition_followup_summary(records)
     summary["paired_bml_transitions"] = paired_bml_transitions(records)
+    summary["paired_first_bml"] = paired_first_bml(records)
     return summary
 
 
