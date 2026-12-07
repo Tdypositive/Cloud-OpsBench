@@ -87,10 +87,8 @@ def competition_followup_probe(initial, proposed, registry, runtime, rules, stra
         evaluated = evaluate_snapshot_candidates(ledger, [], runtime.component, rules)
         plan, wire = snapshot_read_plan(evaluated, proposed, ledger, registry, attempted,
                                         budget-len(reads), strategy, investigate_competitors=True)
-        if not plan.get("competition_gaps", {}).get("active"):
-            break
         plans.append(plan)
-        if wire is None:
+        if not plan.get("competition_gaps", {}).get("active") or wire is None:
             break
         attempted.add(plan["selected"])
         append(ledger, registry, wire)
