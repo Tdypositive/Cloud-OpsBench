@@ -64,6 +64,23 @@ class SchedulingIntegrationTest(unittest.TestCase):
         self.assertEqual(decide([candidate], scope="snapshot", proposed=candidate.identity, format_valid=True,
                                remaining_tools=0, remaining_models=0)["decision"], "abstain")
 
+    def test_captured_taint_clearance_does_not_prove_attempt_exclusion(self):
+        self.pending("0/2 nodes are available: 2 node(s) didn't match Pod's node affinity/selector.")
+        self.cluster(self.node("a", "slow"), self.node("b", "slow"))
+        candidate, info = self.evaluate(TAINT)
+        witness = info["capture_counterwitness"]
+        self.assertEqual(witness["refs"], [1, 2, 3])
+        self.assertEqual(witness["nodes"], ["a", "b"])
+        self.assertEqual(witness["limit"], "not_attempt_bound")
+        self.assertEqual(candidate.conditions["M"], "unknown")
+        self.assertEqual(candidate.conditions["X"], "refuted")
+
+    def test_blocked_node_prevents_whole_domain_counterwitness(self):
+        self.pending("0/2 nodes are available: 2 node(s) didn't match Pod's node affinity/selector.")
+        self.cluster(self.node("a", "slow", ["compute=reserved:NoSchedule"]), self.node("b", "slow"))
+        _, info = self.evaluate(TAINT)
+        self.assertNotIn("capture_counterwitness", info)
+
     def test_joint_blockers_do_not_certify_either_single_cause(self):
         self.pending("0/3 nodes are available: 2 node(s) didn't match Pod's node affinity/selector, "
                      "1 node(s) had untolerated taint {compute: reserved}.")
