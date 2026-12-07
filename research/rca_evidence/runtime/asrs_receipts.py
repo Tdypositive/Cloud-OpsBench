@@ -1,6 +1,5 @@
 """Scope and conflict checks shared by the archived receipt reuse and stop gates."""
 from functools import wraps
-from datetime import timezone
 
 
 def scoped_requests(ledger, quota):
@@ -55,13 +54,24 @@ def audit_field_conflicts(rows, quota):
         fields = groups.setdefault((raw["capture"], raw["observation_id"]), {})
         for field in ("service_uid", "failure_reason", "timestamp"):
             value = raw.get(field)
-            if field == "timestamp":
-                when = quota.instant(value)
-                value = when.astimezone(timezone.utc).isoformat() if when else None
-            if isinstance(value, str) and value:
-                fields.setdefault(field, {}).setdefault(value, set()).add(record.id)
+            if not isinstance(value, str) or not value:
+                continue
+            # The parser's comparable Instant is the authority; it need not be
+            # datetime or hashable. Keep original text for trace output only.
+            key = quota.instant(value) if field == "timestamp" else value
+            if key is None:
+                continue
+            versions = fields.setdefault(field, [])
+            for version in versions:
+                if version["key"] == key:
+                    version["value"] = min(version["value"], value)
+                    version["refs"].add(record.id)
+                    break
+            else:
+                versions.append({"key": key, "value": value, "refs": {record.id}})
     return [{"capture": capture, "audit_id": audit_id, "field": field,
-             "versions": [{"value": value, "refs": sorted(refs)} for value, refs in sorted(versions.items())]}
+             "versions": [{"value": row["value"], "refs": sorted(row["refs"])}
+                          for row in sorted(versions, key=lambda row: row["value"])]}
             for (capture, audit_id), fields in sorted(groups.items())
             for field, versions in sorted(fields.items()) if len(versions) > 1]
 

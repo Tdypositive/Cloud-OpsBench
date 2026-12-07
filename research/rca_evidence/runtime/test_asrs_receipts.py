@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 from asrs_receipts import guard_receipt_assessor
@@ -128,6 +129,21 @@ class ReceiptGuardTests(unittest.TestCase):
         self.add(503, 1, service_uid="a")
         self.add(503, 2, timestamp="2026-12-07T09:00:30+09:00")
         self.assertEqual(self.guard(self.ledger).status, "supported")
+
+    def test_comparable_instant_without_datetime_methods(self):
+        @dataclass(order=True)
+        class Instant:
+            value: datetime
+
+        self.quota.instant = lambda s: Instant(datetime.fromisoformat(s)) if s else None
+        self.add(503, 1)
+        self.add(503, 2, timestamp="2026-12-07T09:00:30+09:00")
+        self.assertEqual(self.guard(self.ledger).status, "supported")
+        self.add(503, 3, timestamp="2026-12-07T00:00:31+00:00")
+        result = self.guard(self.ledger)
+        self.assertEqual(result.status, "competing")
+        versions = result.proof["audit_field_conflicts"][0]["versions"]
+        self.assertEqual([row["refs"] for row in versions], [[1, 2], [3]])
 
     def test_distinct_audits_do_not_create_field_conflict(self):
         self.add(503, 1, service_uid="a")
