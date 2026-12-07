@@ -136,5 +136,16 @@ class SnapshotPlanTest(unittest.TestCase):
         self.assertEqual(plan["shared_read_actions"], 1)
 
 
+    def test_alternative_read_must_individually_fit_joint_budget(self):
+        self.ledger.steps[0].observation += " node-c"
+        rows = [self.row("lead", ["node-a", "node-b", "node-c"], True),
+                self.row("rival", ["node-a", "node-z"])]
+        plan, wire = self.plan(rows, 3)
+        rival = next(b for b in plan["distinct_read_batches"] if b["candidates"] == ["rival"])
+        self.assertEqual(len(rival["jointly_admitted_reads"]), 1)
+        self.assertIn("node-a", rival["jointly_admitted_reads"][0])
+        self.assertEqual(wire["arguments"]["name"], "node-a")
+
+
 if __name__ == "__main__":
     unittest.main()
