@@ -11,11 +11,14 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
+    if strict and bml_ablation:
+        raise ValueError("Strict and BML ablation policies are mutually exclusive")
+    acceptance_policy = "bml_ablation" if bml_ablation else "strict"
     rules = engine.component.load_rules()
     base = engine.component.ComponentASRS
     options = dict(component_rules=rules, controller_route=True, template_route=True, workload_route=True)
-    if not strict:
+    if not strict and not bml_ablation:
         return partial(base, **options)
 
     from claim_integration import ClaimHooks
@@ -34,7 +37,7 @@ def snapshot_hooks(engine, *, strict=False):
             packet = ReviewPacket.from_draft(self.ledger, step.action_input)
             lead = packet.candidates[packet.lead]
             event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
-                     "lead_candidate": lead, "review_attempts": [], "asrs_policy": "strict_snapshot",
+                     "lead_candidate": lead, "review_attempts": [], "asrs_policy": "bml_ablation" if bml_ablation else "strict_snapshot",
                      "strict_followups": []}
             self.events.append(event)
             if self.agent.remaining <= 0:
@@ -74,7 +77,8 @@ def snapshot_hooks(engine, *, strict=False):
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
                                     remaining_tools=max(0, self.tools.remaining),
                                     remaining_models=max(0, self.agent.remaining),
-                                    next_action=action, next_action_model_cost=2)
+                                    next_action=action, next_action_model_cost=2,
+                                    acceptance_policy=acceptance_policy)
                     event["asrs_decision"] = result
                     if result["decision"] != "continue":
                         break
@@ -94,7 +98,8 @@ def snapshot_hooks(engine, *, strict=False):
                     self.pending = {"reason": "New observations require a fresh draft and review."}
                     return hold(state, step, event, "continue", self.pending["reason"])
                 if review["verdict"] == "supported" and review["candidate_id"] == lead["id"]:
-                    event.update(decision="accept", verification="strict_snapshot", reason=result["reason"])
+                    event.update(decision="accept", verification=("local_bml_ablation" if bml_ablation else "strict_snapshot"),
+                                 reason=result["reason"])
                     return step
                 event["asrs_decision"] = dict(result, decision="abstain", reason="review_guard")
             return hold(state, step, event, "abstain", "Strict snapshot ASRS: " + event["asrs_decision"]["reason"])
