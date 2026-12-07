@@ -4,6 +4,8 @@ Consolidated from advisor.py, scoped_advisor.py and evidence_aware_advisor.py.
 Keep the historical prompt contracts and subclass hooks during migration.
 """
 from dataclasses import replace
+from hashlib import sha256
+from advisor_plan import current_choices
 import json
 import re
 
@@ -26,6 +28,12 @@ class CDEAAdvisor:
         self.records = []
 
     def choices(self, state):
+        # In evidence-aware mode the retry filter must not erase attempted
+        # reads from the independent validator gate.
+        planned = current_choices(state, self.registry, remaining_tools(self.tools),
+                                  history=getattr(self, "history", state.history))
+        if planned is not None:
+            return planned
         namespace = state.metadata["namespace"]
         seen = set()
         observed = []
@@ -326,6 +334,12 @@ class EvidenceAwareAdvisor(ScopedAdvisor):
         for check in checks:
             key = action_key(check.tool, check.arguments)
             evidence = relevant_observations(self.history, check.arguments)
+            # Validator-derived tools may not be covered by the frozen
+            # resource projections. Track their independently admitted basis.
+            for step in self.history:
+                if step.step_id in check.evidence_refs:
+                    digest = sha256((step.observation or "").encode()).hexdigest()
+                    evidence["validator_basis:" + digest] = (True, step.step_id)
             if key in retries:
                 evidence["prior_temporary_error"] = (True, self.history[retries[key]].step_id)
             self.check_evidence[key] = evidence
