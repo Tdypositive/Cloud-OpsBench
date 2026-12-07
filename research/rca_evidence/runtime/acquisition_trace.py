@@ -35,7 +35,7 @@ def decision_counts(plans):
 
 def collect(advice, reviews):
     """New runs preserve all plans; historical single-plan logs are partial."""
-    advisor = [row.get("decision") for row in advice]
+    advisor = [row.get("decision") for row in (advice or [])]
     followups = []
     partial = 0
     for event in reviews:
@@ -45,7 +45,7 @@ def collect(advice, reviews):
             followups.append(event["runtime_plan"])
             partial += 1
     return {"advisor": decision_counts(advisor), "snapshot_planner": decision_counts(followups),
-            "legacy_last_plan_only_events": partial}
+            "legacy_last_plan_only_events": partial, "missing_advice_file": advice is None}
 
 
 def aggregate(records):
@@ -60,6 +60,8 @@ def aggregate(records):
                          "runs_with_difference": sum(
                              bool(row.get("acquisition_trace", {}).get(stage, {}).get("different")) for row in records)}
     result["runs_without_trace"] = sum("acquisition_trace" not in record for record in records)
+    result["runs_without_advice_file"] = sum(
+        bool(row.get("acquisition_trace", {}).get("missing_advice_file")) for row in records)
     result["legacy_last_plan_only_events"] = sum(
         row.get("acquisition_trace", {}).get("legacy_last_plan_only_events", 0) for row in records)
     result["scope"] = "same_nominal_action_pool_not_trajectory_effect"
