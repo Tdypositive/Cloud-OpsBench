@@ -229,6 +229,7 @@ def probe_creation(root):
     from adapters import engine
     from asrs_snapshot import CREATION_CAUSES, ACCOUNT_CAUSE, evaluate_snapshot, creation_view
     from evidence_ledger import EvidenceLedger
+    from asrs_decision import decide
     rows = []
     with engine(root) as runtime:
         from tools.snapshot import KubernetesTools
@@ -268,16 +269,21 @@ def probe_creation(root):
             proposals = [{"root_cause": cause, "fault_object": "namespace/boutique"}
                          for cause in sorted(CREATION_CAUSES - {ACCOUNT_CAUSE})] if failed else []
             proposals += [{"root_cause": ACCOUNT_CAUSE, "fault_object": "app/" + name} for name in failed]
-            conditions = []
+            conditions, assessed = [], []
             for proposal in proposals:
                 candidate, details = evaluate_snapshot(ledger, proposal, runtime.component, rules)
+                assessed.append(candidate)
                 verdicts = {k: v.value for k, v in candidate.conditions.items()}
                 conditions.append({"identity": candidate.identity, "conditions": verdicts,
                                    "link_limit": details.get("link_limit"),
                                    "historical_mechanisms": details.get("historical_mechanisms", []),
                                    "locally_linked_mechanisms": details.get("locally_linked_mechanisms", [])})
+            local = [candidate.identity for candidate in assessed
+                     if decide(assessed, scope="snapshot", proposed=candidate.identity, format_valid=True,
+                               remaining_tools=0, remaining_models=0,
+                               acceptance_policy="bml_ablation")["decision"] == "accept"]
             rows.append({"case": case, "native_reads": len(ledger.entries), "bound_failed_workloads": len(failed),
-                         "candidates": conditions})
+                         "candidates": conditions, "local_ablation_opportunities": local})
     candidates = [c for row in rows for c in row["candidates"]]
     bml = [c for c in candidates if all(c["conditions"][k] == "supported" for k in "BML")]
     return {"scope": "oracle_native_read_opportunity_not_agent_performance",
@@ -285,6 +291,7 @@ def probe_creation(root):
             "candidate_count": len(candidates), "bml_supported": len(bml),
             "bml_supported_by_x": dict(Counter(c["conditions"]["X"] for c in bml)),
             "fully_qualified": sum(all(v == "supported" for v in c["conditions"].values()) for c in candidates),
+            "cases_with_unique_local_ablation_opportunity": sum(bool(r["local_ablation_opportunities"]) for r in rows),
             "case_rows": rows, "live_model_requests": 0}
 
 
