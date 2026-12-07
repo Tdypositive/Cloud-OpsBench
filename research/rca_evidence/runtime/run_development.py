@@ -10,6 +10,7 @@ requires the approved model endpoint and credentials configured by adapters.
 """
 import argparse
 from collections import Counter
+from contextlib import nullcontext
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -91,7 +92,7 @@ def load_cohort(path):
 
 
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False):
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
     if not model or min(tools, models, diagnostic_tokens, review_tokens) <= 0:
@@ -110,13 +111,15 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
             "temperature": temperature, "qwen": qwen, "arms": list(selected_arms),
             "settings": {"tools": tools, "models": models,
                          "diagnostic_tokens": diagnostic_tokens, "review_tokens": review_tokens},
-            "assignments": assignments}
+            "assignments": assignments, **({"advisor_model": "observed_validator_batches"} if validator_advisor else {})}
 
 
 def verify_plan(root, plan, code_revision):
     if (plan.get("schema") != 1 or plan["code_revision"] != code_revision
             or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
+    if plan.get("advisor_model", "legacy_flat") not in {"legacy_flat", "observed_validator_batches"}:
+        raise ValueError("Unknown Advisor evidence model")
     cases = [a["case"] for a in plan["assignments"]]
     if len(set(cases)) != len(cases):
         raise ValueError("Duplicate planned case")
@@ -134,6 +137,7 @@ def arm_path(output, case, arm):
 def run_plan(root, plan, output, api_base):
     from adapters import engine, model_client
     from asrs import snapshot_hooks
+    from advisor_plan import validator_advice
 
     verify_plan(root, plan, revision(ROOT))
     output.mkdir(parents=True, exist_ok=False)
@@ -146,7 +150,9 @@ def run_plan(root, plan, output, api_base):
                     for arm in plan["arms"]}
         args = SimpleNamespace(api_base=api_base, model=plan["model"], qwen=plan["qwen"],
                                temperature=plan["temperature"])
-        with model_client(args, runtime) as sdk:
+        advisor_context = (validator_advice(runtime.component, runtime.component.load_rules())
+                           if plan.get("advisor_model") == "observed_validator_batches" else nullcontext())
+        with advisor_context, model_client(args, runtime) as sdk:
             for item in plan["assignments"]:
                 for arm in item["arms"]:
                     case = item["case"]
@@ -380,6 +386,8 @@ def main():
     prepare.add_argument("--diagnostic-tokens", type=int, default=550)
     prepare.add_argument("--review-tokens", type=int, default=550)
     prepare.add_argument("--include-cdea-ablation", action="store_true")
+    prepare.add_argument("--validator-advisor", action="store_true",
+                         help="Use observed validator read batches in every experimental arm")
     prepare.add_argument("--seed", type=int, default=20261208)
     execute = commands.add_parser("run")
     execute.add_argument("--plan", type=Path, required=True)
@@ -397,7 +405,7 @@ def main():
                          qwen=args.qwen, tools=args.tools, models=args.models,
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
                          seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation,
-                         cohort_sha256=cohort_sha256)
+                         cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
     elif args.command == "run":
