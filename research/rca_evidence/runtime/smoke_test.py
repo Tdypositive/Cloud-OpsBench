@@ -68,6 +68,25 @@ def main(data_root):
                 or runtime.model_class is not model_runtime.BudgetModel
                 or runtime.kernel.core.BudgetModel is not model_runtime.BudgetModel):
             raise ValueError("Runtime did not bind both diagnostic routes to the extracted model")
+        import observation_helpers as helpers
+        import run_pilot as frozen
+        from audit_cold_start import field as frozen_field, label_map as frozen_label_map, rows as frozen_rows
+        from evidence_semantics import response_status as frozen_status
+        comparisons = (
+            (helpers.field, frozen_field, [("Name: one\nNamespace: demo", "Name"), ("", "Name")]),
+            (helpers.label_map, frozen_label_map, [("a=b,c=d",), ("bad",), ("",), ("a=b=c",)]),
+            (helpers.rows, frozen_rows, [("NAME STATUS\np Running", ["NAME", "STATUS"]),
+                                         ("OTHER STATUS\np Running", ["NAME", "STATUS"])]),
+            (helpers.named, frozen.named, [("Name: p\nNamespace: demo", "demo", "p"),
+                                           ("Name: p\nNamespace: other", "demo", "p")]),
+            (helpers.response_status, frozen_status,
+             [(raw,) for raw in (None, [], {}, "", "No resources found", "Connection failed",
+                                  "Error from server (NotFound)", "Error: denied", "p Running", {"items": []})]),
+        )
+        for migrated, historical, cases in comparisons:
+            for arguments in cases:
+                if migrated(*arguments) != historical(*arguments):
+                    raise ValueError("Observation parser differs from frozen implementation: " + migrated.__name__)
         import evidence_ledger
         from ledger import evidence_ledger as make_ledger
         if runtime.kernel.core.EvidenceLedger is not evidence_ledger.EvidenceLedger:
