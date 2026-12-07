@@ -92,7 +92,11 @@ class WorkloadTest(unittest.TestCase):
         for entry, step in original:
             args = dict(entry["args"])
             args["name"] = args["name"].replace("app", "other")
-            self.append(args["resource_type"], args["name"], step.observation.replace("app", "other"))
+            # Substitute identity values without changing the app label key.
+            raw = step.observation.replace("app-rs", "other-rs").replace("Deployment/app", "Deployment/other")
+            raw = raw.replace("Name: app\n", "Name: other\n").replace("app=app", "app=other")
+            raw = raw.replace("application=app", "application=other").replace("10.0.0.1", "10.0.0.2")
+            self.append(args["resource_type"], args["name"], raw)
         proposal = {"root_cause": SELECTOR, "fault_object": "app/app"}
         # The second independent local fault is not in the submitted draft.
         evaluated = evaluate_snapshot_candidates(self.ledger, [proposal], None, {})
