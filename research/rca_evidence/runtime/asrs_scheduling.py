@@ -12,6 +12,8 @@ from asrs_decision import Candidate, Finding
 from asrs_competitors import exclusion
 from asrs_placement_sets import placement_summary, anti_affinity_witnesses
 from evidence_ledger import deployment_manifest
+from placement_observations import (displayed_values, parse_tolerations, parse_node_taints, tolerated,
+                                    deployment_affinity, match_requirement)
 from observation_helpers import field, label_map, resource_type, named, cluster_snapshot
 
 CORDON = "node_cordon_mismatch"
@@ -88,7 +90,6 @@ def allocatable(node, resource):
 
 def node_balance(raw, node, resource):
     """Match the resource record to the same node/labels/taints/capacity."""
-    from scope_gate import displayed_values
     if field(raw, "Name") != node["name"] or field(raw, "Unschedulable") != "false":
         return None
     taints = displayed_values(raw, "Taints")
@@ -131,9 +132,6 @@ def check(tool, arguments, basis, support, challenge):
 
 
 def scheduling_conditions(ledger, proposal):
-    from scope_gate import displayed_values, parse_tolerations, parse_node_taints, tolerated
-    from mechanism_evidence import deployment_affinity, match_requirement
-
     cause, target = proposal["root_cause"], proposal["fault_object"]
     identity = f"{cause}@{target}"
     namespace = ledger.namespace
