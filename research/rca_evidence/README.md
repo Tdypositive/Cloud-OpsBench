@@ -52,3 +52,34 @@ python research/rca_evidence/runtime/audit_runtime_imports.py
 ```
 
 参见 [CLEANUP.md](CLEANUP.md)。当前运行仍依赖历史归档，正式评估入口与算法闭环仍待统一；不应将单元测试或冻结回放通过视作正式 RCA 实验结果。原始 Agent、数据、共享知识及历史评估协议保持不变。
+
+
+## 当前开发分支：证据覆盖与四组对照
+
+当前运行入口支持历史停止策略、严格 BMLX 及 BML 局部归因消融。BML 消融保持 X 的原始状态，不代表竞争解释已被穷尽。独立 CDEA 对照固定 BML 停止策略，比较 CDEA 与 Direct-fill；两组均使用相同动作准入、可达性、预算约束和原生工具。
+
+离线审计不调用模型，也不读取标准答案生成候选。全量缓存扫描是来源可获得性审计；原生工具探测枚举已记录查询键，仅用于测定验证器在可获得证据下的机会，不是自主 Agent 轨迹或准确率。执行：
+
+```bash
+python research/rca_evidence/runtime/benchmark_evidence_audit.py --probe-creation --out results/benchmark-evidence-audit.json
+python research/rca_evidence/runtime/benchmark_scheduling_probe.py --out results/benchmark-scheduling-probe.json
+```
+
+已暴露开发样本见 [development_cohort.json](runtime/development_cohort.json)：8 个案例，其中包含不充分及联合阻断场景。此前 754 案例来源审计、58 个 Admission 和 164 个 Scheduling 原生读取探测须按不同暴露类型登记；历史暴露尚未完成核对，不可将其余案例自动视为盲测集。
+
+真实模型实验需先在执行环境中配置经批准的 RCA_MODEL、RCA_API_BASE、RCA_API_KEY；不要将凭据写入仓库、计划或日志。下例按原有 Qwen 设置准备四组配对实验，其他模型按协议去掉 --qwen。8 案例、4 组、每组 20 次工具和 30 次模型的上限分别为 640 次工具、960 次模型请求，并非实际消耗。
+
+```bash
+python research/rca_evidence/runtime/run_development.py prepare \
+  --cohort research/rca_evidence/runtime/development_cohort.json \
+  --include-cdea-ablation --model "$RCA_MODEL" --qwen \
+  --plan results/development-plan.json
+python research/rca_evidence/runtime/run_development.py run \
+  --plan results/development-plan.json --output results/development-run
+python research/rca_evidence/runtime/run_development.py report \
+  --output results/development-run --out results/development-report.json
+python research/rca_evidence/runtime/run_development.py score \
+  --output results/development-run --out results/development-score.json
+```
+
+计划绑定当前代码提交和案例文件哈希。诊断阶段不读取评分标签，评分阶段调用原版评分器。工具实际收费计数、原生轨迹步骤、补查账本记录分别报告；官方过程指标仍以未修改的原生轨迹为输入。保留缺失运行及异常状态，不能只报告成功提交。此开发对照不替代研究方案要求的正式数据划分和冻结后实验。
