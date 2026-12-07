@@ -7,7 +7,7 @@ from dataclasses import replace
 import json
 import re
 
-from cdea import Action, Branch, Question, select, remaining_tools
+from cdea import advice_decision, remaining_tools
 from observation_helpers import (
     ALIASES, resource_type, action_key, field, named, response_status, rows,
     SCHEDULING_EVENT, REASON_SEPARATOR, inventory, scoped_warnings,
@@ -16,9 +16,7 @@ from cdea_actions import Check
 
 
 def select_advice(question, checks, available):
-    branches = tuple(Branch("supports", frozenset({check.signature}), question) for check in checks)
-    actions = [Action(check.signature, frozenset({check.signature})) for check in checks]
-    decision = select(Question(question, branches), set(), actions, set(), available, "cdea")
+    decision = advice_decision(question, checks, available)
     return next((check for check in checks if check.signature == decision["selected"]), None)
 
 
