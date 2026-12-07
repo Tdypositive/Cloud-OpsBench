@@ -58,8 +58,14 @@ def quantity(raw, resource):
         if not match:
             return None
         return Decimal(match[1]) / (1000 if match[2] else 1)
-    from scope_gate import memory_bytes
-    return memory_bytes(raw)
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)([KMGTPE]i|[kMGTPE])?", raw)
+    if not match:
+        return None
+    amount, unit = match.groups()
+    if not unit:
+        return Decimal(amount)
+    order = "KMGTPE".index(unit[0].upper()) + 1
+    return Decimal(amount) * (1024 if unit.endswith("i") else 1000) ** order
 
 
 def request_lower_bound(raw, resource):
