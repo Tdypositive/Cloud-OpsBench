@@ -23,95 +23,187 @@ def describe_sources(observed, namespace, kinds, name):
             and row.arguments.get("name") == name]
 
 
-def quota_conditions(ledger, proposal):
-    # Use the archived, already tested raw observation adapters until they
-    # are independently migrated. They never inspect the case answer.
-    from quota_scope import observations, ATTEMPT
+ACCOUNT_CAUSE = "missing_service_account"
+CREATION_CAUSES = QUOTA_CAUSES | {ACCOUNT_CAUSE}
+
+
+def creation_view(ledger, *, workload=None):
+    """Bind recorded Deployment and active ReplicaSet before classifying events."""
+    from quota_scope import observations
     from creation_failure import observed_creation, creation_readout, describe_field, DEPLOYMENTS, REPLICASETS
-    from predicates import QUOTA_DIMENSIONS, quota_events
 
-    cause = proposal["root_cause"]
     namespace = ledger.namespace
-    identity = f"{cause}@{proposal['fault_object']}"
-    b = m = l = x = Finding()
-    info = {"validator": "snapshot_quota", "link_scope": "captured_replica_shortfall",
-            "coverage": "unverified", "next_checks": []}
-
-    def finish():
-        return Candidate(identity, "snapshot", b, m, l, x), info
-
-    if proposal["fault_object"] != f"namespace/{namespace}":
-        info["reason"] = "namespace_not_bound"
-        return finish()
     observed = observations(ledger)
+    info = {"link_scope": "captured_replica_shortfall", "coverage": "unverified",
+            "next_checks": [], "coverage_limits": [
+                "no_validated_complete_competitor_universe",
+                "no_attempt_bound_quota_and_account_inventory"]}
+    view = {"binding": Finding(), "controller_conflicts": frozenset(), "observed": observed,
+            "info": info, "shortfall": False, "readout": None}
     names = {row.arguments["name"] for row in observed.values()
              if row.tool == "DescribeResource" and row.arguments.get("namespace") == namespace
              and row.arguments.get("resource_type") in DEPLOYMENTS and row.arguments.get("name")}
+    if workload is not None:
+        names &= {workload}
     conflicts = {row.id for name in names
                  if len({r.text for r in describe_sources(observed, namespace, DEPLOYMENTS, name)}) > 1
                  for row in describe_sources(observed, namespace, DEPLOYMENTS, name)}
     if conflicts:
-        b = Finding(source_conflicts=frozenset(conflicts))
+        view["binding"] = Finding(source_conflicts=frozenset(conflicts))
         info["reason"] = "conflicting_deployment_observations"
-        return finish()
+        return view
     bindings = [binding for name in sorted(names)
                 if (binding := observed_creation(observed, "single_observed_snapshot", namespace, name))]
     if len(bindings) != 1:
         info["reason"] = "unique_failed_workload_not_bound"
-        return finish()
+        return view
     active, = bindings
     ref = active["deployment_observation"]
     info.update(deployment=active["workload"], replicaset=active["replicaset"])
     replicas = describe_sources(observed, namespace, REPLICASETS, active["replicaset"])
     if len({row.text for row in replicas}) > 1:
         refs = frozenset(row.id for row in replicas)
-        b = m = l = Finding(source_conflicts=refs)
+        view.update(binding=Finding(source_conflicts=refs), controller_conflicts=refs)
         info["reason"] = "conflicting_replicaset_observations"
-        return finish()
+        return view
     if not replicas:
         info["next_checks"] = [{"tool": "DescribeResource",
             "arguments": {"namespace": namespace, "resource_type": "replicaset", "name": active["replicaset"]},
             "basis": ref, "supports": "The active ReplicaSet records scoped creation rejection.",
             "challenges": "The active ReplicaSet does not establish the proposed rejection."}]
-        return finish()
-    # Identity binding does not require a quota event to be present.
+        return view
     rs = replicas[-1]
     if (describe_field(rs.text, "Name") != active["replicaset"]
             or describe_field(rs.text, "Namespace") != namespace
             or describe_field(rs.text, "Controlled By") != f"Deployment/{active['workload']}"):
         info["reason"] = "replicaset_owner_not_bound"
-        return finish()
+        return view
     refs = frozenset({ref, rs.id})
-    b = Finding(refs)
-    readout = creation_readout(observed, active)
-    if not readout:
-        return finish()
-    witnessed = set()
-    for line in readout["failed_create"]:
-        if not ATTEMPT.search(line):
+    count = re.fullmatch(r"(\d+) current / (\d+) desired", describe_field(rs.text, "Replicas") or "")
+    view.update(binding=Finding(refs), deployment=observed[ref], replica=rs,
+                readout=creation_readout(observed, active),
+                shortfall=bool(count and int(count[1]) < int(count[2]) == active["desired_replicas"]))
+    return view
+
+
+def configured_account(view):
+    def one(raw):
+        matches = re.findall(r"(?m)^[ \t]+Service Account:[ \t]*([a-z0-9](?:[-a-z0-9.]*[a-z0-9])?)[ \t]*$", raw)
+        return matches[0] if len(matches) == 1 else None
+
+    if "deployment" not in view or "replica" not in view:
+        return None
+    account = one(view["deployment"].text)
+    return account if account and account == one(view["replica"].text) else None
+
+
+def creation_mechanisms(view, namespace):
+    """Classify explicit rejections; never infer an omitted mechanism is absent."""
+    from quota_scope import ATTEMPT
+    from predicates import QUOTA_DIMENSIONS, quota_events
+    account = configured_account(view)
+    dimensions, events = set(), []
+    if not view["readout"]:
+        return dimensions, account, events
+    for line in view["readout"]["failed_create"]:
+        attempt = ATTEMPT.search(line)
+        if not attempt:
             continue
+        exceeded = set()
         for event in quota_events(line):
             values = [Decimal(event[k]) for k in ("requested", "used", "hard")]
             if not event["exceeds"] or values[0] <= 0 or min(values[1:]) < 0:
                 continue
             if event["dimension"] in QUOTA_DIMENSIONS["namespace_pod_quota_exceeded"] and any(v % 1 for v in values):
                 continue
-            witnessed.add(event["dimension"])
-    info["exceeded_dimensions"] = sorted(witnessed)
-    own = witnessed & QUOTA_DIMENSIONS[cause]
-    if own:
+            exceeded.add(event["dimension"])
+        dimensions.update(exceeded)
+        matches = {cause for cause in QUOTA_CAUSES if exceeded & QUOTA_DIMENSIONS[cause]}
+        absent = re.search(r'serviceaccount\s+"([^"]+)"\s+not found', line, re.I)
+        lookup = re.search(r"service account ([a-z0-9.-]+)/([a-z0-9.-]+)", line, re.I)
+        if account and absent and lookup and absent[1] == account and lookup.groups() == (namespace, account):
+            matches.add(ACCOUNT_CAUSE)
+        events.append({"pod_attempt_name": attempt[1], "mechanisms": sorted(matches),
+                       "quota_dimensions": sorted(exceeded), "source": view["replica"].id})
+    return dimensions, account, events
+
+
+def capture_context(view, namespace, account):
+    """Report current snapshot observations without elevating them to attempt proof."""
+    from creation_failure import describe_field
+    quota_refs, account_refs = set(), set()
+    for row in view["observed"].values():
+        args = row.arguments
+        if args.get("namespace") != namespace:
+            continue
+        kind = args.get("resource_type")
+        if (row.tool == "GetResources" and kind in {"resourcequota", "resourcequotas"}
+                and not args.get("name") and not args.get("label_selector")
+                and row.text.splitlines() and row.text.splitlines()[0].split()[:1] == ["NAME"]):
+            quota_refs.add(row.id)
+        if not account or kind not in {"serviceaccount", "serviceaccounts", "sa"}:
+            continue
+        if (row.tool == "DescribeResource" and args.get("name") == account
+                and describe_field(row.text, "Name") == account
+                and describe_field(row.text, "Namespace") == namespace):
+            account_refs.add(row.id)
+        elif row.tool == "GetResources" and not args.get("name") and not args.get("label_selector"):
+            lines = row.text.splitlines()
+            if lines and lines[0].split()[:2] == ["NAME", "SECRETS"]:
+                if any(line.split()[:1] == [account] for line in lines[1:]):
+                    account_refs.add(row.id)
+    return {"scope": "capture_only", "quota_inventory_refs": sorted(quota_refs),
+            "configured_account_present_refs": sorted(account_refs),
+            "attempt_coverage": "unverified"}
+
+
+def creation_conditions(ledger, proposal):
+    from asrs_competitors import exclusion
+
+    cause, target = proposal["root_cause"], proposal["fault_object"]
+    namespace = ledger.namespace
+    identity = f"{cause}@{target}"
+    validator = "snapshot_account" if cause == ACCOUNT_CAUSE else "snapshot_quota"
+    valid_target = (target.startswith("app/") and bool(target[4:]) if cause == ACCOUNT_CAUSE
+                    else target == f"namespace/{namespace}")
+    b = m = l = x = Finding()
+    if not valid_target:
+        return Candidate(identity, "snapshot", b, m, l, x), {
+            "validator": validator, "link_scope": "captured_replica_shortfall", "coverage": "unverified",
+            "reason": "fault_object_not_bound", "next_checks": []}
+    view = creation_view(ledger, workload=target[4:] if cause == ACCOUNT_CAUSE else None)
+    info = dict(view["info"], validator=validator)
+    b = view["binding"]
+    if view["controller_conflicts"]:
+        m = l = Finding(source_conflicts=view["controller_conflicts"])
+    if "replica" not in view:
+        return Candidate(identity, "snapshot", b, m, l, x), info
+    dimensions, account, events = creation_mechanisms(view, namespace)
+    info.update(exceeded_dimensions=sorted(dimensions), configured_account=account,
+                recorded_rejections=events, current_context=capture_context(view, namespace, account))
+    if cause == ACCOUNT_CAUSE and not account:
+        b = Finding()
+        info["reason"] = "configured_account_not_bound"
+    found = {mechanism for event in events for mechanism in event["mechanisms"]}
+    refs = view["binding"].positive
+    if cause in found and b.positive:
         m = Finding(refs)
-    count = re.fullmatch(r"(\d+) current / (\d+) desired", describe_field(rs.text, "Replicas") or "")
-    shortfall = bool(count and int(count[1]) < int(count[2]) == active["desired_replicas"])
-    if own and shortfall:
-        l = Finding(refs)
-    if shortfall:
-        rivals = sorted(k for k in QUOTA_CAUSES - {cause} if witnessed & QUOTA_DIMENSIONS[k])
-        if rivals:
-            x = Finding(negative=refs)
-            info["supported_rivals"] = rivals
-    # Never certify exclusion from the absence of another event.
-    return finish()
+        if view["shortfall"]:
+            l = Finding(refs)
+    # Different observed rejections of one active controller are competing
+    # explanations for its captured shortfall, not proof of the same attempt.
+    rivals = CREATION_CAUSES - {cause}
+    supported = {rival: Finding(refs) for rival in rivals & found if view["shortfall"]}
+    x = exclusion(rivals, supported)
+    info["supported_rivals"] = sorted(supported)
+    info["competitors"] = {rival: {"verdict": supported.get(rival, Finding()).verdict.value,
+                                    "positive": sorted(supported.get(rival, Finding()).positive)}
+                           for rival in sorted(rivals)}
+    return Candidate(identity, "snapshot", b, m, l, x), info
+
+
+def quota_conditions(ledger, proposal):
+    return creation_conditions(ledger, proposal)
 
 
 def component_conditions(ledger, proposal, component, rule):
@@ -151,8 +243,8 @@ def component_conditions(ledger, proposal, component, rule):
 
 def evaluate_snapshot(ledger, proposal, component, rules):
     cause = proposal["root_cause"]
-    if cause in QUOTA_CAUSES:
-        candidate, info = quota_conditions(ledger, proposal)
+    if cause in CREATION_CAUSES:
+        candidate, info = creation_conditions(ledger, proposal)
     elif cause in rules:
         candidate, info = component_conditions(ledger, proposal, component, rules[cause])
     else:
