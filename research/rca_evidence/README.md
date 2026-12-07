@@ -1,3 +1,48 @@
+# 微服务 RCA 研究 · v3.1 开发预实验
+
+这里提供[当前研究方案](RESEARCH_PLAN.md)、[统一 Agent 入口](runtime/run_agent.py)和[预实验索引](pilots/README.md)。研究关注何时补查关键证据，以及何时已有证据足以提交。当前里程碑为开发预实验。
+
+| 入口 | 内容 |
+| --- | --- |
+| [RESEARCH_PLAN.md](RESEARCH_PLAN.md) | 当前方案、研究问题、CDEA、ASRS、双诊断范围和未来正式实验条件 |
+| [runtime/](runtime/) | 启动入口、CDEA 选查实现、ASRS 路由、证据账本和模型适配 |
+| [pilots/](pilots/) | 实验协议和结果、历史来源索引、可恢复的完整归档 |
+| [故障知识](evidence_rules.json) · [工具能力](tool_capabilities.json) | 既有规则草案和工具元数据。实际程序核验覆盖随各实验登记 |
+
+## 运行与复现
+
+命令从 Cloud-OpsBench 仓库根目录运行。发布包装在 Python 3.10.10 上进行了验证。
+
+```bash
+python -m pip install -r research/rca_evidence/runtime/requirements.txt
+python research/rca_evidence/runtime/run_agent.py check
+python research/rca_evidence/runtime/smoke_test.py
+```
+
+`smoke_test.py` 在两条已记录的真实模型轨迹上复现了快照与报障提交，逐轮核对原提示哈希且不发出模型请求。开发版运行时从去重归档里加载实际实验依赖，只在临时目录内解析路径。CDEA 选择器可直接阅读，ASRS、账本以及完整的冻结源代码均有索引和校验值。
+
+真实模型运行通过环境变量配置 `RCA_API_KEY` 和 `RCA_API_BASE`。`RCA_MODEL` 或 `--model` 指定兼容模型，Qwen 环境可以加 `--qwen`。提交和重审与其他模型调用共享预算。
+
+```bash
+python research/rca_evidence/runtime/run_agent.py snapshot \
+  --case boutique/admission/41 --model YOUR_MODEL_ID --output results/rca-v31-case
+```
+
+`snapshot` 接收本仓库 Boutique 快照，诊断当前可核实的对象和机制。通过全局 `--data-root` 可定位另一个具有同一工具接口的 Cloud-OpsBench 检出。`incident` 接受独立来源已封存且归一化的报障、后端及审计收据。当前接通的是 Pod 配额请求归因，要求同一请求编号及时间窗口。可从归档复取一次真实采集的示例。
+
+```bash
+python research/rca_evidence/runtime/run_agent.py restore results/rca-archive \
+  --prefix '预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额报障在线验收/results/quota-incident-directional-20261207/tool_views.json'
+python research/rca_evidence/runtime/run_agent.py incident --model YOUR_MODEL_ID \
+  --receipts 'results/rca-archive/预实验_v2.2_2026-11-30/双轨冻结与基线预实验/v3.1配额报障在线验收/results/quota-incident-directional-20261207/tool_views.json' \
+  --window r01 --output results/rca-v31-incident
+```
+
+配额的命名空间格式修正包含在 `incident` 入口，依据是固定模型复核回放。按审计身份复用不同入口中的同一份记录，以及调度接替的实验专用采集适配器，各保留其已验证的范围。`pilots/manifest.csv` 中的 `sha256` 指发布内容。`source_sha256` 为空时原始内容与发布内容相同。本机路径已泛化的文件会标记为 `paths_generalized`。归档恢复命令可按路径前缀定位并校验原结果，旧运行的预算、评分、失败和暂缓记录同样可以查到。
+
+## 研究分支原型与历史复现
+
+
 # RCA Evidence Agent v0.2 (research prototype)
 
 An isolated Cloud-OpsBench research implementation of adaptive critical-evidence

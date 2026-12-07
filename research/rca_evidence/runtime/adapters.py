@@ -1,0 +1,74 @@
+"""Load archived implementation sources and configure an OpenAI-compatible model endpoint."""
+
+from contextlib import contextmanager
+import importlib
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from ledger import restore
+
+
+HERE = Path(__file__).resolve().parent
+RESEARCH = HERE.parent
+REPO = RESEARCH.parents[1]
+STUDY = "预实验_v2.2_2026-11-30"
+DUAL = "双轨冻结与基线预实验"
+
+
+@contextmanager
+def engine(data_root):
+    data_root = Path(data_root).resolve()
+    native = data_root / "agents/cloudops_skill_agent"
+    if not (native / "runtime/core.py").is_file():
+        raise ValueError("--data-root must contain the Cloud-OpsBench skill-agent source")
+    with TemporaryDirectory(prefix="rca-v31-runtime-") as temporary:
+        workspace = Path(temporary).resolve()
+        restore(workspace, include=lambda path: path.suffix == ".py" or path.name in {"component_policy.json", "evidence_rules.json"})
+        for path in workspace.rglob("*.py"):
+            raw = path.read_bytes()
+            migrated = raw.replace(b'D:/RCA/data/Cloud-OpsBench', data_root.as_posix().encode()).replace(
+                b'$WORKSPACE', workspace.as_posix().encode())
+            if raw != migrated:
+                path.write_bytes(migrated)
+        dual = workspace / STUDY / DUAL
+        roots = (native, dual / "v3.1配额独立采集对照", dual / "v3.1组件可用性核验", workspace / STUDY)
+        # Legacy modules retain their original paths for Python imports. These paths are isolated to this process.
+        sys.path[:0] = [str(root) for root in roots]
+        import cdea
+        sys.modules["selection"] = cdea
+        target = importlib.import_module("canonical_quota_target")
+        component = importlib.import_module("run_component_live")
+        from budget_model import BudgetModel
+        import budget_model
+        from incident_quota_online import RequestContext, registry
+        from quota_request_adapter import prefix
+        from run_quota_incident_pilot import QUESTION
+        raw_component = component.component
+        raw_component.KNOWLEDGE = RESEARCH / "evidence_rules.json"
+        kernel = component.r6.kernel
+        kernel.core.SOURCE = data_root
+        yield SimpleNamespace(kernel=kernel, component=raw_component, target=target, model_module=budget_model,
+                              model_class=BudgetModel, registry=registry, prefix=prefix, request_context=RequestContext,
+                              request_question=QUESTION, data_root=data_root)
+
+
+@contextmanager
+def model_client(args, runtime):
+    from openai import OpenAI
+
+    endpoint = args.api_base or os.environ.get("RCA_API_BASE") or os.environ.get("OPENAI_BASE_URL")
+    secret = os.environ.get("RCA_API_KEY") or os.environ.get("OPENAI_API_KEY") or os.environ.get("DASHSCOPE_API_KEY")
+    if not args.model or not endpoint or not secret:
+        raise ValueError("Set the model ID, an approved endpoint via --api-base or RCA_API_BASE, and RCA_API_KEY")
+    runtime.model_module.MODEL = args.model
+    runtime.model_module.TEMPERATURE = args.temperature
+    with OpenAI(base_url=endpoint, api_key=secret, max_retries=0, timeout=60) as sdk:
+        def completion(**parameters):
+            if not args.qwen:
+                parameters.pop("extra_body", None)
+            return sdk.chat.completions.create(**parameters)
+
+        yield SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
