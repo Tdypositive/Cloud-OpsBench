@@ -5,6 +5,7 @@ No model verdict or legacy assessment status is an input to these findings.
 """
 from asrs_decision import Candidate, Finding
 from asrs_competitors import quota_exclusion
+from asrs_gaps import gaps
 from asrs_receipts import scoped_requests, response_conflicts, audit_field_conflicts
 
 POD_DIMENSIONS = {"pods", "count/pods"}
@@ -99,7 +100,9 @@ def evaluate(ledger, quota, admission_receipts):
 def trace(ledger, quota, admission_receipts):
     candidate, details = evaluate(ledger, quota, admission_receipts)
     findings = (candidate.binding, candidate.mechanism, candidate.linkage, candidate.exclusion)
-    return {"candidate": candidate.identity, "scope": candidate.scope, **details,
+    result = {"candidate": candidate.identity, "scope": candidate.scope, **details,
             "conditions": {key: {"verdict": finding.verdict.value,
                                  "positive": sorted(finding.positive), "negative": sorted(finding.negative)}
                            for key, finding in zip("BMLX", findings)}}
+    result["diagnostic_gaps"] = [{"slot": gap.slot, "kind": gap.kind} for gap in gaps(result)]
+    return result
