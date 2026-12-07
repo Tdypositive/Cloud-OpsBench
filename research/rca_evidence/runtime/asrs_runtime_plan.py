@@ -9,6 +9,7 @@ import json
 from asrs_gaps import gaps, plan
 from asrs_receipts import scoped_requests
 from cdea import Action
+from cdea_actions import admitted_checks
 
 
 def registered_plan(ledger, quota, registry, finding, details, remaining, *,
@@ -31,14 +32,9 @@ def registered_plan(ledger, quota, registry, finding, details, remaining, *,
     actions, wires = [], {}
     if anchor and any(slot in sources for slot in targets):
         offered = quota.read_checks(ledger, finding)
-        _, admissible = select_check([check.wire() for check in offered], ledger, registry)
-        allowed = {action_key(row['tool'], validated_arguments(row['tool'], row['arguments'], registry, ledger.namespace))
-                   for row in admissible}
-        for check in offered:
+        for check, args in admitted_checks(offered, ledger, registry, gate=select_check,
+                                            validate=validated_arguments, identity=action_key):
             if check.tool not in (quota.REQUEST_TOOL, quota.ATTEMPT_TOOL):
-                continue
-            args = validated_arguments(check.tool, check.args, registry, ledger.namespace)
-            if args is None or action_key(check.tool, args) not in allowed:
                 continue
             # B/L need both sides of the request-to-admission path. The request
             # can also refute L, but do not promise that its outcome is success.
