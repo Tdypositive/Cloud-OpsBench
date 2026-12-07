@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from benchmark_advisor_probe import (exposed_cases, final_condition_summary, inventory_wires,
-                                     competition_summary, paired_bml_transitions)
+                                     competition_summary, paired_bml_transitions, first_bml_cost, paired_first_bml)
 
 
 class ExpandedAdvisorProbeTest(unittest.TestCase):
@@ -24,6 +24,25 @@ class ExpandedAdvisorProbeTest(unittest.TestCase):
             cases, digest = exposed_cases(path)
         self.assertEqual(cases, ["boutique/admission/4", "boutique/startup/1"])
         self.assertEqual(len(digest), 64)
+
+    def test_first_bml_cost_separates_initial_support_and_unreached(self):
+        def row(strategy, hits):
+            return {"case": "boutique/scheduling/1", "candidate": "advisor", "budget": 2,
+                    "strategy": strategy, "executed": [{}, {}],
+                    "condition_checkpoints": [{"calls": i, "local_bml": ["h"] if hit else []}
+                                              for i, hit in enumerate(hits)]}
+        a, b = row("cdea", [False, True, False]), row("direct_fill", [False, False, True])
+        self.assertEqual(first_bml_cost(a), 1)
+        self.assertEqual(first_bml_cost(row("cdea", [True, False, False])), 0)
+        self.assertIsNone(first_bml_cost(row("cdea", [False, False, False])))
+        report = paired_first_bml([a, b])
+        self.assertEqual(report["counts"]["cdea_first_fewer_calls"], 1)
+        self.assertEqual(report["ever_reached_by_followup_budget"]["2"]["cdea"], [0, 1, 1])
+        self.assertEqual(report["ever_reached_by_followup_budget"]["2"]["direct_fill"], [0, 0, 1])
+
+    def test_incomplete_checkpoint_sequence_is_rejected(self):
+        with self.assertRaises(ValueError):
+            first_bml_cost({"executed": [{}], "condition_checkpoints": [{"calls": 0, "local_bml": []}]})
 
     def test_pair_transition_distinguishes_support_from_any_state_change(self):
         supported = dict(B="supported", M="supported", L="supported", X="unknown")
