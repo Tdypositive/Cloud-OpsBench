@@ -240,6 +240,23 @@ def scheduling_conditions(ledger, proposal):
         info["reason"] = "cordon_event_count_not_corroborated"
         return finish()
     remaining = domain - cordoned
+    # Explicit captured predicates, independent of event omission. These
+    # counterwitnesses concern the displayed node domain only, not the
+    # historical scheduling attempt or unobserved scheduler plugins.
+    if remaining:
+        clear = {
+            SELECTOR: {n for n in remaining if all(
+                node_map[n]["labels"].get(k) == v for k, v in selector.items())},
+            TAINT: {n for n in remaining if all(
+                effect not in {"NoSchedule", "NoExecute"} or key == CORDON_TAINT
+                or tolerated((key, value, effect), tolerations)
+                for key, value, effect in parsed[n])},
+        }
+        if cause in clear and clear[cause] == remaining:
+            info["capture_counterwitness"] = {
+                "kind": "captured_non_cordoned_domain_satisfies_" + cause,
+                "nodes": sorted(remaining), "refs": sorted({pod_ref, rs_ref, cluster_ref}),
+                "limit": "not_attempt_bound"}
     blockers = {key: set() for key in CAUSES}
     blockers[CORDON] = cordoned
     refs = {key: {pod_ref, rs_ref, cluster_ref} for key in CAUSES}
