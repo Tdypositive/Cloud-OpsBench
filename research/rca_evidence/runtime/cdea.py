@@ -1,49 +1,17 @@
 """Traceable single-question selection over a common, already validated action pool."""
 
+from collections import deque
 from dataclasses import dataclass
+
+# Bound nominal planning work per first action; exhaustion is not unreachability.
+MAX_PLAN_STATES = 4096
+
 
 @dataclass(frozen=True)
 class Action:
     signature: str
     outputs: frozenset
     prerequisites: frozenset = frozenset()
-
-
-def choose(slots, branches, actions, attempted, remaining, policy):
-    """Single-question selection. Branches retain their support/refute direction."""
-    pending = [a for a in sorted(actions, key=lambda a: a.signature) if a.signature not in attempted]
-    ready = [a for a in pending if a.prerequisites <= slots and a.outputs - slots]
-    if not ready or remaining < 1:
-        return None
-    needed = set.union(*(set(b) for _, b in branches)) - slots
-    if policy == "direct_fill":
-        return max(ready, key=lambda a: len(a.outputs & needed)).signature
-    reached = set(slots)
-    while True:
-        expanded = reached.union(*(a.outputs for a in pending if a.prerequisites <= reached))
-        if expanded == reached:
-            break
-        reached = expanded
-    reachable = [(d, b) for d, b in branches if b <= reached]
-    direct = lambda a: len({d for d, b in reachable if b <= slots | a.outputs})
-    first = max(ready, key=direct)
-    if direct(first):
-        return first.signature
-    if remaining == 1 or not reachable:
-        return None
-    _, branch = min(reachable, key=lambda db: (len(db[1] - slots), db[0], sorted(db[1])))
-    closure = branch - slots
-    while True:
-        expanded = closure.union(*(a.prerequisites - slots for a in pending if a.prerequisites <= reached and a.outputs & closure))
-        if expanded == closure:
-            break
-        closure = expanded
-    relevant = [a for a in ready if a.outputs & closure]
-    if not relevant:
-        return None
-    return max(relevant, key=lambda a: (len(a.outputs & (branch - slots)),
-                                        len(a.outputs & closure))).signature
-
 
 
 @dataclass(frozen=True)
@@ -71,11 +39,49 @@ def expand(start, actions, *, backward=False):
         result = new
 
 
+def completion_distance(known, first, actions, branches, remaining):
+    """Shortest nominal call count including first, or None with a limit flag.
+
+    Slots grow monotonically in this abstraction. An action cannot add slots
+    twice, so a visited slot set subsumes the history of useful actions.
+    """
+    initial = frozenset(known | first.outputs)
+    goals = tuple(b.slots for b in branches)
+    if any(goal <= initial for goal in goals):
+        return 1, False
+    queue = deque([(initial, 1)])
+    seen = {initial}
+    while queue:
+        state, distance = queue.popleft()
+        if distance >= remaining:
+            continue
+        for action in actions:
+            if not action.prerequisites <= state or not action.outputs - state:
+                continue
+            successor = state | action.outputs
+            if any(goal <= successor for goal in goals):
+                return distance + 1, False
+            if successor in seen or distance + 1 >= remaining:
+                continue
+            if len(seen) >= MAX_PLAN_STATES:
+                return None, True
+            seen.add(successor)
+            queue.append((successor, distance + 1))
+    return None, False
+
+
+def choose(slots, branches, actions, attempted, remaining, policy):
+    """Compatibility entry; both APIs use the same decision implementation."""
+    question = Question("", tuple(Branch(d, frozenset(b), "") for d, b in branches))
+    return select(question, slots, actions, attempted, remaining, policy)["selected"]
+
+
 def select(question, known, actions, attempted, remaining, strategy):
     if strategy not in ("cdea", "direct_fill"):
         raise ValueError("Unknown selection strategy")
     if len({a.signature for a in actions}) != len(actions):
         raise ValueError("Duplicate action signature")
+    known = set(known)
     pending = sorted((a for a in actions if a.signature not in attempted), key=lambda a: a.signature)
     possible = expand(known, pending)
     branches = [b for b in question.branches if b.slots - known and b.slots <= possible]
@@ -88,31 +94,46 @@ def select(question, known, actions, attempted, remaining, strategy):
         "pool": [{"signature": a.signature, "nominal_outputs": sorted(a.outputs),
                   "missing_prerequisites": sorted(a.prerequisites - known),
                   "already_attempted": a.signature in attempted} for a in actions],
-        "selected": None, "nominal_completion": [],
+        "selected": None, "nominal_completion": [], "nominal_plans": [],
     }
     if remaining <= 0 or not branches or not ready:
         details["reason"] = "budget" if remaining <= 0 else "no_open_reachable_branch"
         return details
-    direct = lambda a: [b.direction for b in branches if b.slots <= known | a.outputs]
-    if remaining == 1 and not any(direct(a) for a in ready):
-        details["reason"] = "no_branch_can_become_ready_with_last_call"
+    missing = set().union(*(b.slots - known for b in branches))
+    reachable_actions = [a for a in pending if a.prerequisites <= possible]
+    closure = expand(missing, reachable_actions, backward=True) - known
+    relevant = [a for a in reachable_actions if a.outputs & closure]
+    distances = {}
+    limited = False
+    for action in ready:
+        if not action.outputs & closure:
+            continue
+        distance, truncated = completion_distance(known, action, relevant, branches, remaining)
+        details["nominal_plans"].append({"signature": action.signature, "calls": distance,
+                                         "search_limited": truncated})
+        limited |= truncated
+        if distance is not None:
+            distances[action.signature] = distance
+    feasible = [a for a in ready if a.signature in distances]
+    if not feasible:
+        details["reason"] = ("nominal_planning_limit" if limited else
+                             "no_branch_can_become_ready_with_last_call" if remaining == 1 else
+                             "no_branch_within_remaining_budget")
         return details
+    direct = lambda a: {b.direction for b in branches if b.slots <= known | a.outputs}
     if strategy == "cdea":
-        chosen = choose(known, [(b.direction, b.slots) for b in branches], pending, set(), remaining, "cdea")
-        details["reason"] = "prioritize_branch_readiness_or_single_branch_dependencies"
+        action = min(feasible, key=lambda a: (-len(direct(a)), distances[a.signature], a.signature))
+        details["reason"] = "prioritize_branch_readiness_or_shortest_nominal_plan"
     else:
-        missing = set().union(*(b.slots - known for b in branches))
-        reachable_actions = [a for a in pending if a.prerequisites <= possible]
-        dependencies = expand(missing, reachable_actions, backward=True) - known - missing
-        targets = [a for a in ready if a.outputs & missing]
+        dependencies = closure - missing
+        targets = [a for a in feasible if a.outputs & missing]
         used = missing
         if not targets:
-            targets = [a for a in ready if a.outputs & dependencies]
+            targets = [a for a in feasible if a.outputs & dependencies]
             used = dependencies
-        chosen = max(targets, key=lambda a: len(a.outputs & used)).signature if targets else None
+        action = max(targets, key=lambda a: len(a.outputs & used))
         details["reason"] = "fill_most_direct_slots_or_their_dependencies"
-    if chosen is not None:
-        action = next(a for a in ready if a.signature == chosen)
-        details.update(selected=chosen, nominal_completion=sorted(set(direct(action))),
-                       novel_nominal_slots=sorted(action.outputs - known))
+    details.update(selected=action.signature, nominal_completion=sorted(direct(action)),
+                   novel_nominal_slots=sorted(action.outputs - known),
+                   nominal_calls_to_branch=distances[action.signature])
     return details
