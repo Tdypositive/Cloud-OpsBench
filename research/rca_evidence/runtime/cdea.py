@@ -112,6 +112,9 @@ def select(question, known, actions, attempted, remaining, strategy):
                   "missing_prerequisites": sorted(a.prerequisites - known),
                   "already_attempted": a.signature in attempted} for a in actions],
         "selected": None, "nominal_completion": [], "nominal_plans": [],
+        "policy_comparison": {"scope": "same_nominal_action_pool_not_trajectory_effect",
+                              "status": "no_feasible_action", "cdea": None, "direct_fill": None,
+                              "feasible_actions": 0, "search_limited": False},
     }
     if remaining <= 0 or not branches or not ready:
         details["reason"] = "budget" if remaining <= 0 else "no_open_reachable_branch"
@@ -132,23 +135,34 @@ def select(question, known, actions, attempted, remaining, strategy):
         if distance is not None:
             distances[action.signature] = distance
     feasible = [a for a in ready if a.signature in distances]
+    details["policy_comparison"]["search_limited"] = limited
     if not feasible:
         details["reason"] = ("nominal_planning_limit" if limited else
                              "no_branch_can_become_ready_with_last_call" if remaining == 1 else
                              "no_branch_within_remaining_budget")
         return details
     direct = lambda a: {b.direction for b in branches if b.slots <= known | a.outputs}
+    cdea_action = min(feasible, key=lambda a: (-len(direct(a)), distances[a.signature], a.signature))
+    dependencies = closure - missing
+    targets = [a for a in feasible if a.outputs & missing]
+    used = missing
+    if not targets:
+        targets = [a for a in feasible if a.outputs & dependencies]
+        used = dependencies
+    fill_action = max(targets, key=lambda a: len(a.outputs & used))
+    details["policy_comparison"] = {
+        "scope": "same_nominal_action_pool_not_trajectory_effect",
+        "status": "same" if cdea_action.signature == fill_action.signature else "different",
+        "cdea": cdea_action.signature, "direct_fill": fill_action.signature,
+        "feasible_actions": len(feasible), "search_limited": limited,
+        "cdea_nominal_calls": distances[cdea_action.signature],
+        "direct_fill_nominal_calls": distances[fill_action.signature],
+    }
     if strategy == "cdea":
-        action = min(feasible, key=lambda a: (-len(direct(a)), distances[a.signature], a.signature))
+        action = cdea_action
         details["reason"] = "prioritize_branch_readiness_or_shortest_nominal_plan"
     else:
-        dependencies = closure - missing
-        targets = [a for a in feasible if a.outputs & missing]
-        used = missing
-        if not targets:
-            targets = [a for a in feasible if a.outputs & dependencies]
-            used = dependencies
-        action = max(targets, key=lambda a: len(a.outputs & used))
+        action = fill_action
         details["reason"] = "fill_most_direct_slots_or_their_dependencies"
     details.update(selected=action.signature, nominal_completion=sorted(direct(action)),
                    novel_nominal_slots=sorted(action.outputs - known),
