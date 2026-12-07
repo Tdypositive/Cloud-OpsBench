@@ -63,6 +63,23 @@ class ActionGateTests(unittest.TestCase):
         self.ledger.steps.append(SimpleNamespace(action_input=alias["arguments"], observation="error"))
         self.assertEqual(select_check([original], self.ledger, self.registry), (None, []))
 
+    def test_cluster_node_reads_deduplicate_native_namespace_aliases(self):
+        class NativeDescribe(BaseModel):
+            namespace: str | None = None
+            resource_type: str
+            name: str
+
+        self.registry["DescribeResource"] = SimpleNamespace(args_schema=NativeDescribe)
+        scoped = self.check("pod-a", arguments={"namespace": "demo", "resource_type": "node", "name": "pod-a"})
+        unscoped = self.check("pod-a", arguments={"resource_type": "nodes", "name": "pod-a"})
+        self.assertEqual(validated_arguments("DescribeResource", scoped["arguments"], self.registry, "demo"),
+                         unscoped["arguments"])
+        self.assertEqual(select_check([scoped, unscoped], self.ledger, self.registry), (scoped, [scoped]))
+        self.ledger.entries.append({"step": 2, "status": "error", "tool": "DescribeResource",
+                                    "args": unscoped["arguments"]})
+        self.ledger.steps.append(SimpleNamespace(action_input=unscoped["arguments"], observation="error"))
+        self.assertEqual(select_check([scoped], self.ledger, self.registry), (None, []))
+
     def test_deterministic_compatibility_ranking(self):
         a, b = self.check("pod-a"), self.check("pod-b")
         self.assertEqual(select_check([b, a], self.ledger, self.registry), (a, [b, a]))
