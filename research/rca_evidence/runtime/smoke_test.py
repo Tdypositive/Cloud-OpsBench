@@ -388,28 +388,41 @@ def main(data_root):
                 or bml_snapshot["status"] != "accept" or local_conditions["X"] != "unknown"
                 or local_event["verification"] != "local_bml_ablation"):
             raise ValueError("BML ablation did not reproduce its separate local attribution contract")
+        sdk, consumed, expected = replay(path / SNAPSHOT)
+        direct_snapshot = runtime.kernel.dispatch("boutique/admission/41", path / "direct-snapshot",
+                          r.Settings(acquisition="direct_fill"), sdk, snapshot_hooks(runtime, bml_ablation=True),
+                          quota_online.QuotaContext)
+        direct_reviews = json.loads((path / "direct-snapshot/reviews.json").read_text(encoding="utf-8"))
+        direct_event = direct_reviews[-1]
+        if (len(consumed) != expected or direct_snapshot["status"] != "accept"
+                or direct_snapshot["settings"]["acquisition"] != "direct_fill"
+                or direct_event["asrs_decision"]["acceptance_policy"] != "bml_ablation"
+                or direct_event["runtime_plan"]["strategy"] != "direct_fill"):
+            raise ValueError("Direct-fill comparator did not use the fixed BML stop and configured planner")
         from run_development import make_plan, write, report as development_report, score as development_score, arm_path, revision
         from shutil import copytree
         development = path / "development-replay"
         case = "boutique/admission/41"
         plan = make_plan(Path(data_root).resolve(), [case], model="frozen-replay", temperature=0.6,
                          qwen=True, tools=20, models=30, diagnostic_tokens=550, review_tokens=550,
-                         seed=20261208, code_revision=revision(REPO))
+                         seed=20261208, code_revision=revision(REPO), include_cdea_ablation=True)
         write(development / "plan.json", plan)
         for arm, folder in (("historical", "snapshot"), ("strict", "strict-snapshot"),
-                            ("bml_ablation", "bml-snapshot")):
+                            ("bml_ablation", "bml-snapshot"), ("bml_direct_fill", "direct-snapshot")):
             target = arm_path(development, case, arm)
             target.parent.mkdir(parents=True, exist_ok=True)
             copytree(path / folder, target)
         paired = development_report(development)
         scores = development_score(Path(data_root).resolve(), development)
         official = scores["metrics_on_common_cases"]
-        if (paired["complete_three_arm_cases"] != 1 or paired["arms"]["strict"]["x_only_abstentions"] != 1
+        if (paired["complete_all_arm_cases"] != 1 or paired["acquisition_comparison"]["paired_cases"] != 1
+                or scores["acquisition_paired_cases"] != 1 or scores["cdea_minus_direct_fill_official_metrics"]["JRA"] != 0
+                or paired["arms"]["strict"]["x_only_abstentions"] != 1
                 or paired["paired_transitions"]["strict"]["status_pairs"] != {"accept->abstain": 1}
                 or paired["paired_transitions"]["bml_ablation"]["status_pairs"] != {"accept->accept": 1}
                 or scores["common_scored_cases"] != 1 or official["strict"]["JRA"] != 0
                 or official["historical"]["JRA"] != official["bml_ablation"]["JRA"]):
-            raise ValueError("Three-arm replay or official scoring contract failed")
+            raise ValueError("Four-arm replay or official scoring contract failed")
         inputs = json.loads((path / INCIDENT / "tool_views.json").read_text(encoding="utf-8"))["r01"]
         sdk, consumed, expected = replay(path / INCIDENT / "r01/model.jsonl")
         result = dispatch_incident(runtime, inputs, path / "incident", r.Settings(goal=r.INCIDENT_GOAL), sdk, legacy=True)
@@ -451,7 +464,8 @@ def main(data_root):
                 or events[-1]["asrs_conditions"]["conditions"]["X"]["verdict"] != "unknown"
                 or events[-1]["asrs_decision"]["decision"] != "abstain"):
             raise ValueError("Strict automatic follow-up did not record, charge and reassess the admitted read")
-        print(json.dumps({"development_frozen_pair": {"complete_cases": paired["complete_three_arm_cases"],
+        print(json.dumps({"development_frozen_pair": {"complete_cases": paired["complete_all_arm_cases"],
+                                                       "acquisition_comparison": paired["acquisition_comparison"],
                                                        "statuses": {k: v["status_counts"] for k, v in paired["arms"].items()},
                                                        "official_metrics": official,
                                                        "scope": "one_replayed_development_case_not_live_accuracy"},
