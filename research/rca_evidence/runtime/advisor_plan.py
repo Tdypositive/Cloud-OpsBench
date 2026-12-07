@@ -44,7 +44,7 @@ def candidate_choices(evaluated, ledger, registry, remaining):
     An alternative is a singleton goal; a joint batch is not partially
     admitted. Identical obligations collapse regardless of candidate count.
     """
-    pool, groups, refs = {}, {}, {}
+    pool, groups, refs, decision_groups = {}, {}, {}, {}
     for candidate, info in evaluated:
         if (candidate.scope != "snapshot"
                 or not any(candidate.conditions[k] == "unknown" for k in "BML")
