@@ -177,7 +177,30 @@ def main(data_root):
             if frozen_select(proposed, fixture.ledger, fixture.registry) != cdea_actions.select_check(
                     proposed, fixture.ledger, fixture.registry):
                 raise ValueError("Shared action gate differs from the frozen compatibility policy")
-        legacy_selector = stack.enter_context(patch.object(controller, "choose", wraps=controller.choose))
+        if controller.choose is not cdea.choose or controller.Action is not cdea.Action:
+            raise ValueError("Old controller is not bound to the common selector")
+        moves = [cdea.Action("discover", frozenset({"identity"})),
+                 cdea.Action("read", frozenset({"fact"}), frozenset({"identity"})),
+                 cdea.Action("verify", frozenset({"proof"}), frozenset({"fact"}))]
+        goals = [("supports", {"proof"})]
+        if controller._frozen_choose(set(), goals, moves, set(), 2, "cdea") != "discover":
+            raise ValueError("Frozen selector comparison fixture changed")
+        if controller.choose(set(), goals, moves, set(), 2, "cdea") is not None:
+            raise ValueError("Unified selector proposed a plan outside the budget")
+        if controller.choose(set(), goals, moves, set(), 3, "cdea") != "discover":
+            raise ValueError("Unified selector failed a feasible dependency chain")
+        # Exercise the actual legacy caller, rather than only comparing standalone functions.
+        investigation = controller.SelectorInvestigation("demo", "app")
+        investigation.facts = {
+            "selector": {"value": {"app": "app"}},
+            "deployment": {"value": {"replica": "app-rs"}},
+            "replica": {"value": {"name": "app-rs"}},
+            "pod_candidates": {"value": ["app-rs-pod"]},
+        }
+        check = investigation.focus(set(), 1)
+        if check is None or check.tool != "DescribeResource" or check.arguments.get("name") != "app-rs-pod":
+            raise ValueError("Old selector investigation failed through the common selector")
+        controller_selector = stack.enter_context(patch.object(controller, "choose", wraps=controller.choose))
         import model_runtime
         if (runtime.model_module is not model_runtime
                 or runtime.model_class is not model_runtime.BudgetModel
@@ -249,7 +272,7 @@ def main(data_root):
         print(json.dumps({"snapshot": {"status": snap["status"], "archived_responses": snap["model_calls"]},
                           "incident": {"status": result["status"], "archived_responses": result["model_calls"]},
                           "receipt_identity": {"status": receipt["status"], "archived_responses": receipt["model_calls"],
-                                               "published_entry_alias_reuses": len(reuses)}, "legacy_controller_choose_calls": legacy_selector.call_count, "live_model_requests": 0}))
+                                               "published_entry_alias_reuses": len(reuses)}, "controller_cdea_choose_calls": controller_selector.call_count, "live_model_requests": 0}))
 
 
 if __name__ == "__main__":
