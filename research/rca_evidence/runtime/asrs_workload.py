@@ -10,6 +10,7 @@ import re
 from asrs_decision import Candidate, Finding
 from asrs_competitors import exclusion
 from observation_helpers import field, named, label_map
+from evidence_ledger import deployment_manifest
 from asrs_scheduling import observed_rows, descriptions, same_read, check
 
 SELECTOR = "service_selector_mismatch"
@@ -212,6 +213,68 @@ def image_failure(raw):
     return matches, "unclassified_or_ambiguous_pull_error" if unknown or len(matches) != 1 else None
 
 
+def secret_context(ledger, app, pod, binding, info):
+    """Bind named retrieval warnings to the active template, not absence.
+
+    A failed cache lookup or an empty inventory is not proof of a missing
+    Secret. No credential contents are requested, parsed, or stored here.
+    """
+    warnings = set()
+    for line in pod.splitlines():
+        match = re.match(r"\s*Warning\s+FailedToRetrieveImagePullSecret\s+.*Unable to retrieve some image pull secrets \(([^)]+)\)", line)
+        if match:
+            warnings.update(name.strip() for name in match[1].split(",")
+                            if re.fullmatch(r"[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?", name.strip()))
+    result = {"warning_names": sorted(warnings), "template_warning_match": False,
+              "absence": "unverified", "current_present_refs": []}
+    if not warnings:
+        return result
+    rows = observed_rows(ledger)
+    ns = ledger.namespace
+    manifests = [(e["step"], raw) for e, raw in rows if e["tool"] == "GetAppYAML"
+                 and e["args"].get("app_name") == app]
+    ref, manifest = same_read(manifests)
+    if not manifests:
+        # Use the actual deployment observation as the check anchor.
+        for e, raw in rows:
+            if e["step"] in binding.positive and e["tool"] == "DescribeResource" and named(raw, ns, app):
+                info["next_checks"] = [check("GetAppYAML", {"app_name": app}, e["step"],
+                    "The active template references the named image pull secret.",
+                    "The active template does not establish this secret reference.")]
+                break
+        return result
+    if not manifest:
+        result["source_conflicts"] = sorted(ref for ref, _ in manifests)
+        return result
+    spec = deployment_manifest(manifest, ns, app)
+    template = (spec or {}).get("template")
+    spec = template.get("spec") if isinstance(template, dict) else None
+    if not isinstance(spec, dict):
+        return result
+    entries = spec.get("imagePullSecrets", [])
+    if not isinstance(entries, list) or not all(isinstance(row, dict) and isinstance(row.get("name"), str) for row in entries):
+        return result
+    matches = warnings & {row["name"] for row in entries}
+    images = re.findall(r"(?m)^[ \t]+Image:[ \t]*(\S+)[ \t]*$", pod)
+    containers = spec.get("containers")
+    if (not isinstance(containers, list) or len(containers) != 1 or not isinstance(containers[0], dict)
+            or images != [containers[0].get("image")]):
+        return result
+    result.update(template_ref=ref, matched_names=sorted(matches), template_warning_match=bool(matches))
+    # A positive, namespace-bound observation is useful context, but cannot
+    # refute a historical retrieval failure. Never read Secret data fields.
+    for e, raw in rows:
+        args = e["args"]
+        if (e["tool"] == "GetResources" and args.get("namespace") == ns
+                and args.get("resource_type") in {"secret", "secrets"}
+                and not args.get("name") and not args.get("label_selector")):
+            lines = [line.split() for line in raw.splitlines() if line.strip()]
+            if lines and lines[0][:3] == ["NAME", "TYPE", "DATA"] and any(
+                    line[0] in matches for line in lines[1:] if line):
+                result["current_present_refs"].append(e["step"])
+    return result
+
+
 def startup_conditions(ledger, proposal):
     cause, target = proposal["root_cause"], proposal["fault_object"]
     ident = f"{cause}@{target}"
@@ -245,7 +308,10 @@ def startup_conditions(ledger, proposal):
     if re.search(r"(?m)^\s*Warning\s+FailedToRetrieveImagePullSecret\b", pod):
         info["secret_retrieval_warning"] = True
         if cause == PULL_SECRET:
+            info["secret_context"] = secret_context(ledger, app, pod, b, info)
             info["link_limit"] = "secret_absence_not_independently_verified"
+            if info["secret_context"].get("source_conflicts"):
+                m = Finding(source_conflicts=frozenset(info["secret_context"]["source_conflicts"]))
     rivals = {k: Finding(refs) for k in mechanisms - {cause}} if not limit else {}
     x = exclusion(STARTUP_CAUSES - {cause}, rivals)
     return finish()
