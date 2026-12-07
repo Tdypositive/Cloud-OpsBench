@@ -3,12 +3,24 @@
 Extracted from the historical claim_review.py. The original check ranking is
 preserved as a compatibility policy, separate from the CDEA budget planner.
 """
+from dataclasses import dataclass
 import json
 import re
 
 from pydantic import ValidationError
 
 from observation_helpers import resource_type, action_key
+
+
+@dataclass(frozen=True)
+class Check:
+    role: str
+    tool: str
+    arguments: dict
+
+    @property
+    def signature(self):
+        return f"{self.tool}:{json.dumps(self.arguments, sort_keys=True)}"
 
 
 def normalized(text):
