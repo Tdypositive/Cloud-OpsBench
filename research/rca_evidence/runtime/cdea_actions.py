@@ -80,3 +80,37 @@ def select_check(checks, ledger, registry):
                                                    "supports": support, "challenges": challenge}))
     best = min(candidates, key=lambda item: (-item[0], item[1]), default=None)
     return (best[2] if best else None), [item[2] for item in candidates]
+
+def admitted_checks(offered, ledger, registry, *, gate=select_check,
+                    validate=validated_arguments, identity=action_key):
+    """Retain the actual admitted wire, not other offers sharing its identity.
+
+    A rejected offer must not inherit another offer's evidence anchor or
+    nominal outputs just because its tool and arguments normalize identically.
+    """
+    offers = [(check, check.wire()) for check in offered]
+    _, allowed = gate([wire for _, wire in offers], ledger, registry)
+    seen = set()
+    result = []
+    for check, wire in offers:
+        if wire not in allowed:
+            continue
+        args = validate(check.tool, check.args, registry, ledger.namespace)
+        if args is None:
+            continue
+        signature = identity(check.tool, args)
+        if signature in seen:
+            continue
+        seen.add(signature)
+        result.append((check, args))
+    return result
+
+
+def named_action_pool(admitted):
+    """Resolve typed gap names without silently overwriting distinct actions."""
+    result = {}
+    for check, _ in admitted:
+        if check.name in result:
+            raise ValueError("Ambiguous typed gap action name: " + check.name)
+        result[check.name] = check
+    return result
