@@ -1,0 +1,134 @@
+"""Expanded, label-blind Advisor probes on previously exposed development cases.
+
+Inventory mode uses fixed namespace inventory reads without enumerating cache
+keys. Oracle mode separately enumerates identity observations to test later
+evidence states. Seed costs are reported separately from follow-up budgets.
+Neither mode measures autonomous Agent performance.
+"""
+from argparse import ArgumentParser
+from collections import Counter
+import json
+from pathlib import Path
+
+from benchmark_evidence_audit import ROOT, parsed_queries, RESOURCE_KINDS
+from benchmark_plan_probe import append, advisor_probe, advisor_summary
+from run_development import case_path, load_cohort, read
+
+
+def exposed_cases(cohort):
+    declared, digest = load_cohort(cohort)
+    detailed = read(cohort)["provenance"]["detailed_reads_this_development_sequence"]
+    if not isinstance(detailed, list) or not all(isinstance(c, str) for c in detailed):
+        raise ValueError("Explicit development exposure list required")
+    return sorted(set(declared) | set(detailed)), digest
+
+
+def inventory_wires(namespace):
+    return [{"tool": "GetResources", "arguments": {"namespace": namespace, "resource_type": kind}}
+            for kind in ("pods", "deployments")]
+
+
+def oracle_wires(cache, namespace):
+    seen = set()
+    for tool, args, _ in parsed_queries(cache):
+        kind = RESOURCE_KINDS.get(args.get("resource_type"))
+        if tool == "DescribeResource":
+            if (kind not in {"pod", "deployment", "service"} or args.get("namespace") != namespace
+                    or not args.get("name")):
+                continue
+        elif tool != "GetAlerts" or args:
+            continue
+        key = json.dumps([tool, args], sort_keys=True)
+        if key in seen:
+            continue
+        seen.add(key)
+        yield {"tool": tool, "arguments": args}
+
+
+def seed_ledger(registry, wires):
+    from evidence_ledger import EvidenceLedger
+    ledger = EvidenceLedger("boutique")
+    for wire in wires:
+        if wire["tool"] in registry:
+            append(ledger, registry, wire)
+    return ledger
+
+
+def final_condition_summary(records):
+    counts = Counter()
+    for row in records:
+        conditions = row["final_conditions"]
+        local = [v for v in conditions.values() if all(v[k] == "supported" for k in "BML")]
+        counts["runs"] += 1
+        counts["runs_with_candidates"] += bool(conditions)
+        counts["runs_with_local_bml"] += bool(local)
+        counts["runs_with_multiple_local_bml"] += len(local) > 1
+        counts["runs_with_fully_supported_candidate"] += any(v["X"] == "supported" for v in local)
+        counts["local_bml_x_unknown"] += sum(v["X"] == "unknown" for v in local)
+        counts["local_bml_x_refuted"] += sum(v["X"] == "refuted" for v in local)
+        counts["local_bml_x_conflict"] += sum(v["X"] == "conflict" for v in local)
+    return dict(counts)
+
+
+def summarize(records):
+    summary = advisor_summary(records)
+    summary.pop("records")
+    summary["final_condition_summary"] = final_condition_summary(records)
+    return summary
+
+
+def probe(root, cohort, budgets=(4, 8)):
+    from adapters import engine
+    from asrs_snapshot import observed_proposals
+    cases, digest = exposed_cases(cohort)
+    modes = {"fixed_inventory": [], "oracle_identity": []}
+    seeds = []
+    with engine(root) as runtime:
+        from tools.cloudops import create_k8s_tools, build_tool_registry
+        rules = runtime.component.load_rules()
+        for case in cases:
+            system, category, _ = case.split("/")
+            path = case_path(root, case)
+            registry = build_tool_registry(create_k8s_tools(str(path), system=system, fault_category=category))
+            # No cache-key enumeration is used to initialize inventory mode.
+            wires = inventory_wires("boutique")
+            for mode in modes:
+                if mode == "oracle_identity":
+                    cache = json.loads((path / "tool_cache.json").read_bytes())
+                    wires = list(oracle_wires(cache, "boutique"))
+                def initial_ledger():
+                    return seed_ledger(registry, wires)
+                ledger = initial_ledger()
+                seeds.append({"mode": mode, "case": case, "seed_reads": len(ledger.entries),
+                              "seed_observed": sum(e["status"] == "observed" for e in ledger.entries),
+                              "seed_proposals": len(observed_proposals(ledger))})
+                modes[mode].extend(advisor_probe(initial_ledger, registry, runtime, rules, case, budgets))
+    summaries = {}
+    for mode, records in modes.items():
+        summary = summarize(records)
+        summary["scope"] = mode + "_controlled_base_advisor_native_reads_not_live_agent"
+        summary["by_category"] = {category: summarize([r for r in records if r["case"].split("/")[1] == category])
+                                  for category in sorted({c.split("/")[1] for c in cases})}
+        summaries[mode] = summary
+    return {"scope": "exposed_development_native_read_probe_not_accuracy",
+            "cohort_sha256": digest, "cases": len(cases), "budgets": list(budgets),
+            "summaries": summaries, "seeds": seeds, "records": modes, "live_model_requests": 0}
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, default=ROOT)
+    parser.add_argument("--cohort", type=Path, default=Path(__file__).with_name("development_cohort.json"))
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    result = probe(args.data_root, args.cohort)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with args.out.open("x", encoding="utf-8") as stream:
+        json.dump(result, stream, ensure_ascii=False, indent=2, sort_keys=True)
+    print(json.dumps({k: v for k, v in result.items() if k not in {"records", "seeds", "summaries"}}
+                     | {"summaries": {m: {k: v for k, v in s.items() if k != "by_category"}
+                                     for m, s in result["summaries"].items()}}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
