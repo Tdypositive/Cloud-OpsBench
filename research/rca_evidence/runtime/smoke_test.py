@@ -409,7 +409,15 @@ def main(data_root):
                 or direct_snapshot["settings"]["acquisition"] != "direct_fill"
                 or direct_event["asrs_decision"]["acceptance_policy"] != "bml_ablation"
                 or direct_event["runtime_plan"]["strategy"] != "direct_fill"):
-            raise ValueError("Direct-fill comparator did not use the fixed BML stop and configured planner")
+            raise ValueError("Direct-fill comparator failed: " + json.dumps({
+                "status": direct_snapshot["status"], "consumed": len(consumed), "expected": expected,
+                "acquisition": direct_snapshot["settings"]["acquisition"],
+                "review_decision": direct_event.get("asrs_decision"),
+                "runtime_plan": direct_event.get("runtime_plan"),
+                "reason": direct_event.get("reason"),
+                "review_count": len(direct_reviews),
+                "prompt_mismatch_count": len(direct_prompt_mismatches),
+            }, ensure_ascii=False))
         from run_development import make_plan, write, report as development_report, score as development_score, arm_path, revision
         from shutil import copytree
         development = path / "development-replay"
