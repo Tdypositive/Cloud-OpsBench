@@ -56,6 +56,18 @@ class WorkloadTest(unittest.TestCase):
         verdicts, _ = self.evaluate(SELECTOR)
         self.assertEqual(verdicts, dict(B="supported", M="supported", L="supported", X="unknown"))
 
+    def test_missing_service_check_requires_observed_backend_identity(self):
+        verdicts, info = self.evaluate(SELECTOR)
+        self.assertEqual(info["next_checks"], [])
+        self.append("pods", self.name, self.running)
+        self.owners()
+        verdicts, info = self.evaluate(SELECTOR)
+        self.assertEqual(verdicts["B"], "unknown")
+        self.assertEqual(info["next_checks"][0]["arguments"]["name"], "app")
+        self.assertEqual(info["next_checks"][0]["basis"], 3)
+        self.service(selector="application=app", endpoint="")
+        self.assertEqual(self.evaluate(SELECTOR)[0]["L"], "supported")
+
     def test_unobserved_listener_is_not_proven_absent(self):
         self.append("pods", self.name, self.running)
         self.owners()
