@@ -54,6 +54,12 @@ python research/rca_evidence/runtime/audit_runtime_imports.py
 参见 [CLEANUP.md](CLEANUP.md)。当前运行仍依赖历史归档，正式评估入口与算法闭环仍待统一；不应将单元测试或冻结回放通过视作正式 RCA 实验结果。原始 Agent、数据、共享知识及历史评估协议保持不变。
 
 
+## 真实模型开发实验前置协议
+
+参见 [LIVE_EXPERIMENT_PROTOCOL.md](LIVE_EXPERIMENT_PROTOCOL.md)。已补齐共同运行器的 A/B/C/D 两因素矩阵、原生 Skill Agent 外部参考、8 例 A/B 最小试点、53 例扩展开发预检、同首稿门控评估、独立证据审查材料与实际成本统计。所有预检和固定脚本响应仅证明执行链路，不是实时模型效果。
+
+**当前严格快照 X 没有完整竞争范围正向验证路径。** 452 例原生机会探测中 212 例存在唯一局部 BML 归因机会，严格 BMLX 机会为 0。因此真实模型首次批次建议优先使用 `--acquisition-only --validator-advisor`；完整 `--factorial` 矩阵的 C/D 暂为探索性未决对照，运行前须显式确认限制。历史四组及 BML 消融继续保留其原来含义。
+
 ## 当前开发分支：证据覆盖与四组对照
 
 当前运行入口支持历史停止策略、严格 BMLX 及 BML 局部归因消融。BML 消融保持 X 的原始状态，不代表竞争解释已被穷尽。独立 CDEA 对照固定 BML 停止策略，比较 CDEA 与 Direct-fill；两组均使用相同动作准入、可达性、预算约束和原生工具。
@@ -72,7 +78,7 @@ python research/rca_evidence/runtime/benchmark_scheduling_probe.py --out results
 ```bash
 python research/rca_evidence/runtime/run_development.py prepare \
   --cohort research/rca_evidence/runtime/development_cohort.json \
-  --include-cdea-ablation --model "$RCA_MODEL" --qwen \
+  --include-cdea-ablation --validator-advisor --model "$RCA_MODEL" --qwen \
   --plan results/development-plan.json
 python research/rca_evidence/runtime/run_development.py run \
   --plan results/development-plan.json --output results/development-run
