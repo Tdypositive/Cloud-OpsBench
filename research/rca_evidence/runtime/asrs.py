@@ -24,7 +24,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
     from claim_integration import ClaimHooks
     from numbered_review import ReviewPacket
     from shared_gap_loop import append_observation
-    from asrs_snapshot import evaluate_snapshot
+    from asrs_snapshot import evaluate_snapshot_candidates
     from asrs_gaps import Gap, plan as gap_plan
     from cdea import Action
 
@@ -52,11 +52,12 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
             attempted = set()
             try:
                 while True:
-                    evaluated = [evaluate_snapshot(self.ledger, row, engine.component, rules)
-                                 for row in packet.candidates.values()]
+                    evaluated = evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules)
                     candidates = [candidate for candidate, _ in evaluated]
                     event["asrs_conditions"] = [details for _, details in evaluated]
-                    lead_candidate, details = evaluated[0]
+                    lead_candidate, details = next((candidate, info) for candidate, info in evaluated
+                                                   if candidate.identity == proposed)
+                    event["candidate_universe"] = "draft_plus_observed_supported_validator_families_not_exhaustive"
                     # Only validator-generated checks for the lead are eligible.
                     # A refuted or conflicting condition cannot be repaired by
                     # reading the same source again.
