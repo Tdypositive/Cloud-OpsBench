@@ -85,6 +85,33 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertEqual(decision["verified_slots"], [])
         self.assertIsNone(self.choices([row], 1))
 
+    def test_feasible_local_link_test_precedes_shorter_discovery(self):
+        joint = self.row(["pod-b", "pod-c"])
+        joint[1]["read_goal_kind"] = "local_link_test"
+        rows = [self.row(["pod-a"]), joint]
+        question, checks, _ = self.choices(rows, 3)
+        cdea = advice_decision(question, checks, 3, "cdea")
+        direct = advice_decision(question, checks, 3, "direct_fill")
+        self.assertIn("pod-b", cdea["selected"])
+        self.assertIn("pod-a", direct["selected"])
+        priority = cdea["local_link_test_priority"]
+        self.assertTrue(priority["priority_changed_selection"])
+        self.assertIn("pod-a", priority["distance_only_selection"])
+        self.assertEqual(priority["nominal_costs"][cdea["selected"]], 2)
+        self.assertEqual(cdea["verified_slots"], [])
+        self.assertEqual(cdea["pool"], direct["pool"])
+        question, checks, _ = self.choices(rows, 1)
+        self.assertIn("pod-a", advice_decision(question, checks, 1)["selected"])
+
+    def test_filtered_joint_link_test_does_not_override_feasible_discovery(self):
+        joint = self.row(["pod-b", "pod-c"])
+        joint[1]["read_goal_kind"] = "local_link_test"
+        question, checks, _ = self.choices([self.row(["pod-a"]), joint], 3)
+        checks = [c for c in checks if "pod-c" not in c.signature]
+        decision = advice_decision(question, checks, 3)
+        self.assertIn("pod-a", decision["selected"])
+        self.assertEqual(decision["verified_slots"], [])
+
     def test_removed_member_is_not_a_verified_read(self):
         question, checks, _ = self.choices([self.row(["pod-a", "pod-b"])])
         decision = advice_decision(question, checks[:1], 3)
