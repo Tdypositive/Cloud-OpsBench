@@ -87,6 +87,28 @@ class CompetitionPlanTest(unittest.TestCase):
         self.assertEqual(gate["decision"], "abstain")
         self.assertEqual(gate["conditions"][self.lead.identity]["X"], "unknown")
 
+    def test_capture_context_offer_is_strict_only_and_does_not_certify_x(self):
+        candidate, details = self.row(checks=[])
+        details["competition_next_checks"] = [self.offer()]
+        plan, wire = self.plan([(candidate, details)])
+        self.assertIsNotNone(wire)
+        self.assertEqual(plan["candidate_read_sets"][0]["read_scope"], "capture_context_only")
+        self.assertFalse(plan["competition_gaps"]["coverage_read_available"])
+        self.assertIsNone(self.plan([(candidate, details)], enabled=False)[1])
+        details.pop("competition_next_checks")
+        details["capture_counterwitness"] = {"kind": "capture_presence", "refs": [1], "limit": "not_attempt_bound"}
+        plan, wire = self.plan([(candidate, details)])
+        self.assertIsNone(wire)
+        self.assertEqual(plan["competition_gaps"]["rivals"][0]["state"], "unknown_capture_counterwitness_only")
+        self.assertEqual(self.lead.conditions["X"], "unknown")
+
+    def test_local_batch_precedes_capture_context_offer(self):
+        candidate, details = self.row(checks=[self.offer("node-b")])
+        details["competition_next_checks"] = [self.offer("node-a")]
+        plan, wire = self.plan([(candidate, details)])
+        self.assertEqual(wire["arguments"]["name"], "node-b")
+        self.assertEqual(plan["candidate_read_sets"][0]["read_scope"], "local_condition")
+
     def test_disabled_policy_preserves_original_read_boundary(self):
         plan, wire = self.plan([self.row()], enabled=False)
         self.assertIsNone(wire)
