@@ -29,8 +29,30 @@
       "boutique/scheduling/100",
       "boutique/scheduling/120",
       "boutique/scheduling/140",
-      "boutique/scheduling/160"
+      "boutique/scheduling/160",
+      "boutique/service/1",
+      "boutique/service/10",
+      "boutique/service/25",
+      "boutique/service/40",
+      "boutique/service/54",
+      "boutique/startup/1",
+      "boutique/startup/15",
+      "boutique/startup/30",
+      "boutique/startup/45",
+      "boutique/startup/46",
+      "boutique/startup/48",
+      "boutique/startup/50",
+      "boutique/startup/55",
+      "boutique/startup/56",
+      "boutique/startup/57",
+      "boutique/startup/58",
+      "boutique/startup/59",
+      "boutique/startup/60",
+      "boutique/startup/61",
+      "boutique/startup/62"
     ],
-    "historical_exposure_status": "not exhaustively reconciled; no remaining case is declared blind by this cohort"
+    "historical_exposure_status": "not exhaustively reconciled; no remaining case is declared blind by this cohort",
+    "service_probe": "all 54 Boutique service cases: native recorded-query enumeration",
+    "startup_probe": "all 62 Boutique startup cases: native recorded-query enumeration"
   }
 }
