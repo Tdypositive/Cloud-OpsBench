@@ -4,7 +4,8 @@ import argparse
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
+from contextlib import ExitStack
+from types import FunctionType, SimpleNamespace
 from unittest.mock import patch
 
 from adapters import DUAL, REPO, STUDY, engine
@@ -62,7 +63,33 @@ def scripted_alias_check(bundle):
 
 
 def main(data_root):
-    with TemporaryDirectory(prefix="rca-v31-smoke-") as directory, engine(data_root) as runtime:
+    with TemporaryDirectory(prefix="rca-v31-smoke-") as directory, engine(data_root) as runtime, ExitStack() as stack:
+        import cdea
+        import cdea_actions
+        import claim_review
+        import controller
+        import runtime_v31
+        import shared_gap_loop
+        import unified_runtime
+        from test_cdea_actions import ActionGateTests
+        if any(module.select is not cdea.select for module in (runtime_v31, shared_gap_loop, unified_runtime)):
+            raise ValueError("Runtime selector binding differs from CDEA")
+        if any(module.select_check is not cdea_actions.select_check for module in
+               (runtime_v31, shared_gap_loop, unified_runtime)):
+            raise ValueError("Runtime action gate binding differs from shared CDEA action gate")
+        # Reconstitute the historical function's global bindings for independent parity.
+        frozen_globals = dict(claim_review.__dict__)
+        frozen_globals["validated_arguments"] = claim_review._frozen_validated_arguments
+        frozen_select = FunctionType(claim_review._frozen_select_check.__code__, frozen_globals)
+        fixture = ActionGateTests()
+        fixture.setUp()
+        for proposed in ([fixture.check("pod-b"), fixture.check()],
+                         [fixture.check("pod"), fixture.check(basis=99), fixture.check()],
+                         [fixture.check(), fixture.check(arguments=fixture.check()["arguments"] | {"resource_type": "pods"})]):
+            if frozen_select(proposed, fixture.ledger, fixture.registry) != cdea_actions.select_check(
+                    proposed, fixture.ledger, fixture.registry):
+                raise ValueError("Shared action gate differs from the frozen compatibility policy")
+        legacy_selector = stack.enter_context(patch.object(controller, "choose", wraps=controller.choose))
         import model_runtime
         if (runtime.model_module is not model_runtime
                 or runtime.model_class is not model_runtime.BudgetModel
@@ -129,7 +156,7 @@ def main(data_root):
         print(json.dumps({"snapshot": {"status": snap["status"], "archived_responses": snap["model_calls"]},
                           "incident": {"status": result["status"], "archived_responses": result["model_calls"]},
                           "receipt_identity": {"status": receipt["status"], "archived_responses": receipt["model_calls"],
-                                               "published_entry_alias_reuses": len(reuses)}, "live_model_requests": 0}))
+                                               "published_entry_alias_reuses": len(reuses)}, "legacy_controller_choose_calls": legacy_selector.call_count, "live_model_requests": 0}))
 
 
 if __name__ == "__main__":
