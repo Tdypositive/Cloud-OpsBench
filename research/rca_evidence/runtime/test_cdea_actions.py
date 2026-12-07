@@ -4,7 +4,10 @@ import unittest
 
 from pydantic import BaseModel
 
-from cdea_actions import select_check, validated_arguments
+from cdea_actions import Check, select_check, validated_arguments
+from cdea import remaining_tools
+from cdea_advisor import CDEAAdvisor
+from observation_helpers import inventory, scoped_warnings
 
 
 class Describe(BaseModel):
@@ -67,6 +70,53 @@ class ActionGateTests(unittest.TestCase):
     def test_error_observation_is_not_an_anchor(self):
         self.ledger.entries[0]["status"] = "error"
         self.assertEqual(select_check([self.check()], self.ledger, self.registry), (None, []))
+
+
+
+class CandidateContractTests(unittest.TestCase):
+    def test_inventory_rejects_invalid_rows(self):
+        raw = ("NAME READY STATUS RESTARTS AGE\npod-a 0/1 Pending 0 2m\n"
+               "pod-b 1/1 Running 2 3m\nBad_Name 0/1 Pending 0 2m\n"
+               "pod-c ?/1 Pending 0 2m\npod-d 0/1 Pending x 2m")
+        self.assertEqual(inventory(raw), {
+            "pod-a": {"ready": 0, "expected": 1, "status": "Pending", "restarts": 0},
+            "pod-b": {"ready": 1, "expected": 1, "status": "Running", "restarts": 2},
+        })
+
+    def test_warnings_require_identity_and_owner(self):
+        raw = ("Name: pod-a\nNamespace: demo\nControlled By: ReplicaSet/app-a\n"
+               "Warning FailedScheduling no eligible nodes\n"
+               "Warning FailedScheduling no eligible nodes")
+        self.assertEqual(len(scoped_warnings(raw, "demo", "pod-a", "app-a", 1)), 1)
+        self.assertEqual(scoped_warnings(raw, "other", "pod-a", "app-a", 1), [])
+        self.assertEqual(scoped_warnings(raw, "demo", "pod-a", "app-b", 1), [])
+
+    def test_remaining_budget_is_executor_owned(self):
+        self.assertEqual(remaining_tools(SimpleNamespace(calls=1, remaining=0)), 0)
+        self.assertEqual(remaining_tools(SimpleNamespace(calls=20, remaining=5)), 5)
+        self.assertEqual(remaining_tools(SimpleNamespace(calls=30, remaining=-1)), 0)
+        self.assertEqual(remaining_tools(SimpleNamespace(calls=3)), 17)
+
+    def test_advisor_respects_nondefault_budget(self):
+        tools = SimpleNamespace(calls=0, remaining=0)
+        advisor = CDEAAdvisor(SimpleNamespace(build=lambda _: "base"), {}, tools)
+        check = Check("pod", "DescribeResource", {"name": "pod-a"})
+        advisor.choices = lambda _: ("question", [check], [1])
+        state = SimpleNamespace(metadata={"namespace": "demo"}, history=[], current_step=0)
+        self.assertEqual(advisor.build(state), "base")
+        self.assertIsNone(advisor.records[-1]["recommended"])
+        tools.calls, tools.remaining = 20, 2
+        self.assertIn("DescribeResource", advisor.build(state))
+        self.assertEqual(advisor.records[-1]["recommended"], {"tool": check.tool, "arguments": check.arguments})
+
+    def test_advisor_import_without_pilot_modules(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        subprocess.run([sys.executable, "-c",
+                        "import sys; import cdea_advisor; "
+                        "assert not {'cdea_control','controller','run_v210'}.intersection(sys.modules)"],
+                       cwd=Path(__file__).resolve().parent, check=True, capture_output=True, text=True)
 
 
 if __name__ == "__main__":
