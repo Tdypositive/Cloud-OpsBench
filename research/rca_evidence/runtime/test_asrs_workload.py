@@ -82,6 +82,31 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(self.evaluate(PORT)[0]["M"], "unknown")
         self.assertEqual(self.evaluate(PROTOCOL)[0]["M"], "unknown")
 
+    def test_observed_rival_not_in_draft_blocks_local_uniqueness(self):
+        from asrs_snapshot import evaluate_snapshot_candidates
+        from asrs_decision import decide
+        self.append("pods", self.name, self.running)
+        self.owners()
+        self.service(selector="application=app", endpoint="")
+        original = list(zip(self.ledger.entries, self.ledger.steps))
+        for entry, step in original:
+            args = dict(entry["args"])
+            args["name"] = args["name"].replace("app", "other")
+            self.append(args["resource_type"], args["name"], step.observation.replace("app", "other"))
+        proposal = {"root_cause": SELECTOR, "fault_object": "app/app"}
+        # The second independent local fault is not in the submitted draft.
+        evaluated = evaluate_snapshot_candidates(self.ledger, [proposal], None, {})
+        candidates = [candidate for candidate, _ in evaluated]
+        decision = decide(candidates, scope="snapshot", proposed=SELECTOR+"@app/app",
+                          format_valid=True, remaining_tools=0, remaining_models=0,
+                          acceptance_policy="bml_ablation")
+        self.assertEqual(decision["decision"], "abstain")
+        self.assertEqual(decision["reason"], "multiple_local_bml_candidates")
+        self.assertEqual(set(decision["local_bml_candidates"]),
+                         {SELECTOR+"@app/app", SELECTOR+"@app/other"})
+        self.assertEqual(evaluated[0][1]["candidate_source"], "draft")
+        self.assertTrue(all(info["candidate_source"] == "observed" for _, info in evaluated[1:]))
+
     def test_conflicting_service_cannot_bind(self):
         self.append("pods", self.name, self.running)
         self.owners()
