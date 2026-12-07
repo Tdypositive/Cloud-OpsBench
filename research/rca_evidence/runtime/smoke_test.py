@@ -19,23 +19,16 @@ INCIDENT = f"{STUDY}/{DUAL}/v3.1配额报障在线验收/results/quota-incident-
 RECEIPT = f"{STUDY}/{DUAL}/v3.1证据身份复用在线预实验/results/receipt-identity-20261207"
 
 
-def replay(path, *, prompt_mismatches=None, review_fixture=None):
+def replay(path):
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     consumed = []
 
     def completion(**kwargs):
         row = rows[len(consumed)]
-        actual = sha(kwargs["messages"][0]["content"].encode())
-        if row["prompt_sha256"] != actual:
-            if prompt_mismatches is None:
-                raise ValueError(f"Archived prompt differs at request {len(consumed) + 1}")
-            # Explicit fixed-response integration fixture, not exact replay.
-            prompt_mismatches.append({"request": len(consumed) + 1,
-                                      "archived": row["prompt_sha256"], "current": actual})
+        if row["prompt_sha256"] != sha(kwargs["messages"][0]["content"].encode()):
+            raise ValueError(f"Archived prompt differs at request {len(consumed) + 1}")
         consumed.append(row)
         content = row["text"]
-        if review_fixture is not None and kwargs.get("response_format"):
-            content = review_fixture(kwargs["messages"][0]["content"], content)
         usage = None if row["usage"] is None else SimpleNamespace(model_dump=lambda **_kwargs: row["usage"])
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),
                                                         finish_reason=row["finish_reason"])],
@@ -44,31 +37,42 @@ def replay(path, *, prompt_mismatches=None, review_fixture=None):
     return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed, len(rows)
 
 
-def direct_fill_review_fixture(prompt, archived):
-    """Rebind a scripted review to the actual numbered quota evidence.
+def scripted_snapshot_check():
+    """A controlled fixture using observed native case-41 query identities."""
+    namespace = "boutique"
+    draft = {"key_evidence_summary": "Controlled integration fixture over recorded quota rejection.",
+             "top_3_predictions": [
+                 {"rank": 1, "fault_object": "namespace/boutique", "root_cause": "namespace_pod_quota_exceeded"},
+                 {"rank": 2, "fault_object": "app/recommendationservice", "root_cause": "kubernetes_object_creation_failure"},
+                 {"rank": 3, "fault_object": "namespace/boutique", "root_cause": "namespace_cpu_quota_exceeded"}]}
+    actions = iter([
+        ("GetResources", {"resource_type": "deployments", "namespace": namespace}),
+        ("DescribeResource", {"resource_type": "deployment", "name": "recommendationservice", "namespace": namespace}),
+        ("DescribeResource", {"resource_type": "replicaset", "name": "recommendationservice-7bf5b7d9b8", "namespace": namespace}),
+        ("Submit", draft),
+    ])
+    consumed = []
 
-    Different acquisition policies may change automatic reads and span IDs.
-    Keep the archived judgement, but never invent an evidence reference.
-    This is explicitly a test fixture, not an LLM response or exact replay.
-    """
-    from numbered_review import review_object
-    value = review_object(archived)
-    if not value or value.get("verdict") != "supported" or value.get("candidate_id") != "C1":
-        raise ValueError("Unexpected archived review judgement for the fixture")
-    context = json.loads(prompt.rsplit("\n", 1)[-1])
-    lead = next(c for c in context["candidates"] if c["id"] == "C1")
-    if lead["root_cause"] != "namespace_pod_quota_exceeded" or lead["fault_object"] != "namespace/boutique":
-        raise ValueError("Unexpected direct-fill lead in the fixed fixture")
-    ids = []
-    for observation in context["observations"]:
-        if observation["status"] != "observed" or observation["tool"] != "DescribeResource":
-            continue
-        for span in observation["spans"]:
-            if "exceeded quota:" in span["text"] and "pods=" in span["text"]:
-                ids.append(span["id"])
-    if not ids:
-        raise ValueError("No actual numbered Pod quota rejection span for scripted review")
-    return json.dumps({"candidate_id": "C1", "verdict": "supported", "evidence_ids": ids[:3]})
+    def completion(**kwargs):
+        if kwargs.get("response_format"):
+            context = json.loads(kwargs["messages"][0]["content"].rsplit("\n", 1)[-1])
+            ids = [span["id"] for observation in context["observations"]
+                   if observation["status"] == "observed" and observation["tool"] == "DescribeResource"
+                   for span in observation["spans"]
+                   if "exceeded quota:" in span["text"] and "pods=" in span["text"]]
+            if not ids:
+                # This is an honest fixture verdict, not fabricated support.
+                content = json.dumps({"candidate_id": "C1", "verdict": "unknown", "evidence_ids": []})
+            else:
+                content = json.dumps({"candidate_id": "C1", "verdict": "supported", "evidence_ids": ids[:3]})
+        else:
+            action, args = next(actions)
+            content = f"Thought: Fixed snapshot acquisition fixture.\nAction: {action}\nAction Input: {json.dumps(args)}"
+        consumed.append(content)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content), finish_reason="stop")],
+                               usage=None, model="local-snapshot-fixture", id="local-fixture")
+
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed
 
 
 def scripted_alias_check(bundle, *, omit_admission=False):
@@ -423,32 +427,27 @@ def main(data_root):
                 or bml_snapshot["status"] != "accept" or local_conditions["X"] != "unknown"
                 or local_event["verification"] != "local_bml_ablation"):
             raise ValueError("BML ablation did not reproduce its separate local attribution contract")
-        # A different acquisition policy may change the prompt. Test the
-        # runtime and scoring contracts with a fixed response sequence,
-        # not counterfactual model quality or exact prompt equivalence.
-        direct_prompt_mismatches = []
-        sdk, consumed, expected = replay(path / SNAPSHOT, prompt_mismatches=direct_prompt_mismatches,
-                                             review_fixture=direct_fill_review_fixture)
-        direct_snapshot = runtime.kernel.dispatch("boutique/admission/41", path / "direct-snapshot",
-                          r.Settings(acquisition="direct_fill"), sdk, snapshot_hooks(runtime, bml_ablation=True),
+        # Keep exact historical replays above. Test both acquisition arms
+        # with a separate identical scripted diagnostic sequence and review
+        # references derived from each actual numbered evidence packet.
+        fixture_results = {}
+        for strategy, folder in (("cdea", "cdea-controlled"), ("direct_fill", "direct-snapshot")):
+            sdk, fixture_calls = scripted_snapshot_check()
+            fixture = runtime.kernel.dispatch("boutique/admission/41", path / folder,
+                          r.Settings(acquisition=strategy), sdk, snapshot_hooks(runtime, bml_ablation=True),
                           quota_online.QuotaContext)
-        direct_reviews = json.loads((path / "direct-snapshot/reviews.json").read_text(encoding="utf-8"))
-        if not direct_reviews:
-            raise ValueError("Direct-fill fixed-response fixture did not reach a review: " + direct_snapshot["status"])
-        direct_event = direct_reviews[-1]
-        if (len(consumed) != expected or direct_snapshot["status"] != "accept"
-                or direct_snapshot["settings"]["acquisition"] != "direct_fill"
-                or direct_event["asrs_decision"]["acceptance_policy"] != "bml_ablation"
-                or direct_event["runtime_plan"]["strategy"] != "direct_fill"):
-            raise ValueError("Direct-fill comparator failed: " + json.dumps({
-                "status": direct_snapshot["status"], "consumed": len(consumed), "expected": expected,
-                "acquisition": direct_snapshot["settings"]["acquisition"],
-                "review_decision": direct_event.get("asrs_decision"),
-                "runtime_plan": direct_event.get("runtime_plan"),
-                "reason": direct_event.get("reason"),
-                "review_count": len(direct_reviews),
-                "prompt_mismatch_count": len(direct_prompt_mismatches),
-            }, ensure_ascii=False))
+            events = json.loads((path / folder / "reviews.json").read_text(encoding="utf-8"))
+            if not events or fixture["status"] != "accept" or len(fixture_calls) != 5:
+                raise ValueError("Controlled snapshot fixture failed: " + json.dumps({
+                    "strategy": strategy, "status": fixture["status"], "calls": len(fixture_calls),
+                    "last_event": {k: events[-1].get(k) for k in ("reason", "asrs_error", "asrs_decision", "runtime_plan", "review_attempts")} if events else None}))
+            event = events[-1]
+            if (fixture["settings"]["acquisition"] != strategy
+                    or event["asrs_decision"]["acceptance_policy"] != "bml_ablation"
+                    or event["runtime_plan"]["strategy"] != strategy):
+                raise ValueError("Controlled acquisition fixture did not bind its selected policy")
+            fixture_results[strategy] = {"status": fixture["status"], "tools": fixture["tools"],
+                                         "model_calls": fixture["model_calls"]}
         from run_development import make_plan, write, report as development_report, score as development_score, arm_path, revision
         from shutil import copytree
         development = path / "development-replay"
@@ -458,7 +457,7 @@ def main(data_root):
                          seed=20261208, code_revision=revision(REPO), include_cdea_ablation=True)
         write(development / "plan.json", plan)
         for arm, folder in (("historical", "snapshot"), ("strict", "strict-snapshot"),
-                            ("bml_ablation", "bml-snapshot"), ("bml_direct_fill", "direct-snapshot")):
+                            ("bml_ablation", "cdea-controlled"), ("bml_direct_fill", "direct-snapshot")):
             target = arm_path(development, case, arm)
             target.parent.mkdir(parents=True, exist_ok=True)
             copytree(path / folder, target)
@@ -516,8 +515,8 @@ def main(data_root):
             raise ValueError("Strict automatic follow-up did not record, charge and reassess the admitted read")
         print(json.dumps({"development_frozen_pair": {"complete_cases": paired["complete_all_arm_cases"],
                                                        "acquisition_comparison": paired["acquisition_comparison"],
-                                                       "direct_fill_prompt_mismatches": direct_prompt_mismatches,
-                                                       "direct_fill_fixture": "fixed_diagnostic_responses_review_rebound_to_observed_spans",
+                                                       "controlled_acquisition_fixture": fixture_results,
+                                                       "fixture_design": "historical_strict_exact_replays_and_controlled_acquisition_pair",
                                                        "statuses": {k: v["status_counts"] for k, v in paired["arms"].items()},
                                                        "official_metrics": official,
                                                        "scope": "one_development_fixed_response_fixture_not_live_accuracy"},
