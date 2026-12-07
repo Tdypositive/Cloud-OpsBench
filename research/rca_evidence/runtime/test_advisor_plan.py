@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from pydantic import BaseModel
 
-from advisor_plan import candidate_choices, current_choices, validator_advice
+from advisor_plan import candidate_choices, current_choices, validator_advice, merge_discovery
+from cdea_actions import Check
 from cdea import advice_decision
 from cdea_advisor import CDEAAdvisor
 from evidence_ledger import EvidenceLedger
@@ -117,6 +118,23 @@ class AdvisorPlanTest(unittest.TestCase):
         decision = advice_decision(question, checks[:1], 3)
         self.assertIsNone(decision["selected"])
         self.assertEqual(decision["verified_slots"], [])
+
+    def test_discovery_and_typed_batches_share_admitted_pool_without_shortcuts(self):
+        planned = self.choices([self.row(["pod-a", "pod-b"])])
+        checks = [Check("pod", "DescribeResource", {"resource_type": "pod", "name": n, "namespace": "demo"})
+                  for n in ("pod-a", "pod-c", "unobserved")]
+        question, merged, refs = merge_discovery(planned, ("discovery", checks, [1]), self.ledger, self.registry)
+        self.assertEqual(len(merged), 3)
+        existing = next(c for c in merged if "pod-a" in c.signature)
+        self.assertEqual(len(existing.read_groups), 1)
+        self.assertEqual(len(existing.read_groups[0][1]), 2)
+        discovery = next(c for c in merged if "pod-c" in c.signature)
+        self.assertEqual(discovery.role, "inventory_discovery")
+        self.assertEqual(discovery.evidence_refs, (1,))
+        self.assertEqual(refs, [1])
+        cdea = advice_decision(question, merged, 3)
+        self.assertIn("pod-c", cdea["selected"])
+        self.assertEqual(cdea["verified_slots"], [])
 
     def test_context_is_explicit_and_reset(self):
         state = State({"namespace": "demo"}, [self.step])
