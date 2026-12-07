@@ -75,6 +75,33 @@ def paired_summary(records):
             "scope": "paired_seeded_snapshot_trajectories_not_autonomous_agent_effect"}
 
 
+def competition_followup_probe(initial, proposed, registry, runtime, rules, strategy, budget=2):
+    """Independent extra-budget probe, not part of the paired Advisor cost."""
+    from evidence_ledger import EvidenceLedger
+    from asrs_snapshot import evaluate_snapshot_candidates
+    ledger = EvidenceLedger(initial.namespace)
+    for step in initial.steps:
+        ledger.append(step)
+    attempted, reads, plans = set(), [], []
+    while True:
+        evaluated = evaluate_snapshot_candidates(ledger, [], runtime.component, rules)
+        plan, wire = snapshot_read_plan(evaluated, proposed, ledger, registry, attempted,
+                                        budget-len(reads), strategy, investigate_competitors=True)
+        if not plan.get("competition_gaps", {}).get("active"):
+            break
+        plans.append(plan)
+        if wire is None:
+            break
+        attempted.add(plan["selected"])
+        append(ledger, registry, wire)
+        reads.append({"action": wire, "status": ledger.entries[-1]["status"]})
+    return {"proposed": proposed, "extra_budget": budget, "reads": reads,
+            "initial_gap": plans[0]["competition_gaps"] if plans else None,
+            "final_gap": plans[-1]["competition_gaps"] if plans else None,
+            "final_conditions": {c.identity: {k: v.value for k, v in c.conditions.items()}
+                                 for c, _ in evaluated}}
+
+
 def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
     """Exercise actual Advisor discovery and selection after each native read.
 
@@ -118,6 +145,8 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                                 "plan_shapes": dict(Counter(plan_shape(p) for p in plans)),
                                 "validator_batch_plans": sum("read_goal_scope" in p for p in plans),
                                 "competition_gaps": gaps,
+                                "competition_followup_probes": [competition_followup_probe(
+                                    ledger, gap["proposed"], registry, runtime, rules, strategy) for gap in gaps],
                                 "final_conditions": {c.identity: {k: v.value for k, v in c.conditions.items()}
                                                      for c, _ in final}})
     return records
