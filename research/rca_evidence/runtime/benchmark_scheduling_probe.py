@@ -15,7 +15,7 @@ from asrs_workload import SERVICE_CAUSES, STARTUP_CAUSES
 from asrs_decision import decide
 
 
-CAUSES_BY_CATEGORY = {"scheduling": CAUSES, "service": SERVICE_CAUSES, "startup": STARTUP_CAUSES}
+CAUSES_BY_CATEGORY = {"scheduling": CAUSES, "service": SERVICE_CAUSES, "startup": STARTUP_CAUSES, "infrastructure": frozenset()}
 
 
 def probe(root, category="scheduling"):
@@ -45,6 +45,9 @@ def probe(root, category="scheduling"):
                         continue
                     args = dict(args)
                     args.setdefault("namespace", None)
+                elif tool == "CheckNodeServiceStatus" and category == "infrastructure":
+                    if not args.get("node_name") or not args.get("service_name"):
+                        continue
                 elif tool not in {"GetClusterConfiguration", "GetAppYAML"}:
                     continue
                 signature = (tool, json.dumps(args, sort_keys=True))
@@ -66,14 +69,26 @@ def probe(root, category="scheduling"):
             elif category == "startup":
                 apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
                         if pod["status"] == "Pending" and (pod.get("labels") or {}).get("app")}
+            elif category == "infrastructure":
+                apps = set()
             else:
                 apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
                         if pod["status"] == "Running" and (pod.get("labels") or {}).get("app")}
             candidates, details = [], []
-            for app in sorted(apps):
-                for cause in sorted(causes):
-                    candidate, info = evaluate_snapshot(ledger, {"root_cause": cause, "fault_object": "app/" + app},
-                                                        runtime.component, rules)
+            proposals = [{"root_cause": cause, "fault_object": "app/" + app}
+                         for app in sorted(apps) for cause in sorted(causes)]
+            if category == "infrastructure":
+                # Generate component candidates from admitted tool identities.
+                # Component rules may independently judge active and stopped.
+                identities = {(cause, e["args"]["node_name"])
+                              for cause, rule in rules.items() for e in ledger.entries
+                              if e["tool"] == "CheckNodeServiceStatus" and e["status"] == "observed"
+                              and e["args"].get("service_name") == rule.component
+                              and e["args"].get("node_name")}
+                proposals = [{"root_cause": cause, "fault_object": "node/" + node}
+                             for cause, node in sorted(identities)]
+            for proposal in proposals:
+                    candidate, info = evaluate_snapshot(ledger, proposal, runtime.component, rules)
                     candidates.append(candidate)
                     details.append({"identity": candidate.identity,
                                     "conditions": {k: v.value for k, v in candidate.conditions.items()},
@@ -103,7 +118,8 @@ def probe(root, category="scheduling"):
             "cases_with_anti_affinity_witnesses": sum(any(c["anti_affinity_witness_refs"] for c in row["candidates"]) for row in rows),
             "cases_with_matched_secret_warning": sum(any(c["secret_context"].get("template_warning_match") for c in row["candidates"]) for row in rows),
             "category": category, "cases": len(rows), "cases_with_candidate_apps": sum(bool(row["pending_apps"]) for row in rows),
-            "cases_with_pending_apps": sum(bool(row["pending_apps"]) for row in rows) if category != "service" else None,
+            "cases_with_pending_apps": sum(bool(row["pending_apps"]) for row in rows) if category in {"scheduling", "startup"} else None,
+            "cases_with_candidates": sum(bool(row["candidates"]) for row in rows),
             "candidate_count": len(candidates), "bml_supported": len(bml),
             "bml_supported_by_x": dict(Counter(c["conditions"]["X"] for c in bml)),
             "fully_qualified": sum(all(v == "supported" for v in c["conditions"].values()) for c in candidates),
