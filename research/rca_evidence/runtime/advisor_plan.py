@@ -21,7 +21,7 @@ def validator_advice(component, rules):
         _context.reset(token)
 
 
-def current_choices(state, registry, remaining):
+def current_choices(state, registry, remaining, *, history=None):
     context = _context.get()
     if context is None or remaining <= 0:
         return None
@@ -29,7 +29,7 @@ def current_choices(state, registry, remaining):
     from asrs_snapshot import evaluate_snapshot_candidates
 
     ledger = EvidenceLedger(state.metadata["namespace"])
-    for step in state.history:
+    for step in state.history if history is None else history:
         if (step.action_type == "tool" and isinstance(step.action_input, dict)
                 and isinstance(step.observation or "", str)):
             ledger.append(step)
