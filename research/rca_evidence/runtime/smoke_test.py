@@ -376,6 +376,18 @@ def main(data_root):
                 or strict_lead["validator"] != "snapshot_quota"
                 or strict_lead["conditions"]["X"]["verdict"] != "unknown"):
             raise ValueError("Strict benchmark snapshot accepted without validated competitor coverage")
+        sdk, consumed, expected = replay(path / SNAPSHOT)
+        bml_snapshot = runtime.kernel.dispatch("boutique/admission/41", path / "bml-snapshot",
+                         r.Settings(), sdk, snapshot_hooks(runtime, bml_ablation=True), quota_online.QuotaContext)
+        bml_reviews = json.loads((path / "bml-snapshot/reviews.json").read_text(encoding="utf-8"))
+        local_event = bml_reviews[-1]
+        local_gate = local_event["asrs_decision"]
+        local_conditions = local_gate["conditions"][local_gate["proposed"]]
+        if (len(consumed) != expected or local_gate["acceptance_policy"] != "bml_ablation"
+                or local_gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"
+                or bml_snapshot["status"] != "accept" or local_conditions["X"] != "unknown"
+                or local_event["verification"] != "local_bml_ablation"):
+            raise ValueError("BML ablation did not reproduce its separate local attribution contract")
         inputs = json.loads((path / INCIDENT / "tool_views.json").read_text(encoding="utf-8"))["r01"]
         sdk, consumed, expected = replay(path / INCIDENT / "r01/model.jsonl")
         result = dispatch_incident(runtime, inputs, path / "incident", r.Settings(goal=r.INCIDENT_GOAL), sdk, legacy=True)
@@ -417,7 +429,10 @@ def main(data_root):
                 or events[-1]["asrs_conditions"]["conditions"]["X"]["verdict"] != "unknown"
                 or events[-1]["asrs_decision"]["decision"] != "abstain"):
             raise ValueError("Strict automatic follow-up did not record, charge and reassess the admitted read")
-        print(json.dumps({"strict_snapshot": {"status": strict_snapshot["status"],
+        print(json.dumps({"bml_ablation_snapshot": {"status": bml_snapshot["status"],
+                                                       "conditions": local_conditions,
+                                                       "qualification": local_gate["qualification"]},
+                          "strict_snapshot": {"status": strict_snapshot["status"],
                                                 "conditions": strict_event["asrs_decision"]["conditions"],
                                                 "tools": strict_snapshot["tools"]},
                           "strict_followup": {"status": follow["status"], "tools": follow["tools"],
