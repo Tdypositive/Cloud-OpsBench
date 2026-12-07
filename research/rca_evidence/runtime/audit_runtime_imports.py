@@ -27,9 +27,11 @@ def origin(path, data_root, runtime_dir, study):
                         ("research_other", runtime_dir.parent)):
         if path.is_relative_to(root):
             return label, path.relative_to(root).as_posix()
-    # Restored modules live below a temporary workspace with the study root.
-    if study in path.parts and any(p.startswith("rca-v31-runtime-") for p in path.parts):
-        return "archive", Path(*path.parts[path.parts.index(study):]).as_posix()
+    # All restored modules live below the runtime workspace, including
+    # cloudopsbench_path_audit, not only the named pilot study directory.
+    for ancestor in path.parents:
+        if ancestor.name.startswith("rca-v31-runtime-"):
+            return "archive", path.relative_to(ancestor).as_posix()
     return None
 
 
