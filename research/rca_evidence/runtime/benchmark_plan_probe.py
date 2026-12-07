@@ -30,6 +30,51 @@ def append(ledger, registry, wire):
                                   action_input=args, observation=raw, error=error))
 
 
+def plan_shape(plan):
+    """Classify the actual selectable pool, not merely offered read batches."""
+    feasible = [row["calls"] for row in plan["nominal_plans"] if row["calls"] is not None]
+    if not feasible:
+        return "no_feasible_action"
+    if len(feasible) == 1:
+        return "single_feasible_action"
+    if len(set(feasible)) > 1:
+        return "multiple_distances"
+    if feasible[0] == 1:
+        return "all_one_call"
+    return "equal_multicall_distance"
+
+
+def paired_summary(records):
+    """Pair policies on identical case, candidate and initial budget."""
+    pairs = {}
+    for row in records:
+        key = (row["case"], row["candidate"], row["budget"])
+        arms = pairs.setdefault(key, {})
+        if row["strategy"] in arms:
+            raise ValueError("Duplicate staged probe policy arm")
+        arms[row["strategy"]] = row
+    counts = Counter()
+    by_budget = {}
+    for (_, _, budget), arms in pairs.items():
+        if set(arms) != {"cdea", "direct_fill"}:
+            raise ValueError("Incomplete staged probe policy pair")
+        a, b = arms["cdea"], arms["direct_fill"]
+        group = by_budget.setdefault(budget, Counter())
+        flags = {
+            "pairs": True,
+            "different_action_sequence": [r["action"] for r in a["executed"]] != [r["action"] for r in b["executed"]],
+            "different_final_conditions": a["final_conditions"] != b["final_conditions"],
+            "cdea_fewer_followups": len(a["executed"]) < len(b["executed"]),
+            "direct_fill_fewer_followups": len(b["executed"]) < len(a["executed"]),
+            "both_no_followups": not a["executed"] and not b["executed"],
+        }
+        for name, flag in flags.items():
+            counts[name] += int(flag)
+            group[name] += int(flag)
+    return {"counts": dict(counts), "by_budget": {str(k): dict(v) for k, v in sorted(by_budget.items())},
+            "scope": "paired_seeded_snapshot_trajectories_not_autonomous_agent_effect"}
+
+
 def probe(root, cohort, budgets=(1, 4)):
     from adapters import engine
     from evidence_ledger import EvidenceLedger
@@ -89,21 +134,24 @@ def probe(root, cohort, budgets=(1, 4)):
                                 raise ValueError("Planner exceeded declared follow-up budget")
                         final = next((c for c, _ in evaluated if c.identity == proposed), None)
                         records.append({"case": case, "candidate": proposed, "budget": budget, "strategy": strategy,
-                                        "decisions": decision_counts(plans), "executed": executed,
+                                        "decisions": decision_counts(plans), "plan_shapes": dict(Counter(plan_shape(p) for p in plans)),
+                                        "executed": executed,
                                         "final_conditions": {k: v.value for k, v in final.conditions.items()} if final else None,
                                         "max_distinct_batches": max(len(p["distinct_read_batches"]) for p in plans),
                                         "max_shared_read_actions": max(p["shared_read_actions"] for p in plans)})
     if not records:
         raise ValueError("No observation-derived candidate in development seed probe")
-    counts = Counter()
+    counts, shapes = Counter(), Counter()
     for row in records:
         counts.update(row["decisions"])
+        shapes.update(row["plan_shapes"])
     # The identical seed state is compared twice, once per policy. These
     # counts describe visited planner states, not independent samples.
     return {"scope": "oracle_seeded_native_read_probe_not_agent_performance",
             "cohort_sha256": cohort_hash, "cases": len(cases), "budgets": list(budgets),
             "planner_runs": len(records), "native_followups": sum(len(row["executed"]) for row in records),
-            "planner_decisions": dict(counts),
+            "planner_decisions": dict(counts), "plan_shapes": dict(shapes),
+            "paired_trajectories": paired_summary(records),
             "runs_with_multiple_batches": sum(row["max_distinct_batches"] > 1 for row in records),
             "runs_with_shared_reads": sum(row["max_shared_read_actions"] > 0 for row in records),
             "seed_stats": seed_stats, "records": records, "live_model_requests": 0}
