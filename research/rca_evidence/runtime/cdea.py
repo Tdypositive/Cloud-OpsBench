@@ -5,6 +5,15 @@ from dataclasses import dataclass
 
 # Bound nominal planning work per first action; exhaustion is not unreachability.
 MAX_PLAN_STATES = 4096
+DEFAULT_TOOL_LIMIT = 20
+
+
+def remaining_tools(tools):
+    """Prefer the executor's budget; use the frozen default for old interfaces."""
+    remaining = getattr(tools, "remaining", None)
+    if remaining is not None:
+        return max(0, remaining)
+    return max(0, DEFAULT_TOOL_LIMIT - tools.calls)
 
 
 @dataclass(frozen=True)
