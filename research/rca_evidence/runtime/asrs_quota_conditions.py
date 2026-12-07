@@ -83,7 +83,22 @@ def evaluate(ledger, quota, admission_receipts):
                     and attempt.verdict == "pod_create_rejected"
                     and all(type(n) is int for n in counts) and counts[0] > 0 and counts[1:] == (0, 0)):
                 linkage = Finding(refs)
+    # Preserve conflicting source references separately from proof polarity.
+    request_conflict_refs = frozenset(
+        ref for conflict in conflicts
+        for row in conflict.get("responses", conflict.get("versions", []))
+        for ref in row["refs"])
+    admission_refs = frozenset(admission_conflict_refs)
     exclusion, rivals = quota_exclusion(binding, linkage, other_dimensions, dimension_refs)
+    if request_conflict_refs or admission_refs:
+        binding = Finding(binding.positive, binding.negative, request_conflict_refs | admission_refs)
+    if admission_refs:
+        mechanism = Finding(mechanism.positive, mechanism.negative, admission_refs)
+    # A separately verified successful response refutes linkage regardless of
+    # an inconsistent historical admission receipt.
+    link_conflicts = request_conflict_refs | (admission_refs if not linkage.negative else frozenset())
+    if link_conflicts:
+        linkage = Finding(linkage.positive, linkage.negative, link_conflicts)
     candidate = Candidate(f"{quota.FAULT}@namespace/{ns}", "incident", binding, mechanism, linkage, exclusion)
     return candidate, {"issues": issues, "request_conflicts": conflicts,
                        "admission_conflict_refs": admission_conflict_refs,
@@ -102,7 +117,8 @@ def trace(ledger, quota, admission_receipts, *, evaluated=None):
     findings = (candidate.binding, candidate.mechanism, candidate.linkage, candidate.exclusion)
     result = {"candidate": candidate.identity, "scope": candidate.scope, **details,
             "conditions": {key: {"verdict": finding.verdict.value,
-                                 "positive": sorted(finding.positive), "negative": sorted(finding.negative)}
+                                 "positive": sorted(finding.positive), "negative": sorted(finding.negative),
+                                 "source_conflicts": sorted(finding.source_conflicts)}
                            for key, finding in zip("BMLX", findings)}}
     result["diagnostic_gaps"] = [{"slot": gap.slot, "kind": gap.kind} for gap in gaps(result)]
     return result
