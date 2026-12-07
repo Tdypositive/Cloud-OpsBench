@@ -62,6 +62,80 @@ def scripted_alias_check(bundle):
     return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
 
 
+
+def verify_advisor_parity(directory):
+    """Compare complete advice prompts and records with the actual archived classes."""
+    from dataclasses import dataclass
+    import sys
+    from types import ModuleType
+    from pydantic import BaseModel
+    import cdea_advisor as current
+
+    root = f"{STUDY}/CDEA嵌入Agent/"
+    names = ("advisor", "scoped_advisor", "evidence_aware_advisor")
+    destination = directory / "advisor-parity"
+    restore(destination, include=lambda p: p.as_posix() in {root + name + ".py" for name in names})
+    old = {}
+    with patch.dict(sys.modules):
+        for name in names:
+            source = destination / root / (name + ".py")
+            module = ModuleType(name)
+            module.__file__ = str(source)
+            sys.modules[name] = old[name] = module
+            exec(compile(source.read_bytes(), str(source), "exec"), module.__dict__)
+
+    class ListArgs(BaseModel):
+        namespace: str
+        resource_type: str
+
+    class DescribeArgs(ListArgs):
+        name: str
+
+    @dataclass
+    class State:
+        metadata: dict
+        history: list
+        current_step: int
+
+    registry = {"GetResources": SimpleNamespace(args_schema=ListArgs),
+                "DescribeResource": SimpleNamespace(args_schema=DescribeArgs)}
+    base = SimpleNamespace(build=lambda _: "frozen base")
+    tools = SimpleNamespace(calls=1)
+    args = {"namespace": "demo", "resource_type": "pods"}
+    describe = args | {"name": "pod-a"}
+
+    def step(index, tool, arguments, raw, error=None):
+        return SimpleNamespace(step_id=index, action_type="tool", action_name=tool,
+                               action_input=arguments, observation=raw, error=error)
+
+    first = step(1, "GetResources", args, "NAME READY STATUS RESTARTS AGE\npod-a 0/1 Pending 0 1m")
+    failed = step(2, "DescribeResource", describe, "", "TimeoutError")
+    changed = step(3, "GetResources", args, "NAME READY STATUS RESTARTS AGE\npod-a 0/1 Running 1 2m")
+    controller = step(4, "DescribeResource", {"namespace": "demo", "resource_type": "deployments", "name": "app"},
+                      "Name: app\nNamespace: demo\nNewReplicaSet: app-abc\nReplicaFailure True FailedCreate")
+    scheduling = step(5, "DescribeResource", describe,
+                      "Name: pod-a\nNamespace: demo\nControlled By: ReplicaSet/app-abc\n"
+                      "Warning FailedScheduling 2m default-scheduler 0/3 nodes are available: "
+                      "1 node(s) had taint, 2 node(s) didn't match affinity.")
+    sequences = [[first], [first], [first, failed], [first, failed, changed],
+                 [first, failed, changed, controller], [first, failed, changed, controller, scheduling]]
+    for name, cls in zip(names, (current.CDEAAdvisor, current.ScopedAdvisor, current.EvidenceAwareAdvisor), strict=True):
+        previous = getattr(old[name], cls.__name__)(base, registry, tools)
+        migrated = cls(base, registry, tools)
+        for index, history in enumerate(sequences, 1):
+            state = State({"namespace": "demo"}, history, index)
+            if previous.build(state) != migrated.build(state) or previous.records != migrated.records:
+                raise ValueError("CDEA advisor prompt/record differs: " + cls.__name__)
+
+    retries = current.retryable_attempts([first, failed, changed], "demo")
+    if retries != {current.action_key("DescribeResource", describe): 1}:
+        raise ValueError("CDEA did not permit the scoped evidence-changed retry")
+    if current.retryable_attempts([first, failed], "demo"):
+        raise ValueError("CDEA permitted a retry without changed observations")
+    if current.retryable_attempts([first, step(2, "DescribeResource", describe, "", "cache miss timeout"), changed], "demo"):
+        raise ValueError("CDEA treated missing snapshot data as a retryable failure")
+
+
 def main(data_root):
     with TemporaryDirectory(prefix="rca-v31-smoke-") as directory, engine(data_root) as runtime, ExitStack() as stack:
         import cdea
@@ -129,7 +203,12 @@ def main(data_root):
                 or journal.entries[0]["observation_sha256"] != sha(step.observation.encode())
                 or journal.entries[0]["facts"] or len(journal.attempted) != 1):
             raise ValueError("Extracted evidence ledger error-observation contract failed")
+        import cdea_advisor
+        if (not issubclass(runtime_v31.BudgetAdvisor, cdea_advisor.EvidenceAwareAdvisor)
+                or not issubclass(unified_runtime.UnifiedAdvisor, cdea_advisor.EvidenceAwareAdvisor)):
+            raise ValueError("Diagnostic advisor does not use the consolidated implementation")
         path = Path(directory)
+        verify_advisor_parity(path)
         restore(path, prefixes=(SNAPSHOT, INCIDENT + "/r01/model.jsonl", INCIDENT + "/tool_views.json",
                                 RECEIPT + "/tool_views.json", RECEIPT + "/already_read/on/model.jsonl"))
         import quota_online
