@@ -37,11 +37,21 @@ class Question:
 
 
 def advice_decision(question, checks, remaining, strategy="cdea"):
-    """One selection interface for advice over a common single-read pool."""
+    """Plan current admitted read obligations, or preserve flat legacy advice."""
     signatures = tuple(dict.fromkeys(check.signature for check in checks))
     actions = [Action(signature, frozenset({signature})) for signature in signatures]
-    branches = tuple(Branch("supports", action.outputs, question) for action in actions)
-    return select(Question(question, branches), set(), actions, set(), remaining, strategy)
+    groups = {group for check in checks for group in getattr(check, "read_groups", ())}
+    if groups:
+        # A filtered member of a joint batch is not a completed observation.
+        branches = tuple(Branch(repr(sorted(batch)), goal, question)
+                         for batch, goal in sorted(groups, key=lambda g: (sorted(g[0]), sorted(g[1]))))
+    else:
+        branches = tuple(Branch("supports", action.outputs, question) for action in actions)
+    decision = select(Question(question, branches), set(), actions, set(), remaining, strategy)
+    if groups:
+        decision["read_goal_scope"] = "current_observed_validator_batch_not_verified_condition"
+        decision["conditional_on_future_observation"] = True
+    return decision
 
 
 def expand(start, actions, *, backward=False):
