@@ -1,0 +1,96 @@
+"""Observation-bound Advisor planning contracts."""
+import unittest
+from dataclasses import dataclass
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from pydantic import BaseModel
+
+from advisor_plan import candidate_choices, current_choices, validator_advice
+from cdea import advice_decision
+from cdea_advisor import CDEAAdvisor
+from evidence_ledger import EvidenceLedger
+
+
+class Describe(BaseModel):
+    namespace: str
+    resource_type: str
+    name: str
+
+
+@dataclass
+class State:
+    metadata: dict
+    history: list
+    current_step: int = 1
+
+
+class AdvisorPlanTest(unittest.TestCase):
+    def setUp(self):
+        self.registry = {"DescribeResource": SimpleNamespace(args_schema=Describe)}
+        self.step = SimpleNamespace(step_id=1, action_type="tool", action_name="ReadInventory",
+                                    action_input={}, observation="pod-a pod-b pod-c", error=None)
+        self.ledger = EvidenceLedger("demo")
+        self.ledger.append(self.step)
+        self.candidate = SimpleNamespace(scope="snapshot",
+                                         conditions={k: "unknown" for k in "BMLX"})
+
+    def offer(self, name, basis=1):
+        return {"tool": "DescribeResource", "arguments": {"namespace": "demo",
+                "resource_type": "pod", "name": name}, "basis": basis,
+                "supports": "The described object supports this candidate.",
+                "challenges": "The described object challenges this candidate."}
+
+    def row(self, names, together=True):
+        return self.candidate, {"next_checks": [self.offer(n) if isinstance(n, str) else n for n in names],
+                                "all_next_checks_required": together}
+
+    def choices(self, rows, remaining=3):
+        return candidate_choices(rows, self.ledger, self.registry, remaining)
+
+    def test_joint_and_singleton_goals_create_real_distance_difference(self):
+        question, checks, refs = self.choices([self.row(["pod-a", "pod-b"]), self.row(["pod-c"])])
+        cdea = advice_decision(question, checks, 3, "cdea")
+        direct = advice_decision(question, checks, 3, "direct_fill")
+        self.assertIn("pod-c", cdea["selected"])
+        self.assertIn("pod-a", direct["selected"])
+        self.assertEqual(cdea["nominal_calls_to_branch"], 1)
+        self.assertEqual(direct["nominal_calls_to_branch"], 2)
+        self.assertEqual(refs, [1])
+        self.assertEqual(cdea["verified_slots"], [])
+
+    def test_duplicate_and_shared_goals(self):
+        question, checks, _ = self.choices([self.row(["pod-a", "pod-b"]),
+                                            self.row(["pod-a", "pod-b"]),
+                                            self.row(["pod-a"])])
+        decision = advice_decision(question, checks, 3)
+        self.assertEqual(len(checks), 2)
+        self.assertEqual(len(decision["branches"]), 2)
+        self.assertIn("pod-a", decision["selected"])
+
+    def test_bad_anchor_and_budget_block_entire_joint_batch(self):
+        self.assertIsNone(self.choices([self.row(["pod-a", self.offer("pod-b", 99)])]))
+        self.assertIsNone(self.choices([self.row(["pod-a", "pod-b"])], 1))
+
+    def test_removed_member_is_not_a_verified_read(self):
+        question, checks, _ = self.choices([self.row(["pod-a", "pod-b"])])
+        decision = advice_decision(question, checks[:1], 3)
+        self.assertIsNone(decision["selected"])
+        self.assertEqual(decision["verified_slots"], [])
+
+    def test_context_is_explicit_and_reset(self):
+        state = State({"namespace": "demo"}, [self.step])
+        self.assertIsNone(current_choices(state, self.registry, 3))
+        with validator_advice(object(), {}):
+            with patch("asrs_snapshot.evaluate_snapshot_candidates", return_value=[self.row(["pod-a"])]):
+                advisor = CDEAAdvisor(SimpleNamespace(build=lambda _: "base"),
+                                      self.registry, SimpleNamespace(remaining=3))
+                question, checks, refs = advisor.choices(state)
+                self.assertIn("observation-bound", question)
+                self.assertEqual(refs, [1])
+                self.assertEqual(checks[0].evidence_refs, (1,))
+        self.assertIsNone(current_choices(state, self.registry, 3))
+
+
+if __name__ == "__main__":
+    unittest.main()
