@@ -452,6 +452,32 @@ def main(data_root):
                 raise ValueError("BudgetAdvisor did not use the configured acquisition strategy")
             fixture_results[strategy] = {"status": fixture["status"], "tools": fixture["tools"],
                                          "model_calls": fixture["model_calls"], "advisor_decisions": len(decisions)}
+        # Verify the opt-in model through the actual archived BudgetAdvisor
+        # dispatch, not just the independently callable base Advisor.
+        from advisor_plan import validator_advice
+        validator_results = {}
+        with validator_advice(runtime.component, runtime.component.load_rules()):
+            for strategy in ("cdea", "direct_fill"):
+                folder = path / ("validator-advisor-" + strategy)
+                sdk, fixture_calls = scripted_snapshot_check()
+                result = runtime.kernel.dispatch("boutique/admission/41", folder,
+                    r.Settings(acquisition=strategy), sdk, snapshot_hooks(runtime, bml_ablation=True),
+                    quota_online.QuotaContext)
+                advice = json.loads((folder / "advice.json").read_text(encoding="utf-8"))
+                plans = [row["decision"] for row in advice if row.get("decision")]
+                typed = [p for p in plans if p.get("read_goal_scope") ==
+                         "current_observed_validator_batch_not_verified_condition"]
+                if (result["status"] != "accept" or len(fixture_calls) != 5 or not typed
+                        or any(p["strategy"] != strategy for p in plans)
+                        or any(p["verified_slots"] for p in typed)):
+                    raise ValueError("Validator Advisor did not reach the actual dispatch: " +
+                        json.dumps({"strategy": strategy, "status": result["status"],
+                                    "model_calls": len(fixture_calls), "typed_plans": len(typed)}))
+                validator_results[strategy] = {"typed_plans": len(typed), "plans": len(plans),
+                                               "status": result["status"], "tools": result["tools"],
+                                               "model_calls": result["model_calls"]}
+        print(json.dumps({"validator_advisor_dispatch_fixture": validator_results,
+                          "scope": "scripted_model_native_tools_not_live_performance"}))
         from run_development import make_plan, write, report as development_report, score as development_score, arm_path, revision
         from shutil import copytree
         development = path / "development-replay"
