@@ -26,7 +26,7 @@ def append(ledger, registry, wire):
         raw, error = "", type(exc).__name__
     if not isinstance(raw, str):
         raw = json.dumps(raw, ensure_ascii=False)
-    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_name=tool,
+    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_type="tool", action_name=tool,
                                   action_input=args, observation=raw, error=error))
 
 
@@ -75,12 +75,67 @@ def paired_summary(records):
             "scope": "paired_seeded_snapshot_trajectories_not_autonomous_agent_effect"}
 
 
+def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
+    """Exercise actual Advisor discovery and selection after each native read.
+
+    Starts from the same exposed oracle seed; no model or ground truth.
+    Uses the common base Advisor, not an autonomous diagnostic conversation.
+    """
+    from advisor_plan import validator_advice
+    from cdea_advisor import CDEAAdvisor
+    from cdea import advice_decision
+    from asrs_snapshot import evaluate_snapshot_candidates
+
+    records = []
+    with validator_advice(runtime.component, rules):
+        for budget in budgets:
+            for strategy in ("cdea", "direct_fill"):
+                ledger, executed, plans = initial_ledger(), [], []
+                tools = SimpleNamespace(remaining=budget)
+                advisor = CDEAAdvisor(None, registry, tools)
+                while True:
+                    tools.remaining = budget - len(executed)
+                    state = SimpleNamespace(metadata={"namespace": ledger.namespace},
+                                            history=ledger.steps, current_step=len(ledger.steps))
+                    question, checks, _ = advisor.choices(state) if tools.remaining else (None, [], [])
+                    plan = advice_decision(question, checks, tools.remaining, strategy)
+                    plans.append(plan)
+                    if plan["selected"] is None:
+                        break
+                    check = next(c for c in checks if c.signature == plan["selected"])
+                    wire = {"tool": check.tool, "arguments": check.arguments}
+                    append(ledger, registry, wire)
+                    executed.append({"action": wire, "status": ledger.entries[-1]["status"]})
+                    if len(executed) > budget:
+                        raise ValueError("Advisor exceeded declared follow-up budget")
+                final = evaluate_snapshot_candidates(ledger, [], runtime.component, rules)
+                records.append({"case": case, "candidate": "advisor", "budget": budget, "strategy": strategy,
+                                "executed": executed, "decisions": decision_counts(plans),
+                                "plan_shapes": dict(Counter(plan_shape(p) for p in plans)),
+                                "validator_batch_plans": sum("read_goal_scope" in p for p in plans),
+                                "final_conditions": {c.identity: {k: v.value for k, v in c.conditions.items()}
+                                                     for c, _ in final}})
+    return records
+
+
+def advisor_summary(records):
+    counts, shapes = Counter(), Counter()
+    for row in records:
+        counts.update(row["decisions"])
+        shapes.update(row["plan_shapes"])
+    return {"scope": "oracle_seeded_base_advisor_native_read_probe_not_live_agent",
+            "runs": len(records), "native_followups": sum(len(r["executed"]) for r in records),
+            "validator_batch_plans": sum(r["validator_batch_plans"] for r in records),
+            "planner_decisions": dict(counts), "plan_shapes": dict(shapes),
+            "paired_trajectories": paired_summary(records), "records": records}
+
+
 def probe(root, cohort, budgets=(1, 4)):
     from adapters import engine
     from evidence_ledger import EvidenceLedger
     from asrs_snapshot import observed_proposals, evaluate_snapshot_candidates
     cases, cohort_hash = load_cohort(cohort)
-    records, seed_stats = [], []
+    records, seed_stats, advisor_records = [], [], []
     with engine(root) as runtime:
         from tools.cloudops import create_k8s_tools, build_tool_registry
         rules = runtime.component.load_rules()
@@ -109,13 +164,14 @@ def probe(root, cohort, budgets=(1, 4)):
             def initial_ledger():
                 ledger = EvidenceLedger("boutique")
                 for step in seed:
-                    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_name=step.action_name,
+                    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_type="tool", action_name=step.action_name,
                         action_input=step.action_input, observation=step.observation, error=step.error))
                 return ledger
             candidates = [candidate.identity for candidate, _ in evaluate_snapshot_candidates(
                 initial_ledger(), [], runtime.component, rules)]
             seed_stats.append({"case": case, "oracle_seed_reads_inspected": inspected,
                                "selected_seed_observations": len(seed), "candidate_count": len(candidates)})
+            advisor_records.extend(advisor_probe(initial_ledger, registry, runtime, rules, case, budgets))
             for proposed in candidates:
                 for budget in budgets:
                     for strategy in ("cdea", "direct_fill"):
@@ -154,7 +210,8 @@ def probe(root, cohort, budgets=(1, 4)):
             "paired_trajectories": paired_summary(records),
             "runs_with_multiple_batches": sum(row["max_distinct_batches"] > 1 for row in records),
             "runs_with_shared_reads": sum(row["max_shared_read_actions"] > 0 for row in records),
-            "seed_stats": seed_stats, "records": records, "live_model_requests": 0}
+            "seed_stats": seed_stats, "records": records, "advisor_probe": advisor_summary(advisor_records),
+            "live_model_requests": 0}
 
 
 def main():
@@ -167,7 +224,9 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf-8") as stream:
         json.dump(report, stream, ensure_ascii=False, indent=2, sort_keys=True)
-    print(json.dumps({k: v for k, v in report.items() if k != "records"}, ensure_ascii=False))
+    summary = {k: v for k, v in report.items() if k != "records"}
+    summary["advisor_probe"] = {k: v for k, v in report["advisor_probe"].items() if k != "records"}
+    print(json.dumps(summary, ensure_ascii=False))
 
 
 if __name__ == "__main__":
