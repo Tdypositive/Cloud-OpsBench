@@ -21,7 +21,7 @@ def validator_advice(component, rules):
         _context.reset(token)
 
 
-def current_choices(state, registry, remaining, *, history=None):
+def current_choices(state, registry, remaining, *, history=None, discovery=None):
     context = _context.get()
     if context is None or remaining <= 0:
         return None
@@ -35,7 +35,48 @@ def current_choices(state, registry, remaining, *, history=None):
             ledger.append(step)
     component, rules = context
     evaluated = evaluate_snapshot_candidates(ledger, [], component, rules)
-    return candidate_choices(evaluated, ledger, registry, remaining)
+    planned = candidate_choices(evaluated, ledger, registry, remaining)
+    if planned is not None and discovery is not None:
+        planned = merge_discovery(planned, discovery(), ledger, registry)
+    return planned
+
+
+def merge_discovery(planned, discovery, ledger, registry):
+    """Keep independent inventory discovery in the shared typed action pool.
+
+    A discovery action must pass the same scoped anchor/schema/prior-read
+    gate. A discovery alias of a required batch member cannot manufacture
+    a singleton shortcut to completing that batch.
+    """
+    question, checks, refs = planned
+    _, offered, bases = discovery
+    pool = {c.signature: c for c in checks}
+    added = []
+    for item in offered:
+        anchors = set()
+        for basis in bases:
+            offer = {"tool": item.tool, "arguments": item.arguments, "basis": basis,
+                     "supports": "The scoped resource observation corroborates an observed workload symptom.",
+                     "challenges": "The scoped resource observation does not corroborate that workload symptom."}
+            _, allowed = select_check([offer], ledger, registry)
+            if allowed:
+                anchors.add(basis)
+        if not anchors:
+            continue
+        args = validated_arguments(item.tool, item.arguments, registry, ledger.namespace)
+        if args is None:
+            continue
+        check = Check("inventory_discovery", item.tool, args)
+        if check.signature in pool:
+            continue
+        singleton = frozenset({check.signature})
+        pool[check.signature] = replace(check, read_groups=((singleton, singleton),),
+                                        evidence_refs=tuple(sorted(anchors)))
+        added.extend(anchors)
+    if not added:
+        return planned
+    return (question + " Independent observed resource discovery remains available in the same pool.",
+            [pool[key] for key in sorted(pool)], sorted(set(refs) | set(added)))
 
 
 def candidate_choices(evaluated, ledger, registry, remaining):
