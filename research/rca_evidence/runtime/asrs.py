@@ -38,7 +38,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
             lead = packet.candidates[packet.lead]
             event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
                      "lead_candidate": lead, "review_attempts": [], "asrs_policy": "bml_ablation" if bml_ablation else "strict_snapshot",
-                     "strict_followups": []}
+                     "strict_followups": [], "runtime_plans": []}
             self.events.append(event)
             if self.agent.remaining <= 0:
                 return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
@@ -83,6 +83,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
                     plan = gap_plan(goals, (), moves, attempted, max(0, self.tools.remaining),
                                     strategy=self.settings.acquisition, required_together=together)
                     event["runtime_plan"] = plan
+                    event["runtime_plans"].append(plan)
                     action = wires.get(plan["selected"])
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
                                     remaining_tools=max(0, self.tools.remaining),
