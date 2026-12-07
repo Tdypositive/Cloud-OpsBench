@@ -70,10 +70,54 @@ def final_condition_summary(records):
     return dict(counts)
 
 
+def competition_summary(records):
+    counts, states, limits = Counter(), Counter(), Counter()
+    for row in records:
+        for gap in row.get("competition_gaps", []):
+            counts["local_leads_with_unknown_x"] += 1
+            counts["leads_with_admitted_rival_batch"] += bool(gap["eligible_rivals"])
+            counts["leads_without_coverage_read"] += not gap["coverage_read_available"]
+            counts["leads_with_bound_competitor_scope"] += bool(gap["scope_key"])
+            states.update(rival["state"] for rival in gap["rivals"])
+            limits.update(gap["coverage_limits"])
+    return {"counts": dict(counts), "rival_states": dict(states),
+            "coverage_limits": dict(limits), "scope": "terminal_read_availability_not_exclusion_proof"}
+
+
+def local_bml_identities(row):
+    return {key for key, condition in row["final_conditions"].items()
+            if all(condition[k] == "supported" for k in "BML")}
+
+
+def paired_bml_transitions(records):
+    """Report local support gains/losses without interpreting them as accuracy."""
+    pairs = {}
+    for row in records:
+        key = row["case"], row["candidate"], row["budget"]
+        pairs.setdefault(key, {})[row["strategy"]] = row
+    counts = Counter()
+    changes = []
+    for (case, candidate, budget), pair in sorted(pairs.items()):
+        a, b = pair["cdea"], pair["direct_fill"]
+        left, right = local_bml_identities(a), local_bml_identities(b)
+        counts["pairs"] += 1
+        counts["same_local_bml_set"] += left == right
+        counts["cdea_only_local_bml"] += bool(left - right)
+        counts["direct_fill_only_local_bml"] += bool(right - left)
+        if a["final_conditions"] != b["final_conditions"]:
+            changes.append({"case": case, "budget": budget,
+                            "cdea_only_local_bml": sorted(left-right),
+                            "direct_fill_only_local_bml": sorted(right-left)})
+    return {"counts": dict(counts), "different_final_state_pairs": changes,
+            "scope": "paired_local_evidence_support_not_accuracy"}
+
+
 def summarize(records):
     summary = advisor_summary(records)
     summary.pop("records")
     summary["final_condition_summary"] = final_condition_summary(records)
+    summary["competition_summary"] = competition_summary(records)
+    summary["paired_bml_transitions"] = paired_bml_transitions(records)
     return summary
 
 
