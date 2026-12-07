@@ -144,10 +144,8 @@ def creation_mechanisms(view, namespace):
         return dimensions, account, events
     for line in view["readout"]["failed_create"]:
         attempt = ATTEMPT.search(line)
-        if not attempt:
-            continue
         exceeded = set()
-        for event in quota_events(line):
+        for event in quota_events(line) if attempt else ():
             values = [Decimal(event[k]) for k in ("requested", "used", "hard")]
             if not event["exceeds"] or values[0] <= 0 or min(values[1:]) < 0:
                 continue
@@ -158,9 +156,9 @@ def creation_mechanisms(view, namespace):
         matches = {cause for cause in QUOTA_CAUSES if exceeded & QUOTA_DIMENSIONS[cause]}
         absent = re.search(r'serviceaccount\s+"([^"]+)"\s+not found', line, re.I)
         lookup = re.search(r"service account ([a-z0-9.-]+)/([a-z0-9.-]+)", line, re.I)
-        if account and absent and lookup and absent[1] == account and lookup.groups() == (namespace, account):
+        if attempt and account and absent and lookup and absent[1] == account and lookup.groups() == (namespace, account):
             matches.add(ACCOUNT_CAUSE)
-        events.append({"pod_name_in_event": attempt[1], "attempt_identity": "unverified",
+        events.append({"pod_name_in_event": attempt[1] if attempt else None, "attempt_identity": "unverified",
                        "mechanisms": sorted(matches), "quota_dimensions": sorted(exceeded),
                        "last_displayed_age_seconds": event_age_interval(line),
                        "source": view["replica"].id})
