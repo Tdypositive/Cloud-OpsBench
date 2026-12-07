@@ -19,7 +19,7 @@ INCIDENT = f"{STUDY}/{DUAL}/v3.1配额报障在线验收/results/quota-incident-
 RECEIPT = f"{STUDY}/{DUAL}/v3.1证据身份复用在线预实验/results/receipt-identity-20261207"
 
 
-def replay(path, *, prompt_mismatches=None):
+def replay(path, *, prompt_mismatches=None, review_fixture=None):
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     consumed = []
 
@@ -33,12 +33,42 @@ def replay(path, *, prompt_mismatches=None):
             prompt_mismatches.append({"request": len(consumed) + 1,
                                       "archived": row["prompt_sha256"], "current": actual})
         consumed.append(row)
+        content = row["text"]
+        if review_fixture is not None and kwargs.get("response_format"):
+            content = review_fixture(kwargs["messages"][0]["content"], content)
         usage = None if row["usage"] is None else SimpleNamespace(model_dump=lambda **_kwargs: row["usage"])
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=row["text"]),
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),
                                                         finish_reason=row["finish_reason"])],
                                usage=usage, model=row["model"], id=row["response_id"])
 
     return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed, len(rows)
+
+
+def direct_fill_review_fixture(prompt, archived):
+    """Rebind a scripted review to the actual numbered quota evidence.
+
+    Different acquisition policies may change automatic reads and span IDs.
+    Keep the archived judgement, but never invent an evidence reference.
+    This is explicitly a test fixture, not an LLM response or exact replay.
+    """
+    from numbered_review import review_object
+    value = review_object(archived)
+    if not value or value.get("verdict") != "supported" or value.get("candidate_id") != "C1":
+        raise ValueError("Unexpected archived review judgement for the fixture")
+    context = json.loads(prompt.rsplit("\n", 1)[-1])
+    lead = next(c for c in context["candidates"] if c["id"] == "C1")
+    if lead["root_cause"] != "namespace_pod_quota_exceeded" or lead["fault_object"] != "namespace/boutique":
+        raise ValueError("Unexpected direct-fill lead in the fixed fixture")
+    ids = []
+    for observation in context["observations"]:
+        if observation["status"] != "observed" or observation["tool"] != "DescribeResource":
+            continue
+        for span in observation["spans"]:
+            if "exceeded quota:" in span["text"] and "pods=" in span["text"]:
+                ids.append(span["id"])
+    if not ids:
+        raise ValueError("No actual numbered Pod quota rejection span for scripted review")
+    return json.dumps({"candidate_id": "C1", "verdict": "supported", "evidence_ids": ids[:3]})
 
 
 def scripted_alias_check(bundle, *, omit_admission=False):
@@ -397,7 +427,8 @@ def main(data_root):
         # runtime and scoring contracts with a fixed response sequence,
         # not counterfactual model quality or exact prompt equivalence.
         direct_prompt_mismatches = []
-        sdk, consumed, expected = replay(path / SNAPSHOT, prompt_mismatches=direct_prompt_mismatches)
+        sdk, consumed, expected = replay(path / SNAPSHOT, prompt_mismatches=direct_prompt_mismatches,
+                                             review_fixture=direct_fill_review_fixture)
         direct_snapshot = runtime.kernel.dispatch("boutique/admission/41", path / "direct-snapshot",
                           r.Settings(acquisition="direct_fill"), sdk, snapshot_hooks(runtime, bml_ablation=True),
                           quota_online.QuotaContext)
@@ -486,7 +517,7 @@ def main(data_root):
         print(json.dumps({"development_frozen_pair": {"complete_cases": paired["complete_all_arm_cases"],
                                                        "acquisition_comparison": paired["acquisition_comparison"],
                                                        "direct_fill_prompt_mismatches": direct_prompt_mismatches,
-                                                       "direct_fill_fixture": "fixed_responses_not_exact_replay",
+                                                       "direct_fill_fixture": "fixed_diagnostic_responses_review_rebound_to_observed_spans",
                                                        "statuses": {k: v["status_counts"] for k, v in paired["arms"].items()},
                                                        "official_metrics": official,
                                                        "scope": "one_development_fixed_response_fixture_not_live_accuracy"},
