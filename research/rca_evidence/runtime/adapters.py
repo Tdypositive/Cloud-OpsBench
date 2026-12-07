@@ -29,8 +29,21 @@ def engine(data_root):
         # The extracted ledger is the sole runtime implementation. Historical
         # source restoration through ledger.restore remains unchanged.
         archived_ledger = f"{STUDY}/CDEA嵌入Agent/evidence_ledger.py"
-        restore(workspace, include=lambda path: path.as_posix() != archived_ledger
+        advisor_root = f"{STUDY}/CDEA嵌入Agent/"
+        advisor_aliases = {
+            "advisor.py": "ALIASES, resource_type, CDEAAdvisor",
+            "scoped_advisor.py": "CDEAAdvisor, resource_type, SCHEDULING_EVENT, REASON_SEPARATOR, SCOPE_GUIDANCE, scheduling_scope, ScopedAdvisor",
+            "evidence_aware_advisor.py": "ScopedAdvisor, resource_type, action_key, TRANSIENT_ERROR, MISSING_DATA, EVENT_AGE, relevant_observations, observation_values, retryable_attempts, EvidenceAwareAdvisor",
+        }
+        superseded = {archived_ledger, *(advisor_root + name for name in advisor_aliases)}
+        restore(workspace, include=lambda path: path.as_posix() not in superseded
                 and (path.suffix == ".py" or path.name in {"component_policy.json", "evidence_rules.json"}))
+        # Preserve import names, not historical implementations. Only the
+        # disposable runtime workspace contains these compatibility shims.
+        for name, exports in advisor_aliases.items():
+            alias = workspace / advisor_root / name
+            alias.parent.mkdir(parents=True, exist_ok=True)
+            alias.write_text("from cdea_advisor import " + exports + "\n", encoding="utf-8")
         for path in workspace.rglob("*.py"):
             raw = path.read_bytes()
             migrated = raw.replace(b'D:/RCA/data/Cloud-OpsBench', data_root.as_posix().encode()).replace(
@@ -76,6 +89,14 @@ def engine(data_root):
         if (claim_review.select_check is not cdea_actions.select_check
                 or claim_review.validated_arguments is not cdea_actions.validated_arguments):
             raise RuntimeError("Runtime did not bind the shared CDEA action gate")
+        import advisor
+        import scoped_advisor
+        import evidence_aware_advisor
+        import cdea_advisor
+        if (advisor.CDEAAdvisor is not cdea_advisor.CDEAAdvisor
+                or scoped_advisor.ScopedAdvisor is not cdea_advisor.ScopedAdvisor
+                or evidence_aware_advisor.EvidenceAwareAdvisor is not cdea_advisor.EvidenceAwareAdvisor):
+            raise RuntimeError("Runtime did not bind the consolidated CDEA advisor")
         kernel.core.SOURCE = data_root
         yield SimpleNamespace(kernel=kernel, component=raw_component, target=target, model_module=budget_model,
                               model_class=BudgetModel, registry=registry, prefix=prefix, request_context=RequestContext,
