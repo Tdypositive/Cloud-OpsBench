@@ -37,6 +37,23 @@ class SchedulingIntegrationTest(unittest.TestCase):
     def evaluate(self, cause):
         return scheduling_conditions(self.ledger, {"root_cause": cause, "fault_object": "app/app"})
 
+    def test_pending_pod_exposes_two_independent_advisor_reads(self):
+        self.pending("0/2 nodes are available: 2 node(s) didn't match Pod's node affinity/selector.")
+        # Keep only the actual Pending Pod observation before owner binding.
+        pod = self.ledger.steps[0]
+        self.ledger = EvidenceLedger("demo")
+        self.ledger.append(pod)
+        candidate, info = self.evaluate(SELECTOR)
+        self.assertEqual(candidate.conditions, dict(B="unknown", M="unknown", L="unknown", X="unknown"))
+        self.assertEqual([c["tool"] for c in info["next_checks"]], ["DescribeResource"])
+        self.assertEqual([c["tool"] for c in info["advisor_read_batch"]],
+                         ["DescribeResource", "GetClusterConfiguration"])
+        self.assertEqual({c["basis"] for c in info["advisor_read_batch"]}, {1})
+        self.cluster(self.node("a", "slow"), self.node("b", "slow"))
+        _, after = self.evaluate(SELECTOR)
+        self.assertNotIn("advisor_read_batch", after)
+        self.assertEqual([c["tool"] for c in after["next_checks"]], ["DescribeResource"])
+
     def test_single_selector_witness_remains_local(self):
         self.pending("0/2 nodes are available: 2 node(s) didn't match Pod's node affinity/selector.")
         self.cluster(self.node("a", "slow"), self.node("b", "slow"))
