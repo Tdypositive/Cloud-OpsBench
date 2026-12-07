@@ -36,7 +36,7 @@ def replay(path):
     return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed, len(rows)
 
 
-def scripted_alias_check(bundle):
+def scripted_alias_check(bundle, *, omit_admission=False):
     namespace = bundle["report"]["namespace"]
     inputs = [
         ("ReadReport", {}),
@@ -48,11 +48,13 @@ def scripted_alias_check(bundle):
     draft = {"key_evidence_summary": "Fixed fixture for equivalent admission reads.", "top_3_predictions": [
         {"rank": rank, "fault_object": namespace, "root_cause": cause} for rank, cause in enumerate((
             "namespace_pod_quota_exceeded", "lab_current_quota_attribution_refuted", "lab_current_quota_attribution_unverified"), 1)]}
+    if omit_admission:
+        inputs = inputs[:3]
     actions = iter([*inputs, ("Submit", draft)])
 
     def completion(**kwargs):
         if kwargs.get("response_format"):
-            content = json.dumps({"candidate_id": "C1", "verdict": "supported", "evidence_ids": ["E4.0"]})
+            content = json.dumps({"candidate_id": "C1", "verdict": "supported", "evidence_ids": ["E3.0" if omit_admission else "E4.0"]})
         else:
             action, args = next(actions)
             content = f"Thought: Test the documented receipt path.\nAction: {action}\nAction Input: {json.dumps(args)}"
@@ -279,7 +281,26 @@ def main(data_root):
                 or any(conditions[k]["verdict"] != "supported" for k in "BML")
                 or strict_reviews[-1]["runtime_plan"]["selected_action"] is not None):
             raise ValueError("Strict ASRS accepted or continued without qualified rival evidence")
-        print(json.dumps({"strict_incident": {"status": strict["status"], "conditions": gate["conditions"],
+        follow = dispatch_incident(runtime, current, path / "strict-followup", r.Settings(goal=r.INCIDENT_GOAL),
+                                   scripted_alias_check(current, omit_admission=True), strict=True)
+        events = json.loads((path / "strict-followup/reviews.json").read_text(encoding="utf-8"))
+        reads = events[-1]["strict_followups"]
+        queries = json.loads((path / "strict-followup/queries.json").read_text(encoding="utf-8"))
+        journal = json.loads((path / "strict-followup/ledger.json").read_text(encoding="utf-8"))
+        if (follow["status"] != "abstain" or follow["predictions"] or follow["tools"] != 4
+                or len(queries) != 4 or len(reads) != 1 or reads[0]["status"] != "read"
+                or reads[0]["action"]["tool"] != "GetAdmissionAudit"
+                or reads[0]["receipt"] not in journal
+                or reads[0]["receipt"]["observation_sha256"] != queries[-1]["observation_sha256"]
+                or reads[0]["decision_before"]["decision"] != "continue"
+                or any(events[-1]["asrs_conditions"]["conditions"][k]["verdict"] != "supported" for k in "BML")
+                or events[-1]["asrs_conditions"]["conditions"]["X"]["verdict"] != "unknown"
+                or events[-1]["asrs_decision"]["decision"] != "abstain"):
+            raise ValueError("Strict automatic follow-up did not record, charge and reassess the admitted read")
+        print(json.dumps({"strict_followup": {"status": follow["status"], "tools": follow["tools"],
+                                                "automatic_reads": len(reads),
+                                                "conditions": events[-1]["asrs_decision"]["conditions"]},
+                          "strict_incident": {"status": strict["status"], "conditions": gate["conditions"],
                                              "tools": strict["tools"], "model_calls": strict["model_calls"]},
                           "snapshot": {"status": snap["status"], "archived_responses": snap["model_calls"]},
                           "incident": {"status": result["status"], "archived_responses": result["model_calls"]},
