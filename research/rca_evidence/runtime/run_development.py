@@ -263,6 +263,57 @@ def report(output):
     return summarize_records(cases, records, tuple(plan["arms"]))
 
 
+def scored_outcomes(cases, arms, metrics, statuses):
+    """Keep planned-case denominators and selective accuracy explicit.
+
+    Missing scores are not measured failures. Assign zero only for an
+    explicitly labelled lower bound, and keep counts separate.
+    """
+    result = {}
+    outcomes = {}
+    for arm in arms:
+        labels = {}
+        for case in cases:
+            key = (case, arm)
+            status = statuses.get(key)
+            score = metrics.get(key)
+            if status is None:
+                outcome = "missing_run"
+            elif status != "accept":
+                outcome = "not_accepted" if score is not None else "not_accepted_unscored"
+                if score is not None and score["JRA"] != 0:
+                    raise ValueError("Non-accepted native trace received joint prediction credit")
+            elif score is None:
+                outcome = "accepted_unscored"
+            elif score["JRA"] == 1:
+                outcome = "correct_accept"
+            else:
+                outcome = "wrong_accept"
+            labels[case] = outcome
+        outcomes[arm] = labels
+        counts = Counter(labels.values())
+        accepted = counts["correct_accept"] + counts["wrong_accept"] + counts["accepted_unscored"]
+        scored_accepted = counts["correct_accept"] + counts["wrong_accept"]
+        n = len(cases)
+        result[arm] = {
+            "planned_cases": n, "outcome_counts": dict(counts),
+            "accept_coverage_planned": accepted / n if n else None,
+            "accepted_accuracy_scored_only": counts["correct_accept"] / scored_accepted if scored_accepted else None,
+            "accepted_error_rate_scored_only": counts["wrong_accept"] / scored_accepted if scored_accepted else None,
+            "accepted_unscored": counts["accepted_unscored"],
+            "scored_cases": sum((case, arm) in metrics for case in cases),
+            "jra_planned_lower_bound": counts["correct_accept"] / n if n else None,
+            "jra_planned_upper_bound": (counts["correct_accept"] + counts["accepted_unscored"] + counts["missing_run"]) / n if n else None,
+        }
+    pairs = {}
+    for left, right in (("historical", "strict"), ("historical", "bml_ablation"), ("bml_direct_fill", "bml_ablation")):
+        if left not in outcomes or right not in outcomes:
+            continue
+        pairs[left + "->" + right] = dict(Counter(
+            outcomes[left][case] + "->" + outcomes[right][case] for case in cases))
+    return {"arms": result, "outcome_transitions_all_planned": pairs}
+
+
 def score(root, output):
     """Post-run official metrics; labels are accessed only in this phase."""
     plan = read(output / "plan.json")
@@ -272,13 +323,15 @@ def score(root, output):
     sys.path.insert(0, str(root / "agents/cloudops_skill_agent"))
     from evaluation import evaluate_case
 
-    details, missing = {}, []
+    details, statuses, missing = {}, {}, []
     with TemporaryDirectory(prefix="rca-dev-official-") as temp:
         for case in cases:
             _, category, name = case.split("/")
             label_root = root / "process-label/boutique" / category
             for arm in plan["arms"]:
                 path = arm_path(output, case, arm)
+                if (path / "result.json").is_file():
+                    statuses[(case, arm)] = read(path / "result.json")["status"]
                 if not (path / "result.json").is_file() or not (path / "trace.json").is_file():
                     missing.append({"case": case, "arm": arm, "reason": "missing_run"})
                     continue
@@ -299,7 +352,8 @@ def score(root, output):
     return {"scope": "official_evaluator_on_unchanged_native_traces",
             "planned_cases": len(cases), "common_scored_cases": len(common),
             "missing": missing, "acquisition_paired_cases": len(acquisition_cases),
-            "cdea_minus_direct_fill_official_metrics": acquisition_metrics, "metrics_on_common_cases": {
+            "cdea_minus_direct_fill_official_metrics": acquisition_metrics,
+            "planned_outcomes": scored_outcomes(cases, plan["arms"], details, statuses), "metrics_on_common_cases": {
                 arm: {metric: mean([details[(case, arm)][metric] for case in common]) for metric in METRICS}
                 for arm in plan["arms"]}, "diagnostics": diagnostics}
 
