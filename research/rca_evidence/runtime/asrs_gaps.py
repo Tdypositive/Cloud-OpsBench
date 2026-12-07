@@ -38,7 +38,7 @@ def gaps(trace):
     return sorted(result, key=lambda gap: (gap.kind, gap.slot))
 
 
-def plan(goals, known, actions, attempted, remaining, *, independent_outputs=(), strategy='cdea'):
+def plan(goals, known, actions, attempted, remaining, *, independent_outputs=(), strategy='cdea', required_together=False):
     """Nominal CDEA plan over a caller-validated, single-scope action pool.
 
     independent_outputs contains (action signature, resolution slot) pairs
@@ -57,8 +57,10 @@ def plan(goals, known, actions, attempted, remaining, *, independent_outputs=(),
     filtered = [Action(a.signature, frozenset(s for s in a.outputs
                  if not s.startswith('resolve:') or (a.signature, s) in independent),
                  a.prerequisites) for a in actions]
-    question = Question('Acquire evidence for ASRS open goals', tuple(
-        Branch(slot, frozenset({slot}), 're-evaluate; not an acceptance proof')
-        for slot in sorted(targets)))
+    branches = ((Branch("all_required_reads", frozenset(targets), "re-evaluate the complete read set"),)
+                if required_together and targets else tuple(
+                    Branch(slot, frozenset({slot}), 're-evaluate; not an acceptance proof')
+                    for slot in sorted(targets)))
+    question = Question('Acquire evidence for ASRS open goals', branches)
     result = select(question, known, filtered, attempted, remaining, strategy)
-    return dict(result, strategy=strategy, priority='conflict' if conflicts else 'missing_or_coverage')
+    return dict(result, strategy=strategy, required_together=required_together, priority='conflict' if conflicts else 'missing_or_coverage')
