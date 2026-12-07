@@ -85,6 +85,7 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
     from cdea_advisor import CDEAAdvisor
     from cdea import advice_decision
     from asrs_snapshot import evaluate_snapshot_candidates
+    from asrs_competition_plan import competition_gaps
 
     records = []
     with validator_advice(runtime.component, rules):
@@ -109,10 +110,14 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                     if len(executed) > budget:
                         raise ValueError("Advisor exceeded declared follow-up budget")
                 final = evaluate_snapshot_candidates(ledger, [], runtime.component, rules)
+                gaps = [competition_gaps(final, c.identity, ledger, registry, (), budget-len(executed))
+                        for c, _ in final if all(c.conditions[k] == "supported" for k in "BML")
+                        and c.conditions["X"] == "unknown"]
                 records.append({"case": case, "candidate": "advisor", "budget": budget, "strategy": strategy,
                                 "executed": executed, "decisions": decision_counts(plans),
                                 "plan_shapes": dict(Counter(plan_shape(p) for p in plans)),
                                 "validator_batch_plans": sum("read_goal_scope" in p for p in plans),
+                                "competition_gaps": gaps,
                                 "final_conditions": {c.identity: {k: v.value for k, v in c.conditions.items()}
                                                      for c, _ in final}})
     return records
