@@ -1,0 +1,126 @@
+"""Staged native-read acquisition probe on already exposed development cases.
+
+Seed observations are selected by enumeration of recorded cache query keys.
+Every follow-up uses the real native tool registry and the production planner.
+This is not an autonomous Agent run, a cost comparison, or an accuracy test.
+No model requests or ground-truth labels are used.
+"""
+from argparse import ArgumentParser
+from collections import Counter
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+from benchmark_evidence_audit import ROOT, parsed_queries, RESOURCE_KINDS
+from snapshot_read_plan import snapshot_read_plan
+from run_development import load_cohort
+from acquisition_trace import decision_counts
+
+
+def append(ledger, registry, wire):
+    tool, args = wire["tool"], wire["arguments"]
+    try:
+        raw = registry[tool]._run(**args)
+        error = None
+    except (ValueError, TypeError, KeyError) as exc:
+        raw, error = "", type(exc).__name__
+    if not isinstance(raw, str):
+        raw = json.dumps(raw, ensure_ascii=False)
+    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_name=tool,
+                                  action_input=args, observation=raw, error=error))
+
+
+def probe(root, cohort, budgets=(1, 4)):
+    from adapters import engine
+    from evidence_ledger import EvidenceLedger
+    from asrs_snapshot import observed_proposals, evaluate_snapshot_candidates
+    cases, cohort_hash = load_cohort(cohort)
+    records, seed_stats = [], []
+    with engine(root) as runtime:
+        from tools.cloudops import create_k8s_tools, build_tool_registry
+        rules = runtime.component.load_rules()
+        for case in cases:
+            system, category, _ = case.split("/")
+            if system != "boutique" or category not in {"admission", "scheduling"}:
+                raise ValueError("Probe supports exposed Boutique admission and scheduling cases")
+            path = root / "benchmark" / case
+            cache = json.loads((path / "tool_cache.json").read_bytes())
+            registry = build_tool_registry(create_k8s_tools(str(path), system=system, fault_category=category))
+            kind = "deployment" if category == "admission" else "pod"
+            seed, inspected, seen = [], 0, set()
+            for tool, args, _ in parsed_queries(cache):
+                if (tool != "DescribeResource" or RESOURCE_KINDS.get(args.get("resource_type")) != kind
+                        or args.get("namespace") != "boutique" or not args.get("name")):
+                    continue
+                key = json.dumps(args, sort_keys=True)
+                if key in seen:
+                    continue
+                seen.add(key)
+                ledger = EvidenceLedger("boutique")
+                append(ledger, registry, {"tool": tool, "arguments": args})
+                inspected += 1
+                if observed_proposals(ledger):
+                    seed.append(ledger.steps[-1])
+            def initial_ledger():
+                ledger = EvidenceLedger("boutique")
+                for step in seed:
+                    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_name=step.action_name,
+                        action_input=step.action_input, observation=step.observation, error=step.error))
+                return ledger
+            candidates = [candidate.identity for candidate, _ in evaluate_snapshot_candidates(
+                initial_ledger(), [], runtime.component, rules)]
+            seed_stats.append({"case": case, "oracle_seed_reads_inspected": inspected,
+                               "selected_seed_observations": len(seed), "candidate_count": len(candidates)})
+            for proposed in candidates:
+                for budget in budgets:
+                    for strategy in ("cdea", "direct_fill"):
+                        ledger, attempted, plans, executed = initial_ledger(), set(), [], []
+                        while True:
+                            evaluated = evaluate_snapshot_candidates(ledger, [], runtime.component, rules)
+                            plan, wire = snapshot_read_plan(evaluated, proposed, ledger, registry,
+                                                          attempted, budget-len(executed), strategy)
+                            plans.append(plan)
+                            if wire is None:
+                                break
+                            attempted.add(plan["selected"])
+                            append(ledger, registry, wire)
+                            executed.append({"action": wire, "status": ledger.entries[-1]["status"]})
+                            if len(executed) > budget:
+                                raise ValueError("Planner exceeded declared follow-up budget")
+                        final = next((c for c, _ in evaluated if c.identity == proposed), None)
+                        records.append({"case": case, "candidate": proposed, "budget": budget, "strategy": strategy,
+                                        "decisions": decision_counts(plans), "executed": executed,
+                                        "final_conditions": {k: v.value for k, v in final.conditions.items()} if final else None,
+                                        "max_distinct_batches": max(len(p["distinct_read_batches"]) for p in plans),
+                                        "max_shared_read_actions": max(p["shared_read_actions"] for p in plans)})
+    if not records:
+        raise ValueError("No observation-derived candidate in development seed probe")
+    counts = Counter()
+    for row in records:
+        counts.update(row["decisions"])
+    # The identical seed state is compared twice, once per policy. These
+    # counts describe visited planner states, not independent samples.
+    return {"scope": "oracle_seeded_native_read_probe_not_agent_performance",
+            "cohort_sha256": cohort_hash, "cases": len(cases), "budgets": list(budgets),
+            "planner_runs": len(records), "native_followups": sum(len(row["executed"]) for row in records),
+            "planner_decisions": dict(counts),
+            "runs_with_multiple_batches": sum(row["max_distinct_batches"] > 1 for row in records),
+            "runs_with_shared_reads": sum(row["max_shared_read_actions"] > 0 for row in records),
+            "seed_stats": seed_stats, "records": records, "live_model_requests": 0}
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, default=ROOT)
+    parser.add_argument("--cohort", type=Path, default=Path(__file__).with_name("development_cohort.json"))
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    report = probe(args.data_root, args.cohort)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with args.out.open("x", encoding="utf-8") as stream:
+        json.dump(report, stream, ensure_ascii=False, indent=2, sort_keys=True)
+    print(json.dumps({k: v for k, v in report.items() if k != "records"}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
