@@ -241,8 +241,11 @@ def relevant_observations(history, arguments):
     """Project only fields used to locate or review the requested resource."""
     target = arguments.get("name")
     kind = resource_type(arguments)
-    namespace = arguments["namespace"]
+    namespace = arguments.get("namespace")
     evidence = {}
+    if namespace is None:
+        # Global tools use their independently admitted validator basis.
+        return evidence
     for step in history:
         args = step.action_input
         if (step.action_type != "tool" or not isinstance(args, dict)
