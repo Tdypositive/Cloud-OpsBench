@@ -150,6 +150,11 @@ def service_conditions(ledger, proposal):
         return finish()
     matched = all(pod_labels.get(k) == v for k, v in selector.items())
     info["selector_matches_backend"] = matched
+    if cause == SELECTOR and matched:
+        info["capture_counterwitness"] = {
+            "kind": "service_selector_matches_bound_backend",
+            "refs": sorted(refs),
+            "limit": "bound_backend_only_not_request_bound"}
     info["endpoint_field"] = "empty" if endpoints in ("", "<none>") else "populated"
     mechanisms, linked = set(), set()
     if not matched:
