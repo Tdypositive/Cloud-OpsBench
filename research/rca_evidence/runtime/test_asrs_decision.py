@@ -32,6 +32,32 @@ class DecisionTest(unittest.TestCase):
                 accepted = self.run_gate((candidate,))["decision"] == "accept"
                 self.assertEqual(accepted, all(f == YES for f in findings))
 
+    def test_bml_ablation_never_certifies_x(self):
+        candidate = replace(BASE, exclusion=UNKNOWN)
+        strict = self.run_gate((candidate,))
+        local = self.run_gate((candidate,), acceptance_policy="bml_ablation")
+        self.assertEqual(strict["decision"], "abstain")
+        self.assertEqual(local["decision"], "accept")
+        self.assertEqual(local["conditions"]["h1"]["X"], "unknown")
+        self.assertEqual(local["qualification"], "local_attribution_not_exhaustive_exclusion")
+
+    def test_bml_ablation_blocks_refutation_conflict_and_multiple_local_candidates(self):
+        for exclusion in (NO, CONFLICT):
+            result = self.run_gate((replace(BASE, exclusion=exclusion),), acceptance_policy="bml_ablation")
+            self.assertEqual(result["decision"], "abstain")
+        lead = replace(BASE, exclusion=UNKNOWN)
+        rival = replace(BASE, identity="h2", exclusion=NO)
+        self.assertEqual(self.run_gate((lead, rival), acceptance_policy="bml_ablation")["decision"], "abstain")
+        conflict = replace(BASE, identity="h2", mechanism=CONFLICT)
+        self.assertEqual(self.run_gate((lead, conflict), acceptance_policy="bml_ablation")["decision"], "abstain")
+        self.assertEqual(self.run_gate((lead,), acceptance_policy="bml_ablation", proposed="h2")["decision"], "abstain")
+
+    def test_bml_ablation_requires_all_three_local_conditions(self):
+        for field in ("binding", "mechanism", "linkage"):
+            for finding in (NO, UNKNOWN, CONFLICT):
+                self.assertEqual(self.run_gate((replace(BASE, **{field: finding}),),
+                                 acceptance_policy="bml_ablation")["decision"], "abstain")
+
     def test_cross_scope_cannot_qualify(self):
         result = self.run_gate((replace(BASE, scope="snapshot"),))
         self.assertEqual(result["reason"], "no_candidate_in_scope")
