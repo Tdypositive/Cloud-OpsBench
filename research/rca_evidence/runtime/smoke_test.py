@@ -140,6 +140,8 @@ def main(data_root):
     with TemporaryDirectory(prefix="rca-v31-smoke-") as directory, engine(data_root) as runtime, ExitStack() as stack:
         import cdea
         import cdea_actions
+        import cdea_control
+        import observation_helpers as observations
         import claim_review
         import controller
         import runtime_v31
@@ -151,6 +153,18 @@ def main(data_root):
         if any(module.select_check is not cdea_actions.select_check for module in
                (runtime_v31, shared_gap_loop, unified_runtime)):
             raise ValueError("Runtime action gate binding differs from shared CDEA action gate")
+        for raw in ("", "NAME READY STATUS RESTARTS AGE\npod-a 0/1 Pending 0 2m",
+                    "NAME READY STATUS RESTARTS AGE\npod-a ?/1 Pending 0 2m"):
+            if observations.inventory(raw) != cdea_control._frozen_inventory(raw):
+                raise ValueError("Inventory parser differs from the frozen implementation")
+        raw = ("Name: pod-a\nNamespace: demo\nControlled By: ReplicaSet/app-a\n"
+               "Warning FailedScheduling no eligible nodes")
+        for args in ((raw, "demo", "pod-a", "app-a", 1), (raw, "other", "pod-a", "app-a", 1)):
+            if observations.scoped_warnings(*args) != cdea_control._frozen_scoped_warnings(*args):
+                raise ValueError("Warning parser differs from the frozen implementation")
+        args = ("pod", "DescribeResource", {"namespace": "demo", "name": "pod-a"})
+        if cdea_actions.Check(*args).signature != controller._frozen_Check(*args).signature:
+            raise ValueError("Candidate identity changed during migration")
         # Reconstitute the historical function's global bindings for independent parity.
         frozen_globals = dict(claim_review.__dict__)
         frozen_globals["validated_arguments"] = claim_review._frozen_validated_arguments
