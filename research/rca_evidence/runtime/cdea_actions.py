@@ -1,0 +1,70 @@
+"""Validate and deduplicate observed-scope acquisition actions.
+
+Extracted from the historical claim_review.py. The original check ranking is
+preserved as a compatibility policy, separate from the CDEA budget planner.
+"""
+import json
+import re
+
+from pydantic import ValidationError
+
+from observation_helpers import resource_type, action_key
+
+
+def normalized(text):
+    return " ".join(text.split())
+
+
+def validated_arguments(tool, args, registry, namespace):
+    if not isinstance(tool, str) or tool not in registry or not isinstance(args, dict):
+        return None
+    schema = registry[tool].args_schema
+    if schema is None:
+        return {} if not args else None
+    if args.keys() - schema.model_fields.keys() or args.get("namespace", namespace) not in (None, namespace):
+        return None
+    try:
+        values = schema.model_validate(args, strict=True).model_dump(exclude_none=True)
+    except ValidationError:
+        return None
+    if "resource_type" in values:
+        values["resource_type"] = resource_type(values)
+    return values
+
+
+def select_check(checks, ledger, registry):
+    """Prefer a novel scoped check with two distinguishable predicted results."""
+    prior = set()
+    for entry in ledger.entries:
+        tool = entry["tool"]
+        if (args := validated_arguments(tool, entry["args"], registry, ledger.namespace)) is not None:
+            prior.add(action_key(tool, args))
+    observations = {entry["step"]: step for entry, step in zip(ledger.entries, ledger.steps, strict=True)
+                    if entry["status"] == "observed"}
+    candidates = []
+    for row in checks:
+        if not isinstance(row, dict):
+            continue
+        tool, args, basis = (row.get(key) for key in ("tool", "arguments", "basis"))
+        support, challenge = row.get("supports"), row.get("challenges")
+        if type(basis) is not int or basis not in observations:
+            continue
+        if not all(isinstance(item, str) and 5 <= len(item.strip()) <= 180 for item in (support, challenge)):
+            continue
+        if normalized(support).casefold() == normalized(challenge).casefold():
+            continue
+        canonical = validated_arguments(tool, args, registry, ledger.namespace)
+        if canonical is None or (signature := action_key(tool, canonical)) in prior:
+            continue
+        name_keys = {"name", "app_name", "service_name", "node_name", "file_path"}
+        named = [value for key, value in args.items() if key in name_keys]
+        anchor = observations[basis]
+        available = json.dumps(anchor.action_input, ensure_ascii=False) + "\n" + anchor.observation
+        if any(not isinstance(item, str) or not re.search(r"(?<![\w.-])" + re.escape(item) + r"(?![\w.-])", available)
+               for item in named):
+            continue
+        prior.add(signature)
+        candidates.append((len(named), signature, {"tool": tool, "arguments": args, "basis": basis,
+                                                   "supports": support, "challenges": challenge}))
+    best = min(candidates, key=lambda item: (-item[0], item[1]), default=None)
+    return (best[2] if best else None), [item[2] for item in candidates]
