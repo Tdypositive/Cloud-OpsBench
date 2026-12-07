@@ -318,3 +318,57 @@ def evaluate_snapshot(ledger, proposal, component, rules):
         conditions={k: {"verdict": f.verdict.value, "positive": sorted(f.positive),
                         "negative": sorted(f.negative), "source_conflicts": sorted(f.source_conflicts)}
                     for k, f in zip("BMLX", findings)})
+
+
+def observed_proposals(ledger):
+    """Generate a bounded rival set from already admitted observations.
+
+    This is not a complete hypothesis universe. It cannot use cache keys,
+    metadata, case category, labels from the scorer, or unqueried resources.
+    The same validators still have to bind and verify every candidate.
+    """
+    from asrs_scheduling import observed_rows
+    from observation_helpers import named, resource_type
+    identities = set()
+    ns = ledger.namespace
+    rows = observed_rows(ledger)
+    services = {e["args"].get("name") for e, raw in rows
+                if e["tool"] == "DescribeResource" and e["args"].get("namespace") == ns
+                and e["args"].get("resource_type") in {"service", "services", "svc"}
+                and named(raw, ns, e["args"].get("name"))}
+    for ref, pod in ledger.facts("pod"):
+        app = (pod.get("labels") or {}).get("app")
+        if not isinstance(app, str) or not app:
+            continue
+        target = "app/" + app
+        if pod["status"] == "Pending" and pod["scheduler_events"]:
+            identities.update((cause, target) for cause in SCHEDULING_CAUSES)
+        if pod["status"] == "Pending" and re.search(
+                r"(?m)^[ \t]+Reason:[ \t]*(?:ErrImagePull|ImagePullBackOff)[ \t]*$", ledger.raw(ref)):
+            identities.update((cause, target) for cause in STARTUP_CAUSES)
+        if pod["status"] == "Running" and app in services:
+            identities.update((cause, target) for cause in SERVICE_CAUSES)
+    for entry, raw in rows:
+        args = entry["args"]
+        name = args.get("name")
+        if (entry["tool"] == "DescribeResource" and resource_type(args) == "deployments"
+                and args.get("namespace") == ns and name and named(raw, ns, name)
+                and re.search(r"ReplicaFailure\s+True\s+FailedCreate", raw)):
+            identities.update((cause, "namespace/" + ns) for cause in QUOTA_CAUSES)
+            identities.add((ACCOUNT_CAUSE, "app/" + name))
+    return [{"root_cause": cause, "fault_object": target}
+            for cause, target in sorted(identities)]
+
+
+def evaluate_snapshot_candidates(ledger, proposals, component, rules):
+    """Keep the draft untouched; assess observed rivals as additional guards."""
+    proposals = list(proposals)
+    supplied = {(p["root_cause"], p["fault_object"]) for p in proposals}
+    rows = [(proposal, "draft") for proposal in proposals]
+    rows.extend((proposal, "observed") for proposal in observed_proposals(ledger)
+                if (proposal["root_cause"], proposal["fault_object"]) not in supplied)
+    evaluated = []
+    for proposal, source in rows:
+        candidate, info = evaluate_snapshot(ledger, proposal, component, rules)
+        evaluated.append((candidate, dict(info, candidate_source=source)))
+    return evaluated
