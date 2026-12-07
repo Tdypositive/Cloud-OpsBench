@@ -1,8 +1,14 @@
 """Select the evidence and stopping scope for the common entry point."""
 
+from dataclasses import replace
 from functools import partial
+import json
 
-from asrs_quota_conditions import trace
+from asrs_quota_conditions import evaluate, trace
+from asrs_decision import decide
+from asrs_runtime_plan import registered_plan
+from cdea_actions import select_check, validated_arguments
+from observation_helpers import action_key
 
 
 def snapshot_hooks(engine):
@@ -10,10 +16,97 @@ def snapshot_hooks(engine):
                    controller_route=True, template_route=True, workload_route=True)
 
 
-def incident_hooks(engine, *, legacy=False):
+def incident_hooks(engine, *, legacy=False, strict=False):
+    if legacy and strict:
+        raise ValueError("Historical and strict ASRS modes are mutually exclusive")
     if legacy:
         return engine.target.CanonicalQuotaASRS
     receipts = engine.receipts
+
+    if strict:
+        from claim_integration import ClaimHooks
+        from numbered_review import ReviewPacket
+
+        class StrictQuotaASRS(receipts.ReceiptASRS):
+            """Apply the four-condition gate at the actual submit boundary.
+
+            Scope is the request-window Pod quota candidate only. Historical
+            negative propositions are not certified positive RCA diagnoses.
+            A selected read is guidance to the native Agent, not an executed
+            observation. No historical automatic follow-up can bypass the gate.
+            """
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.strict_suggested = set()
+
+            def after_action(self, state, step):
+                if step.action_type != "submit" or step.error:
+                    return super().after_action(state, step)
+                # Use the common hold directly: inherited fallback policies
+                # must not convert a strict rejection into an accepted submit.
+                hold = ClaimHooks.hold
+                payload = step.action_input
+                namespace = f"namespace/{self.ledger.namespace}"
+                fault = receipts.quota.FAULT
+                predictions = [row | {"fault_object": namespace}
+                               if row["root_cause"] == fault and row["fault_object"] == self.ledger.namespace
+                               else row for row in payload["top_3_predictions"]]
+                if predictions != payload["top_3_predictions"]:
+                    payload = payload | {"top_3_predictions": predictions}
+                    step = replace(step, action_input=payload, final_answer=json.dumps(payload))
+                packet = ReviewPacket.from_draft(self.ledger, payload)
+                lead = packet.candidates[packet.lead]
+                event = {"round": step.step_id, "lead_candidate": lead, "draft": payload,
+                         "scope": self.settings.goal, "review_attempts": [], "asrs_policy": "strict"}
+                self.events.append(event)
+                if self.agent.remaining <= 0:
+                    return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
+                review, _ = self.request_review(state, packet, event)
+                if review is None:
+                    status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
+                    return hold(state, step, event, status, "The numbered review could not be validated.")
+                event.update(verdict=review["verdict"], evidence=review["evidence"],
+                             reviewed_candidate=packet.candidates[review["candidate_id"]])
+                proposed = f"{lead['root_cause']}@{lead['fault_object']}"
+                try:
+                    evaluated = evaluate(self.ledger, receipts.quota, receipts.admission_receipts)
+                    candidate, _ = evaluated
+                    details = trace(self.ledger, receipts.quota, receipts.admission_receipts, evaluated=evaluated)
+                    event["asrs_conditions"] = details
+                    actual = self.assess_current(self.ledger)
+                    event["scope_finding"] = {"status": actual.status, "details": actual.proof}
+                    plan = registered_plan(
+                        self.ledger, receipts.quota, self.registry, actual, details, self.tools.remaining,
+                        select_check=select_check, validated_arguments=validated_arguments, action_key=action_key)
+                    plan["mode"] = "strict_guidance"
+                    event["runtime_plan"] = plan
+                    next_action = plan["selected_action"] if proposed == candidate.identity else None
+                    signature = (json.dumps([next_action["tool"], next_action["arguments"]], sort_keys=True)
+                                 if next_action else None)
+                    if signature in self.strict_suggested:
+                        next_action = None
+                    result = decide([candidate], scope="incident", proposed=proposed, format_valid=True,
+                                    remaining_tools=max(0, self.tools.remaining),
+                                    remaining_models=max(0, self.agent.remaining),
+                                    next_action=next_action, next_action_model_cost=3)
+                except Exception as exc:
+                    event["asrs_error"] = type(exc).__name__
+                    return hold(state, step, event, "abstain", "Strict evidence validation failed.")
+                event["asrs_decision"] = result
+                if result["decision"] == "accept":
+                    if details["issues"] or actual.status != "supported" or review["verdict"] != "supported" or review["candidate_id"] != lead["id"]:
+                        event["asrs_decision"] = dict(result, decision="abstain", reason="independent_or_review_guard")
+                        return hold(state, step, event, "abstain", "Independent proof or review did not qualify the proposal.")
+                    return self.submit_verified(step, event, actual)
+                if result["decision"] == "continue":
+                    self.strict_suggested.add(signature)
+                    self.pending = {"reason": result["reason"], "selected_check": next_action,
+                                    "open_gaps": details["diagnostic_gaps"]}
+                    return hold(state, step, event, "continue", "Acquire the selected scoped evidence and reassess the claim.")
+                return hold(state, step, event, "abstain", "Strict ASRS: " + result["reason"])
+
+        return partial(StrictQuotaASRS, reuse=True)
 
     class ShadowQuotaASRS(receipts.ReceiptASRS):
         """Log independent conditions at the actual assessment boundary; do not alter stopping."""
