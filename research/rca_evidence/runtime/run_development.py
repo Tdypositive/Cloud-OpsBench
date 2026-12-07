@@ -13,6 +13,7 @@ from collections import Counter
 from contextlib import nullcontext
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
 import random
 import re
@@ -100,12 +101,29 @@ def load_cohort(path):
     return cohort["cases"], sha256(raw).hexdigest()
 
 
+def load_expanded_cohort(path):
+    cases, digest = load_cohort(path)
+    detailed = read(path).get("provenance", {}).get("detailed_reads_this_development_sequence")
+    if not isinstance(detailed, list) or not all(isinstance(c, str) for c in detailed):
+        raise ValueError("Explicit detailed development exposure list required")
+    return sorted(set(cases) | set(detailed)), digest
+
+
+def validate_configuration(model, temperature, qwen, settings):
+    keys = {"tools", "models", "diagnostic_tokens", "review_tokens"}
+    if (not isinstance(model, str) or not model.strip() or type(qwen) is not bool
+            or type(temperature) not in (float, int) or not math.isfinite(temperature)
+            or not 0 <= temperature <= 2 or set(settings) != keys
+            or any(type(v) is not int or v <= 0 for v in settings.values())):
+        raise ValueError("Invalid model, temperature, or shared budget configuration")
+
+
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
               diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False):
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
-    if not model or min(tools, models, diagnostic_tokens, review_tokens) <= 0:
-        raise ValueError("Invalid model or budget")
+    validate_configuration(model, temperature, qwen, dict(tools=tools, models=models,
+                            diagnostic_tokens=diagnostic_tokens, review_tokens=review_tokens))
     if factorial and include_cdea_ablation:
         raise ValueError("Choose the factorial or historical development matrix, not both")
     selected_arms = FACTORIAL_ARMS if factorial else FOUR_ARMS if include_cdea_ablation else ARMS
@@ -126,9 +144,11 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
 
 
 def verify_plan(root, plan, code_revision):
-    if (plan.get("schema") != 1 or plan["code_revision"] != code_revision
+    if (plan.get("schema") != 1 or plan.get("purpose") != "development_only_not_confirmatory_test"
+            or plan["code_revision"] != code_revision
             or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
+    validate_configuration(plan["model"], plan["temperature"], plan["qwen"], plan["settings"])
     if plan.get("advisor_model", "legacy_flat") not in {"legacy_flat", "observed_validator_batches"}:
         raise ValueError("Unknown Advisor evidence model")
     cases = [a["case"] for a in plan["assignments"]]
@@ -151,6 +171,8 @@ def run_plan(root, plan, output, api_base):
     from advisor_plan import validator_advice
 
     verify_plan(root, plan, revision(ROOT))
+    from adapters import model_configuration
+    model_configuration(SimpleNamespace(api_base=api_base, model=plan["model"]))
     output.mkdir(parents=True, exist_ok=False)
     write(output / "plan.json", plan)
     errors = []
@@ -408,6 +430,7 @@ def main():
     selection = prepare.add_mutually_exclusive_group(required=True)
     selection.add_argument("--case", action="append")
     selection.add_argument("--cohort", type=Path, help="Explicit exposed development cohort JSON")
+    selection.add_argument("--expanded-cohort", type=Path, help="Union of explicit development cases and detailed exposure list")
     prepare.add_argument("--plan", type=Path, required=True)
     prepare.add_argument("--model", required=True)
     prepare.add_argument("--temperature", type=float, default=0.6)
@@ -422,6 +445,10 @@ def main():
     prepare.add_argument("--validator-advisor", action="store_true",
                          help="Use observed validator read batches in every experimental arm")
     prepare.add_argument("--seed", type=int, default=20261208)
+    check = commands.add_parser("preflight")
+    check.add_argument("--plan", type=Path, required=True)
+    check.add_argument("--out", type=Path, required=True)
+    check.add_argument("--api-base")
     execute = commands.add_parser("run")
     execute.add_argument("--plan", type=Path, required=True)
     execute.add_argument("--output", type=Path, required=True)
@@ -433,7 +460,8 @@ def main():
     args = parser.parse_args()
     root = args.data_root.resolve()
     if args.command == "prepare":
-        cases, cohort_sha256 = load_cohort(args.cohort) if args.cohort else (args.case, None)
+        cases, cohort_sha256 = (load_expanded_cohort(args.expanded_cohort) if args.expanded_cohort else
+                                load_cohort(args.cohort) if args.cohort else (args.case, None))
         plan = make_plan(root, cases, model=args.model, temperature=args.temperature,
                          qwen=args.qwen, tools=args.tools, models=args.models,
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
@@ -441,6 +469,11 @@ def main():
                          cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor, factorial=args.factorial)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
+    elif args.command == "preflight":
+        from experiment_preflight import preflight
+        result = preflight(root, read(args.plan), args.api_base)
+        write(args.out, result)
+        print(json.dumps(result, ensure_ascii=False))
     elif args.command == "run":
         run_plan(root, read(args.plan), args.output, args.api_base)
     else:
