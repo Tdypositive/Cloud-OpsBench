@@ -15,6 +15,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     attempted = frozenset(attempted)
     groups, wires, outputs, branches = [], {}, {}, []
     lead_reachable = False
+    lead_reads, lead_minimum = set(), None
     for candidate, info in evaluated:
         conditions = candidate.conditions
         unknown = [k for k in "BML" if conditions[k] == "unknown"]
@@ -56,6 +57,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             continue
         if candidate.identity == proposed and group["within_budget"]:
             lead_reachable = True
+            lead_reads, lead_minimum = set(current), count
         slots = set()
         for key, wire in current.items():
             # Canonical read identity is shared, but obligations and
@@ -73,11 +75,14 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     # Do not initiate broad rival exploration when the lead's own current
     # batch is unachievable. This is a conservative experimental boundary,
     # not a claim that no alternative diagnosis can be found.
-    actions = [Action(key, frozenset(slots)) for key, slots in sorted(outputs.items())] if lead_reachable else []
+    reserve = lead_reachable and remaining == lead_minimum
+    actions = [Action(key, frozenset(slots)) for key, slots in sorted(outputs.items())
+               if not reserve or key in lead_reads] if lead_reachable else []
     question = Question("Re-evaluate current candidate-specific read obligations", tuple(branches))
     plan = select(question, set(), actions, attempted, remaining, strategy)
     plan.update(read_goal_scope="current_validator_batch_not_verified_condition",
                 candidate_read_sets=groups, lead_batch_within_budget=lead_reachable,
+                lead_batch_budget_reserved=reserve,
                 shared_read_actions=sum(len(slots) > 1 for slots in outputs.values()),
                 required_together=any(g["required_together"] for g in groups))
     if not lead_reachable:
