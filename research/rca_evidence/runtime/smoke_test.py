@@ -553,6 +553,13 @@ def main(data_root):
                 raise ValueError("Unexpected factorial arm status " + arm)
             if fixture_model_calls[arm] != (5 if arm.endswith("_strict") else 4):
                 raise ValueError("Autonomous stopping did not isolate the review factor")
+        from fixed_prefix_review import audit as prefix_audit
+        with patch("adapters.engine", return_value=nullcontext(runtime)):
+            prefix = prefix_audit(Path(data_root).resolve(), factor, factor_scores)
+        if (len(prefix["rows"]) != 2 or prefix["missing"]
+                or any(row["strict"]["decision"] != "abstain" or row["local_bml_ablation"]["decision"] != "accept"
+                       for row in prefix["rows"])):
+            raise ValueError("Identical autonomous prefix review fixture failed: " + json.dumps(prefix))
         review_dir = path / "factorial-review"
         exported = export_review(factor, review_dir)
         packets = json.loads((review_dir / "review_packets.json").read_text(encoding="utf-8"))["packets"]
@@ -588,6 +595,7 @@ def main(data_root):
             "arms": {a: factor_report["arms"][a]["status_counts"] for a in FACTORIAL_ARMS},
             "scripted_model_calls": fixture_model_calls, "official_scored_cases": factor_scores["common_scored_cases"],
             "independent_review_packets": exported["exported"], "native_reference_scored_cases": len(native_scores["rows"]),
+            "same_autonomous_prefix_gate_checks": len(prefix["rows"]),
             "resume_reissued_arms": 0, "scope": "scripted_fixture_not_live_accuracy", "live_model_requests": 0}}))
         inputs = json.loads((path / INCIDENT / "tool_views.json").read_text(encoding="utf-8"))["r01"]
         sdk, consumed, expected = replay(path / INCIDENT / "r01/model.jsonl")
