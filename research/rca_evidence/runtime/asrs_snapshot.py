@@ -352,8 +352,15 @@ def evaluate_snapshot(ledger, proposal, component, rules):
     if family == CREATION_CAUSES:
         if info.get("deployment") and info.get("replicaset"):
             scope_key = ["creation", ledger.namespace, info["deployment"], info["replicaset"]]
-    elif family:
-        scope_key = [info.get("link_scope"), ledger.namespace, target]
+    elif family in (SCHEDULING_CAUSES, SERVICE_CAUSES, STARTUP_CAUSES, RUNTIME_CAUSES):
+        # App identity alone is insufficient when two Pods have different
+        # observed states or belong to different controller instances.
+        if info.get("pod") and info.get("replicaset"):
+            scope_key = [info.get("link_scope"), ledger.namespace, target,
+                         info["pod"], info["replicaset"]]
+    elif family == PERFORMANCE_CAUSES:
+        # The aggregate alert context does not bind an individual failure path.
+        scope_key = None
     findings = (candidate.binding, candidate.mechanism, candidate.linkage, candidate.exclusion)
     return candidate, dict(info, candidate=candidate.identity,
         competition_scope_key=scope_key, known_rival_causes=sorted(family - {cause}),
