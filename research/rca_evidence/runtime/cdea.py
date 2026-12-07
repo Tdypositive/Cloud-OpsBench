@@ -28,6 +28,7 @@ class Branch:
     direction: str
     slots: frozenset
     consequence: str
+    decision_test: bool = False
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,8 @@ def advice_decision(question, checks, remaining, strategy="cdea"):
     groups = {group for check in checks for group in getattr(check, "read_groups", ())}
     if groups:
         # A filtered member of a joint batch is not a completed observation.
-        branches = tuple(Branch(repr(sorted(batch)), goal, question)
+        decision_groups = {group for check in checks for group in getattr(check, "decision_groups", ())}
+        branches = tuple(Branch(repr(sorted(batch)), goal, question, (batch, goal) in decision_groups)
                          for batch, goal in sorted(groups, key=lambda g: (sorted(g[0]), sorted(g[1]))))
     else:
         branches = tuple(Branch("supports", action.outputs, question) for action in actions)
@@ -152,7 +154,29 @@ def select(question, known, actions, attempted, remaining, strategy):
                              "no_branch_within_remaining_budget")
         return details
     direct = lambda a: {b.direction for b in branches if b.slots <= known | a.outputs}
-    cdea_action = min(feasible, key=lambda a: (-len(direct(a)), distances[a.signature], a.signature))
+    distance_only = min(feasible, key=lambda a: (-len(direct(a)), distances[a.signature], a.signature))
+    cdea_action = distance_only
+    # Prefer an explicitly validator-designated local linkage test if its
+    # full current read batch is reachable within budget. Not a probability
+    # of success: the returned observations can still leave BML unknown.
+    decisive = [b for b in branches if b.decision_test]
+    decision_costs = {}
+    if decisive:
+        needed = set().union(*(b.slots-known for b in decisive))
+        prerequisite_closure = expand(needed, relevant, backward=True)-known
+        for action in feasible:
+            if action.outputs & prerequisite_closure:
+                d, truncated = completion_distance(known, action, relevant, decisive, remaining)
+                limited |= truncated
+                if d is not None:
+                    decision_costs[action.signature] = d
+        if decision_costs:
+            cdea_action = min((a for a in feasible if a.signature in decision_costs),
+                              key=lambda a: (decision_costs[a.signature], -len(direct(a)), a.signature))
+        details["local_link_test_priority"] = {"scope": "nominal_read_batch_not_verified_linkage",
+            "goal_count": len(decisive), "nominal_costs": decision_costs,
+            "distance_only_selection": distance_only.signature,
+            "priority_changed_selection": cdea_action.signature != distance_only.signature}
     dependencies = closure - missing
     targets = [a for a in feasible if a.outputs & missing]
     used = missing
@@ -170,7 +194,8 @@ def select(question, known, actions, attempted, remaining, strategy):
     }
     if strategy == "cdea":
         action = cdea_action
-        details["reason"] = "prioritize_branch_readiness_or_shortest_nominal_plan"
+        details["reason"] = ("prioritize_feasible_local_link_test" if decision_costs else
+                             "prioritize_branch_readiness_or_shortest_nominal_plan")
     else:
         action = fill_action
         details["reason"] = "fill_most_direct_slots_or_their_dependencies"
