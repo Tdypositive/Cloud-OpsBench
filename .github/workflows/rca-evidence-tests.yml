@@ -78,6 +78,8 @@ jobs:
           python research/rca_evidence/runtime/benchmark_scheduling_probe.py --category startup --out "${{ runner.temp }}/benchmark-startup-probe.json"
       - name: Probe infrastructure component evidence
         run: python research/rca_evidence/runtime/benchmark_scheduling_probe.py --category infrastructure --out "${{ runner.temp }}/benchmark-infrastructure-probe.json"
+      - name: Probe runtime evidence
+        run: python research/rca_evidence/runtime/benchmark_scheduling_probe.py --category runtime --out "${{ runner.temp }}/benchmark-runtime-probe.json"
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark-evidence-audit
@@ -87,5 +89,6 @@ jobs:
             ${{ runner.temp }}/benchmark-service-probe.json
             ${{ runner.temp }}/benchmark-startup-probe.json
             ${{ runner.temp }}/benchmark-infrastructure-probe.json
+            ${{ runner.temp }}/benchmark-runtime-probe.json
           if-no-files-found: error
           retention-days: 30
