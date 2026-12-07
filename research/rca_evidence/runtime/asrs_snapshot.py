@@ -11,6 +11,7 @@ from asrs_decision import Candidate, Finding
 from asrs_scheduling import CAUSES as SCHEDULING_CAUSES, scheduling_conditions
 from asrs_workload import SERVICE_CAUSES, STARTUP_CAUSES, service_conditions, startup_conditions
 from asrs_runtime_faults import CAUSES as RUNTIME_CAUSES, runtime_conditions, MEMORY_LIMIT
+from asrs_performance import CAUSES as PERFORMANCE_CAUSES, performance_conditions, performance_proposals
 
 QUOTA_CAUSES = {
     "namespace_cpu_quota_exceeded",
@@ -310,6 +311,8 @@ def evaluate_snapshot(ledger, proposal, component, rules):
         candidate, info = startup_conditions(ledger, proposal)
     elif cause in RUNTIME_CAUSES:
         candidate, info = runtime_conditions(ledger, proposal)
+    elif cause in PERFORMANCE_CAUSES:
+        candidate, info = performance_conditions(ledger, proposal)
     elif cause in rules:
         candidate, info = component_conditions(ledger, proposal, component, rules[cause])
     else:
@@ -364,6 +367,7 @@ def observed_proposals(ledger):
                 and re.search(r"ReplicaFailure\s+True\s+FailedCreate", raw)):
             identities.update((cause, "namespace/" + ns) for cause in QUOTA_CAUSES)
             identities.add((ACCOUNT_CAUSE, "app/" + name))
+    identities.update((p["root_cause"], p["fault_object"]) for p in performance_proposals(ledger))
     return [{"root_cause": cause, "fault_object": target}
             for cause, target in sorted(identities)]
 
