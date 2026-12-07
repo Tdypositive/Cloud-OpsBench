@@ -54,6 +54,13 @@ def engine(data_root):
                 migrated += (b"\n\n_frozen_select_check = select_check\n"
                              b"_frozen_validated_arguments = validated_arguments\n"
                              b"from cdea_actions import select_check, validated_arguments\n")
+            relative = path.relative_to(workspace).as_posix()
+            if relative == f"{STUDY}/CDEA证据缺口改进/cdea_control.py":
+                migrated += (b"\n\n_frozen_inventory = inventory\n"
+                             b"_frozen_scoped_warnings = scoped_warnings\n"
+                             b"from observation_helpers import inventory, scoped_warnings\n")
+            elif relative == f"{STUDY}/集成预实验/controller.py":
+                migrated += b"\n\n_frozen_Check = Check\nfrom cdea_actions import Check\n"
             if raw != migrated:
                 path.write_bytes(migrated)
         dual = workspace / STUDY / DUAL
@@ -97,6 +104,13 @@ def engine(data_root):
                 or scoped_advisor.ScopedAdvisor is not cdea_advisor.ScopedAdvisor
                 or evidence_aware_advisor.EvidenceAwareAdvisor is not cdea_advisor.EvidenceAwareAdvisor):
             raise RuntimeError("Runtime did not bind the consolidated CDEA advisor")
+        import controller
+        import cdea_control
+        import observation_helpers
+        if (controller.Check is not cdea_actions.Check
+                or cdea_control.inventory is not observation_helpers.inventory
+                or cdea_control.scoped_warnings is not observation_helpers.scoped_warnings):
+            raise RuntimeError("Runtime did not bind the shared candidate contracts")
         kernel.core.SOURCE = data_root
         yield SimpleNamespace(kernel=kernel, component=raw_component, target=target, model_module=budget_model,
                               model_class=BudgetModel, registry=registry, prefix=prefix, request_context=RequestContext,
