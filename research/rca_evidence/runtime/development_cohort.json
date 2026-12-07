@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "purpose": "development_only_not_confirmatory_test",
+  "note": "These cases have been examined during validator development. They are not independent held-out cases. The set deliberately includes single-blocker, historical-versus-current, and ambiguous or joint observations; no ground-truth label was used in selecting the set.",
+  "cases": [
+    "boutique/admission/4",
+    "boutique/admission/12",
+    "boutique/admission/41",
+    "boutique/scheduling/1",
+    "boutique/scheduling/20",
+    "boutique/scheduling/40",
+    "boutique/scheduling/80",
+    "boutique/scheduling/160"
+  ],
+  "provenance": {
+    "source_audit": "all 754 cases: automated source-family scan",
+    "admission_probe": "all 58 Boutique admission cases: native recorded-query enumeration",
+    "scheduling_probe": "all 164 Boutique scheduling cases: native recorded-query enumeration",
+    "detailed_reads_this_development_sequence": [
+      "boutique/admission/4",
+      "boutique/admission/12",
+      "boutique/admission/13",
+      "boutique/admission/41",
+      "boutique/scheduling/1",
+      "boutique/scheduling/20",
+      "boutique/scheduling/40",
+      "boutique/scheduling/60",
+      "boutique/scheduling/80",
+      "boutique/scheduling/100",
+      "boutique/scheduling/120",
+      "boutique/scheduling/140",
+      "boutique/scheduling/160"
+    ],
+    "historical_exposure_status": "not exhaustively reconciled; no remaining case is declared blind by this cohort"
+  }
+}
