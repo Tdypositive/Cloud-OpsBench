@@ -319,8 +319,21 @@ def evaluate_snapshot(ledger, proposal, component, rules):
         candidate = Candidate(f"{cause}@{proposal['fault_object']}", "snapshot",
                               Finding(), Finding(), Finding(), Finding())
         info = {"validator": "uncovered", "coverage": "unverified", "next_checks": []}
+    # Known family membership is a bounded investigation domain, never a
+    # certificate that every competing explanation has been enumerated.
+    families = (CREATION_CAUSES, SCHEDULING_CAUSES, SERVICE_CAUSES,
+                STARTUP_CAUSES, RUNTIME_CAUSES, PERFORMANCE_CAUSES)
+    family = next((family for family in families if cause in family), frozenset())
+    target = proposal["fault_object"]
+    scope_key = None
+    if family == CREATION_CAUSES:
+        if info.get("deployment") and info.get("replicaset"):
+            scope_key = ["creation", ledger.namespace, info["deployment"], info["replicaset"]]
+    elif family:
+        scope_key = [info.get("link_scope"), ledger.namespace, target]
     findings = (candidate.binding, candidate.mechanism, candidate.linkage, candidate.exclusion)
     return candidate, dict(info, candidate=candidate.identity,
+        competition_scope_key=scope_key, known_rival_causes=sorted(family - {cause}),
         conditions={k: {"verdict": f.verdict.value, "positive": sorted(f.positive),
                         "negative": sorted(f.negative), "source_conflicts": sorted(f.source_conflicts)}
                     for k, f in zip("BMLX", findings)})
