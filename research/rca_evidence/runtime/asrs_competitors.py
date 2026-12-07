@@ -1,5 +1,5 @@
 """Evidence-based exclusion, restricted to a single admitted diagnostic scope."""
-from asrs_decision import Finding
+from asrs_decision import Finding, Verdict
 
 # Initial rules from evidence_rules.json, NOT a validated exhaustive universe.
 POD_RIVALS = ("namespace_cpu_quota_exceeded", "namespace_memory_quota_exceeded",
@@ -19,10 +19,11 @@ def exclusion(expected, observations, *, coverage_refs=frozenset()):
         raise ValueError("Unexpected rival identity")
     rows = [observations.get(key, Finding()) for key in expected]
     positive = frozenset()
-    if coverage_refs and all(row.negative for row in rows):
+    if coverage_refs and all(row.negative and not row.source_conflicts for row in rows):
         positive = frozenset(coverage_refs).union(*(row.negative for row in rows))
     negative = frozenset().union(*(row.positive for row in rows))
-    return Finding(positive, negative)
+    conflicts = frozenset().union(*(row.source_conflicts for row in rows))
+    return Finding(positive, negative, conflicts)
 
 
 def rival_mechanism(dimension):
@@ -47,8 +48,8 @@ def quota_exclusion(binding, linkage, exceeded_dimensions, mechanism_refs):
     for dimension in exceeded_dimensions:
         rival = rival_mechanism(dimension)
         expected.add(rival)
-        if (rival in POD_RIVALS[:2] and binding.positive and not binding.negative and linkage.positive
-                and not linkage.negative and mechanism_refs):
+        if (rival in POD_RIVALS[:2] and binding.verdict == Verdict.SUPPORTED
+                and linkage.verdict == Verdict.SUPPORTED and mechanism_refs):
             observed[rival] = Finding(binding.positive | linkage.positive | mechanism_refs)
     finding = exclusion(expected, observed)
     return finding, {key: observed.get(key, Finding()) for key in sorted(expected)}
