@@ -56,11 +56,26 @@
       "boutique/runtime/45",
       "boutique/infrastructure/1",
       "boutique/infrastructure/20",
-      "boutique/infrastructure/40"
+      "boutique/infrastructure/40",
+      "boutique/runtime/5",
+      "boutique/runtime/10",
+      "boutique/runtime/20",
+      "boutique/runtime/25",
+      "boutique/runtime/35",
+      "boutique/runtime/40",
+      "boutique/performance/1",
+      "boutique/performance/8",
+      "boutique/performance/12",
+      "boutique/performance/15",
+      "boutique/performance/18",
+      "boutique/performance/22",
+      "boutique/performance/29"
     ],
     "historical_exposure_status": "not exhaustively reconciled; no remaining case is declared blind by this cohort",
     "service_probe": "all 54 Boutique service cases: native recorded-query enumeration",
     "startup_probe": "all 62 Boutique startup cases: native recorded-query enumeration",
-    "infrastructure_probe": "configured in CI, execution not yet verified; detailed reads recorded separately"
+    "infrastructure_probe": "configured in CI, execution not yet verified; detailed reads recorded separately",
+    "runtime_probe": "configured in CI, execution not yet verified",
+    "performance_probe": "configured in CI, execution not yet verified"
   }
 }
