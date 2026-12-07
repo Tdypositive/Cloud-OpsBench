@@ -4,10 +4,23 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from run_development import ARMS, FOUR_ARMS, acquisition, acceptance, make_plan, verify_plan, summarize_records, arm_record
+from run_development import ARMS, FOUR_ARMS, acquisition, acceptance, load_cohort, make_plan, verify_plan, summarize_records, arm_record
 
 
 class DevelopmentTest(unittest.TestCase):
+    def test_cohort_has_explicit_development_only_scope(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "cohort.json"
+            path.write_text(json.dumps({"schema": 1, "purpose": "development_only_not_confirmatory_test",
+                                        "cases": ["boutique/admission/41"]}), encoding="utf-8")
+            cases, digest = load_cohort(path)
+            self.assertEqual(cases, ["boutique/admission/41"])
+            self.assertEqual(len(digest), 64)
+            path.write_text(json.dumps({"schema": 1, "purpose": "confirmatory_test",
+                                        "cases": ["boutique/admission/41"]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_cohort(path)
+
     def test_plan_freezes_explicit_cases_and_fingerprints(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
