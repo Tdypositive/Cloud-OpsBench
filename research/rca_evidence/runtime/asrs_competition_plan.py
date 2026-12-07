@@ -8,6 +8,14 @@ import json
 from cdea_actions import select_check, validated_arguments
 
 
+def rival_read_set(details):
+    """Prefer local missing evidence; only then investigate capture context."""
+    checks = details.get("next_checks", [])
+    if checks:
+        return checks, bool(details.get("all_next_checks_required")), "local_condition"
+    return details.get("competition_next_checks", []), False, "capture_context_only"
+
+
 def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining):
     lead = next(((c, info) for c, info in evaluated if c.identity == proposed), None)
     report = {"scope": "bounded_known_rivals_not_exhaustive_exclusion",
@@ -53,6 +61,8 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
                "unknown_conditions": unknown, "offered": 0, "admitted_distinct_reads": 0,
                "required_together": bool(details.get("all_next_checks_required")),
                "nominal_reads_to_batch": None}
+        if details.get("capture_counterwitness"):
+            row["capture_counterwitness"] = details["capture_counterwitness"]
         if "conflict" in local.values() or rival.conditions["X"] == "conflict":
             row["state"] = "conflicting_evidence"
         elif "refuted" in local.values():
@@ -60,7 +70,8 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
         elif not unknown:
             row["state"] = "local_bml_supported"
         else:
-            checks = details.get("next_checks", [])
+            checks, together, read_scope = rival_read_set(details)
+            row.update(required_together=together, read_scope=read_scope)
             keys, rejected = set(), 0
             for offer in checks:
                 _, admitted = select_check([offer], ledger, registry)
@@ -82,7 +93,8 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
             cost = (len(keys) if row["required_together"] else 1) if complete else None
             row["nominal_reads_to_batch"] = cost
             if not checks:
-                row["state"] = "unknown_no_validated_offer"
+                row["state"] = ("unknown_capture_counterwitness_only" if row.get("capture_counterwitness")
+                                else "unknown_no_validated_offer")
             elif not complete:
                 row["state"] = "unknown_no_admitted_batch"
             elif cost > remaining:
