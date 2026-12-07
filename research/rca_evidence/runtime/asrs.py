@@ -69,9 +69,18 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
                         if args is not None:
                             key = json.dumps([row["tool"], args], sort_keys=True)
                             wires[key] = {"tool": row["tool"], "arguments": args}
-                    moves = [Action(key, frozenset({"verify:snapshot_controller"})) for key in wires]
-                    plan = gap_plan([Gap("verify:snapshot_controller", "missing")], (), moves,
-                                    attempted, max(0, self.tools.remaining), strategy=self.settings.acquisition)
+                    together = details.get("all_next_checks_required", False)
+                    if together:
+                        # A rejected member of a required read set cannot be
+                        # silently dropped to create an apparently viable plan.
+                        complete = len(wires) == len(checks)
+                        moves = [Action(key, frozenset({"verify:read:" + key})) for key in wires] if complete else []
+                        goals = [Gap("verify:read:" + key, "missing") for key in wires] if complete else [Gap("verify:incomplete_read_set", "missing")]
+                    else:
+                        moves = [Action(key, frozenset({"verify:snapshot_controller"})) for key in wires]
+                        goals = [Gap("verify:snapshot_controller", "missing")]
+                    plan = gap_plan(goals, (), moves, attempted, max(0, self.tools.remaining),
+                                    strategy=self.settings.acquisition, required_together=together)
                     event["runtime_plan"] = plan
                     action = wires.get(plan["selected"])
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
