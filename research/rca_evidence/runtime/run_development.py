@@ -22,6 +22,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from cdea import DEFAULT_TOOL_LIMIT
+from acquisition_trace import collect as collect_acquisition_trace, aggregate as aggregate_acquisition_trace
 
 ROOT = Path(__file__).resolve().parents[3]
 ARMS = ("historical", "strict", "bml_ablation")
@@ -188,7 +189,10 @@ def arm_record(path, arm, case):
                 or arm == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
                 or acceptance(arm) == "bml_ablation" and gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"):
             raise ValueError("Accepted result lacks its required policy decision")
+    advice_path = path / "advice.json"
+    acquisition_trace = collect_acquisition_trace(read(advice_path) if advice_path.is_file() else None, events)
     return {"case": case, "arm": arm, "status": result["status"], "tools": result["tools"],
+            "acquisition_trace": acquisition_trace,
             "model_calls": result["model_calls"], "settings": result["settings"],
             "native_tool_steps": sum(s.get("action_type") == "tool" for s in trace["steps"]),
             "ledger_automatic_reads": sum(e["step"] < 0 for e in ledger),
@@ -226,6 +230,7 @@ def summarize_records(cases, records, arms=ARMS):
             "automatic_ledger_reads": sum(r["ledger_automatic_reads"] for r in completed),
             "x_only_abstentions": sum(r["x_only_block"] for r in completed),
             "gate_reasons": dict(Counter(r["gate_reason"] for r in completed if r["gate_reason"])),
+            "acquisition_trace": aggregate_acquisition_trace(completed),
         }
     transitions = {}
     for arm in arms[1:]:
