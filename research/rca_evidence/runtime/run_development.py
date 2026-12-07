@@ -79,8 +79,18 @@ def case_fingerprint(root, case):
     return files
 
 
+def load_cohort(path):
+    raw = path.read_bytes()
+    cohort = json.loads(raw)
+    if (cohort.get("schema") != 1 or cohort.get("purpose") != "development_only_not_confirmatory_test"
+            or not isinstance(cohort.get("cases"), list) or not cohort["cases"]
+            or not all(isinstance(case, str) for case in cohort["cases"])):
+        raise ValueError("Only explicit development cohorts are supported")
+    return cohort["cases"], sha256(raw).hexdigest()
+
+
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None):
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
     if not model or min(tools, models, diagnostic_tokens, review_tokens) <= 0:
@@ -95,7 +105,7 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
         rng.shuffle(arms)
         assignments.append({"case": case, "arms": arms, "files": case_fingerprint(root, case)})
     return {"schema": 1, "purpose": "development_only_not_confirmatory_test",
-            "code_revision": code_revision, "seed": seed, "model": model,
+            "code_revision": code_revision, "cohort_sha256": cohort_sha256, "seed": seed, "model": model,
             "temperature": temperature, "qwen": qwen, "arms": list(selected_arms),
             "settings": {"tools": tools, "models": models,
                          "diagnostic_tokens": diagnostic_tokens, "review_tokens": review_tokens},
@@ -299,7 +309,9 @@ def main():
     parser.add_argument("--data-root", type=Path, default=ROOT)
     commands = parser.add_subparsers(dest="command", required=True)
     prepare = commands.add_parser("prepare")
-    prepare.add_argument("--case", action="append", required=True)
+    selection = prepare.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--case", action="append")
+    selection.add_argument("--cohort", type=Path, help="Explicit exposed development cohort JSON")
     prepare.add_argument("--plan", type=Path, required=True)
     prepare.add_argument("--model", required=True)
     prepare.add_argument("--temperature", type=float, default=0.6)
@@ -321,10 +333,12 @@ def main():
     args = parser.parse_args()
     root = args.data_root.resolve()
     if args.command == "prepare":
-        plan = make_plan(root, args.case, model=args.model, temperature=args.temperature,
+        cases, cohort_sha256 = load_cohort(args.cohort) if args.cohort else (args.case, None)
+        plan = make_plan(root, cases, model=args.model, temperature=args.temperature,
                          qwen=args.qwen, tools=args.tools, models=args.models,
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
-                         seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation)
+                         seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation,
+                         cohort_sha256=cohort_sha256)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
     elif args.command == "run":
