@@ -200,10 +200,9 @@ def probe_creation(root):
     from adapters import engine
     from asrs_snapshot import CREATION_CAUSES, ACCOUNT_CAUSE, evaluate_snapshot, creation_view
     from evidence_ledger import EvidenceLedger
-    from tools.snapshot import KubernetesTools
-
     rows = []
     with engine(root) as runtime:
+        from tools.snapshot import KubernetesTools
         rules = runtime.component.load_rules()
         for cache, case in case_paths(root, "boutique"):
             if case.split("/")[1] != "admission":
