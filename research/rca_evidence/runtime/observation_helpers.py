@@ -56,3 +56,54 @@ SCHEDULING_EVENT = re.compile(
     re.MULTILINE,
 )
 REASON_SEPARATOR = re.compile(r",\s*(?=[1-9]\d* node\(s\))")
+
+
+# Extracted from cloudopsbench_path_audit/audit_cold_start.py.
+def field(text, key):
+    prefix = key + ":"
+    return next(
+        (line.strip()[len(prefix):].strip() for line in text.splitlines()
+         if line.strip().startswith(prefix)),
+        "",
+    )
+
+
+def rows(text, prefix):
+    lines = text.splitlines()
+    if not lines or not lines[0].split()[:len(prefix)] == prefix:
+        return {}
+    return {parts[0]: parts for line in lines[1:] if (parts := line.split())}
+
+
+def label_map(text):
+    matches = text.split(",")
+    if not text or any("=" not in value for value in matches):
+        return None
+    return dict(part.split("=", 1) for part in matches)
+
+
+# Extracted from run_pilot.py.
+def named(raw, namespace, name):
+    return field(raw, "Name") == name and field(raw, "Namespace") == namespace
+
+
+# Extracted from cloudopsbench_path_audit/evidence_semantics.py.
+SNAPSHOT_UNKNOWN = re.compile(
+    r"^(?:no (?:matching|resources\b|[\w-]+ found\b|(?:recent|error) logs found\b)|"
+    r"connection failed\b|error from server \(notfound\))",
+    re.IGNORECASE,
+)
+TOOL_ERROR = re.compile(r"^(?:error\b|an unexpected error\b|traceback\b)", re.IGNORECASE)
+
+
+def response_status(raw):
+    """A return without proven completeness cannot establish absence."""
+    if raw is None or raw == [] or raw == {}:
+        return "unknown"
+    if isinstance(raw, str):
+        raw = raw.strip()
+        if raw.casefold() in {"", "null", "none", "<none>", "[]", "{}"} or SNAPSHOT_UNKNOWN.match(raw):
+            return "unknown"
+        if TOOL_ERROR.match(raw):
+            return "error"
+    return "observed"
