@@ -282,7 +282,7 @@ def arm_record(path, arm, case):
         raise ValueError("Model request journal disagrees with charged model calls")
     elapsed = read(path / "execution.json").get("elapsed_seconds") if (path / "execution.json").is_file() else None
     advice_path = path / "advice.json"
-    acquisition_trace = collect_acquisition_trace(read(advice_path) if advice_path.is_file() else None, events)
+    acquisition_trace = collect_acquisition_trace(read(advice_path) if advice_path.is_file() else None, events, trace)
     return {"case": case, "arm": arm, "status": result["status"], "tools": result["tools"],
             "acquisition_trace": acquisition_trace, "model_accounting": accounting,
             "elapsed_seconds": elapsed,
