@@ -14,7 +14,7 @@ def decode(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def dispatch_incident(runtime, receipts, output, settings, sdk):
+def dispatch_incident(runtime, receipts, output, settings, sdk, *, legacy=False):
     kernel, core, r = runtime.kernel, runtime.kernel.core, runtime.kernel.r
     namespace = receipts["report"]["namespace"]
     if receipts["request"]["request_id"] != receipts["report"]["request_id"]:
@@ -26,15 +26,19 @@ def dispatch_incident(runtime, receipts, output, settings, sdk):
     registry = runtime.registry(receipts)
     description = core.render_tools_description(registry)
     parser = core.OutputParser()
-    tools = r.BudgetedTools(registry, ledger, state, settings)
+    tools = (r.BudgetedTools(registry, ledger, state, settings) if legacy else
+             runtime.receipts.ReceiptTools(registry, ledger, state, settings, reuse=True))
     model = runtime.model_class(r.with_token_limit(sdk, settings.diagnostic_tokens), state, output / "model.jsonl")
     agent = core.CaseBudgetModel(model, state)
-    hook = incident_hooks(runtime)(ledger, tools, agent, registry, description, settings=settings,
-                                   review_model=r.ReviewView(model, sdk, settings))
+    hook = incident_hooks(runtime, legacy=legacy)(ledger, tools, agent, registry, description, settings=settings,
+                                                  review_model=r.ReviewView(model, sdk, settings))
     context = runtime.request_context(hook, description, namespace)
     skills = core.SymptomDagRegistry({}, {})
     core.CloudOpsHarness(context, agent, parser, tools, core.NativeCapture(), skills, hooks=hook).run_case(state)
-    return kernel.finish(output, "request-window", settings, state, parser, model, tools, ledger, hook, context)
+    result = kernel.finish(output, "request-window", settings, state, parser, model, tools, ledger, hook, context)
+    if not legacy:
+        kernel.save(output / "receipt_reuse.json", tools.identity_reuses)
+    return result
 
 
 def main():

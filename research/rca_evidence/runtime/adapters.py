@@ -34,13 +34,16 @@ def engine(data_root):
             if raw != migrated:
                 path.write_bytes(migrated)
         dual = workspace / STUDY / DUAL
-        roots = (native, dual / "v3.1配额独立采集对照", dual / "v3.1组件可用性核验", workspace / STUDY)
+        roots = (native, dual / "v3.1证据身份复用在线预实验", dual / "v3.1配额独立采集对照",
+                 dual / "v3.1组件可用性核验", workspace / STUDY)
         # Legacy modules retain their original paths for Python imports. These paths are isolated to this process.
         sys.path[:0] = [str(root) for root in roots]
         import cdea
         sys.modules["selection"] = cdea
         target = importlib.import_module("canonical_quota_target")
         component = importlib.import_module("run_component_live")
+        receipts = importlib.import_module("receipt_gate")
+        receipt_pilot = importlib.import_module("run_receipt_pilot")
         from budget_model import BudgetModel
         import budget_model
         from incident_quota_online import RequestContext, registry
@@ -52,7 +55,7 @@ def engine(data_root):
         kernel.core.SOURCE = data_root
         yield SimpleNamespace(kernel=kernel, component=raw_component, target=target, model_module=budget_model,
                               model_class=BudgetModel, registry=registry, prefix=prefix, request_context=RequestContext,
-                              request_question=QUESTION, data_root=data_root)
+                              request_question=QUESTION, data_root=data_root, receipts=receipts, receipt_pilot=receipt_pilot)
 
 
 @contextmanager

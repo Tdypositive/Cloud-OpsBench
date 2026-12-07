@@ -8,5 +8,7 @@ def snapshot_hooks(engine):
                    controller_route=True, template_route=True, workload_route=True)
 
 
-def incident_hooks(engine):
-    return engine.target.CanonicalQuotaASRS
+def incident_hooks(engine, *, legacy=False):
+    if legacy:
+        return engine.target.CanonicalQuotaASRS
+    return partial(engine.receipts.ReceiptASRS, reuse=True)

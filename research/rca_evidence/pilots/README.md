@@ -16,6 +16,7 @@
 - [v3.1补查闭环跨机制预实验](experiments/cross-mechanism-followup/README.md)
 - [v3.1配额报障在线验收](experiments/quota-request-attribution/README.md)
 - [v3.1配额独立采集对照](experiments/quota-independent-comparison/README.md)
+- [v3.1证据身份复用在线预实验](experiments/receipt-identity-reuse/README.md)
 
 [完整产物清单](manifest.csv)列出原路径、核验哈希和归档位置。原 SHA-256 为空时与发布 SHA-256 相同。归档按内容哈希保存一份，使用 `runtime/run_agent.py restore` 恢复目录。已验证的失败、暂缓和纠正均保存在原实验轨迹。
 

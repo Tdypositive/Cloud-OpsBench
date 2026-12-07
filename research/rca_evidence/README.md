@@ -19,7 +19,7 @@ python research/rca_evidence/runtime/run_agent.py check
 python research/rca_evidence/runtime/smoke_test.py
 ```
 
-`smoke_test.py` 在两条已记录的真实模型轨迹上复现了快照与报障提交，逐轮核对原提示哈希且不发出模型请求。开发版运行时从去重归档里加载实际实验依赖，只在临时目录内解析路径。CDEA 选择器可直接阅读，ASRS、账本以及完整的冻结源代码均有索引和校验值。
+`smoke_test.py` 复现归档中的快照、报障及证据身份复用轨迹，逐轮核对原提示哈希且不发出模型请求。开发版运行时从去重归档里加载实际实验依赖，只在临时目录内解析路径。CDEA 选择器可直接阅读，ASRS、账本以及完整的冻结源代码均有索引和校验值。
 
 真实模型运行通过环境变量配置 `RCA_API_KEY` 和 `RCA_API_BASE`。`RCA_MODEL` 或 `--model` 指定兼容模型，Qwen 环境可以加 `--qwen`。提交和重审与其他模型调用共享预算。
 
@@ -38,7 +38,9 @@ python research/rca_evidence/runtime/run_agent.py incident --model YOUR_MODEL_ID
   --window r01 --output results/rca-v31-incident
 ```
 
-配额的命名空间格式修正包含在 `incident` 入口，依据是固定模型复核回放。按审计身份复用不同入口中的同一份记录，以及调度接替的实验专用采集适配器，各保留其已验证的范围。`pilots/manifest.csv` 中的 `sha256` 指发布内容。`source_sha256` 为空时原始内容与发布内容相同。本机路径已泛化的文件会标记为 `paths_generalized`。归档恢复命令可按路径前缀定位并校验原结果，旧运行的预算、评分、失败和暂缓记录同样可以查到。
+`incident` 包含配额命名空间规范化和准入审计身份复用。记录身份包括采集批次、命名空间和审计编号，归因仍核验时点及工作负载身份。同编号的冲突内容保持未决，缺少可匹配的关键记录时保留暂缓。[新采集的真实 Qwen 预实验](pilots/experiments/receipt-identity-reuse/README.md)提供运行轨迹和本地边界回放。调度接替的实验专用采集适配器仍按其自身范围记录。
+
+`pilots/manifest.csv` 中的 `sha256` 指发布内容。`source_sha256` 为空时原始内容与发布内容相同。本机路径已泛化的文件会标记为 `paths_generalized`。归档恢复命令可按路径前缀定位并校验原结果，旧运行的预算、评分、失败和暂缓记录同样可以查到。
 
 ## 研究分支原型与历史复现
 
