@@ -95,3 +95,40 @@ and ServiceAccount lookup identity/result. Bind records to a verified
 request identity and source, and preserve missing/skipped checks as unknown.
 This requires a real instrumented lab run and comparison against an
 unmodified control; it is not implemented by this probe.
+
+## Version-pinned instrumentation requirements (reference: upstream v1.32.0)
+
+These are implementation requirements, not an implemented server patch.
+Use the exact server build (including distribution patches), not merely its
+minor version, before applying any instrumentation.
+
+* [ServiceAccount Admit/Validate](https://github.com/kubernetes/kubernetes/blob/v1.32.0/plugin/pkg/admission/serviceaccount/admission.go#L138-L238):
+  record actual lookup outcomes separately in each invocation and phase,
+  including effective namespace/account name, found object UID/version,
+  not-found versus other error, and skipped/mirror-Pod paths.
+* [Quota checkQuotas](https://github.com/kubernetes/kubernetes/blob/v1.32.0/staging/src/k8s.io/apiserver/pkg/admission/plugin/resourcequota/controller.go#L228-L345):
+  record per-waiter evaluation and update result, retry index and quota
+  inventory membership. Retry input may be a subset of the initial inventory.
+* [Quota CheckRequest](https://github.com/kubernetes/kubernetes/blob/v1.32.0/staging/src/k8s.io/apiserver/pkg/admission/plugin/resourcequota/controller.go#L412-L590):
+  record evaluator applicability, scope matching, constraint/usage errors,
+  effective deltaUsage, relevant hard/used values and dimension outcomes.
+  Record the exact early-return reason and which quotas were not evaluated.
+  Do not evaluate skipped quotas by changing the live decision path.
+
+Records must distinguish the request audit identity from the plugin invocation
+identity and quota retry identity. A passing comparison from an earlier round
+is not proof about a later failed round. The first rejected quota does not
+establish that all other quotas passed. A successful lookup in Admit is not
+automatically proof about Validate. An absent record remains unknown.
+
+Even complete execution coverage is narrower than causal competitor coverage.
+If one plugin prevents a later plugin from running, the later mechanism is
+unknown, not refuted. A separately identified shadow evaluation may be useful
+for counterfactual research, but must never be mislabeled as an executed
+admission check. Keep it separate from live observations and validate any
+counterfactual assumptions experimentally.
+
+Before using instrumented data for RCA, compare instrumented and unmodified
+servers using identical isolated probe configurations. Verify response codes,
+quota accounting, effective objects and error classifications, and measure
+instrumentation overhead. Do not expose injection truth to the agent.
