@@ -43,6 +43,8 @@ def engine(data_root):
         target = importlib.import_module("canonical_quota_target")
         component = importlib.import_module("run_component_live")
         receipts = importlib.import_module("receipt_gate")
+        from asrs_receipts import guard_receipt_assessor
+        receipts.identity_assess = guard_receipt_assessor(receipts.quota, receipts.identity_assess)
         receipt_pilot = importlib.import_module("run_receipt_pilot")
         from budget_model import BudgetModel
         import budget_model
