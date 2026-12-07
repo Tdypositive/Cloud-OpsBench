@@ -72,11 +72,17 @@ jobs:
         run: python research/rca_evidence/runtime/run_development.py prepare --cohort research/rca_evidence/runtime/development_cohort.json --include-cdea-ablation --model frozen-fixture-not-live --plan "${{ runner.temp }}/development-cohort-validation.json"
       - name: Probe recorded scheduling placement
         run: python research/rca_evidence/runtime/benchmark_scheduling_probe.py --out "${{ runner.temp }}/benchmark-scheduling-probe.json"
+      - name: Probe recorded service and startup evidence
+        run: |
+          python research/rca_evidence/runtime/benchmark_scheduling_probe.py --category service --out "${{ runner.temp }}/benchmark-service-probe.json"
+          python research/rca_evidence/runtime/benchmark_scheduling_probe.py --category startup --out "${{ runner.temp }}/benchmark-startup-probe.json"
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark-evidence-audit
           path: |
             ${{ runner.temp }}/benchmark-evidence-audit.json
             ${{ runner.temp }}/benchmark-scheduling-probe.json
+            ${{ runner.temp }}/benchmark-service-probe.json
+            ${{ runner.temp }}/benchmark-startup-probe.json
           if-no-files-found: error
           retention-days: 30
