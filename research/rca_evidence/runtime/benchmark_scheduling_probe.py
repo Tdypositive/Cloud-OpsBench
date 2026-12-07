@@ -1,4 +1,4 @@
-"""Label-blind native-read probe of the Boutique scheduling category.
+"""Label-blind native-read probe of supported Boutique snapshot categories.
 
 The recorded query-key enumeration is an oracle source-availability analysis,
 not the autonomous Agent's trajectory, accuracy, or efficiency.
@@ -11,11 +11,17 @@ from types import SimpleNamespace
 
 from benchmark_evidence_audit import ROOT, case_paths, parsed_queries, RESOURCE_KINDS
 from asrs_scheduling import CAUSES
+from asrs_workload import SERVICE_CAUSES, STARTUP_CAUSES
 from asrs_decision import decide
-from observation_helpers import response_status
 
 
-def probe(root):
+CAUSES_BY_CATEGORY = {"scheduling": CAUSES, "service": SERVICE_CAUSES, "startup": STARTUP_CAUSES}
+
+
+def probe(root, category="scheduling"):
+    if category not in CAUSES_BY_CATEGORY:
+        raise ValueError("Unsupported category")
+    causes = CAUSES_BY_CATEGORY[category]
     from adapters import engine
     from evidence_ledger import EvidenceLedger
     from asrs_snapshot import evaluate_snapshot
@@ -24,7 +30,7 @@ def probe(root):
         from tools.snapshot import KubernetesTools
         rules = runtime.component.load_rules()
         for cache, case in case_paths(root, "boutique"):
-            if case.split("/")[1] != "scheduling":
+            if case.split("/")[1] != category:
                 continue
             recorded = json.loads(cache.read_bytes())
             native = KubernetesTools(str(cache.parent), system="boutique", namespace="boutique")
@@ -33,7 +39,7 @@ def probe(root):
             for tool, args, _ in parsed_queries(recorded):
                 kind = RESOURCE_KINDS.get(args.get("resource_type"))
                 if tool == "DescribeResource":
-                    if kind not in {"pod", "replicaset", "deployment", "node"} or not args.get("name"):
+                    if kind not in {"pod", "replicaset", "deployment", "node", "service"} or not args.get("name"):
                         continue
                     if kind != "node" and args.get("namespace") != "boutique":
                         continue
@@ -54,11 +60,18 @@ def probe(root):
                     raw = json.dumps(raw, ensure_ascii=False)
                 ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1, action_name=tool,
                               action_input=args, observation=raw, error=error))
-            apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
-                    if pod["status"] == "Pending" and pod["scheduler_events"] and (pod.get("labels") or {}).get("app")}
+            if category == "scheduling":
+                apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
+                        if pod["status"] == "Pending" and pod["scheduler_events"] and (pod.get("labels") or {}).get("app")}
+            elif category == "startup":
+                apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
+                        if pod["status"] == "Pending" and (pod.get("labels") or {}).get("app")}
+            else:
+                apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
+                        if pod["status"] == "Running" and (pod.get("labels") or {}).get("app")}
             candidates, details = [], []
             for app in sorted(apps):
-                for cause in sorted(CAUSES):
+                for cause in sorted(causes):
                     candidate, info = evaluate_snapshot(ledger, {"root_cause": cause, "fault_object": "app/" + app},
                                                         runtime.component, rules)
                     candidates.append(candidate)
@@ -66,7 +79,9 @@ def probe(root):
                                     "conditions": {k: v.value for k, v in candidate.conditions.items()},
                                     "blocked_nodes": info.get("blocked_nodes", {}),
                                     "link_limit": info.get("link_limit"), "reason": info.get("reason"),
-                                    "unclassified_restrictions": info.get("unclassified_restrictions", [])})
+                                    "unclassified_restrictions": info.get("unclassified_restrictions", []),
+                                    "local_mechanisms": info.get("local_mechanisms", []),
+                                    "coverage_limits": info.get("coverage_limits", [])})
             local = [candidate.identity for candidate in candidates
                      if decide(candidates, scope="snapshot", proposed=candidate.identity, format_valid=True,
                                remaining_tools=0, remaining_models=0,
@@ -74,13 +89,14 @@ def probe(root):
             rows.append({"case": case, "native_reads": len(ledger.entries), "pending_apps": sorted(apps),
                          "candidates": details, "local_ablation_opportunities": local})
     if not rows:
-        raise ValueError("No Boutique scheduling caches found")
+        raise ValueError("No Boutique " + category + " caches found")
     candidates = [c for row in rows for c in row["candidates"]]
     local = [identity for row in rows for identity in row["local_ablation_opportunities"]]
     by_cause = dict(Counter(identity.split("@", 1)[0] for identity in local))
     bml = [c for c in candidates if all(c["conditions"][k] == "supported" for k in "BML")]
     return {"scope": "oracle_native_read_opportunity_not_agent_performance",
-            "cases": len(rows), "cases_with_pending_apps": sum(bool(row["pending_apps"]) for row in rows),
+            "category": category, "cases": len(rows), "cases_with_candidate_apps": sum(bool(row["pending_apps"]) for row in rows),
+            "cases_with_pending_apps": sum(bool(row["pending_apps"]) for row in rows) if category != "service" else None,
             "candidate_count": len(candidates), "bml_supported": len(bml),
             "bml_supported_by_x": dict(Counter(c["conditions"]["X"] for c in bml)),
             "fully_qualified": sum(all(v == "supported" for v in c["conditions"].values()) for c in candidates),
@@ -91,9 +107,10 @@ def probe(root):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, default=ROOT)
+    parser.add_argument("--category", choices=tuple(CAUSES_BY_CATEGORY), default="scheduling")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    result = probe(args.data_root)
+    result = probe(args.data_root, args.category)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, ensure_ascii=False, indent=2, sort_keys=True)
