@@ -17,6 +17,8 @@ class Check:
     role: str
     tool: str
     arguments: dict
+    read_groups: tuple = ()
+    evidence_refs: tuple = ()
 
     @property
     def signature(self):
