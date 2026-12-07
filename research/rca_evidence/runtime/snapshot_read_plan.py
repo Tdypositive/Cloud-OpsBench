@@ -18,6 +18,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     distinct_batches = {}
     lead_reachable = False
     lead_reads, lead_minimum = set(), None
+    lead_options = ()
     for candidate, info in evaluated:
         conditions = candidate.conditions
         unknown = [k for k in "BML" if conditions[k] == "unknown"]
@@ -60,13 +61,25 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
         if candidate.identity == proposed and group["within_budget"]:
             lead_reachable = True
             lead_reads, lead_minimum = set(current), count
+            lead_options = (frozenset(current),) if together else tuple(frozenset({key}) for key in current)
         # Multiple hypotheses may ask for exactly the same read batch.
         # Collapse that batch before ranking so adding more cause labels
         # cannot inflate its priority without adding a distinct obligation.
         batch_key = json.dumps([together, sorted(current)], ensure_ascii=False)
         batch = distinct_batches.setdefault(batch_key, {"candidates": [], "reads": current, "together": together})
         batch["candidates"].append(candidate.identity)
+    # A rival may fit the total budget in isolation yet be impossible to
+    # finish without spending calls required by the lead. Count shared reads
+    # once, and only expose a rival goal if at least one joint completion fits.
+    budget_incompatible = []
     for batch_key, batch in sorted(distinct_batches.items()):
+        options = ((frozenset(batch["reads"]),) if batch["together"] else
+                   tuple(frozenset({key}) for key in batch["reads"]))
+        joint = min((len(lead | rival) for lead in lead_options for rival in options), default=None)
+        batch["joint_minimum"] = joint
+        if joint is None or joint > remaining:
+            budget_incompatible.append(batch_key)
+            continue
         slots = set()
         for key, wire in batch["reads"].items():
             slot = json.dumps([batch_key, key], ensure_ascii=False)
@@ -91,9 +104,13 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                 candidate_read_sets=groups, lead_batch_within_budget=lead_reachable,
                 lead_batch_budget_reserved=reserve,
                 distinct_read_batches=[{"candidates": sorted(batch["candidates"]),
-                                        "reads": sorted(batch["reads"]), "required_together": batch["together"]}
+                                        "reads": sorted(batch["reads"]), "required_together": batch["together"],
+                                        "nominal_joint_calls_with_lead": batch["joint_minimum"],
+                                        "jointly_within_budget": batch["joint_minimum"] is not None and batch["joint_minimum"] <= remaining}
                                        for _, batch in sorted(distinct_batches.items())],
-                shared_read_actions=sum(len(slots) > 1 for slots in outputs.values()),
+                budget_incompatible_batches=len(budget_incompatible),
+                shared_read_actions=sum(len(slots) > 1 for key, slots in outputs.items()
+                                        if not reserve or key in lead_reads),
                 required_together=any(g["required_together"] for g in groups))
     if not lead_reachable:
         plan["scope_limit"] = "lead_current_read_batch_not_admitted_or_not_within_budget"
