@@ -1,7 +1,10 @@
 import unittest
+from types import SimpleNamespace
+
+from evidence_ledger import EvidenceLedger
 
 from asrs_runtime_faults import (probe_evidence, memory_context, LIVE_PROTOCOL, LIVE_PORT,
-                                  READY_PROTOCOL, READY_PORT)
+                                  READY_PROTOCOL, READY_PORT, MEMORY_LIMIT, runtime_conditions)
 
 
 class RuntimeProbeTest(unittest.TestCase):
@@ -58,6 +61,65 @@ class RuntimeProbeTest(unittest.TestCase):
         self.assertEqual(context["memory_limit_bytes"], "5242880")
         self.assertTrue(context["sandbox_oom_hint"])
         self.assertEqual(context["causal_limit_attribution"], "unverified")
+
+
+class RuntimeBindingTest(unittest.TestCase):
+    def setUp(self):
+        self.ledger = EvidenceLedger("demo")
+        self.raw = ("Name: app-rs-p\nNamespace: demo\nLabels: app=app\n"
+                    "Controlled By: ReplicaSet/app-rs\nStatus: Running\nIP: 10.0.0.1\n"
+                    "Containers:\n  server:\n    Port: 9555/TCP\n    State: Running\n"
+                    "    Ready: True\n    Restart Count: 2\n"
+                    "    Liveness: http-get http://:9555/ delay=5s timeout=1s period=10s\n"
+                    "    Readiness: grpc <pod>:9555 delay=5s timeout=1s period=10s\n"
+                    "Conditions:\n  Ready True\nEvents:\n"
+                    'Warning Unhealthy 1s kubelet Liveness probe failed: Get "http://10.0.0.1:9555/": malformed HTTP response\n'
+                    "Normal Killing 1s kubelet Container server failed liveness probe, will be restarted\n")
+
+    def append(self, kind, name, raw):
+        self.ledger.append(SimpleNamespace(step_id=len(self.ledger.entries) + 1,
+            action_name="DescribeResource", action_input={"resource_type": kind, "name": name, "namespace": "demo"},
+            observation=raw, error=None))
+
+    def owners(self):
+        self.append("replicasets", "app-rs", "Name: app-rs\nNamespace: demo\nControlled By: Deployment/app\n")
+        self.append("deployments", "app", "Name: app\nNamespace: demo\nNewReplicaSet: app-rs (1/1 replicas created)\n")
+
+    def evaluate(self, cause=LIVE_PROTOCOL, target="app/app"):
+        return runtime_conditions(self.ledger, {"root_cause": cause, "fault_object": target})
+
+    def test_complete_owner_chain_required_for_runtime_evidence(self):
+        self.append("pods", "app-rs-p", self.raw)
+        candidate, info = self.evaluate()
+        self.assertTrue(all(v == "unknown" for v in candidate.conditions.values()))
+        self.assertEqual(info["next_checks"][0]["arguments"]["name"], "app-rs")
+        self.owners()
+        candidate, _ = self.evaluate()
+        self.assertEqual(candidate.conditions, dict(B="supported", M="supported", L="supported", X="unknown"))
+        self.assertEqual(candidate.linkage.positive, {1, 2, 3})
+        self.assertTrue(all(v == "unknown" for v in self.evaluate(target="app/other")[0].conditions.values()))
+
+    def test_conflicting_pod_source_blocks_linkage(self):
+        self.append("pods", "app-rs-p", self.raw)
+        self.owners()
+        self.append("pods", "app-rs-p", self.raw.replace("Restart Count: 2", "Restart Count: 0"))
+        candidate, _ = self.evaluate()
+        self.assertEqual(candidate.binding.verdict, "conflict")
+        self.assertEqual(candidate.binding.source_conflicts, {1, 4})
+        self.assertEqual(candidate.linkage.verdict, "unknown")
+
+    def test_bound_sandbox_oom_does_not_prove_memory_limit_cause(self):
+        raw = ("Name: app-rs-p\nNamespace: demo\nLabels: app=app\n"
+               "Controlled By: ReplicaSet/app-rs\nStatus: Pending\nContainers:\n"
+               "  server:\n    State: Waiting\n      Reason: ContainerCreating\n    Ready: False\n"
+               "    Limits:\n      memory: 5Mi\nEvents:\n"
+               "Warning FailedCreatePodSandBox 2s kubelet container init was OOM-killed (memory limit too low?)\n")
+        self.append("pods", "app-rs-p", raw)
+        self.owners()
+        candidate, info = self.evaluate(MEMORY_LIMIT)
+        self.assertEqual(candidate.conditions, dict(B="supported", M="unknown", L="unknown", X="unknown"))
+        self.assertEqual(info["memory_context"]["memory_limit_bytes"], "5242880")
+        self.assertTrue(info["memory_context"]["sandbox_oom_hint"])
 
 
 if __name__ == "__main__":
