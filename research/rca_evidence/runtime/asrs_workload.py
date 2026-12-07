@@ -1,0 +1,251 @@
+"""Snapshot workload validators over recorded observations only.
+
+Service linkage is local route configuration/endpoint impact, not a proven
+request failure. Native connectivity cache misses are indistinguishable from
+negative returns and never certify L. Startup linkage is the captured current
+container waiting state, not the duration of a registry outage.
+"""
+import re
+
+from asrs_decision import Candidate, Finding
+from asrs_competitors import exclusion
+from observation_helpers import field, named, label_map
+from asrs_scheduling import observed_rows, descriptions, same_read, check
+
+SELECTOR = "service_selector_mismatch"
+PORT = "service_port_mapping_mismatch"
+PROTOCOL = "service_protocol_mismatch"
+SERVICE_CAUSES = frozenset({SELECTOR, PORT, PROTOCOL})
+DNS = "image_registry_dns_failure"
+IMAGE = "incorrect_image_reference"
+PULL_SECRET = "missing_image_pull_secret"
+STARTUP_CAUSES = frozenset({DNS, IMAGE, PULL_SECRET})
+
+
+def top_field(raw, key):
+    """Distinguish an empty displayed field from a missing field."""
+    matches = re.findall(rf"(?m)^{re.escape(key)}:[ \t]*([^\r\n]*)$", raw)
+    return matches[0].strip() if len(matches) == 1 else None
+
+
+def app_pods(ledger, app, *, state):
+    return sorted({pod["name"] for _, pod in ledger.facts("pod")
+                   if (pod.get("labels") or {}).get("app") == app and pod["status"] == state})
+
+
+def bound_pod(ledger, app, name, rows, info):
+    ns = ledger.namespace
+    reads = descriptions(rows, ns, "pods", name)
+    pod_ref, pod = same_read(reads)
+    if not pod or not named(pod, ns, name):
+        return Finding(source_conflicts=frozenset(ref for ref, _ in reads)) if len(reads) > 1 else Finding(), None
+    owner = field(pod, "Controlled By")
+    if not owner.startswith("ReplicaSet/"):
+        return Finding(), None
+    replica = owner.split("/", 1)[1]
+    rs_reads = descriptions(rows, ns, "replicasets", replica)
+    rs_ref, rs = same_read(rs_reads)
+    if not rs_reads:
+        info["next_checks"] = [check("DescribeResource", {"resource_type": "replicaset", "name": replica, "namespace": ns},
+                                    pod_ref, "The ReplicaSet is owned by the intended application.",
+                                    "The ReplicaSet does not bind the application.")]
+        return Finding(), None
+    if not rs:
+        return Finding(source_conflicts=frozenset(ref for ref, _ in rs_reads)), None
+    if not named(rs, ns, replica) or field(rs, "Controlled By") != "Deployment/" + app:
+        return Finding(), None
+    ds = descriptions(rows, ns, "deployments", app)
+    dep_ref, dep = same_read(ds)
+    if not ds:
+        info["next_checks"] = [check("DescribeResource", {"resource_type": "deployment", "name": app, "namespace": ns},
+                                    rs_ref, "The observed ReplicaSet is active for the intended application.",
+                                    "The Deployment does not identify this as the active ReplicaSet.")]
+        return Finding(), None
+    if not dep:
+        return Finding(source_conflicts=frozenset(ref for ref, _ in ds)), None
+    if not named(dep, ns, app) or field(dep, "NewReplicaSet").split()[:1] != [replica]:
+        return Finding(), None
+    refs = frozenset({pod_ref, rs_ref, dep_ref})
+    info.update(pod=name, replicaset=replica)
+    return Finding(refs), pod
+
+
+def ready_pod(raw):
+    return (top_field(raw, "Status") == "Running"
+            and bool(re.search(r"(?m)^[ \t]+Ready[ \t]+True[ \t]*$", raw))
+            and bool(re.search(r"(?m)^[ \t]+ContainersReady[ \t]+True[ \t]*$", raw)))
+
+
+def declared_ready_ports(raw):
+    """Only explicit numeric port and matching TCP health-probe evidence."""
+    ports = {(int(p), proto) for p, proto in re.findall(r"(?m)^[ \t]+Port:[ \t]*(\d+)/(TCP|UDP|SCTP)[ \t]*$", raw)}
+    probe = {int(p) for p in re.findall(r"(?m)^[ \t]+Readiness:[ \t]+(?:grpc <pod>:|tcp-socket :)(\d+)\b", raw)}
+    return ports, {(port, "TCP") for port in probe if (port, "TCP") in ports}
+
+
+def service_port(raw):
+    port = top_field(raw, "Port")
+    target = top_field(raw, "TargetPort")
+    p = re.fullmatch(r"(?:\S+\s+)?(\d+)/(TCP|UDP|SCTP)", port or "")
+    t = re.fullmatch(r"(\d+)/(TCP|UDP|SCTP)", target or "")
+    if not p or not t or p[2] != t[2]:
+        return None
+    return int(p[1]), int(t[1]), t[2]
+
+
+def service_conditions(ledger, proposal):
+    cause, target = proposal["root_cause"], proposal["fault_object"]
+    ident = f"{cause}@{target}"
+    b = m = l = x = Finding()
+    info = {"validator": "snapshot_service", "link_scope": "captured_local_route_configuration",
+            "coverage": "unverified", "next_checks": [],
+            "coverage_limits": ["request_failure_not_independently_bound", "connectivity_cache_miss_ambiguous",
+                                "backend_listeners_not_exhaustively_observed"]}
+    def finish():
+        return Candidate(ident, "snapshot", b, m, l, x), info
+
+    if not target.startswith("app/") or not target[4:]:
+        return finish()
+    app = target[4:]
+    rows = observed_rows(ledger)
+    ns = ledger.namespace
+    services = [ (e["step"], raw) for e, raw in rows
+                if e["tool"] == "DescribeResource" and e["args"].get("resource_type") in {"service", "services", "svc"}
+                and e["args"].get("namespace") == ns and e["args"].get("name") == app]
+    service_ref, service = same_read(services)
+    if not service or not named(service, ns, app):
+        if len(services) > 1:
+            b = Finding(source_conflicts=frozenset(ref for ref, _ in services))
+        return finish()
+    # The same-name Service and a separately bound active application Pod
+    # are required. Never infer ownership from a substring.
+    names = app_pods(ledger, app, state="Running")
+    if len(names) != 1:
+        info["reason"] = "single_running_backend_not_bound"
+        return finish()
+    b, pod = bound_pod(ledger, app, names[0], rows, info)
+    if not b.positive:
+        return finish()
+    refs = b.positive | {service_ref}
+    b = Finding(refs)
+    if not ready_pod(pod):
+        info["reason"] = "backend_readiness_unverified"
+        return finish()
+    selector = label_map(top_field(service, "Selector") or "")
+    pod_labels = next((p["labels"] for _, p in ledger.facts("pod") if p["name"] == names[0]), None)
+    endpoints = top_field(service, "Endpoints")
+    if not selector or not pod_labels or endpoints is None:
+        return finish()
+    matched = all(pod_labels.get(k) == v for k, v in selector.items())
+    info["selector_matches_backend"] = matched
+    info["endpoint_field"] = "empty" if endpoints in ("", "<none>") else "populated"
+    mechanisms, linked = set(), set()
+    if not matched:
+        mechanisms.add(SELECTOR)
+        # A captured empty endpoint list and a healthy intended backend
+        # excluded by its labels establish a local selector impact.
+        if endpoints in ("", "<none>"):
+            linked.add(SELECTOR)
+    mapping = service_port(service)
+    if mapping and matched:
+        exposed, dst, protocol = mapping
+        ip = top_field(pod, "IP")
+        ports, probe = declared_ready_ports(pod)
+        endpoint = f"{ip}:{dst}" if ip else None
+        if endpoint and endpoints == endpoint and len(probe) == 1 and len(ports) == 1:
+            backend_port, backend_proto = next(iter(probe))
+            info.update(service_port=exposed, target_port=dst, target_protocol=protocol,
+                        ready_probe_port=backend_port, ready_probe_protocol=backend_proto)
+            if dst != backend_port:
+                mechanisms.add(PORT)
+            if protocol != backend_proto:
+                mechanisms.add(PROTOCOL)
+            # A port not declared/probed is not proof that no listener exists.
+            # A TCP-ready Pod behind a UDP-only route establishes protocol
+            # misalignment, not a measured failed request.
+            if protocol != backend_proto and dst == backend_port:
+                linked.add(PROTOCOL)
+            if dst != backend_port:
+                info["link_limit"] = "alternative_target_listener_not_independently_excluded"
+    if cause in mechanisms:
+        m = Finding(refs)
+    if cause in linked:
+        l = Finding(refs)
+    rivals = {k: Finding(refs) for k in linked - {cause}}
+    x = exclusion(SERVICE_CAUSES - {cause}, rivals)
+    info.update(local_mechanisms=sorted(mechanisms), locally_linked_mechanisms=sorted(linked))
+    return finish()
+
+
+def image_failure(raw):
+    """One captured non-ready container, its image, and matching pull errors."""
+    if top_field(raw, "Status") != "Pending":
+        return set(), "pod_not_pending"
+    # One explicit container only; multiple waiting containers require
+    # separate identity and current-failure binding.
+    images = re.findall(r"(?m)^[ \t]+Image:[ \t]*(\S+)[ \t]*$", raw)
+    states = re.findall(r"(?m)^[ \t]+State:[ \t]*(\S+)[ \t]*$", raw)
+    reasons = re.findall(r"(?m)^[ \t]+Reason:[ \t]*(\S+)[ \t]*$", raw)
+    if (len(images) != 1 or states != ["Waiting"] or len(reasons) != 1
+            or reasons[0] not in {"ErrImagePull", "ImagePullBackOff"}
+            or not re.search(r"(?m)^[ \t]+Ready:[ \t]*False[ \t]*$", raw)):
+        return set(), "single_waiting_image_not_bound"
+    image = images[0]
+    host = image.split("/", 1)[0]
+    matches = set()
+    unknown = False
+    for line in raw.splitlines():
+        if not re.match(r"\s*Warning\s+Failed\s+", line) or 'Failed to pull image "' not in line:
+            continue
+        error = re.search(r'Failed to pull image "([^"]+)": (.+)', line)
+        if not error or error[1] != image:
+            unknown = True
+            continue
+        message = error[2]
+        if re.search(r"\blookup " + re.escape(host) + r"\b.*\bno such host\b", message, re.I):
+            matches.add(DNS)
+        elif re.search(r"\bfailed to resolve reference\b", message, re.I) and re.search(
+                re.escape(image) + r": not found\s*$", message, re.I):
+            matches.add(IMAGE)
+        else:
+            unknown = True
+    return matches, "unclassified_or_ambiguous_pull_error" if unknown or len(matches) != 1 else None
+
+
+def startup_conditions(ledger, proposal):
+    cause, target = proposal["root_cause"], proposal["fault_object"]
+    ident = f"{cause}@{target}"
+    b = m = l = x = Finding()
+    info = {"validator": "snapshot_startup", "link_scope": "captured_container_waiting",
+            "coverage": "unverified", "next_checks": [],
+            "coverage_limits": ["registry_attempt_history_not_complete",
+                                "missing_secret_not_proven_by_auth_failure"]}
+    def finish():
+        return Candidate(ident, "snapshot", b, m, l, x), info
+    if not target.startswith("app/") or not target[4:]:
+        return finish()
+    app = target[4:]
+    names = app_pods(ledger, app, state="Pending")
+    if len(names) != 1:
+        return finish()
+    b, pod = bound_pod(ledger, app, names[0], observed_rows(ledger), info)
+    if not b.positive:
+        return finish()
+    mechanisms, limit = image_failure(pod)
+    refs = b.positive
+    info["local_mechanisms"] = sorted(mechanisms)
+    if cause in mechanisms:
+        m = Finding(refs)
+        if not limit:
+            l = Finding(refs)
+    if limit:
+        info["link_limit"] = limit
+    # An explicit inability to retrieve a secret is not proof the object
+    # is absent; native NotFound may also be a missing cache entry.
+    if re.search(r"(?m)^\s*Warning\s+FailedToRetrieveImagePullSecret\b", pod):
+        info["secret_retrieval_warning"] = True
+        if cause == PULL_SECRET:
+            info["link_limit"] = "secret_absence_not_independently_verified"
+    rivals = {k: Finding(refs) for k in mechanisms - {cause}} if not limit else {}
+    x = exclusion(STARTUP_CAUSES - {cause}, rivals)
+    return finish()
