@@ -30,6 +30,19 @@ class ExclusionTest(unittest.TestCase):
         self.assertEqual(finding.positive, {1, 9})
         self.assertEqual(finding.negative, {2})
 
+    def test_conflicted_source_cannot_certify_exclusion(self):
+        row = Finding(negative=frozenset({1}), source_conflicts=frozenset({2, 3}))
+        result = exclusion(["a"], {"a": row}, coverage_refs={9})
+        self.assertEqual(result.verdict, Verdict.CONFLICT)
+        self.assertFalse(result.positive)
+        self.assertEqual(result.source_conflicts, {2, 3})
+
+    def test_conflicted_binding_cannot_certify_rival(self):
+        binding = Finding(positive=frozenset({1}), source_conflicts=frozenset({4, 5}))
+        finding, rivals = quota_exclusion(binding, yes(2), ["cpu"], frozenset({3}))
+        self.assertEqual(finding.verdict, Verdict.UNKNOWN)
+        self.assertEqual(rivals["namespace_cpu_quota_exceeded"].verdict, Verdict.UNKNOWN)
+
     def test_empty_universe_needs_coverage(self):
         self.assertEqual(exclusion([], {}).verdict, Verdict.UNKNOWN)
         self.assertEqual(exclusion([], {}, coverage_refs={9}), yes(9))
