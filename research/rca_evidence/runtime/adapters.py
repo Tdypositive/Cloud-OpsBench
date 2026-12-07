@@ -39,7 +39,10 @@ def engine(data_root):
         # Legacy modules retain their original paths for Python imports. These paths are isolated to this process.
         sys.path[:0] = [str(root) for root in roots]
         import cdea
+        import model_runtime
         sys.modules["selection"] = cdea
+        # Keep one model implementation even for historical callers importing budget_model.
+        sys.modules["budget_model"] = model_runtime
         target = importlib.import_module("canonical_quota_target")
         component = importlib.import_module("run_component_live")
         receipts = importlib.import_module("receipt_gate")
