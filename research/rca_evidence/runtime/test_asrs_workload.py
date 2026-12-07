@@ -1,0 +1,123 @@
+"""Independent local workload checks; no model, label or archive access."""
+import unittest
+from types import SimpleNamespace
+from evidence_ledger import EvidenceLedger
+from asrs_workload import (SELECTOR, PORT, PROTOCOL, DNS, IMAGE, PULL_SECRET,
+                           image_failure, service_conditions, startup_conditions)
+
+
+class WorkloadTest(unittest.TestCase):
+    def setUp(self):
+        self.ledger = EvidenceLedger("demo")
+        self.app = "app"
+        self.name = "app-rs-p"
+        self.image = "registry.example.net/app:v1"
+        self.base = ("Name: app-rs-p\nNamespace: demo\nLabels: app=app\n"
+                     "        pod-template-hash=abc\n"
+                     "Controlled By: ReplicaSet/app-rs\n")
+        self.running = (self.base + "Status: Running\nIP: 10.0.0.1\n"
+                        "Containers:\n  main:\n    Port: 8080/TCP\n"
+                        "    State: Running\n    Ready: True\n"
+                        "    Readiness: grpc <pod>:8080  delay=5s\n"
+                        "Conditions:\n  Ready True\n  ContainersReady True\n")
+
+    def append(self, kind, name, raw):
+        self.ledger.append(SimpleNamespace(step_id=len(self.ledger.entries) + 1,
+            action_name="DescribeResource", action_input={"resource_type": kind,
+                "name": name, "namespace": "demo"}, observation=raw, error=None))
+
+    def owners(self):
+        self.append("replicasets", "app-rs",
+                    "Name: app-rs\nNamespace: demo\nControlled By: Deployment/app\n")
+        self.append("deployments", "app", "Name: app\nNamespace: demo\nNewReplicaSet: app-rs (1/1 replicas created)\n")
+
+    def service(self, *, selector="app=app", port=8080, proto="TCP", endpoint="10.0.0.1:8080"):
+        self.append("services", "app", f"Name: app\nNamespace: demo\nSelector: {selector}\n"
+                    f"Port: grpc 80/{proto}\nTargetPort: {port}/{proto}\nEndpoints: {endpoint}\n")
+
+    def evaluate(self, cause, *, startup=False):
+        fn = startup_conditions if startup else service_conditions
+        candidate, info = fn(self.ledger, {"root_cause": cause, "fault_object": "app/app"})
+        return {k: v.value for k, v in candidate.conditions.items()}, info
+
+    def waiting(self, error, extra=""):
+        return (self.base + "Status: Pending\nContainers:\n  main:\n"
+                f"    Image: {self.image}\n    State: Waiting\n"
+                "      Reason: ErrImagePull\n    Ready: False\nEvents:\n"
+                f'  Warning Failed 3s kubelet Failed to pull image "{self.image}": {error}\n' + extra)
+
+    def test_selector_needs_active_owner_and_endpoint_impact(self):
+        self.append("pods", self.name, self.running)
+        self.service(selector="application=app", endpoint="")
+        verdicts, info = self.evaluate(SELECTOR)
+        self.assertEqual(verdicts["B"], "unknown")
+        self.assertEqual(info["next_checks"][0]["arguments"]["name"], "app-rs")
+        self.owners()
+        verdicts, _ = self.evaluate(SELECTOR)
+        self.assertEqual(verdicts, dict(B="supported", M="supported", L="supported", X="unknown"))
+
+    def test_unobserved_listener_is_not_proven_absent(self):
+        self.append("pods", self.name, self.running)
+        self.owners()
+        self.service(port=8081, endpoint="10.0.0.1:8081")
+        self.ledger.append(SimpleNamespace(step_id=5, action_name="CheckServiceConnectivity",
+            action_input={"namespace": "demo", "service_name": "app", "port": 80},
+            observation="Connection Failed", error=None))
+        verdicts, info = self.evaluate(PORT)
+        self.assertEqual(verdicts, dict(B="supported", M="supported", L="unknown", X="unknown"))
+        self.assertEqual(info["link_limit"], "alternative_target_listener_not_independently_excluded")
+
+    def test_udp_route_incompatible_with_tcp_ready_probe(self):
+        self.append("pods", self.name, self.running)
+        self.owners()
+        self.service(proto="UDP")
+        verdicts, _ = self.evaluate(PROTOCOL)
+        self.assertEqual(verdicts, dict(B="supported", M="supported", L="supported", X="unknown"))
+        self.assertEqual(self.evaluate(PORT)[0]["M"], "unknown")
+
+    def test_correct_service_port_translation_is_not_failure(self):
+        self.append("pods", self.name, self.running)
+        self.owners()
+        self.service()
+        self.assertEqual(self.evaluate(PORT)[0]["M"], "unknown")
+        self.assertEqual(self.evaluate(PROTOCOL)[0]["M"], "unknown")
+
+    def test_conflicting_service_cannot_bind(self):
+        self.append("pods", self.name, self.running)
+        self.owners()
+        self.service()
+        self.service(selector="different=app", endpoint="")
+        self.assertEqual(self.evaluate(SELECTOR)[0]["B"], "conflict")
+
+    def test_image_dns_and_not_found_require_matching_image(self):
+        for cause, error in ((DNS, "dial tcp: lookup registry.example.net on 127.0.0.53:53: no such host"),
+                             (IMAGE, f'failed to resolve reference "{self.image}": {self.image}: not found')):
+            with self.subTest(cause=cause):
+                self.setUp()
+                self.append("pods", self.name, self.waiting(error))
+                self.owners()
+                verdicts, _ = self.evaluate(cause, startup=True)
+                self.assertEqual(verdicts, dict(B="supported", M="supported", L="supported", X="unknown"))
+
+    def test_auth_failure_does_not_establish_secret_absence(self):
+        raw = self.waiting("failed to authorize: 401 Unauthorized",
+            "Warning FailedToRetrieveImagePullSecret 4s kubelet Unable to retrieve some image pull secrets (missing)\n")
+        self.append("pods", self.name, raw)
+        self.owners()
+        verdicts, info = self.evaluate(PULL_SECRET, startup=True)
+        self.assertEqual(verdicts, dict(B="supported", M="unknown", L="unknown", X="unknown"))
+        self.assertTrue(info["secret_retrieval_warning"])
+
+    def test_ambiguous_pull_errors_block_linkage(self):
+        raw = self.waiting("dial tcp: lookup registry.example.net on 127.0.0.53:53: no such host",
+            f'Warning Failed 1s kubelet Failed to pull image "{self.image}": failed to authorize\n')
+        self.append("pods", self.name, raw)
+        self.owners()
+        verdicts, _ = self.evaluate(DNS, startup=True)
+        self.assertEqual(verdicts["M"], "supported")
+        self.assertEqual(verdicts["L"], "unknown")
+        self.assertEqual(image_failure(raw.replace("Status: Pending", "Status: Running"))[0], set())
+
+
+if __name__ == "__main__":
+    unittest.main()
