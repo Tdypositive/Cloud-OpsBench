@@ -186,44 +186,67 @@ def arm_path(output, case, arm):
     return output / case / arm
 
 
-def run_plan(root, plan, output, api_base):
-    from adapters import engine, model_client
+def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_coverage_limit=False):
+    from adapters import engine, model_client, model_configuration
     from asrs import snapshot_hooks
     from advisor_plan import validator_advice
+    from experiment_execution import append_event, model_accounting, resume_boundary, session_error_path
+    from independent_evidence import save_observations, capturing_hook
+    import time
 
     verify_plan(root, plan, revision(ROOT))
-    from adapters import model_configuration
+    if tuple(plan["arms"]) == FACTORIAL_ARMS and not acknowledge_strict_coverage_limit:
+        raise ValueError("Strict snapshot X has no coverage verifier; acknowledge exploratory abstention-only matrix")
     model_configuration(SimpleNamespace(api_base=api_base, model=plan["model"]))
-    output.mkdir(parents=True, exist_ok=False)
-    write(output / "plan.json", plan)
+    attempted = resume_boundary(output, plan, resume=resume)
     errors = []
-    with engine(root) as runtime:
-        import quota_online
-        r = runtime.kernel.r
-        settings = {arm: r.Settings(goal=r.SNAPSHOT_GOAL, acquisition=acquisition(arm), **plan["settings"])
-                    for arm in plan["arms"]}
-        args = SimpleNamespace(api_base=api_base, model=plan["model"], qwen=plan["qwen"],
-                               temperature=plan["temperature"])
-        advisor_context = (validator_advice(runtime.component, runtime.component.load_rules())
-                           if plan.get("advisor_model") == "observed_validator_batches" else nullcontext())
-        with advisor_context, model_client(args, runtime) as sdk:
-            for item in plan["assignments"]:
-                for arm in item["arms"]:
-                    case = item["case"]
-                    try:
-                        result = runtime.kernel.dispatch(
-                            case, arm_path(output, case, arm), settings[arm], sdk,
-                            snapshot_hooks(runtime, strict=acceptance(arm) == "strict", bml_ablation=acceptance(arm) == "bml_ablation",
-                                           autonomous=acceptance(arm) == "autonomous"),
-                            quota_online.QuotaContext)
-                        print(json.dumps({"case": case, "arm": arm, "status": result["status"],
-                                          "tools": result["tools"], "model_calls": result["model_calls"]}), flush=True)
-                    except Exception as exc:
-                        # Record only the error type; provider exceptions may include
-                        # request details. Never fabricate results or rerun silently.
-                        errors.append({"case": case, "arm": arm, "error": type(exc).__name__})
-                        print(json.dumps(errors[-1]), flush=True)
-    write(output / "run_errors.json", errors)
+    halted = None
+    try:
+        with engine(root) as runtime:
+            import quota_online
+            r = runtime.kernel.r
+            settings = {arm: r.Settings(goal=r.SNAPSHOT_GOAL, acquisition=acquisition(arm), **plan["settings"])
+                        for arm in plan["arms"]}
+            args = SimpleNamespace(api_base=api_base, model=plan["model"], qwen=plan["qwen"],
+                                   temperature=plan["temperature"])
+            advisor_context = (validator_advice(runtime.component, runtime.component.load_rules())
+                               if plan.get("advisor_model") == "observed_validator_batches" else nullcontext())
+            with advisor_context, model_client(args, runtime) as sdk:
+                for item in plan["assignments"]:
+                    if halted:
+                        break
+                    for arm in item["arms"]:
+                        case = item["case"]
+                        destination = arm_path(output, case, arm)
+                        if (case, arm) in attempted or destination.exists():
+                            continue
+                        append_event(output, {"event": "started", "case": case, "arm": arm})
+                        started = time.perf_counter()
+                        try:
+                            factory, captured = capturing_hook(snapshot_hooks(runtime,
+                                strict=acceptance(arm) == "strict", bml_ablation=acceptance(arm) == "bml_ablation",
+                                autonomous=acceptance(arm) == "autonomous"))
+                            result = runtime.kernel.dispatch(case, destination, settings[arm], sdk,
+                                                             factory, quota_online.QuotaContext)
+                            save_observations(destination, captured)
+                            elapsed = time.perf_counter() - started
+                            write(destination / "execution.json", {"elapsed_seconds": elapsed})
+                            event = {"event": "completed", "case": case, "arm": arm, "status": result["status"],
+                                     "tools": result["tools"], "model_calls": result["model_calls"]}
+                            append_event(output, event)
+                            print(json.dumps(event), flush=True)
+                        except Exception as exc:
+                            # Provider errors may contain request details; keep only the type.
+                            errors.append({"case": case, "arm": arm, "error": type(exc).__name__})
+                            append_event(output, {"event": "error", **errors[-1]})
+                            print(json.dumps(errors[-1]), flush=True)
+                        accounting = model_accounting(destination / "model.jsonl")
+                        if accounting["provider_stop"] is not None:
+                            halted = {"case": case, "arm": arm, "http_status": accounting["provider_stop"]}
+                            append_event(output, {"event": "provider_halt", **halted})
+                            break
+    finally:
+        write(session_error_path(output), errors)
 
 
 def arm_record(path, arm, case):
@@ -250,10 +273,19 @@ def arm_record(path, arm, case):
                 or acceptance(arm) == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
                 or acceptance(arm) == "bml_ablation" and gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"):
             raise ValueError("Accepted result lacks its required policy decision")
+    if acceptance(arm) == "autonomous" and result["status"] == "accept":
+        if not any(e.get("asrs_policy") == "autonomous_format_only" and e.get("decision") == "accept" for e in events) or gate:
+            raise ValueError("Autonomous result lacks the explicit format-only stopping event")
+    from experiment_execution import model_accounting
+    accounting = model_accounting(path / "model.jsonl")
+    if accounting["journal_available"] and accounting["requests"] != result["model_calls"]:
+        raise ValueError("Model request journal disagrees with charged model calls")
+    elapsed = read(path / "execution.json").get("elapsed_seconds") if (path / "execution.json").is_file() else None
     advice_path = path / "advice.json"
     acquisition_trace = collect_acquisition_trace(read(advice_path) if advice_path.is_file() else None, events)
     return {"case": case, "arm": arm, "status": result["status"], "tools": result["tools"],
-            "acquisition_trace": acquisition_trace,
+            "acquisition_trace": acquisition_trace, "model_accounting": accounting,
+            "elapsed_seconds": elapsed,
             "model_calls": result["model_calls"], "settings": result["settings"],
             "native_tool_steps": sum(s.get("action_type") == "tool" for s in trace["steps"]),
             "ledger_automatic_reads": sum(e["step"] < 0 for e in ledger),
@@ -287,6 +319,12 @@ def summarize_records(cases, records, arms=ARMS):
             "accept_rate_planned_lower_bound": accepted / len(cases) if cases else None,
             "mean_charged_tools": mean([r["tools"] for r in completed]),
             "mean_model_calls": mean([r["model_calls"] for r in completed]),
+            "mean_elapsed_seconds_measured_only": mean([r["elapsed_seconds"] for r in completed if r.get("elapsed_seconds") is not None]),
+            "elapsed_measured_runs": sum(r.get("elapsed_seconds") is not None for r in completed),
+            "mean_total_tokens_complete_usage_only": mean([r["model_accounting"]["total_tokens"] for r in completed if r.get("model_accounting", {}).get("total_tokens") is not None]),
+            "complete_usage_runs": sum(r.get("model_accounting", {}).get("total_tokens") is not None for r in completed),
+            "model_requests_with_missing_usage": sum(r.get("model_accounting", {}).get("usage_missing_requests") or 0 for r in completed),
+            "model_journal_missing_runs": sum(not r.get("model_accounting", {}).get("journal_available") for r in completed),
             "mean_native_tool_steps": mean([r["native_tool_steps"] for r in completed]),
             "automatic_ledger_reads": sum(r["ledger_automatic_reads"] for r in completed),
             "x_only_abstentions": sum(r["x_only_block"] for r in completed),
@@ -436,7 +474,9 @@ def score(root, output):
     return {"scope": "official_evaluator_on_unchanged_native_traces",
             "factorial_metrics": factorial_metrics,
             "planned_cases": len(cases), "common_scored_cases": len(common),
-            "missing": missing, "acquisition_paired_cases": len(acquisition_cases),
+            "missing": missing, "per_case_official_metrics": [{"case": c, "arm": a, "metrics": metrics}
+                for (c, a), metrics in sorted(details.items())],
+            "acquisition_paired_cases": len(acquisition_cases),
             "cdea_minus_direct_fill_official_metrics": acquisition_metrics,
             "planned_outcomes": scored_outcomes(cases, plan["arms"], details, statuses), "metrics_on_common_cases": {
                 arm: {metric: mean([details[(case, arm)][metric] for case in common]) for metric in METRICS}
@@ -474,6 +514,9 @@ def main():
     execute.add_argument("--plan", type=Path, required=True)
     execute.add_argument("--output", type=Path, required=True)
     execute.add_argument("--api-base")
+    execute.add_argument("--resume", action="store_true", help="Run untouched assignments only; never reissue attempted arms")
+    execute.add_argument("--acknowledge-strict-coverage-limit", action="store_true",
+                         help="Factorial strict arms are exploratory abstention controls until X coverage is implementable")
     for name in ("report", "score"):
         command = commands.add_parser(name)
         command.add_argument("--output", type=Path, required=True)
@@ -496,7 +539,8 @@ def main():
         write(args.out, result)
         print(json.dumps(result, ensure_ascii=False))
     elif args.command == "run":
-        run_plan(root, read(args.plan), args.output, args.api_base)
+        run_plan(root, read(args.plan), args.output, args.api_base, resume=args.resume,
+                 acknowledge_strict_coverage_limit=args.acknowledge_strict_coverage_limit)
     else:
         result = report(args.output) if args.command == "report" else score(root, args.output)
         write(args.out, result)
