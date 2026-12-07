@@ -28,13 +28,22 @@ from acquisition_trace import collect as collect_acquisition_trace, aggregate as
 ROOT = Path(__file__).resolve().parents[3]
 ARMS = ("historical", "strict", "bml_ablation")
 FOUR_ARMS = ARMS + ("bml_direct_fill",)
+FACTORIAL_ARMS = ("direct_autonomous", "cdea_autonomous", "direct_strict", "cdea_strict")
+ALL_ARMS = FOUR_ARMS + FACTORIAL_ARMS
+FACTORIAL_CONTRASTS = (("direct_autonomous", "cdea_autonomous"), ("direct_strict", "cdea_strict"),
+                       ("direct_autonomous", "direct_strict"), ("cdea_autonomous", "cdea_strict"),
+                       ("direct_autonomous", "cdea_strict"))
 
 
 def acquisition(arm):
-    return "direct_fill" if arm == "bml_direct_fill" else "cdea"
+    return "direct_fill" if arm in {"bml_direct_fill", "direct_autonomous", "direct_strict"} else "cdea"
 
 
 def acceptance(arm):
+    if arm in {"direct_autonomous", "cdea_autonomous"}:
+        return "autonomous"
+    if arm in {"direct_strict", "cdea_strict"}:
+        return "strict"
     return "bml_ablation" if arm == "bml_direct_fill" else arm
 METRICS = ("CA", "FA", "JRA", "MC", "EOC", "ECR", "EE", "steps", "RAR", "invalid_actions")
 
@@ -92,12 +101,14 @@ def load_cohort(path):
 
 
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False):
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
     if not model or min(tools, models, diagnostic_tokens, review_tokens) <= 0:
         raise ValueError("Invalid model or budget")
-    selected_arms = FOUR_ARMS if include_cdea_ablation else ARMS
+    if factorial and include_cdea_ablation:
+        raise ValueError("Choose the factorial or historical development matrix, not both")
+    selected_arms = FACTORIAL_ARMS if factorial else FOUR_ARMS if include_cdea_ablation else ARMS
     rng = random.Random(seed)
     order = sorted(cases)
     rng.shuffle(order)
@@ -116,7 +127,7 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
 
 def verify_plan(root, plan, code_revision):
     if (plan.get("schema") != 1 or plan["code_revision"] != code_revision
-            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS) or not plan["assignments"]):
+            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
     if plan.get("advisor_model", "legacy_flat") not in {"legacy_flat", "observed_validator_batches"}:
         raise ValueError("Unknown Advisor evidence model")
@@ -129,7 +140,7 @@ def verify_plan(root, plan, code_revision):
 
 
 def arm_path(output, case, arm):
-    if arm not in FOUR_ARMS or not re.fullmatch(r"boutique/[a-z_]+/\d+", case):
+    if arm not in ALL_ARMS or not re.fullmatch(r"boutique/[a-z_]+/\d+", case):
         raise ValueError("Invalid case or arm")
     return output / case / arm
 
@@ -159,7 +170,8 @@ def run_plan(root, plan, output, api_base):
                     try:
                         result = runtime.kernel.dispatch(
                             case, arm_path(output, case, arm), settings[arm], sdk,
-                            snapshot_hooks(runtime, strict=arm == "strict", bml_ablation=acceptance(arm) == "bml_ablation"),
+                            snapshot_hooks(runtime, strict=acceptance(arm) == "strict", bml_ablation=acceptance(arm) == "bml_ablation",
+                                           autonomous=acceptance(arm) == "autonomous"),
                             quota_online.QuotaContext)
                         print(json.dumps({"case": case, "arm": arm, "status": result["status"],
                                           "tools": result["tools"], "model_calls": result["model_calls"]}), flush=True)
@@ -190,9 +202,9 @@ def arm_record(path, arm, case):
     if gate and gate.get("acceptance_policy") != acceptance(arm):
         raise ValueError("Result policy differs from planned arm")
     conditions = gate.get("conditions", {}).get(gate.get("proposed"), {})
-    if arm != "historical" and result["status"] == "accept":
+    if acceptance(arm) in {"strict", "bml_ablation"} and result["status"] == "accept":
         if (not gate or gate["decision"] != "accept"
-                or arm == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
+                or acceptance(arm) == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
                 or acceptance(arm) == "bml_ablation" and gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"):
             raise ValueError("Accepted result lacks its required policy decision")
     advice_path = path / "advice.json"
@@ -219,7 +231,7 @@ def summarize_records(cases, records, arms=ARMS):
     by_case = {case: {arm: records.get((case, arm)) for arm in arms} for case in cases}
     paired = [case for case, arms in by_case.items() if all(arms.values())]
     for case in paired:
-        if any(comparable(by_case[case][arm]["settings"]) != comparable(by_case[case][ARMS[0]]["settings"]) for arm in arms[1:]):
+        if any(comparable(by_case[case][arm]["settings"]) != comparable(by_case[case][arms[0]]["settings"]) for arm in arms[1:]):
             raise ValueError("Compared arms used different settings: " + case)
     arm_summary = {}
     for arm in arms:
@@ -239,11 +251,12 @@ def summarize_records(cases, records, arms=ARMS):
             "acquisition_trace": aggregate_acquisition_trace(completed),
         }
     transitions = {}
+    baseline = arms[0]
     for arm in arms[1:]:
         transitions[arm] = {
-            "status_pairs": dict(Counter(by_case[c]["historical"]["status"] + "->" + by_case[c][arm]["status"] for c in paired)),
-            "mean_paired_tool_delta": mean([by_case[c][arm]["tools"] - by_case[c]["historical"]["tools"] for c in paired]),
-            "mean_paired_model_delta": mean([by_case[c][arm]["model_calls"] - by_case[c]["historical"]["model_calls"] for c in paired]),
+            "status_pairs": dict(Counter(by_case[c][baseline]["status"] + "->" + by_case[c][arm]["status"] for c in paired)),
+            "mean_paired_tool_delta": mean([by_case[c][arm]["tools"] - by_case[c][baseline]["tools"] for c in paired]),
+            "mean_paired_model_delta": mean([by_case[c][arm]["model_calls"] - by_case[c][baseline]["model_calls"] for c in paired]),
         }
     acquisition_pair = [case for case, values in by_case.items()
                         if "bml_direct_fill" in values and values["bml_direct_fill"] and values["bml_ablation"]]
@@ -256,7 +269,18 @@ def summarize_records(cases, records, arms=ARMS):
             "status_pairs": dict(Counter(by_case[c]["bml_direct_fill"]["status"] + "->" + by_case[c]["bml_ablation"]["status"] for c in acquisition_pair)),
             "mean_cdea_minus_direct_fill_tools": mean([by_case[c]["bml_ablation"]["tools"] - by_case[c]["bml_direct_fill"]["tools"] for c in acquisition_pair]),
             "mean_cdea_minus_direct_fill_models": mean([by_case[c]["bml_ablation"]["model_calls"] - by_case[c]["bml_direct_fill"]["model_calls"] for c in acquisition_pair])}
+    factorial_comparison = {}
+    if tuple(arms) == FACTORIAL_ARMS:
+        for left, right in FACTORIAL_CONTRASTS:
+            matched = [c for c in cases if by_case[c][left] and by_case[c][right]]
+            if any(comparable(by_case[c][left]["settings"]) != comparable(by_case[c][right]["settings"]) for c in matched):
+                raise ValueError("Factorial contrast settings differ")
+            factorial_comparison[left + "->" + right] = {"paired_cases": len(matched),
+                "status_pairs": dict(Counter(by_case[c][left]["status"] + "->" + by_case[c][right]["status"] for c in matched)),
+                "mean_right_minus_left_tools": mean([by_case[c][right]["tools"]-by_case[c][left]["tools"] for c in matched]),
+                "mean_right_minus_left_models": mean([by_case[c][right]["model_calls"]-by_case[c][left]["model_calls"] for c in matched])}
     return {"scope": "development_decisions_no_accuracy_claim", "planned_cases": len(cases),
+            "factorial_comparison": factorial_comparison,
             "complete_three_arm_cases": sum(all(by_case[c].get(a) for a in ARMS) for c in cases),
             "complete_all_arm_cases": len(paired), "acquisition_comparison": acquisition_comparison, "arms": arm_summary,
             "paired_transitions": transitions,
@@ -317,7 +341,7 @@ def scored_outcomes(cases, arms, metrics, statuses):
             "jra_planned_upper_bound": (counts["correct_accept"] + counts["accepted_unscored"] + counts["missing_run"]) / n if n else None,
         }
     pairs = {}
-    for left, right in (("historical", "strict"), ("historical", "bml_ablation"), ("bml_direct_fill", "bml_ablation")):
+    for left, right in (("historical", "strict"), ("historical", "bml_ablation"), ("bml_direct_fill", "bml_ablation")) + FACTORIAL_CONTRASTS:
         if left not in outcomes or right not in outcomes:
             continue
         pairs[left + "->" + right] = dict(Counter(
@@ -360,7 +384,14 @@ def score(root, output):
     common = [case for case in cases if all((case, arm) in details for arm in plan["arms"])]
     acquisition_cases = [case for case in cases if (case, 'bml_ablation') in details and (case, 'bml_direct_fill') in details]
     acquisition_metrics = {metric: mean([details[(c, 'bml_ablation')][metric] - details[(c, 'bml_direct_fill')][metric] for c in acquisition_cases]) for metric in METRICS} if 'bml_direct_fill' in plan['arms'] else None
+    factorial_metrics = {}
+    if tuple(plan["arms"]) == FACTORIAL_ARMS:
+        for left, right in FACTORIAL_CONTRASTS:
+            matched = [c for c in cases if (c, left) in details and (c, right) in details]
+            factorial_metrics[left + "->" + right] = {"paired_cases": len(matched),
+                "right_minus_left": {m: mean([details[(c, right)][m]-details[(c, left)][m] for c in matched]) for m in METRICS}}
     return {"scope": "official_evaluator_on_unchanged_native_traces",
+            "factorial_metrics": factorial_metrics,
             "planned_cases": len(cases), "common_scored_cases": len(common),
             "missing": missing, "acquisition_paired_cases": len(acquisition_cases),
             "cdea_minus_direct_fill_official_metrics": acquisition_metrics,
@@ -385,7 +416,9 @@ def main():
     prepare.add_argument("--models", type=int, default=30)
     prepare.add_argument("--diagnostic-tokens", type=int, default=550)
     prepare.add_argument("--review-tokens", type=int, default=550)
-    prepare.add_argument("--include-cdea-ablation", action="store_true")
+    matrix = prepare.add_mutually_exclusive_group()
+    matrix.add_argument("--include-cdea-ablation", action="store_true")
+    matrix.add_argument("--factorial", action="store_true", help="A/B/C/D autonomous vs strict, direct-fill vs CDEA")
     prepare.add_argument("--validator-advisor", action="store_true",
                          help="Use observed validator read batches in every experimental arm")
     prepare.add_argument("--seed", type=int, default=20261208)
@@ -405,7 +438,7 @@ def main():
                          qwen=args.qwen, tools=args.tools, models=args.models,
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
                          seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation,
-                         cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor)
+                         cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor, factorial=args.factorial)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
     elif args.command == "run":
