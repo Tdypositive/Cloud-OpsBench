@@ -269,7 +269,19 @@ def main(data_root):
         reuses = json.loads((path / "alias/receipt_reuse.json").read_text(encoding="utf-8"))
         if alias["status"] != "accept" or alias["tools"] != 4 or len(reuses) != 1:
             raise ValueError("Published entry did not reuse an equivalent admission receipt")
-        print(json.dumps({"snapshot": {"status": snap["status"], "archived_responses": snap["model_calls"]},
+        strict = dispatch_incident(runtime, current, path / "strict", r.Settings(goal=r.INCIDENT_GOAL),
+                                   scripted_alias_check(current), strict=True)
+        strict_reviews = json.loads((path / "strict/reviews.json").read_text(encoding="utf-8"))
+        gate = strict_reviews[-1]["asrs_decision"]
+        conditions = strict_reviews[-1]["asrs_conditions"]["conditions"]
+        if (strict["status"] != "abstain" or strict["predictions"] or strict["tools"] != 4
+                or gate["decision"] != "abstain" or conditions["X"]["verdict"] != "unknown"
+                or any(conditions[k]["verdict"] != "supported" for k in "BML")
+                or strict_reviews[-1]["runtime_plan"]["selected_action"] is not None):
+            raise ValueError("Strict ASRS accepted or continued without qualified rival evidence")
+        print(json.dumps({"strict_incident": {"status": strict["status"], "conditions": gate["conditions"],
+                                             "tools": strict["tools"], "model_calls": strict["model_calls"]},
+                          "snapshot": {"status": snap["status"], "archived_responses": snap["model_calls"]},
                           "incident": {"status": result["status"], "archived_responses": result["model_calls"]},
                           "receipt_identity": {"status": receipt["status"], "archived_responses": receipt["model_calls"],
                                                "published_entry_alias_reuses": len(reuses)}, "controller_cdea_choose_calls": controller_selector.call_count, "live_model_requests": 0}))
