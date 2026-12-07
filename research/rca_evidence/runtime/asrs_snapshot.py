@@ -10,6 +10,7 @@ import re
 from asrs_decision import Candidate, Finding
 from asrs_scheduling import CAUSES as SCHEDULING_CAUSES, scheduling_conditions
 from asrs_workload import SERVICE_CAUSES, STARTUP_CAUSES, service_conditions, startup_conditions
+from asrs_runtime_faults import CAUSES as RUNTIME_CAUSES, runtime_conditions, MEMORY_LIMIT
 
 QUOTA_CAUSES = {
     "namespace_cpu_quota_exceeded",
@@ -307,6 +308,8 @@ def evaluate_snapshot(ledger, proposal, component, rules):
         candidate, info = service_conditions(ledger, proposal)
     elif cause in STARTUP_CAUSES:
         candidate, info = startup_conditions(ledger, proposal)
+    elif cause in RUNTIME_CAUSES:
+        candidate, info = runtime_conditions(ledger, proposal)
     elif cause in rules:
         candidate, info = component_conditions(ledger, proposal, component, rules[cause])
     else:
@@ -346,6 +349,11 @@ def observed_proposals(ledger):
         if pod["status"] == "Pending" and re.search(
                 r"(?m)^[ \t]+Reason:[ \t]*(?:ErrImagePull|ImagePullBackOff)[ \t]*$", ledger.raw(ref)):
             identities.update((cause, target) for cause in STARTUP_CAUSES)
+        raw = ledger.raw(ref)
+        if pod["status"] == "Running" and re.search(r"(?m)^\s*Warning\s+Unhealthy\b", raw):
+            identities.update((cause, target) for cause in RUNTIME_CAUSES - {MEMORY_LIMIT})
+        if pod["status"] == "Pending" and re.search(r"OOMKilled|container init was OOM-killed", raw):
+            identities.add((MEMORY_LIMIT, target))
         if pod["status"] == "Running" and app in services:
             identities.update((cause, target) for cause in SERVICE_CAUSES)
     for entry, raw in rows:
