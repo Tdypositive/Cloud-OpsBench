@@ -104,7 +104,7 @@ def select(question, known, actions, attempted, remaining, strategy):
     branches = [b for b in question.branches if b.slots - known and b.slots <= possible]
     ready = [a for a in pending if a.prerequisites <= known and a.outputs - known]
     details = {
-        "question": question.text, "verified_slots": sorted(known), "remaining_calls": remaining,
+        "question": question.text, "strategy": strategy, "verified_slots": sorted(known), "remaining_calls": remaining,
         "branches": [{"direction": b.direction, "missing": sorted(b.slots - known),
                       "consequence": b.consequence, "nominally_reachable": b in branches}
                      for b in question.branches],
