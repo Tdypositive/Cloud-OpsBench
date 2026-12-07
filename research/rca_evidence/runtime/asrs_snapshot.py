@@ -9,6 +9,7 @@ import re
 
 from asrs_decision import Candidate, Finding
 from asrs_scheduling import CAUSES as SCHEDULING_CAUSES, scheduling_conditions
+from asrs_workload import SERVICE_CAUSES, STARTUP_CAUSES, service_conditions, startup_conditions
 
 QUOTA_CAUSES = {
     "namespace_cpu_quota_exceeded",
@@ -302,6 +303,10 @@ def evaluate_snapshot(ledger, proposal, component, rules):
         candidate, info = creation_conditions(ledger, proposal)
     elif cause in SCHEDULING_CAUSES:
         candidate, info = scheduling_conditions(ledger, proposal)
+    elif cause in SERVICE_CAUSES:
+        candidate, info = service_conditions(ledger, proposal)
+    elif cause in STARTUP_CAUSES:
+        candidate, info = startup_conditions(ledger, proposal)
     elif cause in rules:
         candidate, info = component_conditions(ledger, proposal, component, rules[cause])
     else:
