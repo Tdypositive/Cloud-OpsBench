@@ -190,6 +190,45 @@ def verify_snapshot_conditions(runtime):
             if evaluate(ledger, cause)[0]["M"] != "conflict":
                 raise ValueError("Conflicting ReplicaSet reads were not preserved")
 
+    # The exact error pattern is present in the benchmark. A recovered
+    # account or a newer quota rejection does not erase its earlier mechanism.
+    account_cause = "missing_service_account"
+    cpu_cause = "namespace_cpu_quota_exceeded"
+    account_target = "app/app"
+    deploy_account = deploy + "  Service Account: demo-sa\n"
+    replica_account = replica + "  Service Account: demo-sa\n"
+    denied = ('Warning FailedCreate 103s replicaset-controller Error creating: pods "app-rs-" '
+              'is forbidden: error looking up service account demo/demo-sa: serviceaccount "demo-sa" not found\n')
+    cpu = denial("requests.cpu", "100m").replace("Warning FailedCreate ", "Warning FailedCreate 20s replicaset-controller ")
+    ledger = EvidenceLedger(namespace)
+    append(ledger, "deployment", "app", deploy_account)
+    append(ledger, "replicaset", "app-rs", replica_account + denied)
+    if evaluate(ledger, account_cause, account_target)[0] != dict(B="supported", M="supported", L="supported", X="unknown"):
+        raise ValueError("Bound ServiceAccount denial was not independently recognized")
+    if any(v != "unknown" for v in evaluate(ledger, account_cause, "app/other")[0].values()):
+        raise ValueError("Account denial was assigned to an unrelated application")
+    append(ledger, "serviceaccount", "demo-sa", "Name: demo-sa\nNamespace: demo\n")
+    verdicts, details = evaluate(ledger, account_cause, account_target)
+    if verdicts["M"] != "supported" or verdicts["L"] != "unknown" or verdicts["X"] != "unknown":
+        raise ValueError("Current account presence was conflated with historical proof")
+    if details["current_context"]["configured_account_present_refs"] != [3]:
+        raise ValueError("Current account presence lost its evidence reference")
+
+    mixed = EvidenceLedger(namespace)
+    append(mixed, "deployment", "app", deploy_account)
+    append(mixed, "replicaset", "app-rs", replica_account + denied + cpu)
+    av, _ = evaluate(mixed, account_cause, account_target)
+    cv, details = evaluate(mixed, cpu_cause)
+    if (av["M"] != "supported" or av["L"] != "unknown" or cv["L"] != "supported" or cv["X"] != "unknown"
+            or not details["recorded_rejections"][0]["definitely_older_than_an_observed_rejection"]):
+        raise ValueError("Earlier account rejection was confused with newer quota rejection")
+    unresolved = EvidenceLedger(namespace)
+    append(unresolved, "deployment", "app", deploy_account)
+    append(unresolved, "replicaset", "app-rs", replica_account + cpu +
+           "Warning FailedCreate 1s replicaset-controller unclassified error\n")
+    if evaluate(unresolved, cpu_cause)[0]["L"] != "unknown":
+        raise ValueError("Unclassified newer event did not block a stale current linkage")
+
     if rules:
         cause, rule = next(iter(rules.items()))
         ledger = EvidenceLedger(namespace)
