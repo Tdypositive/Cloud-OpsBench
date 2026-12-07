@@ -50,9 +50,10 @@ def candidate_choices(evaluated, ledger, registry, remaining):
                 or not any(candidate.conditions[k] == "unknown" for k in "BML")
                 or any(v in {"refuted", "conflict"} for v in candidate.conditions.values())):
             continue
-        together = bool(info.get("all_next_checks_required"))
+        batch = info.get("advisor_read_batch")
+        together = bool(batch or info.get("all_next_checks_required"))
         current, rejected = {}, False
-        for offer in info.get("next_checks", []):
+        for offer in batch or info.get("next_checks", []):
             _, allowed = select_check([offer], ledger, registry)
             if not allowed:
                 rejected = True
