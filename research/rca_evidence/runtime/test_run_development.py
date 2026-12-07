@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from run_development import ARMS, make_plan, verify_plan, summarize_records, arm_record
+from run_development import ARMS, FOUR_ARMS, acquisition, acceptance, make_plan, verify_plan, summarize_records, arm_record
 
 
 class DevelopmentTest(unittest.TestCase):
@@ -22,6 +22,11 @@ class DevelopmentTest(unittest.TestCase):
             self.assertEqual(make_plan(root, cases, **options), plan)
             self.assertEqual(set(plan["assignments"][0]["arms"]), set(ARMS))
             verify_plan(root, plan, "abc")
+            four = make_plan(root, cases, include_cdea_ablation=True, **options)
+            self.assertEqual(tuple(four['arms']), FOUR_ARMS)
+            verify_plan(root, four, 'abc')
+            self.assertEqual(acquisition('bml_direct_fill'), 'direct_fill')
+            self.assertEqual(acceptance('bml_direct_fill'), 'bml_ablation')
             with self.assertRaises(ValueError):
                 verify_plan(root, plan, "different")
             (case / "tool_cache.json").write_text('{"changed": true}', encoding="utf-8")
@@ -43,6 +48,21 @@ class DevelopmentTest(unittest.TestCase):
         self.assertEqual(result["paired_transitions"]["strict"]["status_pairs"], {"accept->abstain": 1})
         self.assertEqual(result["paired_transitions"]["strict"]["mean_paired_tool_delta"], 1)
         self.assertEqual(result["arms"]["bml_ablation"]["accept_rate_planned_lower_bound"], 0.5)
+
+    def test_acquisition_pair_survives_missing_other_arms(self):
+        case = "boutique/scheduling/20"
+        def row(strategy, tools):
+            return dict(status="accept", tools=tools, model_calls=5,
+                        settings={"tools": 20, "models": 30, "acquisition": strategy},
+                        native_tool_steps=3, ledger_automatic_reads=1, x_only_block=False, gate_reason=None)
+        records = {(case, "bml_ablation"): row("cdea", 4), (case, "bml_direct_fill"): row("direct_fill", 6)}
+        result = summarize_records([case], records, FOUR_ARMS)
+        self.assertEqual(result["complete_all_arm_cases"], 0)
+        self.assertEqual(result["acquisition_comparison"]["paired_cases"], 1)
+        self.assertEqual(result["acquisition_comparison"]["mean_cdea_minus_direct_fill_tools"], -2)
+        records[(case, "bml_direct_fill")]["settings"]["tools"] = 30
+        with self.assertRaises(ValueError):
+            summarize_records([case], records, FOUR_ARMS)
 
     def test_report_rejects_nonqualified_strict_accept(self):
         with TemporaryDirectory() as directory:
