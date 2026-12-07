@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - research/rca-evidence-foundation
+      - research/rca-runtime-cleanup
     paths:
       - 'research/rca_evidence/**'
       - '.github/workflows/rca-evidence-tests.yml'
@@ -12,7 +13,7 @@ permissions:
 jobs:
   unit:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,3 +25,23 @@ jobs:
       - run: python -m pip install -r agents/cloudops_agent/requirements.txt
       - run: python -m compileall -q research/rca_evidence
       - run: python -m unittest discover -s research/rca_evidence -p 'test_*.py' -v
+      - name: Current runtime unit tests
+        if: github.ref_name == 'research/rca-runtime-cleanup'
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py' -v
+      - name: Isolated admission probe unit tests (mock API only)
+        if: github.ref_name == 'research/rca-runtime-cleanup'
+        run: python -m unittest discover -s research/rca_evidence/legacy/admission_probe -p 'test_*.py' -v
+  frozen-replay:
+    if: github.ref_name == 'research/rca-runtime-cleanup'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - run: python research/rca_evidence/runtime/audit_runtime_imports.py
