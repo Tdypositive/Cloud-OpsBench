@@ -12,7 +12,7 @@ from experiment_execution import (append_event, model_accounting, resume_boundar
                                   session_error_path)
 from experiment_preflight import budget_envelope, connection_status
 from native_reference import iteration_cap, native_case_config, reference_plan
-from run_development import (FACTORIAL_ARMS, acquisition, acceptance, load_expanded_cohort,
+from run_development import (FACTORIAL_ARMS, ACQUISITION_ARMS, acquisition, acceptance, load_expanded_cohort,
                              make_plan, native_source_fingerprint, verify_plan, summarize_records)
 
 
@@ -48,6 +48,23 @@ class ExperimentPreflightTest(unittest.TestCase):
             config = native_case_config(root, plan, root / "reference", case)
             self.assertEqual(config["diagnosis"]["max_iterations"], 20)
             self.assertFalse(reference_plan(plan)["same_separate_budget_enforcement"])
+
+    def test_acquisition_only_preserves_factorial_autonomous_pair(self):
+        with TemporaryDirectory() as directory:
+            root, case = self.fixture(directory)
+            plan = make_plan(root, [case], acquisition_only=True, validator_advisor=True, **self.options())
+            verify_plan(root, plan, "fixture")
+            self.assertEqual(tuple(plan["arms"]), ACQUISITION_ARMS)
+            self.assertEqual(budget_envelope(plan)["maximum_model_requests"], 60)
+            self.assertEqual(budget_envelope(plan)["maximum_charged_tools"], 40)
+            with self.assertRaises(ValueError):
+                make_plan(root, [case], acquisition_only=True, factorial=True, **self.options())
+
+    def test_current_strict_x_source_boundary_is_explicit(self):
+        from snapshot_coverage_audit import x_construction_audit
+        audit = x_construction_audit()
+        self.assertFalse(audit["explicit_positive_coverage_constructor_found"])
+        self.assertEqual(len({r["file"] for r in audit["constructors"]}), 5)
 
     def test_invalid_configuration_is_rejected_without_network(self):
         with TemporaryDirectory() as directory:
