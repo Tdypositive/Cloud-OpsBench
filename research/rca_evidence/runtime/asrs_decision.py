@@ -49,13 +49,15 @@ class Candidate:
 
 
 def decide(candidates, *, scope, proposed, format_valid, remaining_tools,
-           remaining_models, next_action=None, next_action_model_cost=0):
+           remaining_models, next_action=None, next_action_model_cost=0, acceptance_policy="strict"):
     """Return a conservative gate result, never mutate evidence or reorder drafts.
 
     next_action must be a validated, scope-relevant action selected upstream.
     Its model cost is a lower bound supplied by the caller (e.g. required review).
     No action is executed here; an unavailable action is not a negative finding.
     """
+    if acceptance_policy not in {"strict", "bml_ablation"}:
+        raise ValueError("Unknown ASRS acceptance policy")
     if min(remaining_tools, remaining_models, next_action_model_cost) < 0:
         raise ValueError("Budgets and action model cost must be nonnegative")
     if not scope or any(not c.identity for c in candidates):
@@ -64,13 +66,27 @@ def decide(candidates, *, scope, proposed, format_valid, remaining_tools,
         raise ValueError("Duplicate candidate and scope")
     scoped = [c for c in candidates if c.scope == scope]
     conditions = {c.identity: {k: v.value for k, v in c.conditions.items()} for c in scoped}
+    local = [c for c in scoped if all(c.conditions[k] == Verdict.SUPPORTED for k in "BML")]
+    conflicts = any(Verdict.CONFLICT in c.conditions.values() for c in scoped)
     eligible = [c.identity for c in scoped if all(v == Verdict.SUPPORTED for v in c.conditions.values())]
+    if acceptance_policy == "bml_ablation":
+        # An experimental comparator, NOT proof of X or the final policy.
+        # A second locally supported candidate remains a rival even if its
+        # own X is refuted. Source or logical conflicts also block this arm.
+        eligible = [local[0].identity] if (len(local) == 1 and not conflicts
+                     and local[0].exclusion.verdict in {Verdict.UNKNOWN, Verdict.SUPPORTED}) else []
     result = {"scope": scope, "proposed": proposed, "conditions": conditions,
-              "eligible": eligible, "decision": "abstain", "reason": None,
+              "eligible": eligible, "local_bml_candidates": [c.identity for c in local],
+              "acceptance_policy": acceptance_policy, "decision": "abstain", "reason": None,
               "next_action": None}
     if len(eligible) == 1 and proposed == eligible[0] and format_valid:
+        if acceptance_policy == "bml_ablation":
+            return dict(result, decision="accept", reason="unique_local_bml_proposal",
+                        qualification="local_attribution_not_exhaustive_exclusion")
         return dict(result, decision="accept", reason="unique_qualified_proposal")
-    if len(eligible) > 1:
+    if acceptance_policy == "bml_ablation" and len(local) > 1:
+        reason = "multiple_local_bml_candidates"
+    elif len(eligible) > 1:
         reason = "multiple_qualified_candidates"
     elif len(eligible) == 1 and proposed != eligible[0]:
         reason = "proposal_not_qualified_candidate"
