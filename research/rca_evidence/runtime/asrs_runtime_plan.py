@@ -70,3 +70,30 @@ def registered_plan(ledger, quota, registry, finding, details, remaining, *,
                              'registered_sources': declared, 'actions': candidates})
     return {'mode': 'shadow', 'availability': availability, 'decision': decision,
             'selected_action': wires.get(decision['selected'])}
+
+def execute_planned_read(ledger, tools, action, *, append):
+    """Use the existing guarded executor and record only actual new tool reads.
+
+    Reuse or rejection cannot manufacture a second observation. The native
+    executor indexes those outcomes by Agent step; keep automatic outcomes
+    in the follow-up event instead of polluting the native step index.
+    """
+    if tools.remaining <= 0:
+        return {"status": "budget", "action": action}
+    before = tools.calls
+    entries_before = len(ledger.entries)
+    maps = [(mapping, dict(mapping)) for mapping in (tools.reused, tools.rejected)]
+    try:
+        response = tools.execute(action["tool"], action["arguments"])
+        delta = tools.calls - before
+        if delta == 0:
+            return {"status": "no_new_read", "action": action, "response": response}
+        if delta != 1 or len(ledger.entries) != entries_before:
+            raise RuntimeError("Unexpected shared executor accounting")
+        append(ledger, action["tool"], action["arguments"],
+               response.get("observation"), response.get("error"))
+        return {"status": "read", "action": action, "receipt": ledger.entries[-1]}
+    finally:
+        for mapping, previous in maps:
+            mapping.clear()
+            mapping.update(previous)
