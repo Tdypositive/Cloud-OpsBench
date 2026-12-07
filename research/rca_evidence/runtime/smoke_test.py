@@ -68,6 +68,21 @@ def main(data_root):
                 or runtime.model_class is not model_runtime.BudgetModel
                 or runtime.kernel.core.BudgetModel is not model_runtime.BudgetModel):
             raise ValueError("Runtime did not bind both diagnostic routes to the extracted model")
+        import evidence_ledger
+        from ledger import evidence_ledger as make_ledger
+        if runtime.kernel.core.EvidenceLedger is not evidence_ledger.EvidenceLedger:
+            raise ValueError("Snapshot route did not bind the extracted evidence ledger")
+        journal = make_ledger(runtime.kernel.core, "boutique")
+        if type(journal) is not evidence_ledger.EvidenceLedger:
+            raise ValueError("Incident route did not bind the extracted evidence ledger")
+        step = SimpleNamespace(step_id=1, action_name="GetResources",
+                               action_input={"namespace": "boutique", "resource_type": "pods"},
+                               observation="fixture error", error="fixture error")
+        journal.append(step)
+        if (journal.raw(1) != step.observation or journal.entries[0]["status"] != "error"
+                or journal.entries[0]["observation_sha256"] != sha(step.observation.encode())
+                or journal.entries[0]["facts"] or len(journal.attempted) != 1):
+            raise ValueError("Extracted evidence ledger error-observation contract failed")
         path = Path(directory)
         restore(path, prefixes=(SNAPSHOT, INCIDENT + "/r01/model.jsonl", INCIDENT + "/tool_views.json",
                                 RECEIPT + "/tool_views.json", RECEIPT + "/already_read/on/model.jsonl"))
