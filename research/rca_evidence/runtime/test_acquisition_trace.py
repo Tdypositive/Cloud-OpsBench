@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 
 from cdea import Action, Branch, Question, select, advice_decision
-from acquisition_trace import decision_counts, collect, aggregate
+from acquisition_trace import decision_counts, collect, aggregate, advice_adoption
 
 
 class AcquisitionTraceTest(unittest.TestCase):
@@ -55,6 +55,21 @@ class AcquisitionTraceTest(unittest.TestCase):
         self.assertIsNone(report["snapshot_planner"]["different_fraction"])
         self.assertEqual(report["legacy_last_plan_only_events"], 1)
         self.assertEqual(report["runs_without_advice_file"], 1)
+
+    def test_advice_adoption_matches_actual_round_and_known_alias_only(self):
+        args = {"resource_type":"pod","namespace":"demo","name":"pod-a"}
+        offered = [{"round":i,"recommended":{"tool":"DescribeResource","arguments":args}} for i in (1,2,3,4,5,5)]
+        trace = {"steps":[
+            {"step_id":1,"action_type":"tool","action_name":"DescribeResource","action_input":args},
+            {"step_id":2,"action_type":"tool","action_name":"DescribeResource","action_input":args | {"resource_type":"pods"}},
+            {"step_id":3,"action_type":"tool","action_name":"DescribeResource","action_input":args | {"name":"other"}},
+            {"step_id":4,"action_type":"submit"},
+            {"step_id":5,"action_type":"tool","action_name":"DescribeResource","action_input":args}]}
+        self.assertEqual(advice_adoption(offered,trace),{
+            "recommendations":6,"exact_next_action_match":1,"known_alias_next_action_match":1,
+            "different_next_tool_action":1,"non_tool_next_action":1,"unmatched_or_ambiguous_round":2})
+        self.assertEqual(collect([], [{"strict_followups":[{"status":"read"}]}], trace)["strict_automatic_read_statuses"],
+                         {"read":1})
 
     def test_inconsistent_selected_action_is_rejected(self):
         a, _ = self.plans()
