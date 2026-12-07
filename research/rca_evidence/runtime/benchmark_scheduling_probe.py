@@ -12,10 +12,11 @@ from types import SimpleNamespace
 from benchmark_evidence_audit import ROOT, case_paths, parsed_queries, RESOURCE_KINDS
 from asrs_scheduling import CAUSES
 from asrs_workload import SERVICE_CAUSES, STARTUP_CAUSES
+from asrs_runtime_faults import CAUSES as RUNTIME_CAUSES
 from asrs_decision import decide
 
 
-CAUSES_BY_CATEGORY = {"scheduling": CAUSES, "service": SERVICE_CAUSES, "startup": STARTUP_CAUSES, "infrastructure": frozenset()}
+CAUSES_BY_CATEGORY = {"scheduling": CAUSES, "service": SERVICE_CAUSES, "startup": STARTUP_CAUSES, "infrastructure": frozenset(), "runtime": RUNTIME_CAUSES}
 
 
 def probe(root, category="scheduling"):
@@ -69,6 +70,9 @@ def probe(root, category="scheduling"):
             elif category == "startup":
                 apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
                         if pod["status"] == "Pending" and (pod.get("labels") or {}).get("app")}
+            elif category == "runtime":
+                apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
+                        if pod["status"] in {"Pending", "Running"} and (pod.get("labels") or {}).get("app")}
             elif category == "infrastructure":
                 apps = set()
             else:
@@ -99,6 +103,8 @@ def probe(root, category="scheduling"):
                                 "placement_sets": info.get("placement_sets", {}),
                                 "anti_affinity_witness_refs": info.get("anti_affinity_witness_refs", {}),
                                 "secret_context": info.get("secret_context", {}),
+                                "probe_context": info.get("probe_context", {}),
+                                "memory_context": info.get("memory_context", {}),
                                 "coverage_limits": info.get("coverage_limits", [])})
             local = [candidate.identity for candidate in candidates
                      if decide(candidates, scope="snapshot", proposed=candidate.identity, format_valid=True,
