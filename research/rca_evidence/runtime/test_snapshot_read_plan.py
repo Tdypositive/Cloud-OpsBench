@@ -58,14 +58,15 @@ class SnapshotPlanTest(unittest.TestCase):
             self.assertIsNone(wire)
 
     def test_identical_read_batches_collapse(self):
-        rows = [self.row("lead", ["node-a"]), self.row("rival1", ["node-a"]),
-                self.row("rival2", [self.offer("node-a", kind="node")])]
+        rows = [self.row("lead", [self.offer("node-a", kind="pods")]),
+                self.row("rival1", [self.offer("node-a", kind="pods")]),
+                self.row("rival2", [self.offer("node-a", kind="pod")])]
         plan, wire = self.plan(rows, 2)
         self.assertEqual(len(plan["pool"]), 1)
         self.assertEqual(len(plan["branches"]), 1)
         self.assertEqual(len(plan["pool"][0]["nominal_outputs"]), 1)
         self.assertEqual(plan["distinct_read_batches"][0]["candidates"], ["lead", "rival1", "rival2"])
-        self.assertEqual(wire["arguments"]["resource_type"], "nodes")
+        self.assertEqual(wire["arguments"]["resource_type"], "pods")
 
     def test_one_read_serves_distinct_batches(self):
         rows = [self.row("lead", ["node-a", "node-b"], True), self.row("rival", ["node-a"])]
