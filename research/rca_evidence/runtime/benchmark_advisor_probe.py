@@ -183,6 +183,10 @@ def summarize(records):
     summary["competition_followup_summary"] = competition_followup_summary(records)
     summary["paired_bml_transitions"] = paired_bml_transitions(records)
     summary["paired_first_bml"] = paired_first_bml(records)
+    priority = {"cdea": Counter(), "direct_fill": Counter()}
+    for row in records:
+        priority[row["strategy"]].update(row.get("local_link_priority", {}))
+    summary["local_link_priority"] = {k: dict(v) for k, v in priority.items()}
     return summary
 
 
