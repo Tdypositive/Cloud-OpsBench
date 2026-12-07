@@ -1,7 +1,7 @@
 """Matched snapshot development experiments, with separate post-run scoring.
 
 prepare: freeze explicit development cases, settings, case fingerprints and arm order.
-run: execute the three arms using the same native snapshot harness and model.
+run: execute three stopping arms and optional fourth acquisition arm.
 report: summarize decisions and actual budgets without labels.
 score: invoke the original Cloud-OpsBench evaluator on the unchanged native traces.
 
@@ -25,7 +25,7 @@ from cdea import DEFAULT_TOOL_LIMIT
 
 ROOT = Path(__file__).resolve().parents[3]
 ARMS = ("historical", "strict", "bml_ablation")
-FACTORIAL_ARMS = ARMS + ("bml_direct_fill",)
+FOUR_ARMS = ARMS + ("bml_direct_fill",)
 
 
 def acquisition(arm):
@@ -83,7 +83,7 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
               diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False):
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
-    if not model or tools < 0 or min(models, diagnostic_tokens, review_tokens) <= 0:
+    if not model or min(tools, models, diagnostic_tokens, review_tokens) <= 0:
         raise ValueError("Invalid model or budget")
     selected_arms = FACTORIAL_ARMS if include_cdea_ablation else ARMS
     rng = random.Random(seed)
@@ -284,9 +284,12 @@ def score(root, output):
                 detail = evaluate_case(name, label_root, agent_root)
                 details[(case, arm)] = detail["metrics"]
     common = [case for case in cases if all((case, arm) in details for arm in plan["arms"])]
+    acquisition_cases = [case for case in cases if (case, 'bml_ablation') in details and (case, 'bml_direct_fill') in details]
+    acquisition_metrics = {metric: mean([details[(c, 'bml_ablation')][metric] - details[(c, 'bml_direct_fill')][metric] for c in acquisition_cases]) for metric in METRICS} if 'bml_direct_fill' in plan['arms'] else None
     return {"scope": "official_evaluator_on_unchanged_native_traces",
             "planned_cases": len(cases), "common_scored_cases": len(common),
-            "missing": missing, "metrics_on_common_cases": {
+            "missing": missing, "acquisition_paired_cases": len(acquisition_cases),
+            "cdea_minus_direct_fill_official_metrics": acquisition_metrics, "metrics_on_common_cases": {
                 arm: {metric: mean([details[(case, arm)][metric] for case in common]) for metric in METRICS}
                 for arm in plan["arms"]}, "diagnostics": diagnostics}
 
