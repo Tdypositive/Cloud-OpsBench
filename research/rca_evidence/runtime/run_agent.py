@@ -7,6 +7,7 @@ from pathlib import Path
 
 from adapters import REPO, engine, model_client
 from asrs import incident_hooks, snapshot_hooks
+from cdea import DEFAULT_TOOL_LIMIT
 from ledger import evidence_ledger, restore
 
 
@@ -55,7 +56,7 @@ def main():
         mode.add_argument("--api-base")
         mode.add_argument("--qwen", action="store_true", help="Pass Qwen's thinking setting to the endpoint")
         mode.add_argument("--temperature", type=float, default=0.6)
-        mode.add_argument("--tools", type=int, default=20)
+        mode.add_argument("--tools", type=int, default=DEFAULT_TOOL_LIMIT)
         mode.add_argument("--models", type=int, default=30)
         mode.add_argument("--diagnostic-tokens", type=int, default=550)
         mode.add_argument("--review-tokens", type=int, default=550)
