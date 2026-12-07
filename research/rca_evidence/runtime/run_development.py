@@ -220,6 +220,9 @@ def report(output):
     cases = [a["case"] for a in plan["assignments"]]
     records = {(case, arm): arm_record(arm_path(output, case, arm), arm, case)
                for case in cases for arm in ARMS}
+    for record in records.values():
+        if record is not None and any(record["settings"].get(k) != v for k, v in plan["settings"].items()):
+            raise ValueError("Completed run does not match the frozen budgets")
     return summarize_records(cases, records)
 
 
