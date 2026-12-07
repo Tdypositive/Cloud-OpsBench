@@ -60,7 +60,38 @@ def engine(data_root):
                              b"_frozen_scoped_warnings = scoped_warnings\n"
                              b"from observation_helpers import inventory, scoped_warnings\n")
             elif relative == f"{STUDY}/集成预实验/controller.py":
-                migrated += b"\n\n_frozen_Check = Check\nfrom cdea_actions import Check\n"
+                migrated += (b"\n\n_frozen_Check = Check\n_frozen_choose = choose\n"
+                             b"from cdea_actions import Check\nfrom cdea import Action, choose\n")
+            elif relative == f"{STUDY}/{DUAL}/v3.1统一诊断入口/runtime_v31.py":
+                old = (b"        actions = [Action(c.signature, frozenset({c.signature})) for c in checks]\n"
+                       b"        branches = tuple(Branch(\"supports\", a.outputs, question) for a in actions)\n"
+                       b"        selected = select(Question(question, branches), set(), actions, set(), self.tools.remaining, self.strategy) if checks else {}")
+                new = (b"        from cdea import advice_decision\n"
+                       b"        selected = advice_decision(question, checks, self.tools.remaining, self.strategy) if checks else {}")
+                if migrated.count(old) != 1:
+                    raise RuntimeError("Unexpected frozen BudgetAdvisor source")
+                migrated = migrated.replace(old, new)
+            elif relative == f"{STUDY}/{DUAL}/统一入口预实验/unified_runtime.py":
+                old = (b"        branches = tuple(Branch(\"supports\", frozenset({c.signature}), question) for c in checks)\n"
+                       b"        actions = [Action(c.signature, frozenset({c.signature})) for c in checks]\n"
+                       b"        chosen = select(Question(question, branches), set(), actions, set(), DEFAULT_TOOL_LIMIT - self.tools.calls, self.strategy)")
+                new = (b"        from cdea import advice_decision, remaining_tools\n"
+                       b"        chosen = advice_decision(question, checks, remaining_tools(self.tools), self.strategy)")
+                if migrated.count(old) != 1:
+                    raise RuntimeError("Unexpected frozen UnifiedAdvisor source")
+                migrated = migrated.replace(old, new)
+            elif relative == f"{STUDY}/{DUAL}/v3.1补查闭环跨机制预实验/shared_gap_loop.py":
+                old = (b"        _, admissible = select_check([check.wire() for check in offered], ledger, registry)\n"
+                       b"        allowed = {action_key(row[\"tool\"], validated_arguments(row[\"tool\"], row[\"arguments\"], registry, ledger.namespace))\n"
+                       b"                   for row in admissible}\n"
+                       b"        current = {item.name: item for item in offered\n"
+                       b"                   if (args := validated_arguments(item.tool, item.args, registry, ledger.namespace)) is not None\n"
+                       b"                   and action_key(item.tool, args) in allowed}")
+                new = (b"        from cdea_actions import admitted_checks, named_action_pool\n"
+                       b"        current = named_action_pool(admitted_checks(offered, ledger, registry))")
+                if migrated.count(old) != 1:
+                    raise RuntimeError("Unexpected frozen shared gap loop source")
+                migrated = migrated.replace(old, new)
             if raw != migrated:
                 path.write_bytes(migrated)
         dual = workspace / STUDY / DUAL
@@ -107,7 +138,9 @@ def engine(data_root):
         import controller
         import cdea_control
         import observation_helpers
-        if (controller.Check is not cdea_actions.Check
+        if (controller.choose is not cdea.choose
+                or controller.Action is not cdea.Action
+                or controller.Check is not cdea_actions.Check
                 or cdea_control.inventory is not observation_helpers.inventory
                 or cdea_control.scoped_warnings is not observation_helpers.scoped_warnings):
             raise RuntimeError("Runtime did not bind the shared candidate contracts")
