@@ -31,9 +31,13 @@ class CDEAAdvisor:
         # In evidence-aware mode the retry filter must not erase attempted
         # reads from the independent validator gate.
         planned = current_choices(state, self.registry, remaining_tools(self.tools),
-                                  history=getattr(self, "history", state.history))
+                                  history=getattr(self, "history", state.history),
+                                  discovery=lambda: self.discovery_choices(state))
         if planned is not None:
             return planned
+        return self.discovery_choices(state)
+
+    def discovery_choices(self, state):
         namespace = state.metadata["namespace"]
         seen = set()
         observed = []
