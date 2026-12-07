@@ -71,11 +71,17 @@ def candidate_choices(evaluated, ledger, registry, remaining):
         goals = (batch,) if together else tuple(frozenset({key}) for key in sorted(batch))
         for key, (check, basis) in current.items():
             pool[key] = check
-            groups.setdefault(key, set()).update((batch, goal) for goal in goals if key in goal)
+            admitted_groups = {(batch, goal) for goal in goals if key in goal}
+            groups.setdefault(key, set()).update(admitted_groups)
+            if info.get("read_goal_kind") == "local_link_test":
+                decision_groups.setdefault(key, set()).update(admitted_groups)
             refs.setdefault(key, set()).update(basis)
     if not pool:
         return None
     checks = [replace(pool[key], read_groups=tuple(sorted(groups[key], key=lambda g: (sorted(g[0]), sorted(g[1])))),
-                      evidence_refs=tuple(sorted(refs[key]))) for key in sorted(pool)]
+                      evidence_refs=tuple(sorted(refs[key])),
+                      decision_groups=tuple(sorted(decision_groups.get(key, ()),
+                                                   key=lambda g: (sorted(g[0]), sorted(g[1])))))
+              for key in sorted(pool)]
     return ("Read current observation-bound candidate evidence gaps; re-evaluate after the returned observation.",
             checks, sorted(set().union(*refs.values())))
