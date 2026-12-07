@@ -52,3 +52,25 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - run: python research/rca_evidence/runtime/audit_runtime_imports.py
+
+  benchmark-audit:
+    if: github.ref_name == 'research/rca-runtime-cleanup'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Audit actual benchmark source opportunities
+        run: python research/rca_evidence/runtime/benchmark_evidence_audit.py --probe-creation --out "${{ runner.temp }}/benchmark-evidence-audit.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-evidence-audit
+          path: ${{ runner.temp }}/benchmark-evidence-audit.json
+          if-no-files-found: error
+          retention-days: 30
