@@ -25,8 +25,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
     from numbered_review import ReviewPacket
     from shared_gap_loop import append_observation
     from asrs_snapshot import evaluate_snapshot_candidates
-    from asrs_gaps import Gap, plan as gap_plan
-    from cdea import Action
+    from snapshot_read_plan import snapshot_read_plan
 
     class StrictSnapshotASRS(base):
         """Scope-limited experimental gate over real benchmark observations."""
@@ -55,36 +54,12 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False):
                     evaluated = evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules)
                     candidates = [candidate for candidate, _ in evaluated]
                     event["asrs_conditions"] = [details for _, details in evaluated]
-                    lead_candidate, details = next((candidate, info) for candidate, info in evaluated
-                                                   if candidate.identity == proposed)
                     event["candidate_universe"] = "draft_plus_observed_supported_validator_families_not_exhaustive"
-                    # Only validator-generated checks for the lead are eligible.
-                    # A refuted or conflicting condition cannot be repaired by
-                    # reading the same source again.
-                    checks = details["next_checks"] if not any(
-                        f in ("refuted", "conflict") for f in lead_candidate.conditions.values()) else []
-                    _, admitted = select_check(checks, self.ledger, self.registry)
-                    wires = {}
-                    for row in admitted:
-                        args = validated_arguments(row["tool"], row["arguments"], self.registry, self.ledger.namespace)
-                        if args is not None:
-                            key = json.dumps([row["tool"], args], sort_keys=True)
-                            wires[key] = {"tool": row["tool"], "arguments": args}
-                    together = details.get("all_next_checks_required", False)
-                    if together:
-                        # A rejected member of a required read set cannot be
-                        # silently dropped to create an apparently viable plan.
-                        complete = len(wires) == len(checks)
-                        moves = [Action(key, frozenset({"verify:read:" + key})) for key in wires] if complete else []
-                        goals = [Gap("verify:read:" + key, "missing") for key in wires] if complete else [Gap("verify:incomplete_read_set", "missing")]
-                    else:
-                        moves = [Action(key, frozenset({"verify:snapshot_controller"})) for key in wires]
-                        goals = [Gap("verify:snapshot_controller", "missing")]
-                    plan = gap_plan(goals, (), moves, attempted, max(0, self.tools.remaining),
-                                    strategy=self.settings.acquisition, required_together=together)
+                    plan, action = snapshot_read_plan(
+                        evaluated, proposed, self.ledger, self.registry, attempted,
+                        max(0, self.tools.remaining), self.settings.acquisition)
                     event["runtime_plan"] = plan
                     event["runtime_plans"].append(plan)
-                    action = wires.get(plan["selected"])
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
                                     remaining_tools=max(0, self.tools.remaining),
                                     remaining_models=max(0, self.agent.remaining),
