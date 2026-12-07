@@ -85,7 +85,7 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
         raise ValueError("Provide distinct explicit development cases")
     if not model or min(tools, models, diagnostic_tokens, review_tokens) <= 0:
         raise ValueError("Invalid model or budget")
-    selected_arms = FACTORIAL_ARMS if include_cdea_ablation else ARMS
+    selected_arms = FOUR_ARMS if include_cdea_ablation else ARMS
     rng = random.Random(seed)
     order = sorted(cases)
     rng.shuffle(order)
@@ -104,7 +104,7 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
 
 def verify_plan(root, plan, code_revision):
     if (plan.get("schema") != 1 or plan["code_revision"] != code_revision
-            or tuple(plan["arms"]) not in (ARMS, FACTORIAL_ARMS) or not plan["assignments"]):
+            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
     cases = [a["case"] for a in plan["assignments"]]
     if len(set(cases)) != len(cases):
@@ -115,7 +115,7 @@ def verify_plan(root, plan, code_revision):
 
 
 def arm_path(output, case, arm):
-    if arm not in FACTORIAL_ARMS or not re.fullmatch(r"boutique/[a-z_]+/\d+", case):
+    if arm not in FOUR_ARMS or not re.fullmatch(r"boutique/[a-z_]+/\d+", case):
         raise ValueError("Invalid case or arm")
     return output / case / arm
 
