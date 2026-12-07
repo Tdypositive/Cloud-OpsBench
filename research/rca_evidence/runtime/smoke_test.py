@@ -509,6 +509,86 @@ def main(data_root):
                 or scores["common_scored_cases"] != 1 or official["strict"]["JRA"] != 0
                 or official["historical"]["JRA"] != official["bml_ablation"]["JRA"]):
             raise ValueError("Four-arm replay or official scoring contract failed")
+        # End-to-end new experiment orchestration with a fresh scripted model
+        # per arm. Execute actual dispatch, native tools, raw ledger capture,
+        # reporting and official scoring; never contact a provider.
+        from contextlib import nullcontext
+        from run_development import FACTORIAL_ARMS, run_plan
+        from independent_evidence import export as export_review, assess as assess_review
+        from native_reference import (load_native, native_case_config, native_trace_path,
+                                      reference_plan, score_reference)
+        factor = path / "factorial-fixture"
+        factor_plan = make_plan(Path(data_root).resolve(), [case], model="scripted-fixture-not-live",
+            temperature=0.6, qwen=False, tools=20, models=30, diagnostic_tokens=550, review_tokens=550,
+            seed=20261208, code_revision=revision(REPO), factorial=True, validator_advisor=True)
+        original_dispatch = runtime.kernel.dispatch
+        fixture_model_calls = {}
+        def controlled_dispatch(case, folder, settings, ignored_sdk, hook, context):
+            sdk, consumed = scripted_snapshot_check()
+            result = original_dispatch(case, folder, settings, sdk, hook, context)
+            fixture_model_calls[folder.name] = len(consumed)
+            return result
+        with patch("adapters.engine", return_value=nullcontext(runtime)), \
+             patch("adapters.model_configuration", return_value=("https://fixture.invalid/v1", "not-a-real-key")), \
+             patch("adapters.model_client", return_value=nullcontext(None)), \
+             patch.object(runtime.kernel, "dispatch", side_effect=controlled_dispatch):
+            run_plan(Path(data_root).resolve(), factor_plan, factor, None,
+                     acknowledge_strict_coverage_limit=True)
+            if json.loads((factor / "run_errors.json").read_text(encoding="utf-8")):
+                raise ValueError("Factorial execution fixture has failed arms: " +
+                                 (factor / "run_errors.json").read_text(encoding="utf-8"))
+            # Resume has no right to repeat any completed arm.
+            run_plan(Path(data_root).resolve(), factor_plan, factor, None, resume=True,
+                     acknowledge_strict_coverage_limit=True)
+        factor_report = development_report(factor)
+        factor_scores = development_score(Path(data_root).resolve(), factor)
+        if (factor_report["complete_all_arm_cases"] != 1
+                or factor_scores["common_scored_cases"] != 1
+                or len(factor_scores["factorial_metrics"]) != 5
+                or set(fixture_model_calls) != set(FACTORIAL_ARMS)):
+            raise ValueError("Factorial execution/report/scoring fixture incomplete")
+        for arm in FACTORIAL_ARMS:
+            expected_status = "abstain" if arm.endswith("_strict") else "accept"
+            if factor_report["arms"][arm]["status_counts"] != {expected_status: 1}:
+                raise ValueError("Unexpected factorial arm status " + arm)
+            if fixture_model_calls[arm] != (5 if arm.endswith("_strict") else 4):
+                raise ValueError("Autonomous stopping did not isolate the review factor")
+        review_dir = path / "factorial-review"
+        exported = export_review(factor, review_dir)
+        packets = json.loads((review_dir / "review_packets.json").read_text(encoding="utf-8"))["packets"]
+        if exported["exported"] != 4 or exported["missing"] or any(
+                "arm" in p or "status" in p or not p["observations"] for p in packets):
+            raise ValueError("Independent review packet was missing raw evidence or exposed policy metadata")
+        # Test the rating ingestion interface with explicitly unknown fixture
+        # verdicts, not actual independent human judgments.
+        ratings = {"reviews": [{"review_id": p["review_id"], "conditions": dict.fromkeys("BMLX", "unknown"),
+                                "references": [], "rationale": "Fixture only; no independent judgment."} for p in packets]}
+        assessed = assess_review(review_dir, ratings, factor_scores)
+        if assessed["reviewed_packets"] != 4:
+            raise ValueError("Independent review ingestion fixture failed")
+        native_dir = path / "official-native-fixture"
+        native_dir.mkdir()
+        write(native_dir / "plan.json", factor_plan)
+        write(native_dir / "reference_protocol.json", reference_plan(factor_plan))
+        native = load_native(Path(data_root).resolve())
+        skills = native.SymptomDagRegistry.load(Path(data_root).resolve() /
+                    "agents/cloudops_skill_agent/harness/skills/boutique", expected_system="boutique")
+        sdk, native_calls = scripted_snapshot_check()
+        class ScriptedNativeModel:
+            def generate(self, prompt):
+                response = sdk.chat.completions.create(messages=[{"role": "user", "content": prompt}])
+                return {"text": response.choices[0].message.content}
+        native.run_case(native_case_config(Path(data_root).resolve(), factor_plan, native_dir, case),
+                        Path(data_root).resolve() / "benchmark" / case, ScriptedNativeModel(), skills)
+        native_scores = score_reference(Path(data_root).resolve(), native_dir)
+        if (len(native_calls) != 4 or len(native_scores["rows"]) != 1
+                or native_scores["rows"][0]["stop_reason"] != "submit"):
+            raise ValueError("Original native harness reference fixture failed")
+        print(json.dumps({"factorial_pipeline_fixture": {
+            "arms": {a: factor_report["arms"][a]["status_counts"] for a in FACTORIAL_ARMS},
+            "scripted_model_calls": fixture_model_calls, "official_scored_cases": factor_scores["common_scored_cases"],
+            "independent_review_packets": exported["exported"], "native_reference_scored_cases": len(native_scores["rows"]),
+            "resume_reissued_arms": 0, "scope": "scripted_fixture_not_live_accuracy", "live_model_requests": 0}}))
         inputs = json.loads((path / INCIDENT / "tool_views.json").read_text(encoding="utf-8"))["r01"]
         sdk, consumed, expected = replay(path / INCIDENT / "r01/model.jsonl")
         result = dispatch_incident(runtime, inputs, path / "incident", r.Settings(goal=r.INCIDENT_GOAL), sdk, legacy=True)
