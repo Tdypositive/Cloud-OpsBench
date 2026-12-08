@@ -37,13 +37,13 @@ def main():
                  ("ListCodeFiles",{"app_name":app})]
         steps += [("GetSourceCode",{"app_name":app,"file_path":name}) for name in paths]
         steps += [("Submit",draft)]
-        for mode in ("disabled","enabled","exhausted","partial","no_listing","disabled_partial","tool_exhausted","incomplete_assessment","resource_supported"):
+        for mode in ("disabled","enabled","exhausted","partial","no_listing","disabled_partial","tool_exhausted","incomplete_assessment","resource_supported","active_supported","active_rejected","active_undetermined","active_review_budget"):
             scripted = steps
             if mode in {"partial","disabled_partial","tool_exhausted"}:
                 scripted = steps[:-2] + steps[-1:]
             elif mode == "no_listing":
                 scripted = steps[:2] + steps[-1:]
-            should_review = mode in {"enabled","partial","no_listing","incomplete_assessment","resource_supported"}
+            should_review = mode in {"enabled","partial","no_listing","incomplete_assessment","resource_supported","active_supported","active_rejected","active_undetermined","active_review_budget"}
             queue = iter(scripted)
             calls = []
             def completion(**kwargs):
@@ -51,6 +51,17 @@ def main():
                 if kwargs.get("response_format"):
                     assert should_review
                     packet = json.loads(prompt.rsplit("\n",1)[-1])
+                    if "packet_id" not in packet:
+                        assert mode in {"active_supported","active_rejected"}
+                        ids=[span["id"] for row in packet["observations"] if row["status"]=="observed"
+                             for span in row["spans"]]
+                        assert ids
+                        answer={"candidate_id":"C1","verdict":"supported" if mode=="active_supported" else "unknown",
+                                "evidence_ids":ids[:3] if mode=="active_supported" else []}
+                        calls.append("numbered")
+                        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(answer)),
+                            finish_reason="stop")],usage=SimpleNamespace(model_dump=lambda **_:{"prompt_tokens":10,
+                            "completion_tokens":5}),model="local-fixture",id="fixture")
                     assert packet["app"] == app and len(packet["sources"]) == len(paths)
                     assert "root_cause" not in packet and "rank" not in packet
                     answer = {"packet_id":packet["packet_id"],"verdict":"undetermined",
@@ -65,7 +76,7 @@ def main():
                         answer["files"]=[dict(answer["files"][0],status="code_mechanism_indicated",
                             line_start=index,line_end=index,quote=quote,reason="Scripted quotation binding fixture only.")]
                         answer["verdict"]="code_mechanism_indicated"
-                    if mode=="resource_supported":
+                    if mode in {"resource_supported","active_supported","active_rejected","active_review_budget"}:
                         answer["verdict"]="resource_pressure_more_supported"
                         for row in answer["files"]:
                             row["status"]="no_specific_mechanism_identified"
@@ -81,6 +92,8 @@ def main():
             dest = Path(tmp)/mode
             tool_limit = len(scripted)-1 if mode=="tool_exhausted" else len(steps)-1
             model_limit = len(scripted) if mode=="exhausted" else len(steps)+3
+            if mode=="active_review_budget":
+                model_limit=len(scripted)+1
             settings = runtime.kernel.r.Settings(tools=tool_limit,models=model_limit,
                                                  review_tokens=2048,acquisition="cdea")
             with metadata_canary(case_path) as isolation:
@@ -88,14 +101,15 @@ def main():
                     create=guarded_completion(completion,isolation))))
                 with semantic_shadow() if mode not in {"disabled","disabled_partial"} else nullcontext():
                     result = runtime.kernel.dispatch(case,dest,settings,sdk,
-                                  snapshot_hooks(runtime,observable=True),quota_online.QuotaContext)
+                                  snapshot_hooks(runtime,observable=True,semantic_assisted=mode.startswith("active_")),quota_online.QuotaContext)
                 verify_isolation(isolation)
             events = json.loads((dest/"reviews.json").read_text(encoding="utf-8"))
             event = events[-1]
             shadow = event.get("performance_semantic_shadow")
             gate = event["asrs_decision"]
             account = model_accounting(dest/"model.jsonl")
-            assert result["status"] != "accept" and not result["predictions"], "Shadow promoted native result"
+            should_accept=mode=="active_supported"
+            assert (result["status"]=="accept")==should_accept and bool(result["predictions"])==should_accept, (mode,result["status"])
             assert gate["conditions"]["pod_cpu_overload@"+target] == dict(B="supported",M="unknown",L="unknown",X="unknown")
             assert account["requests"] == result["model_calls"] == len(calls)
             assert account["total_tokens"] == 15*len(calls)
@@ -118,6 +132,20 @@ def main():
                 assert len(partial["code_indications"])==1 and len(partial["unreviewed_source_refs"])==1
                 assert partial["source_read_gap"] is False
                 assert not reads
+            elif mode in {"active_supported","active_rejected","active_review_budget"}:
+                qualification=event["semantic_stop_shadow"]
+                assert shadow["comparative_verdict"]=="resource_pressure_more_supported"
+                assert not qualification["native_acceptance_authorized"]
+                if mode=="active_review_budget":
+                    assert qualification["decision"]=="retain_native_abstention"
+                    assert "fresh_review_budget_unavailable" in qualification["reasons"]
+                    assert calls.count("numbered")==0
+                else:
+                    assert qualification["decision"]=="eligible_for_experimental_review"
+                    assert calls.count("numbered")==1
+                    assert event["native_gate_before_semantic"]["decision"]=="abstain"
+                    assert gate["decision"]==("accept" if should_accept else "abstain")
+                    assert gate["qualification"]=="observable_semantic_comparison_not_global_exclusion"
             elif mode=="resource_supported":
                 assert shadow["comparative_verdict"]=="resource_pressure_more_supported"
                 qualification=event["semantic_stop_shadow"]
