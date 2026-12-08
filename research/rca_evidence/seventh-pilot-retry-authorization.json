@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "authorize_paid_development": true,
+  "pilot": 7,
+  "frozen_revision": "fc3d85742f0f161df7130a525f2e5f67826e989a",
+  "planned_runs": 48,
+  "encrypted_trace_archive_required": true
+}
