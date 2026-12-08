@@ -128,6 +128,19 @@ class CompetitionPlanTest(unittest.TestCase):
         self.assertEqual(extra[0]["state"], "unknown_current_read_available")
         self.assertEqual(plan["verified_slots"], [])
 
+    def test_graded_condition_batch_precedes_capture_only_context(self):
+        self.lead_info["known_rival_causes"] = ["rival", "context"]
+        local = self.row(checks=[self.offer("node-b")])
+        capture = self.row(cause="context", checks=[])
+        capture[1]["competition_next_checks"] = [self.offer("node-a")]
+        evaluated = [(self.lead, self.lead_info), local, capture]
+        for strategy in ("cdea", "direct_fill"):
+            plan, wire = snapshot_read_plan(evaluated, self.lead.identity, self.ledger,
+                self.registry, (), 2, strategy, investigate_competitors=True, include_material_rivals=True)
+            self.assertEqual(wire["arguments"]["name"], "node-b")
+            self.assertEqual(plan["competition_gaps"]["deferred_capture_rivals"], ["context@app/app"])
+            self.assertEqual(plan["competition_gaps"]["eligible_rivals"], ["rival@app/app"])
+
     def test_attempted_reads_do_not_reenter_pool(self):
         plan, wire = self.plan([self.row()])
         plan, wire = self.plan([self.row()], attempted={plan["selected"]})
