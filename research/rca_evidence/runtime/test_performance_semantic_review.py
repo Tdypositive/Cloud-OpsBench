@@ -257,5 +257,46 @@ class SemanticReviewTest(unittest.TestCase):
             self.assertEqual(len(calls),1)
 
 
+    def test_optional_context_scoped_positive_and_conflict_safe(self):
+        ledger,c,info=self.fixture()
+        def add(tool,args,raw):
+            ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name=tool,
+                action_input=args,observation=raw,error=None))
+        base=prepare_packet(ledger,c,info)["packet"]
+        args={"namespace":"demo","service_name":"app","lines":50}
+        log=json.dumps([json.dumps({"level":"error","message":"rpc error: context canceled"})])
+        add("GetRecentLogs",dict(args,namespace="foreign"),log)
+        add("GetRecentLogs",dict(args,service_name="other"),log)
+        add("GetRecentLogs",args,log)
+        add("GetServiceDependencies",{"service_name":"app"},
+            "[Service]: app\n[Upstream (Called By)]: none\n[Downstream (Calls)]:\n(None - Leaf Service)")
+        c,info=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},
+                                      observable=True)
+        packet=prepare_packet(ledger,c,info)["packet"]
+        observations=packet["optional_context"]["observations"]
+        self.assertNotEqual(base["packet_id"],packet["packet_id"])
+        self.assertEqual([x["source"] for x in observations],["GetRecentLogs","GetServiceDependencies"])
+        self.assertEqual(observations[0]["signals"],["rpc_cancelled"])
+        self.assertNotIn("context canceled",json.dumps(packet))
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        add("GetRecentLogs",args,json.dumps([json.dumps({"level":"info","message":"normal"})]))
+        c,info=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},
+                                      observable=True)
+        context=prepare_packet(ledger,c,info)["packet"]["optional_context"]
+        self.assertEqual(context["conflicting_requests_withheld"],1)
+        self.assertEqual([x["source"] for x in context["observations"]],["GetServiceDependencies"])
+
+    def test_optional_cpu_template_is_not_causal_credit(self):
+        from performance_semantic_review import observed_context
+        rows={1:({"tool":"GetAppYAML","args":{"app_name":"app"},"status":"observed"},
+             "kind: Deployment\nmetadata:\n  name: app\n  namespace: demo\nspec:\n  template:\n    spec:\n      containers:\n      - name: app\n        resources:\n          limits:\n            cpu: 500m\n")}
+        context=observed_context(rows,"app","demo")
+        self.assertEqual(len(context["observations"]),1)
+        self.assertEqual(float(context["observations"][0]["positive_cpu_limits_cores"][0]),0.5)
+        self.assertEqual(context["observations"][0]["scope"],"deployment_template_not_metric_attribution")
+        self.assertFalse(observed_context(rows,"other","demo")["observations"])
+        self.assertFalse(observed_context(rows,"app","foreign")["observations"])
+
+
 if __name__=="__main__":
     unittest.main()
