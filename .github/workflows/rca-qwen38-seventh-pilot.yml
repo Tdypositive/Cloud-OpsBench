@@ -2,7 +2,7 @@ name: Qwen 3.8 Flash seventh observable CDEA × ASRS development pilot
 on:
   push:
     branches: [research/rca-cdea-quality-first]
-    paths: ['research/rca_evidence/seventh-pilot-authorization.json']
+    paths: ['research/rca_evidence/seventh-pilot-retry-authorization.json']
 permissions:
   contents: read
 concurrency:
@@ -24,13 +24,13 @@ jobs:
       - name: Require a newly added explicit authorization marker
         run: |
           set -eu
-          marker=research/rca_evidence/seventh-pilot-authorization.json
+          marker=research/rca_evidence/seventh-pilot-retry-authorization.json
           test -f "$marker"
           test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$marker")"
           python - <<'PY'
           import json
           from pathlib import Path
-          marker=json.loads(Path("research/rca_evidence/seventh-pilot-authorization.json").read_text())
+          marker=json.loads(Path("research/rca_evidence/seventh-pilot-retry-authorization.json").read_text())
           assert marker == {"schema":1,"authorize_paid_development":True,"pilot":7,
                             "frozen_revision":"fc3d85742f0f161df7130a525f2e5f67826e989a","planned_runs":48,
                             "encrypted_trace_archive_required":True}
