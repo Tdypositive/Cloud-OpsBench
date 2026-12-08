@@ -373,6 +373,20 @@ def scheduling_conditions(ledger, proposal):
     info["placement_sets"] = placement_summary(remaining, blockers, template_only=(AFFINITY, ANTI, CORDON))
     info["blocked_nodes"] = {key: sorted(value) for key, value in sorted(blockers.items())}
     info["non_cordoned_nodes"] = sorted(remaining)
+    # Capture-time placement domain is explicit, not an inferred
+    # historical scheduler-plugin universe. Record partial cordon as
+    # a contributor only when its witnessed set is a strict subset.
+    info["placement_domain"] = {
+        "nodes": sorted(domain), "cordoned_nodes": sorted(cordoned),
+        "remaining_nodes": sorted(remaining), "refs": sorted({pod_ref, rs_ref, cluster_ref}),
+        "scope": "captured_node_inventory_not_attempt"}
+    if remaining:
+        # Positive clearance checks for the two fully displayed predicates.
+        # Resource request lower bounds and missing affinity fields are
+        # intentionally NOT clearance witnesses.
+        info["placement_predicate_witnesses"] = {
+            key: {"clear_nodes": sorted(value), "refs": sorted({pod_ref, rs_ref, cluster_ref})}
+            for key, value in clear.items()}
     if blockers[cause]:
         m = Finding(frozenset(refs[cause]))
     # A local single-cause witness requires a matching scheduler event count
