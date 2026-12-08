@@ -184,6 +184,7 @@ def scheduling_conditions(ledger, proposal):
                 "namespace": namespace, "name": replica}, pod_ref,
                 "The observed Pod is owned by this application's ReplicaSet.",
                 "The ReplicaSet does not establish the application identity.")]
+        info["next_check_obligations"] = ["B"]
         # Cluster inventory is independently admissible from this Pending Pod.
         # The Advisor can plan both necessary reads together; ASRS retains its
         # conservative sequential binding-first next_checks contract.
@@ -206,6 +207,7 @@ def scheduling_conditions(ledger, proposal):
         info["next_checks"] = [check("GetClusterConfiguration", {}, pod_ref,
                 "The recorded nodes corroborate this Pod's scheduler restriction.",
                 "The recorded nodes do not establish the proposed restriction.")]
+        info["next_check_obligations"] = ["M","L"]
         return finish()
     if cluster_raw is None:
         m = l = Finding(source_conflicts=frozenset(ref for ref, _ in clusters))
@@ -486,6 +488,7 @@ def scheduling_conditions(ledger, proposal):
                 "The node's recorded request balance is below the Pod request lower bound.",
                 "The recorded balance does not exclude this node under that lower bound.") for name in sorted(missing_nodes)]
         info["all_next_checks_required"] = True
+        info["next_check_obligations"] = ["M","L"]
         if blockers[cause] | set(missing_nodes) == remaining:
             info["read_goal_kind"] = "local_link_test"
     return finish()
