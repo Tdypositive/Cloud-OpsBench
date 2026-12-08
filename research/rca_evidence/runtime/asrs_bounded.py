@@ -26,6 +26,8 @@ def bounded_certificate(candidate, info):
     }
     if proof.get("domain") == "captured_same_node_stopped_service_predicates":
         return component_certificate(candidate, info, proof, expected, scope, cause)
+    if proof.get("domain") == "captured_effective_selector_taint_cordon_predicates":
+        return placement_certificate(candidate, info, proof, expected, scope, cause)
     predicates = domains.get(cause)
     if (info.get("validator") != "snapshot_service" or not predicates
             or proof.get("domain") != "bound_service_backend_declared_route_predicates"
@@ -78,6 +80,72 @@ def component_certificate(candidate, info, proof, expected, scope, cause):
             "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(used),
             "rival_counterwitnesses": witnesses, "limits": proof["limits"],
             "global_exclusion": candidate.conditions["X"].value}
+
+
+def placement_certificate(candidate, info, proof, expected, scope, cause):
+    from asrs_scheduling import CAUSES, CORDON, SELECTOR, TAINT
+    predicates = {CORDON, SELECTOR, TAINT}
+    if (cause not in predicates or expected != CAUSES - {cause}
+            or info.get("validator") != "snapshot_scheduling"
+            or len(scope) != 5 or scope[0] != "captured_pending_pod_placement"
+            or scope[2:] != [candidate.identity.split("@", 1)[1], info.get("pod"), info.get("replicaset")]
+            or not all(candidate.conditions[k] == "supported" for k in "BML")
+            or candidate.conditions["X"] not in {"unknown", "supported"}
+            or set(info.get("locally_linked_mechanisms", ())) != {cause}
+            or info.get("unclassified_restrictions") != []):
+        return None
+    observed = info.get("captured_placement_predicates", {})
+    placement = info.get("placement_domain", {})
+    nodes = set(observed.get("nodes", ()))
+    refs = set(observed.get("refs", ()))
+    blocks = {k: set(v) for k, v in observed.get("blocked", {}).items()}
+    if (observed.get("scope") != proof["domain"] or not nodes
+            or nodes != set(placement.get("nodes", ())) or nodes != set(proof.get("nodes", ()))
+            or not refs or refs != set(placement.get("refs", ())) or refs != set(proof.get("coverage_refs", ()))
+            or not candidate.binding.positive <= refs
+            or not refs <= candidate.mechanism.positive or not refs <= candidate.linkage.positive
+            or set(blocks) != predicates or any(not v <= nodes for v in blocks.values())
+            or blocks[CORDON] != set(placement.get("cordoned_nodes", ()))
+            or blocks[cause] != nodes or set(proof.get("lead_blocked_nodes", ())) != nodes
+            or set(proof.get("predicate_causes", ())) != predicates
+            or set(proof.get("outside_domain_causes", ())) != CAUSES - predicates):
+        return None
+    witnesses = proof.get("rival_counterwitnesses", {})
+    if set(witnesses) != predicates - {cause}:
+        return None
+    for rival, witness in witnesses.items():
+        clear = nodes - blocks[rival]
+        if (not clear or (rival != CORDON and clear != nodes)
+                or set(witness.get("clear_nodes", ())) != clear
+                or set(witness.get("refs", ())) != refs
+                or witness.get("predicate") != "explicit_captured_predicate_not_independently_sufficient"):
+            return None
+    return {"domain": proof["domain"], "scope_key": scope, "K_local": "supported",
+            "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(refs),
+            "predicate_causes": sorted(predicates), "outside_domain_causes": sorted(CAUSES - predicates),
+            "nodes": sorted(nodes), "lead_blocked_nodes": sorted(nodes),
+            "rival_counterwitnesses": witnesses, "limits": proof["limits"],
+            "global_exclusion": candidate.conditions["X"].value}
+
+
+def certified_contributors(certificate, contributors):
+    """A partial cordon is not independently sufficient when the lead is
+    proven to block ALL nodes, including those currently cordoned."""
+    if not contributors:
+        return True
+    if not certificate or certificate.get("domain") != "captured_effective_selector_taint_cordon_predicates":
+        return False
+    from asrs_scheduling import CORDON
+    witness = certificate["rival_counterwitnesses"].get(CORDON, {})
+    nodes = set(certificate["nodes"])
+    clear = set(witness.get("clear_nodes", ()))
+    scope = certificate["scope_key"]
+    return (len(contributors) == 1 and bool(clear) and clear < nodes
+            and contributors[0]["candidate"] == CORDON + "@" + scope[2]
+            and contributors[0]["relation"] == "complementary_partial_placement_constraint"
+            and set(contributors[0]["blocked_nodes"]) == nodes - clear
+            and set(contributors[0]["unblocked_by_this_constraint"]) == clear
+            and set(contributors[0]["refs"]) == set(witness.get("refs", ())))
 
 
 def placement_relation(lead, lead_info, rival, rival_info):
@@ -294,7 +362,7 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     # Do not use a local certificate to discharge a different scope or an
     # unresolved draft hypothesis. Known rivals within this exact scope
     # are compared by the certificate; others remain uncertainty.
-    if good and certificate and not contributors and not historical:
+    if good and certificate and certified_contributors(certificate, contributors) and not historical:
         # The certificate covers only the explicit local predicates.
         # A distinct bound rival with a pending discriminative read still
         # deserves investigation before a local acceptance.
