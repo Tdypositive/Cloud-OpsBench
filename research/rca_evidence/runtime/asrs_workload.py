@@ -173,6 +173,10 @@ def service_conditions(ledger, proposal):
             backend_port, backend_proto = next(iter(probe))
             info.update(service_port=exposed, target_port=dst, target_protocol=protocol,
                         ready_probe_port=backend_port, ready_probe_protocol=backend_proto)
+            if dst == backend_port and cause == PORT:
+                info["capture_counterwitness"] = {
+                    "kind": "service_numeric_target_matches_ready_probe_port",
+                    "refs": sorted(refs), "limit": "bound_backend_only_not_request_bound"}
             if dst != backend_port:
                 mechanisms.add(PORT)
             if protocol != backend_proto:
@@ -328,6 +332,13 @@ def startup_conditions(ledger, proposal):
     mechanisms, limit = image_failure(pod)
     refs = b.positive
     info["local_mechanisms"] = sorted(mechanisms)
+    # Error classification is a distinction between displayed failure
+    # messages, not an independent negative observation about a registry.
+    if not limit:
+        info["displayed_failure_class"] = {
+            "class": next(iter(mechanisms)), "refs": sorted(refs),
+            "scope": "matched_waiting_image_error_messages_only",
+            "limit": "not_negative_evidence_for_other_attempts_or_secret_absence"}
     if cause in mechanisms:
         m = Finding(refs)
         if not limit:
