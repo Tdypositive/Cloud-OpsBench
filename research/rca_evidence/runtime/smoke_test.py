@@ -1057,6 +1057,61 @@ def main(data_root):
             "bounded_qualified":sum(row["bounded_qualified"] for row in comparison),
             "final_accept_without_review":sum(row["unified_next_action"]=="accept" for row in comparison),
             "scope":"selected_fixed_prefix_fixtures_not_accuracy","live_model_requests":0}}))
+        # A Service detail alone can seed the original backend binding
+        # validator. This fixed exposed prefix is not live diagnosis.
+        from cdea_workload_discovery import workload_discovery
+        service_case=Path(data_root).resolve()/"benchmark/boutique/service/25"
+        with metadata_canary(service_case) as service_discovery_isolation:
+            registry=build_tool_registry(create_k8s_tools(str(service_case),system="boutique",fault_category="service"))
+            ledger=EvidenceLedger("boutique")
+            def workload_read(tool,args):
+                ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_type="tool",
+                    action_name=tool,action_input=args,observation=str(registry[tool]._run(**args)),error=None))
+            workload_read("DescribeResource",{"resource_type":"services","namespace":"boutique","name":"checkoutservice"})
+            n=0
+            for _ in range(10):
+                evaluated=evaluate_snapshot_candidates(ledger,[],runtime.component,runtime.component.load_rules())
+                qualified=[c.identity for c,_ in evaluated if graded_decide(evaluated,proposed=c.identity,
+                    format_valid=True,remaining_tools=0,remaining_models=0)["decision"]=="accept"]
+                if qualified:
+                    break
+                offer=candidate_choices(evaluated,ledger,registry,50-len(ledger.entries))
+                if offer is None:
+                    break
+                question,checks,_=offer
+                plan=advice_decision(question,checks,50-len(ledger.entries))
+                if plan["selected"] is None:
+                    break
+                choice=next(c for c in checks if c.signature==plan["selected"])
+                workload_read(choice.tool,choice.arguments)
+                n+=1
+            if len(qualified)!=1 or n!=4 or service_discovery_isolation["label_read_attempts"]:
+                raise ValueError("Native service-first discovery failed")
+            print(json.dumps({"native_service_first_workload_discovery":{"followup_reads":n,
+                "qualified_candidates":len(qualified),"live_model_requests":0}}))
+        # Aggregate alerts can locate a possible workload in the observed
+        # namespace, but never certify per-Pod performance causality.
+        with metadata_canary(performance_case) as performance_discovery_isolation:
+            registry=build_tool_registry(create_k8s_tools(str(performance_case),system="boutique",fault_category="performance"))
+            ledger=EvidenceLedger("boutique")
+            workload_read("GetAlerts",{})
+            workload_read("GetResources",{"resource_type":"deployments","namespace":"boutique"})
+            n=0
+            for _ in range(10):
+                offers=workload_discovery(ledger,registry,50-len(ledger.entries))
+                if not offers:
+                    break
+                choice,_=offers[0]
+                workload_read(choice.tool,choice.arguments)
+                n+=1
+            from asrs_performance import performance_conditions
+            evaluated=evaluate_snapshot_candidates(ledger,[],runtime.component,runtime.component.load_rules())
+            performance_rows=[c for c,d in evaluated if d.get("validator")=="snapshot_performance_context"]
+            if (n!=4 or not performance_rows or any(v!="unknown" for c in performance_rows for v in c.conditions.values())
+                    or performance_discovery_isolation["label_read_attempts"]):
+                raise ValueError("Native aggregate context discovery failed")
+            print(json.dumps({"native_performance_workload_discovery":{"followup_reads":n,
+                "performance_candidates":len(performance_rows),"causal_conditions_promoted":0,"live_model_requests":0}}))
         # Native pre-submit component certificate opportunity. The fixed
         # seed reproduces the exposed component replay, not an autonomous
         # diagnosis or independent generalization sample.
