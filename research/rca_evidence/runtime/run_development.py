@@ -31,14 +31,18 @@ ARMS = ("historical", "strict", "bml_ablation")
 FOUR_ARMS = ARMS + ("bml_direct_fill",)
 FACTORIAL_ARMS = ("direct_autonomous", "cdea_autonomous", "direct_strict", "cdea_strict")
 ACQUISITION_ARMS = FACTORIAL_ARMS[:2]
-ALL_ARMS = FOUR_ARMS + FACTORIAL_ARMS
+GRADED_ARMS = ACQUISITION_ARMS + ("direct_graded", "cdea_graded")
+ALL_ARMS = FOUR_ARMS + FACTORIAL_ARMS + GRADED_ARMS[2:]
 FACTORIAL_CONTRASTS = (("direct_autonomous", "cdea_autonomous"), ("direct_strict", "cdea_strict"),
                        ("direct_autonomous", "direct_strict"), ("cdea_autonomous", "cdea_strict"),
                        ("direct_autonomous", "cdea_strict"))
+GRADED_CONTRASTS = (("direct_autonomous", "cdea_autonomous"), ("direct_graded", "cdea_graded"),
+                    ("direct_autonomous", "direct_graded"), ("cdea_autonomous", "cdea_graded"),
+                    ("direct_autonomous", "cdea_graded"))
 
 
 def acquisition(arm):
-    return "direct_fill" if arm in {"bml_direct_fill", "direct_autonomous", "direct_strict"} else "cdea"
+    return "direct_fill" if arm in {"bml_direct_fill", "direct_autonomous", "direct_strict", "direct_graded"} else "cdea"
 
 
 def acceptance(arm):
@@ -46,6 +50,8 @@ def acceptance(arm):
         return "autonomous"
     if arm in {"direct_strict", "cdea_strict"}:
         return "strict"
+    if arm in {"direct_graded", "cdea_graded"}:
+        return "graded_bounded"
     return "bml_ablation" if arm == "bml_direct_fill" else arm
 METRICS = ("CA", "FA", "JRA", "MC", "EOC", "ECR", "EE", "steps", "RAR", "invalid_actions")
 
@@ -138,14 +144,14 @@ def validate_configuration(model, temperature, qwen, settings):
 
 
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False, graded_factorial=False):
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
     validate_configuration(model, temperature, qwen, dict(tools=tools, models=models,
                             diagnostic_tokens=diagnostic_tokens, review_tokens=review_tokens))
-    if sum((factorial, include_cdea_ablation, acquisition_only)) > 1:
+    if sum((factorial, include_cdea_ablation, acquisition_only, graded_factorial)) > 1:
         raise ValueError("Choose only one experimental matrix")
-    selected_arms = (ACQUISITION_ARMS if acquisition_only else FACTORIAL_ARMS if factorial else
+    selected_arms = (GRADED_ARMS if graded_factorial else ACQUISITION_ARMS if acquisition_only else FACTORIAL_ARMS if factorial else
                      FOUR_ARMS if include_cdea_ablation else ARMS)
     rng = random.Random(seed)
     order = sorted(cases)
@@ -167,7 +173,7 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
 def verify_plan(root, plan, code_revision):
     if (plan.get("schema") != 1 or plan.get("purpose") != "development_only_not_confirmatory_test"
             or plan["code_revision"] != code_revision
-            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS) or not plan["assignments"]):
+            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
     validate_configuration(plan["model"], plan["temperature"], plan["qwen"], plan["settings"])
     if "native_source_fingerprint" in plan and plan["native_source_fingerprint"] != native_source_fingerprint(root):
@@ -227,7 +233,7 @@ def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_c
                         try:
                             factory, captured = capturing_hook(snapshot_hooks(runtime,
                                 strict=acceptance(arm) == "strict", bml_ablation=acceptance(arm) == "bml_ablation",
-                                autonomous=acceptance(arm) == "autonomous"))
+                                autonomous=acceptance(arm) == "autonomous", graded_bounded=acceptance(arm) == "graded_bounded"))
                             result = runtime.kernel.dispatch(case, destination, settings[arm], sdk,
                                                              factory, quota_online.QuotaContext)
                             save_observations(destination, captured)
@@ -275,6 +281,14 @@ def arm_record(path, arm, case):
                 or acceptance(arm) == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
                 or acceptance(arm) == "bml_ablation" and gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"):
             raise ValueError("Accepted result lacks its required policy decision")
+    if acceptance(arm) == "graded_bounded" and result["status"] == "accept":
+        qualified = gate.get("qualification")
+        if (gate.get("decision") != "accept" or any(conditions.get(k) != "supported" for k in "BML")
+                or qualified not in {"strict_global_exclusion", "bounded_local_configuration_not_global_exclusion"}
+                or (qualified == "strict_global_exclusion" and conditions.get("X") != "supported")
+                or (qualified == "bounded_local_configuration_not_global_exclusion"
+                    and (gate.get("bounded_certificate") or {}).get("X_local") != "supported")):
+            raise ValueError("Graded acceptance lacks its declared evidence qualification")
     if acceptance(arm) == "autonomous" and result["status"] == "accept":
         if not any(e.get("asrs_policy") == "autonomous_format_only" and e.get("decision") == "accept" for e in events) or gate:
             raise ValueError("Autonomous result lacks the explicit format-only stopping event")
@@ -292,7 +306,7 @@ def arm_record(path, arm, case):
             "native_tool_steps": sum(s.get("action_type") == "tool" for s in trace["steps"]),
             "ledger_automatic_reads": sum(e["step"] < 0 for e in ledger),
             "conditions": conditions, "gate_reason": gate.get("reason"),
-            "qualification": gate.get("qualification"),
+            "qualification": gate.get("qualification"), "terminal_status": gate.get("terminal_status"),
             "x_only_block": bool(result["status"] == "abstain"
                             and all(conditions.get(k) == "supported" for k in "BML")
                             and conditions.get("X") == "unknown")}
@@ -331,6 +345,8 @@ def summarize_records(cases, records, arms=ARMS):
             "automatic_ledger_reads": sum(r["ledger_automatic_reads"] for r in completed),
             "x_only_abstentions": sum(r["x_only_block"] for r in completed),
             "gate_reasons": dict(Counter(r["gate_reason"] for r in completed if r["gate_reason"])),
+            "terminal_statuses": dict(Counter(r["terminal_status"] for r in completed if r.get("terminal_status"))),
+            "qualifications": dict(Counter(r["qualification"] for r in completed if r.get("qualification"))),
             "acquisition_trace": aggregate_acquisition_trace(completed),
         }
     transitions = {}
@@ -353,8 +369,8 @@ def summarize_records(cases, records, arms=ARMS):
             "mean_cdea_minus_direct_fill_tools": mean([by_case[c]["bml_ablation"]["tools"] - by_case[c]["bml_direct_fill"]["tools"] for c in acquisition_pair]),
             "mean_cdea_minus_direct_fill_models": mean([by_case[c]["bml_ablation"]["model_calls"] - by_case[c]["bml_direct_fill"]["model_calls"] for c in acquisition_pair])}
     factorial_comparison = {}
-    if tuple(arms) in (FACTORIAL_ARMS, ACQUISITION_ARMS):
-        for left, right in FACTORIAL_CONTRASTS:
+    if tuple(arms) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS):
+        for left, right in GRADED_CONTRASTS if tuple(arms) == GRADED_ARMS else FACTORIAL_CONTRASTS:
             if left not in arms or right not in arms:
                 continue
             matched = [c for c in cases if by_case[c][left] and by_case[c][right]]
@@ -470,8 +486,8 @@ def score(root, output):
     acquisition_cases = [case for case in cases if (case, 'bml_ablation') in details and (case, 'bml_direct_fill') in details]
     acquisition_metrics = {metric: mean([details[(c, 'bml_ablation')][metric] - details[(c, 'bml_direct_fill')][metric] for c in acquisition_cases]) for metric in METRICS} if 'bml_direct_fill' in plan['arms'] else None
     factorial_metrics = {}
-    if tuple(plan["arms"]) in (FACTORIAL_ARMS, ACQUISITION_ARMS):
-        for left, right in FACTORIAL_CONTRASTS:
+    if tuple(plan["arms"]) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS):
+        for left, right in GRADED_CONTRASTS if tuple(plan["arms"]) == GRADED_ARMS else FACTORIAL_CONTRASTS:
             if left not in plan["arms"] or right not in plan["arms"]:
                 continue
             matched = [c for c in cases if (c, left) in details and (c, right) in details]
@@ -509,6 +525,7 @@ def main():
     matrix = prepare.add_mutually_exclusive_group()
     matrix.add_argument("--include-cdea-ablation", action="store_true")
     matrix.add_argument("--factorial", action="store_true", help="A/B/C/D autonomous vs strict, direct-fill vs CDEA")
+    matrix.add_argument("--graded-factorial", action="store_true", help="Exploratory autonomous vs graded local discrimination; not global X")
     matrix.add_argument("--acquisition-only", action="store_true", help="A/B autonomous pair for first live RQ1 development pilot")
     prepare.add_argument("--validator-advisor", action="store_true",
                          help="Use observed validator read batches in every experimental arm")
@@ -538,7 +555,7 @@ def main():
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
                          seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation,
                          cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor, factorial=args.factorial,
-                         acquisition_only=args.acquisition_only)
+                         acquisition_only=args.acquisition_only, graded_factorial=args.graded_factorial)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
     elif args.command == "preflight":
