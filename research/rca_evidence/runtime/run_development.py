@@ -23,7 +23,6 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from cdea import DEFAULT_TOOL_LIMIT
 from acquisition_trace import collect as collect_acquisition_trace, aggregate as aggregate_acquisition_trace
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -606,8 +605,8 @@ def main():
     prepare.add_argument("--model", required=True)
     prepare.add_argument("--temperature", type=float, default=0.6)
     prepare.add_argument("--qwen", action="store_true")
-    prepare.add_argument("--tools", type=int, default=DEFAULT_TOOL_LIMIT)
-    prepare.add_argument("--models", type=int, default=30)
+    prepare.add_argument("--tools", type=int, default=50, help="Shared development safety ceiling, not a target")
+    prepare.add_argument("--models", type=int, default=100, help="Shared development safety ceiling including reviews, not a target")
     prepare.add_argument("--diagnostic-tokens", type=int, default=550)
     prepare.add_argument("--review-tokens", type=int, default=550)
     matrix = prepare.add_mutually_exclusive_group()
