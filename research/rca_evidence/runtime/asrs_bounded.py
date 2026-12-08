@@ -1,0 +1,107 @@
+"""Bounded discrimination and graded termination, separate from strict X.
+
+The scope is a validator-defined local effect, not the entire incident.
+No unknown observation, unavailable read, or missing rival is a refutation.
+Only named positive counterwitnesses can establish the bounded predicate.
+"""
+from asrs_decision import decide
+
+
+def bounded_certificate(candidate, info):
+    proof = info.get("bounded_discrimination")
+    expected = set(info.get("known_rival_causes", ()))
+    scope = info.get("competition_scope_key")
+    if not proof or not scope or not expected:
+        return None
+    # Only reviewed domain-specific constructors are accepted. A generic
+    # hypothesis list (or a model-supplied confidence) cannot certify K.
+    if (info.get("validator") != "snapshot_service"
+            or candidate.identity.split("@", 1)[0] != "service_protocol_mismatch"
+            or proof.get("domain") != "bound_service_backend_declared_route_predicates"
+            or expected != {"service_selector_mismatch", "service_port_mapping_mismatch"}):
+        return None
+    witnesses = proof.get("rival_counterwitnesses", {})
+    coverage = set(proof.get("coverage_refs", ()))
+    if not coverage or not coverage <= candidate.binding.positive or set(witnesses) != expected:
+        return None
+    predicates = {"service_selector_mismatch": "selector_matches_bound_ready_backend",
+                  "service_port_mapping_mismatch": "numeric_target_equals_declared_ready_probe_port"}
+    for rival, witness in witnesses.items():
+        refs = set(witness.get("refs", ()))
+        if not refs or not refs <= candidate.binding.positive or witness.get("predicate") != predicates[rival]:
+            return None
+    if not all(candidate.conditions[k] == "supported" for k in "BML") or candidate.conditions["X"] not in {"unknown", "supported"}:
+        return None
+    return {"domain": proof["domain"], "scope_key": scope, "K_local": "supported",
+            "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(coverage),
+            "rival_counterwitnesses": witnesses, "limits": proof["limits"],
+            "global_exclusion": candidate.conditions["X"].value}
+
+
+def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaining_models,
+                  next_action=None, next_action_model_cost=0, competition=None):
+    """Keep global X unchanged; separate local confirmation and provisional output.
+
+    A provisional result is NOT an accepted native submission. The original
+    scorer receives abstention; the draft is retained in an explicitly
+    qualified report. A bounded confirmation accepts only the scoped
+    diagnosis, never claims global X. Old strict and BML arms are unchanged.
+    """
+    candidates = [c for c, _ in evaluated]
+    base = decide(candidates, scope="snapshot", proposed=proposed, format_valid=format_valid,
+                  remaining_tools=remaining_tools, remaining_models=remaining_models,
+                  next_action=next_action, next_action_model_cost=next_action_model_cost)
+    result = dict(base, acceptance_policy="graded_bounded", terminal_status="unresolved",
+                  bounded_certificate=None, unresolved_rivals=[], material_rivals=[],
+                  candidate_scope="local_effect_not_complete_incident")
+    lead = next(((c, info) for c, info in evaluated if c.identity == proposed and c.scope == "snapshot"), None)
+    if not lead:
+        return dict(result, terminal_status="need_more_evidence" if base["decision"] == "continue" else "stalled")
+    candidate, info = lead
+    scope = info.get("competition_scope_key")
+    expected = set(info.get("known_rival_causes", ()))
+    # Include observed and draft candidates, including cross-family causes.
+    # No topology rule is available to prove a different object's irrelevance.
+    # Conservatively preserve other positive B/M candidates as material.
+    conflicts = [c.identity for c in candidates if c.scope == "snapshot" and "conflict" in c.conditions.values()]
+    material = []
+    unresolved = []
+    for rival, details in evaluated:
+        if rival.identity == proposed or rival.scope != "snapshot":
+            continue
+        local = [rival.conditions[k] for k in "BML"]
+        same = bool(scope and details.get("competition_scope_key") == scope)
+        if "refuted" in local:
+            continue
+        if local[0] == "supported" and (local[1] == "supported" or local[2] == "supported"):
+            material.append(rival.identity)
+        elif same or details.get("candidate_source") == "draft":
+            unresolved.append(rival.identity)
+    report = competition or {}
+    absent = [r["cause"] for r in report.get("rivals", ())
+              if r.get("state") in {"not_bound", "ambiguous_identity"}]
+    certificate = bounded_certificate(candidate, info)
+    result.update(bounded_certificate=certificate, unresolved_rivals=sorted(set(unresolved)),
+                  material_rivals=sorted(set(material)), conflicting_candidates=sorted(set(conflicts)),
+                  unbound_known_rivals=sorted(set(absent)), coverage_limits=info.get("coverage_limits", []))
+    unique = base["local_bml_candidates"] == [proposed]
+    good = (format_valid and unique and not conflicts and not material
+            and candidate.conditions["X"] in {"unknown", "supported"})
+    if good and base["decision"] == "accept":
+        return dict(result, terminal_status="resolved_strict", qualification="strict_global_exclusion")
+    # Do not use a local certificate to discharge a different scope or an
+    # unresolved draft hypothesis. Known rivals within this exact scope
+    # are compared by the certificate; others remain uncertainty.
+    if good and certificate:
+        return dict(result, decision="accept", eligible=[proposed], next_action=None,
+                    reason="bounded_local_discrimination", terminal_status="resolved_bounded_local",
+                    qualification="bounded_local_configuration_not_global_exclusion")
+    if base["decision"] == "continue":
+        return dict(result, terminal_status="need_more_evidence")
+    if good and scope and expected:
+        return dict(result, decision="abstain", reason="local_attribution_residual_uncertainty",
+                    terminal_status="provisionally_resolved",
+                    qualification="provisional_local_attribution_not_accepted",
+                    provisional_candidate=proposed)
+    return dict(result, decision="abstain", next_action=None, terminal_status="stalled",
+                reason="material_rival_or_conflict" if material or conflicts else base["reason"])
