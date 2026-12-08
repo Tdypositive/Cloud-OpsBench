@@ -1,0 +1,185 @@
+name: Qwen 3.8 Flash independent semantic comparison pilot
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths: ['research/rca_evidence/semantic-pilot-authorization.json']
+permissions:
+  contents: read
+concurrency:
+  group: rca-semantic-pilot-live-v1
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.ref_name == 'research/rca-cdea-quality-first' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
+      PILOT_DIR: ${{ runner.temp }}/rca-semantic-pilot
+      PYTHONPATH: research/rca_evidence/runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify newly added explicit paid authorization
+        run: |
+          set -eu
+          marker=research/rca_evidence/semantic-pilot-authorization.json
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$marker")"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          assert json.loads(Path("research/rca_evidence/semantic-pilot-authorization.json").read_text()) == {
+              "schema":1,"authorize_paid_development":True,"pilot":"independent_semantic_comparison",
+              "frozen_revision":"47c8bafc5cfcabebf84d657345f3f44b50c7ca77",
+              "design_id":"4ee875c965937dd7e6bf70aaa0c0a064e581b15409f0ab20a582ab773929386a",
+              "maximum_provider_requests":78,"encrypted_trace_archive_required":True}
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: 47c8bafc5cfcabebf84d657345f3f44b50c7ca77
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Verify frozen code and native evidence design offline
+        run: |
+          set -eu
+          umask 077
+          mkdir "$PILOT_DIR"
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py' > "$PILOT_DIR/unit-tests.log" 2>&1
+          tail -n 4 "$PILOT_DIR/unit-tests.log"
+          python research/rca_evidence/runtime/semantic_comparison_cohort.py prepare --output "$PILOT_DIR/cohort"
+          python research/rca_evidence/runtime/semantic_comparison_ablation.py prepare --cohort "$PILOT_DIR/cohort" --output "$PILOT_DIR/views"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from semantic_ablation_run import preflight
+          p=Path(os.environ["PILOT_DIR"])
+          protocol=json.loads(Path("research/rca_evidence/semantic_pilot_protocol.json").read_text())
+          design, schedule=preflight(p/"cohort",p/"views","4ee875c965937dd7e6bf70aaa0c0a064e581b15409f0ab20a582ab773929386a",78,2048)
+          assert design["parent_manifest_id"]==protocol["cohort_manifest_id"]
+          assert protocol["temperature"]==0.6 and protocol["model"]=="qwen3.8-flash"
+          assert protocol["review_tokens"]==2048 and len(schedule)==protocol["planned_requests"]==78
+          print(json.dumps({"frozen_design_verified":True,"design_id":design["design_id"],"planned_requests":78,"live_model_requests":0}))
+          PY
+      - name: Verify existing credentials and encryption roundtrip without a provider call
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python - <<'PY'
+          import os, subprocess, tempfile
+          from pathlib import Path
+          key=os.environ.pop("RCA_API_KEY","")
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          if not key.strip() or len(secret)<16 or key==secret or "\n" in secret or "\r" in secret:
+              raise SystemExit("Missing credential or independent trace encryption passphrase; zero provider requests.")
+          with tempfile.TemporaryDirectory() as d:
+              p=Path(d)
+              plain=p/"probe"
+              plain.write_bytes(b"semantic-pilot-encryption-preflight")
+              common=["gpg","--batch","--yes","--pinentry-mode","loopback","--passphrase-fd","0"]
+              password=(secret+"\n").encode()
+              subprocess.run(common+["--symmetric","--cipher-algo","AES256","--output",str(p/"probe.gpg"),str(plain)],
+                             input=password,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              result=subprocess.run(common+["--decrypt",str(p/"probe.gpg")],input=password,stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL,check=True)
+              assert result.stdout==plain.read_bytes()
+          print("Credential presence and encryption verified; zero provider requests.")
+          PY
+      - name: Run 78-request paired semantic comparison
+        id: pilot
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          set -eu
+          umask 077
+          set +e
+          python research/rca_evidence/runtime/semantic_ablation_run.py \
+            --cohort "$PILOT_DIR/cohort" --views "$PILOT_DIR/views" --output "$PILOT_DIR/runs" \
+            --design-id 4ee875c965937dd7e6bf70aaa0c0a064e581b15409f0ab20a582ab773929386a \
+            --max-requests 78 --review-tokens 2048 --model qwen3.8-flash --temperature 0.6 \
+            --qwen --authorize-live > "$PILOT_DIR/private-console.log" 2>&1
+          code=$?
+          echo "Semantic comparison runner exit code: $code"
+          exit "$code"
+      - name: Evaluate recorded attempts after inference
+        id: evaluate
+        if: always() && steps.pilot.outcome != 'skipped' && steps.pilot.outcome != ''
+        run: |
+          set -eu
+          test -f "$PILOT_DIR/runs/summary.json"
+          python research/rca_evidence/runtime/semantic_comparison_ablation.py score \
+            --cohort "$PILOT_DIR/cohort" --output "$PILOT_DIR/views" --runs "$PILOT_DIR/runs" \
+            > "$PILOT_DIR/paired-score.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["PILOT_DIR"])
+          run=json.loads((p/"runs/summary.json").read_text())
+          score=json.loads((p/"paired-score.json").read_text())
+          accounts={a:x["accounting"] for a,x in run["arms"].items()}
+          observed={m for x in accounts.values() for m in x["response_models"]}
+          valid_model=observed=={"qwen3.8-flash"}
+          result={"design_id":run["design_id"],"planned":run["planned"],"attempted":run["attempted"],
+                  "not_attempted":run["not_attempted"],"provider_stop":run["provider_stop"],
+                  "returned_model_verified":valid_model,
+                  "complete":run["attempted"]==78 and run["provider_stop"] is None and valid_model,
+                  "arms":{a:{"counts":x["counts"],"accounting":{k:v for k,v in x["accounting"].items() if k!="response_models"}}
+                          for a,x in run["arms"].items()},
+                  "paired_evaluation":score}
+          (p/"aggregate.json").write_text(json.dumps(result,sort_keys=True,indent=2))
+          print(json.dumps(result,sort_keys=True))
+          if not result["complete"]:
+              raise SystemExit("Incomplete pilot or unexpected provider model; inspect encrypted traces.")
+          PY
+      - name: Encrypt full private evidence and response archive even on experiment failure
+        id: archive
+        if: always() && steps.pilot.outcome != 'skipped' && steps.pilot.outcome != ''
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, subprocess, tarfile
+          from pathlib import Path
+          p=Path(os.environ["PILOT_DIR"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          if len(secret)<16 or "\n" in secret or "\r" in secret:
+              raise SystemExit("Archive passphrase unavailable")
+          plain=p.parent/"semantic-pilot-private.tar.gz"
+          encrypted=p.parent/"semantic-pilot-private.tar.gz.gpg"
+          try:
+              with tarfile.open(plain,"w:gz") as tar:
+                  tar.add(p,arcname="semantic-pilot")
+              subprocess.run(["gpg","--batch","--yes","--pinentry-mode","loopback","--passphrase-fd","0",
+                              "--symmetric","--cipher-algo","AES256","--output",str(encrypted),str(plain)],
+                             input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              assert encrypted.stat().st_size>0
+              report={"encrypted":True,"sha256":hashlib.sha256(encrypted.read_bytes()).hexdigest(),
+                      "archive_bytes":encrypted.stat().st_size}
+              (p/"archive-report.json").write_text(json.dumps(report))
+              print(json.dumps(report))
+          finally:
+              plain.unlink(missing_ok=True)
+          PY
+      - name: Upload encrypted private evidence and traces only
+        if: always() && steps.archive.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: semantic-pilot-private-encrypted
+          path: |
+            ${{ runner.temp }}/semantic-pilot-private.tar.gz.gpg
+            ${{ runner.temp }}/rca-semantic-pilot/archive-report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload aggregate numeric comparison only
+        if: always() && steps.evaluate.outcome != 'skipped' && steps.evaluate.outcome != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: semantic-pilot-aggregate
+          path: ${{ runner.temp }}/rca-semantic-pilot/aggregate.json
+          if-no-files-found: warn
+          retention-days: 30
