@@ -203,6 +203,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                 review=self._semantic_review_view)
                             if shadow is not None:
                                 event["performance_semantic_shadow"] = shadow
+                                from asrs_semantic_stop import assess_semantic_stop
+                                event["semantic_stop_shadow"] = assess_semantic_stop(
+                                    self.ledger,candidate,info,result,plan,shadow,
+                                    draft_fresh=not event["strict_followups"],
+                                    remaining_models=max(0,self.agent.remaining))
                             break
                 event["asrs_decision"] = dict(result,decision="abstain",next_action=None,
                     terminal_status="stalled",reason=choice.reason)
