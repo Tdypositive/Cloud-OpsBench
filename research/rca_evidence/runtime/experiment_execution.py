@@ -62,3 +62,20 @@ def resume_boundary(output, plan, *, resume):
     with (output / "plan.json").open("x", encoding="utf-8") as handle:
         json.dump(plan, handle, ensure_ascii=False, indent=2, sort_keys=True)
     return set()
+
+
+def bind_endpoint(output, endpoint, *, resume):
+    """Freeze the exact approved endpoint without recording credentials or URL.
+
+    A fingerprint identifies configuration, not the provider's model weights.
+    It does not authenticate the provider or guarantee identical model revisions.
+    """
+    from hashlib import sha256
+    identity = {"schema":1, "endpoint_sha256":sha256(endpoint.rstrip("/").encode()).hexdigest()}
+    path = output / "provider_binding.json"
+    if resume:
+        if not path.is_file() or json.loads(path.read_text(encoding="utf-8")) != identity:
+            raise ValueError("Resume requires the original recorded model endpoint")
+    else:
+        with path.open("x", encoding="utf-8") as handle:
+            json.dump(identity, handle, sort_keys=True)
