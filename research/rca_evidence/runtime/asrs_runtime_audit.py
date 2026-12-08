@@ -131,6 +131,11 @@ def lead_source_summary(event):
             "binding_discovery_offers":len(sequence(detail.get("graded_binding_next_checks"))),
             "secret_warning_present":flag(detail.get("secret_retrieval_warning")),
             "secret_template_match":flag(mapping(detail.get("secret_context")).get("template_warning_match")),
+            "secret_inventory_status":token(mapping(detail.get("secret_context")).get("inventory_status"),
+                {"matching_name_observed","observed_without_verified_presence","attempted_no_observed_return","not_requested"}),
+            "secret_inventory_attempt_count":number(mapping(detail.get("secret_context")).get("inventory_attempt_count")),
+            "performance_source_reason":token(mapping(detail.get("performance_context")).get("source_reason"),
+                {"parsed_aggregate","unsupported_or_malformed_return","conflicting_observations","attempted_no_observed_return","not_requested"}),
             "performance_source_status":token(mapping(detail.get("performance_context")).get("status"),
                                                {"observed_aggregate","unverified"})}
 
