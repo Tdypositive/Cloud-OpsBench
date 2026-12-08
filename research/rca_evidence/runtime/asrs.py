@@ -39,6 +39,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
     from shared_gap_loop import append_observation
     from asrs_snapshot import evaluate_snapshot_candidates
     from snapshot_read_plan import snapshot_read_plan
+    from semantic_shadow import shadow_enabled
 
     class StrictSnapshotASRS(base):
         """Scope-limited experimental gate over real benchmark observations."""
@@ -91,7 +92,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         evaluated, proposed, self.ledger, self.registry, attempted,
                         max(0, self.tools.remaining), self.settings.acquisition,
                         investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded,
-                        multi_candidate=graded_bounded)
+                        multi_candidate=graded_bounded,
+                        include_semantic_sources=observable and shadow_enabled())
                     event["runtime_plan"] = plan
                     event["runtime_plans"].append(plan)
                     if graded_bounded:
