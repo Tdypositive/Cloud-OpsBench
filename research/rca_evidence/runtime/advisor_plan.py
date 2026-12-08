@@ -79,6 +79,32 @@ def merge_discovery(planned, discovery, ledger, registry):
             [pool[key] for key in sorted(pool)], sorted(set(refs) | set(added)))
 
 
+def component_certificate_check(candidate, info, ledger, registry, remaining):
+    """Reuse the finite-domain component planner's independently admitted wire.
+
+    The peer service name is from its fixed mechanism catalogue, not a
+    free-form offer. The original planner validates the exact stopped-state
+    anchor, local effect and missing peer. Do not relax select_check for
+    arbitrary names. Reject prior attempts, including unavailable returns.
+    """
+    if info.get("validator")!="snapshot_component" or remaining<=0:
+        return None
+    from asrs_component_effect import component_certificate_read_plan
+    from observation_helpers import action_key
+    prior=set()
+    for entry in ledger.entries:
+        args=validated_arguments(entry["tool"],entry["args"],registry,ledger.namespace)
+        if args is not None:
+            prior.add(action_key(entry["tool"],args))
+    plan,wire=component_certificate_read_plan(ledger,candidate,info,registry,set(),remaining,"cdea")
+    if wire is None or not plan or plan.get("selected") is None:
+        return None
+    args=validated_arguments(wire["tool"],wire["arguments"],registry,ledger.namespace)
+    if args is None or action_key(wire["tool"],args) in prior:
+        return None
+    return Check("validator_read",wire["tool"],args),set(candidate.binding.positive)
+
+
 def candidate_choices(evaluated, ledger, registry, remaining):
     """Convert independently admitted current validator batches to advice.
 
@@ -108,7 +134,9 @@ def candidate_choices(evaluated, ledger, registry, remaining):
                     pairs.add((anchor.identity,candidate.identity))
         local_complete=all(candidate.conditions[k]=="supported" for k in "BML")
         certificate_offers=info.get("graded_creation_certificate_next_checks", ()) if local_complete and candidate.conditions["X"]=="unknown" else ()
-        if local_complete and not certificate_offers:
+        component_check=(component_certificate_check(candidate,info,ledger,registry,remaining)
+                         if local_complete and candidate.conditions["X"]=="unknown" else None)
+        if local_complete and not certificate_offers and component_check is None:
             continue
         # A rival's own exclusion can be refuted without refuting its
         # mechanism. Only an independently bound material pair warrants
@@ -125,8 +153,14 @@ def candidate_choices(evaluated, ledger, registry, remaining):
             together=False
             declared=info.get("graded_binding_obligations", ())
             identity_discovery=True
-        certificate_test=bool(certificate_offers)
-        if certificate_test:
+        certificate_test=bool(certificate_offers) or component_check is not None
+        if component_check is not None:
+            offers=()
+            together=True
+            declared=()
+            identity_discovery=False
+            pairs=set()
+        elif certificate_test:
             # Reuse the existing domain-validated certificate offers,
             # not arbitrary capture context. Respect its discovery lower
             # bound and conjunctive current-batch requirement.
@@ -152,6 +186,9 @@ def candidate_choices(evaluated, ledger, registry, remaining):
                             pairs.add((candidate.identity,rival.identity))
         targets={k for k in declared if k in "BML" and candidate.conditions.get(k)=="unknown"}
         current, rejected = {}, False
+        if component_check is not None:
+            check,basis=component_check
+            current[check.signature]=(check,basis)
         for offer in offers:
             _, allowed = select_check([offer], ledger, registry)
             if not allowed:
