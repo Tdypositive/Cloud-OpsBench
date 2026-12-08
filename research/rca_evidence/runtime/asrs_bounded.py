@@ -27,7 +27,8 @@ def bounded_certificate(candidate, info):
     if proof.get("domain") in {"captured_same_node_stopped_service_predicates",
                                 "captured_runtime_operation_provider_state_predicates"}:
         return component_certificate(candidate, info, proof, expected, scope, cause)
-    if proof.get("domain") == "captured_effective_selector_taint_cordon_predicates":
+    if proof.get("domain") in {"captured_effective_selector_taint_cordon_predicates",
+                                "captured_absolute_capacity_and_placement_predicates"}:
         return placement_certificate(candidate, info, proof, expected, scope, cause)
     if proof.get("domain") == "captured_liveness_peer_configuration_predicates":
         return probe_certificate(candidate, info, proof, expected, scope, cause)
@@ -144,8 +145,14 @@ def component_certificate(candidate, info, proof, expected, scope, cause):
 
 
 def placement_certificate(candidate, info, proof, expected, scope, cause):
-    from asrs_scheduling import CAUSES, CORDON, SELECTOR, TAINT
+    from decimal import Decimal, InvalidOperation
+    from asrs_scheduling import CAUSES, CORDON, SELECTOR, TAINT, CPU, MEMORY
     predicates = {CORDON, SELECTOR, TAINT}
+    capacity_domain = proof["domain"] == "captured_absolute_capacity_and_placement_predicates"
+    if capacity_domain:
+        if cause not in {CPU, MEMORY}:
+            return None
+        predicates.add(cause)
     if (cause not in predicates or expected != CAUSES - {cause}
             or info.get("validator") != "snapshot_scheduling"
             or len(scope) != 5 or scope[0] != "captured_pending_pod_placement"
@@ -160,7 +167,26 @@ def placement_certificate(candidate, info, proof, expected, scope, cause):
     nodes = set(observed.get("nodes", ()))
     refs = set(observed.get("refs", ()))
     blocks = {k: set(v) for k, v in observed.get("blocked", {}).items()}
-    if (observed.get("scope") != proof["domain"] or not nodes
+    if capacity_domain:
+        detail = info.get("capacity_discrimination", {})
+        resource = "cpu" if cause == CPU else "memory"
+        capacities = detail.get("allocatable", {})
+        if (detail.get("resource") != resource or set(capacities) != nodes
+                or set(detail.get("refs", ())) != refs
+                or detail.get("request_lower_bound") != info.get(resource + "_request_lower_bound")
+                or not nodes - blocks.get(CORDON, set())
+                or blocks.get(SELECTOR) != set() or blocks.get(TAINT) != set()
+                or cause in blocks):
+            return None
+        try:
+            lower = Decimal(detail["request_lower_bound"])
+            bounds = [Decimal(v) for v in capacities.values()]
+            if not lower.is_finite() or lower <= 0 or not all(v.is_finite() and 0 <= v < lower for v in bounds):
+                return None
+        except (InvalidOperation, TypeError, KeyError, ValueError):
+            return None
+        blocks[cause] = set(nodes)
+    if (observed.get("scope") != "captured_effective_selector_taint_cordon_predicates" or not nodes
             or nodes != set(placement.get("nodes", ())) or nodes != set(proof.get("nodes", ()))
             or not refs or refs != set(placement.get("refs", ())) or refs != set(proof.get("coverage_refs", ()))
             or not candidate.binding.positive <= refs
@@ -194,7 +220,8 @@ def certified_contributors(certificate, contributors):
     proven to block ALL nodes, including those currently cordoned."""
     if not contributors:
         return True
-    if not certificate or certificate.get("domain") != "captured_effective_selector_taint_cordon_predicates":
+    if not certificate or certificate.get("domain") not in {"captured_effective_selector_taint_cordon_predicates",
+            "captured_absolute_capacity_and_placement_predicates"}:
         return False
     from asrs_scheduling import CORDON
     witness = certificate["rival_counterwitnesses"].get(CORDON, {})
