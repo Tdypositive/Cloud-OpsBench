@@ -13,7 +13,7 @@ from run_development import read, write
 
 HERE = Path(__file__).resolve().parent
 VALIDATORS = ("asrs_snapshot.py", "asrs_scheduling.py", "asrs_workload.py",
-              "asrs_runtime_faults.py", "asrs_performance.py")
+              "asrs_runtime_faults.py", "asrs_performance.py", "asrs_component_effect.py")
 
 
 def x_construction_audit(source_root=HERE):
