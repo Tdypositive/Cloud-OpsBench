@@ -19,7 +19,7 @@ SNAPSHOT_COVERAGE = {
     "service": "request_binding_and_listener_inventory_unverified",
     "startup": "registry_attempt_history_incomplete",
     "runtime": "probe_counterfactual_and_cgroup_attribution_unverified",
-    "component": "independent_function_outage_linkage_unverified",
+    "component": "local_node_and_pod_effect_only_complete_component_network_and_request_exclusion_unverified",
     "performance": "per_pod_series_and_request_path_binding_unverified",
     "uncovered": "no_snapshot_validator",
 }
