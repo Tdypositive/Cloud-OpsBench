@@ -69,7 +69,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     plan, action = snapshot_read_plan(
                         evaluated, proposed, self.ledger, self.registry, attempted,
                         max(0, self.tools.remaining), self.settings.acquisition,
-                        investigate_competitors=not bml_ablation)
+                        investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded)
                     event["runtime_plan"] = plan
                     event["runtime_plans"].append(plan)
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
@@ -98,6 +98,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             if result["decision"] == "accept":
                 if event["strict_followups"]:
                     event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required")
+                    if graded_bounded:
+                        event["asrs_decision"]["terminal_status"] = "need_more_evidence"
                     self.pending = {"reason": "New observations require a fresh draft and review."}
                     return hold(state, step, event, "continue", self.pending["reason"])
                 if review["verdict"] == "supported" and review["candidate_id"] == lead["id"]:
