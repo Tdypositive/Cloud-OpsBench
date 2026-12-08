@@ -11,11 +11,13 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True):
     if sum((strict, bml_ablation, autonomous, graded_bounded, observable)) > 1:
         raise ValueError("Snapshot acceptance policies are mutually exclusive")
     if semantic_assisted and not observable:
         raise ValueError("Semantic assisted stopping requires observable mode")
+    if not automatic_acquisition and not observable:
+        raise ValueError("Model-directed acquisition isolation requires observable ASRS")
     graded_bounded = graded_bounded or observable
     acceptance_policy = "bml_ablation" if bml_ablation else "strict"
     rules = engine.component.load_rules()
@@ -59,6 +61,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
                      "lead_candidate": lead, "review_attempts": [], "asrs_policy": "observable_sufficient" if observable else "graded_bounded" if graded_bounded else "bml_ablation" if bml_ablation else "strict_snapshot",
                      "strict_followups": [], "runtime_plans": []}
+            if not automatic_acquisition:
+                event["acquisition_control"] = "native_agent_only"
             if semantic_assisted:
                 event["experimental_stop_policy"] = "observable_semantic_assisted_v1"
             self.events.append(event)
@@ -92,12 +96,24 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     candidates = [candidate for candidate, _ in evaluated]
                     event["asrs_conditions"] = [details for _, details in evaluated]
                     event["candidate_universe"] = "draft_plus_observed_supported_validator_families_not_exhaustive"
-                    plan, action = snapshot_read_plan(
-                        evaluated, proposed, self.ledger, self.registry, attempted,
-                        max(0, self.tools.remaining), self.settings.acquisition,
-                        investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded,
-                        multi_candidate=graded_bounded,
-                        include_semantic_sources=observable and shadow_enabled())
+                    if automatic_acquisition:
+                        plan, action = snapshot_read_plan(
+                            evaluated, proposed, self.ledger, self.registry, attempted,
+                            max(0, self.tools.remaining), self.settings.acquisition,
+                            investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded,
+                            multi_candidate=graded_bounded,
+                            include_semantic_sources=observable and shadow_enabled())
+                    else:
+                        # ASRS may assess competition obligations, but must
+                        # never invoke CDEA/Direct Fill selection or dispatch
+                        # a read in the acquisition-disabled experimental arm.
+                        from asrs_competition_plan import competition_gaps
+                        competition = competition_gaps(evaluated,proposed,self.ledger,
+                            self.registry,attempted,max(0,self.tools.remaining),
+                            include_material=True)
+                        plan = {"selected":None,"acquisition_control":"native_agent_only",
+                                "competition_gaps":competition,"candidate_read_sets":[]}
+                        action = None
                     event["runtime_plan"] = plan
                     event["runtime_plans"].append(plan)
                     if graded_bounded:
@@ -132,6 +148,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             break
                     elif result["decision"] != "continue":
                         break
+                    if not automatic_acquisition:
+                        raise RuntimeError("ASRS-only arm attempted automatic acquisition")
                     attempted.add(plan["selected"])
                     read = execute_planned_read(self.ledger, self.tools, action, append=append_observation)
                     event["strict_followups"].append({"decision_before": result, **read})
