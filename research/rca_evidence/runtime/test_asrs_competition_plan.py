@@ -191,5 +191,38 @@ class CompetitionPlanTest(unittest.TestCase):
         self.assertEqual(plan["competition_gaps"]["rivals"][0]["state"], "unknown_no_admitted_batch")
 
 
+    def test_linked_but_mechanism_unknown_cross_scope_rival_is_reachable(self):
+        row=self.row(cause="other_family",scope=["other"],linkage=self.positive)
+        self.assertIsNone(self.plan([row])[1])
+        for strategy in ("cdea","direct_fill"):
+            plan,wire=snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
+                self.ledger,self.registry,(),1,strategy,investigate_competitors=True,
+                include_material_rivals=True,multi_candidate=True)
+            self.assertEqual(wire["arguments"]["name"],"node-a")
+            self.assertEqual(plan["competition_gaps"]["additional_material_candidates"][0]["state"],
+                             "unknown_current_read_available")
+            self.assertEqual(plan["verified_slots"],[])
+
+    def test_graded_rival_identity_discovery_not_binding_proof(self):
+        from dataclasses import replace
+        for cause,scope in (("rival",self.scope),("other_family",["other"])):
+            c,info=self.row(cause=cause,scope=scope,checks=[])
+            c=replace(c,binding=self.unknown)
+            info.update(candidate_source="draft",graded_binding_next_checks=[self.offer()],
+                        graded_binding_obligations=["B"])
+            self.assertIsNone(self.plan([(c,info)])[1])
+            for budget,basis in ((0,1),(1,99),(1,1)):
+                info["graded_binding_next_checks"]=[self.offer(basis=basis)]
+                plan,wire=snapshot_read_plan([(self.lead,self.lead_info),(c,info)],self.lead.identity,
+                    self.ledger,self.registry,(),budget,"cdea",investigate_competitors=True,
+                    include_material_rivals=True,multi_candidate=True)
+                self.assertEqual(wire is not None,budget==1 and basis==1)
+                if wire:
+                    self.assertEqual(plan["candidate_read_sets"][0]["read_scope"],"identity_discovery")
+                    self.assertEqual(plan["candidate_read_sets"][0]["condition_targets"],["B"])
+                    self.assertEqual(c.conditions["B"],"unknown")
+                    self.assertEqual(plan["verified_slots"],[])
+
+
 if __name__ == "__main__":
     unittest.main()
