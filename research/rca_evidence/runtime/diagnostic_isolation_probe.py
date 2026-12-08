@@ -17,7 +17,7 @@ CANARY = "SYNTHETIC_RESULT_MUST_NOT_ENTER_DIAGNOSIS_4E92B7"
 def metadata_canary(case_dir):
     target = (Path(case_dir)/"metadata.json").resolve()
     original_builtin, original_io = builtins.open, io.open
-    report = {"metadata_reads_intercepted":0,"label_read_attempts":0,"prompt_requests":0}
+    report = {"metadata_reads_intercepted":0,"label_read_attempts":0,"prompt_requests":0,"canary_leaks":0}
     def wrapper(original):
         def guarded(file, *args, **kwargs):
             if isinstance(file,int):
@@ -48,6 +48,7 @@ def guarded_completion(completion, report):
     def call(**kwargs):
         report["prompt_requests"] += 1
         if CANARY in json.dumps(kwargs.get("messages",[]),ensure_ascii=False):
+            report["canary_leaks"] += 1
             raise AssertionError("Answer canary leaked into a diagnostic or review model prompt")
         return completion(**kwargs)
     return call
@@ -56,6 +57,6 @@ def guarded_completion(completion, report):
 def verify_isolation(report):
     if report["metadata_reads_intercepted"] <= 0 or report["prompt_requests"] <= 0:
         raise ValueError("Isolation probe did not exercise metadata and model prompt paths")
-    if report["label_read_attempts"]:
-        raise ValueError("Diagnostic path attempted evaluation-label access")
+    if report["label_read_attempts"] or report["canary_leaks"]:
+        raise ValueError("Diagnostic path attempted evaluation-label access or leaked the canary")
     return dict(report,scope="tested_dispatch_python_io_and_prompt_canary_only",live_model_requests=0)
