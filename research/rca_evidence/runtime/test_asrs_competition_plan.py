@@ -240,6 +240,62 @@ class CompetitionPlanTest(unittest.TestCase):
             include_material_rivals=True,multi_candidate=True)
         self.assertNotIn("joint_priority",plan)
 
+    def test_unbound_lead_family_does_not_hide_anchored_graded_rivals(self):
+        from asrs_bounded import graded_decide
+        for lead_info in ({}, {"competition_scope_key": self.scope},
+                          {"known_rival_causes": ["other_family"]}):
+            for strategy in ("cdea", "direct_fill"):
+                for material in (True, False):
+                    with self.subTest(lead_info=lead_info, strategy=strategy, material=material):
+                        row = self.row(cause="other_family", scope=["other"],
+                                       mechanism=self.positive if material else self.unknown)
+                        if not material:
+                            row[1]["candidate_source"] = "draft"
+                        evaluated = [(self.lead, lead_info), row]
+                        strict, wire = snapshot_read_plan(evaluated, self.lead.identity,
+                            self.ledger, self.registry, (), 2, strategy,
+                            investigate_competitors=True)
+                        self.assertIsNone(wire)
+                        self.assertEqual(strict["competition_gaps"]["reason"], "no_bound_competitor_family")
+                        plan, wire = snapshot_read_plan(evaluated, self.lead.identity,
+                            self.ledger, self.registry, (), 2, strategy,
+                            investigate_competitors=True, include_material_rivals=True,
+                            multi_candidate=True)
+                        self.assertEqual(wire["arguments"]["name"], "node-a")
+                        self.assertEqual(plan["competition_gaps"]["reason"],
+                                         "material_rival_read_available_without_bound_family")
+                        self.assertEqual(plan["competition_gaps"]["rivals"], [])
+                        self.assertFalse(plan["competition_gaps"]["coverage_read_available"])
+                        self.assertEqual(plan["verified_slots"], [])
+                        gate = graded_decide(evaluated, proposed=self.lead.identity,
+                            format_valid=True, remaining_tools=2, remaining_models=2,
+                            next_action=wire, next_action_model_cost=2,
+                            competition=plan["competition_gaps"])
+                        self.assertEqual(gate["decision"], "continue")
+                        self.assertEqual(gate["conditions"][self.lead.identity]["X"], "unknown")
+
+    def test_unbound_family_recovery_preserves_admission_and_budget(self):
+        for budget, basis, material, expected in (
+            (0, 1, True, False), (1, 99, True, False),
+            (1, 1, False, False), (1, 1, True, True)):
+            row = self.row(cause="other_family", scope=["other"],
+                           mechanism=self.positive if material else self.unknown,
+                           checks=[self.offer(basis=basis)])
+            evaluated = [(self.lead, {}), row]
+            plan, wire = snapshot_read_plan(evaluated, self.lead.identity,
+                self.ledger, self.registry, (), budget, "cdea",
+                investigate_competitors=True, include_material_rivals=True,
+                multi_candidate=True)
+            self.assertEqual(wire is not None, expected)
+            self.assertEqual(plan["verified_slots"], [])
+            if expected:
+                retry, wire = snapshot_read_plan(evaluated, self.lead.identity,
+                    self.ledger, self.registry, {plan["selected"]}, budget, "cdea",
+                    investigate_competitors=True, include_material_rivals=True,
+                    multi_candidate=True)
+                self.assertIsNone(wire)
+                self.assertEqual(retry["competition_gaps"]["reason"], "no_bound_competitor_family")
+
 
 if __name__ == "__main__":
     unittest.main()
