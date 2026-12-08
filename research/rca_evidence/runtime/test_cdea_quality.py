@@ -65,5 +65,45 @@ class QualityFirstTest(unittest.TestCase):
         self.assertNotIn("scores",new["quality_priority"])
 
 
+    def test_joint_plan_does_not_sum_incompatible_future_tests(self):
+        # a enables two rivals but only one can complete with two calls.
+        # b completes both directly. Independent reachability alone ties them.
+        from dataclasses import replace
+        actions=[action("a",["p"]),action("b",["x","y"]),action("x",["x"],["p"]),action("y",["y"],["p"])]
+        branches=[replace(branch("r1",["x"],["M"]),competition_targets=frozenset({("lead","r1")})),
+                  replace(branch("r2",["y"],["M"]),competition_targets=frozenset({("lead","r2")}))]
+        _,new,direct=self.run_pair(actions,branches,2)
+        self.assertEqual(new["joint_priority"]["scores"]["a"][0],1)
+        self.assertEqual(new["joint_priority"]["scores"]["b"][0],2)
+        self.assertEqual(new["selected"],"b")
+        self.assertEqual(new["pool"],direct["pool"])
+        self.assertEqual(new["verified_slots"],[])
+
+    def test_alternative_goal_credit_is_not_duplicated(self):
+        from dataclasses import replace
+        pair=frozenset({("lead","rival")})
+        actions=[action("a",["p"]),action("b",["x"]),action("c",["y"],["p"])]
+        branches=[replace(branch("same",["x"],["M"]),competition_targets=pair),
+                  replace(branch("same",["y"],["M"]),competition_targets=pair)]
+        _,new,_=self.run_pair(actions,branches,3)
+        self.assertEqual(new["joint_priority"]["scores"]["a"][0],1)
+        self.assertEqual(new["joint_priority"]["scores"]["b"][0],1)
+
+    def test_blocking_pair_beats_many_ordinary_goals_and_search_limit_falls_back(self):
+        from dataclasses import replace
+        actions=[action("a",["x","y","z"]),action("b",["r"])]
+        branches=[branch(k,[k],["M","L"],True) for k in "xyz"]
+        branches.append(replace(branch("r",["r"],["M"]),competition_targets=frozenset({("lead","rival")})))
+        _,new,direct=self.run_pair(actions,branches)
+        self.assertEqual(new["selected"],"b")
+        self.assertEqual(direct["selected"],"a")
+        self.assertEqual(new["joint_priority"]["selected_score"][0],1)
+        with patch("cdea_quality.MAX_JOINT_STATES",0):
+            _,fallback,_=self.run_pair(actions,branches)
+            self.assertEqual(fallback["selected"],"a")
+            self.assertEqual(fallback["joint_priority"]["status"],"search_limited")
+            self.assertTrue(fallback["policy_comparison"]["search_limited"])
+
+
 if __name__=="__main__":
     unittest.main()
