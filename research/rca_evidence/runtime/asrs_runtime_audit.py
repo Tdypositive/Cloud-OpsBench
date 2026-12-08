@@ -69,7 +69,8 @@ def gate_summary(gate):
                  "captured_runtime_operation_provider_state_predicates",
                  "captured_effective_selector_taint_cordon_predicates",
                  "captured_liveness_peer_configuration_predicates",
-                 "captured_absolute_capacity_and_placement_predicates"}),
+                 "captured_absolute_capacity_and_placement_predicates",
+                 "captured_quota_rejection_and_account_state"}),
             "certificate_outside_domain_count": len(sequence(mapping(gate.get("bounded_certificate")).get("outside_domain_causes"))),
             **{k + "_count": len(sequence(gate.get(k))) for k in
                ("material_rivals", "unresolved_rivals", "conflicting_candidates",
