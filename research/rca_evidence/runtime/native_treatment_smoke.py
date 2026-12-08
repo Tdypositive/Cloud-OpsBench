@@ -56,8 +56,8 @@ def main():
         steps=steps[:3]+[("Submit",draft)]+(steps[3:] if continuation_fixture=="resume" else [("Submit",draft)])
     if loop_fixture:
         assert mode=="cdea" and not duplicate_fixture
-        steps=steps[:4]+[steps[3]]*4
-    expected_status="stalled_no_progress" if loop_fixture else "abstain" if continuation_fixture=="repeat" else "accept"
+        steps=steps[:4]+[steps[3]]*4+steps[4:]
+    expected_status="abstain" if continuation_fixture=="repeat" else "accept"
 
     def scripted(actions):
         queue=iter(actions)
@@ -170,9 +170,15 @@ def main():
         if loop_fixture:
             assert result["reused_native_attempts"]==4
             native_trace=json.loads((out/"trace.json").read_text())
-            assert native_trace["steps"][-1]["action_input"]["loop_termination"] is True
-            assert not result["predictions"]
-            print(json.dumps({"native_reuse_loop":"stalled_no_progress","reuse_attempts":4,"synthetic_submission":False}))
+            warned=[s for s in native_trace["steps"] if s.get("action_name")=="ReuseObservation"
+                    and s["action_input"].get("stagnation_warning")]
+            assert len(warned)==1
+            assert native_trace["steps"][-1]["action_name"]=="Submit"
+            assert native_trace["steps"][-1]["step_id"]>warned[0]["step_id"]
+            assert result["predictions"]==draft["top_3_predictions"]
+            assert not any(s.get("action_input",{}).get("loop_termination") for s in native_trace["steps"])
+            print(json.dumps({"native_reuse_loop":"recovered_after_warning","reuse_attempts":4,
+                              "new_evidence_after_warning":True,"synthetic_submission":False}))
         assert result["model_calls"]==len(calls)
         assert result["cdea"]==cdea and result["asrs"]==asrs
         assert sum(k=="semantic" for k,_ in calls)==int(asrs and expected_status=="accept")
