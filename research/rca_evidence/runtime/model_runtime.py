@@ -28,6 +28,8 @@ class BudgetModel:
         self.journal = journal
         self.records = []
         self._progress_history_position = None
+        from semantic_shadow import bind_model
+        bind_model(self)
 
     def append(self, data):
         with self.journal.open("a", encoding="utf-8") as handle:
@@ -102,3 +104,37 @@ class BudgetModel:
         usage = data.get("usage") or {}
         return {"text": text or "", "input_tokens": usage.get("prompt_tokens"),
                 "output_tokens": usage.get("completion_tokens")}
+
+    def request_semantic(self, prompt, packet_id, output_tokens):
+        """Charge one isolated comparative request to the existing journal.
+
+        Shadow failures are recorded, but do not mutate the native Agent state.
+        The caller validates the JSON and owns the per-packet retry policy.
+        """
+        if len(self.records) >= self.state.max_steps:
+            raise ValueError("Model budget exhausted")
+        if self.control or type(output_tokens) is not int or output_tokens <= 0:
+            raise ValueError("Invalid semantic review model or token limit")
+        parameters = dict(model=MODEL, messages=[{"role": "user", "content": prompt}],
+                          temperature=TEMPERATURE, max_completion_tokens=output_tokens,
+                          extra_body={"enable_thinking": False},
+                          response_format={"type": "json_object"})
+        data = {"round": len(self.records) + 1, "prompt_sha256": sha(prompt.encode()),
+                "request_kind": "performance_semantic_shadow", "packet_id": packet_id}
+        if os.environ.get("RCA_CAPTURE_MODEL_PROMPTS") == "1":
+            data["prompt"] = prompt
+        try:
+            response = self.sdk.chat.completions.create(**parameters)
+            choice = response.choices[0] if response.choices else None
+            usage = response.usage.model_dump(mode="json") if response.usage else None
+            data.update(status="received", text=choice.message.content if choice else None,
+                        response_id=response.id, usage=usage, model=response.model,
+                        finish_reason=choice.finish_reason if choice else None)
+        except APIStatusError as exc:
+            data.update(status="api_rejected", http_status=exc.status_code)
+        except APIConnectionError as exc:
+            data.update(status="unknown_dispatch", cause=type(exc.__cause__).__name__)
+        except Exception as exc:
+            data.update(status="run_failure", error_type=type(exc).__name__)
+        self.append(data)
+        return data
