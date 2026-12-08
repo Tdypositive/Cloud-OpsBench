@@ -102,6 +102,10 @@ class SemanticReviewTest(unittest.TestCase):
             _,blocked=snapshot_read_plan([(c,info)],c.identity,ledger,registry,set(),0,strategy,
                                          multi_candidate=True)
             self.assertIsNone(blocked)
+            disabled,no_action=snapshot_read_plan([(c,info)],c.identity,ledger,registry,set(),1,strategy,
+                multi_candidate=True,include_semantic_sources=False)
+            self.assertIsNone(no_action)
+            self.assertFalse(disabled["candidate_read_sets"])
         full,c2,info2=self.fixture()
         self.assertEqual(info2["semantic_source_checks"],[])
         self.assertEqual(c2.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
