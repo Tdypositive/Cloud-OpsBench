@@ -85,7 +85,7 @@ class ReceiptTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_reuse(trace,self.ledger.entries,1,cdea=True)
 
-    def test_stall_only_after_four_consecutive_reuses(self):
+    def test_stall_warning_does_not_end_diagnosis(self):
         self.ledger.add(1,self.raw)
         hooks=SimpleNamespace(after_action=lambda s,t:t,before_action=lambda s,n,a:(n,a))
         def unexpected(*args):
@@ -96,9 +96,10 @@ class ReceiptTest(unittest.TestCase):
             reply=reuse.execute("GetSourceCode",self.args)
             step=reuse.after_action(state,Step(i+2,"GetSourceCode",self.args,observation=reply["observation"]))
             self.assertEqual(step.action_type,"internal")
-            self.assertEqual(state.finished,i==3)
-            self.assertEqual(step.action_input.get("loop_termination",False),i==3)
-        self.assertEqual(state.stop_reason,"stalled_no_progress")
+            self.assertFalse(state.finished)
+            self.assertNotIn("loop_termination",step.action_input)
+            self.assertEqual(step.action_input.get("stagnation_warning",False),i==3)
+        self.assertIsNone(state.stop_reason)
         self.assertEqual(len(self.ledger.entries),1)
 
     def test_fresh_evidence_resets_reuse_streak(self):
