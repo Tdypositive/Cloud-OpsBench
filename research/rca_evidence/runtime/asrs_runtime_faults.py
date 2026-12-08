@@ -226,6 +226,9 @@ def probe_discrimination(cause, binding, linkage, evidence, pod, info):
     """
     if cause not in {LIVE_PROTOCOL, LIVE_PORT} or not ready_pod(pod):
         return
+    body = re.search(r"(?ms)^Containers:[ \t]*\r?\n(.*?)(?=^[^ \t\r\n][^\r\n]*:|\Z)", pod)
+    if not body or one(body[1], r"^[ \t]+Ready:[ \t]*(True|False)[ \t]*$") != "True":
+        return
     if set(evidence.get("mechanisms", ())) != {cause}:
         return
     if any(re.search(r"\bReadiness probe failed:", line)
