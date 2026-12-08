@@ -62,7 +62,11 @@ class NativeCDEA:
             record["status"]="budget"
             return None
         evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component,self.rules,observable=True)
-        planned=candidate_choices(evaluated,self.ledger,self.registry,self.tools.remaining)
+        from cdea_workload_discovery import aggregate_only_discovery_targets
+        deferred=aggregate_only_discovery_targets(evaluated)
+        record["deferred_aggregate_discovery_count"]=len(deferred)
+        planned=candidate_choices(evaluated,self.ledger,self.registry,self.tools.remaining,
+                                  defer_aggregate_only_discovery=True)
         if planned is None:
             return None
         question,checks,refs=planned
