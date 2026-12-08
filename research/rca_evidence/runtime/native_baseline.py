@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -65,6 +66,8 @@ def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,en
             raise RuntimeError("Shared transport boundary reached")
         row={"round":len(requests)+1,"request_kind":"native_diagnostic",
              "prompt_sha256":hashlib.sha256(kwargs["messages"][0]["content"].encode()).hexdigest()}
+        if os.environ.get("RCA_CAPTURE_MODEL_PROMPTS")=="1":
+            row["prompt"]=kwargs["messages"][0]["content"]
         try:
             response=actual(**kwargs)
             choice=response.choices[0] if response.choices else None
