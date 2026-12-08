@@ -8,6 +8,15 @@ from asrs_decision import decide
 
 
 def bounded_certificate(candidate, info):
+    """Domain semantics first, then common finite proof contract."""
+    from asrs_proof import normalize_validated_proof
+    certificate = _domain_certificate(candidate, info)
+    proof = normalize_validated_proof(candidate, info, certificate)
+    # Preserve the existing certificate/report format and all domain guards.
+    return certificate if proof and proof.locally_sufficient else None
+
+
+def _domain_certificate(candidate, info):
     proof = info.get("bounded_discrimination")
     expected = set(info.get("known_rival_causes", ()))
     scope = info.get("competition_scope_key")
