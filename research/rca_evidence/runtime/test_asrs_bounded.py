@@ -74,6 +74,52 @@ class BoundedTest(unittest.TestCase):
         self.assertIsNone(bounded_certificate(lead, dict(info,validator="uncovered")))
         self.assertIsNone(bounded_certificate(replace(lead, linkage=Finding()), info))
 
+    def test_partial_cordon_is_a_contributor_not_an_independent_alternative(self):
+        from test_asrs_scheduling_integration import SchedulingIntegrationTest
+        from asrs_scheduling import SELECTOR, CORDON, CORDON_TAINT
+        f = SchedulingIntegrationTest()
+        f.setUp()
+        f.pending("0/3 nodes are available: 1 node(s) were unschedulable, "
+                  "2 node(s) didn't match Pod's node affinity/selector.")
+        f.cluster(f.node("a", "slow"), f.node("b", "slow"),
+                  f.node("c", "fast", [CORDON_TAINT+":NoSchedule"]))
+        rows = self.rows(f, SELECTOR)
+        result = self.gate(rows, SELECTOR)
+        self.assertEqual(result["terminal_status"], "provisionally_resolved")
+        self.assertEqual(result["decision"], "abstain")
+        self.assertEqual(result["conditions"][SELECTOR+"@app/app"]["X"], "unknown")
+        self.assertEqual(result["material_rivals"], [])
+        relation, = result["contributing_constraints"]
+        self.assertEqual(relation["candidate"], CORDON+"@app/app")
+        self.assertEqual(relation["blocked_nodes"], ["c"])
+        self.assertEqual(relation["unblocked_by_this_constraint"], ["a", "b"])
+        self.assertEqual(relation["refs"], [1,2,3])
+        self.assertIn("contributing_constraint", {r["state"] for r in result["rival_matrix"]})
+        self.assertIn("open_set_unknown", {r["state"] for r in result["rival_matrix"]})
+        self.assertIsNone(result["bounded_certificate"])
+        # A different Pod scope cannot borrow this complementary relation.
+        changed = [(c, dict(info, competition_scope_key=["other"])) if c.identity.startswith(CORDON+"@")
+                   else (c, info) for c, info in rows]
+        blocked = self.gate(changed, SELECTOR)
+        self.assertEqual(blocked["terminal_status"], "stalled")
+        self.assertIn(CORDON+"@app/app", blocked["material_rivals"])
+
+    def test_rival_matrix_retains_positive_scope_evidence_and_open_set(self):
+        result = self.gate(self.rows(self.fixture(proto="UDP"), PROTOCOL), PROTOCOL)
+        rows = {r["cause"]:r for r in result["rival_matrix"]}
+        self.assertEqual(rows[PORT]["state"], "bounded_predicate_discriminated")
+        self.assertEqual(rows[SELECTOR]["state"], "bounded_predicate_discriminated")
+        self.assertEqual(rows[PORT]["witness"]["refs"], [1,2,3,4])
+        self.assertEqual(rows["other"]["state"], "open_set_unknown")
+        self.assertEqual(result["conditions"][PROTOCOL+"@app/app"]["X"], "unknown")
+
+    def test_missing_rival_identity_is_recorded_without_plan(self):
+        lead, info = self.rows(self.fixture(selector="application=app",endpoint=""), SELECTOR)[0]
+        result = self.gate([(lead, info)], SELECTOR)
+        self.assertEqual(set(result["unbound_known_rivals"]), {PORT, PROTOCOL})
+        self.assertEqual(result["terminal_status"], "provisionally_resolved")
+        self.assertEqual(result["decision"], "abstain")
+
     def test_conflicting_evidence_never_provisional_or_accepted(self):
         f = self.fixture(proto="UDP")
         f.service(proto="TCP")
