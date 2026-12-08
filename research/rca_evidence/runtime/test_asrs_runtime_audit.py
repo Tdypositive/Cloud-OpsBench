@@ -34,6 +34,30 @@ class RuntimeAuditTest(unittest.TestCase):
         self.assertEqual(last["plans"][0]["rival_states"], {"unknown_no_validated_offer": 1})
         self.assertEqual(last["automatic_reads"][0]["status"], "read")
 
+    def test_lead_source_summary_is_allowlisted_and_scope_bound(self):
+        event = self.event()
+        marker = "sensitive_untrusted_marker"
+        event["asrs_conditions"] = [{"candidate":marker,"validator":"snapshot_startup",
+            "link_limit":"secret_absence_not_independently_verified",
+            "coverage_limits":["registry_attempt_history_not_complete",marker],
+            "competition_scope_key":[marker],"next_checks":[{"arguments":marker}],
+            "secret_retrieval_warning":True,
+            "secret_context":{"template_warning_match":True,"secret_name":marker}},
+            {"candidate":"other","validator":"snapshot_performance_context"}]
+        out = summarize_events([event])
+        self.assertNotIn(marker,json.dumps(out))
+        summary = out["last_review"]["lead_source"]
+        self.assertEqual(summary["validator_family"],"snapshot_startup")
+        self.assertEqual(summary["link_limit"],"secret_absence_not_independently_verified")
+        self.assertEqual(summary["known_coverage_limits"],["registry_attempt_history_not_complete"])
+        self.assertTrue(summary["scope_bound"])
+        self.assertEqual(summary["local_read_offers"],1)
+        self.assertTrue(summary["secret_template_match"])
+        event["asrs_conditions"][0]["validator"] = marker
+        self.assertEqual(summarize_events([event])["last_review"]["lead_source"]["validator_family"],"other")
+        event["asrs_conditions"].append(event["asrs_conditions"][0])
+        self.assertIsNone(summarize_events([event])["last_review"]["lead_source"])
+
     def test_repeated_attempts_counted_across_drafts(self):
         event = self.event()
         out = summarize_events([event, event])
