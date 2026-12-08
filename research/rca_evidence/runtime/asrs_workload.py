@@ -34,6 +34,74 @@ def app_pods(ledger, app, *, state):
                    if (pod.get("labels") or {}).get("app") == app and pod["status"] == state})
 
 
+def discover_pod_checks(ledger, app, info):
+    """Discover a possible Pod identity, never establish ownership by name.
+
+    Start only from an admitted same-namespace resource observation. The
+    active ReplicaSet prefix filters the displayed inventory to read targets;
+    every subsequent positive B finding still requires actual Pod labels,
+    ReplicaSet ownership, and Deployment active-set binding.
+    """
+    from observation_helpers import RESOURCE_NAME, inventory, resource_type, rows as table_rows
+    if not re.fullmatch(RESOURCE_NAME, app):
+        return
+    ns = ledger.namespace
+    observed = observed_rows(ledger)
+    deployments = descriptions(observed, ns, "deployments", app)
+    dep_ref, dep = same_read(deployments)
+    offers = []
+    if deployments:
+        if not dep or not named(dep, ns, app):
+            return
+        active = (top_field(dep, "NewReplicaSet") or "").split()
+        if not active or not re.fullmatch(RESOURCE_NAME, active[0]):
+            return
+        replica = active[0]
+        # No retry of absent/malformed or contradictory inventory results.
+        attempts = [e for e in ledger.entries if e["tool"] == "GetResources"
+                    and resource_type(e["args"]) == "pods" and e["args"].get("namespace") == ns
+                    and not e["args"].get("name") and not e["args"].get("label_selector")]
+        if not attempts:
+            offers = [check("GetResources", {"resource_type":"pods","namespace":ns}, dep_ref,
+                "The displayed Pod inventory contains an active ReplicaSet candidate.",
+                "The displayed inventory does not identify an active ReplicaSet candidate.")]
+        else:
+            inventories = [(e["step"], raw) for e, raw in observed
+                           if e["step"] in {a["step"] for a in attempts}]
+            pod_ref, raw = same_read(inventories)
+            if raw is None or len(inventories) != len(attempts):
+                return
+            targets = [name for name in inventory(raw) if name.startswith(replica + "-")]
+            if len(targets) != 1:
+                return
+            name, = targets
+            offers = [check("DescribeResource", {"resource_type":"pods","namespace":ns,"name":name}, pod_ref,
+                "The exact observed Pod identifies the active workload and a relevant state.",
+                "The Pod does not bind the active workload or relevant state.")]
+    else:
+        # A deployment inventory row is an exact identity anchor.
+        # A same-name Service is only a discovery hypothesis, not a binding.
+        refs = []
+        for e, raw in observed:
+            args = e["args"]
+            if args.get("namespace") != ns:
+                continue
+            if (e["tool"] == "GetResources" and resource_type(args) == "deployments"
+                    and not args.get("name") and not args.get("label_selector")
+                    and app in table_rows(raw, ["NAME", "READY"])):
+                refs.append(e["step"])
+            elif (e["tool"] == "DescribeResource" and resource_type(args) in {"service","services","svc"}
+                  and args.get("name") == app and named(raw, ns, app)):
+                refs.append(e["step"])
+        if refs:
+            offers = [check("DescribeResource", {"resource_type":"deployments","namespace":ns,"name":app}, min(refs),
+                "The observed name identifies a Deployment and its active ReplicaSet.",
+                "The Deployment observation does not identify that active workload.")]
+    if offers:
+        info["graded_binding_next_checks"] = offers
+        info["binding_discovery_scope"] = "observed_identity_read_only_not_owner_binding"
+
+
 def bound_pod(ledger, app, name, rows, info):
     ns = ledger.namespace
     reads = descriptions(rows, ns, "pods", name)
@@ -122,6 +190,8 @@ def service_conditions(ledger, proposal):
     names = app_pods(ledger, app, state="Running")
     if len(names) != 1:
         info["reason"] = "single_running_backend_not_bound"
+        if not names:
+            discover_pod_checks(ledger, app, info)
         return finish()
     backend, pod = bound_pod(ledger, app, names[0], rows, info)
     if not backend.positive:
@@ -342,6 +412,8 @@ def startup_conditions(ledger, proposal):
     app = target[4:]
     names = app_pods(ledger, app, state="Pending")
     if len(names) != 1:
+        if not names:
+            discover_pod_checks(ledger, app, info)
         return finish()
     b, pod = bound_pod(ledger, app, names[0], observed_rows(ledger), info)
     if not b.positive:
