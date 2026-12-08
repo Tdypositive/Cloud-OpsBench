@@ -185,5 +185,37 @@ class SemanticReviewTest(unittest.TestCase):
                 self.assertIsNone(state.stop_reason)
 
 
+    def test_shadow_multiple_views_share_only_verified_journal(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from model_runtime import BudgetModel
+        from semantic_shadow import semantic_shadow, assess_shadow
+        ledger,c,info=self.fixture()
+        packet=prepare_packet(ledger,c,info)["packet"]
+        calls=[]
+        def completion(**kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+                content=json.dumps(self.answer(packet))),finish_reason="stop")],
+                usage=None,model="fixture",id="semantic-views")
+        sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+        state=SimpleNamespace(max_steps=2,finished=False,stop_reason=None)
+        with TemporaryDirectory() as tmp, semantic_shadow():
+            journal=Path(tmp)/"model.jsonl"
+            owner=BudgetModel(sdk,state,journal)
+            view=BudgetModel(sdk,state,journal)
+            def run():
+                return assess_shadow(state,ledger,c,info,remaining_models=2,review_tokens=2048)
+            self.assertEqual(run()["status"],"shared_model_binding_unverified")
+            self.assertEqual(calls,[])
+            view.records=owner.records
+            result=run()
+            self.assertEqual(result["model_calls"],1)
+            self.assertEqual(result["comparative_verdict"],"resource_pressure_more_supported")
+            self.assertIs(owner.records,view.records)
+            self.assertEqual(len(owner.records),1)
+            self.assertEqual(len(calls),1)
+
+
 if __name__=="__main__":
     unittest.main()
