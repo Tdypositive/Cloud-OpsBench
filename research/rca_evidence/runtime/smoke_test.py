@@ -1169,6 +1169,10 @@ def main(data_root):
             raise ValueError("Graded factorial matrix did not complete")
         for arm in GRADED_ARMS[2:]:
             extra = graded_scores["supplementary_provisional_scores"]["arms"][arm]
+            withheld = graded_scores["supplementary_terminal_draft_scores"]["arms"][arm]
+            if (withheld["counts"]["scored"] != 1 or withheld["counts"]["abstain_correct"] != 1
+                    or withheld["correct_draft_rejection_rate"] != 1):
+                raise ValueError("Withheld terminal draft was not scored separately")
             if (graded_report["arms"][arm]["status_counts"] != {"abstain":1}
                     or extra["counts"]["scored_provisional"] != 1
                     or graded_scores["metrics_on_common_cases"][arm]["JRA"] != 0):
