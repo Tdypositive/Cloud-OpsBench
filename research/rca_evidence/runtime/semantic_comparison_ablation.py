@@ -116,6 +116,7 @@ def paired_summary(rows_by_arm, cpu_correct):
 
 def score(root, cohort, output, runs):
     design=verify_design(cohort,output)
+    from semantic_comparison_run import verified_attempt_rows
     rows={}
     settings=[]
     for arm in ARMS:
@@ -124,7 +125,7 @@ def score(root, cohort, output, runs):
         if plan["manifest_id"]!=design["views"][arm]:
             raise ValueError("Run manifest mismatch")
         settings.append(tuple(plan[k] for k in ("model","temperature","review_tokens","max_requests")))
-        rows[arm]=assess_responses(output/arm,load(path/"responses.json"))
+        rows[arm]=verified_attempt_rows(output/arm,path)
     if len(set(settings))!=1:
         raise ValueError("Unequal experimental model or budget settings")
     # Evaluation labels are read only after all three response bundles verify.
