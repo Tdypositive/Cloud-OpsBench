@@ -1,0 +1,142 @@
+"""Native Cloud-OpsBench harness with independently enabled research modules.
+
+The source Agent remains unchanged. Construct the same native question,
+ContextBuilder, parser, symptom registry and tool executor as run_case.
+Only the treatment hooks, CDEA advisor, and shared request/read accounting
+are additional. No historical research question or history rewriting.
+"""
+from contextlib import nullcontext
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+from adapters import engine
+from native_baseline import native_module
+from evidence_ledger import EvidenceLedger
+from semantic_shadow import semantic_shadow
+from advisor_plan import validator_advice
+from asrs import snapshot_hooks
+
+
+class ChargedNativeTools:
+    def __init__(self, executor, limit):
+        self.executor,self.limit=executor,limit
+        self.calls=0
+        self.reused,self.rejected={},{}
+    @property
+    def remaining(self):
+        return self.limit-self.calls
+    def execute(self,action_name,action_input):
+        if self.remaining<=0:
+            return {"observation":None,"error":"Shared tool budget exhausted","latency":None}
+        self.calls+=1
+        return self.executor.execute(action_name,action_input)
+
+
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
+    """No network creation here: caller supplies the approved/mocked SDK."""
+    import re
+    if not (type(cdea) is bool and type(asrs) is bool and (cdea or asrs)):
+        raise ValueError("Use the separate native baseline entry for both disabled")
+    if not re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case):
+        raise ValueError("Invalid native case")
+    if set(settings)!={"tools","models","diagnostic_tokens","review_tokens"} or any(
+        type(v) is not int or v<=0 for v in settings.values()):
+        raise ValueError("Invalid shared budgets")
+    root=Path(root).resolve()
+    output=Path(output).resolve()
+    output.mkdir(parents=True,exist_ok=False)
+    system,category,name=case.split("/")
+    with engine(root) as runtime:
+        native=native_module(root)
+        from model_runtime import BudgetModel
+        from experiment_execution import model_accounting
+        import model_runtime
+        from harness.hooks import HarnessHooks
+        model_runtime.MODEL=model
+        model_runtime.TEMPERATURE=temperature
+        metadata=json.loads((root/"benchmark"/case/"metadata.json").read_text(encoding="utf-8"))
+        namespace=str(metadata.get("namespace") or native.DEFAULT_NAMESPACE[system])
+        query=str(metadata.get("query") or "")
+        registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
+            system=native.TOOL_SYSTEM[system],fault_category=category))
+        skills=native.SymptomDagRegistry.load(native.PROJECT_ROOT/"harness"/"skills"/system,
+                                             expected_system=system)
+        description=native.render_tools_description(registry)
+        base=native.ContextBuilder.from_system_prompt(description,skills,
+                                                     native.build_expected_output(native.TOOL_SYSTEM[system]))
+        state=native.init_case_state(case_id=name,system_name=system,
+            question=(f"The Kubernetes environment in namespace `{namespace}` is experiencing a fault. "
+                      f"A high-level symptom has been reported: '{query}'. Diagnose the root cause of this incident."),
+            case_path=str(root/"benchmark"/case),max_steps=settings["models"],
+            metadata={"namespace":namespace,"query":query,"fault_category":category,"model_name":model})
+        ledger=EvidenceLedger(namespace)
+        tools=ChargedNativeTools(native.ToolExecutor(registry),settings["tools"])
+        r=runtime.kernel.r
+        options=r.Settings(acquisition="cdea" if cdea else "native",**settings)
+        def diagnostic_create(**kwargs):
+            # Native ModelRunner uses max_tokens; normalize only this request
+            # spelling to match its native request contract exactly.
+            kwargs["max_tokens"]=kwargs.pop("max_completion_tokens")
+            if not qwen:
+                kwargs.pop("extra_body",None)
+            return sdk.chat.completions.create(**kwargs)
+        def review_create(**kwargs):
+            if not qwen:
+                kwargs.pop("extra_body",None)
+            return sdk.chat.completions.create(**kwargs)
+        diag_sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=diagnostic_create)))
+        review_sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=review_create)))
+        with (semantic_shadow() if asrs else nullcontext()), (
+            validator_advice(runtime.component,runtime.component.load_rules(),observable=True)
+            if cdea else nullcontext()):
+            model_owner=BudgetModel(r.with_token_limit(diag_sdk,settings["diagnostic_tokens"]),state,output/"model.jsonl")
+            agent=runtime.kernel.core.CaseBudgetModel(model_owner,state)
+            if asrs:
+                hooks=snapshot_hooks(runtime,observable=True,semantic_assisted=True,
+                    automatic_acquisition=cdea,native_isolation=True)(
+                        ledger,tools,agent,registry,description,settings=options,
+                        review_model=r.ReviewView(model_owner,review_sdk,options))
+            else:
+                class AcquisitionOnly(HarnessHooks):
+                    events=[]
+                    pending=None
+                    def after_action(self,state,step):
+                        if step.action_type=="tool":
+                            ledger.append(step)
+                        return step
+                hooks=AcquisitionOnly()
+            advisor=r.BudgetAdvisor(base,registry,tools,"cdea") if cdea else None
+            class Context:
+                def build(self,state):
+                    prompt=advisor.build(state) if advisor else base.build(state)
+                    if asrs and hooks.pending:
+                        prompt+="\n\n## ASRS diagnostic feedback\n"+json.dumps(hooks.pending,ensure_ascii=False)
+                        hooks.pending=None
+                    # A combined-arm automatic read is not a native history
+                    # step; explicitly show the actual observed receipt.
+                    automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
+                                "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
+                    if automatic:
+                        prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False)
+                    return prompt
+            logger=native.TraceLogger(output/"native")
+            final=native.CloudOpsHarness(Context(),agent,native.OutputParser(),tools,logger,skills,hooks=hooks).run_case(state)
+        trace_path=output/"native"/(name+".json")
+        (output/"trace.json").write_bytes(trace_path.read_bytes())
+        account=model_accounting(output/"model.jsonl")
+        status="accept" if final.stop_reason=="submit" else final.stop_reason
+        predictions=json.loads(final.final_answer)["top_3_predictions"] if status=="accept" else []
+        if account["requests"] is None or account["requests"]>settings["models"] or tools.calls>settings["tools"]:
+            raise RuntimeError("Shared budget exceeded")
+        if not cdea and any(e["step"]<0 for e in ledger.entries):
+            raise RuntimeError("Acquisition-disabled arm performed automatic reads")
+        if not asrs and hooks.events:
+            raise RuntimeError("Stopping-disabled arm invoked ASRS")
+        result={"case":case,"status":status,"predictions":predictions,"tools":tools.calls,
+                "model_calls":account["requests"],"native_steps":final.current_step,"settings":settings,
+                "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
+        for filename,value in (("result.json",result),("ledger.json",ledger.entries),("reviews.json",hooks.events),
+                               ("advice.json",advisor.records if advisor else [])):
+            (output/filename).write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding="utf-8")
+        return result
