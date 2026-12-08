@@ -67,7 +67,7 @@ def material_rival_reads(evaluated, candidate, registry, ledger, attempted, rema
     return rows
 
 
-def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining, *, include_material=False):
+def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining, *, include_material=False, include_capture_context=False):
     lead = next(((c, info) for c, info in evaluated if c.identity == proposed), None)
     report = {"scope": "bounded_known_rivals_not_exhaustive_exclusion",
               "proposed": proposed, "eligible_rivals": [], "rivals": [],
@@ -143,6 +143,16 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
             complete = bool(keys) and (not row["required_together"] or not rejected)
             cost = (len(keys) if row["required_together"] else 1) if complete else None
             row["nominal_reads_to_batch"] = cost
+            # Quota cross-checking needs at least discovery plus one
+            # detail read. The actual remaining names are not guessed.
+            if include_material and details.get("quota_capture_context", {}).get("state") == "inventory_unavailable" and cost is not None and read_scope == "capture_context_only":
+                cost = max(cost, 2)
+            row["minimum_reads_to_witness"] = cost
+            decision_relevant = read_scope != "capture_context_only"
+            if include_material and not decision_relevant:
+                from asrs_bounded import historical_creation_pattern
+                decision_relevant = bool(historical_creation_pattern(candidate, info, rival, details))
+            row["potential_stop_effect"] = decision_relevant if include_material else None
             if not checks:
                 row["state"] = ("unknown_capture_counterwitness_only" if row.get("capture_counterwitness")
                                 else "unknown_no_validated_offer")
@@ -150,6 +160,8 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
                 row["state"] = "unknown_no_admitted_batch"
             elif cost > remaining:
                 row["state"] = "unknown_budget_blocked"
+            elif include_material and not decision_relevant and not include_capture_context:
+                row["state"] = "unknown_capture_context_no_stop_effect"
             else:
                 row["state"] = "unknown_current_read_available"
                 report["eligible_rivals"].append(rival.identity)
@@ -167,7 +179,7 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
         rows = report["rivals"] + report["additional_material_candidates"]
         decisive = {r["candidate"] for r in rows if r.get("candidate")
                     and r["state"] == "unknown_current_read_available"
-                    and r.get("read_scope") != "capture_context_only"}
+                    and (r.get("read_scope") != "capture_context_only" or r.get("potential_stop_effect"))}
         capture = set(report["eligible_rivals"]) - decisive
         report["deferred_capture_rivals"] = sorted(capture) if decisive else []
         if decisive:
