@@ -205,3 +205,60 @@ def component_candidate(ledger, proposal):
             m,l = effect
             component_state_discrimination(ledger, node, cause, b, m, l, info)
     return Candidate(ident,"snapshot",b,m,l,x),info
+
+
+def component_certificate_read_plan(ledger, candidate, info, registry, attempted, remaining, strategy):
+    """Admit fixed component-state tests only on an independently bound node.
+
+    Unlike free-form model read offers, component names come from the finite
+    validator catalogue. The target node must already have a positively
+    identified stopped service, corroborated Node effect and bound Pod effect.
+    Never inspect unqueried cache keys or invent arbitrary resource identities.
+    """
+    import json
+    from cdea import Action, Branch, Question, select
+    from cdea_actions import validated_arguments
+
+    cause, target = candidate.identity.split("@", 1)
+    detail = info.get("component_discrimination", {})
+    if (cause not in COMPONENT_CAUSES or not target.startswith("node/")
+            or not all(candidate.conditions[k] == "supported" for k in "BML")
+            or candidate.conditions["X"] != "unknown"
+            or detail.get("scope") != "captured_same_node_stopped_service_predicates"
+            or detail.get("blocked") != [] or not detail.get("missing")):
+        return None, None
+    node = target[5:]
+    if not re.fullmatch(RESOURCE_NAME, node):
+        return None, None
+    own = COMPONENT_CAUSES[cause]
+    anchors = [(entry, step) for entry, step in zip(ledger.entries, ledger.steps, strict=True)
+               if entry["step"] in candidate.binding.positive
+               and entry["tool"] == "CheckNodeServiceStatus"
+               and entry["status"] == "observed"
+               and entry["args"].get("node_name") == node
+               and entry["args"].get("service_name") == own
+               and isinstance(step.observation, str) and state(step.observation, node, own) == "stopped"]
+    if not anchors or info.get("component_effect", {}).get("node") != node:
+        return None, None
+    missing = set(detail["missing"])
+    if not missing <= NODE_COMPONENTS - {cause}:
+        return None, None
+    actions, wires = [], {}
+    for rival in sorted(missing):
+        tool = "CheckNodeServiceStatus"
+        args = validated_arguments(tool, {"node_name": node, "service_name": COMPONENT_SERVICES[rival]},
+                                   registry, ledger.namespace)
+        if args is None:
+            continue
+        signature = json.dumps([tool, args], sort_keys=True)
+        actions.append(Action(signature, frozenset({rival})))
+        wires[signature] = {"tool": tool, "arguments": args}
+    # The whole batch is necessary: one read alone cannot certify coverage.
+    plan = select(Question("Read all missing same-node component status predicates",
+        (Branch("component_discrimination", frozenset(missing), "Re-evaluate explicit running-state counterwitnesses", True),)),
+        set(), actions, attempted, remaining, strategy)
+    plan["component_certificate_read"] = {"missing_predicates": len(missing),
+        "admitted_predicates": len(actions), "anchor_count": len(anchors),
+        "scope": "captured_same_node_stopped_service_predicates"}
+    plan["read_goal_scope"] = "bounded_component_certificate_batch_not_verified_condition"
+    return plan, wires.get(plan["selected"])
