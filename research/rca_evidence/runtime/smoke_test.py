@@ -75,6 +75,36 @@ def scripted_snapshot_check():
     return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed
 
 
+def scripted_service_certificate_check():
+    """Fixed known native service/25 identities; no model or label access."""
+    ns = "boutique"
+    app = "checkoutservice"
+    draft = {"key_evidence_summary":"Scoped captured route predicate fixture.",
+             "top_3_predictions":[{"rank":i, "fault_object":"app/"+app, "root_cause":cause}
+                for i,cause in enumerate(("service_protocol_mismatch", "service_selector_mismatch",
+                                          "service_port_mapping_mismatch"), 1)]}
+    actions = iter([("DescribeResource", {"resource_type":kind, "name":name, "namespace":ns})
+                    for kind,name in (("pods","checkoutservice-8445f8b6cb-ddpmg"),
+                                      ("replicasets","checkoutservice-8445f8b6cb"),
+                                      ("deployments",app), ("services",app))] + [("Submit", draft)])
+    consumed = []
+    def completion(**kwargs):
+        if kwargs.get("response_format"):
+            context = json.loads(kwargs["messages"][0]["content"].rsplit("\n",1)[-1])
+            ids = [span["id"] for observation in context["observations"]
+                   if observation["status"] == "observed" and observation["tool"] == "DescribeResource"
+                   for span in observation["spans"] if "5050/UDP" in span["text"] or "5050/TCP" in span["text"]]
+            content = json.dumps({"candidate_id":"C1","verdict":"supported" if ids else "unknown",
+                                  "evidence_ids":ids[:3]})
+        else:
+            action,args = next(actions)
+            content = f"Thought: Fixed native local route fixture.\nAction: {action}\nAction Input: {json.dumps(args)}"
+        consumed.append(content)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
+                               usage=None,model="local-service-fixture",id="local-fixture")
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed
+
+
 def scripted_alias_check(bundle, *, omit_admission=False):
     namespace = bundle["report"]["namespace"]
     inputs = [
@@ -453,6 +483,22 @@ def main(data_root):
         print(json.dumps({"graded_provisional_hook_fixture":{"native_status":graded["status"],
                          "terminal_status":graded_gate["terminal_status"],"model_calls":len(graded_calls),
                          "tool_calls":graded["tools"],"live_model_requests":0}}))
+        sdk, service_calls = scripted_service_certificate_check()
+        route = runtime.kernel.dispatch("boutique/service/25", path / "graded-route",
+                          r.Settings(tools=4), sdk, snapshot_hooks(runtime, graded_bounded=True),
+                          quota_online.QuotaContext)
+        route_events = json.loads((path / "graded-route/reviews.json").read_text(encoding="utf-8"))
+        route_event = route_events[-1]
+        route_gate = route_event.get("asrs_decision", {})
+        if (route["status"] != "accept" or len(service_calls) != 6
+                or route_gate.get("terminal_status") != "resolved_bounded_local"
+                or route_gate.get("conditions", {}).get(route_gate.get("proposed"), {}).get("X") != "unknown"
+                or (route_gate.get("bounded_certificate") or {}).get("X_local") != "supported"
+                or route_event.get("asrs_error")):
+            raise ValueError("Graded route native hook fixture failed: " + json.dumps(route_event))
+        print(json.dumps({"graded_local_accept_hook_fixture":{"native_status":route["status"],
+                         "terminal_status":route_gate["terminal_status"],"model_calls":len(service_calls),
+                         "tool_calls":route["tools"],"live_model_requests":0}}))
         # Keep exact historical replays above. Test both acquisition arms
         # with a separate identical scripted diagnostic sequence and review
         # references derived from each actual numbered evidence packet.
