@@ -29,6 +29,8 @@ def bounded_certificate(candidate, info):
         return component_certificate(candidate, info, proof, expected, scope, cause)
     if proof.get("domain") == "captured_effective_selector_taint_cordon_predicates":
         return placement_certificate(candidate, info, proof, expected, scope, cause)
+    if proof.get("domain") == "captured_liveness_peer_configuration_predicates":
+        return probe_certificate(candidate, info, proof, expected, scope, cause)
     predicates = domains.get(cause)
     if (info.get("validator") != "snapshot_service" or not predicates
             or proof.get("domain") != "bound_service_backend_declared_route_predicates"
@@ -48,6 +50,52 @@ def bounded_certificate(candidate, info):
             "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(coverage),
             "rival_counterwitnesses": witnesses, "limits": proof["limits"],
             "global_exclusion": candidate.conditions["X"].value}
+
+
+def probe_certificate(candidate, info, proof, expected, scope, cause):
+    from asrs_runtime_faults import CAUSES, LIVE_PROTOCOL, LIVE_PORT
+    if (cause not in {LIVE_PROTOCOL, LIVE_PORT} or expected != CAUSES - {cause}
+            or info.get("validator") != "snapshot_runtime" or len(scope) != 5
+            or scope[0] != "captured_probe_effect"
+            or scope[2:] != [candidate.identity.split("@", 1)[1], info.get("pod"), info.get("replicaset")]
+            or not all(candidate.conditions[k] == "supported" for k in "BML")
+            or candidate.conditions["X"] not in {"unknown", "supported"}):
+        return None
+    context = info.get("probe_context", {})
+    detail = info.get("probe_discrimination", {})
+    port = context.get("declared_port")
+    live, ready = context.get("liveness"), context.get("readiness")
+    refs = candidate.binding.positive | candidate.linkage.positive
+    if (detail.get("domain") != proof["domain"] or detail.get("lead") != cause
+            or detail.get("peer_ready") is not True or not port or ready != ["grpc", port]
+            or set(context.get("mechanisms", ())) != {cause}
+            or not context.get("liveness_killing_observed") or not context.get("restart_count")
+            or not candidate.binding.positive or not candidate.binding.positive <= candidate.linkage.positive
+            or candidate.mechanism.positive != candidate.binding.positive
+            or set(detail.get("refs", ())) != refs or set(proof.get("coverage_refs", ())) != refs):
+        return None
+    if cause == LIVE_PROTOCOL:
+        if live != ["http", port] or set(context.get("linked", ())) != {cause} or refs != candidate.binding.positive:
+            return None
+        rival, predicate = LIVE_PORT, "liveness_numeric_target_matches_ready_peer"
+    else:
+        corroboration = info.get("port_effect_corroboration", {})
+        if (not isinstance(live, list) or len(live) != 2 or live[0] != "grpc" or live[1] == port
+                or not refs - candidate.binding.positive
+                or set(corroboration.get("refs", ())) != refs or corroboration.get("cause") != cause
+                or corroboration.get("failed_port") != live[1]
+                or corroboration.get("working_candidate_port") != port):
+            return None
+        rival, predicate = LIVE_PROTOCOL, "liveness_protocol_matches_ready_peer"
+    witnesses = proof.get("rival_counterwitnesses", {})
+    if (detail.get("rival") != rival or detail.get("predicate") != predicate
+            or witnesses != {rival: {"predicate": predicate, "refs": sorted(candidate.binding.positive)}}
+            or set(proof.get("outside_domain_causes", ())) != expected - {rival}):
+        return None
+    return {"domain": proof["domain"], "scope_key": scope, "K_local": "supported",
+            "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(refs),
+            "rival_counterwitnesses": witnesses, "outside_domain_causes": sorted(expected - {rival}),
+            "limits": proof["limits"], "global_exclusion": candidate.conditions["X"].value}
 
 
 def component_certificate(candidate, info, proof, expected, scope, cause):
