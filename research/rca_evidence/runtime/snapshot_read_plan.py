@@ -49,6 +49,12 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                 checks, together, read_scope = info["graded_binding_next_checks"], False, "identity_discovery"
         if not checks:
             continue
+        if multi_candidate:
+            # The validator declares which conditions a batch may test.
+            # Never infer a successful condition from a completed read.
+            declared = (info.get("graded_binding_obligations", ()) if read_scope == "identity_discovery"
+                        else info.get("next_check_obligations", ()) if read_scope == "local_condition" else ())
+            targets = [k for k in "BML" if k in declared and k in unknown]
         current, rejected = {}, 0
         for row in checks:
             # Validate each offer independently. Global deduplication before
@@ -75,6 +81,8 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                  "nominal_reads_to_current_batch": count if complete else None,
                  "within_budget": complete and count <= remaining,
                  "read_signatures": sorted(current)}
+        if multi_candidate:
+            group["condition_targets"] = targets
         groups.append(group)
         if not group["within_budget"]:
             continue
@@ -178,12 +186,16 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                                                              attempted, remaining, strategy)
             if extra is not None:
                 if action is not None:
+                    if multi_candidate:
+                        extra["local_discrimination_read"] = {"candidate":proposed,"kind":"component_state"}
                     return dict(plan, **extra), action
                 plan["component_certificate_read"] = extra["component_certificate_read"] | {"reason": extra["reason"]}
             from asrs_creation_certificate import read_plan as creation_read_plan
             extra, action = creation_read_plan(ledger,candidate,info,registry,attempted,remaining,strategy)
             if extra is not None:
                 if action is not None:
+                    if multi_candidate:
+                        extra["local_discrimination_read"] = {"candidate":proposed,"kind":"creation_context"}
                     return dict(plan, **extra), action
                 plan["creation_certificate_read"] = extra["creation_certificate_read"] | {"reason":extra["reason"]}
     return plan, wires.get(plan["selected"])
