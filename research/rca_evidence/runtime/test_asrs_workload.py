@@ -181,6 +181,57 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(context["inventory_status"],"attempted_no_observed_return")
         self.assertEqual(context["inventory_attempt_count"],1)
 
+    def credential_fixture(self, *, error=None, extra="", secret="pull-credential", warning="pull-credential",
+                           namespace="demo", present=False, second_reference=False):
+        self.setUp()
+        error=error or ("failed to authorize: failed to fetch anonymous token: unexpected status "
+                        "from GET request to https://registry.example.net/token?scope=pull: 401 Unauthorized")
+        raw=self.waiting(error,
+            f"Warning FailedToRetrieveImagePullSecret 4s kubelet Unable to retrieve some image pull secrets ({warning})\n"+extra)
+        self.append("pods",self.name,raw)
+        self.owners()
+        additional="      - name: other\n" if second_reference else ""
+        self.ledger.append(SimpleNamespace(step_id=4,action_name="GetAppYAML",action_input={"app_name":"app"},
+            observation=(f"kind: Deployment\nmetadata:\n  name: app\n  namespace: {namespace}\nspec:\n"
+                f"  template:\n    spec:\n      imagePullSecrets:\n      - name: {secret}\n"+additional+
+                f"      containers:\n      - name: main\n        image: {self.image}\n"),error=None))
+        if present:
+            self.ledger.append(SimpleNamespace(step_id=5,action_name="GetResources",
+                action_input={"namespace":"demo","resource_type":"secrets"},
+                observation=f"NAME TYPE DATA AGE\n{secret} kubernetes.io/dockerconfigjson 1 1d\n",error=None))
+        return {"root_cause":PULL_SECRET,"fault_object":"app/app"}
+
+    def test_effective_credential_failure_is_local_not_object_absence(self):
+        proposal=self.credential_fixture()
+        historical,_=startup_conditions(self.ledger,proposal)
+        candidate,info=startup_conditions(self.ledger,proposal,observable=True)
+        self.assertEqual(historical.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertEqual(candidate.conditions,dict(B="supported",M="supported",L="supported",X="unknown"))
+        self.assertEqual(candidate.mechanism.positive,{1,2,3,4})
+        self.assertEqual(info["secret_context"]["absence"],"unverified")
+        self.assertIn("secret_object_absence_unverified",info["effective_credential_failure"]["limits"])
+        from asrs_snapshot import evaluate_snapshot_candidates
+        from asrs_bounded import graded_decide
+        rows=evaluate_snapshot_candidates(self.ledger,[proposal],None,{},observable=True)
+        gate=graded_decide(rows,proposed=PULL_SECRET+"@app/app",format_valid=True,
+                            remaining_tools=0,remaining_models=0,observable=True)
+        self.assertEqual(gate["decision"],"accept")
+        self.assertEqual(gate["terminal_status"],"resolved_observable_local")
+        self.assertEqual(gate["conditions"][PULL_SECRET+"@app/app"]["X"],"unknown")
+
+    def test_credential_path_rejects_ambiguous_and_foreign_observations(self):
+        dns=f'Warning Failed 1s kubelet Failed to pull image "{self.image}": lookup registry.example.net: no such host\n'
+        foreign="failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://other.example.net/token: 401 Unauthorized"
+        for options in ({"error":"failed to authorize: 401 Unauthorized"},{"error":foreign},
+                        {"warning":"other"},{"namespace":"foreign"},{"present":True},
+                        {"second_reference":True},{"extra":dns}):
+            with self.subTest(options=options):
+                proposal=self.credential_fixture(**options)
+                candidate,info=startup_conditions(self.ledger,proposal,observable=True)
+                self.assertEqual(candidate.conditions["M"],"unknown")
+                self.assertEqual(candidate.conditions["L"],"unknown")
+                self.assertNotIn("effective_credential_failure",info)
+
     def test_ambiguous_pull_errors_block_linkage(self):
         raw = self.waiting("dial tcp: lookup registry.example.net on 127.0.0.53:53: no such host",
             f'Warning Failed 1s kubelet Failed to pull image "{self.image}": failed to authorize\n')

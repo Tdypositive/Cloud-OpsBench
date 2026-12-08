@@ -6,6 +6,7 @@ negative returns and never certify L. Startup linkage is the captured current
 container waiting state, not the duration of a registry outage.
 """
 import re
+from urllib.parse import urlsplit
 
 from asrs_decision import Candidate, Finding
 from asrs_competitors import exclusion
@@ -388,7 +389,8 @@ def secret_context(ledger, app, pod, binding, info):
     if (not isinstance(containers, list) or len(containers) != 1 or not isinstance(containers[0], dict)
             or images != [containers[0].get("image")]):
         return result
-    result.update(template_ref=ref, matched_names=sorted(matches), template_warning_match=bool(matches))
+    result.update(template_ref=ref, matched_names=sorted(matches), template_warning_match=bool(matches),
+                  single_referenced_secret=(len(entries)==1 and len(warnings)==1 and len(matches)==1))
     inventory_attempts = [e for e in ledger.entries if e["tool"]=="GetResources"
         and e["args"].get("namespace")==ns and e["args"].get("resource_type") in {"secret","secrets"}
         and not e["args"].get("name") and not e["args"].get("label_selector")]
@@ -411,7 +413,50 @@ def secret_context(ledger, app, pod, binding, info):
     return result
 
 
-def startup_conditions(ledger, proposal):
+def captured_credential_failure(pod, context):
+    """Local credential availability, not object absence or registry validity.
+
+    Require a single effective template reference matched by the named
+    retrieval warning, a waiting container, and exclusively same-image
+    anonymous authorization failures on the configured registry. Mixed or
+    unclassified pull failures cannot establish this narrower causal path.
+    """
+    if (not context.get("single_referenced_secret") or not context.get("template_warning_match")
+            or context.get("current_present_refs") or context.get("source_conflicts")):
+        return False
+    mechanisms, limit = image_failure(pod)
+    if mechanisms or limit != "unclassified_or_ambiguous_pull_error":
+        return False
+    images = re.findall(r"(?m)^[ \t]+Image:[ \t]*(\S+)[ \t]*$", pod)
+    if len(images)!=1 or "/" not in images[0]:
+        return False
+    image = images[0]
+    registry = image.split("/",1)[0].lower()
+    if not ("." in registry or ":" in registry or registry=="localhost"):
+        return False
+    errors = []
+    for line in pod.splitlines():
+        if not re.match(r"\s*Warning\s+Failed\s+",line) or 'Failed to pull image "' not in line:
+            continue
+        match = re.search(r'Failed to pull image "([^"]+)": (.+)',line)
+        if not match or match[1]!=image:
+            return False
+        authorization = re.search(
+            r"\bfailed to authorize:\s*failed to fetch anonymous token:\s*unexpected status from GET request to (https?://\S+): 401 Unauthorized\s*$",
+            match[2],re.I)
+        if not authorization:
+            return False
+        try:
+            url = urlsplit(authorization[1])
+            if url.scheme!="https" or url.netloc.lower()!=registry or url.username or url.password:
+                return False
+        except ValueError:
+            return False
+        errors.append(True)
+    return bool(errors)
+
+
+def startup_conditions(ledger, proposal, *, observable=False):
     cause, target = proposal["root_cause"], proposal["fault_object"]
     ident = f"{cause}@{target}"
     b = m = l = x = Finding()
@@ -460,6 +505,17 @@ def startup_conditions(ledger, proposal):
             info["link_limit"] = "secret_absence_not_independently_verified"
             if info["secret_context"].get("source_conflicts"):
                 m = Finding(source_conflicts=frozenset(info["secret_context"]["source_conflicts"]))
+            elif observable and captured_credential_failure(pod,info["secret_context"]):
+                template_ref=info["secret_context"].get("template_ref")
+                if type(template_ref) is int and template_ref!=0:
+                    effective_refs=frozenset(refs)|{template_ref}
+                    m=l=Finding(effective_refs)
+                    info["effective_credential_failure"]={
+                        "refs":sorted(effective_refs),
+                        "scope":"captured_unavailable_referenced_credential_and_anonymous_pull_failure",
+                        "limits":["secret_object_absence_unverified","not_complete_registry_or_attempt_history"]}
+                    info["link_limit"]="credential_unavailable_local_effect_not_object_absence"
+                    info["next_checks"]=[]
     rivals = {k: Finding(refs) for k in mechanisms - {cause}} if not limit else {}
     x = exclusion(STARTUP_CAUSES - {cause}, rivals)
     return finish()
