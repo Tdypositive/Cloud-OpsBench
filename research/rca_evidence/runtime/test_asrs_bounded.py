@@ -111,6 +111,9 @@ class BoundedTest(unittest.TestCase):
         self.assertEqual(relation["unblocked_by_this_constraint"], ["a", "b"])
         self.assertEqual(relation["refs"], [1,2,3])
         self.assertIn("contributing_constraint", {r["state"] for r in result["rival_matrix"]})
+        assessment = next(r for r in result["rival_matrix"] if r.get("candidate")==CORDON+"@app/app")
+        self.assertEqual(assessment["relation_state"],"contributing")
+        self.assertEqual(assessment["stop_obligation"],"certificate_required")
         self.assertIn("open_set_unknown", {r["state"] for r in result["rival_matrix"]})
         self.assertIsNone(result["bounded_certificate"])
         # A different Pod scope cannot borrow this complementary relation.
