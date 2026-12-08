@@ -164,6 +164,23 @@ def service_conditions(ledger, proposal):
         if endpoints in ("", "<none>"):
             linked.add(SELECTOR)
     mapping = service_port(service)
+    if cause == SELECTOR and SELECTOR in linked and mapping:
+        # The same three captured route predicates used for protocol
+        # discrimination are available even with no selected endpoint.
+        # Do not infer listener absence or actual request failure.
+        _, dst, protocol = mapping
+        ports, probe = declared_ready_ports(pod)
+        if len(ports) == len(probe) == 1 and (dst, protocol) in probe:
+            info["bounded_discrimination"] = {
+                "domain": "bound_service_backend_declared_route_predicates",
+                "coverage_refs": sorted(refs),
+                "rival_counterwitnesses": {
+                    PORT: {"predicate": "numeric_target_equals_declared_ready_probe_port",
+                           "refs": sorted(refs)},
+                    PROTOCOL: {"predicate": "route_protocol_equals_declared_ready_probe_protocol",
+                               "refs": sorted(refs)}},
+                "limits": ["single_bound_backend_only", "declared_probe_port_not_listener_inventory",
+                           "captured_configuration_not_request_failure_or_history"]}
     if mapping and matched:
         exposed, dst, protocol = mapping
         ip = top_field(pod, "IP")
