@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e70d6163df81bd02ea5688b6c354dae11e86548f
+          ref: 1f0b108dcfab3c6ae42a80eb6358a67c28a9ecbc
           path: audit-code
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -110,6 +110,10 @@ jobs:
         run: |
           python audit-code/research/rca_evidence/runtime/eighth_candidate_challenge.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs" > "$RUNNER_TEMP/eighth-audit/candidate-challenge.jsonl"
           cat "$RUNNER_TEMP/eighth-audit/candidate-challenge.jsonl"
+      - name: Compare official native process metrics with full actual receipt chronology
+        run: |
+          python audit-code/research/rca_evidence/runtime/eighth_full_process_audit.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs" --aggregate "$RUNNER_TEMP/eighth-audit/aggregate" > "$RUNNER_TEMP/eighth-audit/full-process.jsonl"
+          cat "$RUNNER_TEMP/eighth-audit/full-process.jsonl"
       - name: Verify four-arm independent evidence review packet coverage privately
         run: |
           python -m unittest discover -s audit-code/research/rca_evidence/runtime -p 'test_native_independent_evidence.py'
