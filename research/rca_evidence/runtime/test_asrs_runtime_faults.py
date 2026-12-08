@@ -99,6 +99,42 @@ class RuntimeBindingTest(unittest.TestCase):
         self.assertEqual(candidate.linkage.positive, {1, 2, 3})
         self.assertTrue(all(v == "unknown" for v in self.evaluate(target="app/other")[0].conditions.values()))
 
+    def test_liveness_port_link_requires_positive_same_pod_connectivity(self):
+        raw = self.raw.replace("Liveness: http-get http://:9555/", "Liveness: grpc <pod>:9556")
+        raw = raw.replace("  Ready True\n", "  Ready True\n  ContainersReady True\n")
+        raw = raw.replace('Get "http://10.0.0.1:9555/": malformed HTTP response',
+                          'timeout: failed to connect service "10.0.0.1:9556" within 1s: context deadline exceeded')
+        self.append("pods","app-rs-p",raw)
+        self.owners()
+        c, info = self.evaluate(LIVE_PORT)
+        self.assertEqual(c.conditions, dict(B="supported",M="supported",L="unknown",X="unknown"))
+        self.assertEqual(info["next_checks"][0]["tool"],"CheckServiceConnectivity")
+        self.assertEqual(info["next_checks"][0]["arguments"]["port"],9555)
+        self.ledger.append(SimpleNamespace(step_id=4,action_name="CheckServiceConnectivity",
+            action_input={"namespace":"demo","service_name":"app","port":9555},
+            observation="app (10.0.0.1:9555) open\nConnection Succeeded",error=None))
+        c, info = self.evaluate(LIVE_PORT)
+        self.assertEqual(c.conditions,dict(B="supported",M="supported",L="supported",X="unknown"))
+        self.assertEqual(c.linkage.positive,{1,2,3,4})
+        self.assertEqual(info["port_effect_corroboration"]["failed_port"],9556)
+        self.assertEqual(self.evaluate(LIVE_PROTOCOL)[0].conditions["X"],"refuted")
+
+    def test_other_ip_or_cache_miss_does_not_link_port_failure(self):
+        raw = self.raw.replace("Liveness: http-get http://:9555/", "Liveness: grpc <pod>:9556")
+        raw = raw.replace("  Ready True\n", "  Ready True\n  ContainersReady True\n")
+        raw = raw.replace('Get "http://10.0.0.1:9555/": malformed HTTP response',
+                          'timeout: failed to connect service "10.0.0.1:9556" within 1s: context deadline exceeded')
+        self.append("pods","app-rs-p",raw)
+        self.owners()
+        for ref,observation in ((4,"app (10.0.0.2:9555) open\nConnection Succeeded"),
+                                (5,"Connection Failed")):
+            self.ledger.append(SimpleNamespace(step_id=ref,action_name="CheckServiceConnectivity",
+                action_input={"namespace":"demo","service_name":"app","port":9555},
+                observation=observation,error=None))
+            c, info = self.evaluate(LIVE_PORT)
+            self.assertEqual(c.conditions["L"],"unknown")
+            self.assertEqual(info["next_checks"],[])
+
     def test_same_declared_probe_port_is_only_a_capture_counterwitness(self):
         self.append("pods", "app-rs-p", self.raw)
         self.owners()
