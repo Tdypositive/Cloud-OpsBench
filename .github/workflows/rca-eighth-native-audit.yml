@@ -115,6 +115,52 @@ jobs:
           print(json.dumps({"native_independent_review_coverage":dict(Counter(r["arm"] for r in mapping["mapping"])),
                             "review_packets":32,"ratings_collected":0,"plaintext_uploaded":False,"new_model_requests":0}))
           PY
+      - name: Seal blinded review bundle and separate confidential mapping
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import hashlib, json, os, subprocess, tarfile
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"eighth-audit"
+          source=base/"blind-review"
+          dest=base/"sealed-review"
+          dest.mkdir(mode=0o700)
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          with TemporaryDirectory(dir=base) as tmp:
+              archive=Path(tmp)/"blinded-packets.tar.gz"
+              with tarfile.open(archive,"w:gz") as tar:
+                  for name in ("review_packets.json","review_template.json"):
+                      tar.add(source/name,arcname=name,recursive=False)
+              files={"blinded-packets.tar.gz.gpg":archive,
+                     "private-mapping.json.gpg":source/"private_mapping.json"}
+              for name,plain in files.items():
+                  sealed=dest/name
+                  command=["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0"]
+                  subprocess.run(command+["--symmetric","--cipher-algo","AES256","--output",str(sealed),str(plain)],
+                                 input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+                  decrypted=subprocess.run(command+["--decrypt",str(sealed)],input=(secret+"\n").encode(),
+                                           stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+                  assert decrypted==plain.read_bytes()
+                  print(json.dumps({"sealed_review_file":name,"sha256":hashlib.sha256(sealed.read_bytes()).hexdigest(),
+                                    "byte_exact_roundtrip":True}))
+          del secret
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eighth-independent-review-packets-encrypted
+          path: ${{ runner.temp }}/eighth-audit/sealed-review/blinded-packets.tar.gz.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eighth-independent-review-mapping-encrypted
+          path: ${{ runner.temp }}/eighth-audit/sealed-review/private-mapping.json.gpg
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: eighth-native-structural-audit
