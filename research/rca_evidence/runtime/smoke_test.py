@@ -637,6 +637,33 @@ def main(data_root):
                 raise ValueError("Unexpected factorial arm status " + arm)
             if fixture_model_calls[arm] != (5 if arm.endswith("_strict") else 4):
                 raise ValueError("Autonomous stopping did not isolate the review factor")
+        # The revised graded matrix must also run and score through the
+        # same experiment runner; provisional outputs remain native abstentions.
+        from run_development import GRADED_ARMS
+        graded_factor = path / "graded-factorial-fixture"
+        graded_plan = make_plan(Path(data_root).resolve(), [case], model="scripted-fixture-not-live",
+            temperature=0.6, qwen=False, tools=3, models=30, diagnostic_tokens=550, review_tokens=550,
+            seed=20261208, code_revision=revision(REPO), graded_factorial=True, validator_advisor=True)
+        with patch("adapters.engine", return_value=nullcontext(runtime)), \
+             patch("adapters.model_configuration", return_value=("https://fixture.invalid/v1", "not-a-real-key")), \
+             patch("adapters.model_client", return_value=nullcontext(None)), \
+             patch.object(runtime.kernel, "dispatch", side_effect=controlled_dispatch):
+            run_plan(Path(data_root).resolve(), graded_plan, graded_factor, None)
+        graded_report = development_report(graded_factor)
+        graded_scores = development_score(Path(data_root).resolve(), graded_factor)
+        if (graded_report["complete_all_arm_cases"] != 1 or graded_scores["common_scored_cases"] != 1
+                or len(graded_scores["factorial_metrics"]) != 5):
+            raise ValueError("Graded factorial matrix did not complete")
+        for arm in GRADED_ARMS[2:]:
+            extra = graded_scores["supplementary_provisional_scores"]["arms"][arm]
+            if (graded_report["arms"][arm]["status_counts"] != {"abstain":1}
+                    or extra["counts"]["scored_provisional"] != 1
+                    or graded_scores["metrics_on_common_cases"][arm]["JRA"] != 0):
+                raise ValueError("Provisional lead was not scored separately from native acceptance")
+        print(json.dumps({"graded_factorial_pipeline_fixture":{
+            "arms":{a:graded_report["arms"][a]["status_counts"] for a in GRADED_ARMS},
+            "supplementary_provisional_scores":graded_scores["supplementary_provisional_scores"],
+            "official_scored_cases":graded_scores["common_scored_cases"],"live_model_requests":0}}))
         from fixed_prefix_review import audit as prefix_audit
         with patch("adapters.engine", return_value=nullcontext(runtime)):
             prefix = prefix_audit(Path(data_root).resolve(), factor, factor_scores)
