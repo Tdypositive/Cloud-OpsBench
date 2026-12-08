@@ -129,6 +129,28 @@ def audit(frozen,runs):
                         "observed_tool_types":dict(Counter(e["tool"] for e in ledger.entries if e["status"]=="observed")),
                         "terminal_semantic_status":safe_code((terminal.get("performance_semantic_shadow") or {}).get("status")),
                         "terminal_semantic_verdict":safe_code((terminal.get("performance_semantic_shadow") or {}).get("comparative_verdict"))}
+                    if detail.get("validator")=="snapshot_service":
+                        # Load the proposed validator separately; retain the
+                        # exact frozen candidate evaluation for the comparison.
+                        from importlib.util import spec_from_file_location,module_from_spec
+                        from unittest.mock import patch
+                        spec=spec_from_file_location("proposed_service_validator",
+                            Path(__file__).with_name("asrs_workload.py"))
+                        updated=module_from_spec(spec)
+                        spec.loader.exec_module(updated)
+                        with patch("asrs_snapshot.service_conditions",updated.service_conditions):
+                            amended=evaluate(ledger,proposals)
+                        candidate,amended_detail=next((x,d) for x,d in amended if x.identity==lead)
+                        amended_recovery=continuation(amended,lead,ledger,registry,gate,
+                            remaining_tools=remaining.get("tools",0),
+                            remaining_models=remaining.get("models",0),previous_version=None)
+                        recovery["service_inventory_replay"]={
+                            "inventory_resource_types":dict(Counter(e["args"].get("resource_type","unknown")
+                                for e in ledger.entries if e["tool"]=="GetResources" and e["status"]=="observed")),
+                            "exact_service_anchor_count":len(updated.service_inventory_refs(ledger,lead.split("@app/",1)[1])) if "@app/" in lead else 0,
+                            "previously_eligible":recovered is not None,
+                            "updated_eligible":amended_recovery is not None,
+                            "conditions_unchanged":dict(candidate.conditions)==gate.get("conditions",{}).get(lead,{})}
                     totals["abstentions"]+=1
                     totals["eligible_model_directed_continuation"]+=int(recovered is not None)
                 print(json.dumps({"acquisition_value_row":{"case":case,"arm":arm,
