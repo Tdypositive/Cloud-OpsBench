@@ -9,10 +9,10 @@ MAX_JOINT_STATES = 4096
 
 def goal_profile(branches, state):
     complete=[b for b in branches if b.slots <= state]
-    return (len({p for b in complete for p in b.competition_targets}),
-            len({b.direction for b in complete if b.decision_test}),
-            len({(b.direction,k) for b in complete for k in b.condition_targets}),
-            len({b.direction for b in complete}))
+    return ({p for b in complete for p in b.competition_targets},
+            {b.direction for b in complete if b.decision_test},
+            {(b.direction,k) for b in complete for k in b.condition_targets},
+            {b.direction for b in complete})
 
 
 def rank_evidence_actions(known, feasible, relevant, branches, remaining,
@@ -28,7 +28,6 @@ def rank_evidence_actions(known, feasible, relevant, branches, remaining,
         return None
     results={a.signature:{"decision_groups":set(),"condition_tests":set(),
                           "typed_groups":set(),"immediate_groups":set()} for a in feasible}
-    reachable={}
     searches=0
     for b in typed:
         closure=expand(set(b.slots)-known,relevant,backward=True)-known
@@ -44,7 +43,6 @@ def rank_evidence_actions(known, feasible, relevant, branches, remaining,
                 return {"status":"search_limited","searches":searches}
             if distance is None:
                 continue
-            reachable.setdefault(a.signature,[]).append(b)
             row=results[a.signature]
             if b.decision_test:
                 row["decision_groups"].add(b.direction)
@@ -88,9 +86,11 @@ def joint_profiles(known, feasible, relevant, branches, remaining, *, expand):
             states+=1
             if states>MAX_JOINT_STATES:
                 return {"status":"search_limited","states":states-1}
-            attributed=[b for b in typed if b.slots<=full and not b.slots<=without]
-            if attributed:
-                best=max(best,goal_profile(attributed,full))
+            full_profile=goal_profile(typed,full)
+            absent_profile=goal_profile(typed,without)
+            # Deduplicate by obligation, not branch: an alternative
+            # completed without first action discharges the same goal.
+            best=max(best,tuple(len(a-b) for a,b in zip(full_profile,absent_profile)))
             if cost>=remaining:
                 continue
             for a in local:
