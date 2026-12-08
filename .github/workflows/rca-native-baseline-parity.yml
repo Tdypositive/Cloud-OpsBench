@@ -4,7 +4,8 @@ on:
     branches: [research/rca-cdea-quality-first]
     paths:
       - 'research/rca_evidence/runtime/native_baseline*.py'
-      - 'research/rca_evidence/runtime/native_treatment_contract.py'
+      - 'research/rca_evidence/runtime/native_treatment*.py'
+      - 'research/rca_evidence/runtime/asrs.py'
       - 'research/rca_evidence/MAIN_EXPERIMENT_PROTOCOL.md'
       - '.github/workflows/rca-native-baseline-parity.yml'
 permissions:
@@ -29,3 +30,8 @@ jobs:
         run: python research/rca_evidence/runtime/native_baseline_smoke.py
       - name: Inspect public treatment integration contracts
         run: python research/rca_evidence/runtime/native_treatment_contract.py
+      - name: Verify four native Agent experiment modes without provider calls
+        run: |
+          for mode in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$mode"
+          done
