@@ -15,6 +15,7 @@ on:
       - 'research/rca_evidence/runtime/test_semantic_comparison_ablation.py'
       - 'research/rca_evidence/runtime/test_semantic_comparison_run.py'
       - 'research/rca_evidence/runtime/performance_context_sources.py'
+      - 'research/rca_evidence/semantic_pilot_protocol.json'
       - '.github/workflows/rca-semantic-comparison-cohort.yml'
   workflow_dispatch:
 permissions:
@@ -112,12 +113,22 @@ jobs:
           runs=root/"semantic-ablation-runs"
           design=prepare(cohort,views)
           assert verify_design(cohort,views)==design
+          import model_runtime
+          protocol=json.loads((REPO/"research/rca_evidence/semantic_pilot_protocol.json").read_text())
+          assert design["parent_manifest_id"]==protocol["cohort_manifest_id"]
+          assert model_runtime.TEMPERATURE==protocol["temperature"]==0.6
+          assert model_runtime.MODEL==protocol["model"]
+          assert protocol["planned_requests"]==78 and protocol["review_tokens"]==2048
+          print(json.dumps({"frozen_protocol_verified":True,"design_id":design["design_id"],"model":protocol["model"],"temperature":protocol["temperature"],"planned_requests":78}))
           calls=[]
           instructions=set()
           def completion(**kwargs):
               prompt=kwargs["messages"][0]["content"]
               instruction,raw=prompt.rsplit("\n",1)
               instructions.add(instruction)
+              assert kwargs["temperature"]==protocol["temperature"]
+              assert kwargs["model"]==protocol["model"]
+              assert kwargs["max_completion_tokens"]==protocol["review_tokens"]
               packet=json.loads(raw)
               calls.append(packet["packet_id"])
               answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
