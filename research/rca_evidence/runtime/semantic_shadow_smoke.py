@@ -18,6 +18,9 @@ def main():
     case = "boutique/performance/1"
     with TemporaryDirectory(prefix="semantic-native-") as tmp, engine(REPO) as runtime:
         import quota_online
+        import inspect
+        for label, owner in (("dispatch",runtime.kernel.dispatch),("CaseBudgetModel",runtime.kernel.core.CaseBudgetModel),("ReviewView",runtime.kernel.r.ReviewView)):
+            print("RUNTIME_SOURCE",label,inspect.getsource(owner))
         from tools.cloudops import build_tool_registry, create_k8s_tools
         case_path = REPO / "benchmark" / case
         with metadata_canary(case_path) as isolation:
@@ -81,6 +84,9 @@ def main():
             assert gate["conditions"]["pod_cpu_overload@"+target] == dict(B="supported",M="unknown",L="unknown",X="unknown")
             assert account["requests"] == result["model_calls"] == len(calls)
             assert account["total_tokens"] == 15*len(calls)
+            print(json.dumps({"native_shadow_diagnostic":mode,"status":result["status"],"calls":calls,
+                "shadow":shadow,"review_phase":event.get("review_phase"),"asrs_error":event.get("asrs_error"),
+                "readiness":[d.get("semantic_review_readiness") for d in event.get("asrs_conditions",[]) if d.get("validator")=="snapshot_performance_context"]}))
             assert calls.count("semantic") == int(mode=="enabled")
             if mode=="enabled":
                 assert shadow["comparative_verdict"]=="undetermined" and not shadow["native_acceptance_authorized"]
