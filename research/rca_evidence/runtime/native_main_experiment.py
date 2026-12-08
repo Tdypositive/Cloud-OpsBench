@@ -150,14 +150,24 @@ def run(root,plan,output,api_base):
                     append_event(output,{"event":"worker_failed","case":case,"arm":arm})
                     write(session_error_path(output),errors)
                     return
-                record=arm_record(path,case,arm,plan,allow_fixture=False)
+                try:
+                    record=arm_record(path,case,arm,plan,allow_fixture=False)
+                    if record is None:
+                        raise ValueError("Worker returned without result")
+                except (ValueError,OSError,KeyError,TypeError) as exc:
+                    errors.append({"case":case,"arm":arm,"reason":"arm_validation_failed",
+                                   "error_type":type(exc).__name__})
+                    append_event(output,{"event":"arm_validation_failed","case":case,"arm":arm})
+                    write(session_error_path(output),errors)
+                    return
                 append_event(output,{"event":"completed","case":case,"arm":arm,
                                      "status":record["status"],"model_calls":record["model_calls"],
                                      "tools":record["tools"]})
                 print(json.dumps({"case":case,"arm":arm,"status":record["status"],
                                   "model_calls":record["model_calls"],"tools":record["tools"]}),flush=True)
                 accounting=record["model_accounting"]
-                if accounting["provider_stop"] is not None or record["status"]=="run_failure":
+                if (accounting["provider_stop"] is not None or record["status"]=="run_failure"
+                        or any(k!="received" for k in accounting["status_counts"])):
                     append_event(output,{"event":"provider_halt","case":case,"arm":arm})
                     write(session_error_path(output),errors)
                     return
@@ -214,6 +224,15 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     if not cdea and (automatic or advice):
         raise ValueError("Acquisition disabled but CDEA artifacts present")
     journal=[json.loads(line) for line in (path/"model.jsonl").read_text().splitlines() if line.strip()]
+    if not allow_fixture:
+        # All paid requests must have the original prompt in the private
+        # journal. A missing prompt is not a complete replay record.
+        if any(not isinstance(r.get("prompt"),str)
+               or hashlib.sha256(r["prompt"].encode()).hexdigest()!=r.get("prompt_sha256")
+               for r in journal):
+            raise ValueError("Missing or altered private model prompt")
+    if any(r.get("status")=="received" and r.get("model")!=plan["model"] for r in journal):
+        raise ValueError("Provider returned an unexpected model identifier")
     if not asrs and (events or any(r.get("request_kind")=="performance_semantic_shadow" for r in journal)):
         raise ValueError("Stopping disabled but ASRS artifacts present")
     blocked=sum(s.get("action_type")=="tool" and s.get("error")=="Shared tool budget exhausted"
