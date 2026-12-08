@@ -99,6 +99,7 @@ def discover_pod_checks(ledger, app, info):
                 "The Deployment observation does not identify that active workload.")]
     if offers:
         info["graded_binding_next_checks"] = offers
+        info["graded_binding_obligations"] = ["B"]
         info["binding_discovery_scope"] = "observed_identity_read_only_not_owner_binding"
 
 
@@ -118,6 +119,7 @@ def bound_pod(ledger, app, name, rows, info):
         info["next_checks"] = [check("DescribeResource", {"resource_type": "replicaset", "name": replica, "namespace": ns},
                                     pod_ref, "The ReplicaSet is owned by the intended application.",
                                     "The ReplicaSet does not bind the application.")]
+        info["next_check_obligations"] = ["B"]
         return Finding(), None
     if not rs:
         return Finding(source_conflicts=frozenset(ref for ref, _ in rs_reads)), None
@@ -129,6 +131,7 @@ def bound_pod(ledger, app, name, rows, info):
         info["next_checks"] = [check("DescribeResource", {"resource_type": "deployment", "name": app, "namespace": ns},
                                     rs_ref, "The observed ReplicaSet is active for the intended application.",
                                     "The Deployment does not identify this as the active ReplicaSet.")]
+        info["next_check_obligations"] = ["B"]
         return Finding(), None
     if not dep:
         return Finding(source_conflicts=frozenset(ref for ref, _ in ds)), None
@@ -204,6 +207,7 @@ def service_conditions(ledger, proposal):
                     {"resource_type": "services", "name": app, "namespace": ns}, e["step"],
                     "The same-name Service has a route configuration inconsistent with the bound backend.",
                     "The Service observation does not establish the proposed route mismatch.")]
+                info["next_check_obligations"] = ["B","M","L"]
                 break
         return finish()
     if not service or not named(service, ns, app):
@@ -363,6 +367,8 @@ def secret_context(ledger, app, pod, binding, info):
                 info["next_checks"] = [check("GetAppYAML", {"app_name": app}, e["step"],
                     "The active template references the named image pull secret.",
                     "The active template does not establish this secret reference.")]
+                # Template context is a mechanism prerequisite, not proof of absence.
+                info["next_check_obligations"] = ["M"]
                 break
         return result
     if not manifest:
