@@ -1,0 +1,28 @@
+name: ASRS unified offline regression
+on:
+  push:
+    branches: [research/rca-asrs-unified]
+    paths:
+      - 'research/rca_evidence/**'
+      - '.github/workflows/asrs-unified.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - run: python -m compileall -q research/rca_evidence/runtime
+      - name: Run full runtime unit tests
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py' -v
+      - name: Audit case-specific shortcuts
+        run: python research/rca_evidence/runtime/generalization_audit.py --out "$RUNNER_TEMP/generalization-audit.json"
+      - name: Run actual frozen runtime replay and verify safe telemetry
+        run: python research/rca_evidence/runtime/audit_runtime_imports.py
