@@ -106,7 +106,8 @@ def creation_certificate(candidate, info, proof, expected, scope, cause):
     return {"domain":DOMAIN,"scope_key":scope,"K_local":"supported","D_local":"supported",
             "X_local":"supported","coverage_refs":sorted(quota_refs | account_refs),
             "rival_counterwitnesses":witnesses,"limits":proof["limits"],
-            "historical_account_events":bool(older),"global_exclusion":candidate.conditions["X"].value}
+            "historical_account_events":bool(older),"account_observation_refs":sorted(account_refs),
+            "global_exclusion":candidate.conditions["X"].value}
 
 
 def certified_historical(certificate, historical):
@@ -116,11 +117,10 @@ def certified_historical(certificate, historical):
     if not certificate or certificate.get("domain") != DOMAIN or not certificate.get("historical_account_events"):
         return False
     scope = certificate["scope_key"]
-    witness = certificate["rival_counterwitnesses"][ACCOUNT]
     return (len(historical) == 1
             and historical[0].get("candidate") == ACCOUNT+"@app/"+scope[2]
             and historical[0].get("relation") == "older_observed_rejection_current_account_present"
-            and bool(set(historical[0].get("refs", ())) & set(witness["refs"])))
+            and bool(set(historical[0].get("refs", ())) & set(certificate["account_observation_refs"])))
 
 
 def probe_certificate(candidate, info, proof, expected, scope, cause):
