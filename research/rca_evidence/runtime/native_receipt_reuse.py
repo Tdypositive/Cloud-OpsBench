@@ -15,10 +15,9 @@ import json
 from cdea_actions import validated_arguments
 
 STATIC_READS=frozenset({"GetSourceCode","ListCodeFiles","GetRecentLogs","GetErrorLogs"})
-# Development control, not a fitted threshold or reduced global budget.
-# Four consecutive reuse attempts, after explicit guidance, supply no new
-# snapshot evidence. Preserve a distinct unresolved termination status.
-REUSE_STALL_LIMIT=4
+# Stagnation is advisory, not a correctness-independent stopping rule.
+# The common finite model/tool budgets remain the execution boundaries.
+REUSE_STALL_WARNING=4
 
 
 def reusable_receipt(ledger,registry,tool,args):
@@ -66,6 +65,10 @@ class NativeReceiptReuse:
         if self._reuse_streak>=2:
             message+=(" Repeated immutable reads cannot resolve uncertainty. Choose a genuinely different "
                       "registered investigation or use the normal Submit protocol if supported.")
+        if self._reuse_streak>=REUSE_STALL_WARNING:
+            message+=(" Investigation has stalled on previously observed data. Reassess the unresolved "
+                      "mechanism and alternative explanations. Continue with genuinely new evidence when "
+                      "necessary. This warning is not a stopping or acceptance decision.")
         return {"success":True,"observation":message,"error":None,"latency":0.0}
 
     def before_action(self,state,action_name,action_input):
@@ -81,12 +84,10 @@ class NativeReceiptReuse:
                 or step.action_input!=row["requested_arguments"] or step.error):
             raise RuntimeError("Receipt reuse and native step disagree")
         row["consecutive_reuses"]=self._reuse_streak
-        if state is not None and self._reuse_streak>=REUSE_STALL_LIMIT:
-            # Only an unresolved execution-loop termination; never a
-            # synthesized Submit, and never an ASRS acceptance.
-            state.finished=True
-            state.stop_reason="stalled_no_progress"
-            row["loop_termination"]=True
+        if self._reuse_streak>=REUSE_STALL_WARNING:
+            row["stagnation_warning"]=True
+            # Never stop solely on repetition; an untried material
+            # investigation or a subsequent valid Submit may remain.
         self.records.append(dict(row,step=step.step_id))
         # Do not append a synthetic observation to the evidence ledger.
         return replace(step,action_type="internal",action_name="ReuseObservation",
