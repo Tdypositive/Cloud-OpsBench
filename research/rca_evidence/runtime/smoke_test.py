@@ -1493,6 +1493,32 @@ def main(data_root):
         print(json.dumps({"native_progress_recovery_fixture":{"status":progress_result["status"],
                           "diagnostic_calls":len(diagnostic_prompts),"recovery_events":recovery_events,
                           "live_model_requests":0}}))
+        # Exercise the actual BudgetAdvisor-to-model bridge. Two malformed
+        # outputs after real observed reads activate the recovery planner.
+        sdk,_=scripted_snapshot_check()
+        underlying_completion=sdk.chat.completions.create
+        planned_prompts=[]
+        def planned_completion(**kwargs):
+            if not kwargs.get("response_format"):
+                prompt=kwargs["messages"][0]["content"]
+                planned_prompts.append(prompt)
+                if len(planned_prompts) in (3,4):
+                    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="invalid fixture output"),finish_reason="stop")],
+                                           usage=None,id="planned-progress-fixture",model="local-snapshot-fixture")
+            return underlying_completion(**kwargs)
+        sdk.chat.completions.create=planned_completion
+        planned_folder=path/"planned-progress-fixture"
+        with validator_advice(runtime.component,runtime.component.load_rules()), progress_mode("planned_guidance"):
+            planned_result=runtime.kernel.dispatch(case,planned_folder,r.Settings(acquisition="cdea"),
+                        sdk,snapshot_hooks(runtime,autonomous=True),quota_online.QuotaContext)
+        planned_journal=[json.loads(line) for line in (planned_folder/"model.jsonl").read_text(encoding="utf-8").splitlines()]
+        planned_events=[row["progress_recovery"] for row in planned_journal if "progress_recovery" in row]
+        if (planned_result["status"]!="accept" or len(planned_prompts)<5 or MARKER not in planned_prompts[4]
+                or not planned_events or any(event.get("planner_status")=="no_current_advisor_offer" for event in planned_events)):
+            raise ValueError("Actual Advisor recovery bridge failed: "+json.dumps({"status":planned_result["status"],"events":planned_events}))
+        print(json.dumps({"native_planned_progress_fixture":{"status":planned_result["status"],
+                         "diagnostic_calls":len(planned_prompts),"recovery_events":planned_events,
+                         "live_model_requests":0}}))
         from fixed_prefix_review import audit as prefix_audit
         with patch("adapters.engine", return_value=nullcontext(runtime)):
             prefix = prefix_audit(Path(data_root).resolve(), factor, factor_scores)

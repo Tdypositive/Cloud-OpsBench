@@ -175,6 +175,8 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
     from diagnostic_progress import MODES
     if progress_recovery not in MODES:
         raise ValueError("Unknown progress recovery mode")
+    if progress_recovery == "planned_guidance" and not validator_advisor:
+        raise ValueError("Planned recovery requires observed validator Advisor")
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
     validate_configuration(model, temperature, qwen, dict(tools=tools, models=models,
@@ -208,6 +210,8 @@ def verify_plan(root, plan, code_revision):
     from diagnostic_progress import MODES
     if plan.get("progress_recovery", "off") not in MODES:
         raise ValueError("Unknown frozen progress recovery mode")
+    if plan.get("progress_recovery") == "planned_guidance" and plan.get("advisor_model") != "observed_validator_batches":
+        raise ValueError("Planned recovery requires observed validator Advisor")
     if (plan.get("schema") != 1 or plan.get("purpose") != "development_only_not_confirmatory_test"
             or plan["code_revision"] != code_revision
             or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS) or not plan["assignments"]):
@@ -653,7 +657,7 @@ def main():
     prepare.add_argument("--validator-advisor", action="store_true",
                          help="Use observed validator read batches in every experimental arm")
     prepare.add_argument("--seed", type=int, default=20261208)
-    prepare.add_argument("--progress-recovery", choices=("off", "shadow", "guidance"), default="off")
+    prepare.add_argument("--progress-recovery", choices=("off", "shadow", "guidance", "planned_guidance"), default="off")
     check = commands.add_parser("preflight")
     check.add_argument("--plan", type=Path, required=True)
     check.add_argument("--out", type=Path, required=True)

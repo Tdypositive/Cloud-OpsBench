@@ -9,7 +9,7 @@ import os
 
 from openai import APIConnectionError, APIStatusError
 from ledger import sha
-from diagnostic_progress import current_mode, assess, diagnostic_prompt, guidance
+from diagnostic_progress import current_mode, assess, diagnostic_prompt, guidance, consume_recovery_offer
 
 # Frozen defaults, not endpoint or credential configuration.
 MODEL = "qwen3.8-flash"
@@ -47,7 +47,12 @@ class BudgetModel:
             if event is not None:
                 recovery = {"mode": mode, "reason": event["reason"], "attempts": event["attempts"],
                             "history_position": len(history)}
-                if mode == "guidance":
+                if mode == "planned_guidance":
+                    offer = consume_recovery_offer(self.state)
+                    recovery["planner_status"] = offer["status"]
+                    recovery["eligible_reads"] = offer["eligible"]
+                    prompt = guidance(prompt, event, offer)
+                elif mode == "guidance":
                     prompt = guidance(prompt, event)
         parameters = dict(model=MODEL, messages=[{"role": "user", "content": prompt}],
                           temperature=TEMPERATURE, max_completion_tokens=MAX_OUTPUT_TOKENS,

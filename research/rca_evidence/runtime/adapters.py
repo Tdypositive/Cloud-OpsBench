@@ -67,7 +67,9 @@ def engine(data_root):
                        b"        branches = tuple(Branch(\"supports\", a.outputs, question) for a in actions)\n"
                        b"        selected = select(Question(question, branches), set(), actions, set(), self.tools.remaining, self.strategy) if checks else {}")
                 new = (b"        from cdea import advice_decision\n"
-                       b"        selected = advice_decision(question, checks, self.tools.remaining, self.strategy) if checks else {}")
+                       b"        selected = advice_decision(question, checks, self.tools.remaining, self.strategy) if checks else {}"
+                       b"\n        from diagnostic_progress import publish_recovery_offer"
+                       b"\n        publish_recovery_offer(state, self.registry, self.tools.remaining, self.strategy)")
                 if migrated.count(old) != 1:
                     raise RuntimeError("Unexpected frozen BudgetAdvisor source")
                 migrated = migrated.replace(old, new)
