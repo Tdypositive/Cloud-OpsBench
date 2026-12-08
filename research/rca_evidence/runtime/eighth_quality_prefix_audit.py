@@ -17,7 +17,7 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def audit(frozen,runs,aggregate):
+def audit(frozen,runs,aggregate,prior_audit):
     # Current research implementation, frozen original native adapter/data.
     sys.path.insert(0,str(frozen/"agents/cloudops_skill_agent"))
     from adapters import engine
@@ -127,6 +127,9 @@ def audit(frozen,runs,aggregate):
     # No ground-truth read or use of scores by the diagnostic validators.
     official=read(aggregate/"score.json")
     scores={(r["case"],r["arm"]):r["metrics"]["JRA"] for r in official["per_case_metrics"]}
+    verified=read(prior_audit)["eighth_native_audit"]["rows"]
+    draft_correct={(r["case"],r["arm"]):r["terminal"]["draft_correct"]
+                   for r in verified if r.get("terminal") and type(r["terminal"].get("draft_correct")) is bool}
     counts={a:Counter() for a in ARMS}
     for row in output:
         arm=row["arm"]
@@ -149,6 +152,12 @@ def audit(frozen,runs,aggregate):
             a["historical_wrong_accepts"]+=not correct
             a["correct_accepts_review_eligible"]+=correct and eligible
             a["wrong_accepts_review_eligible"]+=not correct and eligible
+        if row["historical_status"]=="abstain" and key in draft_correct:
+            correct=draft_correct[key]
+            row["historical_rejected_draft_correct"]=correct
+            a["historical_correct_rejected_drafts"]+=correct
+            a["correct_rejected_drafts_review_eligible"]+=correct and eligible
+            a["correct_rejected_drafts_continuation_eligible"]+=correct and row["terminal_continuation_eligible"]
         print(json.dumps({"quality_prefix_row":row}))
     print(json.dumps({"quality_prefix_audit":{"arms":{a:dict(c) for a,c in counts.items()},
         "planned":len(output),"new_model_requests":0,"new_tool_calls":0,"label_reads":0,
@@ -160,5 +169,6 @@ if __name__=="__main__":
     p.add_argument("--frozen",type=Path,required=True)
     p.add_argument("--runs",type=Path,required=True)
     p.add_argument("--aggregate",type=Path,required=True)
+    p.add_argument("--prior-audit",type=Path,required=True)
     a=p.parse_args()
-    audit(a.frozen.resolve(),a.runs.resolve(),a.aggregate.resolve())
+    audit(a.frozen.resolve(),a.runs.resolve(),a.aggregate.resolve(),a.prior_audit.resolve())
