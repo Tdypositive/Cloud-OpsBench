@@ -24,6 +24,8 @@ def bounded_certificate(candidate, info):
             "service_port_mapping_mismatch": "numeric_target_equals_declared_ready_probe_port",
             "service_protocol_mismatch": "route_protocol_equals_declared_ready_probe_protocol"},
     }
+    if proof.get("domain") == "captured_same_node_stopped_service_predicates":
+        return component_certificate(candidate, info, proof, expected, scope, cause)
     predicates = domains.get(cause)
     if (info.get("validator") != "snapshot_service" or not predicates
             or proof.get("domain") != "bound_service_backend_declared_route_predicates"
@@ -41,6 +43,39 @@ def bounded_certificate(candidate, info):
         return None
     return {"domain": proof["domain"], "scope_key": scope, "K_local": "supported",
             "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(coverage),
+            "rival_counterwitnesses": witnesses, "limits": proof["limits"],
+            "global_exclusion": candidate.conditions["X"].value}
+
+
+def component_certificate(candidate, info, proof, expected, scope, cause):
+    from asrs_component_effect import COMPONENT_CAUSES, NODE_COMPONENTS
+    if (cause not in COMPONENT_CAUSES or info.get("validator") != "snapshot_component"
+            or expected != NODE_COMPONENTS - {cause} or scope != ["node_component_context", candidate.identity.split("@", 1)[1]]
+            or not all(candidate.conditions[k] == "supported" for k in "BML")
+            or candidate.conditions["X"] not in {"unknown", "supported"}):
+        return None
+    detail = info.get("component_discrimination", {})
+    effect = info.get("component_effect", {})
+    if (detail.get("scope") != proof["domain"] or detail.get("missing") != [] or detail.get("blocked") != []
+            or effect.get("node") != scope[1].removeprefix("node/")
+            or effect.get("component") != COMPONENT_CAUSES[cause] or not effect.get("pod_witnesses")):
+        return None
+    anchors = candidate.binding.positive | candidate.mechanism.positive | candidate.linkage.positive
+    if set(detail.get("anchor_refs", ())) != anchors or set(effect.get("refs", ())) != candidate.linkage.positive:
+        return None
+    witnesses = proof.get("rival_counterwitnesses", {})
+    if set(witnesses) != expected or witnesses != detail.get("running_witnesses"):
+        return None
+    used = set(anchors)
+    for witness in witnesses.values():
+        refs = set(witness.get("refs", ()))
+        if not refs or refs & used or witness.get("predicate") != "same_node_component_service_active_running":
+            return None
+        used.update(refs)
+    if set(proof.get("coverage_refs", ())) != used:
+        return None
+    return {"domain": proof["domain"], "scope_key": scope, "K_local": "supported",
+            "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(used),
             "rival_counterwitnesses": witnesses, "limits": proof["limits"],
             "global_exclusion": candidate.conditions["X"].value}
 
