@@ -10,6 +10,8 @@ on:
       - 'research/rca_evidence/runtime/test_semantic_identifiability_audit.py'
       - 'research/rca_evidence/runtime/semantic_comparison_run.py'
       - 'research/rca_evidence/runtime/semantic_comparison_ablation.py'
+      - 'research/rca_evidence/runtime/semantic_ablation_run.py'
+      - 'research/rca_evidence/runtime/test_semantic_ablation_run.py'
       - 'research/rca_evidence/runtime/test_semantic_comparison_ablation.py'
       - 'research/rca_evidence/runtime/test_semantic_comparison_run.py'
       - 'research/rca_evidence/runtime/performance_context_sources.py'
@@ -112,28 +114,25 @@ jobs:
           assert verify_design(cohort,views)==design
           calls=[]
           instructions=set()
-          for arm in ARMS:
-              def completion(**kwargs):
-                  prompt=kwargs["messages"][0]["content"]
-                  instruction,raw=prompt.rsplit("\n",1)
-                  instructions.add(instruction)
-                  packet=json.loads(raw)
-                  if arm=="signal_only":
-                      assert not packet["sources"]
-                  if arm!="full_context":
-                      assert not packet["optional_context"]["observations"]
-                  calls.append(arm)
-                  answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
-                          "verdict":"undetermined","rationale":"Scripted fixture only.",
-                          "files":[{"ref":s["ref"],"status":"unknown","line_start":None,"line_end":None,
-                                    "quote":None,"reason":"Scripted fixture."} for s in packet["sources"]]}
-                  return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(answer)),
-                           finish_reason="stop")],usage=SimpleNamespace(model_dump=lambda **_:{
-                           "prompt_tokens":10,"completion_tokens":5}),model="fixture",id="fixture")
-              sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
-              report=execute(views/arm,runs/arm,sdk,manifest_id=design["views"][arm],
-                             max_requests=26,review_tokens=2048)
-              assert report["counts"]=={"undetermined":26}
+          def completion(**kwargs):
+              prompt=kwargs["messages"][0]["content"]
+              instruction,raw=prompt.rsplit("\n",1)
+              instructions.add(instruction)
+              packet=json.loads(raw)
+              calls.append(packet["packet_id"])
+              answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
+                      "verdict":"undetermined","rationale":"Scripted fixture only.",
+                      "files":[{"ref":s["ref"],"status":"unknown","line_start":None,"line_end":None,
+                                "quote":None,"reason":"Scripted fixture."} for s in packet["sources"]]}
+              return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(answer)),
+                       finish_reason="stop")],usage=SimpleNamespace(model_dump=lambda **_:{
+                       "prompt_tokens":10,"completion_tokens":5}),model="fixture",id="fixture")
+          from semantic_ablation_run import run
+          sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+          report=run(cohort,views,runs,sdk,design_id=design["design_id"],
+                     max_requests=78,review_tokens=2048)
+          assert report["attempted"]==78 and report["not_attempted"]==0
+          assert all(v["counts"]=={"undetermined":26} for v in report["arms"].values())
           assert len(instructions)==1 and len(calls)==78
           result=score(REPO,cohort,views,runs)
           assert result["planned_items"]==26
