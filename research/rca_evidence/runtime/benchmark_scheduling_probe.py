@@ -117,6 +117,7 @@ def probe(root, category="scheduling"):
                                 "port_effect_corroboration": info.get("port_effect_corroboration", {}),
                                 "memory_context": info.get("memory_context", {}),
                                 "performance_context": info.get("performance_context", {}),
+                                "component_effect": info.get("component_effect", {}),
                                 "coverage_limits": info.get("coverage_limits", [])})
             local = [candidate.identity for candidate in candidates
                      if decide(candidates, scope="snapshot", proposed=candidate.identity, format_valid=True,
@@ -140,6 +141,7 @@ def probe(root, category="scheduling"):
             "cases_with_joint_observed_cover": sum(any(c["placement_sets"].get("joint_cover_only") for c in row["candidates"]) for row in rows),
             "cases_with_anti_affinity_witnesses": sum(any(c["anti_affinity_witness_refs"] for c in row["candidates"]) for row in rows),
             "cases_with_matched_secret_warning": sum(any(c["secret_context"].get("template_warning_match") for c in row["candidates"]) for row in rows),
+            "cases_with_component_effect_corroboration": sum(any(c["component_effect"] for c in row["candidates"]) for row in rows),
             "cases_with_independent_port_effect_corroboration": sum(any(c["port_effect_corroboration"] for c in row["candidates"]) for row in rows),
             "category": category, "cases": len(rows), "cases_with_candidate_apps": sum(bool(row["pending_apps"]) for row in rows),
             "cases_with_pending_apps": sum(bool(row["pending_apps"]) for row in rows) if category in {"scheduling", "startup"} else None,
