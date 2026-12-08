@@ -10,6 +10,7 @@ from datetime import datetime
 
 from asrs_decision import Candidate, Finding
 from asrs_scheduling import observed_rows, same_read
+from observation_helpers import decode_log
 
 APP_CAUSES = frozenset({"pod_cpu_overload", "pod_network_delay"})
 NODE_CAUSES = frozenset({"node_network_delay", "node_network_packet_loss"})
@@ -28,10 +29,12 @@ KINDS = {
 
 def alert_rows(raw):
     """Reject malformed/partial structure; do not interpret absence as normal."""
-    try:
-        data = json.loads(raw)
-    except (ValueError, TypeError):
+    # GetAlerts returns a native dict; the tool executor converts it to
+    # str(dict), which is not JSON. Accept only safely decoded mappings,
+    # then apply the same structural validation as before.
+    if not isinstance(raw, str):
         return None
+    data = decode_log(raw)
     if not isinstance(data, dict) or data.get("status") != "has_anomalies":
         return None
     rows = data.get("alerts")
@@ -66,13 +69,17 @@ def alert_rows(raw):
 def performance_context(ledger):
     readings = [(entry["step"], raw) for entry, raw in observed_rows(ledger)
                 if entry["tool"] == "GetAlerts" and not entry["args"]]
+    attempts = [e for e in ledger.entries if e["tool"]=="GetAlerts" and not e["args"]]
     ref, raw = same_read(readings)
     if raw is None:
+        reason = ("conflicting_observations" if len(readings)>1 else
+                  "attempted_no_observed_return" if attempts else "not_requested")
         return {"rows": [], "source_conflicts": sorted(r for r, _ in readings) if len(readings) > 1 else [],
-                "source_ref": None, "status": "unverified"}
+                "source_ref": None, "status": "unverified","source_reason":reason}
     parsed = alert_rows(raw)
     return {"rows": parsed or [], "source_conflicts": [], "source_ref": ref,
-            "status": "observed_aggregate" if parsed is not None else "unverified"}
+            "status": "observed_aggregate" if parsed is not None else "unverified",
+            "source_reason": "parsed_aggregate" if parsed is not None else "unsupported_or_malformed_return"}
 
 
 def performance_proposals(ledger):
@@ -94,7 +101,7 @@ def performance_conditions(ledger, proposal):
     info = {"validator": "snapshot_performance_context", "link_scope": "aggregate_alert_only",
             "coverage": "unverified", "next_checks": [],
             "performance_context": {"rows": rows, "source_ref": context["source_ref"],
-                                    "status": context["status"]},
+                                    "status": context["status"], "source_reason":context["source_reason"]},
             "coverage_limits": ["per_pod_cpu_series_unavailable",
                                 "controlled_network_path_measurements_unverified",
                                 "request_window_and_path_binding_unverified"]}
