@@ -25,6 +25,10 @@ def semantic_shadow():
         _ACTIVE.reset(token)
 
 
+def shadow_enabled():
+    return _ACTIVE.get() is not None
+
+
 def bind_model(model):
     session = _ACTIVE.get()
     if session is not None:
