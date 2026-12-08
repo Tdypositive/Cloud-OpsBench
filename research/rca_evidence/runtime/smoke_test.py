@@ -1404,6 +1404,65 @@ def main(data_root):
             "arms":{a:graded_report["arms"][a]["status_counts"] for a in GRADED_ARMS},
             "supplementary_provisional_scores":graded_scores["supplementary_provisional_scores"],
             "official_scored_cases":graded_scores["common_scored_cases"],"live_model_requests":0}}))
+        # Six-arm end-to-end fixture: exercise the actual dispatch and
+        # scoring paths, and independently observe the selector mode in
+        # calls made by the frozen runtime. No provider network calls.
+        from run_development import RANKED_ARMS, RANKED_CONTRASTS, ranking
+        import cdea
+        ranked_dir=path/"ranked-factorial-fixture"
+        ranked_plan=make_plan(Path(data_root).resolve(), [case], model="scripted-fixture-not-live",
+            temperature=0.6, qwen=False, tools=100, models=200, diagnostic_tokens=550, review_tokens=550,
+            seed=20261208, code_revision=revision(REPO), ranked_factorial=True, validator_advisor=True)
+        selector_counts={}
+        dispatch_counts={}
+        active_arm=[None]
+        original_select=cdea.select
+        def monitored_select(*args,**kwargs):
+            arm=active_arm[0]
+            if arm is None or cdea.current_ranking()!=ranking(arm):
+                raise ValueError("Ranking context not isolated inside native selector")
+            selector_counts[arm]=selector_counts.get(arm,0)+1
+            return original_select(*args,**kwargs)
+        def ranked_dispatch(case,folder,settings,ignored_sdk,hook,context):
+            arm=folder.name
+            if cdea.current_ranking()!=ranking(arm):
+                raise ValueError("Wrong ranking mode at dispatch")
+            active_arm[0]=arm
+            dispatch_counts[arm]=dispatch_counts.get(arm,0)+1
+            try:
+                return controlled_dispatch(case,folder,settings,ignored_sdk,hook,context)
+            finally:
+                active_arm[0]=None
+        with patch("adapters.engine",return_value=nullcontext(runtime)), \
+             patch("adapters.model_configuration",return_value=("https://fixture.invalid/v1","not-a-real-key")), \
+             patch("adapters.model_client",return_value=nullcontext(None)), \
+             patch.object(runtime.kernel,"dispatch",side_effect=ranked_dispatch), \
+             patch.object(cdea,"select",side_effect=monitored_select), \
+             patch("snapshot_read_plan.select",side_effect=monitored_select):
+            run_plan(Path(data_root).resolve(),ranked_plan,ranked_dir,None)
+            run_plan(Path(data_root).resolve(),ranked_plan,ranked_dir,None,resume=True)
+        if (cdea.current_ranking()!="quality" or dispatch_counts!=dict.fromkeys(RANKED_ARMS,1)
+                or set(selector_counts)!=set(RANKED_ARMS)
+                or json.loads((ranked_dir/"run_errors.json").read_text())):
+            raise ValueError("Six-arm runtime isolation fixture incomplete")
+        ranked_report=development_report(ranked_dir)
+        ranked_telemetry=audit_asrs_runtime(ranked_dir)
+        ranked_scores=development_score(Path(data_root).resolve(),ranked_dir)
+        if (ranked_report["complete_all_arm_cases"]!=1 or ranked_scores["common_scored_cases"]!=1
+                or ranked_telemetry["result_count"]!=6
+                or ranked_scores["runtime_decision_audit"]!=ranked_telemetry
+                or len(ranked_scores["factorial_metrics"])!=len(RANKED_CONTRASTS)
+                or set(ranked_scores["supplementary_terminal_draft_scores"]["arms"])!=
+                    {a for a in RANKED_ARMS if a.endswith("_graded")}):
+            raise ValueError("Six-arm audit or official scoring fixture incomplete")
+        print(json.dumps({"ranked_factorial_pipeline_fixture":{
+            "completed_arms":len(dispatch_counts),"selector_calls":selector_counts,
+            "ranking_modes":{a:ranking(a) for a in RANKED_ARMS},
+            "official_scored_cases":ranked_scores["common_scored_cases"],
+            "scored_arms":len(ranked_scores["per_case_official_metrics"]),
+            "paired_contrasts":len(ranked_scores["factorial_metrics"]),
+            "resume_reissued_arms":0,"live_model_requests":0,
+            "scope":"scripted_fixture_not_live_accuracy"}}))
         from fixed_prefix_review import audit as prefix_audit
         with patch("adapters.engine", return_value=nullcontext(runtime)):
             prefix = prefix_audit(Path(data_root).resolve(), factor, factor_scores)
