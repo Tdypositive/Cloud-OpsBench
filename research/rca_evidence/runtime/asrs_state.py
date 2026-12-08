@@ -51,6 +51,58 @@ def acquisition(candidate, info, plan, model_remaining):
     return Acquisition.CURRENT_BATCH_REACHABLE
 
 
+def obligation_state(candidate, info, plan, model_remaining):
+    """Per-condition current-test status, never a full-path prediction.
+
+    A shared batch can test several declared conditions without satisfying
+    any of them. An untagged offer cannot be assigned by its tool name.
+    A local discrimination read is NOT a global X test.
+    """
+    groups = [g for g in plan.get("candidate_read_sets", ())
+              if g["candidate"] == candidate.identity]
+    batches = [b for b in plan.get("distinct_read_batches", ())
+               if candidate.identity in b["candidates"]]
+    admitted = set().union(*(set(b.get("jointly_admitted_reads", ())) for b in batches))
+    # A reservation or a special certificate plan may further restrict the
+    # actual action pool after the joint feasibility calculation.
+    if "pool" in plan:
+        admitted &= {a["signature"] for a in plan["pool"] if not a.get("already_attempted")}
+    local = plan.get("local_discrimination_read", {})
+    obligations = {}
+    for k, verdict in candidate.conditions.items():
+        targets = [g for g in groups if k in g.get("condition_targets", ())]
+        if verdict != "unknown":
+            status = {"supported":Acquisition.ACQUIRED,"refuted":Acquisition.REFUTED,
+                      "conflict":Acquisition.CONFLICT}[verdict]
+        elif k == "X":
+            status = Acquisition.COMPETITION_PENDING
+        elif not targets:
+            status = (Acquisition.NOT_ASSESSED if groups or info.get("next_checks")
+                      or info.get("graded_binding_next_checks") else Acquisition.NO_VALIDATED_OFFER)
+        elif not any(g["nominal_reads_to_current_batch"] is not None for g in targets):
+            status = Acquisition.NO_ADMITTED_BATCH
+        elif model_remaining < 2 or not any(g["within_budget"] for g in targets):
+            status = Acquisition.BUDGET_BLOCKED
+        else:
+            feasible = []
+            for g in targets:
+                keys = set(g.get("read_signatures", ()))
+                fits = keys <= admitted if g.get("required_together") else bool(keys & admitted)
+                if keys and fits and g["within_budget"]:
+                    feasible.append(g)
+            if not feasible:
+                status = Acquisition.JOINT_BUDGET_BLOCKED
+            elif all(g["read_scope"]=="identity_discovery" for g in feasible):
+                status = Acquisition.DEPENDENCY_DISCOVERY
+            else:
+                status = Acquisition.CURRENT_BATCH_REACHABLE
+        obligations[k] = {"acquisition":status.value,"declared_batch_count":len(targets)}
+    return {"conditions":obligations,
+            "local_discrimination_read":bool(local.get("candidate")==candidate.identity and plan.get("selected")
+                                             and model_remaining >= 2),
+            "scope":"current_declared_tests_not_complete_dependency_paths"}
+
+
 def snapshot_state(evaluated, plan, *, tool_remaining, model_remaining):
     """Keep per-condition proof references separate from batch-level reachability.
 
@@ -71,6 +123,7 @@ def snapshot_state(evaluated, plan, *, tool_remaining, model_remaining):
                              "negative":sorted(f.negative),"source_conflicts":sorted(f.source_conflicts)}
                           for k,f in zip("BMLX",findings)},
             "acquisition":acquisition(candidate,info,plan,model_remaining).value,
+            "obligations":obligation_state(candidate,info,plan,model_remaining),
             "coverage_limits":list(info.get("coverage_limits",()))})
     return {"scope":"current_observed_candidate_state_not_full_path_guarantee",
             "remaining":{"tools":tool_remaining,"models":model_remaining},
