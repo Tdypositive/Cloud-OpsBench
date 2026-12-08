@@ -402,6 +402,48 @@ def scheduling_conditions(ledger, proposal):
                 supported.add(mechanism)
     if cause in supported:
         l = Finding(frozenset(refs[cause]))
+    # These three predicates are explicitly observed on every captured
+    # node. This is a finite predicate domain, NOT all scheduler plugins.
+    # Compute independently of scheduler-reported counts/omissions.
+    captured_blocks = {
+        CORDON: cordoned,
+        SELECTOR: {n for n in domain if any(node_map[n]["labels"].get(k) != v
+                                           for k, v in selector.items())},
+        TAINT: {n for n in domain if any(
+            effect in {"NoSchedule", "NoExecute"} and not (key == CORDON_TAINT and effect == "NoSchedule")
+            and not tolerated((key, value, effect), tolerations)
+            for key, value, effect in parsed[n])},
+    }
+    predicate_causes = frozenset(captured_blocks)
+    info["captured_placement_predicates"] = {
+        "nodes": sorted(domain), "refs": sorted({pod_ref, rs_ref, cluster_ref}),
+        "blocked": {k: sorted(v) for k, v in captured_blocks.items()},
+        "scope": "captured_effective_selector_taint_cordon_predicates"}
+    if cause in predicate_causes and cause in supported and captured_blocks[cause] == domain:
+        # Other predicates must be clear throughout the domain, except a
+        # partial cordon may contribute without being independently sufficient.
+        others = predicate_causes - {cause}
+        clear = {k: domain - captured_blocks[k] for k in others}
+        # For the taint lead, independently corroborate the reported taint
+        # identity on every node, including a partially cordoned node.
+        taint_matches = cause != TAINT or all(any(
+            effect in {"NoSchedule", "NoExecute"} and not (key == CORDON_TAINT and effect == "NoSchedule")
+            and not tolerated((key, value, effect), tolerations) and key + ": " + value in reported_taints
+            for key, value, effect in parsed[n]) for n in domain)
+        if taint_matches and all(v and (k == CORDON or v == domain) for k, v in clear.items()):
+            info["bounded_discrimination"] = {
+                "domain": "captured_effective_selector_taint_cordon_predicates",
+                "coverage_refs": sorted({pod_ref, rs_ref, cluster_ref}),
+                "predicate_causes": sorted(predicate_causes),
+                "outside_domain_causes": sorted(CAUSES - predicate_causes),
+                "nodes": sorted(domain),
+                "lead_blocked_nodes": sorted(captured_blocks[cause]),
+                "rival_counterwitnesses": {
+                    k: {"predicate": "explicit_captured_predicate_not_independently_sufficient",
+                        "clear_nodes": sorted(v), "refs": sorted({pod_ref, rs_ref, cluster_ref})}
+                    for k, v in sorted(clear.items())},
+                "limits": ["captured_node_inventory_only", "other_scheduler_plugins_unverified",
+                           "not_same_scheduling_attempt_or_global_exclusion"]}
     rivals = {key: Finding(frozenset(refs[key])) for key in supported - {cause}}
     x = exclusion(CAUSES - {cause}, rivals)
     info["locally_linked_mechanisms"] = sorted(supported)
