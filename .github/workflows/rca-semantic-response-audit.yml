@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d639a9931835473edc7a654646128999b932a9a0
+          ref: 9c42b03f92de65bceea7dd3ea0f93356b4defe9e
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -76,6 +76,8 @@ jobs:
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_semantic_response_*.py'
       - name: Re-evaluate narrowly recoverable presentation defects without changing verdicts
         run: python research/rca_evidence/runtime/semantic_response_replay.py "$RUNNER_TEMP/semantic-audit/semantic-pilot"
+      - name: Audit remaining invalid responses without accepting partial verdicts
+        run: python research/rca_evidence/runtime/semantic_partial_audit.py "$RUNNER_TEMP/semantic-audit/semantic-pilot"
       - name: Remove private recovered data
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/semantic-audit"
