@@ -517,10 +517,19 @@ def main(data_root):
         # New graded stopping must preserve provisional non-submission
         # through the actual runtime, not just the pure decision helper.
         # Three tool calls deliberately leave no remaining follow-up budget.
+        from diagnostic_isolation_probe import metadata_canary, guarded_completion, verify_isolation, CANARY
+        def isolated_dispatch(case, destination, settings, sdk):
+            with metadata_canary(Path(data_root).resolve() / "benchmark" / case) as isolation:
+                sdk.chat.completions.create = guarded_completion(sdk.chat.completions.create, isolation)
+                result = runtime.kernel.dispatch(case, destination, settings, sdk,
+                                  snapshot_hooks(runtime, graded_bounded=True), quota_online.QuotaContext)
+            for name in ("trace.json","reviews.json","ledger.json","result.json"):
+                if CANARY in (destination / name).read_text(encoding="utf-8"):
+                    raise ValueError("Answer canary leaked into persisted diagnostic output")
+            print(json.dumps({"diagnostic_isolation_fixture":dict(verify_isolation(isolation),case=case)}))
+            return result
         sdk, graded_calls = scripted_snapshot_check()
-        graded = runtime.kernel.dispatch("boutique/admission/41", path / "graded-snapshot",
-                          r.Settings(tools=3), sdk, snapshot_hooks(runtime, graded_bounded=True),
-                          quota_online.QuotaContext)
+        graded = isolated_dispatch("boutique/admission/41",path / "graded-snapshot",r.Settings(tools=3),sdk)
         graded_events = json.loads((path / "graded-snapshot/reviews.json").read_text(encoding="utf-8"))
         graded_event = graded_events[-1]
         graded_gate = graded_event.get("asrs_decision", {})
@@ -534,13 +543,7 @@ def main(data_root):
                          "terminal_status":graded_gate["terminal_status"],"model_calls":len(graded_calls),
                          "tool_calls":graded["tools"],"live_model_requests":0}}))
         sdk, service_calls = scripted_service_certificate_check()
-        from diagnostic_isolation_probe import metadata_canary, guarded_completion, verify_isolation
-        with metadata_canary(Path(data_root).resolve() / "benchmark/boutique/service/25") as isolation:
-            sdk.chat.completions.create = guarded_completion(sdk.chat.completions.create, isolation)
-            route = runtime.kernel.dispatch("boutique/service/25", path / "graded-route",
-                              r.Settings(tools=4), sdk, snapshot_hooks(runtime, graded_bounded=True),
-                              quota_online.QuotaContext)
-        print(json.dumps({"diagnostic_isolation_fixture":verify_isolation(isolation)}))
+        route = isolated_dispatch("boutique/service/25",path / "graded-route",r.Settings(tools=4),sdk)
         route_events = json.loads((path / "graded-route/reviews.json").read_text(encoding="utf-8"))
         route_event = route_events[-1]
         route_gate = route_event.get("asrs_decision", {})
@@ -554,9 +557,7 @@ def main(data_root):
                          "terminal_status":route_gate["terminal_status"],"model_calls":len(service_calls),
                          "tool_calls":route["tools"],"live_model_requests":0}}))
         sdk, component_calls = scripted_component_effect_check()
-        component_result = runtime.kernel.dispatch("boutique/infrastructure/1", path / "graded-component",
-                          r.Settings(tools=3), sdk, snapshot_hooks(runtime, graded_bounded=True),
-                          quota_online.QuotaContext)
+        component_result = isolated_dispatch("boutique/infrastructure/1",path / "graded-component",r.Settings(tools=3),sdk)
         component_events = json.loads((path / "graded-component/reviews.json").read_text(encoding="utf-8"))
         component_event = component_events[-1]
         component_gate = component_event.get("asrs_decision", {})
