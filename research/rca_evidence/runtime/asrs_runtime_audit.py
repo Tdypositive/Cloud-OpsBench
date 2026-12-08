@@ -64,6 +64,11 @@ def gate_summary(gate):
             "local_bml_count": len(sequence(gate.get("local_bml_candidates"))),
             "eligible_count": len(sequence(gate.get("eligible"))),
             "bounded_certificate_present": bool(gate.get("bounded_certificate")),
+            "certificate_domain": token(mapping(gate.get("bounded_certificate")).get("domain"),
+                {"bound_service_backend_declared_route_predicates", "captured_same_node_stopped_service_predicates",
+                 "captured_runtime_operation_provider_state_predicates",
+                 "captured_effective_selector_taint_cordon_predicates"}),
+            "certificate_outside_domain_count": len(sequence(mapping(gate.get("bounded_certificate")).get("outside_domain_causes"))),
             **{k + "_count": len(sequence(gate.get(k))) for k in
                ("material_rivals", "unresolved_rivals", "conflicting_candidates",
                 "historical_competitors", "contributing_constraints", "unbound_known_rivals", "coverage_limits")}}
