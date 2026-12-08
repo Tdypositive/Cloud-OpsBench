@@ -85,7 +85,13 @@ def candidate_choices(evaluated, ledger, registry, remaining):
     An alternative is a singleton goal; a joint batch is not partially
     admitted. Identical obligations collapse regardless of candidate count.
     """
-    pool, groups, refs, decision_groups, condition_groups = {}, {}, {}, {}, {}
+    from asrs_relations import assess_relation, Obligation
+    pool, groups, refs, decision_groups, condition_groups, competition_groups = {}, {}, {}, {}, {}, {}
+    # Before submission there is no proposed lead. Use only fully locally
+    # supported, same-effect observed anchors; never promote draft rank.
+    anchors=[(c,d) for c,d in evaluated if c.scope=="snapshot"
+             and d.get("competition_scope_key") and all(c.conditions[k]=="supported" for k in "BML")
+             and c.conditions["X"] in {"unknown","supported"}]
     for candidate, info in evaluated:
         if (candidate.scope != "snapshot"
                 or not any(candidate.conditions[k] == "unknown" for k in "BML")
@@ -119,6 +125,15 @@ def candidate_choices(evaluated, ledger, registry, remaining):
             targets = {k for k in info.get("next_check_obligations", ())
                        if k in "BML" and candidate.conditions.get(k)=="unknown"}
             condition_groups.setdefault(key,set()).update((g,goal,k) for g,goal in admitted_groups for k in targets)
+            if targets and info.get("competition_scope_key"):
+                pairs=set()
+                for anchor,detail in anchors:
+                    if anchor.identity==candidate.identity or detail.get("competition_scope_key")!=info["competition_scope_key"]:
+                        continue
+                    relation=assess_relation(anchor,detail,candidate,info)
+                    if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
+                        pairs.add((anchor.identity,candidate.identity))
+                competition_groups.setdefault(key,set()).update((g,goal,p) for g,goal in admitted_groups for p in pairs)
             refs.setdefault(key, set()).update(basis)
     if not pool:
         return None
@@ -127,6 +142,8 @@ def candidate_choices(evaluated, ledger, registry, remaining):
                       decision_groups=tuple(sorted(decision_groups.get(key, ()),
                                                    key=lambda g: (sorted(g[0]), sorted(g[1])))),
                       condition_groups=tuple(sorted(condition_groups.get(key, ()),
+                                                   key=lambda g: (sorted(g[0]), sorted(g[1]), g[2]))),
+                      competition_groups=tuple(sorted(competition_groups.get(key, ()),
                                                    key=lambda g: (sorted(g[0]), sorted(g[1]), g[2]))))
               for key in sorted(pool)]
     return ("Read current observation-bound candidate evidence gaps; re-evaluate after the returned observation.",
