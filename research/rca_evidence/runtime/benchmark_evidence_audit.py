@@ -279,7 +279,8 @@ def probe_creation(root):
                 conditions.append({"identity": candidate.identity, "conditions": verdicts,
                                    "link_limit": details.get("link_limit"),
                                    "historical_mechanisms": details.get("historical_mechanisms", []),
-                                   "locally_linked_mechanisms": details.get("locally_linked_mechanisms", [])})
+                                   "locally_linked_mechanisms": details.get("locally_linked_mechanisms", []),
+                                   "quota_capture_context": details.get("quota_capture_context", {})})
             local = [candidate.identity for candidate in assessed
                      if decide(assessed, scope="snapshot", proposed=candidate.identity, format_valid=True,
                                remaining_tools=0, remaining_models=0,
@@ -299,6 +300,8 @@ def probe_creation(root):
             "bml_supported_by_x": dict(Counter(c["conditions"]["X"] for c in bml)),
             "fully_qualified": sum(all(v == "supported" for v in c["conditions"].values()) for c in candidates),
             "cases_with_unique_local_ablation_opportunity": sum(bool(r["local_ablation_opportunities"]) for r in rows),
+            "quota_capture_context_states": dict(Counter(c["quota_capture_context"]["state"] for c in candidates if c["quota_capture_context"])),
+            "cases_with_cross_checked_quota_inventory": sum(any(c["quota_capture_context"].get("state") == "cross_checked_displayed_inventory" for c in row["candidates"]) for row in rows),
             "graded_candidate_terminal_statuses": dict(Counter(g["terminal_status"] for row in rows
                                                        for g in row["graded_local_opportunities"])),
             "graded_bounded_accepted_cases": sum(any(g["terminal_status"] == "resolved_bounded_local" for g in
