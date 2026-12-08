@@ -277,4 +277,10 @@ def performance_conditions(ledger, proposal, *, observable=False):
     if observable and cause=="pod_cpu_overload" and target.startswith("app/"):
         from performance_semantic_review import prepare_packet, readiness_summary
         info["semantic_review_readiness"]=readiness_summary(prepare_packet(ledger,candidate,info))
+        if (candidate.conditions["B"] == "supported"
+                and not any(v in {"conflict", "refuted"} for v in candidate.conditions.values())
+                and info.get("mechanism_indication", {}).get("latency_increases")):
+            from performance_code_scope import semantic_source_checks
+            anchor = info["mechanism_indication"]["refs"][0]
+            info["semantic_source_checks"] = semantic_source_checks(ledger, target[4:], anchor)
     return candidate, info
