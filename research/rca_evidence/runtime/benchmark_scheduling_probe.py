@@ -96,6 +96,15 @@ def probe(root, category="scheduling"):
                               if e["tool"] == "CheckNodeServiceStatus" and e["status"] == "observed"
                               and e["args"].get("service_name") == rule.component
                               and e["args"].get("node_name")}
+                from asrs_component_effect import COMPONENT_CAUSES, state
+                from asrs_scheduling import observed_rows
+                for entry, raw in observed_rows(ledger):
+                    args = entry["args"]
+                    node, service = args.get("node_name"), args.get("service_name")
+                    if (entry["tool"] == "CheckNodeServiceStatus" and node
+                            and service in COMPONENT_CAUSES.values()
+                            and state(raw,node,service) == "stopped"):
+                        identities.update((cause,node) for cause in COMPONENT_CAUSES)
                 proposals = [{"root_cause": cause, "fault_object": "node/" + node}
                              for cause, node in sorted(identities)]
             if category == "performance":
