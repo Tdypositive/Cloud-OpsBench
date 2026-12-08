@@ -1,0 +1,46 @@
+name: CDEA equal-ceiling native pairs
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths:
+      - '.github/workflows/cdea-native-pairs.yml'
+      - 'research/rca_evidence/runtime/cdea_native_pairs.py'
+permissions:
+  contents: read
+jobs:
+  pairs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: driver
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d78b7c1fd90bd3dd4b054dac946e08b087a02613
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 78f0da0c3d31c7cc43f1cbd9e1b2111d48dd5266
+          path: refactored
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check matching dependencies
+        run: cmp baseline/research/rca_evidence/runtime/requirements.txt refactored/research/rca_evidence/runtime/requirements.txt
+      - run: python -m pip install -r baseline/research/rca_evidence/runtime/requirements.txt
+      - name: Baseline fixed native seed and trajectory
+        run: python driver/research/rca_evidence/runtime/cdea_native_pairs.py run --root baseline --out "$RUNNER_TEMP/base.json"
+      - name: Refactored fixed native seed and trajectory
+        run: python driver/research/rca_evidence/runtime/cdea_native_pairs.py run --root refactored --out "$RUNNER_TEMP/new.json"
+      - name: Compare shared prefixes and terminal evidence
+        run: python driver/research/rca_evidence/runtime/cdea_native_pairs.py compare --baseline "$RUNNER_TEMP/base.json" --refactored "$RUNNER_TEMP/new.json" --out "$RUNNER_TEMP/cdea-paired-report.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdea-native-paired-aggregate
+          path: ${{ runner.temp }}/cdea-paired-report.json
+          if-no-files-found: error
+          retention-days: 30
