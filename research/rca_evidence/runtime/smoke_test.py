@@ -298,6 +298,25 @@ def verify_snapshot_conditions(runtime):
     if (av["M"] != "supported" or av["L"] != "unknown" or cv["L"] != "supported" or cv["X"] != "unknown"
             or not details["recorded_rejections"][0]["definitely_older_than_an_observed_rejection"]):
         raise ValueError("Earlier account rejection was confused with newer quota rejection")
+    from asrs_bounded import graded_decide
+    def grade_creation(ledger):
+        rows = [evaluate_snapshot(ledger, {"root_cause": cause, "fault_object": target}, runtime.component, rules)
+                for cause, target in ((cpu_cause, "namespace/demo"), (account_cause, account_target))]
+        return graded_decide(rows, proposed=cpu_cause+"@namespace/demo", format_valid=True,
+                             remaining_tools=0, remaining_models=0)
+    if grade_creation(mixed)["terminal_status"] != "stalled":
+        raise ValueError("Older account event without current recovery was dismissed")
+    append(mixed, "serviceaccount", "demo-sa", "Name: demo-sa\nNamespace: demo\n")
+    graded = grade_creation(mixed)
+    if (graded["terminal_status"] != "provisionally_resolved" or graded["decision"] != "abstain"
+            or not graded["historical_competitors"] or graded["bounded_certificate"] is not None):
+        raise ValueError("Verified older account rejection and current existence not distinguished")
+    overlapping = EvidenceLedger(namespace)
+    append(overlapping, "deployment", "app", deploy_account)
+    append(overlapping, "replicaset", "app-rs", replica_account + denied.replace("103s", "20s") + cpu)
+    append(overlapping, "serviceaccount", "demo-sa", "Name: demo-sa\nNamespace: demo\n")
+    if grade_creation(overlapping)["historical_competitors"]:
+        raise ValueError("Overlapping displayed ages were treated as a verified sequence")
     unresolved = EvidenceLedger(namespace)
     append(unresolved, "deployment", "app", deploy_account)
     append(unresolved, "replicaset", "app-rs", replica_account + cpu +
