@@ -1085,6 +1085,40 @@ def main(data_root):
                 raise ValueError("Native Advisor component certificate qualification failed")
             print(json.dumps({"native_advisor_component_certificate":{"followup_reads":1,
                 "qualified_candidates":len(qualified),"live_model_requests":0,"scope":"exposed_native_fixture_not_accuracy"}}))
+        # Start from a single scoped Pod effect, not a known stopped
+        # component. Execute only the current Advisor-selected wire.
+        for strategy in ("cdea","direct_fill"):
+            with metadata_canary(component_case) as discovery_isolation:
+                registry=build_tool_registry(create_k8s_tools(str(component_case),system="boutique",fault_category="infrastructure"))
+                ledger=EvidenceLedger("boutique")
+                args={"resource_type":"pods","namespace":"boutique","name":"adservice-d68dfc56-lbl9p"}
+                ledger.append(SimpleNamespace(step_id=1,action_type="tool",action_name="DescribeResource",
+                    action_input=args,observation=str(registry["DescribeResource"]._run(**args)),error=None))
+                discovery_reads=[]
+                for _ in range(12):
+                    evaluated=evaluate_snapshot_candidates(ledger,[],runtime.component,runtime.component.load_rules())
+                    qualified=[c.identity for c,_ in evaluated if graded_decide(evaluated,proposed=c.identity,
+                        format_valid=True,remaining_tools=0,remaining_models=0)["decision"]=="accept"]
+                    if qualified:
+                        break
+                    offer=candidate_choices(evaluated,ledger,registry,50-len(ledger.entries))
+                    if offer is None:
+                        break
+                    question,checks,_=offer
+                    plan=advice_decision(question,checks,50-len(ledger.entries),strategy)
+                    if plan["selected"] is None:
+                        break
+                    choice=next(c for c in checks if c.signature==plan["selected"])
+                    discovery_reads.append(choice.tool)
+                    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_type="tool",
+                        action_name=choice.tool,action_input=choice.arguments,
+                        observation=str(registry[choice.tool]._run(**choice.arguments)),error=None))
+                if (len(qualified)!=1 or discovery_reads.count("CheckNodeServiceStatus")!=2
+                        or discovery_isolation["label_read_attempts"]):
+                    raise ValueError("Native Pod-first component discovery failed")
+                print(json.dumps({"native_pod_first_component_discovery":{"strategy":strategy,
+                    "followup_reads":len(discovery_reads),"qualified_candidates":len(qualified),
+                    "live_model_requests":0,"scope":"exposed_native_fixture_not_accuracy"}}))
         sdk, component_calls = scripted_component_effect_check()
         component_result = isolated_dispatch("boutique/infrastructure/1",path / "graded-component",r.Settings(tools=3),sdk)
         component_events = json.loads((path / "graded-component/reviews.json").read_text(encoding="utf-8"))
