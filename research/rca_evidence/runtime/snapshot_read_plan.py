@@ -48,6 +48,9 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             checks, together, read_scope = info.get("next_checks", []), bool(info.get("all_next_checks_required")), "local_condition"
             if include_material_rivals and not checks and info.get("graded_binding_next_checks"):
                 checks, together, read_scope = info["graded_binding_next_checks"], False, "identity_discovery"
+            if (multi_candidate and not checks and candidate.identity == proposed
+                    and info.get("semantic_source_checks")):
+                checks, together, read_scope = info["semantic_source_checks"], True, "semantic_review_input"
         if not checks:
             continue
         if multi_candidate:
