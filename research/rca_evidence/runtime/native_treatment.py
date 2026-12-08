@@ -14,7 +14,7 @@ from adapters import engine
 from native_baseline import native_module
 from evidence_ledger import EvidenceLedger
 from semantic_shadow import semantic_shadow
-from advisor_plan import validator_advice
+from native_cdea_acquisition import NativeCDEA
 from asrs import snapshot_hooks
 
 
@@ -45,7 +45,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
         raise ValueError("Invalid shared budgets")
     root=Path(root).resolve()
     output=Path(output).resolve()
-    output.mkdir(parents=True,exist_ok=False)
+    output.mkdir(parents=True,exist_ok=False,mode=0o700)
     system,category,name=case.split("/")
     with engine(root) as runtime:
         native=native_module(root)
@@ -87,9 +87,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
             return sdk.chat.completions.create(**kwargs)
         diag_sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=diagnostic_create)))
         review_sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=review_create)))
-        with (semantic_shadow() if asrs else nullcontext()), (
-            validator_advice(runtime.component,runtime.component.load_rules(),observable=True)
-            if cdea else nullcontext()):
+        with semantic_shadow() if asrs else nullcontext():
             model_owner=BudgetModel(r.with_token_limit(diag_sdk,settings["diagnostic_tokens"]),state,output/"model.jsonl")
             agent=runtime.kernel.core.CaseBudgetModel(model_owner,state)
             if asrs:
@@ -106,10 +104,12 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                             ledger.append(step)
                         return step
                 hooks=AcquisitionOnly()
-            advisor=r.BudgetAdvisor(base,registry,tools,"cdea") if cdea else None
+            acquisition=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules()) if cdea else None
             class Context:
                 def build(self,state):
-                    prompt=advisor.build(state) if advisor else base.build(state)
+                    if acquisition is not None:
+                        acquisition.advance(agent.remaining)
+                    prompt=base.build(state)
                     if asrs and hooks.pending:
                         prompt+="\n\n## ASRS diagnostic feedback\n"+json.dumps(hooks.pending,ensure_ascii=False)
                         hooks.pending=None
@@ -137,6 +137,6 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                 "model_calls":account["requests"],"native_steps":final.current_step,"settings":settings,
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
         for filename,value in (("result.json",result),("ledger.json",ledger.entries),("reviews.json",hooks.events),
-                               ("advice.json",advisor.records if advisor else [])):
+                               ("advice.json",acquisition.records if acquisition else [])):
             (output/filename).write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding="utf-8")
         return result
