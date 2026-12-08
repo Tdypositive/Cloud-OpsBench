@@ -85,7 +85,7 @@ def candidate_choices(evaluated, ledger, registry, remaining):
     An alternative is a singleton goal; a joint batch is not partially
     admitted. Identical obligations collapse regardless of candidate count.
     """
-    pool, groups, refs, decision_groups = {}, {}, {}, {}
+    pool, groups, refs, decision_groups, condition_groups = {}, {}, {}, {}, {}
     for candidate, info in evaluated:
         if (candidate.scope != "snapshot"
                 or not any(candidate.conditions[k] == "unknown" for k in "BML")
@@ -116,13 +116,18 @@ def candidate_choices(evaluated, ledger, registry, remaining):
             groups.setdefault(key, set()).update(admitted_groups)
             if info.get("read_goal_kind") == "local_link_test":
                 decision_groups.setdefault(key, set()).update(admitted_groups)
+            targets = {k for k in info.get("next_check_obligations", ())
+                       if k in "BML" and candidate.conditions.get(k)=="unknown"}
+            condition_groups.setdefault(key,set()).update((g,goal,k) for g,goal in admitted_groups for k in targets)
             refs.setdefault(key, set()).update(basis)
     if not pool:
         return None
     checks = [replace(pool[key], read_groups=tuple(sorted(groups[key], key=lambda g: (sorted(g[0]), sorted(g[1])))),
                       evidence_refs=tuple(sorted(refs[key])),
                       decision_groups=tuple(sorted(decision_groups.get(key, ()),
-                                                   key=lambda g: (sorted(g[0]), sorted(g[1])))))
+                                                   key=lambda g: (sorted(g[0]), sorted(g[1])))),
+                      condition_groups=tuple(sorted(condition_groups.get(key, ()),
+                                                   key=lambda g: (sorted(g[0]), sorted(g[1]), g[2]))))
               for key in sorted(pool)]
     return ("Read current observation-bound candidate evidence gaps; re-evaluate after the returned observation.",
             checks, sorted(set().union(*refs.values())))
