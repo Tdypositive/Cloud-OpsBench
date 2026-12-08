@@ -31,6 +31,7 @@ def condition_map(value):
 
 def audit(root, runs, aggregate):
     sys.path.insert(0,str(root/"research/rca_evidence/runtime"))
+    sys.path.insert(0,str(root/"agents/cloudops_skill_agent"))
     from native_main_experiment import score, ARMS, arm_path
     from asrs_draft_score import terminal_draft
     from evaluation import prediction_scores, load_ground_truth
