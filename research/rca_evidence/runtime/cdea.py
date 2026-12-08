@@ -2,6 +2,26 @@
 
 from collections import deque
 from dataclasses import dataclass
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+# Experiment-local switch only; ordinary runtime retains quality ranking.
+_RANKING = ContextVar('cdea_ranking', default='quality')
+
+
+def current_ranking():
+    return _RANKING.get()
+
+
+@contextmanager
+def ranking_mode(mode):
+    if mode not in {'quality','legacy'}:
+        raise ValueError('Unknown CDEA ranking mode')
+    token = _RANKING.set(mode)
+    try:
+        yield
+    finally:
+        _RANKING.reset(token)
 
 # Bound nominal planning work per first action; exhaustion is not unreachability.
 MAX_PLAN_STATES = 4096
@@ -112,6 +132,7 @@ def choose(slots, branches, actions, attempted, remaining, policy):
 
 
 def select(question, known, actions, attempted, remaining, strategy, *, quality_first=False):
+    quality_first = quality_first and current_ranking()=="quality"
     if strategy not in ("cdea", "direct_fill"):
         raise ValueError("Unknown selection strategy")
     if len({a.signature for a in actions}) != len(actions):
