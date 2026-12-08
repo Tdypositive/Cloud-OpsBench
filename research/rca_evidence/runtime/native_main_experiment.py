@@ -237,6 +237,8 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
         raise ValueError("Stopping disabled but ASRS artifacts present")
     blocked=sum(s.get("action_type")=="tool" and s.get("error")=="Shared tool budget exhausted"
                 for s in trace["steps"]) if arm!="native_baseline" else 0
+    from native_receipt_reuse import verify_reuse
+    verify_reuse(trace,ledger,result.get("reused_native_attempts",0),cdea=cdea)
     if result.get("budget_blocked_native_attempts",0)!=blocked or result["tools"]!=native_reads+len(automatic)-blocked:
         raise ValueError("Native and automatic read accounting mismatch")
     if arm!="native_baseline":
