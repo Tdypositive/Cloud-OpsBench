@@ -65,6 +65,14 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                              reviewed_candidate=packet.candidates[review["candidate_id"]])
             proposed = f"{lead['root_cause']}@{lead['fault_object']}"
             attempted = set()
+            if graded_bounded:
+                from asrs_stop import choose, Action
+                event["stop_transitions"] = []
+                def transition(gate, **kwargs):
+                    choice = choose(gate, remaining_tools=max(0,self.tools.remaining),
+                                    remaining_models=max(0,self.agent.remaining), **kwargs)
+                    event["stop_transitions"].append(choice.report())
+                    return choice
             try:
                 while True:
                     evaluated = evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules)
@@ -94,7 +102,20 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             remaining_tools=max(0, self.tools.remaining), remaining_models=max(0, self.agent.remaining),
                             next_action=action, next_action_model_cost=2, competition=plan.get("competition_gaps"))
                     event["asrs_decision"] = result
-                    if result["decision"] != "continue":
+                    if graded_bounded:
+                        from asrs_bounded import qualified_alternative
+                        version = len(self.ledger.entries)
+                        repaired = getattr(self,"_graded_repair_versions",set())
+                        alternative = (qualified_alternative(evaluated,proposed)
+                            if result["decision"]=="abstain" and result.get("terminal_status")=="stalled"
+                            and self.agent.remaining>=2 and version not in repaired else None)
+                        choice = transition(result,draft_fresh=not event["strict_followups"],
+                            alternative=alternative,repair_used=version in repaired,
+                            read_available=bool(action is not None and plan.get("selected")
+                                                and plan["selected"] not in attempted))
+                        if choice.action != Action.READ:
+                            break
+                    elif result["decision"] != "continue":
                         break
                     attempted.add(plan["selected"])
                     read = execute_planned_read(self.ledger, self.tools, action, append=append_observation)
@@ -102,55 +123,64 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     if read["status"] != "read":
                         result = dict(result, decision="abstain", next_action=None, reason="automatic_read_not_executed")
                         event["asrs_decision"] = result
+                        if graded_bounded:
+                            result = dict(result,terminal_status="stalled")
+                            event["asrs_decision"] = result
+                            choice = transition(result,draft_fresh=False)
                         break
             except Exception as exc:
                 event["asrs_error"] = type(exc).__name__
                 return hold(state, step, event, "abstain", "Strict snapshot evidence validation failed.")
             if graded_bounded:
-                # A wrong or unsupported lead is not a reason to discard a
-                # separately qualified candidate already in the evidence.
-                # Offer at most one fresh-draft repair per ledger version.
-                # Never silently reorder the model's submitted predictions.
-                if result["decision"] == "abstain" and result.get("terminal_status") == "stalled" and self.agent.remaining >= 2:
-                    from asrs_bounded import qualified_alternative
-                    alternative = qualified_alternative(evaluated, proposed)
-                    version = len(self.ledger.entries)
-                    repaired = getattr(self, "_graded_repair_versions", set())
-                    if alternative and version not in repaired:
-                        self._graded_repair_versions = repaired | {version}
-                        event["review_phase"] = "deferred_qualified_alternative"
-                        event["asrs_decision"] = dict(result, decision="continue", next_action=None,
-                            terminal_status="need_more_evidence", reason="qualified_alternative_requires_fresh_draft")
-                        self.pending = {"reason": "Independent evidence qualifies a different candidate. Inspect its observation references and submit a fresh diagnosis if justified.",
-                                        "qualified_candidate": alternative}
-                        return hold(state, step, event, "continue", self.pending["reason"])
-                qualified = (result["decision"] == "accept"
-                             or result.get("terminal_status") == "provisionally_resolved")
-                if not qualified:
-                    event["review_phase"] = "skipped_independent_gate_stalled"
-                elif event["strict_followups"]:
-                    # The draft and its packet predate the changed ledger.
-                    # Preserve the existing fresh draft + review requirement.
+                # All graded actions are selected by the same controller;
+                # this adapter only executes the selected transition.
+                if choice.action == Action.REPAIR:
+                    self._graded_repair_versions = repaired | {version}
+                    event["review_phase"] = "deferred_qualified_alternative"
+                    event["asrs_decision"] = dict(result,decision="continue",next_action=None,
+                        terminal_status="need_more_evidence",reason=choice.reason)
+                    self.pending = {"reason":"Independent evidence qualifies a different candidate. Inspect its observation references and submit a fresh diagnosis if justified.",
+                                    "qualified_candidate":alternative}
+                    return hold(state,step,event,"continue",self.pending["reason"])
+                if choice.action == Action.REDRAFT:
                     event["review_phase"] = "deferred_new_observations"
-                else:
+                    event["asrs_decision"] = dict(result,decision="continue",next_action=None,
+                        terminal_status="need_more_evidence",reason=choice.reason)
+                    self.pending = {"reason":"New observations require a fresh draft and review."}
+                    return hold(state,step,event,"continue",self.pending["reason"])
+                if choice.action == Action.REVIEW:
                     event["review_phase"] = "qualified_stable_evidence"
-                    if self.agent.remaining <= 0:
-                        event["asrs_decision"] = dict(result, decision="abstain", next_action=None,
-                            terminal_status="stalled", reason="review_budget_exhausted")
-                        return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
                     entries_before = len(self.ledger.entries)
-                    review, _ = self.request_review(state, packet, event)
+                    review,_ = self.request_review(state,packet,event)
                     if review is None:
-                        status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
-                        event["asrs_decision"] = dict(result, decision="abstain", next_action=None,
-                            terminal_status="stalled", reason="numbered_review_unvalidated")
-                        return hold(state, step, event, status, "The numbered review could not be validated.")
-                    if len(self.ledger.entries) != entries_before:
-                        event["asrs_decision"] = dict(result, decision="abstain", next_action=None,
-                            terminal_status="stalled", reason="review_evidence_changed")
-                        return hold(state, step, event, "abstain", "Evidence changed during review.")
-                    event.update(verdict=review["verdict"], evidence=review["evidence"],
-                                 reviewed_candidate=packet.candidates[review["candidate_id"]])
+                        review_state = "invalid"
+                    elif len(self.ledger.entries) != entries_before:
+                        review_state = "changed"
+                    else:
+                        event.update(verdict=review["verdict"],evidence=review["evidence"],
+                                     reviewed_candidate=packet.candidates[review["candidate_id"]])
+                        review_state = ("matched" if review["verdict"]=="supported"
+                                        and review["candidate_id"]==lead["id"] else "rejected")
+                    choice = transition(result,draft_fresh=review_state!="changed",review_state=review_state)
+                else:
+                    event["review_phase"] = ("deferred_new_observations" if event["strict_followups"]
+                        and choice.reason=="review_budget_exhausted" else
+                        "qualified_stable_evidence" if choice.reason=="review_budget_exhausted" else
+                        "skipped_independent_gate_stalled")
+                if choice.action == Action.ACCEPT:
+                    event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
+                    return step
+                if choice.action == Action.PROVISIONAL:
+                    event["provisional_prediction"] = lead
+                    return hold(state,step,event,"abstain","Snapshot ASRS: "+choice.reason)
+                if choice.action != Action.ABSTAIN:
+                    raise ValueError("Unexecuted graded stop transition")
+                event["asrs_decision"] = dict(result,decision="abstain",next_action=None,
+                    terminal_status="stalled",reason=choice.reason)
+                status = ("max_steps" if choice.reason=="review_budget_exhausted" else
+                    ("run_failure" if state.stop_reason=="run_failure" else "format_incomplete")
+                    if choice.reason=="numbered_review_unvalidated" else "abstain")
+                return hold(state,step,event,status,"Snapshot ASRS: "+choice.reason)
             if result["decision"] == "accept":
                 if event["strict_followups"]:
                     event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required")
@@ -163,18 +193,6 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                  reason=result["reason"])
                     return step
                 event["asrs_decision"] = dict(result, decision="abstain", reason="review_guard")
-            if graded_bounded and event["asrs_decision"].get("terminal_status") == "provisionally_resolved":
-                if event["strict_followups"] and self.agent.remaining >= 2:
-                    event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required",
-                                                   terminal_status="need_more_evidence")
-                    self.pending = {"reason": "New evidence requires a fresh draft and review."}
-                    return hold(state, step, event, "continue", self.pending["reason"])
-                if not event["strict_followups"] and review["verdict"] == "supported" and review["candidate_id"] == lead["id"]:
-                    event["provisional_prediction"] = lead
-                else:
-                    event["asrs_decision"] = dict(result, terminal_status="stalled", reason="provisional_review_guard")
-            if graded_bounded and event["asrs_decision"].get("reason") in {"review_guard", "automatic_read_not_executed"}:
-                event["asrs_decision"]["terminal_status"] = "stalled"
             return hold(state, step, event, "abstain", "Snapshot ASRS: " + event["asrs_decision"]["reason"])
 
     return partial(StrictSnapshotASRS, **options)
