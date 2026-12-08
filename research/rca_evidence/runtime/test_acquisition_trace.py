@@ -77,5 +77,17 @@ class AcquisitionTraceTest(unittest.TestCase):
             decision_counts([dict(a, selected="wrong")])
 
 
+    def test_quality_summary_contains_only_counts(self):
+        old,_=self.plans()
+        evaluated=dict(old,quality_priority={"status":"evaluated","changed_selection":True,
+            "legacy_selection":"private-action","scores":{"private-action":[0,0,0,0]}})
+        limited=dict(old,quality_priority={"status":"search_limited","legacy_selection":"private-action"})
+        counts=decision_counts([evaluated,limited])
+        self.assertEqual(counts["quality_evaluated"],1)
+        self.assertEqual(counts["quality_changed_legacy_selection"],1)
+        self.assertEqual(counts["quality_search_limited"],1)
+        self.assertNotIn("private-action",str(counts))
+
+
 if __name__ == "__main__":
     unittest.main()
