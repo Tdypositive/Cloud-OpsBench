@@ -71,6 +71,58 @@ def placement_relation(lead, lead_info, rival, rival_info):
             "refs": sorted(refs), "limit": "conditional_on_captured_cordon_not_global_refutation"}
 
 
+def rival_matrix(evaluated, lead, info, certificate, contributors, material, unresolved, conflicts, absent, competition):
+    """Inspectible per-rival adjudication; source refs remain attached.
+
+    Unknown open-set hypotheses and unbound expected identities remain
+    explicit even when one local predicate is successfully discriminated.
+    """
+    rows = []
+    scope = info.get("competition_scope_key")
+    expected = set(info.get("known_rival_causes", ()))
+    relations = {r["candidate"]: r for r in contributors}
+    checks = {r["candidate"]: r for r in (competition or {}).get("rivals", ())
+              if r.get("candidate")}
+    checks.update({r["candidate"]: r for r in (competition or {}).get("additional_material_candidates", ())})
+    for rival, detail in evaluated:
+        if rival.scope != lead.scope or rival.identity == lead.identity:
+            continue
+        cause = rival.identity.split("@", 1)[0]
+        same = bool(scope and detail.get("competition_scope_key") == scope)
+        if not ((same and cause in expected) or detail.get("candidate_source") == "draft"
+                or rival.identity in material or rival.identity in conflicts or rival.identity in relations
+                or rival.identity in unresolved):
+            continue
+        conditions = {}
+        for key, finding in zip("BML", (rival.binding, rival.mechanism, rival.linkage)):
+            conditions[key] = {"verdict": finding.verdict.value, "positive": sorted(finding.positive),
+                               "negative": sorted(finding.negative), "conflicts": sorted(finding.source_conflicts)}
+        row = {"candidate": rival.identity, "cause": cause, "same_effect_scope": same,
+               "source": detail.get("candidate_source", "validator"), "conditions": conditions,
+               "state": "unknown", "coverage": "not_global_exclusion"}
+        if rival.identity in conflicts:
+            row["state"] = "conflict"
+        elif any(c["verdict"] == "refuted" for c in conditions.values()):
+            row["state"] = "local_refutation"
+        elif rival.identity in relations:
+            row.update(state="contributing_constraint", relation=relations[rival.identity])
+        elif rival.identity in material:
+            row["state"] = "material_competitor"
+        elif same and certificate and cause in certificate["rival_counterwitnesses"]:
+            row.update(state="bounded_predicate_discriminated",
+                       witness=certificate["rival_counterwitnesses"][cause])
+        elif detail.get("capture_counterwitness"):
+            row.update(state="capture_counterwitness_only", witness=detail["capture_counterwitness"])
+        if checks.get(rival.identity):
+            row["acquisition_state"] = checks[rival.identity]["state"]
+        rows.append(row)
+    rows.extend({"cause": cause, "candidate": None, "state": "unbound_or_ambiguous_identity",
+                 "coverage": "unverified"} for cause in sorted(set(absent)))
+    rows.append({"candidate": None, "cause": "other", "state": "open_set_unknown",
+                 "coverage": "unverified"})
+    return rows
+
+
 def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaining_models,
                   next_action=None, next_action_model_cost=0, competition=None):
     """Keep global X unchanged; separate local confirmation and provisional output.
@@ -131,6 +183,10 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
                   material_rivals=sorted(set(material)), conflicting_candidates=sorted(set(conflicts)),
                   contributing_constraints=contributors,
                   unbound_known_rivals=sorted(set(absent)), coverage_limits=info.get("coverage_limits", []))
+    result["rival_matrix"] = rival_matrix(evaluated, candidate, info, certificate, contributors,
+                                        material, unresolved, conflicts, absent, competition)
+    if info.get("displayed_failure_class"):
+        result["displayed_failure_class"] = info["displayed_failure_class"]
     unique = base["local_bml_candidates"] == [proposed]
     good = (format_valid and unique and not conflicts and not material
             and candidate.conditions["X"] in {"unknown", "supported"})
