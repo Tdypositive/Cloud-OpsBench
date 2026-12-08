@@ -35,7 +35,10 @@ def compare_prefix(ledger, predictions, runtime, rules):
                     remaining_tools=0, remaining_models=0)
     strict = decide(candidates, **settings)
     local = decide(candidates, **settings, acceptance_policy="bml_ablation")
-    return {"proposed": proposed, "strict": strict, "local_bml_ablation": local,
+    from asrs_bounded import graded_decide
+    graded = graded_decide(assessed, proposed=proposed, format_valid=True,
+                           remaining_tools=0, remaining_models=0)
+    return {"proposed": proposed, "strict": strict, "local_bml_ablation": local, "graded_bounded": graded,
             "native_observations":len(ledger.entries), "new_model_calls":0, "new_tool_calls":0}
 
 
@@ -45,7 +48,11 @@ def summarize(rows, scores=None):
         arm = counts.setdefault(row["arm"], Counter())
         arm["autonomous_drafts"] += 1
         key = (row["case"], row["arm"])
-        for policy in ("strict", "local_bml_ablation"):
+        for policy in ("strict", "local_bml_ablation", "graded_bounded"):
+            if policy not in row:
+                continue
+            if policy == "graded_bounded":
+                arm["graded_status_"+row[policy]["terminal_status"]] += 1
             accept = row[policy]["decision"] == "accept"
             arm[policy+"_accepted"] += accept
             arm[policy+"_blocked"] += not accept
