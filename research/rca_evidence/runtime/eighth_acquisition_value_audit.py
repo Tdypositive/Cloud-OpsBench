@@ -151,6 +151,42 @@ def audit(frozen,runs):
                             "previously_eligible":recovered is not None,
                             "updated_eligible":amended_recovery is not None,
                             "conditions_unchanged":dict(candidate.conditions)==gate.get("conditions",{}).get(lead,{})}
+                    if detail.get("validator")=="snapshot_performance_context":
+                        # Audit the actual comparative response against its
+                        # original prompt packet, not the current reconstruction.
+                        from hashlib import sha256
+                        from performance_semantic_review import digest
+                        from semantic_response_normalization import normalize_response
+                        journal=[json.loads(line) for line in (path/"model.jsonl").read_text().splitlines() if line.strip()]
+                        semantic_rows=[]
+                        for request in journal:
+                            if request.get("request_kind")!="performance_semantic_shadow":
+                                continue
+                            prompt=request["prompt"]
+                            assert sha256(prompt.encode()).hexdigest()==request["prompt_sha256"]
+                            packet=json.loads(prompt.rsplit("\n",1)[-1])
+                            assert packet["packet_id"]==request["packet_id"]==digest({k:v for k,v in packet.items() if k!="packet_id"})
+                            response=None
+                            try:
+                                response=json.loads(request.get("text") or "")
+                            except (TypeError,ValueError):
+                                pass
+                            validated=normalize_response(packet,response) if request.get("status")=="received" and request.get("finish_reason")=="stop" else None
+                            semantic_rows.append({
+                                "source_count":len(packet["sources"]),
+                                "source_chars":sum(len(s["text"]) for s in packet["sources"]),
+                                "binding_receipt_count":len(packet["binding_refs"]),
+                                "optional_context_count":len(packet["optional_context"]["observations"]),
+                                "conflicting_optional_requests":packet["optional_context"]["conflicting_requests_withheld"],
+                                "omitted_optional_observations":packet["optional_context"]["additional_observations_omitted"],
+                                "response_validated":validated is not None,
+                                "comparative_verdict":safe_code((validated or {}).get("comparative_verdict")),
+                                "unknown_files":(validated or {}).get("unknown_source_count"),
+                                "code_indication_count":len(validated["code_indication_refs"]) if validated is not None else None,
+                                "reviewed_files":(validated or {}).get("reviewed_source_count"),
+                                "input_tokens":(request.get("usage") or {}).get("prompt_tokens"),
+                                "output_tokens":(request.get("usage") or {}).get("completion_tokens")})
+                        recovery["semantic_request_audit"]=semantic_rows
                     totals["abstentions"]+=1
                     totals["eligible_model_directed_continuation"]+=int(recovered is not None)
                 print(json.dumps({"acquisition_value_row":{"case":case,"arm":arm,
