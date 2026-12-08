@@ -49,11 +49,14 @@ def assess(history):
     """Detect a repeated unsuccessful identity since the last new receipt.
 
     First submit ends this detector's scope, including a held or invalid
-    submit. Internal actions are not failed reads and reset the local streak.
+    submit. New internal actions can change the diagnostic context but do
+    not supply evidence. Repeating the same internal action before a new
+    receipt is detected separately from an unsuccessful tool request.
     Unparsed invalid outputs are separately flagged as format recovery.
     """
     seen_receipts = set()
     attempts = {}
+    internal_attempts = {}
     malformed = 0
     last = None
     for step in history:
@@ -61,16 +64,23 @@ def assess(history):
         name = _field(step, "action_name")
         if name == "Submit" or kind == "submit":
             return None
+        ident = _identity(step)
         if kind == "internal":
             attempts, malformed, last = {}, 0, None
+            # Internal symptom selection may legitimately change context,
+            # but selecting the same graph again cannot create evidence.
+            if ident is not None:
+                internal_attempts[ident] = internal_attempts.get(ident, 0) + 1
+                if internal_attempts[ident] >= 2:
+                    last = {"reason": "repeated_internal_action_without_new_receipt",
+                            "attempts": internal_attempts[ident], "identity": ident}
             continue
-        ident = _identity(step)
         raw = _field(step, "observation")
         if kind == "tool" and ident is not None and not _field(step, "error") and response_status(raw) == "observed":
             receipt = (ident, json.dumps(raw, ensure_ascii=False, sort_keys=True))
             if receipt not in seen_receipts:
                 seen_receipts.add(receipt)
-                attempts, malformed, last = {}, 0, None
+                attempts, internal_attempts, malformed, last = {}, {}, 0, None
                 continue
         if ident is None:
             attempts = {}
@@ -96,6 +106,13 @@ def guidance(prompt, event, offer=None):
     if event["reason"] == "repeated_unparsed_output":
         advice = ("The previous outputs could not be parsed. Follow the existing Output Protocol "
                   "exactly: one Action and one Action Input JSON object, with no trailing text.")
+    elif event["reason"] == "repeated_internal_action_without_new_receipt":
+        advice = ("An internal diagnostic action repeated without new observed evidence. "
+                  "Internal symptom/skill selection changes the diagnostic context; it is not a tool observation. "
+                  "Use the already selected diagnostic graph and the current evidence instead of selecting "
+                  "the same graph again. Switch to a different graph only if observations justify that change. "
+                  "Prefer a registered, scoped evidence read that can discriminate the remaining hypotheses, "
+                  "or use the existing Submit protocol if the current evidence supports a diagnosis.")
     else:
         identity = event["identity"]
         shown = identity if len(identity) <= 800 else "(see the last repeated action in Previous Steps)"

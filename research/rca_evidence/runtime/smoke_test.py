@@ -1578,6 +1578,37 @@ def main(data_root):
         print(json.dumps({"native_planned_progress_fixture":{"status":planned_result["status"],
                          "diagnostic_calls":len(planned_prompts),"recovery_events":planned_events,
                          "live_model_requests":0}}))
+        # Reproduce a valid internal selection loop in the original harness.
+        # Unlike a repeated tool request, this never executes a native tool.
+        sdk,_=scripted_snapshot_check()
+        underlying_completion=sdk.chat.completions.create
+        internal_prompts=[]
+        def internal_completion(**kwargs):
+            if not kwargs.get("response_format"):
+                prompt=kwargs["messages"][0]["content"]
+                internal_prompts.append(prompt)
+                if len(internal_prompts) in (3,4):
+                    action="Thought: Controlled internal selection fixture.\nAction: SelectSymptom\nAction Input: "+json.dumps({"symptom_id":"kubernetes_object_creation_failure"})
+                    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=action),finish_reason="stop")],
+                        usage=None,id="internal-fixture",model="local-snapshot-fixture")
+            return underlying_completion(**kwargs)
+        sdk.chat.completions.create=internal_completion
+        internal_folder=path/"internal-cycle-recovery-fixture"
+        with validator_advice(runtime.component,runtime.component.load_rules()), progress_mode("planned_guidance"):
+            internal_result=runtime.kernel.dispatch(case,internal_folder,r.Settings(acquisition="cdea"),
+                        sdk,snapshot_hooks(runtime,autonomous=True),quota_online.QuotaContext)
+        internal_journal=[json.loads(line) for line in (internal_folder/"model.jsonl").read_text(encoding="utf-8").splitlines()]
+        internal_events=[row["progress_recovery"] for row in internal_journal if "progress_recovery" in row]
+        internal_trace=json.loads((internal_folder/"trace.json").read_text(encoding="utf-8"))
+        selections=[row for row in internal_trace["steps"] if row.get("action_name")=="SelectSymptom"]
+        if (internal_result["status"]!="accept" or len(selections)!=2
+                or any(row.get("action_type")!="internal" or row.get("error") for row in selections)
+                or len(internal_prompts)<5 or MARKER not in internal_prompts[4]
+                or not any(event.get("reason")=="repeated_internal_action_without_new_receipt"
+                           and event.get("planner_status")=="selected" for event in internal_events)):
+            raise ValueError("Native internal selection recovery did not reach a feasible evidence offer")
+        print(json.dumps({"native_internal_cycle_recovery":{"status":internal_result["status"],
+            "internal_actions":len(selections),"recovery_events":internal_events,"live_model_requests":0}}))
         from fixed_prefix_review import audit as prefix_audit
         with patch("adapters.engine", return_value=nullcontext(runtime)):
             prefix = prefix_audit(Path(data_root).resolve(), factor, factor_scores)

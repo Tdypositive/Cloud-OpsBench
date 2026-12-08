@@ -65,7 +65,7 @@ def summarize(trace, journal):
     recovery_planner_counts=Counter()
     for row in journal:
         event=row.get("progress_recovery")
-        if isinstance(event,dict) and event.get("mode") in {"shadow","guidance","planned_guidance"} and event.get("reason") in {"repeated_unparsed_output","repeated_request_without_new_receipt"}:
+        if isinstance(event,dict) and event.get("mode") in {"shadow","guidance","planned_guidance"} and event.get("reason") in {"repeated_unparsed_output","repeated_request_without_new_receipt","repeated_internal_action_without_new_receipt"}:
             recovery_counts[event["mode"]+":"+event["reason"]]+=1
             if event.get("planner_status") in {"selected","no_tool_budget","no_validator_pool","no_unattempted_admitted_read","no_reachable_read","no_current_advisor_offer"}:
                 recovery_planner_counts[event["planner_status"]]+=1

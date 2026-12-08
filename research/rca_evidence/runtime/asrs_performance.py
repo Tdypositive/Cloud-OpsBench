@@ -153,8 +153,9 @@ def performance_conditions(ledger, proposal, *, observable=False):
     context = performance_context(ledger)
     rows = [row for row in context["rows"] if row["target"] == target]
     b = m = l = x = Finding()
-    # Even an app-scoped alert is not proof of a named Pod identity.
-    # Record the bound alert object separately; no causal promotion.
+    # An app-scoped alert alone does not prove workload identity.
+    # In observable mode an independent exact manifest can bind the app
+    # object, but never attributes the aggregate metric to a particular Pod.
     if context["source_conflicts"]:
         b = Finding(source_conflicts=frozenset(context["source_conflicts"]))
     info = {"validator": "snapshot_performance_context", "link_scope": "aggregate_alert_only",
@@ -209,6 +210,10 @@ def performance_conditions(ledger, proposal, *, observable=False):
                          if e["tool"] == "GetAppYAML" and e["args"].get("app_name") == app]
                 ref, raw = same_read(reads)
                 spec = deployment_manifest(raw, ledger.namespace, app) if raw else None
+                if spec is not None and type(ref) is int and ref != 0:
+                    b = Finding(frozenset({context["source_ref"], ref}))
+                    info["performance_object_binding"] = {"refs": sorted(b.positive),
+                        "scope": "application_identity_not_individual_pod_metric_attribution"}
                 template = (spec or {}).get("template")
                 template = template.get("spec") if isinstance(template, dict) else None
                 containers = template.get("containers") if isinstance(template, dict) else None

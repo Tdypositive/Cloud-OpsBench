@@ -115,7 +115,18 @@ class PerformanceTest(unittest.TestCase):
         self.assertEqual(info["cpu_configuration_context"]["refs"],[2])
         self.assertTrue(info["cpu_configuration_context"]["positive_limits"])
         self.assertEqual(info["next_checks"],[])
-        self.assertTrue(all(v=="unknown" for v in candidate.conditions.values()))
+        self.assertEqual(candidate.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertEqual(candidate.binding.positive,{1,2})
+        self.assertEqual(info["performance_object_binding"]["scope"],
+                         "application_identity_not_individual_pod_metric_attribution")
+        old,_=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"})
+        self.assertTrue(all(v=="unknown" for v in old.conditions.values()))
+        # Same-named deployment in a different namespace must not bind.
+        foreign=EvidenceLedger("other")
+        for step in ledger.steps:
+            foreign.append(step)
+        other,_=performance_conditions(foreign,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},observable=True)
+        self.assertEqual(other.binding.verdict,"unknown")
 
 
 

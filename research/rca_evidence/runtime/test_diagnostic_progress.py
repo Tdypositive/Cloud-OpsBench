@@ -43,6 +43,22 @@ class DiagnosticProgressTests(unittest.TestCase):
         self.assertIsNone(assess([step(),step(),step(kind="internal"),step()]))
         self.assertIsNone(assess([step(),step(),step(name="Submit"),step(),step()]))
 
+    def test_repeated_internal_symptom_selection_detected_without_tool_execution(self):
+        from diagnostic_progress import guidance
+        a=step(name="SelectSymptom",args={"symptom_id":"first"},kind="internal",
+               error=None,observation="selected")
+        b=step(name="SelectSymptom",args={"symptom_id":"second"},kind="internal",
+               error=None,observation="selected")
+        self.assertIsNone(assess([a,b]))
+        event=assess([a,b,a])
+        self.assertEqual(event["reason"],"repeated_internal_action_without_new_receipt")
+        self.assertEqual(event["attempts"],2)
+        self.assertIn("not a tool observation",guidance(PROMPT,event))
+        receipt=step(kind="tool",observation="new evidence",error=None)
+        self.assertIsNone(assess([a,a,receipt,a]))
+        self.assertEqual(assess([a,a,receipt,a,a])["attempts"],2)
+        self.assertIsNone(assess([a,a,step(name="Submit"),a,a]))
+
     def test_malformed_output_is_separate(self):
         malformed = step(name=None)
         self.assertEqual(assess([malformed,malformed])["reason"], "repeated_unparsed_output")
