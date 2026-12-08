@@ -252,6 +252,26 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 if choice.action == Action.ACCEPT:
                     event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
                     return step
+                # A stalled independent gate does not mean the Agent has
+                # exhausted every admissible investigation. Permit a fresh
+                # model-directed investigation without selecting a CDEA read.
+                # Never override a rejected/invalid review or a hard conflict.
+                if (native_isolation and choice.action in {Action.ABSTAIN,Action.PROVISIONAL}
+                        and not event["review_attempts"] and state.stop_reason!="run_failure"):
+                    from native_stop_recovery import continuation
+                    recovery=continuation(evaluated,proposed,self.ledger,self.registry,result,
+                        remaining_tools=max(0,self.tools.remaining),
+                        remaining_models=max(0,self.agent.remaining),
+                        previous_version=getattr(self,"_native_recovery_version",None))
+                    if recovery is not None:
+                        self._native_recovery_version,self.pending=recovery
+                        event["review_phase"]="deferred_model_directed_investigation"
+                        event["native_continuation"]={**self.pending,"observed_receipts":len(self._native_recovery_version)}
+                        event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                            terminal_status="need_more_evidence",reason="fresh_model_directed_investigation")
+                        event["stop_transitions"].append({"action":"continue","reason":"fresh_model_directed_investigation",
+                                                          "minimum_tools":1,"minimum_models":3})
+                        return hold(state,step,event,"continue",self.pending["reason"])
                 if choice.action == Action.PROVISIONAL:
                     if choice.reason == "unreviewed_provisional_not_native_accept":
                         event["review_phase"] = "skipped_provisional_not_native_accept"
