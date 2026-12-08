@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ef1606559b287edef6b0cbfcbaecd212b4054fd1
+          ref: aafafd1a71a097236ae6dab1d934f7b21ae5c7e1
           path: audit-code
           persist-credentials: false
       - uses: actions/checkout@v4
