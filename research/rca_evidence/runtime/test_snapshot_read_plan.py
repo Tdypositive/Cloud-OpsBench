@@ -147,5 +147,49 @@ class SnapshotPlanTest(unittest.TestCase):
         self.assertEqual(wire["arguments"]["name"], "node-a")
 
 
+    def recovery(self, rows, budget, strategy="cdea", attempted=()):
+        return snapshot_read_plan(rows, "lead", self.ledger, self.registry, attempted,
+                                  budget, strategy, multi_candidate=True)
+
+    def test_recovery_when_lead_has_no_read_or_unaffordable_batch(self):
+        for lead in (self.row("lead", []), self.row("lead", ["node-a","node-b"], True)):
+            for strategy in ("cdea","direct_fill"):
+                with self.subTest(lead=lead[1],strategy=strategy):
+                    rows = [lead,self.row("alternative",["node-z"])]
+                    plan,wire = self.recovery(rows,1,strategy)
+                    self.assertEqual(wire["arguments"]["name"],"node-z")
+                    self.assertEqual(plan["planning_mode"],"alternative_recovery")
+                    self.assertEqual(plan["alternative_reachable_batches"],1)
+                    self.assertFalse(plan["lead_batch_within_budget"])
+                    self.assertEqual(plan["verified_slots"],[])
+                    batch=plan["distinct_read_batches"][0]
+                    self.assertEqual(batch["nominal_independent_calls"],1)
+                    self.assertIsNone(batch["nominal_joint_calls_with_lead"])
+                    self.assertIsNone(self.plan(rows,1,strategy)[1])
+
+    def test_recovery_does_not_bypass_admission_conflict_or_budget(self):
+        rows=[self.row("lead",[]),
+              self.row("invalid",[self.offer("node-a",basis=99)]),
+              self.row("conflict",["node-b"],mechanism=Finding(source_conflicts=frozenset({1}))),
+              self.row("refuted",["node-b"],mechanism=Finding(negative=frozenset({1}))),
+              self.row("batch",["node-a",self.offer("node-b",namespace="other")],True),
+              self.row("alternative",["node-z"])]
+        plan,wire=self.recovery(rows,1)
+        self.assertEqual(wire["arguments"]["name"],"node-z")
+        self.assertEqual(plan["alternative_reachable_batches"],1)
+        sig=json.dumps([wire["tool"],wire["arguments"]],sort_keys=True)
+        self.assertIsNone(self.recovery(rows,1,attempted={sig})[1])
+        self.assertIsNone(self.recovery(rows,0)[1])
+
+    def test_recovery_preserves_joint_reservation_when_lead_reachable(self):
+        rows=[self.row("lead",["node-a","node-b"],True),self.row("alternative",["node-z"])]
+        for strategy in ("cdea","direct_fill"):
+            plan,wire=self.recovery(rows,2,strategy)
+            self.assertEqual(plan["planning_mode"],"lead_or_competition")
+            self.assertTrue(plan["lead_batch_budget_reserved"])
+            self.assertIn(wire["arguments"]["name"],{"node-a","node-b"})
+            self.assertEqual(plan["budget_incompatible_batches"],1)
+
+
 if __name__ == "__main__":
     unittest.main()
