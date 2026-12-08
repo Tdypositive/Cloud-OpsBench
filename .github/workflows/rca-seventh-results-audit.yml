@@ -1,0 +1,67 @@
+name: Seventh pilot paired results and refusal audit (offline)
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths: ['.github/workflows/rca-seventh-results-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-development-pilot-results
+          run-id: 48113053980
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/seventh-results
+      - name: Compare paired official outcomes and audit rejected drafts
+        run: |
+          python3 - <<'PY'
+          import json, os, statistics
+          from collections import Counter
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])/"seventh-results"
+          score=json.loads((root/"score.json").read_text())
+          audit=json.loads((root/"runtime-audit.json").read_text())
+          assert score["runtime_decision_audit"]==audit
+          runs={(r["case"],r["arm"]):r for r in audit["runs"]}
+          metrics={(r["case"],r["arm"]):r["metrics"] for r in score["per_case_official_metrics"]}
+          drafts={(r["case"],r["arm"]):r["draft_metrics"]["JRA"] for r in score["supplementary_terminal_draft_scores"]["rows"]}
+          cases=sorted({c for c,a in runs})
+          arms=["direct_autonomous","cdea_autonomous","direct_graded","cdea_graded","direct_observable","cdea_observable"]
+          assert len(cases)==8 and len(runs)==len(metrics)==48 and len(drafts)==32
+          def emit(name,value):
+              print(json.dumps({name:value},sort_keys=True))
+          for arm in arms:
+              selected=[runs[c,arm] for c in cases]
+              progress=[r["pre_submit_progress"] for r in selected]
+              summary={"status_counts":dict(Counter(r["native_status"] for r in selected)),
+                  "mean_charged_tools":statistics.mean(r["charged_tools"] for r in selected),
+                  "mean_model_calls":statistics.mean(r["model_calls"] for r in selected),
+                  "total_tools":sum(r["charged_tools"] for r in selected),
+                  "total_model_calls":sum(r["model_calls"] for r in selected),
+                  "numbered_review_attempts":sum(v["review_attempts"] for r in selected for v in r["rounds"]),
+                  "automatic_reads":sum(len(v["automatic_reads"]) for r in selected for v in r["rounds"]),
+                  "max_stall":max(v["longest_without_new_observed_receipt"] for v in progress),
+                  "repeated_requests":sum(v["pre_submit_counts"].get("repeated_requested_identity",0) for v in progress),
+                  "mean_metrics":{m:statistics.mean(metrics[c,arm][m] for c in cases) for m in ("JRA","CA","FA","MC","EOC","ECR","EE","steps","RAR","invalid_actions")}}
+              emit("arm_summary",{"arm":arm,**summary})
+          for case in cases:
+              emit("paired_case",{"case":case,"arms":{a:{"JRA":metrics[case,a]["JRA"],"status":runs[case,a]["native_status"],"tools":runs[case,a]["charged_tools"],"models":runs[case,a]["model_calls"],"draft_JRA":drafts.get((case,a))} for a in arms}})
+          for (case,arm),r in sorted(runs.items()):
+              if r["native_status"]=="accept" or (case,arm) not in drafts:
+                  continue
+              last=r["last_review"] or {}
+              gate=last.get("gate") or {}
+              plans=last.get("plans",[])
+              final=plans[-1] if plans else {}
+              emit("refusal",{"case":case,"arm":arm,"draft_JRA":drafts[case,arm],"status":r["native_status"],
+                   "gate":gate,"lead_source":last.get("lead_source"),"review_phase":last.get("review_phase"),
+                   "review_attempts":last.get("review_attempts"),"review_verdict":last.get("review_verdict"),
+                   "candidate_state":last.get("candidate_state_summary"),"last_plan":final,
+                   "stop_transitions":last.get("stop_transitions"),"tools":r["charged_tools"],"models":r["model_calls"]})
+          emit("audit_boundary",{"new_model_calls":0,"new_tool_calls":0,"post_run_only":True})
+          PY
