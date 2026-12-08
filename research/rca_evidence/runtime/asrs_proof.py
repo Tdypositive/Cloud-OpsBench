@@ -38,7 +38,9 @@ DOMAIN_PATTERNS = {
 def receipt_set(values):
     if not isinstance(values, (list, tuple, set, frozenset)):
         return None
-    if any(type(v) is not int or v < 1 for v in values):
+    # Native and automatic observation identifiers occupy different signed
+    # integer spaces. The domain validator, not the sign, establishes provenance.
+    if any(type(v) is not int or v == 0 for v in values):
         return None
     return frozenset(values)
 
