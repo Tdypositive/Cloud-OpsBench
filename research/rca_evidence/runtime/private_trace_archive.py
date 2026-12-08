@@ -34,6 +34,11 @@ def collect(root):
         raise ValueError("Missing frozen run plan")
     plan_bytes=plan_path.read_bytes()
     plan=json.loads(plan_bytes)
+    native_main=plan.get("purpose")=="native_main_development_only_not_confirmatory"
+    if native_main:
+        from native_main_experiment import ARMS,arm_path as native_arm_path
+        if tuple(plan["arms"])!=ARMS:
+            raise ValueError("Invalid main experiment arms")
     files={"plan.json":plan_bytes}
     missing=[]
     for name in ROOT_FILES[1:]:
@@ -50,13 +55,30 @@ def collect(root):
             if key in seen or arm not in plan["arms"]:
                 raise ValueError("Duplicate or unplanned arm")
             seen.add(key)
-            base=arm_path(root,*key)
+            base=native_arm_path(root,*key) if native_main else arm_path(root,*key)
             absent=[]
-            for name in ARM_FILES:
+            names=ARM_FILES
+            required=REQUIRED
+            if native_main:
+                required=REQUIRED | {"execution.json"}
+                system,category,case_name=key[0].split("/")
+                if arm=="native_baseline":
+                    model=plan["model"]
+                    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*",model) or ".." in model:
+                        raise ValueError("Unsafe native model path")
+                    native_trace=f"native/{system}/{model}/{category}/{case_name}/{case_name}.json"
+                    # Original Agent does not maintain a research ledger.
+                    required={"result.json","trace.json","model.jsonl","execution.json"}
+                else:
+                    native_trace=f"native/{case_name}.json"
+                    required=required | {"advice.json"}
+                required=required | {native_trace}
+                names=ARM_FILES+(native_trace,)
+            for name in names:
                 path=base/name
                 if safe(path):
                     files[path.relative_to(root).as_posix()]=path.read_bytes()
-                elif name in REQUIRED:
+                elif name in required:
                     absent.append(name)
             if absent:
                 missing.append({"case":key[0],"arm":key[1],"missing":absent})
