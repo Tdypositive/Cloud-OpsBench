@@ -78,6 +78,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         multi_candidate=graded_bounded)
                     event["runtime_plan"] = plan
                     event["runtime_plans"].append(plan)
+                    if graded_bounded:
+                        from asrs_state import snapshot_state
+                        event["candidate_state"] = snapshot_state(evaluated,plan,
+                            tool_remaining=max(0,self.tools.remaining),
+                            model_remaining=max(0,self.agent.remaining))
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
                                     remaining_tools=max(0, self.tools.remaining),
                                     remaining_models=max(0, self.agent.remaining),
