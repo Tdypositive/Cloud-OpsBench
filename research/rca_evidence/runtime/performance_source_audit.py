@@ -1,0 +1,122 @@
+"""Offline, label-blind audit of native performance context sources.
+
+Targets are discovered only from native GetAlerts. Source availability is
+not an assertion of temporal alignment, metric attribution or causality.
+No raw logs, manifests, identities or labels are exported.
+"""
+import argparse
+from collections import Counter
+import contextlib
+import io
+import json
+from pathlib import Path
+
+from benchmark_evidence_audit import case_paths
+from asrs_performance import alert_rows
+from observation_helpers import response_status
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def read(native, tool, **args):
+    # The native adapter prints some query names. Keep the audit aggregate-only.
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return getattr(native, tool)(**args), None
+    except (ValueError, TypeError, KeyError, OSError, AttributeError) as exc:
+        return None, type(exc).__name__
+
+
+def source_status(value, error=None):
+    if error:
+        return "native_exception"
+    if isinstance(value, str) and value.strip().lower().startswith(
+            ("no recent logs found", "no error logs found", "no active metric anomalies")):
+        return "unverified_return"
+    return response_status(value)
+
+
+def audit_case(native, namespace):
+    alerts, error = read(native, "GetAlerts")
+    rows = alert_rows(alerts if isinstance(alerts, str) else str(alerts)) if not error else None
+    result = {"alert_status": "parsed_aggregate" if rows is not None else
+              "native_exception" if error else "unparsed_or_no_verified_alert",
+              "categories": Counter(), "target_counts": Counter(), "sources": Counter(),
+              "target_source_opportunities": Counter()}
+    if rows is None:
+        return result
+    result["categories"].update({category for row in rows for category in row["categories"]})
+    for target in sorted({row["target"] for row in rows}):
+        kind, name = target.split("/", 1)
+        result["target_counts"][kind] += 1
+        if kind == "app":
+            calls = [
+                ("app_yaml", "GetAppYAML", {"app_name": name}),
+                ("error_logs", "GetErrorLogs", {"namespace": namespace, "service_name": name}),
+                ("recent_logs", "GetRecentLogs", {"namespace": namespace, "service_name": name, "lines": 50}),
+                ("dependencies", "GetServiceDependencies", {"service_name": name}),
+            ]
+        else:
+            calls = [("node_detail", "DescribeResource",
+                      {"resource_type": "nodes", "name": name, "namespace": None})]
+        states = {}
+        for source, tool, args in calls:
+            value, err = read(native, tool, **args)
+            status = source_status(value, err)
+            states[source] = status
+            result["sources"][source + ":" + status] += 1
+        if kind == "app":
+            if states["app_yaml"] == "observed":
+                result["target_source_opportunities"]["app_config"] += 1
+            if any(states[s] == "observed" for s in ("error_logs", "recent_logs")):
+                result["target_source_opportunities"]["app_any_log"] += 1
+            if states["app_yaml"] == states["dependencies"] == "observed" and any(
+                    states[s] == "observed" for s in ("error_logs", "recent_logs")):
+                result["target_source_opportunities"]["app_config_dependency_log"] += 1
+    return result
+
+
+def probe(root, *, category=None):
+    from adapters import engine
+    groups = {}
+    with engine(root):
+        from tools.snapshot import KubernetesTools
+        for path, case in case_paths(root, "boutique"):
+            group = case.split("/")[1]
+            if category is not None and group != category:
+                continue
+            native = KubernetesTools(str(path.parent), system="boutique", namespace="boutique")
+            row = audit_case(native, "boutique")
+            for key in ("all", group):
+                summary = groups.setdefault(key, {"cases": 0, "alert_status": Counter(),
+                    "categories": Counter(), "target_counts": Counter(), "sources": Counter(),
+                    "target_source_opportunities": Counter()})
+                summary["cases"] += 1
+                summary["alert_status"][row["alert_status"]] += 1
+                for field in ("categories", "target_counts", "sources", "target_source_opportunities"):
+                    summary[field].update(row[field])
+    if not groups:
+        raise ValueError("No matching benchmark cases")
+    return {"schema": 1, "scope": "native_alert_context_availability_not_causal_sufficiency",
+            "groups": groups, "live_model_requests": 0,
+            "limits": ["alert_windows_have_unspecified_timezone",
+                       "configuration_and_logs_not_bound_to_metric_samples",
+                       "no_per_pod_series_or_controlled_network_path_api",
+                       "source_status_observed_does_not_validate_content"]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, default=ROOT)
+    parser.add_argument("--category")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    report = probe(args.data_root, category=args.category)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with args.out.open("x", encoding="utf-8") as f:
+        json.dump(report, f, indent=2, sort_keys=True)
+    print(json.dumps(report, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
