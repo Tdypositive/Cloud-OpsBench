@@ -32,6 +32,8 @@ def bounded_certificate(candidate, info):
         return placement_certificate(candidate, info, proof, expected, scope, cause)
     if proof.get("domain") == "captured_liveness_peer_configuration_predicates":
         return probe_certificate(candidate, info, proof, expected, scope, cause)
+    if proof.get("domain") == "captured_quota_rejection_and_account_state":
+        return creation_certificate(candidate, info, proof, expected, scope, cause)
     predicates = domains.get(cause)
     if (info.get("validator") != "snapshot_service" or not predicates
             or proof.get("domain") != "bound_service_backend_declared_route_predicates"
@@ -51,6 +53,74 @@ def bounded_certificate(candidate, info):
             "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(coverage),
             "rival_counterwitnesses": witnesses, "limits": proof["limits"],
             "global_exclusion": candidate.conditions["X"].value}
+
+
+def creation_certificate(candidate, info, proof, expected, scope, cause):
+    from asrs_creation_certificate import DOMAIN, QUOTAS, ALL, ACCOUNT, matching_inventory
+    if (cause not in QUOTAS or expected != ALL - {cause}
+            or info.get("validator") != "snapshot_quota" or len(scope) != 4
+            or scope[0] != "creation" or scope[2:] != [info.get("deployment"),info.get("replicaset")]
+            or candidate.identity.split("@",1)[1] != "namespace/"+scope[1]
+            or not all(candidate.conditions[k] == "supported" for k in "BML")
+            or candidate.conditions["X"] != "unknown"
+            or candidate.binding.positive != candidate.mechanism.positive
+            or candidate.binding.positive != candidate.linkage.positive
+            or info.get("locally_linked_mechanisms") != [cause]):
+        return None
+    detail = info.get("creation_certificate_context", {})
+    quota = info.get("quota_capture_context", {})
+    signature = detail.get("signature", {})
+    if not signature or not matching_inventory(signature,quota,cause):
+        return None
+    events = info.get("recorded_rejections", [])
+    recent = [e for e in events if not e.get("definitely_older_than_an_observed_rejection")]
+    older = [e for e in events if ACCOUNT in e.get("mechanisms", ())]
+    if (not recent or any(e.get("mechanisms") != [cause] or signature["dimension"] not in e.get("quota_dimensions", ())
+                          for e in recent)
+            or any(not set(e.get("mechanisms", ())) <= {cause,ACCOUNT} or not e.get("mechanisms")
+                   for e in events)
+            or not {e.get("source") for e in events} <= candidate.linkage.positive
+            or bool(older) != detail.get("older_account_events")
+            or any(not e.get("definitely_older_than_an_observed_rejection") for e in older)):
+        return None
+    for old in older:
+        for new in recent:
+            a,b = old.get("last_displayed_age_seconds"),new.get("last_displayed_age_seconds")
+            if not a or not b or a[0] <= b[1]:
+                return None
+    quota_refs = set(detail.get("quota_refs", ()))
+    account_refs = set(detail.get("account_refs", ()))
+    binding = candidate.binding.positive
+    if (not info.get("configured_account") or not binding < quota_refs
+            or quota_refs != set(quota.get("refs", ())) or not account_refs
+            or account_refs & quota_refs
+            or not account_refs <= set(info.get("current_context",{}).get("configured_account_present_refs", ()))
+            or set(proof.get("coverage_refs", ())) != quota_refs | account_refs):
+        return None
+    witnesses = {r:{"predicate":"dimension_not_in_cross_checked_displayed_quota_inventory",
+                    "refs":sorted(quota_refs)} for r in sorted(QUOTAS - {cause})}
+    witnesses[ACCOUNT] = {"predicate":"configured_account_exact_identity_present_at_capture",
+                          "refs":sorted(binding | account_refs)}
+    if proof.get("rival_counterwitnesses") != witnesses:
+        return None
+    return {"domain":DOMAIN,"scope_key":scope,"K_local":"supported","D_local":"supported",
+            "X_local":"supported","coverage_refs":sorted(quota_refs | account_refs),
+            "rival_counterwitnesses":witnesses,"limits":proof["limits"],
+            "historical_account_events":bool(older),"global_exclusion":candidate.conditions["X"].value}
+
+
+def certified_historical(certificate, historical):
+    if not historical:
+        return True
+    from asrs_creation_certificate import DOMAIN, ACCOUNT
+    if not certificate or certificate.get("domain") != DOMAIN or not certificate.get("historical_account_events"):
+        return False
+    scope = certificate["scope_key"]
+    witness = certificate["rival_counterwitnesses"][ACCOUNT]
+    return (len(historical) == 1
+            and historical[0].get("candidate") == ACCOUNT+"@app/"+scope[2]
+            and historical[0].get("relation") == "older_observed_rejection_current_account_present"
+            and bool(set(historical[0].get("refs", ())) & set(witness["refs"])))
 
 
 def probe_certificate(candidate, info, proof, expected, scope, cause):
@@ -450,7 +520,8 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     # Do not use a local certificate to discharge a different scope or an
     # unresolved draft hypothesis. Known rivals within this exact scope
     # are compared by the certificate; others remain uncertainty.
-    if good and certificate and certified_contributors(certificate, contributors) and not historical:
+    if (good and certificate and certified_contributors(certificate, contributors)
+            and certified_historical(certificate, historical)):
         # The certificate covers only the explicit local predicates.
         # A distinct bound rival with a pending discriminative read still
         # deserves investigation before a local acceptance.
