@@ -15,6 +15,7 @@ from native_baseline import native_module
 from evidence_ledger import EvidenceLedger
 from semantic_shadow import semantic_shadow
 from native_cdea_acquisition import NativeCDEA
+from native_receipt_reuse import NativeReceiptReuse
 from asrs import snapshot_hooks
 
 
@@ -122,8 +123,13 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                     if automatic:
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False)
                     return prompt
+            # Reuse is CDEA acquisition control, not ASRS stopping control.
+            # Only native model-directed reads use this wrapper. CDEA's own
+            # admitted reads still use the charged underlying executor.
+            reuse=NativeReceiptReuse(tools,ledger,registry,hooks) if cdea else None
             logger=native.TraceLogger(output/"native")
-            final=native.CloudOpsHarness(Context(),agent,native.OutputParser(),tools,logger,skills,hooks=hooks).run_case(state)
+            final=native.CloudOpsHarness(Context(),agent,native.OutputParser(),reuse or tools,logger,skills,
+                                         hooks=reuse or hooks).run_case(state)
         trace_path=output/"native"/(name+".json")
         (output/"trace.json").write_bytes(trace_path.read_bytes())
         account=model_accounting(output/"model.jsonl")
@@ -138,6 +144,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
         result={"case":case,"status":status,"predictions":predictions,"tools":tools.calls,
                 "model_calls":account["requests"],"native_steps":final.current_step,"settings":settings,
                 "budget_blocked_native_attempts":tools.budget_blocked,
+                "reused_native_attempts":len(reuse.records) if reuse else 0,
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
         from independent_evidence import observation_rows
         for filename,value in (("result.json",result),("ledger.json",ledger.entries),
