@@ -142,7 +142,7 @@ def candidate_choices(evaluated, ledger, registry, remaining):
             # certificate obligations, not tests of that temporal pair.
             from observation_helpers import resource_type
             if all(o.get("tool")=="DescribeResource"
-                   and resource_type(o.get("arguments",{}))=="serviceaccounts"
+                   and resource_type(o.get("arguments",{})) in {"serviceaccount","serviceaccounts","sa"}
                    and o["arguments"].get("name")==info.get("configured_account")
                    for o in offers):
                 for rival,detail in evaluated:
