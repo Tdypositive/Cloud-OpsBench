@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b5af6c1776fe5f1f225219cf7cb5f73e8f05f5de
+          ref: 1c14b72a3394b6cfcdc1c7515e46e1095a947e87
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -74,6 +74,8 @@ jobs:
           python research/rca_evidence/runtime/semantic_response_audit.py "$RUNNER_TEMP/semantic-audit/semantic-pilot"
       - name: Test conservative replay and audit contracts
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_semantic_response_*.py'
+      - name: Verify semantic stop qualification boundaries
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_asrs_semantic_stop.py'
       - name: Re-evaluate narrowly recoverable presentation defects without changing verdicts
         run: python research/rca_evidence/runtime/semantic_response_replay.py "$RUNNER_TEMP/semantic-audit/semantic-pilot"
       - name: Audit remaining invalid responses without accepting partial verdicts
