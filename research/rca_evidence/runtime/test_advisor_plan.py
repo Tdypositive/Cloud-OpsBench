@@ -186,5 +186,39 @@ class AdvisorPlanTest(unittest.TestCase):
             self.assertIn("pod-a",plan["selected"])
 
 
+    def test_refuted_exclusion_does_not_discard_bound_material_rival(self):
+        from asrs_decision import Candidate, Finding
+        p,u,n=Finding(frozenset({1})),Finding(),Finding(negative=frozenset({1}))
+        scope=["effect","demo","app/demo"]
+        lead=Candidate("lead@app/demo","snapshot",p,p,p,n)
+        rival=Candidate("rival@app/demo","snapshot",p,p,u,n)
+        detail={"competition_scope_key":scope,"next_checks":[self.offer("pod-c")],
+                "next_check_obligations":["L"]}
+        question,checks,_=self.choices([(lead,{"competition_scope_key":scope}),(rival,detail)])
+        plan=advice_decision(question,checks,3)
+        self.assertEqual(plan["joint_priority"]["selected_score"][0],1)
+        self.assertEqual(plan["verified_slots"],[])
+        self.assertIsNone(self.choices([(rival,detail)]))
+        detail["competition_scope_key"]=["different"]
+        self.assertIsNone(self.choices([(lead,{"competition_scope_key":scope}),(rival,detail)]))
+        detail["competition_scope_key"]=scope
+        from dataclasses import replace
+        self.assertIsNone(self.choices([(lead,{"competition_scope_key":scope}),
+                                       (replace(rival,mechanism=n),detail)]))
+
+    def test_identity_discovery_reused_with_original_admission_guard(self):
+        row=self.candidate,{"graded_binding_next_checks":[self.offer("pod-a")],
+                            "graded_binding_obligations":["B"]}
+        question,checks,_=self.choices([row])
+        plan=advice_decision(question,checks,3)
+        self.assertIn("pod-a",plan["selected"])
+        self.assertEqual(plan["quality_priority"]["selected_score"],[0,1,1,1])
+        self.assertNotIn("joint_priority",plan)
+        self.assertEqual(plan["verified_slots"],[])
+        for offer in (self.offer("unobserved"),self.offer("pod-a",99)):
+            row[1]["graded_binding_next_checks"]=[offer]
+            self.assertIsNone(self.choices([row]))
+
+
 if __name__ == "__main__":
     unittest.main()
