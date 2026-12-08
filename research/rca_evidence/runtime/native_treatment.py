@@ -16,6 +16,7 @@ from evidence_ledger import EvidenceLedger
 from semantic_shadow import semantic_shadow
 from native_cdea_acquisition import NativeCDEA
 from native_receipt_reuse import NativeReceiptReuse
+from native_context_projection import project_state
 from asrs import snapshot_hooks
 
 
@@ -112,7 +113,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                 def build(self,state):
                     if acquisition is not None:
                         acquisition.advance(agent.remaining)
-                    prompt=base.build(state)
+                    view,_=project_state(state) if cdea else (state,[])
+                    prompt=base.build(view)
                     if asrs and hooks.pending:
                         prompt+="\n\n## ASRS diagnostic feedback\n"+json.dumps(hooks.pending,ensure_ascii=False)
                         hooks.pending=None
