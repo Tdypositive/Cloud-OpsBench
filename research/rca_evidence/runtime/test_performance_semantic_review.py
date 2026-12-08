@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from evidence_ledger import EvidenceLedger
 from asrs_performance import performance_conditions
 from performance_semantic_review import prepare_packet, review_prompt, validate_response
-from test_asrs_performance import PerformanceTest
+import test_asrs_performance
 
 
 class SemanticReviewTest(unittest.TestCase):
@@ -15,7 +15,7 @@ class SemanticReviewTest(unittest.TestCase):
         def add(tool,args,raw):
             ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name=tool,
                 action_input=args,observation=raw,error=None))
-        add("GetAlerts",{},json.dumps(PerformanceTest().numeric_sample()))
+        add("GetAlerts",{},json.dumps(test_asrs_performance.PerformanceTest().numeric_sample()))
         add("GetAppYAML",{"app_name":"app"},
             "kind: Deployment\nmetadata:\n  name: app\n  namespace: demo\nspec: {}\n")
         add("ListCodeFiles",{"app_name":"app"},json.dumps({"service":"app","root":"code/app",

@@ -93,6 +93,30 @@ def audit_case(native, namespace):
                 counts["cpu_latency_code_scope_"+scope["status"]]+=1
                 counts["cpu_latency_listed_source_files"]+=scope["listed_count"] or 0
                 counts["cpu_latency_observed_source_files"]+=scope["observed_count"]
+                # Oracle-free target discovery, native tool opportunity
+                # probe only (not the historical Agent trajectory).
+                from types import SimpleNamespace
+                from evidence_ledger import EvidenceLedger
+                from asrs_performance import performance_conditions
+                ledger=EvidenceLedger(namespace)
+                def append(tool,args,raw,status):
+                    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,
+                        action_name=tool,action_input=args,observation=str(raw) if raw is not None else "",
+                        error=None if status=="observed" else "unverified_audit_return"))
+                append("GetAlerts",{},alerts,"observed")
+                append("GetAppYAML",{"app_name":name},values.get("app_yaml"),states["app_yaml"])
+                for _,tool,args,status,raw in code_rows:
+                    append(tool,args,raw,status)
+                candidate,detail=performance_conditions(ledger,
+                    {"root_cause":"pod_cpu_overload","fault_object":target},observable=True)
+                ready=detail["semantic_review_readiness"]
+                counts["cpu_latency_semantic_input_"+ready["status"]]+=1
+                if ready["status"]=="ready_for_semantic_review":
+                    counts["cpu_latency_semantic_input_source_characters"]+=sum(
+                        len(raw) for _,tool,_,status,raw in code_rows
+                        if tool=="GetSourceCode" and status=="observed")
+                    counts["cpu_latency_semantic_input_files"]+=ready["source_count"]
+                assert not ready["native_acceptance_authorized"]
                 summary = log_context(values.get("error_logs"), summary=True)
                 recent = log_context(values.get("recent_logs"))
                 topology = dependency_context(values.get("dependencies"), name)
