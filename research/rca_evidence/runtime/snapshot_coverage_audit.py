@@ -65,8 +65,19 @@ def consolidate(directory):
         if len(bml) != probe["bml_supported"] or fully != probe["fully_qualified"] or opportunities != probe["cases_with_unique_local_ablation_opportunity"]:
             raise ValueError("Native case rows disagree with summary")
         x.update(c["conditions"]["X"] for c in bml)
+        graded = [g for row in rows for g in row["graded_local_opportunities"]]
+        statuses = Counter(g["terminal_status"] for g in graded)
+        if len(graded) != len(bml) or dict(statuses) != probe["graded_candidate_terminal_statuses"]:
+            raise ValueError("Graded adjudication rows disagree with BML opportunity census")
+        if any(g["terminal_status"] == "resolved_bounded_local" and
+               (g.get("bounded_certificate") or {}).get("X_local") != "supported" for g in graded):
+            raise ValueError("Unqualified local confirmation in native opportunity audit")
+        matrix = Counter(r["state"] for g in graded for r in g.get("rival_matrix", []))
         summary[category] = {"cases":len(cases), "local_bml_unique_case_opportunities":opportunities,
-                             "bml_supported_candidates":len(bml), "fully_qualified_candidates":fully}
+                             "bml_supported_candidates":len(bml), "fully_qualified_candidates":fully,
+                             "graded_terminal_statuses":dict(statuses),
+                             "candidates_with_contributing_constraints":sum(bool(g.get("contributing_constraints")) for g in graded),
+                             "rival_matrix_states":dict(matrix)}
     inventory = {row["case"] for row in audit["cases"]}
     if not identities <= inventory:
         raise ValueError("Native probe case missing from source inventory")
@@ -75,6 +86,9 @@ def consolidate(directory):
             "all_source_inventory_cases":len(inventory), "source_read_errors":len(audit["read_errors"]),
             "oracle_native_probe_cases":len(identities), "unprobed_source_inventory_by_group":dict(unprobed),
             "by_category":summary, "local_bml_unique_case_opportunities":sum(r["local_bml_unique_case_opportunities"] for r in summary.values()),
+            "graded_terminal_statuses":dict(sum((Counter(r["graded_terminal_statuses"]) for r in summary.values()), Counter())),
+            "candidates_with_contributing_constraints":sum(r["candidates_with_contributing_constraints"] for r in summary.values()),
+            "rival_matrix_states":dict(sum((Counter(r["rival_matrix_states"]) for r in summary.values()), Counter())),
             "bml_supported_candidates_by_x":dict(x),
             "fully_qualified_candidates":sum(r["fully_qualified_candidates"] for r in summary.values()),
             "unmapped_requirements":audit["unmapped_requirements"], "strict_x_source_audit":x_construction_audit(),
