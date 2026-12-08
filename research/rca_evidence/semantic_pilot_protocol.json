@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "scope": "development_only_independent_semantic_comparison_not_eighth_agent_experiment",
+  "cohort_manifest_id": "f9c905f036df4cd300f87e2a7de8039437820df4d9bd06260ca5a0bab25d4d50",
+  "arms": [
+    "signal_only",
+    "signal_code",
+    "full_context"
+  ],
+  "cases": 26,
+  "source_files": 78,
+  "planned_requests": 78,
+  "model": "qwen3.8-flash",
+  "temperature": 0.6,
+  "review_tokens": 2048,
+  "qwen": true,
+  "automatic_retries": 0,
+  "order": "rotate_arms_by_frozen_item_index",
+  "evaluation": "paired_post_response_original_JRA",
+  "output_policy": "private_local_directory_no_public_raw_artifact",
+  "native_acceptance_authorized": false
+}
