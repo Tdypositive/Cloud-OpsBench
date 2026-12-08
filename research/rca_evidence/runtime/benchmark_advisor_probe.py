@@ -113,7 +113,7 @@ def paired_bml_transitions(records):
 
 
 def competition_followup_summary(records, field="competition_followup_probes"):
-    counts, statuses, witness_kinds, terminal = Counter(), Counter(), Counter(), Counter()
+    counts, statuses, witness_kinds, terminal, read_types = Counter(), Counter(), Counter(), Counter(), Counter()
     for row in records:
         for probe in row.get(field, []):
             if probe.get("terminal_status"):
@@ -122,6 +122,7 @@ def competition_followup_summary(records, field="competition_followup_probes"):
             counts["probes_with_reads"] += bool(probe["reads"])
             counts["native_reads"] += len(probe["reads"])
             statuses.update(r["status"] for r in probe["reads"])
+            read_types.update(str(r["action"]["tool"]) + ":" + str(r["action"]["arguments"].get("resource_type", "")) + ":" + r["status"] for r in probe["reads"])
             before, after = probe["initial_gap"] or {}, probe["final_gap"] or {}
             old = {r["cause"] for r in before.get("rivals", []) if r.get("capture_counterwitness")}
             new = {r["cause"] for r in after.get("rivals", []) if r.get("capture_counterwitness")}
@@ -131,7 +132,7 @@ def competition_followup_summary(records, field="competition_followup_probes"):
             final = probe["final_conditions"].get(probe["proposed"], {})
             counts["probes_with_x_supported"] += final.get("X") == "supported"
     return {"counts": dict(counts), "read_statuses": dict(statuses), "new_witness_kinds": dict(witness_kinds),
-            "terminal_statuses": dict(terminal),
+            "terminal_statuses": dict(terminal), "read_types":dict(read_types),
             "scope": "separate_extra_two_read_budget_not_advisor_cost_or_accuracy"}
 
 
@@ -185,6 +186,7 @@ def summarize(records):
     summary["competition_summary"] = competition_summary(records)
     summary["competition_followup_summary"] = competition_followup_summary(records)
     summary["graded_competition_followup_summary"] = competition_followup_summary(records, "graded_competition_followup_probes")
+    summary["graded_capture_audit_summary"] = competition_followup_summary(records, "graded_capture_audit_probes")
     summary["paired_bml_transitions"] = paired_bml_transitions(records)
     summary["paired_first_bml"] = paired_first_bml(records)
     priority = {"cdea": Counter(), "direct_fill": Counter()}
