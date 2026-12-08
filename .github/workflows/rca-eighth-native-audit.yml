@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0e94e70a3d204df689a7411438d060907ecbb3fe
+          ref: 8be8ea0bf0c7e6ddacd766de765cc4c695a1e69e
           path: audit-code
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -90,6 +90,10 @@ jobs:
           for row in a["rows"]:
               print(json.dumps({"native_audit_row":row},sort_keys=True))
           PY
+      - name: Replay lossless projection on original diagnostic requests
+        run: |
+          python -m unittest discover -s audit-code/research/rca_evidence/runtime -p 'test_native_context_projection.py'
+          python audit-code/research/rca_evidence/runtime/eighth_context_replay.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs"
       - uses: actions/upload-artifact@v4
         with:
           name: eighth-native-structural-audit
