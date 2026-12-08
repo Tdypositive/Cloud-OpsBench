@@ -42,7 +42,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             continue
         if competition_mode:
             from asrs_competition_plan import rival_read_set
-            checks, together, read_scope = rival_read_set(info)
+            checks, together, read_scope = rival_read_set(info, graded=include_material_rivals)
         else:
             checks, together, read_scope = info.get("next_checks", []), bool(info.get("all_next_checks_required")), "local_condition"
         if not checks:
