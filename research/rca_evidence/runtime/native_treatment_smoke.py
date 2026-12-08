@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 import sys
+import os
+import shutil
 
 from native_baseline import ROOT,execute as baseline,native_module
 from native_treatment import execute as treatment
@@ -168,6 +170,16 @@ def main():
             pass
         else:
             raise AssertionError("Offline fixture admitted as a paid experiment result")
+        retained=os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
+        if retained:
+            from native_main_experiment import arm_path,write,read
+            target=Path(retained).resolve()
+            target.mkdir(parents=True,exist_ok=True,mode=0o700)
+            if (target/"plan.json").exists():
+                assert read(target/"plan.json")==plan
+            else:
+                write(target/"plan.json",plan)
+            shutil.copytree(out,arm_path(target,case,arm))
         print(json.dumps({"native_main_arm":mode,"cdea":cdea,"asrs":asrs,"status":result["status"],
             "first_prompt_equal":True,"all_diagnostic_requests_equal":diagnostics==reference,
             "diagnostic_calls":len(diagnostics),"semantic_calls":sum(k=="semantic" for k,_ in calls),
