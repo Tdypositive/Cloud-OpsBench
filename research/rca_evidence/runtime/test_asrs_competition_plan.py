@@ -114,6 +114,20 @@ class CompetitionPlanTest(unittest.TestCase):
         self.assertIsNone(wire)
         self.assertNotIn("competition_gaps", plan)
 
+    def test_graded_material_rival_can_be_investigated_without_equating_scopes(self):
+        row = self.row(cause="other_family", scope=["other", "demo", "app/app"], mechanism=self.positive)
+        evaluated = [(self.lead, self.lead_info), row]
+        old, wire = self.plan([row])
+        self.assertIsNone(wire)
+        plan, wire = snapshot_read_plan(evaluated, self.lead.identity, self.ledger,
+                                  self.registry, (), 2, "cdea",
+                                  investigate_competitors=True, include_material_rivals=True)
+        self.assertEqual(wire["arguments"]["name"], "node-a")
+        extra = plan["competition_gaps"]["additional_material_candidates"]
+        self.assertEqual(extra[0]["scope_key"], ["other", "demo", "app/app"])
+        self.assertEqual(extra[0]["state"], "unknown_current_read_available")
+        self.assertEqual(plan["verified_slots"], [])
+
     def test_attempted_reads_do_not_reenter_pool(self):
         plan, wire = self.plan([self.row()])
         plan, wire = self.plan([self.row()], attempted={plan["selected"]})
