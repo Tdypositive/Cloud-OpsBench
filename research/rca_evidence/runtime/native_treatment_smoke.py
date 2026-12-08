@@ -153,6 +153,21 @@ def main():
             assert sum(row.get("status")=="read" for row in advice)<=len(automatic)
             if asrs:
                 assert events[-1]["decision"]=="accept" and not events[-1].get("asrs_error")
+        # Validate actual completed native traces through the same main
+        # experiment result guard; offline fixtures cannot be scored as live.
+        from native_main_experiment import make_plan,arm_record,write_execution,ARMS
+        arm=ARMS[("baseline","cdea","asrs","combined").index(mode)]
+        plan=make_plan(ROOT,[case],cohort_digest=None,model="fixture",temperature=0.6,
+            qwen=True,settings={"tools":20,"models":20,"diagnostic_tokens":550,"review_tokens":2048},seed=1)
+        write_execution(out,arm,plan,0,fixture=True)
+        checked=arm_record(out,case,arm,plan,allow_fixture=True)
+        assert checked["model_calls"]==result["model_calls"]
+        try:
+            arm_record(out,case,arm,plan)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Offline fixture admitted as a paid experiment result")
         print(json.dumps({"native_main_arm":mode,"cdea":cdea,"asrs":asrs,"status":result["status"],
             "first_prompt_equal":True,"all_diagnostic_requests_equal":diagnostics==reference,
             "diagnostic_calls":len(diagnostics),"semantic_calls":sum(k=="semantic" for k,_ in calls),
