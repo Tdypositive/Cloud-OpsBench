@@ -710,6 +710,64 @@ def main(data_root):
         print(json.dumps({"graded_local_accept_hook_fixture":{"native_status":route["status"],
                          "terminal_status":route_gate["terminal_status"],"model_calls":len(service_calls),
                          "tool_calls":route["tools"],"live_model_requests":0}}))
+        # Native startup case, fixed responses. The positive result must
+        # traverse the actual hook and numbered review, not just the gate.
+        from independent_evidence import capturing_hook, save_observations
+        from fixed_prefix_review import restore_prefix, compare_prefix
+        from asrs_workload import DNS, IMAGE, PULL_SECRET
+        for observable_policy, review_verdict in ((False,"supported"), (True,"supported"), (True,"unknown")):
+            ns, app, rs_name = "boutique", "adservice", "adservice-7b5ff9bbd7"
+            pred = [{"rank":i,"fault_object":"app/"+app,"root_cause":cause}
+                    for i,cause in enumerate((DNS,IMAGE,PULL_SECRET),1)]
+            submit = {"key_evidence_summary":"Native waiting-container DNS observation fixture.",
+                      "top_3_predictions":pred}
+            scripted = iter([("DescribeResource", {"resource_type":kind,"namespace":ns,"name":name})
+                            for kind,name in (("pods",rs_name+"-r2s5r"),("replicasets",rs_name),("deployments",app))]
+                            + [("Submit",submit)])
+            calls = []
+            def startup_completion(**kwargs):
+                if kwargs.get("response_format"):
+                    calls.append("review")
+                    context=json.loads(kwargs["messages"][0]["content"].rsplit("\n",1)[-1])
+                    ids=[span["id"] for row in context["observations"] if row["status"]=="observed"
+                         for span in row["spans"] if "no such host" in span["text"] or "ErrImagePull" in span["text"]]
+                    if not ids:
+                        raise AssertionError("Native startup evidence missing from review")
+                    content=json.dumps({"candidate_id":"C1","verdict":review_verdict,
+                                        "evidence_ids":ids[:3] if review_verdict=="supported" else []})
+                else:
+                    calls.append("diagnostic")
+                    action,args=next(scripted)
+                    content=f"Thought: Native startup observation fixture.\nAction: {action}\nAction Input: {json.dumps(args)}"
+                return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),
+                    finish_reason="stop")],usage=None,model="local-startup-fixture",id="local-fixture")
+            sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=startup_completion)))
+            destination=path/f"observable-startup-{observable_policy}-{review_verdict}"
+            factory,captured=capturing_hook(snapshot_hooks(runtime, observable=observable_policy,
+                graded_bounded=not observable_policy))
+            with metadata_canary(Path(data_root).resolve()/"benchmark/boutique/startup/1") as isolation:
+                sdk.chat.completions.create=guarded_completion(sdk.chat.completions.create,isolation)
+                native_result=runtime.kernel.dispatch("boutique/startup/1",destination,
+                    r.Settings(tools=3,models=10),sdk,factory,quota_online.QuotaContext)
+            verify_isolation(isolation)
+            save_observations(destination,captured)
+            event=json.loads((destination/"reviews.json").read_text(encoding="utf-8"))[-1]
+            gate=event.get("asrs_decision",{})
+            should_accept=observable_policy and review_verdict=="supported"
+            if ((native_result["status"]=="accept") != should_accept or bool(native_result["predictions"]) != should_accept
+                    or calls.count("review")!=1 or event.get("asrs_error")
+                    or gate.get("conditions",{}).get(DNS+"@app/"+app,{}).get("X")!="unknown"):
+                raise ValueError("Native observable startup acceptance/review guard failed")
+            if should_accept and gate.get("terminal_status")!="resolved_observable_local":
+                raise ValueError("Native observable startup did not use the new qualification path")
+            ledger=restore_prefix(destination,ns)
+            compared=compare_prefix(ledger,pred,runtime,runtime.component.load_rules())
+            if (compared["graded_bounded"]["decision"]!="abstain"
+                    or compared["observable_sufficient"]["decision"]!="accept"):
+                raise ValueError("Native same-prefix qualification comparison failed")
+            print(json.dumps({"observable_startup_native_fixture":{"observable":observable_policy,
+                "review":review_verdict,"status":native_result["status"],"model_calls":len(calls),
+                "raw_prefix_reproduced":True,"live_model_requests":0}}))
         # Withhold the first Pod/ReplicaSet reads from the existing native
         # route fixture. Verify the graded runtime tries actual inventory
         # discovery, and never treats a name match as proof of ownership.
