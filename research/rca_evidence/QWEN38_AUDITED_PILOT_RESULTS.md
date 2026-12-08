@@ -22,7 +22,7 @@
 - 16次分级运行：8次局部 B/M/L 全支持且 X 未知、暂定归因；7次 stalled；1次 max_steps。
 - 15次到达审计门控，最终均无可选自动动作、无局部证书、无冲突候选；5次主候选 B/M/L 全 unknown，2次 B supported 但 M/L unknown，8次 B/M/L supported。
 - 8次局部暂定归因均经历了先复核、自动取证、重新草拟与再复核；19次自动读取均为实际 read，没有重复自动动作尝试。不能将重复复核等同于重复取证。
-- 15个最终复核事件均匹配主候选，14个 supported，1个 conflict。没有记录到 validator_error。
+- 15个最终复核事件中14个匹配主候选、1个不匹配；14个 supported（其中1个不匹配），1个 conflict。没有记录到 validator_error。
 - 最终竞争规划的52条状态记录（非52个独立竞争机制）：18 unknown_no_admitted_batch，14 unknown_no_validated_offer，11 not_bound，7 unknown_capture_counterwitness_only，2 unknown_capture_context_no_stop_effect。不能将这些未知解释认定为已排除。
 - D的30调用预算耗尽运行没有进入 ASRS 复核；不能归因于 ASRS 自动读循环。B也有一次预算耗尽。
 - C/D 的19次可行自动计划在相同动作池的两策略选择全部相同；不支持声称 CDEA 在这部分产生不同策略收益。
