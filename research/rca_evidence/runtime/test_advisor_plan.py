@@ -161,5 +161,30 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertEqual(result["verified_slots"],[])
 
 
+    def test_observed_competition_prioritized_without_invented_lead(self):
+        from asrs_decision import Candidate, Finding
+        p=Finding(frozenset({1}))
+        u=Finding()
+        lead=Candidate("lead@app/demo","snapshot",p,p,p,u)
+        rival=Candidate("rival@app/demo","snapshot",p,p,u,u)
+        scope=["effect","demo","app/demo"]
+        detail={"competition_scope_key":scope,"next_checks":[self.offer("pod-c")],
+                "next_check_obligations":["L"]}
+        ordinary=self.row(["pod-a","pod-b"])
+        ordinary[1].update(next_check_obligations=["M","L"],read_goal_kind="local_link_test")
+        rows=[(lead,{"competition_scope_key":scope}),(rival,detail),ordinary]
+        question,checks,_=self.choices(rows)
+        plan=advice_decision(question,checks,3)
+        self.assertIn("pod-c",plan["selected"])
+        self.assertEqual(plan["joint_priority"]["selected_score"][0],1)
+        self.assertEqual(plan["verified_slots"],[])
+        for different in (["different"],None):
+            detail["competition_scope_key"]=different
+            question,checks,_=self.choices(rows)
+            plan=advice_decision(question,checks,3)
+            self.assertNotIn("joint_priority",plan)
+            self.assertIn("pod-a",plan["selected"])
+
+
 if __name__ == "__main__":
     unittest.main()
