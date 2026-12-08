@@ -162,6 +162,22 @@ def main():
                 assert shadow["status"]=="displayed_source_scope_incomplete"
             else:
                 assert shadow is None
+            if mode.startswith("active_") or mode=="resource_supported":
+                # Exercise the actual report guard on a completed native trace.
+                from run_development import arm_record
+                mode_name="assisted" if mode.startswith("active_") else "shadow"
+                (dest/"execution.json").write_text(json.dumps({"semantic_mode":mode_name,
+                    "ranking_mode":"quality","elapsed_seconds":0}),encoding="utf-8")
+                checked=arm_record(dest,"cdea_semantic_"+mode_name,case)
+                assert checked["status"]==result["status"]
+                if should_accept:
+                    # A shadow arm must never obtain credit for active stopping.
+                    try:
+                        arm_record(dest,"cdea_semantic_shadow",case)
+                    except ValueError:
+                        pass
+                    else:
+                        raise AssertionError("Active trace accepted as shadow control")
             print(json.dumps({"native_semantic_shadow":mode,"status":result["status"],
                               "model_calls":result["model_calls"],"semantic_calls":calls.count("semantic"),
                               "tokens":account["total_tokens"],"automatic_source_reads":len(reads),"live_model_requests":0}))
