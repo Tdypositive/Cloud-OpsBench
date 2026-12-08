@@ -270,9 +270,11 @@ def probe_creation(root):
                          for cause in sorted(CREATION_CAUSES - {ACCOUNT_CAUSE})] if failed else []
             proposals += [{"root_cause": ACCOUNT_CAUSE, "fault_object": "app/" + name} for name in failed]
             conditions, assessed = [], []
+            evaluated = []
             for proposal in proposals:
                 candidate, details = evaluate_snapshot(ledger, proposal, runtime.component, rules)
                 assessed.append(candidate)
+                evaluated.append((candidate, details))
                 verdicts = {k: v.value for k, v in candidate.conditions.items()}
                 conditions.append({"identity": candidate.identity, "conditions": verdicts,
                                    "link_limit": details.get("link_limit"),
@@ -282,8 +284,13 @@ def probe_creation(root):
                      if decide(assessed, scope="snapshot", proposed=candidate.identity, format_valid=True,
                                remaining_tools=0, remaining_models=0,
                                acceptance_policy="bml_ablation")["decision"] == "accept"]
+            from asrs_bounded import graded_decide
+            graded = [graded_decide(evaluated, proposed=c.identity, format_valid=True,
+                                    remaining_tools=0, remaining_models=0)
+                      for c in assessed if all(c.conditions[k] == "supported" for k in "BML")]
             rows.append({"case": case, "native_reads": len(ledger.entries), "bound_failed_workloads": len(failed),
-                         "candidates": conditions, "local_ablation_opportunities": local})
+                         "candidates": conditions, "local_ablation_opportunities": local,
+                         "graded_local_opportunities": graded})
     candidates = [c for row in rows for c in row["candidates"]]
     bml = [c for c in candidates if all(c["conditions"][k] == "supported" for k in "BML")]
     return {"scope": "oracle_native_read_opportunity_not_agent_performance",
@@ -292,6 +299,12 @@ def probe_creation(root):
             "bml_supported_by_x": dict(Counter(c["conditions"]["X"] for c in bml)),
             "fully_qualified": sum(all(v == "supported" for v in c["conditions"].values()) for c in candidates),
             "cases_with_unique_local_ablation_opportunity": sum(bool(r["local_ablation_opportunities"]) for r in rows),
+            "graded_candidate_terminal_statuses": dict(Counter(g["terminal_status"] for row in rows
+                                                       for g in row["graded_local_opportunities"])),
+            "graded_bounded_accepted_cases": sum(any(g["terminal_status"] == "resolved_bounded_local" for g in
+                                                    row["graded_local_opportunities"]) for row in rows),
+            "graded_provisional_cases": sum(any(g["terminal_status"] == "provisionally_resolved" for g in
+                                                row["graded_local_opportunities"]) for row in rows),
             "case_rows": rows, "live_model_requests": 0}
 
 
