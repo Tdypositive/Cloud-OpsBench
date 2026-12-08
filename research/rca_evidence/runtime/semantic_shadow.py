@@ -8,7 +8,8 @@ from contextvars import ContextVar
 from copy import deepcopy
 import json
 
-from performance_semantic_review import prepare_packet, review_prompt, validate_response
+from performance_semantic_review import prepare_packet, review_prompt
+from semantic_response_normalization import normalize_response
 
 _ACTIVE = ContextVar("performance_semantic_shadow", default=None)
 
@@ -116,7 +117,7 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
             response = json.loads(row.get("text"))
         except (TypeError, json.JSONDecodeError):
             response = None
-        verified = validate_response(packet, response)
+        verified = normalize_response(packet, response)
         if verified is None:
             result["status"] = "semantic_review_invalid_response"
         else:
