@@ -116,5 +116,74 @@ class SemanticReviewTest(unittest.TestCase):
         self.assertEqual(c.conditions["M"],"unknown")
 
 
+    def test_shadow_dispatch_is_opt_in_charged_and_reused(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from model_runtime import BudgetModel
+        from semantic_shadow import semantic_shadow, assess_shadow
+        from experiment_execution import model_accounting
+        ledger,c,info=self.fixture()
+        packet=prepare_packet(ledger,c,info)["packet"]
+        calls=[]
+        def completion(**kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+                content=json.dumps(self.answer(packet))),finish_reason="stop")],
+                usage=SimpleNamespace(model_dump=lambda **_:{"prompt_tokens":30,"completion_tokens":20}),
+                model="fixture",id="semantic-1")
+        sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+        state=SimpleNamespace(max_steps=1,finished=False,stop_reason=None)
+        def run(remaining=1):
+            return assess_shadow(state,ledger,c,info,remaining_models=remaining,review_tokens=2048)
+        self.assertIsNone(run())
+        with TemporaryDirectory() as tmp, semantic_shadow():
+            model=BudgetModel(sdk,state,Path(tmp)/"model.jsonl")
+            self.assertEqual(run(0)["status"],"semantic_review_budget_exhausted")
+            result=run()
+            self.assertEqual(result["comparative_verdict"],"resource_pressure_more_supported")
+            self.assertEqual(result["model_calls"],1)
+            self.assertFalse(result["native_acceptance_authorized"])
+            self.assertEqual(run(0)["model_calls"],0)
+            self.assertTrue(run(0)["reused"])
+            self.assertEqual(len(calls),1)
+            self.assertEqual(calls[0]["max_completion_tokens"],2048)
+            self.assertEqual(calls[0]["response_format"],{"type":"json_object"})
+            self.assertEqual(model.records[0]["request_kind"],"performance_semantic_shadow")
+            self.assertEqual(model_accounting(model.journal)["total_tokens"],50)
+            self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertIsNone(run())
+
+    def test_shadow_malformed_and_provider_failure_are_charged_once(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from model_runtime import BudgetModel
+        from semantic_shadow import semantic_shadow, assess_shadow
+        ledger,c,info=self.fixture()
+        for failure,expected in (("malformed","semantic_review_invalid_response"),
+                                 ("truncated","semantic_review_incomplete_response"),
+                                 ("provider","semantic_review_provider_failure")):
+            calls=[]
+            def completion(**kwargs):
+                calls.append(kwargs)
+                if failure=="provider":
+                    raise RuntimeError("fixture")
+                return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="not json"),
+                    finish_reason="length" if failure=="truncated" else "stop")],
+                    usage=None,model="fixture",id="r")
+            sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+            state=SimpleNamespace(max_steps=4,finished=False,stop_reason=None)
+            with TemporaryDirectory() as tmp, semantic_shadow():
+                model=BudgetModel(sdk,state,Path(tmp)/"model.jsonl")
+                for n in (1,0):
+                    result=assess_shadow(state,ledger,c,info,remaining_models=4,review_tokens=2048)
+                    self.assertEqual(result["status"],expected)
+                    self.assertEqual(result["model_calls"],n)
+                    self.assertFalse(result["native_acceptance_authorized"])
+                self.assertEqual(len(model.records),1)
+                self.assertEqual(len(calls),1)
+                self.assertFalse(state.finished)
+                self.assertIsNone(state.stop_reason)
+
+
 if __name__=="__main__":
     unittest.main()
