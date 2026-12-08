@@ -13,7 +13,7 @@ _RUNTIME_EXCEPTION = re.compile(r"\b(?:NullPointerException|IndexOutOfBoundsExce
     r"ZeroDivisionError|TypeError|ReferenceError|segmentation fault|"
     r"panic: runtime error)\b", re.I)
 _RPC = re.compile(r"\b(?:rpc error|grpc)\b", re.I)
-_CANCEL = re.compile(r"\b(?:context cancelle?d|code\s*=\s*cancel(?:led|ed))\b", re.I)
+_CANCEL = re.compile(r"\b(?:context cancell?ed|code\s*=\s*cancel(?:led|ed))\b", re.I)
 _DEADLINE = re.compile(r"\b(?:deadline exceeded|DeadlineExceeded)\b", re.I)
 
 
