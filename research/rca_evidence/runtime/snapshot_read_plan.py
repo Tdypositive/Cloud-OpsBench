@@ -45,6 +45,8 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             checks, together, read_scope = rival_read_set(info, graded=include_material_rivals)
         else:
             checks, together, read_scope = info.get("next_checks", []), bool(info.get("all_next_checks_required")), "local_condition"
+            if include_material_rivals and not checks and info.get("graded_binding_next_checks"):
+                checks, together, read_scope = info["graded_binding_next_checks"], False, "identity_discovery"
         if not checks:
             continue
         current, rejected = {}, 0
