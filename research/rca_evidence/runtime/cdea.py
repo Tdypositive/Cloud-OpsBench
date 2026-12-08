@@ -48,8 +48,10 @@ def advice_decision(question, checks, remaining, strategy="cdea"):
         # A filtered member of a joint batch is not a completed observation.
         decision_groups = {group for check in checks for group in getattr(check, "decision_groups", ())}
         condition_groups = {group for check in checks for group in getattr(check,"condition_groups",())}
+        competition_groups = {group for check in checks for group in getattr(check,"competition_groups",())}
         branches = tuple(Branch(repr(sorted(batch)), goal, question, (batch, goal) in decision_groups,
-                                frozenset(k for g, slots, k in condition_groups if g==batch and slots==goal))
+                                frozenset(k for g, slots, k in condition_groups if g==batch and slots==goal),
+                                frozenset(p for g, slots, p in competition_groups if g==batch and slots==goal))
                          for batch, goal in sorted(groups, key=lambda g: (sorted(g[0]), sorted(g[1]))))
     else:
         branches = tuple(Branch("supports", action.outputs, question) for action in actions)
