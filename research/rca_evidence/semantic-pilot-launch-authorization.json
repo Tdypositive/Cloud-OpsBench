@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "authorize_paid_development": true,
+  "pilot": "independent_semantic_comparison",
+  "frozen_revision": "47c8bafc5cfcabebf84d657345f3f44b50c7ca77",
+  "design_id": "4ee875c965937dd7e6bf70aaa0c0a064e581b15409f0ab20a582ab773929386a",
+  "maximum_provider_requests": 78,
+  "encrypted_trace_archive_required": true
+}
