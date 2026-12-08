@@ -21,6 +21,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     lead_options = ()
     competition = None
     competition_mode = False
+    lead_row = next(((c,d) for c,d in evaluated if c.identity==proposed),None)
     if investigate_competitors:
         from asrs_competition_plan import competition_gaps
         competition = competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining,
@@ -104,6 +105,14 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             # Local rival tests can change an explicit competing attribution.
             if competition_mode and read_scope=="local_condition" and targets:
                 batch["decision_test"]=True
+            # Only independently admitted local tests of an actual blocking
+            # rival receive explicit pairwise competition obligations.
+            # Unknown cross-scope relevance is not proven discrimination.
+            if lead_row and candidate.identity!=proposed and targets and read_scope=="local_condition":
+                from asrs_relations import assess_relation, Obligation
+                relation=assess_relation(*lead_row,candidate,info)
+                if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
+                    batch.setdefault("competition_targets",set()).add((proposed,candidate.identity))
     # A rival may fit the total budget in isolation yet be impossible to
     # finish without spending calls required by the lead. Count shared reads
     # once, and only expose a rival goal if at least one joint completion fits.
@@ -136,11 +145,13 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             if not batch["together"]:
                 branches.append(Branch(batch_key, frozenset({slot}),
                                        "re-evaluate candidates sharing this requested read batch",
-                                       bool(batch.get("decision_test")),frozenset(batch.get("condition_targets",()))))
+                                       bool(batch.get("decision_test")),frozenset(batch.get("condition_targets",())),
+                                       frozenset(batch.get("competition_targets",()))))
         if batch["together"]:
             branches.append(Branch(batch_key, frozenset(slots),
                                    "re-evaluate candidates after all currently required reads",
-                                   bool(batch.get("decision_test")),frozenset(batch.get("condition_targets",()))))
+                                   bool(batch.get("decision_test")),frozenset(batch.get("condition_targets",())),
+                                   frozenset(batch.get("competition_targets",()))))
     # Historical policies retain the lead requirement. The explicit new
     # graded mode may recover a different candidate without a lead batch.
     reserve = lead_reachable and remaining == lead_minimum
