@@ -2,7 +2,7 @@ name: Qwen 3.8 Flash independent semantic comparison pilot
 on:
   push:
     branches: [research/rca-cdea-quality-first]
-    paths: ['research/rca_evidence/semantic-pilot-authorization.json']
+    paths: ['research/rca_evidence/semantic-pilot-launch-authorization.json']
 permissions:
   contents: read
 concurrency:
@@ -15,7 +15,6 @@ jobs:
     timeout-minutes: 180
     env:
       RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
-      PILOT_DIR: ${{ runner.temp }}/rca-semantic-pilot
       PYTHONPATH: research/rca_evidence/runtime
     steps:
       - uses: actions/checkout@v4
@@ -25,12 +24,12 @@ jobs:
       - name: Verify newly added explicit paid authorization
         run: |
           set -eu
-          marker=research/rca_evidence/semantic-pilot-authorization.json
+          marker=research/rca_evidence/semantic-pilot-launch-authorization.json
           test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$marker")"
           python - <<'PY'
           import json
           from pathlib import Path
-          assert json.loads(Path("research/rca_evidence/semantic-pilot-authorization.json").read_text()) == {
+          assert json.loads(Path("research/rca_evidence/semantic-pilot-launch-authorization.json").read_text()) == {
               "schema":1,"authorize_paid_development":True,"pilot":"independent_semantic_comparison",
               "frozen_revision":"47c8bafc5cfcabebf84d657345f3f44b50c7ca77",
               "design_id":"4ee875c965937dd7e6bf70aaa0c0a064e581b15409f0ab20a582ab773929386a",
@@ -43,6 +42,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Set isolated runner temporary directory
+        run: echo "PILOT_DIR=$RUNNER_TEMP/rca-semantic-pilot" >> "$GITHUB_ENV"
       - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - name: Verify frozen code and native evidence design offline
         run: |
