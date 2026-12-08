@@ -81,6 +81,32 @@ def audit(source_root=HERE, roots=ROOTS):
             "live_model_requests":0}
 
 
+RESTORED_DIRECT = ("claim_integration","claim_review","creation_failure","numbered_review",
+                   "predicates","quota_scope","shared_gap_loop")
+
+
+def audit_restored(modules):
+    """Inspect actual loaded bytes of direct restored dependencies.
+
+    Report hits for manual review; a historical standalone entry point is
+    not necessarily an active diagnostic rule. Do not inspect saved results.
+    """
+    rows, missing = [], []
+    for name in RESTORED_DIRECT:
+        source = getattr(modules.get(name),"__file__",None)
+        if not source or not Path(source).is_file():
+            missing.append(name)
+            continue
+        path = Path(source).resolve()
+        findings,_ = inspect_source(path.read_text(encoding="utf-8"),name+".py")
+        rows.append({"module":name,"findings":findings,
+                     "restored_workspace":any(parent.name.startswith("rca-v31-runtime-")
+                                              for parent in path.parents)})
+    return {"scope":"actual_loaded_direct_restored_sources_tripwire_not_all_transitive_code",
+            "modules":rows,"missing":missing,"findings":sum(len(r["findings"]) for r in rows),
+            "live_model_requests":0}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path,required=True)
