@@ -15,6 +15,10 @@ import json
 from cdea_actions import validated_arguments
 
 STATIC_READS=frozenset({"GetSourceCode","ListCodeFiles","GetRecentLogs","GetErrorLogs"})
+# Development control, not a fitted threshold or reduced global budget.
+# Four consecutive reuse attempts, after explicit guidance, supply no new
+# snapshot evidence. Preserve a distinct unresolved termination status.
+REUSE_STALL_LIMIT=4
 
 
 def reusable_receipt(ledger,registry,tool,args):
@@ -40,19 +44,28 @@ class NativeReceiptReuse:
         self.executor,self.ledger,self.registry,self.hooks=executor,ledger,registry,hooks
         self.pending=None
         self.records=[]
+        self._reuse_streak=0
+        self._receipt_version=None
 
     def execute(self,action_name,action_input):
         if self.pending is not None:
             raise RuntimeError("Unconsumed receipt reuse")
         source=reusable_receipt(self.ledger,self.registry,action_name,action_input)
         if source is None:
+            self._reuse_streak=0
             return self.executor.execute(action_name,action_input)
+        version=frozenset((e["step"],e["observation_sha256"]) for e in self.ledger.entries)
+        self._reuse_streak=self._reuse_streak+1 if version==self._receipt_version else 1
+        self._receipt_version=version
         self.pending={"requested_tool":action_name,"requested_arguments":action_input,
                       "source_step":source["step"],"observation_sha256":source["observation_sha256"]}
         ref=("native Step " if source["step"]>0 else "recorded CDEA receipt ")+str(source["step"])
         message=("Identical immutable snapshot observation already available at "+ref+
                  ". No new tool execution or evidence. Use the original observation already in this prompt; "
                  "do not repeat this exact read. Investigate a different unresolved question or submit if sufficient.")
+        if self._reuse_streak>=2:
+            message+=(" Repeated immutable reads cannot resolve uncertainty. Choose a genuinely different "
+                      "registered investigation or use the normal Submit protocol if supported.")
         return {"success":True,"observation":message,"error":None,"latency":0.0}
 
     def before_action(self,state,action_name,action_input):
@@ -60,12 +73,20 @@ class NativeReceiptReuse:
 
     def after_action(self,state,step):
         if self.pending is None:
+            self._reuse_streak=0
             return self.hooks.after_action(state,step)
         row=self.pending
         self.pending=None
         if (step.action_type!="tool" or step.action_name!=row["requested_tool"]
                 or step.action_input!=row["requested_arguments"] or step.error):
             raise RuntimeError("Receipt reuse and native step disagree")
+        row["consecutive_reuses"]=self._reuse_streak
+        if state is not None and self._reuse_streak>=REUSE_STALL_LIMIT:
+            # Only an unresolved execution-loop termination; never a
+            # synthesized Submit, and never an ASRS acceptance.
+            state.finished=True
+            state.stop_reason="stalled_no_progress"
+            row["loop_termination"]=True
         self.records.append(dict(row,step=step.step_id))
         # Do not append a synthetic observation to the evidence ledger.
         return replace(step,action_type="internal",action_name="ReuseObservation",
