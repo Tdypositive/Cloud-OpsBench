@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8be8ea0bf0c7e6ddacd766de765cc4c695a1e69e
+          ref: ef1606559b287edef6b0cbfcbaecd212b4054fd1
           path: audit-code
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -94,6 +94,8 @@ jobs:
         run: |
           python -m unittest discover -s audit-code/research/rca_evidence/runtime -p 'test_native_context_projection.py'
           python audit-code/research/rca_evidence/runtime/eighth_context_replay.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs"
+      - name: Audit automatic read value and remaining ASRS recovery opportunities
+        run: python audit-code/research/rca_evidence/runtime/eighth_acquisition_value_audit.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs"
       - uses: actions/upload-artifact@v4
         with:
           name: eighth-native-structural-audit
