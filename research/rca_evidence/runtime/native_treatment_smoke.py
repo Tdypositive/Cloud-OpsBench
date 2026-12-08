@@ -43,7 +43,9 @@ def main():
     def scripted():
         queue=iter(steps)
         calls=[]
+        redrafted=False
         def completion(**kw):
+            nonlocal redrafted
             prompt=kw["messages"][0]["content"]
             if kw.get("response_format"):
                 assert asrs
@@ -62,7 +64,18 @@ def main():
                     kind="numbered"
                 content=json.dumps(answer)
             else:
-                action,args=next(queue)
+                action=next(queue,None)
+                if action is None:
+                    # A native combined-arm read can require a fresh draft.
+                    # Allow exactly one explicit requested redraft, not a
+                    # blind retry or a script that always submits.
+                    if (mode!="combined" or redrafted
+                            or "## ASRS diagnostic feedback" not in prompt
+                            or "New observations require a fresh draft" not in prompt):
+                        raise AssertionError("Unexpected diagnostic request after fixed prefix")
+                    redrafted=True
+                    action=("Submit",draft)
+                action,args=action
                 content="Thought: Scripted native integration.\nAction: "+action+"\nAction Input: "+json.dumps(args)
                 kind="diagnostic"
             calls.append((kind,kw))
@@ -102,10 +115,21 @@ def main():
         verify_isolation(isolation)
         diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
         reference=[kw for kind,kw in ref_calls if kind=="diagnostic"]
-        assert len(diagnostics)==len(reference)==len(steps)
+        assert len(reference)==len(steps)
+        assert len(diagnostics) in ({len(steps),len(steps)+1} if mode=="combined" else {len(steps)})
         assert diagnostics[0]==reference[0],"First native diagnostic request differs"
         if not cdea:
             assert diagnostics==reference,"Acquisition-disabled diagnostic prompts changed"
+        if result["status"]!="accept":
+            events=json.loads((out/"reviews.json").read_text()) if (out/"reviews.json").is_file() else []
+            journal=[json.loads(line) for line in (out/"model.jsonl").read_text().splitlines()]
+            print(json.dumps({"native_main_failure":mode,"status":result["status"],
+                "journal_statuses":[{"status":r.get("status"),"error_type":r.get("error_type")} for r in journal],
+                "events":[{"decision":e.get("decision"),"reason":e.get("asrs_decision",{}).get("reason"),
+                           "terminal":e.get("asrs_decision",{}).get("terminal_status"),
+                           "asrs_error":e.get("asrs_error"),
+                           "semantic_status":(e.get("performance_semantic_shadow") or {}).get("status"),
+                           "followups":len(e.get("strict_followups",[]))} for e in events]}))
         assert result["status"]=="accept", (mode,result["status"])
         assert result["model_calls"]==len(calls)
         assert result["cdea"]==cdea and result["asrs"]==asrs
