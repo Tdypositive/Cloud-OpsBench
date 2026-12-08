@@ -1,0 +1,35 @@
+name: CDEA ranking-only ablation
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths:
+      - '.github/workflows/cdea-ranking-ablation.yml'
+      - 'research/rca_evidence/runtime/cdea_ranking_ablation.py'
+permissions:
+  contents: read
+jobs:
+  ranking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: driver
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 96a7b3cbf53ce7704821b20c21811e8e58256e99
+          path: frozen
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r frozen/research/rca_evidence/runtime/requirements.txt
+      - name: Run within-revision ranking controls and native trajectories
+        run: python driver/research/rca_evidence/runtime/cdea_ranking_ablation.py --root frozen --out "$RUNNER_TEMP/cdea-ranking-report.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdea-ranking-only-aggregate
+          path: ${{ runner.temp }}/cdea-ranking-report.json
+          if-no-files-found: error
+          retention-days: 30
