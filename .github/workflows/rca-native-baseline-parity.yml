@@ -36,6 +36,7 @@ jobs:
       - name: Verify four native Agent experiment modes without provider calls
         run: |
           export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/native-main-fixture"
+          export RCA_CAPTURE_MODEL_PROMPTS=1
           for mode in baseline cdea asrs combined; do
             python research/rca_evidence/runtime/native_treatment_smoke.py "$mode"
           done
