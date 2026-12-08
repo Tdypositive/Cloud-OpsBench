@@ -150,5 +150,16 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertIsNone(current_choices(state, self.registry, 3))
 
 
+    def test_declared_tests_reach_real_advisor_selection(self):
+        joint=self.row(["pod-b","pod-c"])
+        joint[1]["next_check_obligations"]=["M","L"]
+        question,checks,_=self.choices([self.row(["pod-a"]),joint])
+        result=advice_decision(question,checks,3)
+        self.assertIn("pod-b",result["selected"])
+        self.assertTrue(result["quality_priority"]["changed_selection"])
+        self.assertEqual(result["quality_priority"]["selected_score"],[0,2,1,0])
+        self.assertEqual(result["verified_slots"],[])
+
+
 if __name__ == "__main__":
     unittest.main()
