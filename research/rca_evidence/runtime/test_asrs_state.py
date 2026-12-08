@@ -54,6 +54,19 @@ class UnifiedStateTest(unittest.TestCase):
         self.assertEqual(self.state(self.row(),plan)["obligations"]["conditions"]["M"]["acquisition"],
                          Acquisition.JOINT_BUDGET_BLOCKED)
 
+    def test_native_path_limits_are_not_budget_or_logic_verdicts(self):
+        row=self.row(info={"native_condition_limits":{"M":"no_validated_native_path",
+                                                     "L":"no_validated_native_path"}})
+        plan=self.plan()
+        result=self.state(row,plan)
+        self.assertEqual(result["conditions"]["M"]["verdict"],"unknown")
+        self.assertEqual(result["obligations"]["conditions"]["M"]["acquisition"],
+                         Acquisition.NO_VALIDATED_NATIVE_PATH)
+        plan["candidate_read_sets"][0].update(condition_targets=["M"],read_signatures=["read"],
+                                               required_together=False)
+        self.assertEqual(self.state(row,plan)["obligations"]["conditions"]["M"]["acquisition"],
+                         Acquisition.CURRENT_BATCH_REACHABLE)
+
     def test_required_batch_and_local_discrimination_stay_separate(self):
         plan=self.plan()
         group=plan["candidate_read_sets"][0]

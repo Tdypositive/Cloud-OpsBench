@@ -167,6 +167,26 @@ class PerformanceTest(unittest.TestCase):
             self.assertEqual(candidate.binding.verdict,"unknown")
             self.assertEqual([row["tool"] for row in info["next_checks"]],["GetAppYAML"])
 
+    def test_identity_alternative_cannot_hide_conflicting_source(self):
+        from evidence_ledger import EvidenceLedger
+        ledger=EvidenceLedger("demo")
+        def add(tool,args,raw):
+            ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name=tool,
+                action_input=args,observation=raw,error=None))
+        add("GetAlerts",{},json.dumps(self.numeric_sample()))
+        add("GetAppYAML",{"app_name":"app"},
+            "kind: Deployment\nmetadata:\n  name: app\n  namespace: demo\nspec: {}\n")
+        desc=("Name: app\nNamespace: demo\nSelector: app=app\n"
+              "Replicas: 1 desired | 1 updated | 1 total | 1 available | 0 unavailable\n")
+        args={"resource_type":"deployments","name":"app","namespace":"demo"}
+        add("DescribeResource",args,desc)
+        add("DescribeResource",args,desc.replace("Selector: app=app","Selector: app=other"))
+        c,info=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},observable=True)
+        self.assertEqual(c.binding.verdict,"conflict")
+        self.assertEqual(c.binding.source_conflicts,{3,4})
+        self.assertEqual(info["next_checks"],[])
+        self.assertEqual(info["native_condition_limits"],{"M":"no_validated_native_path","L":"no_validated_native_path"})
+
     def test_equivalent_native_alert_encodings_have_same_semantics(self):
         first = self.numeric_sample()
         second = self.numeric_sample()

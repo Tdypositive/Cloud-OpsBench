@@ -18,6 +18,7 @@ class Acquisition(str, Enum):
     NO_ADMITTED_BATCH = "no_admitted_batch"
     DEPENDENCY_DISCOVERY = "dependency_discovery"
     NO_VALIDATED_OFFER = "no_validated_offer"
+    NO_VALIDATED_NATIVE_PATH = "no_validated_native_path"
     COMPETITION_PENDING = "competition_pending"
     NOT_ASSESSED = "not_assessed"
 
@@ -77,8 +78,11 @@ def obligation_state(candidate, info, plan, model_remaining):
         elif k == "X":
             status = Acquisition.COMPETITION_PENDING
         elif not targets:
-            status = (Acquisition.NOT_ASSESSED if groups or info.get("next_checks")
-                      or info.get("graded_binding_next_checks") else Acquisition.NO_VALIDATED_OFFER)
+            if info.get("native_condition_limits",{}).get(k)=="no_validated_native_path":
+                status=Acquisition.NO_VALIDATED_NATIVE_PATH
+            else:
+                status = (Acquisition.NOT_ASSESSED if groups or info.get("next_checks")
+                          or info.get("graded_binding_next_checks") else Acquisition.NO_VALIDATED_OFFER)
         elif not any(g["nominal_reads_to_current_batch"] is not None for g in targets):
             status = Acquisition.NO_ADMITTED_BATCH
         elif model_remaining < 2 or not any(g["within_budget"] for g in targets):

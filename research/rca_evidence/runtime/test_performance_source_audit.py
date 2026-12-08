@@ -26,6 +26,16 @@ class NativeFixture:
         self.calls.append(("dependencies", service_name))
         return "[Service]: example"
 
+    def ListCodeFiles(self, app_name):
+        import json
+        self.calls.append(("listing",app_name))
+        return json.dumps({"service":app_name,"root":"code/"+app_name,
+                           "files":[{"path":"entry.go"},{"path":"helper.go"}]})
+
+    def GetSourceCode(self, app_name, file_path):
+        self.calls.append(("source",file_path))
+        return "package example" if file_path=="entry.go" else "Error: unavailable"
+
     def DescribeResource(self, resource_type, name, namespace):
         self.calls.append(("node", name))
         return "Name: worker"
@@ -72,6 +82,10 @@ class PerformanceSourceAuditTest(unittest.TestCase):
         for key in ("numeric_cpu_mechanism_indication","numeric_cpu_latency_coobservation",
                     "case_with_numeric_cpu_mechanism","case_with_numeric_cpu_latency"):
             self.assertEqual(counts[key],1)
+        self.assertEqual(counts["cpu_latency_code_scope_partial_listed_sources_observed"],1)
+        self.assertEqual(counts["cpu_latency_listed_source_files"],2)
+        self.assertEqual(counts["cpu_latency_observed_source_files"],1)
+        self.assertNotIn("entry.go",str(counts))
 
 
 

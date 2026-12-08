@@ -191,6 +191,13 @@ def performance_conditions(ledger, proposal, *, observable=False):
                     if topology != "unverified":
                         source_context.append({"status":topology,"ref":e["step"],"source":e["tool"]})
             info["performance_competing_context"] = source_context
+            from performance_code_scope import ledger_source_scope
+            info["performance_code_scope"] = ledger_source_scope(ledger,target[4:])
+            # Distinguish no validated native causal test from merely not
+            # having read an existing tool. Code inspection is possible but
+            # is not yet a validated path to M/L for this candidate.
+            info["native_condition_limits"]={"M":"no_validated_native_path",
+                                              "L":"no_validated_native_path"}
             # Two independent tool paths can establish the SAME application
             # identity predicate. Neither can establish Pod metric attribution.
             from observation_helpers import resource_type
@@ -207,9 +214,13 @@ def performance_conditions(ledger, proposal, *, observable=False):
             attempts = [e for e in ledger.entries if yaml_read(e)]
             describe_attempts = [e for e in ledger.entries if describe_read(e)]
             observed = observed_rows(ledger)
-            ref, raw = same_read([(e["step"], raw) for e,raw in observed if yaml_read(e)])
+            yaml_rows=[(e["step"], raw) for e,raw in observed if yaml_read(e)]
+            desc_rows=[(e["step"], raw) for e,raw in observed if describe_read(e)]
+            ref, raw = same_read(yaml_rows)
             spec = deployment_manifest(raw,namespace,app) if raw and namespace else None
-            desc_ref, desc = same_read([(e["step"],raw) for e,raw in observed if describe_read(e)])
+            desc_ref, desc = same_read(desc_rows)
+            conflicts={r for source in (yaml_rows,desc_rows) if len({v for _,v in source})>1
+                       for r,_ in source}
             def exact_top_field(text,key):
                 matches=re.findall(r"(?m)^"+re.escape(key)+r":[ \t]*([^\r\n]*)$",text)
                 return matches[0].strip() if len(matches)==1 else None
@@ -222,7 +233,9 @@ def performance_conditions(ledger, proposal, *, observable=False):
                     and re.fullmatch(r"\d+ desired \| \d+ updated \| \d+ total \| \d+ available \| \d+ unavailable",
                                      exact_top_field(desc,"Replicas") or "")):
                 paths["deployment_description"]=desc_ref
-            if paths:
+            if conflicts:
+                b=Finding(source_conflicts=frozenset(conflicts))
+            elif paths:
                 b=Finding(frozenset({context["source_ref"],*paths.values()}))
                 info["performance_object_binding"]={"refs":sorted(b.positive),
                     "paths":sorted(paths),"scope":"application_identity_not_individual_pod_metric_attribution"}

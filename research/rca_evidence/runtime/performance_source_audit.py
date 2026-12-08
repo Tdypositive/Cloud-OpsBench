@@ -14,6 +14,7 @@ from pathlib import Path
 from benchmark_evidence_audit import case_paths
 from asrs_performance import alert_rows
 from performance_context_sources import log_context, dependency_context
+from performance_code_scope import listed_paths, source_scope
 from observation_helpers import response_status
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -78,6 +79,20 @@ def audit_case(native, namespace):
         if kind == "app":
             if target in co_targets:
                 counts = result["target_source_opportunities"]
+                # Audit native tool opportunity only. Never read the
+                # benchmark filesystem directly or report file names/text.
+                listing, err=read(native,"ListCodeFiles",app_name=name)
+                status=source_status(listing,err)
+                code_rows=[(1,"ListCodeFiles",{"app_name":name},status,listing)]
+                paths=listed_paths(listing,name) if status=="observed" else None
+                for i,path in enumerate(paths or (),2):
+                    raw,err=read(native,"GetSourceCode",app_name=name,file_path=path)
+                    code_rows.append((i,"GetSourceCode",{"app_name":name,"file_path":path},
+                                      source_status(raw,err),raw))
+                scope=source_scope(code_rows,name)
+                counts["cpu_latency_code_scope_"+scope["status"]]+=1
+                counts["cpu_latency_listed_source_files"]+=scope["listed_count"] or 0
+                counts["cpu_latency_observed_source_files"]+=scope["observed_count"]
                 summary = log_context(values.get("error_logs"), summary=True)
                 recent = log_context(values.get("recent_logs"))
                 topology = dependency_context(values.get("dependencies"), name)
@@ -122,7 +137,8 @@ def probe(root, *, category=None):
             "limits": ["alert_windows_have_unspecified_timezone",
                        "configuration_and_logs_not_bound_to_metric_samples",
                        "no_per_pod_series_or_controlled_network_path_api",
-                       "source_status_observed_does_not_validate_content"]}
+                       "source_status_observed_does_not_validate_content",
+                       "displayed_source_listing_not_complete_deployed_code_or_execution"]}
 
 
 def main():
