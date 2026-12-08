@@ -434,6 +434,25 @@ def main(data_root):
                 or bml_snapshot["status"] != "accept" or local_conditions["X"] != "unknown"
                 or local_event["verification"] != "local_bml_ablation"):
             raise ValueError("BML ablation did not reproduce its separate local attribution contract")
+        # New graded stopping must preserve provisional non-submission
+        # through the actual runtime, not just the pure decision helper.
+        # Three tool calls deliberately leave no remaining follow-up budget.
+        sdk, graded_calls = scripted_snapshot_check()
+        graded = runtime.kernel.dispatch("boutique/admission/41", path / "graded-snapshot",
+                          r.Settings(tools=3), sdk, snapshot_hooks(runtime, graded_bounded=True),
+                          quota_online.QuotaContext)
+        graded_events = json.loads((path / "graded-snapshot/reviews.json").read_text(encoding="utf-8"))
+        graded_event = graded_events[-1]
+        graded_gate = graded_event.get("asrs_decision", {})
+        if (graded["status"] != "abstain" or graded["predictions"] or len(graded_calls) != 5
+                or graded_gate.get("terminal_status") != "provisionally_resolved"
+                or graded_gate.get("conditions", {}).get(graded_gate.get("proposed"), {}).get("X") != "unknown"
+                or not graded_event.get("provisional_prediction")
+                or graded_event.get("asrs_error")):
+            raise ValueError("Graded provisional actual hook fixture failed: " + json.dumps(graded_event))
+        print(json.dumps({"graded_provisional_hook_fixture":{"native_status":graded["status"],
+                         "terminal_status":graded_gate["terminal_status"],"model_calls":len(graded_calls),
+                         "tool_calls":graded["tools"],"live_model_requests":0}}))
         # Keep exact historical replays above. Test both acquisition arms
         # with a separate identical scripted diagnostic sequence and review
         # references derived from each actual numbered evidence packet.
