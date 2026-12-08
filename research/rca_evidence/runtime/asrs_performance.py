@@ -273,4 +273,8 @@ def performance_conditions(ledger, proposal, *, observable=False):
                         limits.append(str(parsed))
                 info["cpu_configuration_context"] = {"refs": [ref] if limits else [],
                     "positive_limits": limits, "scope":"deployment_template_not_metric_attribution"}
-    return Candidate(f"{cause}@{target}", "snapshot", b, m, l, x), info
+    candidate=Candidate(f"{cause}@{target}", "snapshot", b, m, l, x)
+    if observable and cause=="pod_cpu_overload" and target.startswith("app/"):
+        from performance_semantic_review import prepare_packet, readiness_summary
+        info["semantic_review_readiness"]=readiness_summary(prepare_packet(ledger,candidate,info))
+    return candidate, info
