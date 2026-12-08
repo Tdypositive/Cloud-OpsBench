@@ -1,0 +1,229 @@
+name: Seventh pilot observation-bound terminal draft comparison (offline)
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths: ['.github/workflows/rca-seventh-observation-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fc3d85742f0f161df7130a525f2e5f67826e989a
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-private-replay-encrypted
+          run-id: 48113053980
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/seventh-recovery/encrypted
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-development-pilot-results
+          run-id: 48113053980
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/seventh-recovery/results
+      - name: Verify and restore encrypted trace in isolated runner directory
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, hashlib, json, tarfile, subprocess, sys
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from private_trace_archive import collect
+          base=Path(os.environ["RUNNER_TEMP"])/"seventh-recovery"
+          sealed=base/"encrypted/replay.gpg"
+          report=json.loads((base/"encrypted/archive-report.json").read_text())
+          assert report["complete_arms"]==report["planned_arms"]==48
+          assert report["encrypted"] is True and report["missing_arms"]==0
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="36cf6977a476dc09d206f7e1cfb2fdf587cf9f5475e5271d8b923ba7ff9d11d4"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          root=base/"runs"
+          root.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as temp:
+              plain=Path(temp)/"replay.tar.gz"
+              result=subprocess.run(["gpg","--homedir",temp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
+              del secret
+              if result.returncode:
+                  sys.exit("Archive decryption failed")
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  names=[m.name for m in members]
+                  assert len(names)==len(set(names)) and "archive-manifest.json" in names
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  manifest=json.load(tar.extractfile("archive-manifest.json"))
+                  assert manifest["complete_arms"]==manifest["planned_arms"]==48 and not manifest["missing"]
+                  assert set(names)==set(manifest["sha256"])|{"archive-manifest.json"}
+                  for m in members:
+                      if m.name=="archive-manifest.json":
+                          continue
+                      raw=tar.extractfile(m).read()
+                      assert hashlib.sha256(raw).hexdigest()==manifest["sha256"][m.name]
+                      target=root/m.name
+                      assert target.resolve().is_relative_to(root.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(raw)
+                  _, verified=collect(root)
+                  assert verified==manifest
+          assert (root/"plan.json").read_bytes()==(base/"results/plan.json").read_bytes()
+          print(json.dumps({"verified_complete_arms":48,"verified_archive_files":len(manifest["sha256"]),"new_model_calls":0}))
+          PY
+      - name: Prepare identical terminal draft gate-only evaluator
+        run: |
+          umask 077
+          cat > "$RUNNER_TEMP/seventh-recovery/evaluate.py" <<'PY'
+          import json, sys
+          from pathlib import Path
+          from collections import Counter
+          from run_development import ROOT, verify_plan, revision, native_source_fingerprint, case_fingerprint
+          from asrs_draft_score import terminal_draft
+          from fixed_prefix_review import restore_prefix, compare_prefix
+          from adapters import engine
+          base=Path(sys.argv[1])
+          version=sys.argv[2]
+          frozen="fc3d85742f0f161df7130a525f2e5f67826e989a"
+          updated="da286657f540521c45ed8858f4b7afddbf36f10f"
+          def read(path):
+              return json.loads(path.read_text(encoding="utf-8"))
+          plan=read(base/"runs/plan.json")
+          if version=="old":
+              assert revision(ROOT)==frozen
+              verify_plan(ROOT,plan,frozen)
+          elif version=="new":
+              assert revision(ROOT)==updated
+              # This is intentionally a different research revision, not
+              # a resumed live run. Native implementation and cases must
+              # remain identical to the original frozen plan.
+              assert plan["code_revision"]==frozen
+              assert native_source_fingerprint(ROOT)==plan["native_source_fingerprint"]
+              assert all(case_fingerprint(ROOT,item["case"])==item["files"]
+                         for item in plan["assignments"])
+          else:
+              raise ValueError("Unknown comparison version")
+          rows=[]
+          with engine(ROOT) as runtime:
+              rules=runtime.component.load_rules()
+              for item in plan["assignments"]:
+                  for arm in item["arms"]:
+                      case=item["case"]
+                      path=base/"runs"/case/arm
+                      result=read(path/"result.json")
+                      trace=read(path/"trace.json")
+                      if arm in {"direct_graded","cdea_graded","direct_observable","cdea_observable"}:
+                          events=read(path/"reviews.json")
+                          pred,reason=terminal_draft(result,events)
+                          if pred is None:
+                              rows.append({"case":case,"arm":arm,"missing":reason})
+                              continue
+                          predictions=events[-1]["draft"]["top_3_predictions"]
+                          assert pred=={k:predictions[0][k] for k in ("root_cause","fault_object")}
+                          original_status=result["status"]
+                      elif arm in {"direct_autonomous","cdea_autonomous"}:
+                          if result["status"]!="accept" or not result.get("predictions"):
+                              rows.append({"case":case,"arm":arm,"missing":"no_autonomous_accepted_draft"})
+                              continue
+                          predictions=result["predictions"]
+                          original_status=result["status"]
+                      else:
+                          raise ValueError("Unexpected planned arm")
+                      ledger=restore_prefix(path,trace["metadata"]["namespace"])
+                      gates=compare_prefix(ledger,predictions,runtime,rules)
+                      assert gates["new_model_calls"]==gates["new_tool_calls"]==0
+                      lead=gates["proposed"]
+                      summary={}
+                      for name in ("graded_bounded","observable_sufficient"):
+                          gate=gates[name]
+                          summary[name]={"decision":gate["decision"],"terminal":gate["terminal_status"],
+                              "conditions":gate["conditions"][lead],
+                              "qualification":gate.get("qualification"),
+                              "material_rivals":len(gate.get("material_rivals",[])),
+                              "conflicts":len(gate.get("conflicting_candidates",[]))}
+                      rows.append({"case":case,"arm":arm,"native_status":original_status,
+                                   "observations":len(ledger.entries),
+                                   "has_automatic_reads":any(e["step"]<0 for e in ledger.entries),
+                                   "gates":summary})
+          assert len(rows)==48
+          (base/(version+".json")).write_text(json.dumps(rows,sort_keys=True),encoding="utf-8")
+          print(json.dumps({"evaluated_version":version,"terminal_rows":sum("gates" in r for r in rows),
+                            "new_model_calls":0,"new_tool_calls":0}))
+          PY
+      - name: Replay historical validator on frozen recorded terminal evidence
+        run: |
+          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$RUNNER_TEMP/seventh-recovery/evaluate.py" "$RUNNER_TEMP/seventh-recovery" old
+      - uses: actions/checkout@v4
+        with:
+          ref: da286657f540521c45ed8858f4b7afddbf36f10f
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Replay updated validator on exactly the same recorded evidence
+        run: |
+          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$RUNNER_TEMP/seventh-recovery/evaluate.py" "$RUNNER_TEMP/seventh-recovery" new
+      - name: Join existing draft scores only after both gate computations
+        run: |
+          python - <<'PY'
+          import json, os
+          from collections import Counter
+          from pathlib import Path
+          base=Path(os.environ["RUNNER_TEMP"])/"seventh-recovery"
+          def read(p):
+              return json.loads(p.read_text())
+          old={(r["case"],r["arm"]):r for r in read(base/"old.json")}
+          new={(r["case"],r["arm"]):r for r in read(base/"new.json")}
+          assert old.keys()==new.keys() and len(old)==48
+          score=read(base/"results/score.json")
+          official={(r["case"],r["arm"]):r["metrics"]["JRA"] for r in score["per_case_official_metrics"]}
+          drafts={(r["case"],r["arm"]):r["draft_metrics"]["JRA"] for r in score["supplementary_terminal_draft_scores"]["rows"]}
+          counts={"terminal_ASRS":Counter(),"autonomous":Counter()}
+          changes=[]
+          for key,a in sorted(old.items()):
+              b=new[key]
+              group="terminal_ASRS" if key in drafts else "autonomous"
+              c=counts[group]
+              if "missing" in a or "missing" in b:
+                  assert a==b
+                  c["missing"]+=1
+                  continue
+              assert a["observations"]==b["observations"] and a["native_status"]==b["native_status"]
+              assert a["gates"]["graded_bounded"]==b["gates"]["graded_bounded"]
+              correctness=(drafts[key] if key in drafts else official[key])==1
+              p,q=a["gates"]["observable_sufficient"],b["gates"]["observable_sufficient"]
+              c["evaluated"]+=1
+              c["correct" if correctness else "wrong"]+=1
+              c["old_"+("correct" if correctness else "wrong")+"_"+p["decision"]]+=1
+              c["new_"+("correct" if correctness else "wrong")+"_"+q["decision"]]+=1
+              if p!=q:
+                  changes.append({"case":key[0],"arm":key[1],"correct":correctness,
+                      "native_status":a["native_status"],"before":p,"after":q,
+                      "observations":a["observations"],"has_automatic_reads":a["has_automatic_reads"]})
+          summary={"scope":"same_recorded_terminal_draft_gate_only_no_new_acquisition_or_review",
+                   "groups":{k:dict(v) for k,v in counts.items()},
+                   "changes":changes,"new_model_calls":0,"new_tool_calls":0}
+          (base/"observation-replay-summary.json").write_text(json.dumps(summary,indent=2))
+          print(json.dumps({"observation_replay":{k:v for k,v in summary.items() if k!="changes"}},sort_keys=True))
+          for row in changes:
+              print(json.dumps({"gate_change":row},sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen38-seventh-observation-replay-summary
+          path: ${{ runner.temp }}/seventh-recovery/observation-replay-summary.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Remove decrypted traces from runner directory
+        if: always()
+        run: |
+          rm -rf -- "$RUNNER_TEMP/seventh-recovery"
