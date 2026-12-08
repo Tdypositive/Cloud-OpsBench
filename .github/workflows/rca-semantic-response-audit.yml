@@ -38,7 +38,9 @@ jobs:
           from tempfile import TemporaryDirectory
           base=Path(os.environ["RUNNER_TEMP"])/"semantic-audit"
           sealed=base/"sealed/semantic-pilot-private.tar.gz.gpg"
-          report=json.loads((base/"sealed/archive-report.json").read_text())
+          reports=list((base/"sealed").rglob("archive-report.json"))
+          assert len(reports)==1 and reports[0].is_file()
+          report=json.loads(reports[0].read_text())
           assert report["encrypted"] is True
           assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["sha256"]=="dfcbcace69e1c2a99d4dfd9c4aa52684115747d70bc7b501d736e064e5d610d4"
           secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
