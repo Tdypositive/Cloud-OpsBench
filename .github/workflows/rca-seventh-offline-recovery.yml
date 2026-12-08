@@ -1,0 +1,131 @@
+name: Seventh pilot offline replay recovery (no model calls)
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths: ['.github/workflows/rca-seventh-offline-recovery.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fc3d85742f0f161df7130a525f2e5f67826e989a
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-private-replay-encrypted
+          run-id: 48113053980
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/seventh-recovery/encrypted
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-development-pilot-results
+          run-id: 48113053980
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/seventh-recovery/results
+      - name: Verify and restore encrypted trace in isolated runner directory
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, hashlib, json, tarfile, subprocess, sys
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from private_trace_archive import collect
+          base=Path(os.environ["RUNNER_TEMP"])/"seventh-recovery"
+          sealed=base/"encrypted/replay.gpg"
+          report=json.loads((base/"encrypted/archive-report.json").read_text())
+          assert report["complete_arms"]==report["planned_arms"]==48
+          assert report["encrypted"] is True and report["missing_arms"]==0
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="36cf6977a476dc09d206f7e1cfb2fdf587cf9f5475e5271d8b923ba7ff9d11d4"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          root=base/"runs"
+          root.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as temp:
+              plain=Path(temp)/"replay.tar.gz"
+              result=subprocess.run(["gpg","--homedir",temp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
+              del secret
+              if result.returncode:
+                  sys.exit("Archive decryption failed")
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  names=[m.name for m in members]
+                  assert len(names)==len(set(names)) and "archive-manifest.json" in names
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  manifest=json.load(tar.extractfile("archive-manifest.json"))
+                  assert manifest["complete_arms"]==manifest["planned_arms"]==48 and not manifest["missing"]
+                  assert set(names)==set(manifest["sha256"])|{"archive-manifest.json"}
+                  for m in members:
+                      if m.name=="archive-manifest.json":
+                          continue
+                      raw=tar.extractfile(m).read()
+                      assert hashlib.sha256(raw).hexdigest()==manifest["sha256"][m.name]
+                      target=root/m.name
+                      assert target.resolve().is_relative_to(root.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(raw)
+                  _, verified=collect(root)
+                  assert verified==manifest
+          assert (root/"plan.json").read_bytes()==(base/"results/plan.json").read_bytes()
+          print(json.dumps({"verified_complete_arms":48,"verified_archive_files":len(manifest["sha256"]),"new_model_calls":0}))
+          PY
+      - name: Recompute fixed-prefix qualification without provider credentials
+        run: |
+          set -eu
+          base="$RUNNER_TEMP/seventh-recovery"
+          umask 077
+          python research/rca_evidence/runtime/fixed_prefix_review.py --output "$base/runs" --official "$base/results/score.json" --out "$base/private-fixed-prefix.json" > "$base/private-replay-console.log" 2>&1 || { echo "Offline fixed-prefix evaluation failed; private diagnostics retained only on runner."; exit 1; }
+          python - <<'PY'
+          import json, os
+          from collections import Counter
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])/"seventh-recovery"
+          result=json.loads((root/"private-fixed-prefix.json").read_text())
+          summary={"scope":result["scope"],"counts":result["counts"],
+                   "replayed_prefixes":len(result["rows"]),
+                   "missing_reasons":dict(Counter(r["reason"] for r in result["missing"])),
+                   "new_model_calls":result["new_model_calls"],"new_tool_calls":result["new_tool_calls"]}
+          assert summary["new_model_calls"]==summary["new_tool_calls"]==0
+          assert summary["replayed_prefixes"]+sum(summary["missing_reasons"].values())==16
+          (root/"fixed-prefix-summary.json").write_text(json.dumps(summary,indent=2))
+          print(json.dumps(summary))
+          PY
+      - name: Print existing official aggregate results only
+        run: |
+          python - <<'PY'
+          import json, os
+          from collections import defaultdict
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])/"seventh-recovery"
+          score=json.loads((root/"results/score.json").read_text())
+          groups=defaultdict(list)
+          for row in score["per_case_official_metrics"]:
+              groups[row["arm"]].append(row["metrics"]["JRA"])
+          assert len(groups)==6 and all(len(v)==8 for v in groups.values())
+          arms={k:{"n":len(v),"mean_JRA":sum(v)/len(v)} for k,v in groups.items()}
+          drafts={k:v["counts"] for k,v in score["supplementary_terminal_draft_scores"]["arms"].items()}
+          print(json.dumps({"official_JRA":arms,"terminal_draft_counts":drafts,"new_model_calls":0}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen38-seventh-fixed-prefix-recovery-summary
+          path: ${{ runner.temp }}/seventh-recovery/fixed-prefix-summary.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove decrypted traces from runner directory
+        if: always()
+        run: |
+          rm -rf -- "$RUNNER_TEMP/seventh-recovery"

@@ -190,19 +190,19 @@ jobs:
           if test -f "$PILOT_DIR/runs/plan.json" && test -f "$PILOT_DIR/score.json"; then
             python research/rca_evidence/runtime/fixed_prefix_review.py --output "$PILOT_DIR/runs" --official "$PILOT_DIR/score.json" --out "$PILOT_DIR/private-fixed-prefix.json" > /dev/null
             python - <<'PY'
-            import json, os
-            from collections import Counter
-            from pathlib import Path
-            root=Path(os.environ["PILOT_DIR"])
-            value=json.loads((root/"private-fixed-prefix.json").read_text())
-            summary={"scope":value["scope"],"counts":value["counts"],
-                     "replayed_prefixes":len(value["rows"]),
-                     "missing_reasons":dict(Counter(r["reason"] for r in value["missing"])),
-                     "new_model_calls":value["new_model_calls"],"new_tool_calls":value["new_tool_calls"]}
-            assert summary["new_model_calls"]==summary["new_tool_calls"]==0
-            (root/"fixed-prefix-summary.json").write_text(json.dumps(summary,indent=2))
-            print(json.dumps(summary))
-            PY
+          import json, os
+          from collections import Counter
+          from pathlib import Path
+          root=Path(os.environ["PILOT_DIR"])
+          value=json.loads((root/"private-fixed-prefix.json").read_text())
+          summary={"scope":value["scope"],"counts":value["counts"],
+                   "replayed_prefixes":len(value["rows"]),
+                   "missing_reasons":dict(Counter(r["reason"] for r in value["missing"])),
+                   "new_model_calls":value["new_model_calls"],"new_tool_calls":value["new_tool_calls"]}
+          assert summary["new_model_calls"]==summary["new_tool_calls"]==0
+          (root/"fixed-prefix-summary.json").write_text(json.dumps(summary,indent=2))
+          print(json.dumps(summary))
+          PY
           fi
       - name: Upload aggregate and per-case numeric results (no raw prompts or traces)
         if: always()
