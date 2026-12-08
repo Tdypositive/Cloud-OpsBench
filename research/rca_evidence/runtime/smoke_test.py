@@ -735,6 +735,22 @@ def main(data_root):
              patch.object(runtime.kernel, "dispatch", side_effect=controlled_dispatch):
             run_plan(Path(data_root).resolve(), graded_plan, graded_factor, None)
         graded_report = development_report(graded_factor)
+        # Export the label-free decision telemetry before official scoring.
+        from asrs_runtime_audit import audit as audit_asrs_runtime
+        telemetry = audit_asrs_runtime(graded_factor)
+        if (telemetry["planned_runs"] != 4 or telemetry["result_count"] != 4
+                or telemetry["review_file_count"] != 4):
+            raise ValueError("Runtime telemetry lost frozen pipeline runs")
+        for row in telemetry["runs"]:
+            if row["arm"].endswith("_graded"):
+                last = row["last_review"]
+                if (not last or last["gate"]["terminal"] != "provisionally_resolved"
+                        or last["gate"]["lead_conditions"]["X"] != "unknown"
+                        or not last["provisional_prediction_present"]):
+                    raise ValueError("Runtime telemetry lost provisional stop distinctions")
+        print(json.dumps({"runtime_audit_fixture": {
+            "runs":telemetry["planned_runs"], "reviews":telemetry["review_file_count"],
+            "graded_termination_verified":2, "live_model_requests":0}}))
         graded_scores = development_score(Path(data_root).resolve(), graded_factor)
         if (graded_report["complete_all_arm_cases"] != 1 or graded_scores["common_scored_cases"] != 1
                 or len(graded_scores["factorial_metrics"]) != 5):
