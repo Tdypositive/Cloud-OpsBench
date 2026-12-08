@@ -153,6 +153,7 @@ def local_effect(ledger, node, component, info):
             min(status_refs), "The same node reports a component-specific functional failure.",
             "The node observation does not corroborate the stopped component's functional effect.")]
         info["read_goal_kind"] = "local_link_test"
+        info["next_check_obligations"] = ["M"]
         return None
     if len({raw for _,raw in node_rows}) != 1:
         return Finding(source_conflicts=frozenset(e["step"] for e,_ in node_rows)), Finding()
@@ -181,6 +182,7 @@ def local_effect(ledger, node, component, info):
             "name":name}, node_entry["step"], "A Pod listed on the affected node records the matching functional failure.",
             "The Pod observation does not corroborate this component effect.") for name in inventory if name not in seen]
         info["read_goal_kind"] = "local_link_test"
+        info["next_check_obligations"] = ["L"]
         return mechanism, Finding()
     refs = mechanism.positive | frozenset(r for rs in witnesses.values() for r in rs)
     info["component_effect"] = {"node":node,"component":component,
