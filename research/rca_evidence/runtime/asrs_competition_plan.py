@@ -16,7 +16,53 @@ def rival_read_set(details):
     return details.get("competition_next_checks", []), False, "capture_context_only"
 
 
-def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining):
+def material_rival_reads(evaluated, candidate, registry, ledger, attempted, remaining, eligible):
+    """Consider additional evidence-backed rivals outside the static family.
+
+    They are competing attribution candidates, not proven same-effect rivals.
+    Only existing local-condition reads are admitted; no new target guesses.
+    """
+    rows = []
+    for rival, details in evaluated:
+        if rival.identity == candidate.identity or rival.scope != candidate.scope or rival.identity in eligible:
+            continue
+        local = {k: rival.conditions[k] for k in "BML"}
+        if (local["B"] != "supported" or local["M"] != "supported"
+                or local["L"] != "unknown" or rival.conditions["X"] == "conflict"):
+            continue
+        offers = details.get("next_checks", [])
+        together = bool(details.get("all_next_checks_required"))
+        keys, rejected = set(), 0
+        for offer in offers:
+            _, admitted = select_check([offer], ledger, registry)
+            if not admitted:
+                rejected += 1
+                continue
+            wire = admitted[0]
+            args = validated_arguments(wire["tool"], wire["arguments"], registry, ledger.namespace)
+            if args is None:
+                rejected += 1
+                continue
+            key = json.dumps([wire["tool"], args], sort_keys=True)
+            if key in attempted:
+                rejected += 1
+                continue
+            keys.add(key)
+        cost = (len(keys) if together else 1) if keys and (not together or not rejected) else None
+        available = cost is not None and cost <= remaining
+        rows.append({"candidate": rival.identity, "cause": rival.identity.split("@", 1)[0],
+                     "local_conditions": local, "scope_key": details.get("competition_scope_key"),
+                     "state": "unknown_current_read_available" if available else
+                              "unknown_budget_blocked" if cost is not None else "unknown_no_admitted_batch",
+                     "nominal_reads_to_batch": cost,
+                     "read_scope": "material_candidate_local_link_test",
+                     "offered": len(offers), "admitted_distinct_reads": len(keys),
+                     "rejected_offers": rejected,
+                     "required_together": together})
+    return rows
+
+
+def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining, *, include_material=False):
     lead = next(((c, info) for c, info in evaluated if c.identity == proposed), None)
     report = {"scope": "bounded_known_rivals_not_exhaustive_exclusion",
               "proposed": proposed, "eligible_rivals": [], "rivals": [],
@@ -103,7 +149,12 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
                 row["state"] = "unknown_current_read_available"
                 report["eligible_rivals"].append(rival.identity)
         report["rivals"].append(row)
-    report["eligible_rivals"].sort()
+    if include_material:
+        report["additional_material_candidates"] = material_rival_reads(
+            evaluated, candidate, registry, ledger, attempted, remaining, set(report["eligible_rivals"]))
+        report["eligible_rivals"].extend(row["candidate"] for row in report["additional_material_candidates"]
+                                         if row["state"] == "unknown_current_read_available")
+    report["eligible_rivals"] = sorted(set(report["eligible_rivals"]))
     report["reason"] = ("known_rival_read_available" if report["eligible_rivals"]
                         else "no_admitted_known_rival_batch")
     return report
