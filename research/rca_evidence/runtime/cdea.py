@@ -30,6 +30,7 @@ class Branch:
     consequence: str
     decision_test: bool = False
     condition_targets: frozenset = frozenset()
+    competition_targets: frozenset = frozenset()
 
 
 @dataclass(frozen=True)
@@ -204,6 +205,22 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
                     changed_selection=cdea_action.signature!=legacy_action.signature)
             else:
                 limited=True
+    if quality_first and any(b.competition_targets for b in branches):
+        from cdea_quality import joint_profiles
+        previous=cdea_action
+        joint=joint_profiles(known,feasible,relevant,branches,remaining,expand=expand)
+        details["joint_priority"]={"scope":"single_nominal_sequence_attributable_tests_not_verified_evidence",
+            "status":joint["status"],"states":joint["states"]}
+        if joint["status"]=="evaluated":
+            ranks=joint["ranks"]
+            best=max(ranks.values())
+            winners=[a for a in feasible if ranks[a.signature]==best]
+            cdea_action=previous if previous in winners else min(winners,key=lambda a:(distances[a.signature],a.signature))
+            details["joint_priority"].update(scores={k:list(v) for k,v in ranks.items()},
+                selected_score=list(ranks[cdea_action.signature]),
+                changed_selection=cdea_action.signature!=previous.signature)
+        else:
+            limited=True
     dependencies = closure - missing
     targets = [a for a in feasible if a.outputs & missing]
     used = missing
@@ -221,7 +238,8 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     }
     if strategy == "cdea":
         action = cdea_action
-        details["reason"] = ("prioritize_declared_evidence_tests" if details.get("quality_priority",{}).get("status")=="evaluated"
+        details["reason"] = ("prioritize_joint_competition_obligations" if details.get("joint_priority",{}).get("status")=="evaluated"
+                             else "prioritize_declared_evidence_tests" if details.get("quality_priority",{}).get("status")=="evaluated"
                              else "prioritize_feasible_local_link_test" if decision_costs else
                              "prioritize_branch_readiness_or_shortest_nominal_plan")
     else:
