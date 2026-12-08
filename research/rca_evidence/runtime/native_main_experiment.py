@@ -213,9 +213,12 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     automatic=[e for e in ledger if e["step"]<0]
     if not cdea and (automatic or advice):
         raise ValueError("Acquisition disabled but CDEA artifacts present")
-    if not asrs and (events or (path/"model.jsonl").read_text().find('"request_kind": "performance_semantic_shadow"')>=0):
+    journal=[json.loads(line) for line in (path/"model.jsonl").read_text().splitlines() if line.strip()]
+    if not asrs and (events or any(r.get("request_kind")=="performance_semantic_shadow" for r in journal)):
         raise ValueError("Stopping disabled but ASRS artifacts present")
-    if result["tools"]!=native_reads+len(automatic):
+    blocked=sum(s.get("action_type")=="tool" and s.get("error")=="Shared tool budget exhausted"
+                for s in trace["steps"]) if arm!="native_baseline" else 0
+    if result.get("budget_blocked_native_attempts",0)!=blocked or result["tools"]!=native_reads+len(automatic)-blocked:
         raise ValueError("Native and automatic read accounting mismatch")
     if arm!="native_baseline":
         observations=read(path/"observations.json")
@@ -227,6 +230,8 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
                     or hashlib.sha256(o["observation"].encode()).hexdigest()!=e["observation_sha256"]):
                 raise ValueError("Raw observation receipt mismatch")
     if asrs:
+        if any(e.get("asrs_error") for e in events) and accepted:
+            raise ValueError("Accepted result has a validator error")
         if not cdea and any(e.get("strict_followups") for e in events):
             raise ValueError("ASRS-only automatic follow-up")
         if accepted:
@@ -295,12 +300,21 @@ def score(root,output):
         matched=[c for c in cases if (c,left) in metrics and (c,right) in metrics]
         pairs[left+"->"+right]={"paired_cases":len(matched),"right_minus_left":{
             m:mean([metrics[(c,right)][m]-metrics[(c,left)][m] for c in matched]) for m in METRICS}}
+    outcomes=scored_outcomes(cases,ARMS,metrics,statuses)
+    def outcome(case,arm):
+        status=statuses.get((case,arm)); m=metrics.get((case,arm))
+        if status is None: return "missing_run"
+        if status!="accept": return "not_accepted" if m is not None else "not_accepted_unscored"
+        if m is None: return "accepted_unscored"
+        return "correct_accept" if m["JRA"]==1 else "wrong_accept"
+    outcomes["outcome_transitions_all_planned"]={a+"->"+b:dict(Counter(
+        outcome(c,a)+"->"+outcome(c,b) for c in cases)) for a,b in CONTRASTS}
     return {"scope":"official_evaluator_unchanged_native_main_traces_development_only",
             "common_scored_cases":len(common),"planned_cases":len(cases),
             "metrics_on_common_cases":{a:{m:mean([metrics[(c,a)][m] for c in common]) for m in METRICS} for a in ARMS},
             "paired_contrasts":pairs,"paired_interaction":{m:mean([metrics[(c,ARMS[3])][m]-
                    metrics[(c,ARMS[1])][m]-metrics[(c,ARMS[2])][m]+metrics[(c,ARMS[0])][m] for c in common]) for m in METRICS},
-            "planned_outcomes":scored_outcomes(cases,ARMS,metrics,statuses),
+            "planned_outcomes":outcomes,
             "terminal_draft_counts":{a:dict(v) for a,v in rejected.items()},
             "correct_terminal_draft_rejection_rate":{a:v["abstain_correct"]/(v["accept_correct"]+v["abstain_correct"])
                 if v["accept_correct"]+v["abstain_correct"] else None for a,v in rejected.items()},
