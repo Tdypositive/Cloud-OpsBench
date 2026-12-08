@@ -163,4 +163,10 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                 if action is not None:
                     return dict(plan, **extra), action
                 plan["component_certificate_read"] = extra["component_certificate_read"] | {"reason": extra["reason"]}
+            from asrs_creation_certificate import read_plan as creation_read_plan
+            extra, action = creation_read_plan(ledger,candidate,info,registry,attempted,remaining,strategy)
+            if extra is not None:
+                if action is not None:
+                    return dict(plan, **extra), action
+                plan["creation_certificate_read"] = extra["creation_certificate_read"] | {"reason":extra["reason"]}
     return plan, wires.get(plan["selected"])
