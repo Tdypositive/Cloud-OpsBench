@@ -8,11 +8,11 @@ evidence. All results are exploratory and require independent confirmation.
 """
 import argparse
 from collections import Counter
-from copy import deepcopy
 import json
 from pathlib import Path
 
-from performance_semantic_review import validate_response, VERDICTS
+from performance_semantic_review import VERDICTS
+from semantic_response_normalization import normalize_response
 from semantic_comparison_ablation import ARMS, paired_summary, verify_design
 from semantic_comparison_cohort import load
 from semantic_comparison_run import verified_attempt_rows
@@ -25,49 +25,10 @@ def replay(packet, record):
         original=json.loads(record.get("text"))
     except (TypeError,json.JSONDecodeError):
         return None, []
-    if not isinstance(original,dict):
-        return None, []
-    if checked:=validate_response(packet,original):
-        return checked,[]
-    repaired=deepcopy(original)
-    edits=[]
-    def bound_text(obj,key,limit,tag):
-        value=obj.get(key)
-        if isinstance(value,str) and len(value.strip())>limit:
-            obj[key]=value.strip()[:limit]
-            edits.append(tag)
-    bound_text(repaired,"rationale",300,"rationale_presentation_length")
-    files=repaired.get("files")
-    if not isinstance(files,list):
+    checked=normalize_response(packet,original)
+    if checked is None:
         return None,[]
-    sources={s["ref"]:s for s in packet["sources"]}
-    for item in files:
-        if not isinstance(item,dict):
-            return None,[]
-        bound_text(item,"reason",160,"file_reason_presentation_length")
-        ref=item.get("ref")
-        if type(ref) is not int or ref not in sources or item.get("status")!="code_mechanism_indicated":
-            continue
-        quote=item.get("quote")
-        start,end=item.get("line_start"),item.get("line_end")
-        lines=sources[ref]["text"].splitlines()
-        if (type(start) is not int or type(end) is not int or not 1<=start<=end<=len(lines)
-                or not isinstance(quote,str) or not quote.strip()):
-            continue
-        if quote=="\n".join(lines[start-1:end]):
-            continue
-        width=len(quote.splitlines())
-        matches=[i for i in range(len(lines)-width+1) if "\n".join(lines[i:i+width])==quote]
-        if len(matches)==1:
-            item["line_start"]=matches[0]+1
-            item["line_end"]=matches[0]+width
-            edits.append("exact_unique_quote_relocated")
-    checked=validate_response(packet,repaired)
-    if not checked:
-        return None,[]
-    assert repaired["verdict"]==original["verdict"]
-    assert checked["native_acceptance_authorized"] is False
-    return checked,sorted(set(edits))
+    return checked,checked["normalization_edits"]
 
 
 def audit(root, label_root):
