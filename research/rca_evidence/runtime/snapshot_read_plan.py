@@ -12,7 +12,7 @@ from cdea import Action, Branch, Question, select
 from cdea_actions import select_check, validated_arguments
 
 
-def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False, multi_candidate=False):
+def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False, multi_candidate=False, include_semantic_sources=True):
     attempted = frozenset(attempted)
     groups, wires, outputs, branches = [], {}, {}, []
     distinct_batches = {}
@@ -48,7 +48,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             checks, together, read_scope = info.get("next_checks", []), bool(info.get("all_next_checks_required")), "local_condition"
             if include_material_rivals and not checks and info.get("graded_binding_next_checks"):
                 checks, together, read_scope = info["graded_binding_next_checks"], False, "identity_discovery"
-            if (multi_candidate and not checks and candidate.identity == proposed
+            if (multi_candidate and include_semantic_sources and not checks and candidate.identity == proposed
                     and info.get("semantic_source_checks")):
                 checks, together, read_scope = info["semantic_source_checks"], True, "semantic_review_input"
         if not checks:
