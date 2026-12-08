@@ -13,13 +13,36 @@ from observation_helpers import action_key
 from asrs_runtime_plan import execute_planned_read
 
 
+def observed_identity(entry,registry,namespace):
+    if entry.get("status")!="observed" or entry.get("error"):
+        return None
+    args=validated_arguments(entry["tool"],entry["args"],registry,namespace)
+    if args is None:
+        return None
+    return action_key(entry["tool"],args),entry["observation_sha256"]
+
+
+def new_native_receipt(ledger,registry):
+    """A native read of an already acquired snapshot receipt adds no trigger.
+
+    Compare with ALL earlier observed receipts, including automatic reads.
+    Changed content is new evidence, and errors or invalid scopes do not
+    create an observation identity. Canonicalize only existing registered
+    tool schema aliases/defaults, not guessed equivalences.
+    """
+    if not ledger.entries or ledger.entries[-1]["step"]<=0:
+        return False
+    current=observed_identity(ledger.entries[-1],registry,ledger.namespace)
+    return current is not None and not any(
+        observed_identity(e,registry,ledger.namespace)==current for e in ledger.entries[:-1])
+
+
 class NativeCDEA:
     def __init__(self,ledger,tools,registry,component,rules):
         self.ledger,self.tools,self.registry=ledger,tools,registry
         self.component,self.rules=component,rules
         self.records=[]
         self.last_native_ref=None
-        self.observed_receipts=set()
 
     def advance(self,remaining_models):
         # No acquisition without a new actual native observation. Negative
@@ -29,10 +52,10 @@ class NativeCDEA:
                 or latest["step"]==self.last_native_ref):
             return None
         self.last_native_ref=latest["step"]
-        receipt=(action_key(latest["tool"],latest["args"]),latest["observation_sha256"])
-        if receipt in self.observed_receipts:
+        if not new_native_receipt(self.ledger,self.registry):
+            self.records.append({"source_step":self.last_native_ref,
+                                 "status":"no_new_observed_receipt","read":None})
             return None
-        self.observed_receipts.add(receipt)
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
         self.records.append(record)
         if remaining_models<1 or self.tools.remaining<=0:
