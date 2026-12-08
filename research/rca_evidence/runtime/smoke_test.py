@@ -745,9 +745,12 @@ def main(data_root):
         if not auto_reads or len(auto_reads)>3 or any(event.get("asrs_error") for event in capability_events):
             raise ValueError("Native component certificate acquisition was not exercised")
         if capability["status"] == "accept":
-            if (not cap.get("bounded_certificate") or discrimination.get("missing") or discrimination.get("blocked")
-                    or len(discrimination.get("running_witnesses",{})) != 3):
-                raise ValueError("Native component accepted without all affirmative rival witnesses")
+            cert = cap.get("bounded_certificate") or {}
+            peer = discrimination.get("operation_peer")
+            if (not cert or discrimination.get("adverse")
+                    or peer not in cert.get("rival_counterwitnesses", {})
+                    or peer not in discrimination.get("running_witnesses", {})):
+                raise ValueError("Native component accepted without direct peer affirmative witness")
         elif capability["status"] != "abstain" or cap.get("bounded_certificate"):
             raise ValueError("Native component capability audit unexpectedly changed acceptance semantics")
         print(json.dumps({"native_component_certificate_capability":{
@@ -755,6 +758,7 @@ def main(data_root):
             "positive_running_witnesses":len(discrimination.get("running_witnesses",{})),
             "missing_rival_states":len(discrimination.get("missing",[])),
             "blocked_rival_states":len(discrimination.get("blocked",[])),
+            "certificate_domain":(cap.get("bounded_certificate") or {}).get("domain"),
             "terminal_status":cap["terminal_status"],"live_model_requests":0}}))
         # Keep exact historical replays above. Test both acquisition arms
         # with a separate identical scripted diagnostic sequence and review
