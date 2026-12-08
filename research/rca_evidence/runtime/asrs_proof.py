@@ -5,6 +5,7 @@ not accept an arbitrary claimed proof, nor turn a local predicate into global X.
 """
 from dataclasses import dataclass
 from enum import Enum
+from asrs_predicates import complete_partition
 
 
 class EvidencePattern(str, Enum):
@@ -98,7 +99,7 @@ def normalize_validated_proof(candidate, info, certificate):
             or not all(isinstance(x,str) and x for x in limits)):
         return None
     outside = frozenset(outside)
-    if set(witnesses) & outside or set(witnesses) | outside != expected:
+    if not complete_partition(expected,witnesses,outside):
         return None
     obligations = []
     for rival, witness in sorted(witnesses.items()):
