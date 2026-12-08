@@ -5,14 +5,14 @@ from hashlib import sha256
 
 from semantic_comparison_cohort import write, load, verified_manifest, assess_responses, summarize
 from performance_semantic_review import digest, review_prompt
-from test_performance_semantic_review import SemanticReviewTest
+import test_performance_semantic_review
 
 
 class SemanticComparisonCohortTest(unittest.TestCase):
     def fixture(self, folder):
         folder=Path(folder)
         (folder/"packets").mkdir()
-        fixture=SemanticReviewTest()
+        fixture=test_performance_semantic_review.SemanticReviewTest()
         packet=fixture.packet()
         items=[]
         for case in ("boutique/example/1","boutique/example/2","boutique/example/3"):
