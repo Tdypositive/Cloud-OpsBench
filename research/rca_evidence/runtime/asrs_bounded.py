@@ -93,6 +93,13 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     # unresolved draft hypothesis. Known rivals within this exact scope
     # are compared by the certificate; others remain uncertainty.
     if good and certificate:
+        # The certificate covers only the explicit local predicates.
+        # A distinct bound rival with a pending discriminative read still
+        # deserves investigation before a local acceptance.
+        if base["decision"] == "continue" and any(
+                r.get("cause") not in certificate["rival_counterwitnesses"]
+                for r in report.get("rivals", ()) if r.get("state") == "unknown_current_read_available"):
+            return dict(result, terminal_status="need_more_evidence")
         return dict(result, decision="accept", eligible=[proposed], next_action=None,
                     reason="bounded_local_discrimination", terminal_status="resolved_bounded_local",
                     qualification="bounded_local_configuration_not_global_exclusion")
