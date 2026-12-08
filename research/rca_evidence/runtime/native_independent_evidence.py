@@ -61,8 +61,13 @@ def observations(path,arm,trace):
     for row in rows:
         if row["step"]>0:
             step=trace_by_ref.get(row["step"])
-            if step is None or receipt(step["action_name"],step["action_input"],step.get("observation"),step.get("error"))!={k:row[k] for k in output[0]}:
+            if step is None or receipt(step["action_name"],step["action_input"],step.get("observation"),step.get("error"))!={k:row[k] for k in ("tool","arguments","observation","status","error")}:
                 raise ValueError("Native trace and receipt differ")
+    expected={s["step_id"] for s in trace["steps"] if s["action_type"]=="tool"
+              and s.get("error")!="Shared tool budget exhausted"}
+    actual={r["step"] for r in rows if r["step"]>0 and r["error"]!="Shared tool budget exhausted"}
+    if expected!=actual:
+        raise ValueError("Missing native tool receipt")
     return output
 
 
@@ -203,3 +208,25 @@ def assess(directory,ratings,official):
             incomplete_evaluation_count=unknown)
     return {"scope":"independent_local_evidence_not_ASRS_acceptance_or_global_causal_proof",
             "arms":result,"reviewed":len(seen),"exported":len(packets)}
+
+
+if __name__=="__main__":
+    import argparse
+    p=argparse.ArgumentParser(description=__doc__)
+    commands=p.add_subparsers(dest="command",required=True)
+    e=commands.add_parser("export")
+    e.add_argument("--runs",type=Path,required=True)
+    e.add_argument("--destination",type=Path,required=True)
+    e.add_argument("--seed",type=int,default=20261208)
+    s=commands.add_parser("assess")
+    s.add_argument("--directory",type=Path,required=True)
+    s.add_argument("--ratings",type=Path,required=True)
+    s.add_argument("--official",type=Path,required=True)
+    s.add_argument("--out",type=Path,required=True)
+    args=p.parse_args()
+    if args.command=="export":
+        print(json.dumps(export(args.runs,args.destination,args.seed)))
+    else:
+        result=assess(args.directory,read(args.ratings),read(args.official))
+        write(args.out,result)
+        print(json.dumps({"scope":result["scope"],"reviewed":result["reviewed"],"exported":result["exported"]}))
