@@ -220,5 +220,23 @@ class AdvisorPlanTest(unittest.TestCase):
             self.assertIsNone(self.choices([row]))
 
 
+    def test_certificate_batch_is_not_a_local_condition_or_implicit_pair(self):
+        from asrs_decision import Candidate, Finding
+        p=Finding(frozenset({1}))
+        lead=Candidate("lead@app/demo","snapshot",p,p,p,Finding())
+        info={"competition_scope_key":["effect","demo"],
+              "graded_creation_certificate_next_checks":[self.offer("pod-a"),self.offer("pod-b")],
+              "graded_creation_minimum_reads":3}
+        self.assertIsNone(self.choices([(lead,info)],2))
+        question,checks,_=self.choices([(lead,info)],3)
+        plan=advice_decision(question,checks,3)
+        self.assertEqual(plan["nominal_calls_to_branch"],2)
+        self.assertEqual(plan["quality_priority"]["selected_score"],[1,0,1,0])
+        self.assertNotIn("joint_priority",plan)
+        self.assertEqual(plan["verified_slots"],[])
+        info["graded_creation_certificate_next_checks"][1]=self.offer("pod-b",99)
+        self.assertIsNone(self.choices([(lead,info)],3))
+
+
 if __name__ == "__main__":
     unittest.main()
