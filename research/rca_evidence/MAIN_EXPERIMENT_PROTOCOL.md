@@ -28,4 +28,6 @@ Primary official metrics: JRA, CA and FA, including all planned denominators, mi
 
 ## Current implementation status
 
-Native baseline adapter is separate from the research dispatcher. Treatment arm isolation and unified reporting remain acceptance blockers; do not start the main experiment yet. Existing semantic-factorial remains supplementary only. No paid experiment is triggered by this protocol.
+Native baseline, independent CDEA/ASRS treatments, four-arm native execution, official scoring and encrypted trace roundtrip passed offline at revision `29ac257a4a5e4351e070a07b79362ef38859d68b`. The latest prompt-receipt integrity and provider-failure checks require fresh offline validation. The existing semantic-factorial remains supplementary only.
+
+Round 8 uses the explicit `graded_pilot_cohort.json` development cohort, seed 20261208, four matched arms, 32 planned runs and aggregate ceilings of 6,400 model requests and 6,400 tools. All model prompts and responses are retained only in private encrypted traces. A live launch requires a newly added explicit authorization marker matching the frozen code revision and regenerated plan ID, plus verified independent archive credentials. Incomplete matrices must not be reported as completed experiments. No paid experiment is triggered by this protocol.
