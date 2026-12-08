@@ -209,6 +209,51 @@ def runtime_conditions(ledger, proposal):
             linked[LIVE_PORT] = refs
     if cause in linked:
         l = Finding(linked[cause])
+        probe_discrimination(cause, b, l, evidence, pod, info)
     rivals = {rival: Finding(refs) for rival, refs in linked.items() if rival != cause}
     x = exclusion(CAUSES - {cause}, rivals)
     return finish()
+
+
+def probe_discrimination(cause, binding, linkage, evidence, pod, info):
+    """Distinguish numeric target vs protocol predicates of one liveness probe.
+
+    Require a currently Ready container with a gRPC readiness peer at its
+    declared port and a bound liveness-triggered restart. Port diagnosis also
+    requires positive same-Pod connectivity from a separate admitted read.
+    Timing, memory and readiness failures remain outside this finite domain.
+    A malformed HTTP response is not proof of all listener behavior.
+    """
+    if cause not in {LIVE_PROTOCOL, LIVE_PORT} or not ready_pod(pod):
+        return
+    if set(evidence.get("mechanisms", ())) != {cause}:
+        return
+    if any(re.search(r"\bReadiness probe failed:", line)
+           for line in pod.splitlines() if re.match(r"\s*Warning\s+Unhealthy\s+", line)):
+        return
+    if re.search(r"(?m)^\s*Reason:\s*OOMKilled\s*$", pod):
+        return
+    port = evidence.get("declared_port")
+    live, ready = evidence.get("liveness"), evidence.get("readiness")
+    if not port or ready != ["grpc", port] or not evidence.get("liveness_killing_observed") or not evidence.get("restart_count"):
+        return
+    refs = binding.positive | linkage.positive
+    if cause == LIVE_PROTOCOL and live == ["http", port] and cause in evidence.get("linked", ()):
+        rival, predicate = LIVE_PORT, "liveness_numeric_target_matches_ready_peer"
+    elif (cause == LIVE_PORT and live and live[0] == "grpc" and live[1] != port
+          and set(info.get("port_effect_corroboration", {}).get("refs", ())) == refs
+          and linkage.positive - binding.positive):
+        rival, predicate = LIVE_PROTOCOL, "liveness_protocol_matches_ready_peer"
+    else:
+        return
+    info["probe_discrimination"] = {"domain": "captured_liveness_peer_configuration_predicates",
+        "lead": cause, "peer_ready": True, "refs": sorted(refs),
+        "rival": rival, "predicate": predicate}
+    info["bounded_discrimination"] = {
+        "domain": "captured_liveness_peer_configuration_predicates",
+        "coverage_refs": sorted(refs),
+        "rival_counterwitnesses": {rival: {"predicate": predicate, "refs": sorted(binding.positive)}},
+        "outside_domain_causes": sorted(CAUSES - {cause, rival}),
+        "limits": ["captured_same_container_probe_configuration_and_restart",
+                   "not_listener_inventory_or_same_attempt",
+                   "timing_memory_and_readiness_mechanisms_not_excluded"]}
