@@ -31,7 +31,7 @@ def bind_model(model):
         session["models"].append(model)
 
 
-def shared_model(session, state, remaining_models):
+def shared_model(session, state, remaining_models, *, owner=None, review=None):
     """Resolve after the archived runtime has finished constructing views.
 
     A diagnostic owner must match the live state, shared remaining count,
@@ -55,13 +55,24 @@ def shared_model(session, state, remaining_models):
     if not candidates:
         return None
     first = candidates[0]
-    if any(m.records is not first.records or m.journal != first.journal or m.sdk is not first.sdk
+    if any(m.records is not first.records or m.journal != first.journal
            for m in candidates[1:]):
+        return None
+    if owner is not None or review is not None:
+        # The native diagnostic and review SDK shims intentionally differ:
+        # their token limits differ. Use only the explicitly supplied review
+        # view, never infer a preferred SDK from construction order.
+        if not any(m is owner for m in candidates) or not any(m is review for m in candidates):
+            return None
+        if owner.state.max_steps - len(owner.records) != remaining_models:
+            return None
+        return review
+    if any(m.sdk is not first.sdk for m in candidates[1:]):
         return None
     return first
 
 
-def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_tokens):
+def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_tokens, owner=None, review=None):
     session = _ACTIVE.get()
     if session is None:
         return None
@@ -75,7 +86,7 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
         return result
     key = packet["packet_id"]
     result["packet_id"] = key
-    model = shared_model(session, state, remaining_models)
+    model = shared_model(session, state, remaining_models, owner=owner, review=review)
     if model is None:
         return dict(result, status="shared_model_binding_unverified")
     cache = session["cache"]
