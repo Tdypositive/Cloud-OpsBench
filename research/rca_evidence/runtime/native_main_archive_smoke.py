@@ -82,6 +82,23 @@ def main():
         assert partial["diagnostics"]["completed"]==3
         assert partial["planned_outcomes"]["arms"][ARMS[3]]["outcome_counts"]=={"missing_run":1}
         assert collect(restored)[1]["complete_arms"]==3
+        # Full model prompt receipts are captured equally in all arms.
+        for arm in ARMS[:3]:
+            journal=arm_path(restored,case,arm)/"model.jsonl"
+            original=journal.read_bytes()
+            requests=[json.loads(line) for line in original.splitlines() if line.strip()]
+            assert requests and all(isinstance(row.get("prompt"),str) and
+                hashlib.sha256(row["prompt"].encode()).hexdigest()==row["prompt_sha256"] for row in requests)
+            requests[0]["prompt"]+=" modified"
+            journal.write_text("".join(json.dumps(row)+"\n" for row in requests))
+            try:
+                report(ROOT,restored,allow_fixture=True)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Tampered model prompt accepted")
+            finally:
+                journal.write_bytes(original)
         # Tampering with a source receipt must fail report validation.
         p=arm_path(restored,case,ARMS[1])/"observations.json"
         rows=read(p)
@@ -97,7 +114,7 @@ def main():
         "official_evaluator_fixture_runs":4,"planned_denominator_missing_arm_verified":True,
         "archive_files":len(files),"byte_exact_recovery":True,
         "score_reproduced":True,"fixture_live_rejected":True,
-        "tampered_observation_rejected":True,"live_model_requests":0}))
+        "tampered_observation_rejected":True,"tampered_prompt_rejected":True,"live_model_requests":0}))
 
 
 if __name__=="__main__":
