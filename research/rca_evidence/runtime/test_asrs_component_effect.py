@@ -90,6 +90,22 @@ class ComponentEffectTest(unittest.TestCase):
         self.assertEqual(m.verdict,"supported")
         self.assertEqual(l.verdict,"conflict")
 
+    def test_dispatch_does_not_depend_on_archived_component_rule_catalog(self):
+        from asrs_bounded import graded_decide
+        self.status()
+        self.node_read()
+        self.pod()
+        self.status("kubelet","active (running)")
+        rows = evaluate_snapshot_candidates(self.ledger, [], None, {})
+        self.assertEqual(len(rows),2)
+        result = graded_decide(rows, proposed="containerd_unavailable@node/worker-a",
+            format_valid=True, remaining_tools=0, remaining_models=0)
+        self.assertEqual(result["terminal_status"],"provisionally_resolved")
+        self.assertEqual(result["decision"],"abstain")
+        self.assertEqual(result["conditions"]["containerd_unavailable@node/worker-a"],
+                         dict(B="supported",M="supported",L="supported",X="unknown"))
+        self.assertIsNone(result["bounded_certificate"])
+
     def test_stopped_status_generates_observed_proposals_without_labels(self):
         from asrs_snapshot import observed_proposals
         self.status()
