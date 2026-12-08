@@ -112,10 +112,12 @@ def paired_bml_transitions(records):
             "scope": "paired_local_evidence_support_not_accuracy"}
 
 
-def competition_followup_summary(records):
-    counts, statuses, witness_kinds = Counter(), Counter(), Counter()
+def competition_followup_summary(records, field="competition_followup_probes"):
+    counts, statuses, witness_kinds, terminal = Counter(), Counter(), Counter(), Counter()
     for row in records:
-        for probe in row.get("competition_followup_probes", []):
+        for probe in row.get(field, []):
+            if probe.get("terminal_status"):
+                terminal[probe["terminal_status"]] += 1
             counts["probes"] += 1
             counts["probes_with_reads"] += bool(probe["reads"])
             counts["native_reads"] += len(probe["reads"])
@@ -129,6 +131,7 @@ def competition_followup_summary(records):
             final = probe["final_conditions"].get(probe["proposed"], {})
             counts["probes_with_x_supported"] += final.get("X") == "supported"
     return {"counts": dict(counts), "read_statuses": dict(statuses), "new_witness_kinds": dict(witness_kinds),
+            "terminal_statuses": dict(terminal),
             "scope": "separate_extra_two_read_budget_not_advisor_cost_or_accuracy"}
 
 
@@ -181,6 +184,7 @@ def summarize(records):
     summary["final_condition_summary"] = final_condition_summary(records)
     summary["competition_summary"] = competition_summary(records)
     summary["competition_followup_summary"] = competition_followup_summary(records)
+    summary["graded_competition_followup_summary"] = competition_followup_summary(records, "graded_competition_followup_probes")
     summary["paired_bml_transitions"] = paired_bml_transitions(records)
     summary["paired_first_bml"] = paired_first_bml(records)
     priority = {"cdea": Counter(), "direct_fill": Counter()}
