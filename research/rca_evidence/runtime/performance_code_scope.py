@@ -87,3 +87,34 @@ def ledger_source_scope(ledger,app):
         rows.append((entry["step"],entry["tool"],entry["args"],entry["status"],
                      step.observation))
     return source_scope(rows,app)
+
+def semantic_source_checks(ledger, app, anchor):
+    """Plan only fresh source reads for comparison, never M/L/X proof."""
+    from performance_semantic_review import MAX_FILES
+    from asrs_scheduling import check
+    scope = ledger_source_scope(ledger, app)
+    if scope["status"] == "listing_not_requested":
+        return [check("ListCodeFiles", {"app_name": app}, anchor,
+                      "A valid listing bounds the displayed source review.",
+                      "An unavailable listing leaves the review scope unknown.")]
+    if scope["status"] not in {"partial_listed_sources_observed", "listed_no_verified_source"}:
+        return []
+    if not 0 < scope["listed_count"] <= MAX_FILES:
+        return []
+    basis = scope["listing_refs"][-1]
+    raw = next(step.observation for e, step in zip(ledger.entries, ledger.steps, strict=True)
+               if e["step"] == basis)
+    paths = listed_paths(raw, app)
+    if paths is None:
+        return []
+    good = {e["args"].get("file_path") for e in ledger.entries if e["step"] in scope["source_refs"]}
+    tried = {e["args"].get("file_path") for e in ledger.entries
+             if e["tool"] == "GetSourceCode" and e["args"].get("app_name") == app
+             and isinstance(e["args"].get("file_path"), str)}
+    missing = set(paths) - good
+    if missing & tried:
+        return []
+    return [check("GetSourceCode", {"app_name": app, "file_path": path}, basis,
+                  "The exact listed file supplies material for mechanism comparison.",
+                  "An unavailable source leaves the comparison scope incomplete.")
+            for path in sorted(missing)]
