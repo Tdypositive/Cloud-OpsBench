@@ -217,6 +217,7 @@ def read(path):
 def audit(output):
     output = Path(output)
     plan = read(output / "plan.json")
+    from pre_submit_audit import from_run
     rows = []
     for item in plan["assignments"]:
         case = item["case"]
@@ -238,6 +239,7 @@ def audit(output):
                          "charged_tools": number(result.get("tools")), "model_calls": number(result.get("model_calls")),
                          "tool_budget": number(mapping(plan.get("settings")).get("tools")),
                          "model_budget": number(mapping(plan.get("settings")).get("models")),
+                         "pre_submit_progress":from_run(path),
                          **telemetry})
     return {"schema": 1, "scope": "post_run_label_free_diagnostic_telemetry_not_accuracy",
             "planned_runs": len(rows), "result_count": sum(r["result_present"] for r in rows),
