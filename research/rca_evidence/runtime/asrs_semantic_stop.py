@@ -1,0 +1,83 @@
+"""Experimental observable-semantic stop qualification (shadow only).
+
+Separate a comparative decision under the benchmark's observation boundary
+from independent causal proof. The native B/M/L/X findings and official
+acceptance policy remain untouched. A positive shadow qualification would
+permit an ordinary fresh-draft review in a future experimental arm, not
+authorize a native Submit. No label access or provider dispatch.
+"""
+from performance_semantic_review import digest, prepare_packet
+
+
+def packet_qualification(packet, review):
+    """Necessary local comparative evidence, NOT complete runtime qualification."""
+    reasons=[]
+    if (not isinstance(packet,dict) or not isinstance(review,dict)
+            or packet.get("packet_id")!=digest({k:v for k,v in packet.items() if k!="packet_id"})
+            or review.get("packet_id")!=packet.get("packet_id")):
+        return {"qualified":False,"reasons":["unbound_or_stale_review"]}
+    refs={s["ref"] for s in packet.get("sources",[])}
+    if not refs:
+        reasons.append("no_displayed_source_review")
+    if (review.get("status")!="structurally_valid_semantic_assessment"
+            or review.get("scope")!="model_judgment_not_independent_causal_proof"
+            or review.get("native_acceptance_authorized") is not False):
+        reasons.append("global_assessment_unvalidated")
+    if review.get("comparative_verdict")!="resource_pressure_more_supported":
+        reasons.append("resource_pressure_not_comparatively_supported")
+    if (review.get("reviewed_source_count")!=len(refs)
+            or review.get("unknown_source_count")!=0):
+        reasons.append("incomplete_or_unknown_source_assessment")
+    if review.get("code_indication_refs"):
+        reasons.append("positive_competing_code_indication")
+    partial=review.get("local_source_evidence")
+    if partial is not None and (partial.get("code_indications") or partial.get("unreviewed_source_count")
+                                or partial.get("resource_claim_conflicts_with_local_indication")):
+        reasons.append("unresolved_partial_evidence")
+    if (not packet.get("signal",{}).get("latency_increases")
+            or packet["signal"].get("ref") not in packet.get("binding_refs",[])
+            or len(set(packet.get("binding_refs",[])))<2):
+        reasons.append("aggregate_signal_or_independent_object_binding_unverified")
+    context=packet.get("optional_context",{})
+    if context.get("conflicting_requests_withheld") or context.get("additional_observations_omitted"):
+        reasons.append("observed_context_conflict_or_truncation")
+    return {"qualified":not reasons,"reasons":reasons,
+            "scope":"observed_comparative_support_not_causal_proof"}
+
+
+def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_fresh, remaining_models):
+    """Report a counterfactual review offer only after native checks stall."""
+    result={"policy":"observable_semantic_assisted_shadow_v1","candidate":candidate.identity,
+            "native_acceptance_authorized":False,"decision":"retain_native_abstention",
+            "qualification":"none","reasons":[],"required_next_action":None,
+            "causal_conditions":{k:str(v.value) if hasattr(v,"value") else str(v)
+                                 for k,v in candidate.conditions.items()}}
+    packet=prepare_packet(ledger,candidate,info)["packet"]
+    local=packet_qualification(packet,review)
+    result["packet_qualification"]=local
+    reasons=list(local["reasons"])
+    if (gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
+            or gate.get("acceptance_policy")!="observable_sufficient"):
+        reasons.append("native_gate_not_stalled_observable")
+    if (candidate.conditions["B"]!="supported" or
+            any(v in {"conflict","refuted"} for v in candidate.conditions.values())):
+        reasons.append("native_identity_or_consistency_unverified")
+    if gate.get("material_rivals") or gate.get("conflicting_candidates"):
+        reasons.append("native_material_rival_or_conflict")
+    competition=gate.get("observable_competition")
+    if (not isinstance(competition,dict) or "positive_or_unassessed_read_rivals" not in competition
+            or "pending_discriminative_reads" not in competition
+            or competition["positive_or_unassessed_read_rivals"] or competition["pending_discriminative_reads"]):
+        reasons.append("native_competition_unresolved_or_unverified")
+    if (not isinstance(plan,dict) or plan.get("selected") is not None
+            or gate.get("next_action") is not None or gate.get("blocked_by")=="budget"):
+        reasons.append("native_read_or_budget_obligation")
+    required=1 if draft_fresh else 2
+    if type(remaining_models) is not int or remaining_models<required:
+        reasons.append("fresh_review_budget_unavailable")
+    result["reasons"]=sorted(set(reasons))
+    if not reasons:
+        result.update(decision="eligible_for_experimental_review",qualification="observable_semantic_comparison_not_global_exclusion",
+                      required_next_action="numbered_review" if draft_fresh else "redraft_then_numbered_review",
+                      minimum_model_calls=required)
+    return result
