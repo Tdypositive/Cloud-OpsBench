@@ -96,6 +96,14 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
         batch_key = json.dumps([together, sorted(current)], ensure_ascii=False)
         batch = distinct_batches.setdefault(batch_key, {"candidates": [], "reads": current, "together": together})
         batch["candidates"].append(candidate.identity)
+        if multi_candidate:
+            batch.setdefault("condition_targets",set()).update(targets)
+            if info.get("read_goal_kind")=="local_link_test" and read_scope=="local_condition":
+                batch["decision_test"]=True
+            # Context-only reads never establish competition exclusion.
+            # Local rival tests can change an explicit competing attribution.
+            if competition_mode and read_scope=="local_condition" and targets:
+                batch["decision_test"]=True
     # A rival may fit the total budget in isolation yet be impossible to
     # finish without spending calls required by the lead. Count shared reads
     # once, and only expose a rival goal if at least one joint completion fits.
@@ -127,17 +135,19 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             outputs.setdefault(key, set()).add(slot)
             if not batch["together"]:
                 branches.append(Branch(batch_key, frozenset({slot}),
-                                       "re-evaluate candidates sharing this requested read batch"))
+                                       "re-evaluate candidates sharing this requested read batch",
+                                       bool(batch.get("decision_test")),frozenset(batch.get("condition_targets",()))))
         if batch["together"]:
             branches.append(Branch(batch_key, frozenset(slots),
-                                   "re-evaluate candidates after all currently required reads"))
+                                   "re-evaluate candidates after all currently required reads",
+                                   bool(batch.get("decision_test")),frozenset(batch.get("condition_targets",()))))
     # Historical policies retain the lead requirement. The explicit new
     # graded mode may recover a different candidate without a lead batch.
     reserve = lead_reachable and remaining == lead_minimum
     actions = [Action(key, frozenset(slots)) for key, slots in sorted(outputs.items())
                if not reserve or key in lead_reads] if lead_reachable or recovery_mode else []
     question = Question("Re-evaluate current candidate-specific read obligations", tuple(branches))
-    plan = select(question, set(), actions, attempted, remaining, strategy)
+    plan = select(question, set(), actions, attempted, remaining, strategy, quality_first=multi_candidate)
     plan.update(read_goal_scope="current_validator_batch_not_verified_condition",
                 candidate_read_sets=groups, lead_batch_within_budget=lead_reachable,
                 lead_batch_budget_reserved=reserve,
