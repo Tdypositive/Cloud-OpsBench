@@ -251,6 +251,20 @@ def creation_conditions(ledger, proposal):
                  "basis": view["replica"].id,
                  "supports": "The captured account inventory contains the configured identity.",
                  "challenges": "The inventory does not establish that identity at capture."}]
+    if cause in QUOTA_CAUSES and b.positive:
+        from asrs_quota_context import captured_quota_inventory
+        from predicates import QUOTA_DIMENSIONS
+        quota = captured_quota_inventory(view["observed"], namespace, b.positive, view["replica"].id)
+        info["quota_capture_context"] = quota
+        if quota["state"] == "cross_checked_displayed_inventory":
+            if not set(quota["dimensions"]) & QUOTA_DIMENSIONS[cause]:
+                info["capture_counterwitness"] = {
+                    "kind": "dimension_absent_from_cross_checked_displayed_quota_inventory",
+                    "refs": quota["refs"], "dimensions_checked": sorted(QUOTA_DIMENSIONS[cause]),
+                    "limit": "displayed_capture_dimensions_only_not_attempt_bound"}
+        elif quota["next_checks"]:
+            info["graded_competition_next_checks"] = quota["next_checks"]
+            info["graded_competition_all_required"] = True
     found = {mechanism for event in events for mechanism in event["mechanisms"]}
     latest = {mechanism for event in recent for mechanism in event["mechanisms"]}
     # Capture-time existence cannot refute an earlier missing-account event,
