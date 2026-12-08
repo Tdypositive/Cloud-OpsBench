@@ -217,5 +217,41 @@ class SemanticReviewTest(unittest.TestCase):
             self.assertEqual(len(calls),1)
 
 
+    def test_native_distinct_sdk_views_use_explicit_review_owner(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from model_runtime import BudgetModel
+        from semantic_shadow import semantic_shadow, assess_shadow
+        ledger,c,info=self.fixture()
+        packet=prepare_packet(ledger,c,info)["packet"]
+        calls=[]
+        def diagnostic(**kwargs):
+            raise AssertionError("Semantic review must not use diagnostic shim")
+        def comparison(**kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+                content=json.dumps(self.answer(packet))),finish_reason="stop")],
+                usage=None,model="fixture",id="review-shim")
+        def sdk(fn):
+            return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=fn)))
+        state=SimpleNamespace(max_steps=2,finished=False,stop_reason=None)
+        with TemporaryDirectory() as tmp, semantic_shadow():
+            journal=Path(tmp)/"model.jsonl"
+            owner=BudgetModel(sdk(diagnostic),state,journal)
+            review=BudgetModel(sdk(comparison),state,journal)
+            review.records=owner.records
+            def run(**views):
+                return assess_shadow(state,ledger,c,info,remaining_models=2-len(owner.records),
+                                     review_tokens=2048,**views)
+            self.assertEqual(run()["status"],"shared_model_binding_unverified")
+            self.assertEqual(run(owner=owner,review=object())["status"],"shared_model_binding_unverified")
+            result=run(owner=owner,review=review)
+            self.assertEqual(result["comparative_verdict"],"resource_pressure_more_supported")
+            self.assertEqual(len(owner.records),1)
+            self.assertEqual(calls[0]["max_completion_tokens"],2048)
+            self.assertEqual(run(owner=owner,review=review)["model_calls"],0)
+            self.assertEqual(len(calls),1)
+
+
 if __name__=="__main__":
     unittest.main()
