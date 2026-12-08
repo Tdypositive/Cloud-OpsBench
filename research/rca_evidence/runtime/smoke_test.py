@@ -854,6 +854,50 @@ def main(data_root):
                 {"rank":1,"fault_object":"namespace/"+creation_ns,"root_cause":"namespace_cpu_quota_exceeded"},
                 {"rank":2,"fault_object":"app/"+creation_app,"root_cause":"missing_service_account"},
                 {"rank":3,"fault_object":"namespace/"+creation_ns,"root_cause":"namespace_memory_quota_exceeded"}]}
+        # Exercise the production Advisor with real native observations,
+        # without a draft or any model calls. The existing local certificate
+        # constructor determines which next read is legal.
+        from evidence_ledger import EvidenceLedger
+        from advisor_plan import candidate_choices
+        from asrs_snapshot import evaluate_snapshot_candidates
+        from asrs_bounded import graded_decide
+        from cdea import advice_decision
+        source_path=Path(data_root).resolve()/"benchmark/boutique/admission/12"
+        with metadata_canary(source_path) as advisor_isolation:
+            registry=build_tool_registry(create_k8s_tools(str(source_path),system="boutique",fault_category="admission"))
+            ledger=EvidenceLedger(creation_ns)
+            def record_advisor_read(tool,args):
+                raw=str(registry[tool]._run(**args))
+                ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_type="tool",
+                    action_name=tool,action_input=args,observation=raw,error=None))
+            for kind,name in (("deployments",creation_app),("replicasets","adservice-b7d6498c7")):
+                record_advisor_read("DescribeResource",{"resource_type":kind,"name":name,"namespace":creation_ns})
+            rules=runtime.component.load_rules()
+            planned=[]
+            joint_count=0
+            for _ in range(4):
+                evaluated=evaluate_snapshot_candidates(ledger,[],runtime.component,rules)
+                offer=candidate_choices(evaluated,ledger,registry,50-len(ledger.entries))
+                if offer is None:
+                    break
+                question,checks,_=offer
+                plan=advice_decision(question,checks,50-len(ledger.entries))
+                if plan["selected"] is None:
+                    break
+                if plan.get("joint_priority",{}).get("status")=="evaluated":
+                    joint_count+=1
+                choice=next(c for c in checks if c.signature==plan["selected"])
+                planned.append(choice.tool)
+                record_advisor_read(choice.tool,choice.arguments)
+            evaluated=evaluate_snapshot_candidates(ledger,[],runtime.component,rules)
+            qualified=[c.identity for c,_ in evaluated if all(c.conditions[k]=="supported" for k in "BML")
+                and graded_decide(evaluated,proposed=c.identity,format_valid=True,remaining_tools=0,
+                    remaining_models=0)["decision"]=="accept"]
+            if len(planned)!=3 or joint_count!=1 or len(qualified)!=1 or advisor_isolation["label_read_attempts"]:
+                raise ValueError("Native pre-submit certificate opportunity failed")
+            print(json.dumps({"native_advisor_certificate_recovery":{"followup_reads":len(planned),
+                "joint_evaluations":joint_count,"qualified_candidates":len(qualified),
+                "actual_model_requests":0,"scope":"native_fixture_not_accuracy"}}))
         creation_actions = iter([("DescribeResource",{"resource_type":kind,"name":name,"namespace":creation_ns})
             for kind,name in (("deployments",creation_app),("replicasets","adservice-b7d6498c7"))])
         creation_calls = []
