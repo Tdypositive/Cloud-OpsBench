@@ -540,6 +540,7 @@ def score(root, output):
     cases = [a["case"] for a in plan["assignments"]]
     sys.path.insert(0, str(root / "agents/cloudops_skill_agent"))
     from evaluation import evaluate_case, prediction_scores, load_ground_truth
+    from asrs_draft_score import draft_scores
 
     details, statuses, missing = {}, {}, []
     with TemporaryDirectory(prefix="rca-dev-official-") as temp:
@@ -577,6 +578,8 @@ def score(root, output):
                 "right_minus_left": {m: mean([details[(c, right)][m]-details[(c, left)][m] for c in matched]) for m in METRICS}}
     return {"scope": "official_evaluator_on_unchanged_native_traces",
             "runtime_decision_audit": runtime_decision_audit,
+            "supplementary_terminal_draft_scores": draft_scores(root, output, plan,
+                prediction_scores=prediction_scores, load_ground_truth=load_ground_truth),
             "supplementary_provisional_scores": provisional_scores(root, output, plan,
                 prediction_scores=prediction_scores, load_ground_truth=load_ground_truth),
             "factorial_metrics": factorial_metrics,
