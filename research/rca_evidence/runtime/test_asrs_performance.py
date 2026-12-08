@@ -47,6 +47,26 @@ class PerformanceTest(unittest.TestCase):
         self.assertEqual(candidate.binding.verdict, "conflict")
         self.assertEqual(candidate.binding.source_conflicts, {1, 2})
 
+    def test_native_dict_string_decoding_preserves_causal_boundary(self):
+        ledger=self.ledger(self.sample())
+        ledger.steps[0].observation=str(self.sample())
+        self.assertEqual(alert_rows(str(self.sample())),alert_rows(json.dumps(self.sample())))
+        candidate,info=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"})
+        self.assertEqual(info["performance_context"]["source_reason"],"parsed_aggregate")
+        self.assertEqual(len(info["performance_context"]["rows"]),1)
+        self.assertTrue(all(v=="unknown" for v in candidate.conditions.values()))
+
+    def test_source_reasons_and_invalid_returns(self):
+        proposal={"root_cause":"pod_cpu_overload","fault_object":"app/app"}
+        for ledger,reason in ((self.ledger(),"not_requested"),(self.ledger({}),"unsupported_or_malformed_return")):
+            _,info=performance_conditions(ledger,proposal)
+            self.assertEqual(info["performance_context"]["source_reason"],reason)
+        ledger=self.ledger(self.sample())
+        ledger.entries[0]["status"]="unknown"
+        _,info=performance_conditions(ledger,proposal)
+        self.assertEqual(info["performance_context"]["source_reason"],"attempted_no_observed_return")
+        self.assertIsNone(alert_rows("__import__('os').system('bad')"))
+
 
 if __name__ == "__main__":
     unittest.main()
