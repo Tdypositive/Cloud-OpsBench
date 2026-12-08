@@ -1,0 +1,97 @@
+"""No-provider native dispatch test for the opt-in semantic shadow."""
+from contextlib import nullcontext
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from adapters import REPO, engine
+from asrs import snapshot_hooks
+from asrs_performance import alert_rows
+from diagnostic_isolation_probe import metadata_canary, guarded_completion, verify_isolation
+from experiment_execution import model_accounting
+from performance_code_scope import listed_paths
+from semantic_shadow import semantic_shadow
+
+
+def main():
+    case = "boutique/performance/1"
+    with TemporaryDirectory(prefix="semantic-native-") as tmp, engine(REPO) as runtime:
+        import quota_online
+        from tools.cloudops import build_tool_registry, create_k8s_tools
+        case_path = REPO / "benchmark" / case
+        with metadata_canary(case_path) as isolation:
+            registry = build_tool_registry(create_k8s_tools(str(case_path),system="boutique",fault_category="performance"))
+            rows = alert_rows(str(registry["GetAlerts"]._run()))
+            matches = [r["target"] for r in rows if r.get("cpu_signal",{}).get("latency_increases")]
+            assert len(matches) == 1, "Fixture must have a unique application alert"
+            target = matches[0]
+            app = target.removeprefix("app/")
+            paths = listed_paths(str(registry["ListCodeFiles"]._run(app_name=app)), app)
+            assert paths and len(paths) == 2, "Fixture source scope changed"
+            assert not isolation["label_read_attempts"]
+        draft = {"key_evidence_summary":"Scripted observed CPU and latency comparison fixture.",
+                 "top_3_predictions":[{"rank":i,"fault_object":target,"root_cause":cause}
+                    for i,cause in enumerate(("pod_cpu_overload","pod_network_delay","service_protocol_mismatch"),1)]}
+        steps = [("GetAlerts",{}),("GetAppYAML",{"app_name":app}),
+                 ("ListCodeFiles",{"app_name":app})]
+        steps += [("GetSourceCode",{"app_name":app,"file_path":name}) for name in paths]
+        steps += [("Submit",draft)]
+        for mode in ("disabled","enabled","exhausted"):
+            queue = iter(steps)
+            calls = []
+            def completion(**kwargs):
+                prompt = kwargs["messages"][0]["content"]
+                if kwargs.get("response_format"):
+                    assert mode == "enabled"
+                    packet = json.loads(prompt.rsplit("\n",1)[-1])
+                    assert packet["app"] == app and len(packet["sources"]) == len(paths)
+                    assert "root_cause" not in packet and "rank" not in packet
+                    answer = {"packet_id":packet["packet_id"],"verdict":"undetermined",
+                              "signal_ref":packet["signal"]["ref"],
+                              "rationale":"The fixture does not establish causal direction.",
+                              "files":[{"ref":source["ref"],"status":"unknown","line_start":None,
+                                        "line_end":None,"quote":None,"reason":"Controlled unknown assessment."}
+                                       for source in packet["sources"]]}
+                    content = json.dumps(answer)
+                    calls.append("semantic")
+                else:
+                    action, args = next(queue)
+                    content = f"Thought: Fixed observed-source fixture.\nAction: {action}\nAction Input: {json.dumps(args)}"
+                    calls.append("diagnostic")
+                return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),
+                    finish_reason="stop")],usage=SimpleNamespace(model_dump=lambda **_:{"prompt_tokens":10,
+                    "completion_tokens":5}),model="local-fixture",id="fixture")
+            dest = Path(tmp)/mode
+            settings = runtime.kernel.r.Settings(tools=len(steps)-1,models=len(steps)+(mode!="exhausted"),
+                                                 review_tokens=2048,acquisition="cdea")
+            with metadata_canary(case_path) as isolation:
+                sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
+                    create=guarded_completion(completion,isolation))))
+                with semantic_shadow() if mode!="disabled" else nullcontext():
+                    result = runtime.kernel.dispatch(case,dest,settings,sdk,
+                                  snapshot_hooks(runtime,observable=True),quota_online.QuotaContext)
+                verify_isolation(isolation)
+            events = json.loads((dest/"reviews.json").read_text(encoding="utf-8"))
+            event = events[-1]
+            shadow = event.get("performance_semantic_shadow")
+            gate = event["asrs_decision"]
+            account = model_accounting(dest/"model.jsonl")
+            assert result["status"] != "accept" and not result["predictions"], "Shadow promoted native result"
+            assert gate["conditions"]["pod_cpu_overload@"+target] == dict(B="supported",M="unknown",L="unknown",X="unknown")
+            assert account["requests"] == result["model_calls"] == len(calls)
+            assert account["total_tokens"] == 15*len(calls)
+            assert calls.count("semantic") == int(mode=="enabled")
+            if mode=="enabled":
+                assert shadow["comparative_verdict"]=="undetermined" and not shadow["native_acceptance_authorized"]
+            elif mode=="exhausted":
+                assert shadow["status"]=="semantic_review_budget_exhausted"
+            else:
+                assert shadow is None
+            print(json.dumps({"native_semantic_shadow":mode,"status":result["status"],
+                              "model_calls":result["model_calls"],"semantic_calls":calls.count("semantic"),
+                              "tokens":account["total_tokens"],"live_model_requests":0}))
+
+
+if __name__ == "__main__":
+    main()
