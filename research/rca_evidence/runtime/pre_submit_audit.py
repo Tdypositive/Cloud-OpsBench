@@ -12,10 +12,11 @@ FINISH = {"stop","length","content_filter","tool_calls","function_call"}
 REQUEST = {"received","api_rejected","unknown_dispatch","run_failure"}
 
 
-def summarize(trace, journal, advice=None):
+def summarize(trace, journal):
     steps=trace.get("steps",[]) if isinstance(trace,dict) else []
     counts=Counter()
     seen=set()
+    requested=set()
     observed=set()
     streak=longest=0
     submit=False
@@ -26,6 +27,19 @@ def summarize(trace, journal, advice=None):
         action=step.get("action_type")
         counts["steps"]+=1
         progress=False
+        # Rejected named requests may remain in native traces as invalid
+        # steps. Count recorded request identities separately from actual
+        # tool-typed steps; missing parsed identity is not inferred.
+        name=step.get("action_name")
+        args=step.get("action_input")
+        if isinstance(name,str) and name and isinstance(args,dict):
+            requested_wire=json.dumps(wire_identity(name,args),sort_keys=True)
+            counts["recorded_named_requests"]+=1
+            if requested_wire in requested:
+                counts["repeated_requested_identity"]+=1
+            requested.add(requested_wire)
+            if action!="tool":
+                counts["non_tool_named_requests"]+=1
         if action=="tool" and isinstance(step.get("action_input"),dict):
             counts["tool_steps"]+=1
             wire=json.dumps(wire_identity(step.get("action_name"),step["action_input"]),sort_keys=True)
@@ -65,7 +79,7 @@ def summarize(trace, journal, advice=None):
             "longest_without_new_observed_receipt":longest,
             "whole_run_request_statuses":dict(requests),"whole_run_finish_reasons":dict(finishes),
             "whole_run_repeated_prompt_count":repeated if journal else None,
-            "trace_present":trace is not None,"journal_present":journal is not None if journal else False}
+            "trace_present":trace is not None,"journal_present":bool(journal)}
 
 
 def from_run(path):
