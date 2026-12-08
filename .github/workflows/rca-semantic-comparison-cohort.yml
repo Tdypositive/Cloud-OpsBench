@@ -71,7 +71,7 @@ jobs:
           def completion(**kwargs):
               prompt=kwargs["messages"][0]["content"]
               assert CANARY not in prompt
-              packet=json.loads(prompt.rsplit("\\n",1)[-1])
+              packet=json.loads(prompt.rsplit("\n",1)[-1])
               assert "case" not in packet and "root_cause" not in packet
               calls.append(packet["packet_id"])
               answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
