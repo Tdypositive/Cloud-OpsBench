@@ -22,12 +22,14 @@ class ChargedNativeTools:
     def __init__(self, executor, limit):
         self.executor,self.limit=executor,limit
         self.calls=0
+        self.budget_blocked=0
         self.reused,self.rejected={},{}
     @property
     def remaining(self):
         return self.limit-self.calls
     def execute(self,action_name,action_input):
         if self.remaining<=0:
+            self.budget_blocked+=1
             return {"observation":None,"error":"Shared tool budget exhausted","latency":None}
         self.calls+=1
         return self.executor.execute(action_name,action_input)
@@ -135,6 +137,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
             raise RuntimeError("Stopping-disabled arm invoked ASRS")
         result={"case":case,"status":status,"predictions":predictions,"tools":tools.calls,
                 "model_calls":account["requests"],"native_steps":final.current_step,"settings":settings,
+                "budget_blocked_native_attempts":tools.budget_blocked,
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
         from independent_evidence import observation_rows
         for filename,value in (("result.json",result),("ledger.json",ledger.entries),
