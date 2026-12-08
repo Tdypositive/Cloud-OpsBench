@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 868356b453525c9bd71db61558000bb89aa092a0
+          ref: 897183b0b4a509ee2d625a6dbd6868cc60098bc9
           path: audit-code
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -96,6 +96,8 @@ jobs:
           python audit-code/research/rca_evidence/runtime/eighth_context_replay.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs"
       - name: Audit automatic read value and remaining ASRS recovery opportunities
         run: python audit-code/research/rca_evidence/runtime/eighth_acquisition_value_audit.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs"
+      - name: Verify Service recovery evidence path in the fixed benchmark
+        run: python audit-code/research/rca_evidence/runtime/eighth_service_reachability.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs"
       - uses: actions/upload-artifact@v4
         with:
           name: eighth-native-structural-audit
