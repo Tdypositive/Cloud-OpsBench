@@ -1,0 +1,31 @@
+# Main Agent-level factorial experiment (development round 8)
+
+The main research question is improvement over the unchanged Cloud-OpsBench skill Agent, not improvement over Direct Fill. The previous semantic-factorial matrix remains a supplementary internal ablation.
+
+| Arm | CDEA acquisition | ASRS stop control |
+|---|---|---|
+| native_baseline | off | off |
+| native_cdea | on | off |
+| native_asrs | off | on |
+| native_cdea_asrs | on | on |
+
+## Isolation contract (implementation acceptance required)
+
+All four arms must use the same native diagnostic harness, system prompt, symptom graph, case query, registered tools and output parser. The baseline must execute the repository's actual `agents/cloudops_skill_agent/run.py:run_case` with default HarnessHooks, no research Advisor, progress recovery, automatic gap reads, semantic requests or acceptance gate. An external request journal and matched configuration/transport limits are permitted. No original source/data/evaluator edits.
+
+CDEA-only: use the actual research acquisition policy; native valid Submit must remain sufficient. Do not run numbered or semantic stopping review. ASRS-only: no CDEA Advisor, automatic gap acquisition, Direct Fill policy or CDEA recovery guidance. ASRS can evaluate the evidence obtained by the native diagnostic loop, request bounded semantic/numbered review, and hold an insufficient draft. It must not silently execute a CDEA-selected read. Combined: both modules enabled. A held draft may cause normal model-directed investigation. ASRS may express unresolved obligations without selecting tool actions in the ASRS-only arm.
+
+The existing archived research dispatcher is not automatically equivalent to the original Agent. Before paid execution, demonstrate identical baseline prompt/trace behavior against the native entry, test all four modes on the same scripted actions, explicitly test disabling the Advisor and automatic reads, and verify no experimental semantic acceptance in the disabled arms. Source parity, budget/accounting and output provenance must be checked. Do not relabel `direct_autonomous` or `direct_semantic_assisted` as the native baseline or ASRS-only arm.
+
+## Matched configuration (proposed, not yet authorized for paid execution)
+
+- Qwen 3.8 Flash, temperature 0.6, same endpoint, thinking disabled, zero SDK automatic retries, 60s timeout.
+- 200 maximum model requests and 200 maximum tool calls per arm. The equal ceilings allow the native Agent's 200 diagnostic steps without an additional research-only tool restriction; for treatment arms every review and automatic read must be charged. Diagnostic generation cap 550 tokens; ASRS review cap 2048, with no review when ASRS is disabled.
+- Same explicit cases per arm; seeded case and arm ordering; separate development versus confirmatory cases. The previous 8-case cohort can be used for offline/initial development checks, not final confirmatory claims.
+- Freeze exact source fingerprints and case fingerprints before any live run. Retain private traces, model journals and outcome counts. Public repository must never receive plaintext private traces.
+
+Primary official metrics: JRA, CA and FA, including all planned denominators, missing runs and abstention. Secondary: correct/wrong acceptance, correct terminal draft rejection (ASRS arms), charged tools/model calls, input/output tokens, latency. Factorial contrasts: baseline→CDEA, baseline→ASRS, baseline→combined, CDEA→combined, ASRS→combined, and interaction (combined − CDEA − ASRS + baseline). Include paired per-case differences and uncertainty; this development pilot does not establish generalization. Compare native trace files with the unchanged official evaluator.
+
+## Current implementation status
+
+Native baseline adapter is separate from the research dispatcher. Treatment arm isolation and unified reporting remain acceptance blockers; do not start the main experiment yet. Existing semantic-factorial remains supplementary only. No paid experiment is triggered by this protocol.
