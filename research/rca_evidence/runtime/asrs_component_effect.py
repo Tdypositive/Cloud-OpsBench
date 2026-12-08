@@ -18,6 +18,58 @@ COMPONENT_CAUSES = {
 NODE_COMPONENTS = frozenset(COMPONENT_CAUSES) | {
     "kube_proxy_unavailable", "kube_scheduler_unavailable"}
 
+# Fixed mechanism catalogue, not a cache-key or case-specific inventory.
+COMPONENT_SERVICES = dict(COMPONENT_CAUSES, kube_proxy_unavailable="kube-proxy",
+                          kube_scheduler_unavailable="kube-scheduler")
+
+
+def component_state_discrimination(ledger, node, cause, binding, mechanism, linkage, info):
+    """Discriminate captured stopped-service predicates, not global availability.
+
+    Require three positive, exact-node rival status witnesses. Missing,
+    inconsistent, or stopped rivals never count as refutations. B/M/L
+    already establish the target service's independent Node/Pod effect.
+    """
+    if not all(f.verdict == "supported" for f in (binding, mechanism, linkage)):
+        return
+    effect = info.get("component_effect", {})
+    if (effect.get("node") != node or effect.get("component") != COMPONENT_SERVICES[cause]
+            or not effect.get("pod_witnesses")):
+        return
+    refs = binding.positive | mechanism.positive | linkage.positive
+    witnesses, missing, blocked = {}, [], []
+    for rival, service in sorted(COMPONENT_SERVICES.items()):
+        if rival == cause:
+            continue
+        # Inspect all attempts, including unavailable or errored responses.
+        # Never keep only the positive read if the source is contradictory.
+        attempts = [(entry, step) for entry, step in zip(ledger.entries, ledger.steps, strict=True)
+                    if entry["tool"] == "CheckNodeServiceStatus"
+                    and entry["args"].get("node_name") == node
+                    and entry["args"].get("service_name") == service]
+        states = [state(step.observation, node, service)
+                  if entry["status"] == "observed" and isinstance(step.observation, str) else None
+                  for entry, step in attempts]
+        if not attempts:
+            missing.append(rival)
+        elif all(value == "running" for value in states):
+            witnesses[rival] = {"predicate": "same_node_component_service_active_running",
+                                "refs": sorted({entry["step"] for entry, _ in attempts})}
+        else:
+            blocked.append(rival)
+    info["component_discrimination"] = {
+        "scope": "captured_same_node_stopped_service_predicates",
+        "missing": missing, "blocked": blocked, "running_witnesses": witnesses,
+        "anchor_refs": sorted(refs)}
+    if not missing and not blocked:
+        info["bounded_discrimination"] = {
+            "domain": "captured_same_node_stopped_service_predicates",
+            "coverage_refs": sorted(refs | {ref for w in witnesses.values() for ref in w["refs"]}),
+            "rival_counterwitnesses": witnesses,
+            "limits": ["same_node_captured_service_state_only",
+                       "active_service_not_complete_functionality_or_request_path",
+                       "not_same_attempt_or_global_exclusion"]}
+
 
 def state(raw, node, service):
     if top_field(raw, "Service") != service or top_field(raw, "Node") != node:
@@ -151,4 +203,5 @@ def component_candidate(ledger, proposal):
         effect = local_effect(ledger,node,component,info)
         if effect is not None:
             m,l = effect
+            component_state_discrimination(ledger, node, cause, b, m, l, info)
     return Candidate(ident,"snapshot",b,m,l,x),info
