@@ -55,7 +55,9 @@ def matching_inventory(signature, quota, cause):
         return False
     if dimensions != {dim for v in values.values() for dim in v}:
         return False
-    dim = signature["dimension"]
+    dim = signature.get("dimension")
+    if dim not in DIMENSIONS[cause] or not isinstance(signature.get("quota"),str):
+        return False
     pair = values.get(signature["quota"], {}).get(dim)
     if not isinstance(pair, list) or len(pair) != 2:
         return False
