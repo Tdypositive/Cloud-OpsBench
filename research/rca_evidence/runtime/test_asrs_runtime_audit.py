@@ -34,6 +34,19 @@ class RuntimeAuditTest(unittest.TestCase):
         self.assertEqual(last["plans"][0]["rival_states"], {"unknown_no_validated_offer": 1})
         self.assertEqual(last["automatic_reads"][0]["status"], "read")
 
+    def test_relation_state_counts_never_export_raw_witness(self):
+        event=self.event()
+        marker="sensitive_untrusted_marker"
+        event["asrs_decision"]["rival_matrix"]=[
+            {"candidate":marker,"relation_state":"unknown","stop_obligation":"blocking","witness":marker},
+            {"relation_state":"historical","stop_obligation":"certificate_required"},
+            {"relation_state":marker,"stop_obligation":marker}]
+        out=summarize_events([event])
+        self.assertNotIn(marker,json.dumps(out))
+        gate=out["last_review"]["gate"]
+        self.assertEqual(gate["relation_counts"],{"unknown":1,"historical":1,"other":1})
+        self.assertEqual(gate["stop_obligation_counts"],{"blocking":1,"certificate_required":1,"other":1})
+
     def test_lead_source_summary_is_allowlisted_and_scope_bound(self):
         event = self.event()
         marker = "sensitive_untrusted_marker"
