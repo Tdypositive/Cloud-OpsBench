@@ -6,7 +6,8 @@ on:
       - 'research/rca_evidence/runtime/native_baseline*.py'
       - 'research/rca_evidence/runtime/native_treatment*.py'
       - 'research/rca_evidence/runtime/native_cdea_acquisition.py'
-      - 'research/rca_evidence/runtime/native_main_experiment.py'
+      - 'research/rca_evidence/runtime/native_main*.py'
+      - 'research/rca_evidence/runtime/private_trace_archive.py'
       - 'research/rca_evidence/runtime/asrs.py'
       - 'research/rca_evidence/MAIN_EXPERIMENT_PROTOCOL.md'
       - '.github/workflows/rca-native-baseline-parity.yml'
@@ -34,6 +35,7 @@ jobs:
         run: python research/rca_evidence/runtime/native_treatment_contract.py
       - name: Verify four native Agent experiment modes without provider calls
         run: |
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/native-main-fixture"
           for mode in baseline cdea asrs combined; do
             python research/rca_evidence/runtime/native_treatment_smoke.py "$mode"
           done
@@ -41,3 +43,8 @@ jobs:
         run: |
           python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --qwen --plan "$RUNNER_TEMP/native-main-plan.json"
           python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$RUNNER_TEMP/native-main-plan.json"
+      - name: Verify native official scoring and encrypted archive roundtrip
+        run: python research/rca_evidence/runtime/native_main_archive_smoke.py "$RUNNER_TEMP/native-main-fixture"
+      - name: Remove private fixture traces
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/native-main-fixture"
