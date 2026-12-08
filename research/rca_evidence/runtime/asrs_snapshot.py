@@ -331,21 +331,15 @@ def component_conditions(ledger, proposal, component, rule):
         m = Finding(negative=frozenset(scope.refs))
     elif scope.status == "competing" and scope.refs:
         m = Finding(source_conflicts=frozenset(scope.refs))
-    # Independent node + Pod observations can corroborate only a scoped
-    # component function effect, never a whole request outage.
-    from asrs_component_effect import COMPONENT_CAUSES, local_effect
-    if (COMPONENT_CAUSES.get(proposal["root_cause"]) == rule.component
-            and b.verdict == "supported" and m.verdict not in {"refuted","conflict"}):
-        effect = local_effect(ledger, node, rule.component, info)
-        if effect is not None:
-            m, l = effect
-            info["link_scope"] = "captured_node_component_effect"
     return Candidate(identity, "snapshot", b, m, l, x), info
 
 
 def evaluate_snapshot(ledger, proposal, component, rules):
+    from asrs_component_effect import COMPONENT_CAUSES, component_candidate
     cause = proposal["root_cause"]
-    if cause in CREATION_CAUSES:
+    if cause in COMPONENT_CAUSES:
+        candidate, info = component_candidate(ledger, proposal)
+    elif cause in CREATION_CAUSES:
         candidate, info = creation_conditions(ledger, proposal)
     elif cause in SCHEDULING_CAUSES:
         candidate, info = scheduling_conditions(ledger, proposal)
