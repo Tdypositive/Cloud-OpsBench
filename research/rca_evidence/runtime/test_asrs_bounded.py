@@ -226,6 +226,68 @@ class BoundedTest(unittest.TestCase):
         f.cluster(f.node("a","fast"),f.node("b","fast"))
         result = self.gate(self.rows(f,CPU),CPU)
         self.assertEqual(result["conditions"][CPU+"@app/app"]["L"],"supported")
+        self.assertEqual(result["bounded_certificate"]["domain"],"captured_absolute_capacity_and_placement_predicates")
+        self.assertEqual(result["decision"],"accept")
+
+    def test_absolute_capacity_both_dimensions_and_partial_cordon(self):
+        from test_asrs_scheduling_integration import SchedulingIntegrationTest
+        from asrs_scheduling import CPU, MEMORY, CORDON, CORDON_TAINT, SELECTOR, TAINT, CAUSES
+        for cause, resource, request, cap in ((CPU,"cpu","12","8"),(MEMORY,"memory","12Gi","8Gi")):
+            with self.subTest(cause=cause):
+                f = SchedulingIntegrationTest()
+                f.setUp()
+                f.pending("0/3 nodes are available: 1 node(s) were unschedulable, 2 Insufficient "+resource+".",
+                          selector="<none>",requests="    Requests:\n      "+resource+": "+request+"\n")
+                def node(name, taints=()):
+                    return dict(f.node(name,"fast",taints),allocatable={resource:cap})
+                f.cluster(node("a"),node("b"),node("c",[CORDON_TAINT+":NoSchedule"]))
+                rows = self.rows(f,cause)
+                result = self.gate(rows,cause)
+                self.assertEqual(result["decision"],"accept")
+                cert = result["bounded_certificate"]
+                self.assertEqual(cert["lead_blocked_nodes"],["a","b","c"])
+                self.assertEqual(cert["rival_counterwitnesses"][CORDON]["clear_nodes"],["a","b"])
+                self.assertEqual(set(cert["outside_domain_causes"]),CAUSES-{cause,CORDON,SELECTOR,TAINT})
+                self.assertEqual(cert["global_exclusion"],"unknown")
+                strict = decide([c for c,_ in rows],scope="snapshot",proposed=cause+"@app/app",
+                                format_valid=True,remaining_tools=0,remaining_models=0)
+                self.assertEqual(strict["decision"],"abstain")
+                lead, info = rows[0]
+                detail = dict(info["capacity_discrimination"],allocatable={"a":cap,"b":cap,"c":"999999999999999"})
+                self.assertIsNone(bounded_certificate(lead,dict(info,capacity_discrimination=detail)))
+
+    def test_absolute_capacity_requires_every_node_and_clear_config(self):
+        from test_asrs_scheduling_integration import SchedulingIntegrationTest
+        from asrs_scheduling import CPU, CORDON_TAINT
+        for variant in ("capable_cordoned_node","unknown_capacity","selector_blocks","taint_blocks"):
+            with self.subTest(variant=variant):
+                f = SchedulingIntegrationTest()
+                f.setUp()
+                f.pending("0/3 nodes are available: 1 node(s) were unschedulable, 2 Insufficient cpu.",
+                    selector="pool=fast" if variant=="selector_blocks" else "<none>",
+                    requests="    Requests:\n      cpu: 12\n")
+                a = f.node("a","slow",["compute=reserved:NoSchedule"] if variant=="taint_blocks" else (),cpu="8")
+                b = f.node("b","fast",cpu="8")
+                c = f.node("c","fast",[CORDON_TAINT+":NoSchedule"],cpu="16" if variant=="capable_cordoned_node" else "8")
+                if variant=="unknown_capacity":
+                    c["allocatable"]={}
+                f.cluster(a,b,c)
+                result=self.gate(self.rows(f,CPU),CPU)
+                self.assertNotEqual(result["decision"],"accept")
+                self.assertIsNone(result["bounded_certificate"])
+
+    def test_remaining_balance_alone_not_absolute_capacity_certificate(self):
+        from test_asrs_scheduling_integration import SchedulingIntegrationTest
+        from asrs_scheduling import CPU
+        f=SchedulingIntegrationTest()
+        f.setUp()
+        f.pending("0/2 nodes are available: 2 Insufficient cpu.",selector="<none>",
+                  requests="    Requests:\n      cpu: 3\n")
+        f.cluster(f.node("a","fast"),f.node("b","fast"))
+        for n in ("a","b"):
+            f.describe("nodes",n,f"Name: {n}\nLabels: pool=fast\n        zone=east\nTaints: <none>\nUnschedulable: false\nAllocatable:\n  cpu: 4\nAllocated resources:\n  Resource Requests Limits\n  cpu 2 (50%) 0 (0%)\nEvents: <none>\n")
+        result=self.gate(self.rows(f,CPU),CPU)
+        self.assertEqual(result["conditions"][CPU+"@app/app"]["L"],"supported")
         self.assertIsNone(result["bounded_certificate"])
         self.assertEqual(result["decision"],"abstain")
 
