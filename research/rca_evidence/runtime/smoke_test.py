@@ -788,6 +788,51 @@ def main(data_root):
             "native_status":capacity["status"],"nodes":len(cert["lead_blocked_nodes"]),
             "numbered_reviews":capacity_calls.count("review"),
             "terminal_status":capacity_gate["terminal_status"],"live_model_requests":0}}))
+        # Native current quota corroboration with a retained older account
+        # rejection. Read the actual named account, quota list and detail.
+        creation_ns = "boutique"
+        creation_app = "adservice"
+        creation_draft = {"key_evidence_summary":"Controlled native current quota rejection fixture.",
+            "top_3_predictions":[
+                {"rank":1,"fault_object":"namespace/"+creation_ns,"root_cause":"namespace_cpu_quota_exceeded"},
+                {"rank":2,"fault_object":"app/"+creation_app,"root_cause":"missing_service_account"},
+                {"rank":3,"fault_object":"namespace/"+creation_ns,"root_cause":"namespace_memory_quota_exceeded"}]}
+        creation_actions = iter([("DescribeResource",{"resource_type":kind,"name":name,"namespace":creation_ns})
+            for kind,name in (("deployments",creation_app),("replicasets","adservice-b7d6498c7"))])
+        creation_calls = []
+        def creation_completion(**kwargs):
+            if kwargs.get("response_format"):
+                context = json.loads(kwargs["messages"][0]["content"].rsplit("\n",1)[-1])
+                ids = [span["id"] for observation in context["observations"]
+                       if observation["status"] == "observed"
+                       for span in observation["spans"] if "exceeded quota:" in span["text"] and "requests.cpu" in span["text"]]
+                content = json.dumps({"candidate_id":"C1","verdict":"supported" if ids else "unknown",
+                                      "evidence_ids":ids[:3]})
+                creation_calls.append("review")
+            else:
+                action,args = next(creation_actions,("Submit",creation_draft))
+                content = f"Thought: Fixed native quota corroboration fixture.\nAction: {action}\nAction Input: {json.dumps(args)}"
+                creation_calls.append("diagnostic")
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
+                                   usage=None,model="local-creation-certificate-fixture",id="local-fixture")
+        creation_sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=creation_completion)))
+        creation_result = isolated_dispatch("boutique/admission/12",path / "graded-creation-certificate",
+                                     r.Settings(tools=7),creation_sdk)
+        creation_events = json.loads((path / "graded-creation-certificate/reviews.json").read_text(encoding="utf-8"))
+        creation_gate = creation_events[-1]["asrs_decision"]
+        creation_cert = creation_gate.get("bounded_certificate") or {}
+        creation_reads = [row for event in creation_events for row in event.get("strict_followups",[])]
+        if (creation_result["status"] != "accept" or creation_calls.count("review") != 1
+                or creation_cert.get("domain") != "captured_quota_rejection_and_account_state"
+                or not creation_cert.get("historical_account_events")
+                or len(creation_gate.get("historical_competitors",[])) != 1
+                or creation_gate["conditions"][creation_gate["proposed"]]["X"] != "unknown"):
+            raise ValueError("Native creation certificate fixture failed: "+json.dumps(creation_gate))
+        print(json.dumps({"native_creation_certificate_capability":{
+            "native_status":creation_result["status"],"automatic_attempts":len(creation_reads),
+            "historical_competitors_retained":len(creation_gate["historical_competitors"]),
+            "numbered_reviews":creation_calls.count("review"),
+            "terminal_status":creation_gate["terminal_status"],"live_model_requests":0}}))
         # A format-valid but wrong first-ranked hypothesis must not hide an
         # independently qualified local alternative in the same evidence.
         # The agent still has to generate the corrected draft and review.
