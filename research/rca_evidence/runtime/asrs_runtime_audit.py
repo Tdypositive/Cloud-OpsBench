@@ -82,6 +82,8 @@ def plan_summary(plan):
     groups = [mapping(g) for g in sequence(plan.get("candidate_read_sets"))]
     rivals = sequence(competition.get("rivals")) + sequence(competition.get("additional_material_candidates"))
     return {"selected": bool(plan.get("selected")),
+            "planning_mode": token(plan.get("planning_mode"), {"alternative_recovery","lead_or_competition"}),
+            "alternative_reachable_batches": number(plan.get("alternative_reachable_batches")),
             "lead_batch_within_budget": flag(plan.get("lead_batch_within_budget")),
             "lead_local_bml_already_supported": flag(plan.get("lead_local_bml_already_supported")),
             "offered_batches": len(groups),
@@ -127,6 +129,23 @@ def lead_source_summary(event):
                                                {"observed_aggregate","unverified"})}
 
 
+def candidate_state_summary(event):
+    """No identities or observation references leave the runner."""
+    from asrs_state import Acquisition
+    state = mapping(event.get("candidate_state"))
+    if not state:
+        return None
+    rows = [mapping(row) for row in sequence(state.get("candidates"))]
+    allowed = {v.value for v in Acquisition}
+    proposed = mapping(event.get("asrs_decision")).get("proposed")
+    lead = [r for r in rows if isinstance(proposed,str) and r.get("candidate")==proposed]
+    return {"candidate_count":len(rows),
+            "acquisition_counts":dict(Counter(token(r.get("acquisition"),allowed) for r in rows)),
+            "lead_acquisition":token(lead[0].get("acquisition"),allowed) if len(lead)==1 else "missing",
+            "remaining_tools":number(mapping(state.get("remaining")).get("tools")),
+            "remaining_models":number(mapping(state.get("remaining")).get("models"))}
+
+
 def summarize_events(events):
     rounds = []
     attempted = set()
@@ -163,6 +182,7 @@ def summarize_events(events):
                        "event_decision": token(event.get("decision"), STATUSES),
                        "gate": gate_summary(mapping(event.get("asrs_decision"))),
                        "lead_source": lead_source_summary(event),
+                       "candidate_state_summary": candidate_state_summary(event),
                        "plans": [plan_summary(mapping(p)) for p in plans],
                        "plans_partial": partial, "automatic_reads": follows})
     return {"review_round_count": len(rounds),
