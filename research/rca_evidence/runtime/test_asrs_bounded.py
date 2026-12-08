@@ -159,5 +159,76 @@ class BoundedTest(unittest.TestCase):
         self.assertEqual(result["decision"], "abstain")
 
 
+    def test_placement_certificate_discriminates_finite_captured_predicate_domain(self):
+        from test_asrs_scheduling_integration import SchedulingIntegrationTest
+        from asrs_scheduling import SELECTOR, TAINT, CORDON, CORDON_TAINT, CAUSES
+        for cause in (SELECTOR, TAINT, CORDON):
+            with self.subTest(cause=cause):
+                f = SchedulingIntegrationTest()
+                f.setUp()
+                if cause == SELECTOR:
+                    f.pending("0/2 nodes are available: 2 node(s) didn't match Pod's node affinity/selector.")
+                    f.cluster(f.node("a","slow"),f.node("b","slow"))
+                elif cause == TAINT:
+                    f.pending("0/2 nodes are available: 2 node(s) had untolerated taint {compute: reserved}.",selector="<none>")
+                    f.cluster(f.node("a","fast",["compute=reserved:NoSchedule"]),
+                              f.node("b","fast",["compute=reserved:NoSchedule"]))
+                else:
+                    f.pending("0/2 nodes are available: 2 node(s) were unschedulable.",selector="<none>")
+                    f.cluster(f.node("a","fast",[CORDON_TAINT+":NoSchedule"]),
+                              f.node("b","fast",[CORDON_TAINT+":NoSchedule"]))
+                rows = self.rows(f,cause)
+                result = self.gate(rows,cause)
+                self.assertEqual(result["decision"],"accept")
+                cert = result["bounded_certificate"]
+                self.assertEqual(cert["domain"],"captured_effective_selector_taint_cordon_predicates")
+                self.assertEqual(cert["lead_blocked_nodes"],["a","b"])
+                self.assertEqual(set(cert["outside_domain_causes"]),CAUSES-{SELECTOR,TAINT,CORDON})
+                self.assertEqual(result["conditions"][cause+"@app/app"]["X"],"unknown")
+                self.assertEqual(cert["global_exclusion"],"unknown")
+                self.assertEqual(set(cert["rival_counterwitnesses"]),{SELECTOR,TAINT,CORDON}-{cause})
+                strict = decide([c for c,_ in rows],scope="snapshot",proposed=cause+"@app/app",
+                                format_valid=True,remaining_tools=0,remaining_models=0)
+                self.assertEqual(strict["decision"],"abstain")
+
+    def test_partial_cordon_only_allowed_with_independently_full_lead_blocking_set(self):
+        from test_asrs_scheduling_integration import SchedulingIntegrationTest
+        from asrs_scheduling import SELECTOR, CORDON, CORDON_TAINT
+        for pool, accepted in (("fast",False),("slow",True)):
+            f = SchedulingIntegrationTest()
+            f.setUp()
+            f.pending("0/3 nodes are available: 1 node(s) were unschedulable, "
+                      "2 node(s) didn't match Pod's node affinity/selector.")
+            f.cluster(f.node("a","slow"),f.node("b","slow"),
+                      f.node("c",pool,[CORDON_TAINT+":NoSchedule"]))
+            result = self.gate(self.rows(f,SELECTOR),SELECTOR)
+            self.assertEqual(result["decision"]=="accept",accepted)
+            if accepted:
+                cert = result["bounded_certificate"]
+                self.assertEqual(cert["lead_blocked_nodes"],["a","b","c"])
+                self.assertEqual(cert["rival_counterwitnesses"][CORDON]["clear_nodes"],["a","b"])
+            else:
+                self.assertIsNone(result["bounded_certificate"])
+
+    def test_placement_certificate_not_created_from_event_omission_or_partial_predicate(self):
+        from test_asrs_scheduling_integration import SchedulingIntegrationTest
+        from asrs_scheduling import SELECTOR, TAINT, CPU
+        f = SchedulingIntegrationTest()
+        f.setUp()
+        f.pending("0/2 nodes are available: 2 node(s) didn't match Pod's node affinity/selector.")
+        f.cluster(f.node("a","slow",["compute=reserved:NoSchedule"]),f.node("b","slow"))
+        result = self.gate(self.rows(f,SELECTOR),SELECTOR)
+        self.assertIsNone(result["bounded_certificate"])
+        self.assertEqual(result["decision"],"abstain")
+        f.setUp()
+        f.pending("0/2 nodes are available: 2 Insufficient cpu.",selector="<none>",
+                  requests="    Requests:\n      cpu: 5\n")
+        f.cluster(f.node("a","fast"),f.node("b","fast"))
+        result = self.gate(self.rows(f,CPU),CPU)
+        self.assertEqual(result["conditions"][CPU+"@app/app"]["L"],"supported")
+        self.assertIsNone(result["bounded_certificate"])
+        self.assertEqual(result["decision"],"abstain")
+
+
 if __name__ == "__main__":
     unittest.main()
