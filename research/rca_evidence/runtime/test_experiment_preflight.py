@@ -126,6 +126,55 @@ class ExperimentPreflightTest(unittest.TestCase):
             session_error_path(output).write_text("[]", encoding="utf-8")
             self.assertEqual(session_error_path(output).name, "run_errors_session_0002.json")
 
+    def test_resume_provider_binding_does_not_store_secret_or_endpoint(self):
+        from experiment_execution import bind_endpoint
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            endpoint = "https://approved.example.invalid/v1"
+            bind_endpoint(output, endpoint, resume=False)
+            saved = (output / "provider_binding.json").read_text(encoding="utf-8")
+            self.assertNotIn(endpoint, saved)
+            self.assertEqual(len(json.loads(saved)["endpoint_sha256"]), 64)
+            bind_endpoint(output, endpoint + "/", resume=True)
+            with self.assertRaises(ValueError):
+                bind_endpoint(output, "https://different.example.invalid/v1", resume=True)
+            with self.assertRaises(FileExistsError):
+                bind_endpoint(output, endpoint, resume=False)
+            (output / "provider_binding.json").unlink()
+            with self.assertRaises(ValueError):
+                bind_endpoint(output, endpoint, resume=True)
+
+    def test_research_source_bytes_are_frozen_even_without_commit_change(self):
+        from run_development import research_source_fingerprint
+        with TemporaryDirectory() as directory:
+            research = Path(directory) / "research"
+            runtime = research / "runtime"
+            runtime.mkdir(parents=True)
+            code = runtime / "validator.py"
+            code.write_text("original", encoding="utf-8")
+            archive = research / "pilots/evidence/archive.tar.xz"
+            archive.parent.mkdir(parents=True)
+            archive.write_bytes(b"archive")
+            original = research_source_fingerprint(research)
+            self.assertIn("runtime/validator.py", original)
+            self.assertIn("pilots/evidence/archive.tar.xz", original)
+            code.write_text("modified", encoding="utf-8")
+            self.assertNotEqual(original, research_source_fingerprint(research))
+            code.write_text("original", encoding="utf-8")
+            self.assertEqual(original, research_source_fingerprint(research))
+            archive.write_bytes(b"changed")
+            self.assertNotEqual(original, research_source_fingerprint(research))
+
+    def test_plan_rejects_changed_research_fingerprint(self):
+        with TemporaryDirectory() as directory:
+            root, case = self.fixture(directory)
+            with patch("run_development.research_source_fingerprint", return_value={"runtime/validator.py":"before"}):
+                plan = make_plan(root, [case], **self.options())
+                verify_plan(root, plan, "fixture")
+            with patch("run_development.research_source_fingerprint", return_value={"runtime/validator.py":"after"}):
+                with self.assertRaisesRegex(ValueError,"Research runtime source"):
+                    verify_plan(root, plan, "fixture")
+
     def test_model_accounting_distinguishes_missing_usage_and_provider_failure(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "model.jsonl"
