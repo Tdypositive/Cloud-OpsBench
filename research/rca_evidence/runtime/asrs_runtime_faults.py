@@ -177,6 +177,9 @@ def runtime_conditions(ledger, proposal):
     state = "Pending" if cause == MEMORY_LIMIT else "Running"
     names = app_pods(ledger, app, state=state)
     if len(names) != 1:
+        if not names:
+            from asrs_workload import discover_pod_checks
+            discover_pod_checks(ledger, app, info)
         return finish()
     b, pod = bound_pod(ledger, app, names[0], observed_rows(ledger), info)
     if not b.positive:
