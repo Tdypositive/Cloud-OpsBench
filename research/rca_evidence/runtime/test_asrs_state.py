@@ -39,5 +39,35 @@ class UnifiedStateTest(unittest.TestCase):
             self.assertEqual(self.state(self.row(mechanism=finding),self.plan())["acquisition"],expected)
 
 
+    def test_condition_targets_are_declared_not_inferred_from_unknown(self):
+        plan=self.plan()
+        group=plan["candidate_read_sets"][0]
+        group.update(condition_targets=["M"],read_signatures=["read"],required_together=True)
+        plan["pool"]=[{"signature":"read","already_attempted":False}]
+        result=self.state(self.row(),plan)
+        obligations=result["obligations"]["conditions"]
+        self.assertEqual(obligations["B"]["acquisition"],Acquisition.ACQUIRED)
+        self.assertEqual(obligations["M"]["acquisition"],Acquisition.CURRENT_BATCH_REACHABLE)
+        self.assertEqual(obligations["L"]["acquisition"],Acquisition.NOT_ASSESSED)
+        self.assertEqual(result["conditions"]["M"]["verdict"],"unknown")
+        plan["pool"]=[]
+        self.assertEqual(self.state(self.row(),plan)["obligations"]["conditions"]["M"]["acquisition"],
+                         Acquisition.JOINT_BUDGET_BLOCKED)
+
+    def test_required_batch_and_local_discrimination_stay_separate(self):
+        plan=self.plan()
+        group=plan["candidate_read_sets"][0]
+        group.update(condition_targets=["L"],read_signatures=["read","second"],required_together=True)
+        plan["pool"]=[{"signature":"read"}]
+        plan["local_discrimination_read"]={"candidate":"test@app/example","kind":"component_state"}
+        plan["selected"]="read"
+        state=self.state(self.row(),plan)
+        self.assertEqual(state["obligations"]["conditions"]["L"]["acquisition"],Acquisition.JOINT_BUDGET_BLOCKED)
+        self.assertEqual(state["obligations"]["conditions"]["X"]["acquisition"],Acquisition.COMPETITION_PENDING)
+        self.assertEqual(state["conditions"]["X"]["verdict"],"unknown")
+        self.assertTrue(state["obligations"]["local_discrimination_read"])
+        self.assertFalse(self.state(self.row(),plan,models=1)["obligations"]["local_discrimination_read"])
+
+
 if __name__=="__main__":
     unittest.main()
