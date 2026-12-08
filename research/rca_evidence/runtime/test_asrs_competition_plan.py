@@ -141,6 +141,31 @@ class CompetitionPlanTest(unittest.TestCase):
             self.assertEqual(plan["competition_gaps"]["deferred_capture_rivals"], ["context@app/app"])
             self.assertEqual(plan["competition_gaps"]["eligible_rivals"], ["rival@app/app"])
 
+    def test_graded_only_context_batch_respects_budget_and_old_policy(self):
+        row = self.row(checks=[])
+        row[1]["graded_competition_next_checks"] = [self.offer("node-a"),self.offer("node-b")]
+        row[1]["graded_competition_all_required"] = True
+        self.assertIsNone(self.plan([row])[1])
+        for budget in (1,2):
+            plan,wire = snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
+                self.ledger,self.registry,(),budget,"cdea",investigate_competitors=True,
+                include_material_rivals=True)
+            self.assertEqual(wire is not None,budget==2)
+            self.assertEqual(plan["competition_gaps"]["rivals"][0]["nominal_reads_to_batch"],2)
+            self.assertEqual(plan["verified_slots"],[])
+
+    def test_unresolved_draft_with_anchored_check_enters_graded_pool(self):
+        row = self.row(cause="other_family",scope=["different"],checks=[self.offer()])
+        row[1]["candidate_source"]="draft"
+        self.assertIsNone(self.plan([row])[1])
+        plan,wire = snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
+            self.ledger,self.registry,(),2,"cdea",investigate_competitors=True,
+            include_material_rivals=True)
+        self.assertIsNotNone(wire)
+        self.assertEqual(plan["competition_gaps"]["additional_material_candidates"][0]["read_scope"],
+                         "draft_candidate_discriminating_check")
+        self.assertEqual(plan["verified_slots"],[])
+
     def test_attempted_reads_do_not_reenter_pool(self):
         plan, wire = self.plan([self.row()])
         plan, wire = self.plan([self.row()], attempted={plan["selected"]})
