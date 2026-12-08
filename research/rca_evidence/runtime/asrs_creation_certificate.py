@@ -47,6 +47,7 @@ def rejection(line, cause):
 
 
 def matching_inventory(signature, quota, cause):
+    from asrs_predicates import exceeds_all_bounds
     if quota.get("state") != "cross_checked_displayed_inventory":
         return False
     dimensions = set(quota.get("dimensions", ()))
@@ -66,7 +67,7 @@ def matching_inventory(signature, quota, cause):
         req = Decimal(signature["requested"])
         return (u is not None and h is not None and req.is_finite() and req > 0
                 and u >= 0 and h >= 0 and u == Decimal(signature["used"])
-                and h == Decimal(signature["hard"]) and u + req > h)
+                and h == Decimal(signature["hard"]) and exceeds_all_bounds(req, [h], used=u))
     except (InvalidOperation, TypeError, KeyError, ValueError):
         return False
 
