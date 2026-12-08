@@ -38,6 +38,7 @@ def compare_prefix(event):
     strict=decide(candidates,scope="snapshot",**common)
     bml=decide(candidates,scope="snapshot",acceptance_policy="bml_ablation",**common)
     bounded=graded_decide(evaluated,**common)
+    observable=graded_decide(evaluated,observable=True,**common)
     # A fresh draft with one model call left must request review before
     # accepting. The caller cannot infer actual review or accuracy.
     stop=choose(bounded,remaining_tools=0,remaining_models=1,draft_fresh=True)
@@ -47,5 +48,7 @@ def compare_prefix(event):
             "bml_qualified":bml["decision"]=="accept",
             "bounded_qualified":bounded["decision"]=="accept",
             "bounded_terminal":bounded["terminal_status"],
+            "observable_qualified":observable["decision"]=="accept",
+            "observable_terminal":observable["terminal_status"],
             "unified_next_action":stop.action.value,
             "global_x":expected[proposed]["X"]}

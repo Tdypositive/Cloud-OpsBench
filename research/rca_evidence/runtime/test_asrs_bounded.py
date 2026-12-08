@@ -295,5 +295,56 @@ class BoundedTest(unittest.TestCase):
         self.assertEqual(result["decision"],"abstain")
 
 
+
+    def observable_startup(self, extra=""):
+        from asrs_workload import DNS
+        f = test_asrs_workload.WorkloadTest()
+        f.setUp()
+        f.append("pods", f.name, f.waiting("dial tcp: lookup registry.example.net on 127.0.0.53:53: no such host", extra))
+        f.owners()
+        return self.rows(f, DNS), DNS
+
+    def test_observable_accepts_bound_positive_local_effect_without_certificate(self):
+        rows, cause = self.observable_startup()
+        old = self.gate(rows, cause)
+        new = self.gate(rows, cause, observable=True)
+        self.assertEqual(old["decision"], "abstain")
+        self.assertEqual(new["decision"], "accept")
+        self.assertEqual(new["terminal_status"], "resolved_observable_local")
+        self.assertEqual(new["conditions"], old["conditions"])
+        self.assertEqual(new["conditions"][cause+"@app/app"]["X"], "unknown")
+        self.assertTrue(new["observable_competition"]["open_set_retained"])
+        from asrs_stop import choose, Action
+        self.assertEqual(choose(new,remaining_tools=0,remaining_models=1,draft_fresh=True).action,Action.REVIEW)
+        self.assertEqual(choose(new,remaining_tools=0,remaining_models=1,draft_fresh=True,review_state="rejected").action,Action.ABSTAIN)
+
+    def test_observable_does_not_accept_unverified_mechanism_or_scope(self):
+        rows, cause = self.observable_startup()
+        lead, info = rows[0]
+        for changed, detail in ((replace(lead,linkage=Finding()),info),
+                                (lead,dict(info,competition_scope_key=None)),
+                                (replace(lead,exclusion=Finding(negative=frozenset({1}))),info)):
+            self.assertNotEqual(self.gate([(changed,detail)]+rows[1:],cause,observable=True)["decision"],"accept")
+
+    def test_observable_retains_material_warning_and_partial_positive_rival(self):
+        rows, cause = self.observable_startup(
+            "Warning FailedToRetrieveImagePullSecret 4s kubelet Unable to retrieve some image pull secrets (missing)\\n".replace("\\n","\n"))
+        self.assertNotEqual(self.gate(rows,cause,observable=True)["decision"],"accept")
+        rows, cause = self.observable_startup()
+        u,p = Finding(),Finding(frozenset({1}))
+        rows.append((Candidate("rival@app/other","snapshot",u,p,u,u),{}))
+        self.assertNotEqual(self.gate(rows,cause,observable=True)["decision"],"accept")
+        rows[-1] = (Candidate("rival@app/other","snapshot",u,u,u,u),{"candidate_source":"draft"})
+        self.assertEqual(self.gate(rows,cause,observable=True)["decision"],"accept")
+
+    def test_observable_budget_or_available_read_does_not_waive_pending_test(self):
+        rows, cause = self.observable_startup()
+        self.assertEqual(self.gate(rows,cause,observable=True,remaining_tools=1,remaining_models=2,
+            next_action={"tool":"example"},next_action_model_cost=2)["decision"],"continue")
+        self.assertNotEqual(self.gate(rows,cause,observable=True,
+            next_action={"tool":"example"},next_action_model_cost=2)["decision"],"accept")
+        report={"rivals":[{"candidate":"other@app/app","state":"unknown_budget_blocked"}]}
+        self.assertNotEqual(self.gate(rows,cause,observable=True,competition=report)["decision"],"accept")
+
 if __name__ == "__main__":
     unittest.main()

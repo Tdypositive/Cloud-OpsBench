@@ -453,6 +453,9 @@ def startup_conditions(ledger, proposal):
     if re.search(r"(?m)^\s*Warning\s+FailedToRetrieveImagePullSecret\b", pod):
         info["secret_retrieval_warning"] = True
         if cause == PULL_SECRET:
+            # A directly observed retrieval warning is a material indication,
+            # not verified absence or a positive M/L verdict.
+            info["material_observation"] = True
             info["secret_context"] = secret_context(ledger, app, pod, b, info)
             info["link_limit"] = "secret_absence_not_independently_verified"
             if info["secret_context"].get("source_conflicts"):

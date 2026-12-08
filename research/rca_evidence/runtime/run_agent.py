@@ -62,7 +62,7 @@ def main():
         mode.add_argument("--models", type=int, default=30)
         mode.add_argument("--diagnostic-tokens", type=int, default=550)
         mode.add_argument("--review-tokens", type=int, default=550)
-        policies = ("historical", "strict", "bml_ablation") if name == "snapshot" else ("historical", "strict")
+        policies = ("historical", "strict", "bml_ablation", "observable_sufficient") if name == "snapshot" else ("historical", "strict")
         mode.add_argument("--asrs-policy", choices=policies, default="historical",
                           help="Strict requires all four conditions; bml_ablation is a local-attribution experiment only.")
         if name == "snapshot":
@@ -94,7 +94,8 @@ def main():
                     parser.error("The packaged snapshot route expects boutique/<fault-group>/<numeric-case>")
                 import quota_online
                 result = runtime.kernel.dispatch(args.case, args.output, settings, sdk, snapshot_hooks(runtime, strict=args.asrs_policy == "strict",
-                                                                                     bml_ablation=args.asrs_policy == "bml_ablation"), quota_online.QuotaContext)
+                                                                                     bml_ablation=args.asrs_policy == "bml_ablation",
+                                                                                     observable=args.asrs_policy == "observable_sufficient"), quota_online.QuotaContext)
             else:
                 supplied = decode(args.receipts)
                 result = dispatch_incident(runtime, supplied[args.window] if args.window else supplied, args.output, settings, sdk,

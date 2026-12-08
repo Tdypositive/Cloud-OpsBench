@@ -367,8 +367,40 @@ def rival_matrix(evaluated, lead, info, certificate, contributors, historical, m
     return rows
 
 
+def observable_obligations(evaluated, candidate, info, assessments, report):
+    """Identify positive competing indications, not an exhaustive universe.
+
+    Unknown without a validated mechanism/effect is residual uncertainty.
+    A domain validator may also report a material indication that is not
+    itself sufficient to promote a four-valued finding.
+    """
+    assessed = {r.candidate: r for r in assessments}
+    blockers = []
+    for rival, detail in evaluated:
+        if rival.scope != candidate.scope or rival.identity == candidate.identity:
+            continue
+        relation = assessed[rival.identity]
+        if relation.obligation == Obligation.LOCAL_REFUTATION:
+            continue
+        if (relation.obligation in {Obligation.BLOCKING, Obligation.CERTIFICATE_REQUIRED}
+                or any(rival.conditions[k] == "supported" for k in "ML")
+                or detail.get("material_observation")):
+            blockers.append(rival.identity)
+        elif not report and (detail.get("next_checks") or detail.get("graded_binding_next_checks")
+                             or detail.get("advisor_read_alternatives")):
+            # Fixed-prefix comparison has no actual admitted-action report.
+            # An unresolved read offer is not proof of unreachability.
+            blockers.append(rival.identity)
+    pending = sorted({r["candidate"] for r in
+                      list(report.get("rivals", ())) + list(report.get("additional_material_candidates", ()))
+                      if r.get("candidate") and r.get("state") in
+                      {"unknown_current_read_available", "unknown_budget_blocked"}
+                      and r.get("potential_stop_effect") is not False})
+    return sorted(set(blockers)), pending
+
+
 def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaining_models,
-                  next_action=None, next_action_model_cost=0, competition=None):
+                  next_action=None, next_action_model_cost=0, competition=None, observable=False):
     """Keep global X unchanged; separate local confirmation and provisional output.
 
     A provisional result is NOT an accepted native submission. The original
@@ -380,7 +412,7 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     base = decide(candidates, scope="snapshot", proposed=proposed, format_valid=format_valid,
                   remaining_tools=remaining_tools, remaining_models=remaining_models,
                   next_action=next_action, next_action_model_cost=next_action_model_cost)
-    result = dict(base, acceptance_policy="graded_bounded", terminal_status="unresolved",
+    result = dict(base, acceptance_policy="observable_sufficient" if observable else "graded_bounded", terminal_status="unresolved",
                   bounded_certificate=None, unresolved_rivals=[], material_rivals=[],
                   candidate_scope="local_effect_not_complete_incident")
     lead = next(((c, info) for c, info in evaluated if c.identity == proposed and c.scope == "snapshot"), None)
@@ -459,6 +491,28 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
                     qualification="bounded_local_configuration_not_global_exclusion")
     if base["decision"] == "continue":
         return dict(result, terminal_status="need_more_evidence")
+    if observable:
+        blockers, pending = observable_obligations(evaluated, candidate, info, assessments, report)
+        # A scope-bound BML is still necessary. Do not promote missing
+        # evidence, manufacture X, or let a spent budget qualify a rival.
+        qualified = bool(good and isinstance(scope, (list, tuple)) and scope
+                         and all(isinstance(x, str) and x for x in scope)
+                         and info.get("validator") not in {None, "uncovered", "snapshot_performance_context"}
+                         and all(f.positive and all(type(ref) is int and ref != 0 for ref in f.positive)
+                                 for f in (candidate.binding, candidate.mechanism, candidate.linkage))
+                         and not blockers and not pending and next_action is None
+                         and base.get("blocked_by") != "budget")
+        result["observable_competition"] = {
+            "scope": "observed_material_competition_not_global_exclusion",
+            "qualified": qualified, "positive_or_unassessed_read_rivals": blockers,
+            "pending_discriminative_reads": pending,
+            "unbound_known_rivals": sorted(set(absent)),
+            "open_set_retained": True}
+        if qualified:
+            return dict(result, decision="accept", eligible=[proposed], next_action=None,
+                        reason="observable_local_sufficiency",
+                        terminal_status="resolved_observable_local",
+                        qualification="observable_local_attribution_not_global_exclusion")
     if good and scope and expected:
         return dict(result, decision="abstain", reason="local_attribution_residual_uncertainty",
                     terminal_status="provisionally_resolved",
@@ -468,7 +522,7 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
                 reason="material_rival_or_conflict" if material or conflicts else base["reason"])
 
 
-def qualified_alternative(evaluated, proposed):
+def qualified_alternative(evaluated, proposed, *, observable=False):
     """Recommend a unique independently qualified alternative for re-drafting.
 
     Never rerank or submit on behalf of the model. A candidate that is only
@@ -481,7 +535,7 @@ def qualified_alternative(evaluated, proposed):
         return None
     candidate = local[0]
     gate = graded_decide(evaluated, proposed=candidate.identity, format_valid=True,
-                         remaining_tools=0, remaining_models=0)
+                         remaining_tools=0, remaining_models=0, observable=observable)
     if gate["decision"] != "accept":
         return None
     cause, target = candidate.identity.split("@", 1)

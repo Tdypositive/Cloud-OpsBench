@@ -11,9 +11,10 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False):
-    if sum((strict, bml_ablation, autonomous, graded_bounded)) > 1:
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False):
+    if sum((strict, bml_ablation, autonomous, graded_bounded, observable)) > 1:
         raise ValueError("Snapshot acceptance policies are mutually exclusive")
+    graded_bounded = graded_bounded or observable
     acceptance_policy = "bml_ablation" if bml_ablation else "strict"
     rules = engine.component.load_rules()
     base = engine.component.ComponentASRS
@@ -48,7 +49,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             packet = ReviewPacket.from_draft(self.ledger, step.action_input)
             lead = packet.candidates[packet.lead]
             event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
-                     "lead_candidate": lead, "review_attempts": [], "asrs_policy": "graded_bounded" if graded_bounded else "bml_ablation" if bml_ablation else "strict_snapshot",
+                     "lead_candidate": lead, "review_attempts": [], "asrs_policy": "observable_sufficient" if observable else "graded_bounded" if graded_bounded else "bml_ablation" if bml_ablation else "strict_snapshot",
                      "strict_followups": [], "runtime_plans": []}
             self.events.append(event)
             review = None
@@ -101,13 +102,14 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         from asrs_bounded import graded_decide
                         result = graded_decide(evaluated, proposed=proposed, format_valid=True,
                             remaining_tools=max(0, self.tools.remaining), remaining_models=max(0, self.agent.remaining),
-                            next_action=action, next_action_model_cost=2, competition=plan.get("competition_gaps"))
+                            next_action=action, next_action_model_cost=2, competition=plan.get("competition_gaps"),
+                            observable=observable)
                     event["asrs_decision"] = result
                     if graded_bounded:
                         from asrs_bounded import qualified_alternative
                         version = len(self.ledger.entries)
                         repaired = getattr(self,"_graded_repair_versions",set())
-                        alternative = (qualified_alternative(evaluated,proposed)
+                        alternative = (qualified_alternative(evaluated,proposed,observable=observable)
                             if result["decision"]=="abstain" and result.get("terminal_status")=="stalled"
                             and self.agent.remaining>=2 and version not in repaired else None)
                         choice = transition(result,draft_fresh=not event["strict_followups"],
