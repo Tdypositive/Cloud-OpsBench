@@ -875,6 +875,54 @@ def main(data_root):
         print(json.dumps({"qualified_alternative_repair_fixture":{
             "native_status":repaired["status"],"model_calls":len(repair_calls),"numbered_reviews":1,
             "live_model_requests":0}}))
+        # The lead is a valid but unsupported performance hypothesis.
+        # Only an alternative has a reachable read; after its actual
+        # service observation a new draft and fresh review are required.
+        sdk, _ = scripted_service_certificate_check()
+        original_completion = sdk.chat.completions.create
+        multi_calls = []
+        multi_draft = None
+        def multi_completion(**kwargs):
+            nonlocal multi_draft
+            if kwargs.get("response_format"):
+                multi_calls.append("review")
+                return original_completion(**kwargs)
+            multi_calls.append("diagnostic")
+            if multi_draft is not None:
+                if "Independent evidence qualifies a different candidate" not in kwargs["messages"][0]["content"]:
+                    raise AssertionError("Alternative recovery feedback missing")
+                return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=multi_draft),
+                    finish_reason="stop")],usage=None,model="local-multi-candidate",id="local-fixture")
+            if len(multi_calls) == 4:
+                original_completion(**kwargs)  # withhold direct Service read
+            response = original_completion(**kwargs)
+            message = response.choices[0].message
+            if "\nAction: Submit\n" in message.content:
+                multi_draft = message.content
+                prefix, raw = multi_draft.split("\nAction Input: ",1)
+                draft = json.loads(raw)
+                rows = draft["top_3_predictions"]
+                draft["top_3_predictions"] = [
+                    {"rank":1,"fault_object":rows[0]["fault_object"],"root_cause":"pod_cpu_overload"},
+                    dict(rows[0],rank=2),dict(rows[1],rank=3)]
+                message.content = prefix+"\nAction Input: "+json.dumps(draft)
+            return response
+        sdk.chat.completions.create = multi_completion
+        multi = isolated_dispatch("boutique/service/25",path / "multi-candidate-recovery",
+                                  r.Settings(tools=4),sdk)
+        multi_events = json.loads((path / "multi-candidate-recovery/reviews.json").read_text(encoding="utf-8"))
+        multi_reads = [row for e in multi_events for row in e.get("strict_followups",[])]
+        if (multi["status"] != "accept" or len(multi_events)!=2 or len(multi_reads)!=1
+                or multi_reads[0]["action"]["tool"]!="DescribeResource"
+                or multi_reads[0]["action"]["arguments"]["resource_type"]!="services"
+                or multi_events[0]["runtime_plans"][0].get("planning_mode")!="alternative_recovery"
+                or multi_events[0].get("review_phase")!="deferred_qualified_alternative"
+                or multi_events[0].get("review_attempts") or multi_calls.count("review")!=1
+                or multi_events[-1]["asrs_decision"].get("terminal_status")!="resolved_bounded_local"):
+            raise ValueError("Multi-candidate recovery native fixture failed: "+json.dumps(multi_events))
+        print(json.dumps({"native_multi_candidate_recovery":{
+            "native_status":multi["status"],"automatic_attempts":len(multi_reads),
+            "numbered_reviews":multi_calls.count("review"),"live_model_requests":0}}))
         sdk, component_calls = scripted_component_effect_check()
         component_result = isolated_dispatch("boutique/infrastructure/1",path / "graded-component",r.Settings(tools=3),sdk)
         component_events = json.loads((path / "graded-component/reviews.json").read_text(encoding="utf-8"))
