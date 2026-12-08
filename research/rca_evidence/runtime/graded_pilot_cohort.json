@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "purpose": "development_only_not_confirmatory_test",
+  "note": "Explicitly inspected snapshot examples spanning bounded confirmation, provisional attribution, historical and contributing constraints, and unresolved sources. No labels used to select cases. The existing 53-case comparison cohort is unchanged.",
+  "cases": [
+    "boutique/admission/12",
+    "boutique/scheduling/20",
+    "boutique/service/25",
+    "boutique/startup/55",
+    "boutique/runtime/10",
+    "boutique/infrastructure/1",
+    "boutique/infrastructure/30",
+    "boutique/performance/1"
+  ],
+  "provenance": {
+    "selection_basis": "Observed mechanism distinctions and known source limits; includes negative controls; not a random or confirmatory sample.",
+    "additional_detailed_reads_stage28": [
+      "boutique/infrastructure/10",
+      "boutique/infrastructure/30",
+      "boutique/performance/10",
+      "boutique/performance/20"
+    ],
+    "historical_exposure_status": "not exhaustively reconciled; no case declared blind",
+    "existing_expanded_cohort": "development_cohort.json remains frozen for comparison"
+  }
+}
