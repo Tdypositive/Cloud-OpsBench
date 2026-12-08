@@ -1,0 +1,77 @@
+"""Unified snapshot evidence state, derived from admitted findings and plans.
+
+Logic and acquisition are orthogonal. A current batch is not a verified
+condition or a guarantee of a complete future path. No cache keys, labels,
+model confidence or probabilities are consulted. Scope is the validator's
+claimed observation domain, not necessarily the complete incident.
+"""
+from enum import Enum
+
+
+class Acquisition(str, Enum):
+    CONFLICT = "conflict"
+    REFUTED = "refuted"
+    ACQUIRED = "acquired"
+    CURRENT_BATCH_REACHABLE = "current_batch_reachable"
+    BUDGET_BLOCKED = "budget_blocked"
+    JOINT_BUDGET_BLOCKED = "joint_budget_blocked"
+    NO_ADMITTED_BATCH = "no_admitted_batch"
+    DEPENDENCY_DISCOVERY = "dependency_discovery"
+    NO_VALIDATED_OFFER = "no_validated_offer"
+    COMPETITION_PENDING = "competition_pending"
+    NOT_ASSESSED = "not_assessed"
+
+
+def acquisition(candidate, info, plan, model_remaining):
+    conditions = candidate.conditions
+    if "conflict" in conditions.values():
+        return Acquisition.CONFLICT
+    if "refuted" in conditions.values():
+        return Acquisition.REFUTED
+    if all(v == "supported" for v in conditions.values()):
+        return Acquisition.ACQUIRED
+    groups = [g for g in plan.get("candidate_read_sets", ())
+              if g["candidate"] == candidate.identity]
+    if not groups:
+        if all(conditions[k] == "supported" for k in "BML"):
+            return Acquisition.COMPETITION_PENDING
+        if info.get("next_checks") or info.get("graded_binding_next_checks"):
+            return Acquisition.NOT_ASSESSED
+        return Acquisition.NO_VALIDATED_OFFER
+    if not any(g["nominal_reads_to_current_batch"] is not None for g in groups):
+        return Acquisition.NO_ADMITTED_BATCH
+    if not any(g["within_budget"] for g in groups) or model_remaining < 2:
+        return Acquisition.BUDGET_BLOCKED
+    batches = [b for b in plan.get("distinct_read_batches", ())
+               if candidate.identity in b["candidates"]]
+    if not any(b.get("jointly_admitted_reads") for b in batches):
+        return Acquisition.JOINT_BUDGET_BLOCKED
+    if all(g["read_scope"] == "identity_discovery" for g in groups):
+        return Acquisition.DEPENDENCY_DISCOVERY
+    return Acquisition.CURRENT_BATCH_REACHABLE
+
+
+def snapshot_state(evaluated, plan, *, tool_remaining, model_remaining):
+    """Keep per-condition proof references separate from batch-level reachability.
+
+    Existing validators propose batches, not condition-specific dependency
+    graphs. Do not assign a read to a specific B/M/L/X obligation unless a
+    validator has established that relation.
+    """
+    if min(tool_remaining, model_remaining) < 0:
+        raise ValueError("remaining budgets must be nonnegative")
+    rows = []
+    for candidate, info in evaluated:
+        findings = (candidate.binding,candidate.mechanism,candidate.linkage,candidate.exclusion)
+        rows.append({"candidate":candidate.identity,"scope":candidate.scope,
+            "scope_key":info.get("competition_scope_key"),
+            "validator":info.get("validator","uncovered"),
+            "source":info.get("candidate_source"),
+            "conditions":{k:{"verdict":f.verdict.value,"positive":sorted(f.positive),
+                             "negative":sorted(f.negative),"source_conflicts":sorted(f.source_conflicts)}
+                          for k,f in zip("BMLX",findings)},
+            "acquisition":acquisition(candidate,info,plan,model_remaining).value,
+            "coverage_limits":list(info.get("coverage_limits",()))})
+    return {"scope":"current_observed_candidate_state_not_full_path_guarantee",
+            "remaining":{"tools":tool_remaining,"models":model_remaining},
+            "candidates":rows}
