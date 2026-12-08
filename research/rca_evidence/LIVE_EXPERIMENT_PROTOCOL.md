@@ -101,6 +101,29 @@ python research/rca_evidence/runtime/independent_evidence.py assess \
 
 先做开发试点，不以 217/452 作为模型效果。修订版四组首次试点应包含已暴露的 Service 有界正向例、准入历史竞争例、调度部分约束例和运行时端口例，否则测试不到新版停止行为。可使用显式 `--case` 参数冻结小规模开发样本；使用 `--graded-factorial --validator-advisor`，仍保留原生外部参考与同前缀三种门控比较。53 例完整扩展矩阵的预算上限与四组严格矩阵相同，先小批真实模型确认协议、建议采纳与人工独立证据审查。不可将暂定候选正确率替代官方 JRA。
 
+## 基础设施证据扩展及新版小批试点
+
+在 `d7a4391` 的原生审计中，独立绑定组件状态、节点 Ready 条件及同节点 Pod 事件，得到 containerd 10 例、kubelet 11 例局部 BML 机会。452 例合计 238 例唯一 BML、29 例有界确认、209 例暂定归因、严格 X 正向机会 0。新组件判别不依赖归档调度组件规则。`b0a8092` 的 264 项单元及实际固定响应组件停止回放通过：三次原生读取，五次固定响应，暂定而未原生提交。以上都不是实际模型准确率。性能告警样例仍不具备按请求绑定的因果路径测量；没有为提高覆盖率降低证据标准。
+
+新增 `runtime/graded_pilot_cohort.json` 冻结 8 个已暴露开发案例，保留原 53 例对照集合不变。四组计划及原生工具注册预检已通过，32 次运行上限为 640 次工具、960 次模型请求、528000 completion tokens，输入 token 不在此上限内。实际运行前先批准模型、端点及预算；预检没有配置凭据或连接供应商。首次真实试点的实际命令：
+
+```bash
+python research/rca_evidence/runtime/run_development.py prepare \
+  --cohort research/rca_evidence/runtime/graded_pilot_cohort.json \
+  --graded-factorial --validator-advisor --model "$RCA_MODEL" \
+  --plan results/rca-graded-pilot-plan.json
+python research/rca_evidence/runtime/run_development.py preflight \
+  --plan results/rca-graded-pilot-plan.json --out results/rca-graded-pilot-preflight.json
+python research/rca_evidence/runtime/run_development.py run \
+  --plan results/rca-graded-pilot-plan.json --output results/rca-graded-pilot
+python research/rca_evidence/runtime/run_development.py report \
+  --output results/rca-graded-pilot --out results/rca-graded-pilot-report.json
+python research/rca_evidence/runtime/run_development.py score \
+  --output results/rca-graded-pilot --out results/rca-graded-pilot-score.json
+```
+
+先运行并审查这一小批真实诊断，不再依据 Oracle 机会统计反复放宽门控；观察自然首稿、实际补查、停止资格与错误接受，保留所有未决和失败。独立评审与正式独立样本划分仍待完成。
+
 ## 进入真实模型及正式研究的边界
 
 当前离线程序能验证的运行接口、原生读取、规划策略、证据门控和结果统计可在 CI 重复运行。自然模型选择、格式兼容、建议采纳、真实诊断准确率与成本需要真实 LLM；独立证据充分性需要真实审核。严格 X 正向验证还需要能证明实质竞争范围及目标时点/范围的独立证据或经研究批准的严谨范围定义，不能由模型主张、更多相同快照读取或 BML 消融代替。正式独立样本分配须先核对历史暴露。开发预实验不冒充正式验证。
