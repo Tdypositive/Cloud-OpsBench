@@ -115,7 +115,7 @@ def main():
     parser.add_argument("--max-requests",type=int,required=True)
     parser.add_argument("--review-tokens",type=int,default=2048)
     parser.add_argument("--model",required=True)
-    parser.add_argument("--temperature",type=float,default=0)
+    parser.add_argument("--temperature",type=float,default=model_runtime.TEMPERATURE)
     parser.add_argument("--api-base")
     parser.add_argument("--qwen",action="store_true")
     parser.add_argument("--authorize-live",action="store_true")
