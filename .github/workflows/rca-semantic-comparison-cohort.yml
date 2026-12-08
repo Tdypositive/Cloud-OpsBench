@@ -9,6 +9,8 @@ on:
       - 'research/rca_evidence/runtime/semantic_identifiability_audit.py'
       - 'research/rca_evidence/runtime/test_semantic_identifiability_audit.py'
       - 'research/rca_evidence/runtime/semantic_comparison_run.py'
+      - 'research/rca_evidence/runtime/semantic_comparison_ablation.py'
+      - 'research/rca_evidence/runtime/test_semantic_comparison_ablation.py'
       - 'research/rca_evidence/runtime/test_semantic_comparison_run.py'
       - 'research/rca_evidence/runtime/performance_context_sources.py'
       - '.github/workflows/rca-semantic-comparison-cohort.yml'
@@ -91,6 +93,55 @@ jobs:
           print(json.dumps({"scripted_pipeline_verified":True,"scripted_requests":26,
                             "scripted_post_score":result["groups"],"live_model_requests":0}))
           PY
+      - name: Verify matched 78-request ablation with scripted responses only
+        env:
+          PYTHONPATH: research/rca_evidence/runtime
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from types import SimpleNamespace
+          from adapters import REPO
+          from semantic_comparison_ablation import ARMS, prepare, verify_design, score
+          from semantic_comparison_run import execute
+          root=Path(os.environ["RUNNER_TEMP"])
+          cohort=root/"semantic-cohort"
+          views=root/"semantic-views"
+          runs=root/"semantic-ablation-runs"
+          design=prepare(cohort,views)
+          assert verify_design(cohort,views)==design
+          calls=[]
+          instructions=set()
+          for arm in ARMS:
+              def completion(**kwargs):
+                  prompt=kwargs["messages"][0]["content"]
+                  instruction,raw=prompt.rsplit("\n",1)
+                  instructions.add(instruction)
+                  packet=json.loads(raw)
+                  if arm=="signal_only":
+                      assert not packet["sources"]
+                  if arm!="full_context":
+                      assert not packet["optional_context"]["observations"]
+                  calls.append(arm)
+                  answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
+                          "verdict":"undetermined","rationale":"Scripted fixture only.",
+                          "files":[{"ref":s["ref"],"status":"unknown","line_start":None,"line_end":None,
+                                    "quote":None,"reason":"Scripted fixture."} for s in packet["sources"]]}
+                  return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(answer)),
+                           finish_reason="stop")],usage=SimpleNamespace(model_dump=lambda **_:{
+                           "prompt_tokens":10,"completion_tokens":5}),model="fixture",id="fixture")
+              sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+              report=execute(views/arm,runs/arm,sdk,manifest_id=design["views"][arm],
+                             max_requests=26,review_tokens=2048)
+              assert report["counts"]=={"undetermined":26}
+          assert len(instructions)==1 and len(calls)==78
+          result=score(REPO,cohort,views,runs)
+          assert result["planned_items"]==26
+          assert all(r["groups"]=={"cpu_correct":{"undetermined":10},"cpu_incorrect":{"undetermined":16}}
+                     for r in result["arms"].values())
+          print(json.dumps({"paired_ablation_verified":True,"scripted_requests":78,
+                            "paired_items":26,"shared_instructions":len(instructions),"live_model_requests":0}))
+          PY
       - name: Remove temporary private input packets
         if: always()
-        run: rm -rf -- "$RUNNER_TEMP/semantic-cohort" "$RUNNER_TEMP/semantic-scripted"
+        run: rm -rf -- "$RUNNER_TEMP/semantic-cohort" "$RUNNER_TEMP/semantic-scripted" "$RUNNER_TEMP/semantic-views" "$RUNNER_TEMP/semantic-ablation-runs"
