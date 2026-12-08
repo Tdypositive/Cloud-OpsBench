@@ -11,7 +11,7 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False):
     if sum((strict, bml_ablation, autonomous, graded_bounded, observable)) > 1:
         raise ValueError("Snapshot acceptance policies are mutually exclusive")
     if semantic_assisted and not observable:
@@ -23,6 +23,29 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
     rules = engine.component.load_rules()
     base = engine.component.ComponentASRS
     options = dict(component_rules=rules, controller_route=True, template_route=True, workload_route=True)
+    if native_isolation:
+        if not observable or not semantic_assisted:
+            raise ValueError("Native isolation is for the active observable ASRS arm")
+        from harness.hooks import HarnessHooks
+        from numbered_integration import NumberedReviewHooks
+
+        class NativeEvidenceHooks(HarnessHooks):
+            """No inherited acquisition/feedback routes or historical Advisor."""
+            def __init__(self, ledger, tools, agent, registry, tool_description, *,
+                         settings, review_model, **unused):
+                self.ledger,self.tools,self.agent,self.registry = ledger,tools,agent,registry
+                self.tool_description,self.settings,self.review_model = tool_description,settings,review_model
+                self.events,self.pending = [],None
+
+            def after_action(self,state,step):
+                if step.action_type=="tool":
+                    self.ledger.append(step)
+                return step
+
+            request_review = NumberedReviewHooks.request_review
+
+        base = NativeEvidenceHooks
+        options = {}
     from diagnostic_progress import bind_recovery_hook
     if autonomous:
         class AutonomousSnapshot(base):
