@@ -300,6 +300,32 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertEqual(row[0].conditions["L"], "unknown")
 
 
+    def test_performance_identity_paths_are_or_not_joint_or_causal(self):
+        import json
+        from test_asrs_performance import PerformanceTest
+        class YAMLArgs(BaseModel):
+            app_name: str
+        registry={"GetAppYAML":SimpleNamespace(args_schema=YAMLArgs),
+                  "DescribeResource":SimpleNamespace(args_schema=Describe)}
+        state=State({"namespace":"demo"},[
+            SimpleNamespace(step_id=1,action_type="tool",action_name="GetAlerts",
+                action_input={},observation=json.dumps(PerformanceTest().numeric_sample()),error=None)])
+        with validator_advice(None,{},observable=True):
+            question,checks,refs=current_choices(state,registry,1)
+            self.assertEqual({c.tool for c in checks},{"GetAppYAML","DescribeResource"})
+            self.assertEqual({g[2] for c in checks for g in c.condition_groups},{"B"})
+            self.assertTrue(all(not c.decision_groups for c in checks))
+            self.assertEqual(len({g[0] for c in checks for g in c.read_groups}),1)
+            self.assertTrue(all(len(g[1])==1 for c in checks for g in c.read_groups))
+            decision=advice_decision(question,checks,1)
+            self.assertIsNotNone(decision["selected"])
+            self.assertEqual(decision["verified_slots"],[])
+            state.history.append(SimpleNamespace(step_id=2,action_type="tool",action_name="DescribeResource",
+                action_input={"resource_type":"deployments","name":"app","namespace":"demo"},
+                observation=("Name: app\nNamespace: demo\nSelector: app=app\n"
+                             "Replicas: 1 desired | 1 updated | 1 total | 1 available | 0 unavailable\n"),error=None))
+            self.assertIsNone(current_choices(state,registry,1))
+
     def test_observable_advisor_uses_native_alert_without_promoting_evidence(self):
         import json
         from test_asrs_performance import PerformanceTest

@@ -130,6 +130,43 @@ class PerformanceTest(unittest.TestCase):
 
 
 
+    def test_alternative_description_binds_identity_without_requesting_yaml(self):
+        from evidence_ledger import EvidenceLedger
+        ledger=EvidenceLedger("demo")
+        ledger.append(SimpleNamespace(step_id=1,action_name="GetAlerts",action_input={},
+                                     observation=json.dumps(self.numeric_sample()),error=None))
+        proposal={"root_cause":"pod_cpu_overload","fault_object":"app/app"}
+        _,info=performance_conditions(ledger,proposal,observable=True)
+        self.assertEqual(info["next_check_obligations"],["B"])
+        self.assertEqual([batch[0]["tool"] for batch in info["advisor_read_alternatives"]],
+                         ["GetAppYAML","DescribeResource"])
+        desc=("Name: app\nNamespace: demo\nSelector: app=app\n"
+              "Replicas: 1 desired | 1 updated | 1 total | 1 available | 0 unavailable\n")
+        ledger.append(SimpleNamespace(step_id=2,action_name="DescribeResource",
+            action_input={"resource_type":"deployment","name":"app","namespace":"demo"},observation=desc,error=None))
+        c,info=performance_conditions(ledger,proposal,observable=True)
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertEqual(info["performance_object_binding"]["paths"],["deployment_description"])
+        self.assertEqual(info["next_checks"],[])
+        self.assertNotIn("cpu_configuration_context",info)
+
+    def test_description_identity_rejects_foreign_or_untyped_response(self):
+        from evidence_ledger import EvidenceLedger
+        proposal={"root_cause":"pod_cpu_overload","fault_object":"app/app"}
+        desc=("Name: app\nNamespace: demo\nSelector: app=app\n"
+              "Replicas: 1 desired | 1 updated | 1 total | 1 available | 0 unavailable\n")
+        for raw in (desc.replace("Namespace: demo","Namespace: other"),
+                    desc.replace("Name: app","Name: other"),"Name: app\nNamespace: demo\n",
+                    desc+"Name: other\n"):
+            ledger=EvidenceLedger("demo")
+            ledger.append(SimpleNamespace(step_id=1,action_name="GetAlerts",action_input={},
+                observation=json.dumps(self.numeric_sample()),error=None))
+            ledger.append(SimpleNamespace(step_id=2,action_name="DescribeResource",
+                action_input={"resource_type":"deployments","name":"app","namespace":"demo"},observation=raw,error=None))
+            candidate,info=performance_conditions(ledger,proposal,observable=True)
+            self.assertEqual(candidate.binding.verdict,"unknown")
+            self.assertEqual([row["tool"] for row in info["next_checks"]],["GetAppYAML"])
+
     def test_equivalent_native_alert_encodings_have_same_semantics(self):
         first = self.numeric_sample()
         second = self.numeric_sample()

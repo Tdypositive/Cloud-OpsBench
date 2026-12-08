@@ -191,29 +191,59 @@ def performance_conditions(ledger, proposal, *, observable=False):
                     if topology != "unverified":
                         source_context.append({"status":topology,"ref":e["step"],"source":e["tool"]})
             info["performance_competing_context"] = source_context
-            # Only request configuration for an observed exact target.
-            # It is context for subsequent mechanism evaluation, not a
-            # promise to establish B/M/L or a countable causal test.
+            # Two independent tool paths can establish the SAME application
+            # identity predicate. Neither can establish Pod metric attribution.
+            from observation_helpers import resource_type
+            from evidence_ledger import deployment_manifest
+            from asrs_scheduling import check, quantity
             app = target[4:]
-            attempts = [e for e in ledger.entries if e["tool"] == "GetAppYAML"
-                        and e["args"].get("app_name") == app]
-            if not attempts:
-                from asrs_scheduling import check
-                info["next_checks"] = [check("GetAppYAML", {"app_name": app},
-                    context["source_ref"],
-                    "The named application's configuration contains a CPU resource constraint.",
-                    "The configuration does not corroborate a CPU constraint on the named application.")]
+            namespace = getattr(ledger,"namespace",None)
+            def yaml_read(e):
+                return e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app
+            def describe_read(e):
+                args=e["args"]
+                return (e["tool"]=="DescribeResource" and resource_type(args)=="deployments"
+                        and args.get("namespace")==namespace and args.get("name")==app)
+            attempts = [e for e in ledger.entries if yaml_read(e)]
+            describe_attempts = [e for e in ledger.entries if describe_read(e)]
+            observed = observed_rows(ledger)
+            ref, raw = same_read([(e["step"], raw) for e,raw in observed if yaml_read(e)])
+            spec = deployment_manifest(raw,namespace,app) if raw and namespace else None
+            desc_ref, desc = same_read([(e["step"],raw) for e,raw in observed if describe_read(e)])
+            def exact_top_field(text,key):
+                matches=re.findall(r"(?m)^"+re.escape(key)+r":[ \t]*([^\r\n]*)$",text)
+                return matches[0].strip() if len(matches)==1 else None
+            paths={}
+            if spec is not None and type(ref) is int and ref!=0:
+                paths["deployment_manifest"]=ref
+            if (namespace and isinstance(desc,str) and type(desc_ref) is int and desc_ref!=0
+                    and exact_top_field(desc,"Name")==app and exact_top_field(desc,"Namespace")==namespace
+                    and exact_top_field(desc,"Selector")
+                    and re.fullmatch(r"\d+ desired \| \d+ updated \| \d+ total \| \d+ available \| \d+ unavailable",
+                                     exact_top_field(desc,"Replicas") or "")):
+                paths["deployment_description"]=desc_ref
+            if paths:
+                b=Finding(frozenset({context["source_ref"],*paths.values()}))
+                info["performance_object_binding"]={"refs":sorted(b.positive),
+                    "paths":sorted(paths),"scope":"application_identity_not_individual_pod_metric_attribution"}
             else:
-                from evidence_ledger import deployment_manifest
-                from asrs_scheduling import quantity
-                reads = [(e["step"], raw) for e, raw in observed_rows(ledger)
-                         if e["tool"] == "GetAppYAML" and e["args"].get("app_name") == app]
-                ref, raw = same_read(reads)
-                spec = deployment_manifest(raw, ledger.namespace, app) if raw else None
-                if spec is not None and type(ref) is int and ref != 0:
-                    b = Finding(frozenset({context["source_ref"], ref}))
-                    info["performance_object_binding"] = {"refs": sorted(b.positive),
-                        "scope": "application_identity_not_individual_pod_metric_attribution"}
+                offers=[]
+                if not attempts:
+                    offers.append(check("GetAppYAML",{"app_name":app},context["source_ref"],
+                        "An exact same-namespace Deployment manifest binds the application object.",
+                        "The returned manifest cannot establish the application identity."))
+                if namespace and not describe_attempts:
+                    offers.append(check("DescribeResource",{"namespace":namespace,
+                        "resource_type":"deployments","name":app},context["source_ref"],
+                        "An exact scoped Deployment description binds the application object.",
+                        "The returned description cannot establish the application identity."))
+                if offers:
+                    info["next_checks"]=offers
+                    info["next_check_obligations"]=["B"]
+                    info["advisor_read_alternatives"]=[[offer] for offer in offers]
+            # Configuration remains optional context, not a new read goal
+            # after B is established. Never assign M/L/X credit to these reads.
+            if attempts:
                 template = (spec or {}).get("template")
                 template = template.get("spec") if isinstance(template, dict) else None
                 containers = template.get("containers") if isinstance(template, dict) else None
