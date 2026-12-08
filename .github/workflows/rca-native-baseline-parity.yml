@@ -4,6 +4,7 @@ on:
     branches: [research/rca-cdea-quality-first]
     paths:
       - 'research/rca_evidence/runtime/native_baseline*.py'
+      - 'research/rca_evidence/runtime/native_treatment_contract.py'
       - 'research/rca_evidence/MAIN_EXPERIMENT_PROTOCOL.md'
       - '.github/workflows/rca-native-baseline-parity.yml'
 permissions:
@@ -26,3 +27,5 @@ jobs:
           git diff --exit-code FETCH_HEAD HEAD -- agents/cloudops_skill_agent
       - name: Verify native entry behavior and accounting
         run: python research/rca_evidence/runtime/native_baseline_smoke.py
+      - name: Inspect public treatment integration contracts
+        run: python research/rca_evidence/runtime/native_treatment_contract.py
