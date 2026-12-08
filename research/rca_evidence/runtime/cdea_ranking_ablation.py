@@ -51,7 +51,9 @@ def compare_plans(plans):
             "joint_changed":j.get("changed_selection",False)}
 
 
-def run(root):
+def run(root, *, limit=LIMIT, profiles=PROFILES):
+    if type(limit) is not int or limit<50 or not profiles or any(p not in PROFILES for p in profiles):
+        raise ValueError("invalid sensitivity configuration")
     rev=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()
     if rev!=REVISION:
         raise ValueError("unexpected frozen revision")
@@ -95,7 +97,7 @@ def run(root):
                     # Select only displayed identities, never hidden cache keys.
                     # Retain at least one call for the decision phase.
                     for name in sorted(names):
-                        if len(ledger.entries)>=LIMIT-1:
+                        if len(ledger.entries)>=LIMIT-1:  # freeze original seed cap even when sensitivity ceiling increases
                             break
                         if not re.fullmatch(RESOURCE_NAME,name):
                             continue
@@ -105,14 +107,14 @@ def run(root):
 
     counts={profile:{"advisor":Counter(),"snapshot":Counter(),"seed":Counter(),
                      "policies":{p:Counter() for p in POLICIES},"pairs":Counter(),
-                     "categories":{}} for profile in PROFILES}
+                     "categories":{}} for profile in profiles}
     cases=cases_at(root)
     with engine(root) as runtime,validator_advice(runtime.component,runtime.component.load_rules()):
         from tools.cloudops import build_tool_registry,create_k8s_tools
         rules=runtime.component.load_rules()
         for case in cases:
             system,category,_=case.split("/")
-            for profile in PROFILES:
+            for profile in profiles:
                 report=counts[profile]
                 category_counts=report["categories"].setdefault(category,Counter())
                 seen=set()
@@ -134,12 +136,12 @@ def run(root):
                             report["seed"]["service_detail_observed"]+=sum(e["tool"]=="DescribeResource" and e["args"].get("resource_type")=="services" and e["status"]=="observed" for e in ledger.entries)
                         elif expected_seed!=seed_fp:
                             raise ValueError("seed mismatch")
-                        tools=SimpleNamespace(remaining=LIMIT-len(ledger.entries))
+                        tools=SimpleNamespace(remaining=limit-len(ledger.entries))
                         advisor=CDEAAdvisor(None,registry,tools)
                         trace=[]
                         first_qualified=None
                         while True:
-                            tools.remaining=LIMIT-len(ledger.entries)
+                            tools.remaining=limit-len(ledger.entries)
                             evaluated=evaluate_snapshot_candidates(ledger,[],runtime.component,rules)
                             local=[c for c,_ in evaluated if all(c.conditions[k]=="supported" for k in "BML")]
                             qualified={c.identity for c in local if graded_decide(evaluated,proposed=c.identity,
@@ -178,7 +180,17 @@ def run(root):
                         counter["ever_qualified"]+=first_qualified is not None
                         counter["reads"]+=len(ledger.entries)
                         counter["observed"]+=sum(e["status"]=="observed" for e in ledger.entries)
-                        counter["ceiling_reached"]+=len(ledger.entries)==LIMIT
+                        counter["ceiling_reached"]+=len(ledger.entries)==limit
+                        counter["unqualified_ceiling_reached"]+=len(ledger.entries)==limit and not qualified
+                        counter["no_selection_before_ceiling"]+=len(ledger.entries)<limit
+                        counter["unknown_or_error_reads"]+=sum(e["status"]!="observed" for e in ledger.entries)
+                        from observation_helpers import action_key
+                        keys=[]
+                        for e in ledger.entries:
+                            args=validated_arguments(e["tool"],e["args"],registry,ledger.namespace)
+                            if args is not None:
+                                keys.append(action_key(e["tool"],args))
+                        counter["repeated_canonical_reads"]+=len(keys)-len(set(keys))
                         if first_qualified is not None:
                             counter["reads_to_first_qualification_sum"]+=first_qualified
                 for other in ("direct_fill","legacy_cdea"):
@@ -193,14 +205,16 @@ def run(root):
                         pair[other+"_quality_earlier"]+=y["first"]<x["first"]
                         pair[other+"_quality_later"]+=y["first"]>x["first"]
     return {"scope":"same_revision_ranking_only_exposed_native_advisor_not_llm_accuracy",
-            "revision":rev,"cases":len(cases),"tool_ceiling":LIMIT,"profiles":counts,"live_model_requests":0}
+            "revision":rev,"cases":len(cases),"tool_ceiling":limit,"seed_cap":LIMIT-1,"profiles":counts,"live_model_requests":0}
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--tools",type=int,default=LIMIT)
+    p.add_argument("--profile",choices=PROFILES,action="append")
     a=p.parse_args()
-    report=run(a.root.resolve())
+    report=run(a.root.resolve(),limit=a.tools,profiles=tuple(a.profile or PROFILES))
     a.out.write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report))
