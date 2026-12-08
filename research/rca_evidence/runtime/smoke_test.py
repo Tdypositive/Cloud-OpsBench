@@ -752,6 +752,8 @@ def main(data_root):
             "runs":telemetry["planned_runs"], "reviews":telemetry["review_file_count"],
             "graded_termination_verified":2, "live_model_requests":0}}))
         graded_scores = development_score(Path(data_root).resolve(), graded_factor)
+        if graded_scores.get("runtime_decision_audit") != telemetry:
+            raise ValueError("Official score artifact did not retain safe pre-scoring telemetry")
         if (graded_report["complete_all_arm_cases"] != 1 or graded_scores["common_scored_cases"] != 1
                 or len(graded_scores["factorial_metrics"]) != 5):
             raise ValueError("Graded factorial matrix did not complete")
