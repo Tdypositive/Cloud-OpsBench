@@ -157,6 +157,7 @@ def corroborate_liveness_port(ledger, app, binding, evidence, info):
                     "The ready peer endpoint is independently observed open at the bound Pod IP.",
                     "The observation does not corroborate the bound peer endpoint.")]
                 info["read_goal_kind"] = "local_link_test"
+                info["next_check_obligations"] = ["L"]
                 break
     return frozenset()
 
