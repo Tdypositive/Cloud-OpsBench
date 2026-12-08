@@ -10,6 +10,7 @@ import json
 
 from performance_semantic_review import prepare_packet, review_prompt
 from semantic_response_normalization import normalize_response
+from semantic_partial_evidence import inspect_partial
 
 _ACTIVE = ContextVar("performance_semantic_shadow", default=None)
 
@@ -122,10 +123,16 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
             result["status"] = "semantic_review_invalid_response"
         else:
             result.update(verified)
+        # Local observations survive an invalid global assessment but
+        # cannot supply M/L/X or trigger a repeated native file read.
+        partial = inspect_partial(packet, response)
+        if partial is not None:
+            result["local_source_evidence"] = partial
     # An assessment of stale observations is not reusable as current evidence.
     current = prepare_packet(ledger, candidate, info)["packet"]
     if current is None or current["packet_id"] != key:
-        result = dict(result, status="semantic_review_evidence_changed")
-        result.pop("comparative_verdict", None)
+        result = {"status":"semantic_review_evidence_changed",
+                  "packet_id":key,"model_calls":result["model_calls"],
+                  "request_round":result["request_round"],"native_acceptance_authorized":False}
     cache[key] = deepcopy(result)
     return result
