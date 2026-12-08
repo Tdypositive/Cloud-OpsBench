@@ -175,7 +175,7 @@ class SemanticReviewTest(unittest.TestCase):
             with TemporaryDirectory() as tmp, semantic_shadow():
                 model=BudgetModel(sdk,state,Path(tmp)/"model.jsonl")
                 for n in (1,0):
-                    result=assess_shadow(state,ledger,c,info,remaining_models=4,review_tokens=2048)
+                    result=assess_shadow(state,ledger,c,info,remaining_models=4-len(model.records),review_tokens=2048)
                     self.assertEqual(result["status"],expected)
                     self.assertEqual(result["model_calls"],n)
                     self.assertFalse(result["native_acceptance_authorized"])
