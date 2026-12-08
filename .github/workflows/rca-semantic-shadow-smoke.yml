@@ -6,6 +6,10 @@ on:
       - 'research/rca_evidence/runtime/semantic_shadow*.py'
       - 'research/rca_evidence/runtime/asrs.py'
       - 'research/rca_evidence/runtime/model_runtime.py'
+      - 'research/rca_evidence/runtime/performance_semantic_review.py'
+      - 'research/rca_evidence/runtime/performance_code_scope.py'
+      - 'research/rca_evidence/runtime/snapshot_read_plan.py'
+      - 'research/rca_evidence/runtime/asrs_performance.py'
       - '.github/workflows/rca-semantic-shadow-smoke.yml'
   workflow_dispatch:
 permissions:
