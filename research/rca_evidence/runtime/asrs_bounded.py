@@ -24,7 +24,8 @@ def bounded_certificate(candidate, info):
             "service_port_mapping_mismatch": "numeric_target_equals_declared_ready_probe_port",
             "service_protocol_mismatch": "route_protocol_equals_declared_ready_probe_protocol"},
     }
-    if proof.get("domain") == "captured_same_node_stopped_service_predicates":
+    if proof.get("domain") in {"captured_same_node_stopped_service_predicates",
+                                "captured_runtime_operation_provider_state_predicates"}:
         return component_certificate(candidate, info, proof, expected, scope, cause)
     if proof.get("domain") == "captured_effective_selector_taint_cordon_predicates":
         return placement_certificate(candidate, info, proof, expected, scope, cause)
@@ -58,15 +59,27 @@ def component_certificate(candidate, info, proof, expected, scope, cause):
         return None
     detail = info.get("component_discrimination", {})
     effect = info.get("component_effect", {})
-    if (detail.get("scope") != proof["domain"] or detail.get("missing") != [] or detail.get("blocked") != []
+    if (detail.get("scope") != "captured_same_node_stopped_service_predicates"
+            or detail.get("adverse") != []
             or effect.get("node") != scope[1].removeprefix("node/")
             or effect.get("component") != COMPONENT_CAUSES[cause] or not effect.get("pod_witnesses")):
         return None
     anchors = candidate.binding.positive | candidate.mechanism.positive | candidate.linkage.positive
     if set(detail.get("anchor_refs", ())) != anchors or set(effect.get("refs", ())) != candidate.linkage.positive:
         return None
+    peer, = set(COMPONENT_CAUSES) - {cause}
+    if detail.get("operation_peer") != peer:
+        return None
+    if proof["domain"] == "captured_same_node_stopped_service_predicates":
+        if detail.get("missing") != [] or detail.get("blocked") != []:
+            return None
+        required = expected
+    else:
+        required = {peer}
     witnesses = proof.get("rival_counterwitnesses", {})
-    if set(witnesses) != expected or witnesses != detail.get("running_witnesses"):
+    running = detail.get("running_witnesses", {})
+    if (set(witnesses) != required or any(running.get(k) != w for k, w in witnesses.items())
+            or set(proof.get("outside_domain_causes", ())) != expected - required):
         return None
     used = set(anchors)
     for witness in witnesses.values():
@@ -78,8 +91,8 @@ def component_certificate(candidate, info, proof, expected, scope, cause):
         return None
     return {"domain": proof["domain"], "scope_key": scope, "K_local": "supported",
             "D_local": "supported", "X_local": "supported", "coverage_refs": sorted(used),
-            "rival_counterwitnesses": witnesses, "limits": proof["limits"],
-            "global_exclusion": candidate.conditions["X"].value}
+            "rival_counterwitnesses": witnesses, "outside_domain_causes": sorted(expected - required),
+            "limits": proof["limits"], "global_exclusion": candidate.conditions["X"].value}
 
 
 def placement_certificate(candidate, info, proof, expected, scope, cause):
