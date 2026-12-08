@@ -299,5 +299,19 @@ class RuntimeBindingTest(unittest.TestCase):
         self.assertNotIn("observable_linkage",info)
 
 
+
+    def test_fixed_prefix_recomputes_observable_linkage_from_same_ledger(self):
+        from fixed_prefix_review import compare_prefix
+        self.observable_port_rows(self.observable_refusal_pod())
+        before = list(self.ledger.entries)
+        result = compare_prefix(self.ledger, [{"root_cause": LIVE_PORT, "fault_object": "app/app"}],
+                                SimpleNamespace(component=None), {})
+        self.assertEqual(result["graded_bounded"]["conditions"][LIVE_PORT+"@app/app"]["L"],"unknown")
+        self.assertEqual(result["observable_sufficient"]["conditions"][LIVE_PORT+"@app/app"]["L"],"supported")
+        self.assertEqual(self.ledger.entries,before)
+        self.assertEqual(result["new_model_calls"],0)
+        self.assertEqual(result["new_tool_calls"],0)
+
+
 if __name__ == "__main__":
     unittest.main()

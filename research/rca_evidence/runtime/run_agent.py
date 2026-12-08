@@ -1,6 +1,7 @@
 """Run the v3.1 development Agent or restore its reproducibility artifacts."""
 
 from argparse import ArgumentParser
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -66,6 +67,8 @@ def main():
         mode.add_argument("--asrs-policy", choices=policies, default="historical",
                           help="Strict requires all four conditions; bml_ablation is a local-attribution experiment only.")
         if name == "snapshot":
+            mode.add_argument("--validator-advisor", action="store_true",
+                              help="Enable observation-bound validator acquisition advice for the selected policy.")
             mode.add_argument("--acquisition", choices=("cdea", "direct_fill"), default="cdea")
             mode.add_argument("--case", required=True, help="Snapshot path relative to benchmark/, e.g. boutique/admission/41")
         else:
@@ -87,7 +90,11 @@ def main():
                               acquisition=getattr(args, 'acquisition', 'cdea'),
                               tools=args.tools, models=args.models, diagnostic_tokens=args.diagnostic_tokens,
                               review_tokens=args.review_tokens)
-        with model_client(args, runtime) as sdk:
+        from advisor_plan import validator_advice
+        advisor_context = (validator_advice(runtime.component, runtime.component.load_rules(),
+                              observable=args.asrs_policy == "observable_sufficient")
+                           if args.mode == "snapshot" and args.validator_advisor else nullcontext())
+        with advisor_context, model_client(args, runtime) as sdk:
             if args.mode == "snapshot":
                 parts = Path(args.case).parts
                 if len(parts) != 3 or parts[0] != "boutique" or not parts[2].isdecimal() or parts[1] in (".", ".."):

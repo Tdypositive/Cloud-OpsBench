@@ -299,5 +299,29 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertEqual(row[0].conditions["M"], "unknown")
         self.assertEqual(row[0].conditions["L"], "unknown")
 
+
+    def test_observable_advisor_uses_native_alert_without_promoting_evidence(self):
+        import json
+        from test_asrs_performance import PerformanceTest
+        class YAMLArgs(BaseModel):
+            app_name: str
+        registry = {"GetAppYAML": SimpleNamespace(args_schema=YAMLArgs)}
+        state = State({"namespace":"demo"}, [
+            SimpleNamespace(step_id=1, action_type="tool", action_name="GetAlerts",
+                action_input={}, observation=json.dumps(PerformanceTest().numeric_sample()), error=None)])
+        with validator_advice(None, {}):
+            self.assertIsNone(current_choices(state, registry, 3))
+        with validator_advice(None, {}, observable=True):
+            question, checks, refs = current_choices(state, registry, 3)
+            self.assertEqual(refs,[1])
+            self.assertEqual(len(checks),1)
+            self.assertEqual(checks[0].tool,"GetAppYAML")
+            self.assertEqual(checks[0].arguments,{"app_name":"app"})
+            result=advice_decision(question,checks,3)
+            self.assertIn("GetAppYAML",result["selected"])
+            self.assertEqual(result["verified_slots"],[])
+        self.assertIsNone(current_choices(state, registry, 3))
+
+
 if __name__ == "__main__":
     unittest.main()

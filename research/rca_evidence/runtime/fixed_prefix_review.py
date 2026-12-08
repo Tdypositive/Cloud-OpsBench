@@ -38,7 +38,13 @@ def compare_prefix(ledger, predictions, runtime, rules):
     from asrs_bounded import graded_decide
     graded = graded_decide(assessed, proposed=proposed, format_valid=True,
                            remaining_tools=0, remaining_models=0)
+    # Re-run the observable validators on the same ledger, since the
+    # policy changes some M/L predicates, not just the stopping gate.
+    observed = evaluate_snapshot_candidates(ledger, predictions, runtime.component, rules, observable=True)
+    observable = graded_decide(observed, proposed=proposed, format_valid=True,
+                               remaining_tools=0, remaining_models=0, observable=True)
     return {"proposed": proposed, "strict": strict, "local_bml_ablation": local, "graded_bounded": graded,
+            "observable_sufficient": observable,
             "native_observations":len(ledger.entries), "new_model_calls":0, "new_tool_calls":0}
 
 
@@ -48,7 +54,7 @@ def summarize(rows, scores=None):
         arm = counts.setdefault(row["arm"], Counter())
         arm["autonomous_drafts"] += 1
         key = (row["case"], row["arm"])
-        for policy in ("strict", "local_bml_ablation", "graded_bounded"):
+        for policy in ("strict", "local_bml_ablation", "graded_bounded", "observable_sufficient"):
             if policy not in row:
                 continue
             if policy == "graded_bounded":

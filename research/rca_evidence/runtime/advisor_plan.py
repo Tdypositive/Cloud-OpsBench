@@ -13,8 +13,8 @@ _context = ContextVar("snapshot_advisor_context", default=None)
 
 
 @contextmanager
-def validator_advice(component, rules):
-    token = _context.set((component, rules))
+def validator_advice(component, rules, *, observable=False):
+    token = _context.set((component, rules, observable))
     try:
         yield
     finally:
@@ -33,8 +33,9 @@ def current_choices(state, registry, remaining, *, history=None, discovery=None)
         if (step.action_type == "tool" and isinstance(step.action_input, dict)
                 and isinstance(step.observation or "", str)):
             ledger.append(step)
-    component, rules = context
-    evaluated = evaluate_snapshot_candidates(ledger, [], component, rules)
+    component, rules, observable = context
+    evaluated = (evaluate_snapshot_candidates(ledger, [], component, rules, observable=True)
+                 if observable else evaluate_snapshot_candidates(ledger, [], component, rules))
     planned = candidate_choices(evaluated, ledger, registry, remaining)
     if planned is not None and discovery is not None:
         planned = merge_discovery(planned, discovery(), ledger, registry)
