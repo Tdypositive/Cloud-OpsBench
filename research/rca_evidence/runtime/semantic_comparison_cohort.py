@@ -65,6 +65,11 @@ def prepare(root, output):
                     paths=listed_paths(str(listing),app) if not error else None
                     for name in paths or ():
                         acquire("GetSourceCode",app_name=app,file_path=name)
+                    # Optional native context mirrors the runtime's already
+                    # observed evidence. No hidden files or evaluation labels.
+                    acquire("GetErrorLogs",namespace="boutique",service_name=app)
+                    acquire("GetRecentLogs",namespace="boutique",service_name=app,lines=50)
+                    acquire("GetServiceDependencies",service_name=app)
                     candidate,info=performance_conditions(ledger,{"root_cause":"pod_cpu_overload",
                         "fault_object":target},observable=True)
                     prepared=prepare_packet(ledger,candidate,info)
@@ -81,6 +86,8 @@ def prepare(root, output):
                         item.update(packet_id=packet["packet_id"],source_count=len(packet["sources"]),
                             prompt_sha256=sha256(prompt.encode()).hexdigest())
                         counts["source_files"]+=len(packet["sources"])
+                        for source in {x["source"] for x in packet["optional_context"]["observations"]}:
+                            counts["optional_context_"+source]+=1
                         write(output/"packets"/(item_id+".json"),packet)
                     items.append(item)
                 if isolation["label_read_attempts"]:
