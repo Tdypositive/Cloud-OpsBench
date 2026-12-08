@@ -224,5 +224,22 @@ class CompetitionPlanTest(unittest.TestCase):
                     self.assertEqual(plan["verified_slots"],[])
 
 
+    def test_joint_priority_in_actual_graded_planner_only_for_blocking_rival(self):
+        row=self.row(cause="other_family",scope=["other"],linkage=self.positive)
+        row[1]["next_check_obligations"]=["M"]
+        for strategy in ("cdea","direct_fill"):
+            plan,wire=snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
+                self.ledger,self.registry,(),2,strategy,investigate_competitors=True,
+                include_material_rivals=True,multi_candidate=True)
+            self.assertEqual(wire["arguments"]["name"],"node-a")
+            self.assertEqual(plan["joint_priority"]["selected_score"][0],1)
+            self.assertEqual(plan["verified_slots"],[])
+        row[1]["next_check_obligations"]=[]
+        plan,wire=snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
+            self.ledger,self.registry,(),2,"cdea",investigate_competitors=True,
+            include_material_rivals=True,multi_candidate=True)
+        self.assertNotIn("joint_priority",plan)
+
+
 if __name__ == "__main__":
     unittest.main()
