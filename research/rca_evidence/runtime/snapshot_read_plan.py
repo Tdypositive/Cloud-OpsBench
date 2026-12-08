@@ -12,7 +12,7 @@ from cdea import Action, Branch, Question, select
 from cdea_actions import select_check, validated_arguments
 
 
-def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False):
+def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False, multi_candidate=False):
     attempted = frozenset(attempted)
     groups, wires, outputs, branches = [], {}, {}, []
     distinct_batches = {}
@@ -91,11 +91,16 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     # A rival may fit the total budget in isolation yet be impossible to
     # finish without spending calls required by the lead. Count shared reads
     # once, and only expose a rival goal if at least one joint completion fits.
+    # A missing/unaffordable lead batch does not establish that all
+    # alternatives are unreachable. Preserve joint reservation for a
+    # reachable lead; otherwise allow individually feasible batches.
+    recovery_mode = bool(multi_candidate and not competition_mode and not lead_reachable)
+    budget_basis = (frozenset(),) if recovery_mode else lead_options
     budget_incompatible = []
     for batch_key, batch in sorted(distinct_batches.items()):
         options = ((frozenset(batch["reads"]),) if batch["together"] else
                    tuple(frozenset({key}) for key in batch["reads"]))
-        costs = [(rival, min((len(lead | rival) for lead in lead_options), default=None))
+        costs = [(rival, min((len(lead | rival) for lead in budget_basis), default=None))
                  for rival in options]
         joint = min((cost for _, cost in costs if cost is not None), default=None)
         batch["joint_minimum"] = joint
@@ -118,12 +123,11 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
         if batch["together"]:
             branches.append(Branch(batch_key, frozenset(slots),
                                    "re-evaluate candidates after all currently required reads"))
-    # Do not initiate broad rival exploration when the lead's own current
-    # batch is unachievable. This is a conservative experimental boundary,
-    # not a claim that no alternative diagnosis can be found.
+    # Historical policies retain the lead requirement. The explicit new
+    # graded mode may recover a different candidate without a lead batch.
     reserve = lead_reachable and remaining == lead_minimum
     actions = [Action(key, frozenset(slots)) for key, slots in sorted(outputs.items())
-               if not reserve or key in lead_reads] if lead_reachable else []
+               if not reserve or key in lead_reads] if lead_reachable or recovery_mode else []
     question = Question("Re-evaluate current candidate-specific read obligations", tuple(branches))
     plan = select(question, set(), actions, attempted, remaining, strategy)
     plan.update(read_goal_scope="current_validator_batch_not_verified_condition",
@@ -147,6 +151,19 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                     lead_local_bml_already_supported=True)
     if not lead_reachable:
         plan["scope_limit"] = "lead_current_read_batch_not_admitted_or_not_within_budget"
+    if multi_candidate:
+        plan["planning_mode"] = "alternative_recovery" if recovery_mode else "lead_or_competition"
+        if recovery_mode:
+            plan["read_goal_scope"] = "reachable_alternative_batch_not_verified_condition"
+            plan["scope_limit"] = "alternative_current_batch_only_not_full_path_guarantee"
+            plan["alternative_reachable_batches"] = sum(bool(b["jointly_admitted_reads"])
+                                                       for b in distinct_batches.values())
+            # No lead joint cost exists in recovery mode. Keep the
+            # independently feasible cost separate from historical metrics.
+            for batch in plan["distinct_read_batches"]:
+                batch["nominal_independent_calls"] = batch["nominal_joint_calls_with_lead"]
+                batch["nominal_joint_calls_with_lead"] = None
+                batch["jointly_within_budget"] = False
     # The known component-state certificate has an additional positive
     # counterwitness obligation even after local B/M/L is established.
     # Do not search it when other local or material reads remain available.
