@@ -140,6 +140,15 @@ class WorkloadTest(unittest.TestCase):
                 verdicts, _ = self.evaluate(cause, startup=True)
                 self.assertEqual(verdicts, dict(B="supported", M="supported", L="supported", X="unknown"))
 
+    def test_displayed_image_failure_class_does_not_refute_other_attempts(self):
+        self.append("pods", self.name, self.waiting("dial tcp: lookup registry.example.net on 127.0.0.53:53: no such host"))
+        self.owners()
+        verdicts, details = self.evaluate(DNS, startup=True)
+        self.assertEqual(details["displayed_failure_class"]["class"], DNS)
+        self.assertEqual(details["displayed_failure_class"]["refs"], [1,2,3])
+        self.assertEqual(verdicts["X"], "unknown")
+        self.assertEqual(self.evaluate(IMAGE, startup=True)[0]["M"], "unknown")
+
     def test_auth_failure_does_not_establish_secret_absence(self):
         raw = self.waiting("failed to authorize: 401 Unauthorized",
             "Warning FailedToRetrieveImagePullSecret 4s kubelet Unable to retrieve some image pull secrets (missing)\n")
