@@ -58,5 +58,7 @@ jobs:
           PY
       - name: Audit inventory source availability through native snapshot adapter
         run: python research/rca_evidence/runtime/inventory_source_audit.py --out "$RUNNER_TEMP/inventory-source-audit.json"
+      - name: Audit performance alert context sources through native snapshot adapter
+        run: python research/rca_evidence/runtime/performance_source_audit.py --out "$RUNNER_TEMP/performance-source-audit.json"
       - name: Run actual frozen runtime replay and verify safe telemetry
         run: python research/rca_evidence/runtime/audit_runtime_imports.py
