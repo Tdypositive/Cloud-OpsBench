@@ -290,6 +290,37 @@ def verify_snapshot_conditions(runtime):
             if evaluate(ledger, cause)[0]["M"] != "conflict":
                 raise ValueError("Conflicting ReplicaSet reads were not preserved")
 
+    # Independently vary namespace/controller identities, replica counts,
+    # resource quantities, units, and read order. A displayed "exceeded"
+    # message whose quantities do not actually exceed hard must not prove M.
+    metamorphic_checks = 0
+    for ns, app, desired, short, dim, request, used, hard, repaired_hard in (
+            ("tenant-green","orders-v9",3,"pod","pods","2","4","5","6"),
+            ("stage-west","inventory-api",2,"cpu","requests.cpu","750m","1","1500m","2"),
+            ("team-12","billing-worker",5,"memory","requests.memory","2Gi","3Gi","4Gi","5Gi")):
+        rs = app+"-rev7"
+        deployment=(f"Name: {app}\nNamespace: {ns}\nReplicas: {desired} desired | 0 updated | 0 total | 0 available\n"
+                    f"NewReplicaSet: {rs} (0/{desired} replicas created)\nReplicaFailure True FailedCreate\n")
+        replica_base=(f"Name: {rs}\nNamespace: {ns}\nControlled By: Deployment/{app}\n"
+                      f"Replicas: 0 current / {desired} desired\n")
+        cause="namespace_"+short+"_quota_exceeded"
+        for limit, expected in ((hard,"supported"),(repaired_hard,"unknown")):
+            event=(f'Warning FailedCreate Error creating: pods "{rs}-p" is forbidden: exceeded quota: tenant-cap, '
+                   f'requested: {dim}={request}, used: {dim}={used}, limited: {dim}={limit}\n')
+            reads=[("deployment",app,deployment),("replicaset",rs,replica_base+event)]
+            for order in (reads,list(reversed(reads))):
+                ledger=EvidenceLedger(ns)
+                for kind,name,raw in order:
+                    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name="DescribeResource",
+                        action_input={"namespace":ns,"resource_type":kind,"name":name},observation=raw,error=None))
+                verdicts,_=evaluate(ledger,cause,"namespace/"+ns)
+                if (verdicts["B"]!="supported" or verdicts["M"]!=expected or verdicts["L"]!=expected
+                        or verdicts["X"]=="supported"):
+                    raise ValueError("Quota metamorphic quantity/identity test failed: "+str(verdicts))
+                metamorphic_checks += 1
+    print(json.dumps({"quota_metamorphic_checks":metamorphic_checks,"scope":"synthetic_runtime_validator_not_accuracy",
+                      "live_model_requests":0}))
+
     # The exact error pattern is present in the benchmark. A recovered
     # account or a newer quota rejection does not erase its earlier mechanism.
     account_cause = "missing_service_account"
