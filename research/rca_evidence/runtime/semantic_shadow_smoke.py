@@ -37,13 +37,13 @@ def main():
                  ("ListCodeFiles",{"app_name":app})]
         steps += [("GetSourceCode",{"app_name":app,"file_path":name}) for name in paths]
         steps += [("Submit",draft)]
-        for mode in ("disabled","enabled","exhausted","partial","no_listing","disabled_partial","tool_exhausted","incomplete_assessment"):
+        for mode in ("disabled","enabled","exhausted","partial","no_listing","disabled_partial","tool_exhausted","incomplete_assessment","resource_supported"):
             scripted = steps
             if mode in {"partial","disabled_partial","tool_exhausted"}:
                 scripted = steps[:-2] + steps[-1:]
             elif mode == "no_listing":
                 scripted = steps[:2] + steps[-1:]
-            should_review = mode in {"enabled","partial","no_listing","incomplete_assessment"}
+            should_review = mode in {"enabled","partial","no_listing","incomplete_assessment","resource_supported"}
             queue = iter(scripted)
             calls = []
             def completion(**kwargs):
@@ -65,6 +65,10 @@ def main():
                         answer["files"]=[dict(answer["files"][0],status="code_mechanism_indicated",
                             line_start=index,line_end=index,quote=quote,reason="Scripted quotation binding fixture only.")]
                         answer["verdict"]="code_mechanism_indicated"
+                    if mode=="resource_supported":
+                        answer["verdict"]="resource_pressure_more_supported"
+                        for row in answer["files"]:
+                            row["status"]="no_specific_mechanism_identified"
                     content = json.dumps(answer)
                     calls.append("semantic")
                 else:
@@ -114,6 +118,13 @@ def main():
                 assert len(partial["code_indications"])==1 and len(partial["unreviewed_source_refs"])==1
                 assert partial["source_read_gap"] is False
                 assert not reads
+            elif mode=="resource_supported":
+                assert shadow["comparative_verdict"]=="resource_pressure_more_supported"
+                qualification=event["semantic_stop_shadow"]
+                assert qualification["packet_qualification"]["qualified"]
+                assert not qualification["native_acceptance_authorized"]
+                assert qualification["decision"] in {"eligible_for_experimental_review","retain_native_abstention"}
+                print(json.dumps({"experimental_semantic_stop":qualification}))
             elif should_review:
                 assert shadow["comparative_verdict"]=="undetermined" and not shadow["native_acceptance_authorized"]
                 assert shadow["reviewed_source_count"]==len(paths)
