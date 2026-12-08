@@ -46,7 +46,7 @@ def draft_scores(root,output,plan,*,prediction_scores,load_ground_truth):
     rows=[]
     arms={}
     for arm in plan["arms"]:
-        if arm not in {"direct_graded","cdea_graded","legacy_cdea_graded","direct_observable","cdea_observable"}:
+        if arm not in {"direct_graded","cdea_graded","legacy_cdea_graded","direct_observable","cdea_observable","direct_semantic_shadow","cdea_semantic_shadow","direct_semantic_assisted","cdea_semantic_assisted"}:
             continue
         counts=Counter()
         for item in plan["assignments"]:
