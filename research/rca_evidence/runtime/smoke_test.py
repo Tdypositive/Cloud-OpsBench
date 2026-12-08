@@ -1057,6 +1057,34 @@ def main(data_root):
             "bounded_qualified":sum(row["bounded_qualified"] for row in comparison),
             "final_accept_without_review":sum(row["unified_next_action"]=="accept" for row in comparison),
             "scope":"selected_fixed_prefix_fixtures_not_accuracy","live_model_requests":0}}))
+        # Native pre-submit component certificate opportunity. The fixed
+        # seed reproduces the exposed component replay, not an autonomous
+        # diagnosis or independent generalization sample.
+        component_case=Path(data_root).resolve()/"benchmark/boutique/infrastructure/1"
+        with metadata_canary(component_case) as component_isolation:
+            registry=build_tool_registry(create_k8s_tools(str(component_case),system="boutique",fault_category="infrastructure"))
+            ledger=EvidenceLedger("boutique")
+            for tool,args in (("CheckNodeServiceStatus",{"node_name":"worker-01","service_name":"containerd"}),
+                              ("DescribeResource",{"resource_type":"nodes","name":"worker-01"}),
+                              ("DescribeResource",{"resource_type":"pods","namespace":"boutique","name":"adservice-d68dfc56-lbl9p"})):
+                ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_type="tool",
+                    action_name=tool,action_input=args,observation=str(registry[tool]._run(**args)),error=None))
+            evaluated=evaluate_snapshot_candidates(ledger,[],runtime.component,runtime.component.load_rules())
+            question,checks,_=candidate_choices(evaluated,ledger,registry,47)
+            plan=advice_decision(question,checks,47)
+            choice=next(c for c in checks if c.signature==plan["selected"])
+            if choice.tool!="CheckNodeServiceStatus" or choice.arguments!={"node_name":"worker-01","service_name":"kubelet"}:
+                raise ValueError("Native Advisor component peer identity failed")
+            ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_type="tool",
+                action_name=choice.tool,action_input=choice.arguments,
+                observation=str(registry[choice.tool]._run(**choice.arguments)),error=None))
+            evaluated=evaluate_snapshot_candidates(ledger,[],runtime.component,runtime.component.load_rules())
+            qualified=[c.identity for c,_ in evaluated if graded_decide(evaluated,proposed=c.identity,
+                         format_valid=True,remaining_tools=0,remaining_models=0)["decision"]=="accept"]
+            if len(qualified)!=1 or component_isolation["label_read_attempts"] or plan["verified_slots"]:
+                raise ValueError("Native Advisor component certificate qualification failed")
+            print(json.dumps({"native_advisor_component_certificate":{"followup_reads":1,
+                "qualified_candidates":len(qualified),"live_model_requests":0,"scope":"exposed_native_fixture_not_accuracy"}}))
         sdk, component_calls = scripted_component_effect_check()
         component_result = isolated_dispatch("boutique/infrastructure/1",path / "graded-component",r.Settings(tools=3),sdk)
         component_events = json.loads((path / "graded-component/reviews.json").read_text(encoding="utf-8"))
