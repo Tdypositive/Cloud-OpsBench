@@ -736,6 +736,9 @@ def main(data_root):
         probe_events = json.loads((path / "graded-probe-certificate/reviews.json").read_text(encoding="utf-8"))
         probe_gate = probe_events[-1]["asrs_decision"]
         probe_reads = [row for event in probe_events for row in event.get("strict_followups",[])]
+        print(json.dumps({"native_probe_receipt_contract":{
+            "automatic_ids":[row.get("receipt",{}).get("step") for row in probe_reads],
+            "coverage_ids":(probe_gate.get("bounded_certificate") or {}).get("coverage_refs",[])}}))
         if (probe["status"] != "accept" or len(probe_reads) != 1
                 or probe_reads[0]["action"]["tool"] != "CheckServiceConnectivity"
                 or probe_calls.count("review") != 1
