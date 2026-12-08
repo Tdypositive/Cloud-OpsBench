@@ -85,6 +85,36 @@ class ReceiptTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_reuse(trace,self.ledger.entries,1,cdea=True)
 
+    def test_stall_only_after_four_consecutive_reuses(self):
+        self.ledger.add(1,self.raw)
+        hooks=SimpleNamespace(after_action=lambda s,t:t,before_action=lambda s,n,a:(n,a))
+        def unexpected(*args):
+            raise AssertionError("Duplicate read must not execute")
+        reuse=NativeReceiptReuse(SimpleNamespace(execute=unexpected),self.ledger,self.registry,hooks)
+        state=SimpleNamespace(finished=False,stop_reason=None)
+        for i in range(4):
+            reply=reuse.execute("GetSourceCode",self.args)
+            step=reuse.after_action(state,Step(i+2,"GetSourceCode",self.args,observation=reply["observation"]))
+            self.assertEqual(step.action_type,"internal")
+            self.assertEqual(state.finished,i==3)
+            self.assertEqual(step.action_input.get("loop_termination",False),i==3)
+        self.assertEqual(state.stop_reason,"stalled_no_progress")
+        self.assertEqual(len(self.ledger.entries),1)
+
+    def test_fresh_evidence_resets_reuse_streak(self):
+        self.ledger.add(1,self.raw)
+        hooks=SimpleNamespace(after_action=lambda s,t:t,before_action=lambda s,n,a:(n,a))
+        reuse=NativeReceiptReuse(SimpleNamespace(execute=lambda *a:None),self.ledger,self.registry,hooks)
+        state=SimpleNamespace(finished=False,stop_reason=None)
+        for i in range(3):
+            reply=reuse.execute("GetSourceCode",self.args)
+            reuse.after_action(state,Step(i+2,"GetSourceCode",self.args,observation=reply["observation"]))
+        self.ledger.add(5,"new source",args=dict(self.args,file_path="other.py"))
+        reply=reuse.execute("GetSourceCode",self.args)
+        step=reuse.after_action(state,Step(6,"GetSourceCode",self.args,observation=reply["observation"]))
+        self.assertFalse(state.finished)
+        self.assertEqual(step.action_input["consecutive_reuses"],1)
+
     def test_automatic_receipt_reuse(self):
         import json
         self.ledger.add(-1,self.raw)
