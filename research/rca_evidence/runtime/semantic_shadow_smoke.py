@@ -37,13 +37,13 @@ def main():
                  ("ListCodeFiles",{"app_name":app})]
         steps += [("GetSourceCode",{"app_name":app,"file_path":name}) for name in paths]
         steps += [("Submit",draft)]
-        for mode in ("disabled","enabled","exhausted","partial","no_listing","disabled_partial","tool_exhausted"):
+        for mode in ("disabled","enabled","exhausted","partial","no_listing","disabled_partial","tool_exhausted","incomplete_assessment"):
             scripted = steps
             if mode in {"partial","disabled_partial","tool_exhausted"}:
                 scripted = steps[:-2] + steps[-1:]
             elif mode == "no_listing":
                 scripted = steps[:2] + steps[-1:]
-            should_review = mode in {"enabled","partial","no_listing"}
+            should_review = mode in {"enabled","partial","no_listing","incomplete_assessment"}
             queue = iter(scripted)
             calls = []
             def completion(**kwargs):
@@ -59,6 +59,12 @@ def main():
                               "files":[{"ref":source["ref"],"status":"unknown","line_start":None,
                                         "line_end":None,"quote":None,"reason":"Controlled unknown assessment."}
                                        for source in packet["sources"]]}
+                    if mode=="incomplete_assessment":
+                        source=packet["sources"][0]
+                        index,quote=next((i,line) for i,line in enumerate(source["text"].splitlines(),1) if line.strip())
+                        answer["files"]=[dict(answer["files"][0],status="code_mechanism_indicated",
+                            line_start=index,line_end=index,quote=quote,reason="Scripted quotation binding fixture only.")]
+                        answer["verdict"]="code_mechanism_indicated"
                     content = json.dumps(answer)
                     calls.append("semantic")
                 else:
@@ -101,7 +107,14 @@ def main():
             assert all(r["status"]=="read" for r in reads)
             assert result["tools"] == len(scripted)-1+len(expected_tools)
             assert calls.count("diagnostic")==len(scripted)
-            if should_review:
+            if mode=="incomplete_assessment":
+                assert shadow["status"]=="semantic_review_invalid_response"
+                assert "comparative_verdict" not in shadow and not shadow["native_acceptance_authorized"]
+                partial=shadow["local_source_evidence"]
+                assert len(partial["code_indications"])==1 and len(partial["unreviewed_source_refs"])==1
+                assert partial["source_read_gap"] is False
+                assert not reads
+            elif should_review:
                 assert shadow["comparative_verdict"]=="undetermined" and not shadow["native_acceptance_authorized"]
                 assert shadow["reviewed_source_count"]==len(paths)
             elif mode=="exhausted":
