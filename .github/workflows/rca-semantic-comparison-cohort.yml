@@ -6,6 +6,8 @@ on:
       - 'research/rca_evidence/runtime/semantic_comparison_cohort.py'
       - 'research/rca_evidence/runtime/test_semantic_comparison_cohort.py'
       - 'research/rca_evidence/runtime/performance_semantic_review.py'
+      - 'research/rca_evidence/runtime/semantic_identifiability_audit.py'
+      - 'research/rca_evidence/runtime/test_semantic_identifiability_audit.py'
       - '.github/workflows/rca-semantic-comparison-cohort.yml'
   workflow_dispatch:
 permissions:
@@ -45,6 +47,8 @@ jobs:
           print(json.dumps({"manifest_verified":True,"ready":len(ready),"coverage_groups":groups,
                             "source_files":78,"real_semantic_responses":0,"live_model_requests":0}))
           PY
+      - name: Audit exact observation equivalence after input freeze
+        run: python research/rca_evidence/runtime/semantic_identifiability_audit.py --output "$RUNNER_TEMP/semantic-cohort"
       - name: Remove temporary private input packets
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/semantic-cohort"
