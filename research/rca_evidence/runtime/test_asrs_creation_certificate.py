@@ -46,6 +46,16 @@ class CreationCertificateTest(unittest.TestCase):
             format_valid=True,remaining_tools=0,remaining_models=0)
         self.assertEqual(result["decision"],"accept")
         self.assertEqual(len(result["historical_competitors"]),1)
+        relation = next(r for r in result["rival_matrix"] if r.get("candidate")==rival.identity)
+        self.assertEqual(relation["relation_state"],"historical")
+        self.assertEqual(relation["stop_obligation"],"certificate_required")
+        # The same historical event without a current positive account read
+        # remains a material blocking competitor.
+        missing=dict(detail,current_context={})
+        blocked=graded_decide([(self.candidate,self.info),(rival,missing)],proposed=self.candidate.identity,
+            format_valid=True,remaining_tools=0,remaining_models=0)
+        self.assertEqual(blocked["decision"],"abstain")
+        self.assertIn(rival.identity,blocked["material_rivals"])
     def test_wrong_quota_or_competing_dimension_or_missing_account_not_certificate(self):
         for variant in ("quota_changed","other_dimension","account_missing","overlap","wrong_identity"):
             with self.subTest(variant=variant):
