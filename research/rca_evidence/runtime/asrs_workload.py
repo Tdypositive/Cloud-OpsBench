@@ -35,7 +35,34 @@ def app_pods(ledger, app, *, state):
                    if (pod.get("labels") or {}).get("app") == app and pod["status"] == state})
 
 
-def discover_pod_checks(ledger, app, info):
+def service_inventory_refs(ledger, app):
+    """An exact scoped Service inventory row is a read anchor, not ownership.
+
+    A Service name can nominate a same-name Deployment for investigation.
+    Require a real displayed Service table and a unique matching row; never
+    infer a backend from the draft, a log mention, or a Pod name prefix.
+    """
+    from observation_helpers import RESOURCE_NAME
+    if not re.fullmatch(RESOURCE_NAME,app):
+        return []
+    refs=[]
+    for e,raw in observed_rows(ledger):
+        args=e["args"]
+        if (e["tool"]!="GetResources" or args.get("namespace")!=ledger.namespace
+                or args.get("resource_type") not in {"service","services","svc"}
+                or args.get("name") not in (None,"",app)):
+            continue
+        lines=raw.splitlines()
+        if not lines or lines[0].split()[:3]!=["NAME","TYPE","CLUSTER-IP"]:
+            continue
+        matches=[parts for line in lines[1:] if (parts:=line.split()) and parts[0]==app]
+        if (len(matches)==1 and len(matches[0])>=6
+                and matches[0][1] in {"ClusterIP","NodePort","LoadBalancer","ExternalName"}):
+            refs.append(e["step"])
+    return sorted(refs)
+
+
+def discover_pod_checks(ledger, app, info, *, additional_read_anchors=()):
     """Discover a possible Pod identity, never establish ownership by name.
 
     Start only from an admitted same-namespace resource observation. The
@@ -82,7 +109,7 @@ def discover_pod_checks(ledger, app, info):
     else:
         # A deployment inventory row is an exact identity anchor.
         # A same-name Service is only a discovery hypothesis, not a binding.
-        refs = []
+        refs = list(additional_read_anchors)
         for e, raw in observed:
             args = e["args"]
             if args.get("namespace") != ns:
@@ -195,7 +222,8 @@ def service_conditions(ledger, proposal):
     if len(names) != 1:
         info["reason"] = "single_running_backend_not_bound"
         if not names:
-            discover_pod_checks(ledger, app, info)
+            discover_pod_checks(ledger, app, info,
+                                additional_read_anchors=service_inventory_refs(ledger,app))
         return finish()
     backend, pod = bound_pod(ledger, app, names[0], rows, info)
     if not backend.positive:
