@@ -30,6 +30,16 @@ jobs:
       - name: Current runtime unit tests
         if: github.ref_name == 'research/rca-runtime-cleanup'
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py' -v
+      - name: Audit current diagnostic source graph for case-specific shortcuts
+        if: github.ref_name == 'research/rca-runtime-cleanup'
+        run: python research/rca_evidence/runtime/generalization_audit.py --out "${{ runner.temp }}/generalization-audit.json"
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'research/rca-runtime-cleanup'
+        with:
+          name: diagnostic-generalization-audit
+          path: ${{ runner.temp }}/generalization-audit.json
+          if-no-files-found: error
+          retention-days: 30
   frozen-replay:
     if: github.ref_name == 'research/rca-runtime-cleanup'
     runs-on: ubuntu-latest
