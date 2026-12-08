@@ -206,9 +206,15 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
         # The certificate covers only the explicit local predicates.
         # A distinct bound rival with a pending discriminative read still
         # deserves investigation before a local acceptance.
-        if base["decision"] == "continue" and any(
-                r.get("cause") not in certificate["rival_counterwitnesses"]
-                for r in report.get("rivals", ()) if r.get("state") == "unknown_current_read_available"):
+        # A certificate discharges only its named predicate within its own
+        # scope, not another target carrying the same cause label.
+        admissible = set(report.get("eligible_rivals", ()))
+        distinct = [r for r in list(report.get("rivals", ())) + list(report.get("additional_material_candidates", ()))
+                    if r.get("candidate") in admissible
+                    and r.get("state") == "unknown_current_read_available"
+                    and (r.get("cause") not in certificate["rival_counterwitnesses"]
+                         or r.get("scope_key", report.get("scope_key")) != scope)]
+        if base["decision"] == "continue" and distinct:
             return dict(result, terminal_status="need_more_evidence")
         return dict(result, decision="accept", eligible=[proposed], next_action=None,
                     reason="bounded_local_discrimination", terminal_status="resolved_bounded_local",
