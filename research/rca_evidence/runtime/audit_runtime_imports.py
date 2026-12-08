@@ -82,6 +82,10 @@ def audit(data_root):
                 yield runtime
             finally:
                 report["phases"]["after_replay"] = collect(sys.modules, data_root, manifest, sys.path)
+                from generalization_audit import audit_restored
+                restored = audit_restored(sys.modules)
+                report["restored_generalization_audit"] = restored
+                print(json.dumps({"restored_generalization_audit":restored},ensure_ascii=False))
 
     try:
         with patch.object(smoke_test, "engine", traced_engine):
