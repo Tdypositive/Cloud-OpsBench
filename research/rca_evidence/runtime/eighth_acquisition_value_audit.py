@@ -112,8 +112,23 @@ def audit(frozen,runs):
                     recovered=continuation(evaluate(ledger,proposals),lead,ledger,registry,gate,
                         remaining_tools=remaining.get("tools",0),
                         remaining_models=remaining.get("models",0),previous_version=None)
+                    terminal_candidates=evaluate(ledger,proposals)
+                    detail=next((d for candidate,d in terminal_candidates if candidate.identity==lead),{})
+                    # Only fixed structural codes; no names, raw text, labels,
+                    # model responses or private arguments leave the archive.
+                    import re
+                    def safe_code(v):
+                        return v if isinstance(v,str) and re.fullmatch("[a-z0-9_]{1,100}",v) else None
                     recovery={"eligible":recovered is not None,
-                        "unknown_local_conditions":[k for k,v in gate.get("conditions",{}).get(lead,{}).items() if k in "BML" and v=="unknown"]}
+                        "unknown_local_conditions":[k for k,v in gate.get("conditions",{}).get(lead,{}).items() if k in "BML" and v=="unknown"],
+                        "validator":safe_code(detail.get("validator")),
+                        "validator_reason":safe_code(detail.get("reason")),
+                        "link_limit":safe_code(detail.get("link_limit")),
+                        "declared_offer_counts":{k:len(detail.get(k) or []) for k in
+                            ("next_checks","graded_binding_next_checks","semantic_source_checks")},
+                        "observed_tool_types":dict(Counter(e["tool"] for e in ledger.entries if e["status"]=="observed")),
+                        "terminal_semantic_status":safe_code((terminal.get("performance_semantic_shadow") or {}).get("status")),
+                        "terminal_semantic_verdict":safe_code((terminal.get("performance_semantic_shadow") or {}).get("comparative_verdict"))}
                     totals["abstentions"]+=1
                     totals["eligible_model_directed_continuation"]+=int(recovered is not None)
                 print(json.dumps({"acquisition_value_row":{"case":case,"arm":arm,
