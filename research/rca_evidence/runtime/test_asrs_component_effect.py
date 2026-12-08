@@ -100,11 +100,11 @@ class ComponentEffectTest(unittest.TestCase):
         self.assertEqual(len(rows),2)
         result = graded_decide(rows, proposed="containerd_unavailable@node/worker-a",
             format_valid=True, remaining_tools=0, remaining_models=0)
-        self.assertEqual(result["terminal_status"],"provisionally_resolved")
-        self.assertEqual(result["decision"],"abstain")
+        self.assertEqual(result["terminal_status"],"resolved_bounded_local")
+        self.assertEqual(result["decision"],"accept")
         self.assertEqual(result["conditions"]["containerd_unavailable@node/worker-a"],
                          dict(B="supported",M="supported",L="supported",X="unknown"))
-        self.assertIsNone(result["bounded_certificate"])
+        self.assertEqual(result["bounded_certificate"]["domain"],"captured_runtime_operation_provider_state_predicates")
 
     def test_stopped_status_generates_observed_proposals_without_labels(self):
         from asrs_snapshot import observed_proposals
@@ -161,11 +161,11 @@ class ComponentEffectTest(unittest.TestCase):
                 if variant == "other_node":
                     self.witnesses(wrong_node="worker-b")
                 else:
-                    self.witnesses(omit=("kube-proxy",) if variant in {"missing","stopped","unavailable"} else ())
+                    self.witnesses(omit=("kubelet",) if variant in {"missing","stopped","unavailable"} else ())
                     if variant in {"stopped","conflicting"}:
-                        self.status("kube-proxy","inactive (dead)")
+                        self.status("kubelet","inactive (dead)")
                     elif variant == "unavailable":
-                        self.append("CheckNodeServiceStatus",{"node_name":self.node,"service_name":"kube-proxy"},"Connection failed")
+                        self.append("CheckNodeServiceStatus",{"node_name":self.node,"service_name":"kubelet"},"Connection failed")
                 result = self.gate(self.evaluate())
                 self.assertNotEqual(result["decision"],"accept")
                 self.assertIsNone(result["bounded_certificate"])
@@ -203,16 +203,16 @@ class ComponentEffectTest(unittest.TestCase):
             return snapshot_read_plan(self.evaluate(),proposed,self.ledger,registry,attempted,budget,
                 strategy,investigate_competitors=True,include_material_rivals=True)
         for strategy in ("cdea","direct_fill"):
-            denied, action = plan(2,strategy)
+            denied, action = plan(0,strategy)
             self.assertIsNone(action)
-            self.assertEqual(denied["component_certificate_read"]["missing_predicates"],3)
-            admitted, action = plan(3,strategy)
-            self.assertEqual(admitted["nominal_calls_to_branch"],3)
+            self.assertEqual(denied["component_certificate_read"]["missing_predicates"],1)
+            admitted, action = plan(1,strategy)
+            self.assertEqual(admitted["nominal_calls_to_branch"],1)
             self.assertEqual(action["arguments"]["node_name"],self.node)
-            self.assertIn(action["arguments"]["service_name"],{"kubelet","kube-proxy","kube-scheduler"})
+            self.assertEqual(action["arguments"]["service_name"],"kubelet")
             denied, action2 = plan(3,strategy,[json.dumps([action["tool"],action["arguments"]],sort_keys=True)])
             self.assertIsNone(action2)
-        for remaining in (3,2,1):
+        for remaining in (1,):
             admitted, action = plan(remaining)
             self.assertEqual(admitted["nominal_calls_to_branch"],remaining)
             self.status(action["arguments"]["service_name"],"active (running)")
@@ -229,12 +229,30 @@ class ComponentEffectTest(unittest.TestCase):
         self.status()
         self.node_read()
         self.pod()
-        self.append("CheckNodeServiceStatus",{"node_name":self.node,"service_name":"kube-proxy"},"Connection failed")
+        self.append("CheckNodeServiceStatus",{"node_name":self.node,"service_name":"kubelet"},"Connection failed")
         plan, action = snapshot_read_plan(self.evaluate(),"containerd_unavailable@node/"+self.node,
             self.ledger,{"CheckNodeServiceStatus":SimpleNamespace(args_schema=NodeStatus)},(),10,"cdea",
             investigate_competitors=True,include_material_rivals=True)
         self.assertIsNone(action)
         self.assertIsNone(self.gate(self.evaluate())["bounded_certificate"])
+
+    def test_operation_domain_does_not_assume_outside_components_are_running(self):
+        self.status()
+        self.node_read()
+        self.pod()
+        self.status("kubelet","active (running)")
+        self.append("CheckNodeServiceStatus",{"node_name":self.node,"service_name":"kube-scheduler"},"Connection failed")
+        result = self.gate(self.evaluate())
+        self.assertEqual(result["decision"],"accept")
+        proof = result["bounded_certificate"]
+        self.assertEqual(proof["domain"],"captured_runtime_operation_provider_state_predicates")
+        self.assertEqual(set(proof["outside_domain_causes"]),{"kube_proxy_unavailable","kube_scheduler_unavailable"})
+        self.assertEqual(set(proof["rival_counterwitnesses"]),{"kubelet_unavailable"})
+        self.assertEqual(proof["global_exclusion"],"unknown")
+        self.status("kube-proxy","inactive (dead)")
+        result = self.gate(self.evaluate())
+        self.assertEqual(result["decision"],"abstain")
+        self.assertIsNone(result["bounded_certificate"])
 
 
 if __name__ == "__main__":
