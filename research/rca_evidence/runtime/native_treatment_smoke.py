@@ -22,7 +22,7 @@ def main():
     # the scripted actions; no process labels or case-specific algorithm rule.
     from asrs_performance import alert_rows
     from performance_code_scope import listed_paths
-    from diagnostic_isolation_probe import metadata_canary,verify_isolation
+    from diagnostic_isolation_probe import metadata_canary,guarded_completion,verify_isolation
     with metadata_canary(ROOT/"benchmark"/case) as isolation:
         registry=module.build_tool_registry(module.create_k8s_tools(str(ROOT/"benchmark"/case),
             system="boutique",fault_category="performance"))
@@ -32,7 +32,8 @@ def main():
         target=targets[0]
         app=target.removeprefix("app/")
         paths=listed_paths(str(registry["ListCodeFiles"]._run(app_name=app)),app)
-    verify_isolation(isolation)
+    # Tool-only fixture discovery has no model request by construction.
+    assert not isolation['label_read_attempts'] and not isolation['canary_leaks']
     draft={"key_evidence_summary":"Scripted integration fixture, not a measured diagnosis.",
            "top_3_predictions":[{"rank":i,"root_cause":cause,"fault_object":target}
              for i,cause in enumerate(("pod_cpu_overload","pod_network_delay","service_protocol_mismatch"),1)]}
@@ -76,7 +77,7 @@ def main():
         with metadata_canary(ROOT/"benchmark"/case) as isolation:
             baseline(ROOT,case,root/"reference",model="fixture",temperature=0.6,steps=20,
                      diagnostic_tokens=550,qwen=True,endpoint="http://127.0.0.1:1",
-                     secret="offline-fixture",fixture=ref)
+                     secret="offline-fixture",fixture=guarded_completion(ref,isolation))
         verify_isolation(isolation)
         completion,calls=scripted()
         out=root/"arm"
@@ -84,9 +85,9 @@ def main():
             if mode=="baseline":
                 result=baseline(ROOT,case,out,model="fixture",temperature=0.6,steps=20,
                      diagnostic_tokens=550,qwen=True,endpoint="http://127.0.0.1:1",
-                     secret="offline-fixture",fixture=completion)
+                     secret="offline-fixture",fixture=guarded_completion(completion,isolation))
             else:
-                sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+                sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=guarded_completion(completion,isolation))))
                 # Guard *actual* disabled acquisition interfaces, not only flags.
                 from contextlib import ExitStack
                 with ExitStack() as guards:
