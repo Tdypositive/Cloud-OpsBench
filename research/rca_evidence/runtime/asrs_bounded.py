@@ -5,6 +5,8 @@ No unknown observation, unavailable read, or missing rival is a refutation.
 Only named positive counterwitnesses can establish the bounded predicate.
 """
 from asrs_decision import decide
+from asrs_relations import (assess_relations, Relation, Obligation, placement_relation,
+                            historical_creation_pattern, historical_creation_relation)
 
 
 def bounded_certificate(candidate, info):
@@ -310,90 +312,6 @@ def certified_contributors(certificate, contributors):
             and set(contributors[0]["refs"]) == set(witness.get("refs", ())))
 
 
-def placement_relation(lead, lead_info, rival, rival_info):
-    """Distinguish a verified complementary cordon from a standalone rival.
-
-    Both candidates must describe the exact same captured Pod and node
-    domain. A partial cordon does not cover the remaining nodes; the lead
-    must independently cover every one of those remaining nodes. This is
-    a conditional placement explanation, not refutation of cordon.
-    """
-    if (lead_info.get("validator") != "snapshot_scheduling"
-            or rival_info.get("validator") != "snapshot_scheduling"
-            or not lead_info.get("competition_scope_key")
-            or lead_info["competition_scope_key"] != rival_info.get("competition_scope_key")
-            or rival.identity.split("@", 1)[0] != "node_cordon_mismatch"
-            or rival.conditions["L"] != "unknown"
-            or not all(lead.conditions[k] == "supported" for k in "BML")
-            or not all(rival.conditions[k] == "supported" for k in "BM")):
-        return None
-    domain = lead_info.get("placement_domain")
-    if not domain or domain != rival_info.get("placement_domain"):
-        return None
-    nodes, cordon, remaining = (set(domain[k]) for k in ("nodes", "cordoned_nodes", "remaining_nodes"))
-    refs = set(domain.get("refs", ()))
-    cause = lead.identity.split("@", 1)[0]
-    if (not refs or not refs <= lead.linkage.positive or not refs <= rival.mechanism.positive
-            or not cordon or not remaining or cordon & remaining or cordon | remaining != nodes
-            or set(lead_info.get("blocked_nodes", {}).get(cause, ())) != remaining
-            or set(rival_info.get("blocked_nodes", {}).get("node_cordon_mismatch", ())) != cordon):
-        return None
-    return {"candidate": rival.identity, "relation": "complementary_partial_placement_constraint",
-            "blocked_nodes": sorted(cordon), "unblocked_by_this_constraint": sorted(remaining),
-            "refs": sorted(refs), "limit": "conditional_on_captured_cordon_not_global_refutation"}
-
-
-def historical_creation_pattern(lead, info, rival, details):
-    """Recognize a strictly ordered, same-source historical competitor.
-
-    This pattern alone does not establish recovery. It can identify
-    whether a future positive account read could change the adjudication.
-    """
-    if (info.get("validator") != "snapshot_quota" or details.get("validator") != "snapshot_account"
-            or not info.get("competition_scope_key")
-            or info["competition_scope_key"] != details.get("competition_scope_key")
-            or not all(lead.conditions[k] == "supported" for k in "BML")
-            or not all(rival.conditions[k] == "supported" for k in "BM")
-            or rival.conditions["L"] != "unknown"):
-        return None
-    events = info.get("recorded_rejections", [])
-    if not events or events != details.get("recorded_rejections"):
-        return None
-    name = lead.identity.split("@",1)[0]
-    other = rival.identity.split("@",1)[0]
-    if other != "missing_service_account":
-        return None
-    recent = [e for e in events if not e.get("definitely_older_than_an_observed_rejection")]
-    older = [e for e in events if other in e.get("mechanisms", [])]
-    sources = {e.get("source") for e in events}
-    if (not recent or not older or len(sources) != 1
-            or not sources <= lead.linkage.positive or not sources <= rival.mechanism.positive
-            or any(e.get("mechanisms") != [name] for e in recent)
-            or any(not e.get("definitely_older_than_an_observed_rejection") for e in older)):
-        return None
-    # Explicit pairwise non-overlap, not merely list order.
-    for previous in older:
-        for current in recent:
-            a, b = previous.get("last_displayed_age_seconds"), current.get("last_displayed_age_seconds")
-            if not a or not b or a[0] <= b[1]:
-                return None
-    return {"candidate":rival.identity,
-            "older_age_intervals":[e["last_displayed_age_seconds"] for e in older],
-            "recent_age_intervals":[e["last_displayed_age_seconds"] for e in recent],
-            "refs":sorted(sources)}
-
-
-def historical_creation_relation(lead, info, rival, details):
-    """Require observed current account existence in addition to age order."""
-    pattern = historical_creation_pattern(lead, info, rival, details)
-    present = set(details.get("current_context", {}).get("configured_account_present_refs", []))
-    if not pattern or not present:
-        return None
-    return dict(pattern, relation="older_observed_rejection_current_account_present",
-                refs=sorted(set(pattern["refs"]) | present),
-                limit="historical_mechanism_retained_not_attempt_refutation")
-
-
 def rival_matrix(evaluated, lead, info, certificate, contributors, historical, material, unresolved, conflicts, absent, competition):
     """Inspectible per-rival adjudication; source refs remain attached.
 
@@ -475,27 +393,14 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     # No topology rule is available to prove a different object's irrelevance.
     # Conservatively preserve other positive B/M candidates as material.
     conflicts = [c.identity for c in candidates if c.scope == "snapshot" and "conflict" in c.conditions.values()]
-    material = []
-    unresolved = []
-    contributors = []
-    historical = []
-    for rival, details in evaluated:
-        if rival.identity == proposed or rival.scope != "snapshot":
-            continue
-        local = [rival.conditions[k] for k in "BML"]
-        same = bool(scope and details.get("competition_scope_key") == scope)
-        if "refuted" in local:
-            continue
-        if local[0] == "supported" and (local[1] == "supported" or local[2] == "supported"):
-            relation = placement_relation(candidate, info, rival, details)
-            if relation:
-                contributors.append(relation)
-            elif (past := historical_creation_relation(candidate, info, rival, details)):
-                historical.append(past)
-            else:
-                material.append(rival.identity)
-        elif same or details.get("candidate_source") == "draft":
-            unresolved.append(rival.identity)
+    assessments = assess_relations(evaluated,candidate,info)
+    # Preserve the historical distinction between a conflicting candidate
+    # and an otherwise material one; both block acceptance.
+    material = [r.candidate for r in assessments if r.obligation==Obligation.BLOCKING
+                and r.reason!="conflicting_evidence"]
+    unresolved = [r.candidate for r in assessments if r.obligation==Obligation.UNRESOLVED]
+    contributors = [r.witness for r in assessments if r.relation==Relation.CONTRIBUTING]
+    historical = [r.witness for r in assessments if r.relation==Relation.HISTORICAL]
     report = competition or {}
     absent = [r["cause"] for r in report.get("rivals", ())
               if r.get("state") in {"not_bound", "ambiguous_identity"}]
@@ -514,6 +419,16 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
                   unbound_known_rivals=sorted(set(absent)), coverage_limits=info.get("coverage_limits", []))
     result["rival_matrix"] = rival_matrix(evaluated, candidate, info, certificate, contributors, historical,
                                         material, unresolved, conflicts, absent, competition)
+    assessed = {r.candidate:r for r in assessments}
+    for row in result["rival_matrix"]:
+        assessment = assessed.get(row.get("candidate"))
+        if assessment:
+            row.update(relation_state=assessment.relation.value,
+                       stop_obligation=assessment.obligation.value,
+                       relation_reason=assessment.reason)
+        else:
+            row.update(relation_state="unknown",stop_obligation="unresolved",
+                       relation_reason="unbound_or_open_set")
     if info.get("displayed_failure_class"):
         result["displayed_failure_class"] = info["displayed_failure_class"]
     unique = base["local_bml_candidates"] == [proposed]
