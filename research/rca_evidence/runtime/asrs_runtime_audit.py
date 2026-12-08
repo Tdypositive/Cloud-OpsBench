@@ -68,7 +68,8 @@ def gate_summary(gate):
                 {"bound_service_backend_declared_route_predicates", "captured_same_node_stopped_service_predicates",
                  "captured_runtime_operation_provider_state_predicates",
                  "captured_effective_selector_taint_cordon_predicates",
-                 "captured_liveness_peer_configuration_predicates"}),
+                 "captured_liveness_peer_configuration_predicates",
+                 "captured_absolute_capacity_and_placement_predicates"}),
             "certificate_outside_domain_count": len(sequence(mapping(gate.get("bounded_certificate")).get("outside_domain_causes"))),
             **{k + "_count": len(sequence(gate.get(k))) for k in
                ("material_rivals", "unresolved_rivals", "conflicting_candidates",
