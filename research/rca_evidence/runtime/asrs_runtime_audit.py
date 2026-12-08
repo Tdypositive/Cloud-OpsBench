@@ -93,6 +93,40 @@ def plan_summary(plan):
             "rival_states": dict(Counter(token(mapping(r).get("state"), RIVAL_STATES) for r in rivals))}
 
 
+def lead_source_summary(event):
+    """Fixed validator-family and source-gap telemetry, never identities."""
+    gate = mapping(event.get("asrs_decision"))
+    proposed = gate.get("proposed")
+    rows = [mapping(row) for row in sequence(event.get("asrs_conditions"))]
+    lead = [row for row in rows if isinstance(proposed,str) and row.get("candidate")==proposed]
+    if len(lead) != 1:
+        return None
+    detail = lead[0]
+    validator = token(detail.get("validator"), {
+        "snapshot_service","snapshot_component","snapshot_scheduling","snapshot_runtime",
+        "snapshot_quota","snapshot_account","snapshot_startup","snapshot_performance_context","uncovered"})
+    limits = {"registry_attempt_history_not_complete","missing_secret_not_proven_by_auth_failure",
+              "per_pod_cpu_series_unavailable","controlled_network_path_measurements_unverified",
+              "request_window_and_path_binding_unverified","listener_inventory_unverified",
+              "probe_timing_counterfactual_unverified","oom_cgroup_attribution_unverified",
+              "no_validated_complete_competitor_universe","no_attempt_bound_quota_and_account_inventory",
+              "complete_component_and_network_exclusion_unverified","request_path_unverified"}
+    link_limits = {"secret_absence_not_independently_verified","unclassified_or_ambiguous_pull_error",
+                   "single_waiting_image_not_bound","pod_not_pending","effective_pod_affinity_not_independently_observed",
+                   "joint_or_ambiguous_placement_blockers","unclassified_recent_rejection",
+                   "current_link_not_established","alternative_target_listener_not_independently_excluded"}
+    return {"validator_family":validator,"link_limit":token(detail.get("link_limit"),link_limits),
+            "known_coverage_limits":sorted({v for v in sequence(detail.get("coverage_limits"))
+                                           if isinstance(v,str) and v in limits}),
+            "scope_bound":bool(detail.get("competition_scope_key")),
+            "local_read_offers":len(sequence(detail.get("next_checks"))),
+            "binding_discovery_offers":len(sequence(detail.get("graded_binding_next_checks"))),
+            "secret_warning_present":flag(detail.get("secret_retrieval_warning")),
+            "secret_template_match":flag(mapping(detail.get("secret_context")).get("template_warning_match")),
+            "performance_source_status":token(mapping(detail.get("performance_context")).get("status"),
+                                               {"observed_aggregate","unverified"})}
+
+
 def summarize_events(events):
     rounds = []
     attempted = set()
@@ -128,6 +162,7 @@ def summarize_events(events):
                        "provisional_prediction_present": bool(event.get("provisional_prediction")),
                        "event_decision": token(event.get("decision"), STATUSES),
                        "gate": gate_summary(mapping(event.get("asrs_decision"))),
+                       "lead_source": lead_source_summary(event),
                        "plans": [plan_summary(mapping(p)) for p in plans],
                        "plans_partial": partial, "automatic_reads": follows})
     return {"review_round_count": len(rounds),
