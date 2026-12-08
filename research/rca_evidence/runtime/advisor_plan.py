@@ -85,7 +85,7 @@ def candidate_choices(evaluated, ledger, registry, remaining):
     An alternative is a singleton goal; a joint batch is not partially
     admitted. Identical obligations collapse regardless of candidate count.
     """
-    from asrs_relations import assess_relation, Obligation
+    from asrs_relations import assess_relation, Obligation, historical_creation_pattern
     pool, groups, refs, decision_groups, condition_groups, competition_groups = {}, {}, {}, {}, {}, {}
     # Before submission there is no proposed lead. A fully locally
     # supported anchor may have X refuted by another live explanation;
@@ -95,7 +95,6 @@ def candidate_choices(evaluated, ledger, registry, remaining):
              and c.conditions["X"]!="conflict"]
     for candidate, info in evaluated:
         if (candidate.scope != "snapshot"
-                or not any(candidate.conditions[k] == "unknown" for k in "BML")
                 or any(candidate.conditions[k] in {"refuted","conflict"} for k in "BML")
                 or candidate.conditions["X"]=="conflict"):
             continue
@@ -107,6 +106,10 @@ def candidate_choices(evaluated, ledger, registry, remaining):
                 relation=assess_relation(anchor,detail,candidate,info)
                 if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
                     pairs.add((anchor.identity,candidate.identity))
+        local_complete=all(candidate.conditions[k]=="supported" for k in "BML")
+        certificate_offers=info.get("graded_creation_certificate_next_checks", ()) if local_complete and candidate.conditions["X"]=="unknown" else ()
+        if local_complete and not certificate_offers:
+            continue
         # A rival's own exclusion can be refuted without refuting its
         # mechanism. Only an independently bound material pair warrants
         # the extra read opportunity; do not broaden all refuted X rows.
@@ -122,6 +125,31 @@ def candidate_choices(evaluated, ledger, registry, remaining):
             together=False
             declared=info.get("graded_binding_obligations", ())
             identity_discovery=True
+        certificate_test=bool(certificate_offers)
+        if certificate_test:
+            # Reuse the existing domain-validated certificate offers,
+            # not arbitrary capture context. Respect its discovery lower
+            # bound and conjunctive current-batch requirement.
+            offers=certificate_offers
+            if remaining < info.get("graded_creation_minimum_reads",len(offers)):
+                continue
+            together=True
+            declared=()
+            identity_discovery=False
+            pairs=set()
+            # A current-account read tests whether an explicitly older
+            # rejection is historical. Quota inventory tests are local
+            # certificate obligations, not tests of that temporal pair.
+            from observation_helpers import resource_type
+            if all(o.get("tool")=="DescribeResource"
+                   and resource_type(o.get("arguments",{}))=="serviceaccounts"
+                   and o["arguments"].get("name")==info.get("configured_account")
+                   for o in offers):
+                for rival,detail in evaluated:
+                    if rival.identity!=candidate.identity and historical_creation_pattern(candidate,info,rival,detail):
+                        relation=assess_relation(candidate,info,rival,detail)
+                        if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
+                            pairs.add((candidate.identity,rival.identity))
         targets={k for k in declared if k in "BML" and candidate.conditions.get(k)=="unknown"}
         current, rejected = {}, False
         for offer in offers:
@@ -144,10 +172,10 @@ def candidate_choices(evaluated, ledger, registry, remaining):
             pool[key] = check
             admitted_groups = {(batch, goal) for goal in goals if key in goal}
             groups.setdefault(key, set()).update(admitted_groups)
-            if not identity_discovery and info.get("read_goal_kind") == "local_link_test":
+            if certificate_test or (not identity_discovery and info.get("read_goal_kind") == "local_link_test"):
                 decision_groups.setdefault(key, set()).update(admitted_groups)
             condition_groups.setdefault(key,set()).update((g,goal,k) for g,goal in admitted_groups for k in targets)
-            if targets and not identity_discovery:
+            if (targets or certificate_test) and not identity_discovery:
                 competition_groups.setdefault(key,set()).update((g,goal,p) for g,goal in admitted_groups for p in pairs)
             refs.setdefault(key, set()).update(basis)
     if not pool:
