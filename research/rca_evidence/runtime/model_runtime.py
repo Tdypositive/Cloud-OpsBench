@@ -5,6 +5,7 @@ Migrated from the frozen v2.10 budget_model.py (sha256
 Keep request, journal, and failure semantics unchanged during extraction.
 """
 import json
+import os
 
 from openai import APIConnectionError, APIStatusError
 from ledger import sha
@@ -40,6 +41,10 @@ class BudgetModel:
         if self.control:
             parameters["response_format"] = {"type": "json_object"}
         data = {"round": len(self.records) + 1, "prompt_sha256": sha(prompt.encode())}
+        # Raw prompts are sensitive. Explicitly opt in only for a private
+        # experiment output directory; never upload this journal in plaintext.
+        if os.environ.get("RCA_CAPTURE_MODEL_PROMPTS") == "1":
+            data["prompt"] = prompt
         try:
             response = self.sdk.chat.completions.create(**parameters)
         except APIStatusError as exc:
