@@ -182,6 +182,21 @@ def service_conditions(ledger, proposal):
             # misalignment, not a measured failed request.
             if protocol != backend_proto and dst == backend_port:
                 linked.add(PROTOCOL)
+                if cause == PROTOCOL:
+                    # Positive discrimination within a narrowly defined
+                    # captured configuration comparison, not listener or
+                    # request-path exclusion. Both other predicates have
+                    # explicit counterwitnesses on the same bound backend.
+                    info["bounded_discrimination"] = {
+                        "domain": "bound_service_backend_declared_route_predicates",
+                        "coverage_refs": sorted(refs),
+                        "rival_counterwitnesses": {
+                            SELECTOR: {"predicate": "selector_matches_bound_ready_backend",
+                                       "refs": sorted(refs)},
+                            PORT: {"predicate": "numeric_target_equals_declared_ready_probe_port",
+                                   "refs": sorted(refs)}},
+                        "limits": ["single_bound_backend_only", "declared_probe_port_not_listener_inventory",
+                                   "captured_configuration_not_request_failure_or_history"]}
             if dst != backend_port:
                 info["link_limit"] = "alternative_target_listener_not_independently_excluded"
     if cause in mechanisms:
