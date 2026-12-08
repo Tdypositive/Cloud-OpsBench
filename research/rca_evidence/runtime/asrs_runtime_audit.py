@@ -56,7 +56,13 @@ def gate_summary(gate):
     proposed = gate.get("proposed")
     conditions = mapping(gate.get("conditions"))
     lead = mapping(conditions.get(proposed)) if isinstance(proposed, str) else {}
+    from asrs_relations import Relation, Obligation
+    rows = [mapping(row) for row in sequence(gate.get("rival_matrix"))]
+    relation_counts = Counter(token(row.get("relation_state"), {v.value for v in Relation}) for row in rows)
+    obligation_counts = Counter(token(row.get("stop_obligation"), {v.value for v in Obligation}) for row in rows)
     return {"decision": token(gate.get("decision"), STATUSES),
+            "relation_counts":dict(relation_counts),
+            "stop_obligation_counts":dict(obligation_counts),
             "reason": token(gate.get("reason"), REASONS),
             "terminal": token(gate.get("terminal_status"), TERMINALS),
             "blocked_by": token(gate.get("blocked_by"), {"budget", "no_validated_action"}),
