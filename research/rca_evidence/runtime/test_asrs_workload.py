@@ -176,7 +176,10 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(verdicts["M"], "unknown")
         self.ledger.append(SimpleNamespace(step_id=5, action_name="GetResources",
             action_input={"namespace": "demo", "resource_type": "secrets"}, observation="", error=None))
-        self.assertEqual(self.evaluate(PULL_SECRET, startup=True)[1]["secret_context"]["absence"], "unverified")
+        context=self.evaluate(PULL_SECRET, startup=True)[1]["secret_context"]
+        self.assertEqual(context["absence"], "unverified")
+        self.assertEqual(context["inventory_status"],"attempted_no_observed_return")
+        self.assertEqual(context["inventory_attempt_count"],1)
 
     def test_ambiguous_pull_errors_block_linkage(self):
         raw = self.waiting("dial tcp: lookup registry.example.net on 127.0.0.53:53: no such host",
