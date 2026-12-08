@@ -11,9 +11,11 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False):
     if sum((strict, bml_ablation, autonomous, graded_bounded, observable)) > 1:
         raise ValueError("Snapshot acceptance policies are mutually exclusive")
+    if semantic_assisted and not observable:
+        raise ValueError("Semantic assisted stopping requires observable mode")
     graded_bounded = graded_bounded or observable
     acceptance_policy = "bml_ablation" if bml_ablation else "strict"
     rules = engine.component.load_rules()
@@ -57,6 +59,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
                      "lead_candidate": lead, "review_attempts": [], "asrs_policy": "observable_sufficient" if observable else "graded_bounded" if graded_bounded else "bml_ablation" if bml_ablation else "strict_snapshot",
                      "strict_followups": [], "runtime_plans": []}
+            if semantic_assisted:
+                event["experimental_stop_policy"] = "observable_semantic_assisted_v1"
             self.events.append(event)
             review = None
             # Preserve strict/BML historical sequencing. For graded stopping,
@@ -143,6 +147,32 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 event["asrs_error"] = type(exc).__name__
                 return hold(state, step, event, "abstain", "Strict snapshot evidence validation failed.")
             if graded_bounded:
+                if (choice.action == Action.ABSTAIN and observable and result.get("terminal_status") == "stalled"
+                        and action is None):
+                    from semantic_shadow import assess_shadow
+                    for candidate, info in evaluated:
+                        if candidate.identity == proposed:
+                            shadow = assess_shadow(state, self.ledger, candidate, info,
+                                remaining_models=max(0, self.agent.remaining),
+                                review_tokens=self.settings.review_tokens,
+                                owner=getattr(self.agent, "model", None),
+                                review=self._semantic_review_view)
+                            if shadow is not None:
+                                event["performance_semantic_shadow"] = shadow
+                                from asrs_semantic_stop import assess_semantic_stop
+                                qualification = assess_semantic_stop(
+                                    self.ledger,candidate,info,result,plan,shadow,
+                                    draft_fresh=not event["strict_followups"],
+                                    remaining_models=max(0,self.agent.remaining))
+                                event["semantic_stop_shadow"] = qualification
+                                if semantic_assisted and qualification["decision"] == "eligible_for_experimental_review":
+                                    event["native_gate_before_semantic"] = result
+                                    result = dict(result, decision="accept",eligible=[proposed],next_action=None,
+                                        reason="observable_semantic_assisted",terminal_status="resolved_observable_semantic",
+                                        qualification=qualification["qualification"])
+                                    event["asrs_decision"] = result
+                                    choice = transition(result,draft_fresh=not event["strict_followups"])
+                            break
                 # All graded actions are selected by the same controller;
                 # this adapter only executes the selected transition.
                 if choice.action == Action.REPAIR:
@@ -192,23 +222,6 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     return hold(state,step,event,"abstain","Snapshot ASRS: "+choice.reason)
                 if choice.action != Action.ABSTAIN:
                     raise ValueError("Unexecuted graded stop transition")
-                if observable and result.get("terminal_status") == "stalled" and action is None:
-                    from semantic_shadow import assess_shadow
-                    for candidate, info in evaluated:
-                        if candidate.identity == proposed:
-                            shadow = assess_shadow(state, self.ledger, candidate, info,
-                                remaining_models=max(0, self.agent.remaining),
-                                review_tokens=self.settings.review_tokens,
-                                owner=getattr(self.agent, "model", None),
-                                review=self._semantic_review_view)
-                            if shadow is not None:
-                                event["performance_semantic_shadow"] = shadow
-                                from asrs_semantic_stop import assess_semantic_stop
-                                event["semantic_stop_shadow"] = assess_semantic_stop(
-                                    self.ledger,candidate,info,result,plan,shadow,
-                                    draft_fresh=not event["strict_followups"],
-                                    remaining_models=max(0,self.agent.remaining))
-                            break
                 event["asrs_decision"] = dict(result,decision="abstain",next_action=None,
                     terminal_status="stalled",reason=choice.reason)
                 status = ("max_steps" if choice.reason=="review_budget_exhausted" else
