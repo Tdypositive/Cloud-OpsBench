@@ -746,6 +746,48 @@ def main(data_root):
             "native_status":probe["status"],"automatic_attempts":len(probe_reads),
             "numbered_reviews":probe_calls.count("review"),
             "terminal_status":probe_gate["terminal_status"],"live_model_requests":0}}))
+        # Native all-node absolute capacity evidence, including a partial cordon.
+        capacity_app = "frontend"
+        capacity_ns = "boutique"
+        capacity_draft = {"key_evidence_summary":"Controlled captured node allocatable capacity fixture.",
+            "top_3_predictions":[{"rank":i,"fault_object":"app/"+capacity_app,"root_cause":cause}
+                for i,cause in enumerate(("cpu_capacity_mismatch",
+                    "node_cordon_mismatch","node_selector_mismatch"),1)]}
+        capacity_actions = iter([("DescribeResource",{"resource_type":kind,"name":name,"namespace":capacity_ns})
+            for kind,name in (("pods","frontend-6ffb85fd4-fc6tb"),
+                              ("replicasets","frontend-6ffb85fd4"))]
+            + [("GetClusterConfiguration",{})])
+        capacity_calls = []
+        def capacity_completion(**kwargs):
+            if kwargs.get("response_format"):
+                context = json.loads(kwargs["messages"][0]["content"].rsplit("\n",1)[-1])
+                ids = [span["id"] for observation in context["observations"]
+                       if observation["status"] == "observed"
+                       for span in observation["spans"] if "Insufficient cpu" in span["text"]]
+                content = json.dumps({"candidate_id":"C1","verdict":"supported" if ids else "unknown",
+                                      "evidence_ids":ids[:3]})
+                capacity_calls.append("review")
+            else:
+                action,args = next(capacity_actions,("Submit",capacity_draft))
+                content = f"Thought: Fixed native capacity fixture.\nAction: {action}\nAction Input: {json.dumps(args)}"
+                capacity_calls.append("diagnostic")
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
+                                   usage=None,model="local-capacity-certificate-fixture",id="local-fixture")
+        capacity_sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=capacity_completion)))
+        capacity = isolated_dispatch("boutique/scheduling/20",path / "graded-absolute-capacity",
+                                     r.Settings(tools=3),capacity_sdk)
+        capacity_events = json.loads((path / "graded-absolute-capacity/reviews.json").read_text(encoding="utf-8"))
+        capacity_gate = capacity_events[-1]["asrs_decision"]
+        cert = capacity_gate.get("bounded_certificate") or {}
+        if (capacity["status"] != "accept" or capacity_calls.count("review") != 1
+                or cert.get("domain") != "captured_absolute_capacity_and_placement_predicates"
+                or len(cert.get("lead_blocked_nodes",[])) != 4
+                or capacity_gate["conditions"][capacity_gate["proposed"]]["X"] != "unknown"):
+            raise ValueError("Native capacity certificate fixture failed: "+json.dumps(capacity_gate))
+        print(json.dumps({"native_absolute_capacity_capability":{
+            "native_status":capacity["status"],"nodes":len(cert["lead_blocked_nodes"]),
+            "numbered_reviews":capacity_calls.count("review"),
+            "terminal_status":capacity_gate["terminal_status"],"live_model_requests":0}}))
         # A format-valid but wrong first-ranked hypothesis must not hide an
         # independently qualified local alternative in the same evidence.
         # The agent still has to generate the corrected draft and review.
