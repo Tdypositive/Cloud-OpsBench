@@ -136,7 +136,8 @@ class CompetitionPlanTest(unittest.TestCase):
         evaluated = [(self.lead, self.lead_info), local, capture]
         for strategy in ("cdea", "direct_fill"):
             plan, wire = snapshot_read_plan(evaluated, self.lead.identity, self.ledger,
-                self.registry, (), 2, strategy, investigate_competitors=True, include_material_rivals=True)
+                self.registry, (), 2, strategy, investigate_competitors=True, include_material_rivals=True,
+                include_capture_context=True)
             self.assertEqual(wire["arguments"]["name"], "node-b")
             self.assertEqual(plan["competition_gaps"]["deferred_capture_rivals"], ["context@app/app"])
             self.assertEqual(plan["competition_gaps"]["eligible_rivals"], ["rival@app/app"])
@@ -149,7 +150,7 @@ class CompetitionPlanTest(unittest.TestCase):
         for budget in (1,2):
             plan,wire = snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
                 self.ledger,self.registry,(),budget,"cdea",investigate_competitors=True,
-                include_material_rivals=True)
+                include_material_rivals=True, include_capture_context=True)
             self.assertEqual(wire is not None,budget==2)
             self.assertEqual(plan["competition_gaps"]["rivals"][0]["nominal_reads_to_batch"],2)
             self.assertEqual(plan["verified_slots"],[])
@@ -165,6 +166,23 @@ class CompetitionPlanTest(unittest.TestCase):
         self.assertEqual(plan["competition_gaps"]["additional_material_candidates"][0]["read_scope"],
                          "draft_candidate_discriminating_check")
         self.assertEqual(plan["verified_slots"],[])
+
+    def test_capture_context_is_not_default_stop_goal(self):
+        row = self.row(checks=[])
+        row[1]["graded_competition_next_checks"] = [self.offer()]
+        row[1]["quota_capture_context"] = {"state":"inventory_unavailable"}
+        for budget, audit, expected, state in (
+            (1,True,False,"unknown_budget_blocked"),
+            (2,False,False,"unknown_capture_context_no_stop_effect"),
+            (2,True,True,"unknown_current_read_available")):
+            plan,wire = snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
+                self.ledger,self.registry,(),budget,"cdea",investigate_competitors=True,
+                include_material_rivals=True,include_capture_context=audit)
+            self.assertEqual(wire is not None,expected)
+            record=plan["competition_gaps"]["rivals"][0]
+            self.assertEqual(record["state"],state)
+            self.assertEqual(record["minimum_reads_to_witness"],2)
+            self.assertFalse(record["potential_stop_effect"])
 
     def test_attempted_reads_do_not_reenter_pool(self):
         plan, wire = self.plan([self.row()])
