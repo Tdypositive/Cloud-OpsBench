@@ -700,6 +700,52 @@ def main(data_root):
             "native_status":discovery["status"],"automatic_attempts":len(attempts),
             "numbered_reviews":discovery_calls.count("review"),
             "terminal_status":discovery_gate.get("terminal_status"),"live_model_requests":0}}))
+        # Replay an already exposed native probe fault. All observations,
+        # including positive same-Pod connectivity, come from native tools.
+        probe_app = "checkoutservice"
+        probe_ns = "boutique"
+        probe_draft = {"key_evidence_summary":"Controlled captured liveness probe configuration fixture.",
+            "top_3_predictions":[{"rank":i,"fault_object":"app/"+probe_app,"root_cause":cause}
+                for i,cause in enumerate(("liveness_probe_incorrect_port",
+                    "liveness_probe_incorrect_protocol","liveness_probe_incorrect_timing"),1)]}
+        probe_actions = iter([("DescribeResource",{"resource_type":kind,"name":name,"namespace":probe_ns})
+            for kind,name in (("pods","checkoutservice-7ff8466b8f-stklt"),
+                              ("replicasets","checkoutservice-7ff8466b8f"),
+                              ("deployments",probe_app))])
+        probe_calls = []
+        def probe_completion(**kwargs):
+            if kwargs.get("response_format"):
+                context = json.loads(kwargs["messages"][0]["content"].rsplit("\n",1)[-1])
+                ids = [span["id"] for observation in context["observations"]
+                       if observation["status"] == "observed"
+                       for span in observation["spans"] if any(
+                           term in span["text"] for term in ("Liveness probe failed:",
+                               "failed liveness probe","Connection Succeeded"))]
+                content = json.dumps({"candidate_id":"C1","verdict":"supported" if ids else "unknown",
+                                      "evidence_ids":ids[:3]})
+                probe_calls.append("review")
+            else:
+                action,args = next(probe_actions,("Submit",probe_draft))
+                content = f"Thought: Fixed native probe fixture.\nAction: {action}\nAction Input: {json.dumps(args)}"
+                probe_calls.append("diagnostic")
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
+                                   usage=None,model="local-probe-certificate-fixture",id="local-fixture")
+        probe_sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=probe_completion)))
+        probe = isolated_dispatch("boutique/runtime/10",path / "graded-probe-certificate",
+                                  r.Settings(tools=4),probe_sdk)
+        probe_events = json.loads((path / "graded-probe-certificate/reviews.json").read_text(encoding="utf-8"))
+        probe_gate = probe_events[-1]["asrs_decision"]
+        probe_reads = [row for event in probe_events for row in event.get("strict_followups",[])]
+        if (probe["status"] != "accept" or len(probe_reads) != 1
+                or probe_reads[0]["action"]["tool"] != "CheckServiceConnectivity"
+                or probe_calls.count("review") != 1
+                or (probe_gate.get("bounded_certificate") or {}).get("domain") != "captured_liveness_peer_configuration_predicates"
+                or probe_gate["conditions"][probe_gate["proposed"]]["X"] != "unknown"):
+            raise ValueError("Native probe certificate fixture failed: "+json.dumps(probe_gate))
+        print(json.dumps({"native_liveness_certificate_capability":{
+            "native_status":probe["status"],"automatic_attempts":len(probe_reads),
+            "numbered_reviews":probe_calls.count("review"),
+            "terminal_status":probe_gate["terminal_status"],"live_model_requests":0}}))
         # A format-valid but wrong first-ranked hypothesis must not hide an
         # independently qualified local alternative in the same evidence.
         # The agent still has to generate the corrected draft and review.
