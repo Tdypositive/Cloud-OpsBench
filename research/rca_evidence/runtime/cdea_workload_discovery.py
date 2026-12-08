@@ -1,0 +1,90 @@
+"""Observation-anchored workload discovery for Advisor, not causal evidence.
+
+A named Service or an aggregate alert with a matching scoped Deployment
+is a read-target hypothesis. Only actual Pod/ReplicaSet/Deployment reads
+establish workload identity under the original validator. No future
+cache inspection or inference of alert namespace from an alert name.
+"""
+import re
+
+from asrs_performance import performance_context
+from asrs_scheduling import observed_rows, descriptions, same_read
+from asrs_workload import discover_pod_checks, bound_pod, app_pods
+from cdea_actions import Check, select_check, validated_arguments
+from observation_helpers import named, resource_type, rows as table_rows, RESOURCE_NAME
+
+PERFORMANCE_CONTEXT_KINDS=frozenset({
+    "cpu_throttling_summary","service_cpu_rate","service_latency",
+    "traffic_rate_drop","tcp_retransmission","request_rate_drop","success_rate_drop"
+})
+
+
+def workload_discovery(ledger,registry,remaining):
+    if remaining<=0:
+        return []
+    rows=observed_rows(ledger)
+    ns=ledger.namespace
+    result={}
+    service_names={e["args"].get("name") for e,raw in rows
+        if e["tool"]=="DescribeResource" and e["args"].get("namespace")==ns
+        and resource_type(e["args"]) in {"service","services","svc"}
+        and named(raw,ns,e["args"].get("name"))}
+    for app in sorted(n for n in service_names if isinstance(n,str) and re.fullmatch(RESOURCE_NAME,n)):
+        service_reads=[(e["step"],raw) for e,raw in rows if e["tool"]=="DescribeResource"
+            and resource_type(e["args"]) in {"service","services","svc"}
+            and e["args"].get("namespace")==ns and e["args"].get("name")==app]
+        ref,raw=same_read(service_reads)
+        if raw is None or app_pods(ledger,app,state="Running"):
+            continue
+        info={}
+        discover_pod_checks(ledger,app,info)
+        for offer in info.get("graded_binding_next_checks",()):
+            _,allowed=select_check([offer],ledger,registry)
+            if not allowed:
+                continue
+            args=validated_arguments(offer["tool"],offer["arguments"],registry,ns)
+            if args is not None:
+                check=Check("service_workload_discovery",offer["tool"],args)
+                result.setdefault(check.signature,(check,set()))[1].update((ref,offer["basis"]))
+
+    context=performance_context(ledger)
+    if context["status"]!="observed_aggregate" or context["source_conflicts"]:
+        return [result[k] for k in sorted(result)]
+    scoped={}
+    for entry,raw in rows:
+        args=entry["args"]
+        if args.get("namespace")!=ns or resource_type(args)!="deployments":
+            continue
+        if entry["tool"]=="GetResources" and not args.get("name") and not args.get("label_selector"):
+            for app in table_rows(raw,["NAME","READY"]):
+                scoped.setdefault(app,set()).add(entry["step"])
+        elif entry["tool"]=="DescribeResource" and named(raw,ns,args.get("name")):
+            scoped.setdefault(args.get("name"),set()).add(entry["step"])
+    targets={r["target"][4:] for r in context["rows"] if r["target"].startswith("app/")
+             and PERFORMANCE_CONTEXT_KINDS.intersection(r["categories"])}
+    for app in sorted(targets & scoped.keys()):
+        # A name coincidence is a scoped discovery anchor, not proof of
+        # alert ownership, measurement window, or Pod-level attribution.
+        deps=descriptions(rows,ns,"deployments",app)
+        if deps and (same_read(deps)[1] is None or not named(same_read(deps)[1],ns,app)):
+            continue
+        names=app_pods(ledger,app,state="Running")
+        info={}
+        if not names:
+            discover_pod_checks(ledger,app,info)
+            offers=info.get("graded_binding_next_checks",())
+        elif len(names)==1:
+            bound_pod(ledger,app,names[0],rows,info)
+            offers=info.get("next_checks",())
+        else:
+            continue
+        for offer in offers:
+            _,allowed=select_check([offer],ledger,registry)
+            if not allowed:
+                continue
+            args=validated_arguments(offer["tool"],offer["arguments"],registry,ns)
+            if args is not None:
+                check=Check("performance_workload_discovery",offer["tool"],args)
+                result.setdefault(check.signature,(check,set()))[1].update(
+                    {context["source_ref"],offer["basis"]}|scoped[app])
+    return [result[k] for k in sorted(result)]
