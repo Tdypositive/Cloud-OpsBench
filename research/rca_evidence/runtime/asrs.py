@@ -74,7 +74,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     plan, action = snapshot_read_plan(
                         evaluated, proposed, self.ledger, self.registry, attempted,
                         max(0, self.tools.remaining), self.settings.acquisition,
-                        investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded)
+                        investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded,
+                        multi_candidate=graded_bounded)
                     event["runtime_plan"] = plan
                     event["runtime_plans"].append(plan)
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
