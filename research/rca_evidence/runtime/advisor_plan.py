@@ -252,9 +252,10 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
     # an existing joint batch or a claim of verified B/M/L evidence.
     from cdea_component_discovery import component_discovery
     from cdea_workload_discovery import workload_discovery, aggregate_only_discovery_targets
-    deferred=aggregate_only_discovery_targets(evaluated) if defer_aggregate_only_discovery else ()
-    for check,basis in (component_discovery(ledger,registry,remaining)
-                        +workload_discovery(ledger,registry,remaining,deferred_performance_targets=deferred)):
+    workload_checks=(workload_discovery(ledger,registry,remaining,
+        deferred_performance_targets=aggregate_only_discovery_targets(evaluated))
+        if defer_aggregate_only_discovery else workload_discovery(ledger,registry,remaining))
+    for check,basis in (component_discovery(ledger,registry,remaining)+workload_checks):
         key=check.signature
         if key in pool:
             continue
