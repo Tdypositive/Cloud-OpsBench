@@ -331,8 +331,15 @@ def component_conditions(ledger, proposal, component, rule):
         m = Finding(negative=frozenset(scope.refs))
     elif scope.status == "competing" and scope.refs:
         m = Finding(source_conflicts=frozenset(scope.refs))
-    # Local stopped status alone does not establish function unavailability.
-    # A separate event linkage validator is required for L.
+    # Independent node + Pod observations can corroborate only a scoped
+    # component function effect, never a whole request outage.
+    from asrs_component_effect import COMPONENT_CAUSES, local_effect
+    if (COMPONENT_CAUSES.get(proposal["root_cause"]) == rule.component
+            and b.verdict == "supported" and m.verdict not in {"refuted","conflict"}):
+        effect = local_effect(ledger, node, rule.component, info)
+        if effect is not None:
+            m, l = effect
+            info["link_scope"] = "captured_node_component_effect"
     return Candidate(identity, "snapshot", b, m, l, x), info
 
 
@@ -375,6 +382,12 @@ def evaluate_snapshot(ledger, proposal, component, rules):
     elif family == PERFORMANCE_CAUSES:
         # The aggregate alert context does not bind an individual failure path.
         scope_key = None
+    from asrs_component_effect import NODE_COMPONENTS
+    if cause in NODE_COMPONENTS and target.startswith("node/") and candidate.binding.positive:
+        family = NODE_COMPONENTS
+        scope_key = ["node_component_context", target]
+        info.setdefault("coverage_limits", ["complete_component_and_network_exclusion_unverified",
+                                            "request_path_unverified"])
     findings = (candidate.binding, candidate.mechanism, candidate.linkage, candidate.exclusion)
     return candidate, dict(info, candidate=candidate.identity,
         competition_scope_key=scope_key, known_rival_causes=sorted(family - {cause}),
@@ -424,6 +437,13 @@ def observed_proposals(ledger):
                 and re.search(r"ReplicaFailure\s+True\s+FailedCreate", raw)):
             identities.update((cause, "namespace/" + ns) for cause in QUOTA_CAUSES)
             identities.add((ACCOUNT_CAUSE, "app/" + name))
+    from asrs_component_effect import COMPONENT_CAUSES, state
+    for entry, raw in rows:
+        args = entry["args"]
+        node, service = args.get("node_name"), args.get("service_name")
+        if (entry["tool"] == "CheckNodeServiceStatus" and node and service in COMPONENT_CAUSES.values()
+                and state(raw, node, service) == "stopped"):
+            identities.update((cause, "node/" + node) for cause in COMPONENT_CAUSES)
     identities.update((p["root_cause"], p["fault_object"]) for p in performance_proposals(ledger))
     return [{"root_cause": cause, "fault_object": target}
             for cause, target in sorted(identities)]
