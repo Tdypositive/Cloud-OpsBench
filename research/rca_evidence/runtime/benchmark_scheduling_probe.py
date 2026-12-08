@@ -82,7 +82,7 @@ def probe(root, category="scheduling"):
             else:
                 apps = {pod["labels"]["app"] for _, pod in ledger.facts("pod")
                         if pod["status"] == "Running" and (pod.get("labels") or {}).get("app")}
-            candidates, details = [], []
+            candidates, details, evaluated = [], [], []
             proposals = [{"root_cause": cause, "fault_object": "app/" + app}
                          for app in sorted(apps) for cause in sorted(causes)]
             if category == "infrastructure":
@@ -100,6 +100,7 @@ def probe(root, category="scheduling"):
             for proposal in proposals:
                 candidate, info = evaluate_snapshot(ledger, proposal, runtime.component, rules)
                 candidates.append(candidate)
+                evaluated.append((candidate, info))
                 details.append({"identity": candidate.identity,
                                 "conditions": {k: v.value for k, v in candidate.conditions.items()},
                                 "blocked_nodes": info.get("blocked_nodes", {}),
@@ -117,8 +118,13 @@ def probe(root, category="scheduling"):
                      if decide(candidates, scope="snapshot", proposed=candidate.identity, format_valid=True,
                                remaining_tools=0, remaining_models=0,
                                acceptance_policy="bml_ablation")["decision"] == "accept"]
+            from asrs_bounded import graded_decide
+            graded = [graded_decide(evaluated, proposed=c.identity, format_valid=True,
+                                    remaining_tools=0, remaining_models=0)
+                      for c in candidates if all(c.conditions[k] == "supported" for k in "BML")]
             rows.append({"case": case, "native_reads": len(ledger.entries), "pending_apps": sorted(apps),
-                         "candidates": details, "local_ablation_opportunities": local})
+                         "candidates": details, "local_ablation_opportunities": local,
+                         "graded_local_opportunities": graded})
     if not rows:
         raise ValueError("No Boutique " + category + " caches found")
     candidates = [c for row in rows for c in row["candidates"]]
@@ -137,6 +143,12 @@ def probe(root, category="scheduling"):
             "bml_supported_by_x": dict(Counter(c["conditions"]["X"] for c in bml)),
             "fully_qualified": sum(all(v == "supported" for v in c["conditions"].values()) for c in candidates),
             "cases_with_unique_local_ablation_opportunity": len(local),
+            "graded_candidate_terminal_statuses": dict(Counter(g["terminal_status"] for row in rows
+                                                       for g in row["graded_local_opportunities"])),
+            "graded_bounded_accepted_cases": sum(any(g["terminal_status"] == "resolved_bounded_local" for g in
+                                                    row["graded_local_opportunities"]) for row in rows),
+            "graded_provisional_cases": sum(any(g["terminal_status"] == "provisionally_resolved" for g in
+                                                row["graded_local_opportunities"]) for row in rows),
             "local_opportunities_by_cause": by_cause, "case_rows": rows, "live_model_requests": 0}
 
 
