@@ -32,6 +32,14 @@ def decision_counts(plans):
                     counts["quality_changed_legacy_selection"]+=1
             elif quality.get("status")=="search_limited":
                 counts["quality_search_limited"]+=1
+        joint=plan.get("joint_priority")
+        if isinstance(joint,dict):
+            if joint.get("status")=="evaluated":
+                counts["joint_evaluated"]+=1
+                if joint.get("changed_selection") is True:
+                    counts["joint_changed_quality_selection"]+=1
+            elif joint.get("status")=="search_limited":
+                counts["joint_search_limited"]+=1
         if comparison["search_limited"]:
             counts["search_limited"] += 1
         if status == "different" and comparison["cdea_nominal_calls"] < comparison["direct_fill_nominal_calls"]:
