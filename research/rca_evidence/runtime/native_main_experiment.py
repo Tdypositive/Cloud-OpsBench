@@ -224,13 +224,13 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     if not cdea and (automatic or advice):
         raise ValueError("Acquisition disabled but CDEA artifacts present")
     journal=[json.loads(line) for line in (path/"model.jsonl").read_text().splitlines() if line.strip()]
-    if not allow_fixture:
-        # All paid requests must have the original prompt in the private
-        # journal. A missing prompt is not a complete replay record.
-        if any(not isinstance(r.get("prompt"),str)
-               or hashlib.sha256(r["prompt"].encode()).hexdigest()!=r.get("prompt_sha256")
-               for r in journal):
-            raise ValueError("Missing or altered private model prompt")
+    # A paid journal must contain full prompt receipts; fixture journals
+    # may omit them only when the test did not opt into private capture.
+    if any((not allow_fixture or "prompt" in r)
+           and (not isinstance(r.get("prompt"),str)
+                or hashlib.sha256(r["prompt"].encode()).hexdigest()!=r.get("prompt_sha256"))
+           for r in journal):
+        raise ValueError("Missing or altered private model prompt")
     if any(r.get("status")=="received" and r.get("model")!=plan["model"] for r in journal):
         raise ValueError("Provider returned an unexpected model identifier")
     if not asrs and (events or any(r.get("request_kind")=="performance_semantic_shadow" for r in journal)):
