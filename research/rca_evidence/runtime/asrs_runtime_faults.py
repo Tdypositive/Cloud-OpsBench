@@ -143,6 +143,17 @@ def runtime_conditions(ledger, proposal):
         return finish()
     evidence = probe_evidence(pod)
     info["probe_context"] = evidence
+    # Same-container probe configuration can refute a *numeric port
+    # mismatch* predicate at capture. It says nothing about timeout,
+    # listener health, previous failures, or another probe.
+    if cause in (LIVE_PORT, READY_PORT):
+        key = "liveness" if cause == LIVE_PORT else "readiness"
+        config = evidence.get(key)
+        if config and config[1] == evidence.get("declared_port"):
+            info["capture_counterwitness"] = {
+                "kind": "probe_numeric_port_matches_declared_container_port",
+                "probe": key, "refs": sorted(b.positive),
+                "limit": "declared_port_only_not_listener_or_attempt_bound"}
     if cause in evidence["mechanisms"]:
         m = Finding(b.positive)
     if cause in evidence["linked"]:
