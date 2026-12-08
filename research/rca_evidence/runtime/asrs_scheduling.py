@@ -447,6 +447,32 @@ def scheduling_conditions(ledger, proposal):
                     for k, v in sorted(clear.items())},
                 "limits": ["captured_node_inventory_only", "other_scheduler_plugins_unverified",
                            "not_same_scheduling_attempt_or_global_exclusion"]}
+    # Capacity lower-bound impossibility on EVERY captured node is stronger
+    # than a restriction on only the non-cordoned domain. It does not imply
+    # that another resource dimension is sufficient or that all plugins clear.
+    if cause in {CPU, MEMORY} and cause in supported and not captured_blocks[SELECTOR] and not captured_blocks[TAINT]:
+        resource = "cpu" if cause == CPU else "memory"
+        lower = request_lower_bound(raw, resource)
+        caps = {n: allocatable(node_map[n], resource) for n in domain}
+        if (lower is not None and lower > 0 and all(cap is not None and lower > cap for cap in caps.values())
+                and domain - cordoned):
+            predicates = {cause, CORDON, SELECTOR, TAINT}
+            source_refs = sorted({pod_ref, rs_ref, cluster_ref})
+            info["capacity_discrimination"] = {
+                "resource": resource, "request_lower_bound": str(lower),
+                "allocatable": {n: str(caps[n]) for n in sorted(domain)}, "refs": source_refs}
+            info["bounded_discrimination"] = {
+                "domain": "captured_absolute_capacity_and_placement_predicates",
+                "coverage_refs": source_refs, "predicate_causes": sorted(predicates),
+                "outside_domain_causes": sorted(CAUSES - predicates),
+                "nodes": sorted(domain), "lead_blocked_nodes": sorted(domain),
+                "rival_counterwitnesses": {
+                    k: {"predicate": "explicit_captured_predicate_not_independently_sufficient",
+                        "clear_nodes": sorted(domain - captured_blocks[k]), "refs": source_refs}
+                    for k in sorted(predicates - {cause})},
+                "limits": ["captured_absolute_allocatable_upper_bound_only",
+                           "other_resource_dimension_and_scheduler_plugins_unverified",
+                           "not_same_scheduling_attempt_or_global_exclusion"]}
     rivals = {key: Finding(frozenset(refs[key])) for key in supported - {cause}}
     x = exclusion(CAUSES - {cause}, rivals)
     info["locally_linked_mechanisms"] = sorted(supported)
