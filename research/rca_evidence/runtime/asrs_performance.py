@@ -7,6 +7,7 @@ Traffic rate drops and retransmission spikes are not packet loss rates.
 import json
 import re
 from datetime import datetime
+from decimal import Decimal
 
 from asrs_decision import Candidate, Finding
 from asrs_scheduling import observed_rows, same_read
@@ -25,6 +26,43 @@ KINDS = {
     "THROUGHPUT_DROP [RPS]": "request_rate_drop",
     "ERROR_SPIKE [Success Rate Drop]": "success_rate_drop",
 }
+
+
+# Parse the native displayed values, not the rounded percentage change.
+# An alert row is one shared capture window, not an independent time series.
+_NUMBER = r"(?:\d{1,12})(?:\.\d{1,12})?"
+
+
+def numeric_cpu_signal(row, name):
+    """Positive aggregate mechanism indication; never a Pod-level M proof."""
+    evidence = row["evidence"]
+    throttle = [line for line in evidence if line.startswith("RESOURCE_SATURATION [cpu_cfs] |")]
+    usage = [line for line in evidence if line.startswith("RESOURCE_SATURATION [cpu core] |")]
+    latency = [line for line in evidence if line.startswith("LATENCY_DEGRADATION [Slow Response] |")]
+    if len(throttle) != 1 or len(usage) != 1:
+        return None
+    t = re.fullmatch(r"RESOURCE_SATURATION \[cpu_cfs\] \| Val: (" + _NUMBER + r")s \(Throttled\)", throttle[0])
+    u = re.fullmatch(r"RESOURCE_SATURATION \[cpu core\] \| Normal=(" + _NUMBER
+        + r") cores -> Current=(" + _NUMBER + r") cores \(\+[0-9.]+%\)", usage[0])
+    if not t or not u or Decimal(t[1]) <= 0 or Decimal(u[2]) <= Decimal(u[1]):
+        return None
+    effects = []
+    if len(latency) == 1:
+        for part in latency[0].split(" | ")[1:]:
+            m = re.fullmatch(re.escape(name) + r"-(p(?:50|90|95|99))latency: Normal=("
+                + _NUMBER + r")ms -> Current=(" + _NUMBER + r")ms \(\+[0-9.]+%\)", part)
+            if not m or Decimal(m[3]) <= Decimal(m[2]) or Decimal(m[2]) <= 0:
+                effects = []
+                break
+            effects.append({"quantile":m[1], "normal_ms":m[2], "current_ms":m[3]})
+        if len({v["quantile"] for v in effects}) != len(effects):
+            effects = []
+    return {"throttled_seconds_displayed": t[1], "normal_cores":u[1],
+            "current_cores":u[2], "latency_increases":effects,
+            "scope":"service_aggregate_same_alert_row",
+            "limits":["throttle_measurement_denominator_unverified",
+                      "service_cpu_not_single_container_cpu",
+                      "co_observation_not_causal_attribution"]}
 
 
 def alert_rows(raw):
@@ -61,8 +99,13 @@ def alert_rows(raw):
         # Preserve categories, not arbitrary metric text. Window timezone
         # is unspecified, so never align it to other source timestamps.
         categories = sorted({KINDS.get(line.partition(" | ")[0], "unclassified") for line in evidence})
-        result.append({"target": ("app/" if kind == "Service" else "node/") + name,
-                       "window": window, "timezone": "unspecified", "categories": categories})
+        entry = {"target": ("app/" if kind == "Service" else "node/") + name,
+                 "window": window, "timezone": "unspecified", "categories": categories}
+        if kind == "Service":
+            signal = numeric_cpu_signal(row, name)
+            if signal is not None:
+                entry["cpu_signal"] = signal
+        result.append(entry)
     return result
 
 
@@ -89,7 +132,7 @@ def performance_proposals(ledger):
             for target in sorted(targets) for cause in sorted(APP_CAUSES if target.startswith("app/") else NODE_CAUSES)]
 
 
-def performance_conditions(ledger, proposal):
+def performance_conditions(ledger, proposal, *, observable=False):
     cause, target = proposal["root_cause"], proposal["fault_object"]
     context = performance_context(ledger)
     rows = [row for row in context["rows"] if row["target"] == target]
@@ -105,4 +148,46 @@ def performance_conditions(ledger, proposal):
             "coverage_limits": ["per_pod_cpu_series_unavailable",
                                 "controlled_network_path_measurements_unverified",
                                 "request_window_and_path_binding_unverified"]}
+    if observable and cause == "pod_cpu_overload" and target.startswith("app/"):
+        signals = [dict(row["cpu_signal"], window=row["window"]) for row in rows
+                   if "cpu_signal" in row]
+        if len(rows) == len(signals) == 1 and type(context["source_ref"]) is int:
+            signal = signals[0]
+            info["mechanism_indication"] = dict(signal, refs=[context["source_ref"]],
+                status="aggregate_mechanism_observed_not_candidate_verified")
+            # Only request configuration for an observed exact target.
+            # It is context for subsequent mechanism evaluation, not a
+            # promise to establish B/M/L or a countable causal test.
+            app = target[4:]
+            attempts = [e for e in ledger.entries if e["tool"] == "GetAppYAML"
+                        and e["args"].get("app_name") == app]
+            if not attempts:
+                from asrs_scheduling import check
+                info["next_checks"] = [check("GetAppYAML", {"app_name": app},
+                    context["source_ref"],
+                    "The named application's configuration contains a CPU resource constraint.",
+                    "The configuration does not corroborate a CPU constraint on the named application.")]
+            else:
+                from evidence_ledger import deployment_manifest
+                from asrs_scheduling import quantity
+                reads = [(e["step"], raw) for e, raw in observed_rows(ledger)
+                         if e["tool"] == "GetAppYAML" and e["args"].get("app_name") == app]
+                ref, raw = same_read(reads)
+                spec = deployment_manifest(raw, ledger.namespace, app) if raw else None
+                template = (spec or {}).get("template")
+                template = template.get("spec") if isinstance(template, dict) else None
+                containers = template.get("containers") if isinstance(template, dict) else None
+                limits = []
+                if isinstance(containers, list) and containers:
+                    for container in containers:
+                        resources = container.get("resources") if isinstance(container, dict) else None
+                        resource_limits = resources.get("limits") if isinstance(resources, dict) else None
+                        value = resource_limits.get("cpu") if isinstance(resource_limits, dict) else None
+                        parsed = quantity(str(value), "cpu") if type(value) in (str, int, float) else None
+                        if parsed is None or parsed <= 0:
+                            limits = []
+                            break
+                        limits.append(str(parsed))
+                info["cpu_configuration_context"] = {"refs": [ref] if limits else [],
+                    "positive_limits": limits, "scope":"deployment_template_not_metric_attribution"}
     return Candidate(f"{cause}@{target}", "snapshot", b, m, l, x), info

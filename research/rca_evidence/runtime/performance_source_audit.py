@@ -46,6 +46,11 @@ def audit_case(native, namespace):
     if rows is None:
         return result
     result["categories"].update({category for row in rows for category in row["categories"]})
+    # Count unique service targets, not repeated alert rows or cases.
+    cpu_targets = {row["target"] for row in rows if "cpu_signal" in row}
+    co_targets = {row["target"] for row in rows if row.get("cpu_signal", {}).get("latency_increases")}
+    result["target_source_opportunities"]["numeric_cpu_mechanism_indication"] += len(cpu_targets)
+    result["target_source_opportunities"]["numeric_cpu_latency_coobservation"] += len(co_targets)
     for target in sorted({row["target"] for row in rows}):
         kind, name = target.split("/", 1)
         result["target_counts"][kind] += 1

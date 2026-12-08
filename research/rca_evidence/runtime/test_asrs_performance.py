@@ -68,5 +68,55 @@ class PerformanceTest(unittest.TestCase):
         self.assertIsNone(alert_rows("__import__('os').system('bad')"))
 
 
+
+    def numeric_sample(self):
+        sample = self.sample()
+        sample["alerts"][0]["evidence"] = [
+            "RESOURCE_SATURATION [cpu_cfs] | Val: 0.824s (Throttled)",
+            "RESOURCE_SATURATION [cpu core] | Normal=0.03 cores -> Current=0.16 cores (+375.0%)",
+            "LATENCY_DEGRADATION [Slow Response] | app-p95latency: Normal=4.85ms -> Current=70.04ms (+1343.0%)"]
+        return sample
+
+    def test_numeric_mechanism_is_context_not_causal_promotion(self):
+        ledger = self.ledger(self.numeric_sample())
+        proposal = {"root_cause":"pod_cpu_overload","fault_object":"app/app"}
+        candidate, info = performance_conditions(ledger,proposal,observable=True)
+        signal = info["mechanism_indication"]
+        self.assertEqual(signal["refs"],[1])
+        self.assertEqual(signal["current_cores"],"0.16")
+        self.assertEqual(signal["latency_increases"][0]["current_ms"],"70.04")
+        self.assertEqual(info["next_checks"][0]["tool"],"GetAppYAML")
+        self.assertTrue(all(v=="unknown" for v in candidate.conditions.values()))
+        self.assertNotIn("mechanism_indication",performance_conditions(ledger,proposal)[1])
+
+    def test_numeric_direction_unit_and_target_are_checked(self):
+        for idx, before, after in ((0,"0.824s","0.824ms"),(0,"0.824s","0s"),
+                                  (1,"0.16 cores","0.02 cores")):
+            sample=self.numeric_sample()
+            sample["alerts"][0]["evidence"][idx]=sample["alerts"][0]["evidence"][idx].replace(before,after)
+            self.assertNotIn("cpu_signal",alert_rows(json.dumps(sample))[0])
+        sample=self.numeric_sample()
+        sample["alerts"][0]["evidence"][2]=sample["alerts"][0]["evidence"][2].replace("app-p95","other-p95")
+        self.assertEqual(alert_rows(json.dumps(sample))[0]["cpu_signal"]["latency_increases"],[])
+        sample=self.numeric_sample()
+        sample["alerts"][0]["evidence"].append(sample["alerts"][0]["evidence"][0])
+        self.assertNotIn("cpu_signal",alert_rows(json.dumps(sample))[0])
+
+    def test_configuration_context_does_not_turn_coobservation_into_cause(self):
+        from evidence_ledger import EvidenceLedger
+        ledger=EvidenceLedger("demo")
+        def append(step,tool,args,raw):
+            ledger.append(SimpleNamespace(step_id=step,action_name=tool,action_input=args,
+                                          observation=raw,error=None))
+        append(1,"GetAlerts",{},json.dumps(self.numeric_sample()))
+        append(2,"GetAppYAML",{"app_name":"app"},
+               "kind: Deployment\nmetadata:\n  name: app\n  namespace: demo\nspec:\n  template:\n    spec:\n      containers:\n      - name: main\n        resources:\n          limits:\n            cpu: 200m\n")
+        candidate,info=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},observable=True)
+        self.assertEqual(info["cpu_configuration_context"]["refs"],[2])
+        self.assertTrue(info["cpu_configuration_context"]["positive_limits"])
+        self.assertEqual(info["next_checks"],[])
+        self.assertTrue(all(v=="unknown" for v in candidate.conditions.values()))
+
+
 if __name__ == "__main__":
     unittest.main()

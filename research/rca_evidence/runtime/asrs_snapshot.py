@@ -354,7 +354,7 @@ def evaluate_snapshot(ledger, proposal, component, rules, *, observable=False):
     elif cause in RUNTIME_CAUSES:
         candidate, info = runtime_conditions(ledger, proposal, observable=observable)
     elif cause in PERFORMANCE_CAUSES:
-        candidate, info = performance_conditions(ledger, proposal)
+        candidate, info = performance_conditions(ledger, proposal, observable=observable)
     elif cause in rules:
         candidate, info = component_conditions(ledger, proposal, component, rules[cause])
     else:
