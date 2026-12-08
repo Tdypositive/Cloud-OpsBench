@@ -140,8 +140,8 @@ def corroborate_liveness_port(ledger, app, binding, evidence, info):
                 if e["tool"] == "CheckServiceConnectivity"
                 and e["args"].get("namespace") == ledger.namespace
                 and e["args"].get("service_name") == app and e["args"].get("port") == port]
-    expected = re.compile(re.escape(app) + r" \\(" + re.escape(ip) + ":" + str(port)
-                          + r"\\) open\\s+Connection Succeeded\\s*")
+    expected = re.compile(re.escape(app) + r" \(" + re.escape(ip) + ":" + str(port)
+                          + r"\) open\s+Connection Succeeded\s*")
     if matching and all(e["status"] == "observed" and isinstance(raw,str)
                         and expected.fullmatch(raw.strip()) for e,raw in matching):
         refs = frozenset(e["step"] for e,_ in matching) | binding.positive
@@ -199,11 +199,13 @@ def runtime_conditions(ledger, proposal):
                 "limit": "declared_port_only_not_listener_or_attempt_bound"}
     if cause in evidence["mechanisms"]:
         m = Finding(b.positive)
-    if cause in evidence["linked"]:
-        l = Finding(b.positive)
-    elif cause == LIVE_PORT and cause in evidence["mechanisms"]:
-        if (refs := corroborate_liveness_port(ledger, app, b, evidence, info)):
-            l = Finding(refs)
-    rivals = {rival: Finding(b.positive) for rival in evidence["linked"] if rival != cause}
+    linked = {key: b.positive for key in evidence["linked"]}
+    if LIVE_PORT in evidence["mechanisms"]:
+        context = info if cause == LIVE_PORT else {}
+        if (refs := corroborate_liveness_port(ledger, app, b, evidence, context)):
+            linked[LIVE_PORT] = refs
+    if cause in linked:
+        l = Finding(linked[cause])
+    rivals = {rival: Finding(refs) for rival, refs in linked.items() if rival != cause}
     x = exclusion(CAUSES - {cause}, rivals)
     return finish()
