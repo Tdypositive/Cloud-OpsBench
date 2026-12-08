@@ -186,6 +186,7 @@ def assess(directory,ratings,official):
             jra=scored.get((m["case"],m["arm"]))
             a["reviewed_scored_accepts"]+=jra is not None
             a["correct_and_qualified_accepts"]+=qualified and jra==1
+            a["qualified_accepts_missing_official_score"]+=qualified and jra is None
         else:
             a["reviewed_unaccepted_drafts"]+=1
             a["qualified_unaccepted_drafts"]+=qualified
@@ -198,12 +199,16 @@ def assess(directory,ratings,official):
             a["unreviewed_accepts"]+=rid not in seen
     for m in identity["missing"]:
         counts[m["arm"]]["missing_packets"]+=1
+        counts[m["arm"]]["missing_runs"]+=m["status"]=="missing_run"
+        counts[m["arm"]]["accepted_missing_packets"]+=m["status"]=="accept"
     result={}
     for arm,a in counts.items():
         n=a["planned"]
-        unknown=a["unreviewed_accepts"]+a["missing_packets"]
-        result[arm]=dict(a,qualified_accepts_all_planned=a["qualified_accepts"]/n if n else None,
-            correct_and_qualified_all_planned=a["correct_and_qualified_accepts"]/n if n else None,
+        unknown=a["unreviewed_accepts"]+a["missing_runs"]+a["accepted_missing_packets"]
+        result[arm]=dict(a,qualified_accepts_all_planned_lower=a["qualified_accepts"]/n if n else None,
+            qualified_accepts_all_planned_upper=min(n,a["qualified_accepts"]+unknown)/n if n else None,
+            correct_and_qualified_all_planned_lower=a["correct_and_qualified_accepts"]/n if n else None,
+            correct_and_qualified_all_planned_upper=min(n,a["correct_and_qualified_accepts"]+unknown+a["qualified_accepts_missing_official_score"])/n if n else None,
             reviewed_accept_qualification_rate=a["qualified_accepts"]/a["reviewed_accepts"] if a["reviewed_accepts"] else None,
             incomplete_evaluation_count=unknown)
     return {"scope":"independent_local_evidence_not_ASRS_acceptance_or_global_causal_proof",
