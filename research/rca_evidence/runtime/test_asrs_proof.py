@@ -52,6 +52,7 @@ class CommonProofTest(unittest.TestCase):
         self.assertIsNone(receipt_set([True]))
         self.assertIsNone(receipt_set(["1"]))
         self.assertIsNone(receipt_set([0]))
+        self.assertEqual(receipt_set([-1,2]),frozenset({-1,2}))
         self.assertEqual(receipt_set([1,2,2]),frozenset({1,2}))
 
 
