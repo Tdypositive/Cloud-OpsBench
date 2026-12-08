@@ -255,5 +255,57 @@ class ComponentEffectTest(unittest.TestCase):
         self.assertIsNone(result["bounded_certificate"])
 
 
+    def test_advisor_reuses_exact_peer_read_without_opening_free_form_names(self):
+        from pydantic import BaseModel
+        from advisor_plan import candidate_choices
+        from cdea import advice_decision
+        class NodeService(BaseModel):
+            node_name: str
+            service_name: str
+        registry={"CheckNodeServiceStatus":SimpleNamespace(args_schema=NodeService)}
+        for component,peer in (("containerd","kubelet"),("kubelet","containerd")):
+            self.setUp()
+            self.status(component)
+            self.node_read(component)
+            self.pod(component)
+            rows=self.evaluate(component)
+            self.assertIsNone(candidate_choices(rows,self.ledger,registry,0))
+            question,checks,refs=candidate_choices(rows,self.ledger,registry,1)
+            self.assertEqual(len(checks),1)
+            self.assertEqual(checks[0].arguments,{"node_name":self.node,"service_name":peer})
+            self.assertEqual(refs,[1])
+            plan=advice_decision(question,checks,1)
+            self.assertEqual(plan["verified_slots"],[])
+            self.assertEqual(plan["quality_priority"]["selected_score"],[1,0,1,1])
+            self.assertNotIn("joint_priority",plan)
+            self.status(peer,"active (running)")
+            self.assertIsNone(candidate_choices(self.evaluate(component),self.ledger,registry,1))
+            self.assertEqual(self.gate(self.evaluate(component),component)["decision"],"accept")
+
+    def test_advisor_does_not_retry_unavailable_or_adverse_peer(self):
+        from pydantic import BaseModel
+        from advisor_plan import candidate_choices
+        class NodeService(BaseModel):
+            node_name: str
+            service_name: str
+        registry={"CheckNodeServiceStatus":SimpleNamespace(args_schema=NodeService)}
+        for variant in ("unavailable","stopped"):
+            self.setUp()
+            self.status()
+            self.node_read()
+            self.pod()
+            if variant=="unavailable":
+                self.append("CheckNodeServiceStatus",{"node_name":self.node,"service_name":"kubelet"},"Connection failed")
+            else:
+                self.status("kubelet","inactive (dead)")
+            # No certificate read is admitted even with stale previously
+            # evaluated rows: the prior-attempt gate is independent.
+            from advisor_plan import component_certificate_check
+            rows=self.evaluate()
+            lead,info=next((c,d) for c,d in rows if c.identity.startswith("containerd_unavailable@"))
+            self.assertIsNone(component_certificate_check(lead,info,self.ledger,registry,50))
+            self.assertNotEqual(self.gate(rows)["decision"],"accept")
+
+
 if __name__ == "__main__":
     unittest.main()
