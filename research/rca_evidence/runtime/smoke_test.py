@@ -575,6 +575,38 @@ def main(data_root):
             raise ValueError("Performance source fixture accessed evaluation labels")
         print(json.dumps({"native_performance_alert_parse":{"native_dict":True,"aggregate_rows":len(parsed),
             "causal_conditions_promoted":0,"live_model_requests":0}}))
+        # Controlled no-submit path: the fixed model returns two identical
+        # requests followed by a truncated invalid action. This validates
+        # attribution telemetry, not a claim that CDEA caused live loops.
+        from pre_submit_audit import from_run as audit_progress
+        for strategy in ("direct_fill","cdea"):
+            progress_calls=[]
+            def progress_completion(**kwargs):
+                if kwargs.get("response_format"):
+                    raise AssertionError("No draft should reach review")
+                progress_calls.append(1)
+                content=("Thought: Controlled repeat.\nAction: GetResources\nAction Input: "
+                         +json.dumps({"resource_type":"deployments","namespace":"boutique"}))
+                finish="stop"
+                if len(progress_calls)==3:
+                    content="Thought: Incomplete diagnostic response."
+                    finish="length"
+                return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),
+                    finish_reason=finish)],usage=None,model="local-progress",id="local-fixture")
+            sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=progress_completion)))
+            progress_path=path/("progress-"+strategy)
+            exhausted=isolated_dispatch("boutique/admission/41",progress_path,
+                       r.Settings(tools=3,models=3,acquisition=strategy),sdk)
+            progress=audit_progress(progress_path)
+            counts=progress["pre_submit_counts"]
+            if (exhausted["model_calls"]!=3 or exhausted["status"]=="accept"
+                    or progress["first_submit_attempt_seen"]
+                    or counts.get("repeated_tool_identity")!=1
+                    or counts.get("invalid_or_non_tool_steps")!=1
+                    or progress["whole_run_finish_reasons"]!={"stop":2,"length":1}):
+                raise ValueError("Native pre-submit audit failed: "+json.dumps(progress))
+            print(json.dumps({"native_pre_submit_progress":{"strategy":strategy,"status":exhausted["status"],
+                "model_calls":exhausted["model_calls"],"progress":progress,"live_model_requests":0}}))
         sdk, graded_calls = scripted_snapshot_check()
         graded = isolated_dispatch("boutique/admission/41",path / "graded-snapshot",r.Settings(tools=3),sdk)
         graded_events = json.loads((path / "graded-snapshot/reviews.json").read_text(encoding="utf-8"))
