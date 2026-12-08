@@ -75,7 +75,7 @@ def paired_summary(records):
             "scope": "paired_seeded_snapshot_trajectories_not_autonomous_agent_effect"}
 
 
-def competition_followup_probe(initial, proposed, registry, runtime, rules, strategy, budget=2):
+def competition_followup_probe(initial, proposed, registry, runtime, rules, strategy, budget=2, *, graded=False):
     """Independent extra-budget probe, not part of the paired Advisor cost."""
     from evidence_ledger import EvidenceLedger
     from asrs_snapshot import evaluate_snapshot_candidates
@@ -86,14 +86,24 @@ def competition_followup_probe(initial, proposed, registry, runtime, rules, stra
     while True:
         evaluated = evaluate_snapshot_candidates(ledger, [], runtime.component, rules)
         plan, wire = snapshot_read_plan(evaluated, proposed, ledger, registry, attempted,
-                                        budget-len(reads), strategy, investigate_competitors=True)
+                                        budget-len(reads), strategy, investigate_competitors=True,
+                                        include_material_rivals=graded)
         plans.append(plan)
-        if not plan.get("competition_gaps", {}).get("active") or wire is None:
+        if graded:
+            from asrs_bounded import graded_decide
+            gate = graded_decide(evaluated, proposed=proposed, format_valid=True,
+                remaining_tools=budget-len(reads), remaining_models=2, next_action=wire,
+                next_action_model_cost=2, competition=plan.get("competition_gaps"))
+            if gate["decision"] != "continue":
+                break
+        if not (plan.get("competition_gaps") or {}).get("active") or wire is None:
             break
         attempted.add(plan["selected"])
         append(ledger, registry, wire)
         reads.append({"action": wire, "status": ledger.entries[-1]["status"]})
     return {"proposed": proposed, "extra_budget": budget, "reads": reads,
+            "policy": "graded_bounded" if graded else "strict",
+            "terminal_status": gate.get("terminal_status") if graded else None,
             "initial_gap": plans[0]["competition_gaps"] if plans else None,
             "final_gap": plans[-1]["competition_gaps"] if plans else None,
             "final_conditions": {c.identity: {k: v.value for k, v in c.conditions.items()}
@@ -161,6 +171,8 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                                 "seed_reads": len(ledger.entries)-len(executed),
                                 "competition_followup_probes": [competition_followup_probe(
                                     ledger, gap["proposed"], registry, runtime, rules, strategy) for gap in gaps],
+                                "graded_competition_followup_probes": [competition_followup_probe(
+                                    ledger, gap["proposed"], registry, runtime, rules, strategy, graded=True) for gap in gaps],
                                 "final_conditions": {c.identity: {k: v.value for k, v in c.conditions.items()}
                                                      for c, _ in final}})
     return records
