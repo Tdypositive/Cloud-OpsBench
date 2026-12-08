@@ -7,6 +7,7 @@ on:
       - 'research/rca_evidence/runtime/native_treatment*.py'
       - 'research/rca_evidence/runtime/native_cdea_acquisition.py'
       - 'research/rca_evidence/runtime/native_receipt_reuse.py'
+      - 'research/rca_evidence/runtime/native_stop_recovery.py'
       - 'research/rca_evidence/runtime/test_native_receipt_reuse.py'
       - 'research/rca_evidence/runtime/native_main*.py'
       - 'research/rca_evidence/runtime/private_trace_archive.py'
@@ -49,6 +50,11 @@ jobs:
           python research/rca_evidence/runtime/native_treatment_smoke.py baseline
           python research/rca_evidence/runtime/native_treatment_smoke.py cdea
           python research/rca_evidence/runtime/native_treatment_smoke.py combined
+      - name: Verify native continuation and no-progress termination
+        run: |
+          RCA_NATIVE_CONTINUATION_FIXTURE=resume python research/rca_evidence/runtime/native_treatment_smoke.py asrs
+          RCA_NATIVE_CONTINUATION_FIXTURE=repeat python research/rca_evidence/runtime/native_treatment_smoke.py asrs
+          RCA_NATIVE_LOOP_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py cdea
       - name: Freeze and verify proposed native main development plan (offline)
         run: |
           python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --qwen --plan "$RUNNER_TEMP/native-main-plan.json"
