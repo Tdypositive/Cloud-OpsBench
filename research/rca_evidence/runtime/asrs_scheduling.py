@@ -156,6 +156,9 @@ def scheduling_conditions(ledger, proposal):
               if any(p["status"] == "Pending" and p["scheduler_events"] for _, p in values)]
     if len(active) != 1:
         info["reason"] = "single_pending_pod_not_bound"
+        if not active:
+            from asrs_workload import discover_pod_checks
+            discover_pod_checks(ledger, app, info)
         return finish()
     name, values = active[0]
     pod_ref, pod = values[-1]
