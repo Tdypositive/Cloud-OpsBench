@@ -6,6 +6,7 @@ on:
       - 'research/rca_evidence/runtime/native_baseline*.py'
       - 'research/rca_evidence/runtime/native_treatment*.py'
       - 'research/rca_evidence/runtime/native_cdea_acquisition.py'
+      - 'research/rca_evidence/runtime/test_native_cdea_receipt_trigger.py'
       - 'research/rca_evidence/runtime/native_receipt_reuse.py'
       - 'research/rca_evidence/runtime/native_stop_recovery.py'
       - 'research/rca_evidence/runtime/native_context_projection.py'
@@ -52,6 +53,8 @@ jobs:
           python research/rca_evidence/runtime/native_treatment_smoke.py baseline
           python research/rca_evidence/runtime/native_treatment_smoke.py cdea
           python research/rca_evidence/runtime/native_treatment_smoke.py combined
+      - name: Verify novel native acquisition triggers
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_cdea_receipt_trigger.py'
       - name: Verify lossless context projection
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_context_projection.py'
       - name: Verify native continuation and no-progress termination
