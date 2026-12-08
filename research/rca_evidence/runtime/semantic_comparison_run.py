@@ -30,6 +30,23 @@ def plan(cohort, manifest_id, max_requests, review_tokens):
     return manifest,ready
 
 
+def classify(packet,row):
+    """Keep provider errors, malformed JSON and truncation distinct."""
+    status=row["status"]
+    parsed=None
+    if status=="received":
+        if row.get("finish_reason")!="stop":
+            status="incomplete_response"
+        else:
+            try:
+                parsed=json.loads(row.get("text"))
+            except (TypeError,json.JSONDecodeError):
+                pass
+            checked=validate_response(packet,parsed)
+            status=checked["comparative_verdict"] if checked else "invalid_response"
+    return status,parsed
+
+
 def execute(cohort, output, sdk, *, manifest_id, max_requests, review_tokens):
     manifest,ready=plan(cohort,manifest_id,max_requests,review_tokens)
     output.mkdir(parents=True,exist_ok=False)
@@ -46,19 +63,8 @@ def execute(cohort, output, sdk, *, manifest_id, max_requests, review_tokens):
         key=item["item_id"]
         packet=load(cohort/"packets"/(key+".json"))
         row=model.request_semantic(review_prompt(packet),packet["packet_id"],review_tokens)
-        status=row["status"]
-        parsed=None
-        if status=="received":
-            if row.get("finish_reason")!="stop":
-                status="incomplete_response"
-            else:
-                try:
-                    parsed=json.loads(row.get("text"))
-                except (TypeError,json.JSONDecodeError):
-                    pass
-                checked=validate_response(packet,parsed)
-                status=checked["comparative_verdict"] if checked else "invalid_response"
-            # Preserve invalid responses as invalid rather than missing.
+        status,parsed=classify(packet,row)
+        if row["status"]=="received":
             responses[key]=parsed
         counts[status]+=1
         write(output/"attempts"/(key+".json"),{"item_id":key,"packet_id":packet["packet_id"],
