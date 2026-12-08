@@ -1463,6 +1463,36 @@ def main(data_root):
             "paired_contrasts":len(ranked_scores["factorial_metrics"]),
             "resume_reissued_arms":0,"live_model_requests":0,
             "scope":"scripted_fixture_not_live_accuracy"}}))
+        # A separate native replay deliberately emits two malformed action
+        # outputs, then resumes the exact controlled fixture. This validates
+        # the actual request path, not an accuracy or paid-model claim.
+        from diagnostic_progress import progress_mode, MARKER
+        sdk, _ = scripted_snapshot_check()
+        underlying_completion = sdk.chat.completions.create
+        diagnostic_prompts = []
+        def progress_completion(**kwargs):
+            if not kwargs.get("response_format"):
+                prompt=kwargs["messages"][0]["content"]
+                diagnostic_prompts.append(prompt)
+                if len(diagnostic_prompts)<=2:
+                    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="invalid fixture output"),finish_reason="stop")],
+                                           usage=None,id="progress-fixture",model="local-snapshot-fixture")
+            return underlying_completion(**kwargs)
+        sdk.chat.completions.create=progress_completion
+        progress_folder=path/"progress-recovery-fixture"
+        with progress_mode("guidance"):
+            progress_result=runtime.kernel.dispatch(case,progress_folder,r.Settings(acquisition="direct_fill"),
+                       sdk,snapshot_hooks(runtime,autonomous=True),quota_online.QuotaContext)
+        journal=[json.loads(line) for line in (progress_folder/"model.jsonl").read_text(encoding="utf-8").splitlines()]
+        recovery_events=[row["progress_recovery"] for row in journal if "progress_recovery" in row]
+        if (len(diagnostic_prompts)<3 or MARKER in diagnostic_prompts[0] or MARKER in diagnostic_prompts[1]
+                or MARKER not in diagnostic_prompts[2] or not recovery_events
+                or progress_result["status"]!="accept"):
+            raise ValueError("Native progress recovery fixture did not reach the real diagnostic request: "+json.dumps({
+                "status":progress_result["status"],"diagnostic_calls":len(diagnostic_prompts),"recovery_events":recovery_events}))
+        print(json.dumps({"native_progress_recovery_fixture":{"status":progress_result["status"],
+                          "diagnostic_calls":len(diagnostic_prompts),"recovery_events":recovery_events,
+                          "live_model_requests":0}}))
         from fixed_prefix_review import audit as prefix_audit
         with patch("adapters.engine", return_value=nullcontext(runtime)):
             prefix = prefix_audit(Path(data_root).resolve(), factor, factor_scores)

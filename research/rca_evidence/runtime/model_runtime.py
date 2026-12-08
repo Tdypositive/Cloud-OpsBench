@@ -9,6 +9,7 @@ import os
 
 from openai import APIConnectionError, APIStatusError
 from ledger import sha
+from diagnostic_progress import current_mode, assess, diagnostic_prompt, guidance
 
 # Frozen defaults, not endpoint or credential configuration.
 MODEL = "qwen3.8-flash"
@@ -26,6 +27,7 @@ class BudgetModel:
         self.sdk, self.state, self.control = sdk, state, control
         self.journal = journal
         self.records = []
+        self._progress_history_position = None
 
     def append(self, data):
         with self.journal.open("a", encoding="utf-8") as handle:
@@ -35,12 +37,26 @@ class BudgetModel:
     def generate(self, prompt):
         if not len(self.records) < self.state.max_steps:
             raise ValueError("Model budget exhausted")
+        recovery = None
+        mode = current_mode()
+        history = getattr(self.state, "history", None)
+        if (mode != "off" and not self.control and isinstance(history, list)
+                and diagnostic_prompt(prompt) and self._progress_history_position != len(history)):
+            self._progress_history_position = len(history)
+            event = assess(history)
+            if event is not None:
+                recovery = {"mode": mode, "reason": event["reason"], "attempts": event["attempts"],
+                            "history_position": len(history)}
+                if mode == "guidance":
+                    prompt = guidance(prompt, event)
         parameters = dict(model=MODEL, messages=[{"role": "user", "content": prompt}],
                           temperature=TEMPERATURE, max_completion_tokens=MAX_OUTPUT_TOKENS,
                           extra_body={"enable_thinking": False})
         if self.control:
             parameters["response_format"] = {"type": "json_object"}
         data = {"round": len(self.records) + 1, "prompt_sha256": sha(prompt.encode())}
+        if recovery is not None:
+            data["progress_recovery"] = recovery
         # Raw prompts are sensitive. Explicitly opt in only for a private
         # experiment output directory; never upload this journal in plaintext.
         if os.environ.get("RCA_CAPTURE_MODEL_PROMPTS") == "1":

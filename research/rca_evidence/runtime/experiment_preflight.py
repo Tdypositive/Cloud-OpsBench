@@ -88,6 +88,7 @@ def preflight(root, plan, api_base=None):
                 pass
     return {"scope": "offline_development_readiness_not_live_or_confirmatory",
             "code_revision": plan["code_revision"], "cohort_sha256": plan.get("cohort_sha256"),
+            **({"progress_recovery":plan["progress_recovery"]} if "progress_recovery" in plan else {}),
             "data_and_plan_verified": True, "native_registries_by_category": dict(registries),
             "native_tool_case_counts": dict(tools), "advisor_model": plan.get("advisor_model", "legacy_flat"),
             "arms": {a: {"acquisition": acquisition(a), "acceptance": acceptance(a), "ranking_mode": ranking(a)} for a in plan["arms"]},

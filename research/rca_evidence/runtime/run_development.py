@@ -171,7 +171,10 @@ def validate_configuration(model, temperature, qwen, settings):
 
 
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False, graded_factorial=False, ranked_factorial=False):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False, graded_factorial=False, ranked_factorial=False, progress_recovery="off"):
+    from diagnostic_progress import MODES
+    if progress_recovery not in MODES:
+        raise ValueError("Unknown progress recovery mode")
     if not cases or len(set(cases)) != len(cases):
         raise ValueError("Provide distinct explicit development cases")
     validate_configuration(model, temperature, qwen, dict(tools=tools, models=models,
@@ -197,10 +200,14 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
             "temperature": temperature, "qwen": qwen, "arms": list(selected_arms),
             "settings": {"tools": tools, "models": models,
                          "diagnostic_tokens": diagnostic_tokens, "review_tokens": review_tokens},
-            "assignments": assignments, **({"advisor_model": "observed_validator_batches"} if validator_advisor else {})}
+            "assignments": assignments, **({"advisor_model": "observed_validator_batches"} if validator_advisor else {}),
+            **({"progress_recovery": progress_recovery} if progress_recovery != "off" else {})}
 
 
 def verify_plan(root, plan, code_revision):
+    from diagnostic_progress import MODES
+    if plan.get("progress_recovery", "off") not in MODES:
+        raise ValueError("Unknown frozen progress recovery mode")
     if (plan.get("schema") != 1 or plan.get("purpose") != "development_only_not_confirmatory_test"
             or plan["code_revision"] != code_revision
             or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS) or not plan["assignments"]):
@@ -233,6 +240,7 @@ def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_c
     from asrs import snapshot_hooks
     from advisor_plan import validator_advice
     from cdea import ranking_mode, current_ranking
+    from diagnostic_progress import progress_mode
     from experiment_execution import append_event, model_accounting, resume_boundary, session_error_path, bind_endpoint
     from independent_evidence import save_observations, capturing_hook
     import time
@@ -272,7 +280,7 @@ def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_c
                             factory, captured = capturing_hook(snapshot_hooks(runtime,
                                 strict=acceptance(arm) == "strict", bml_ablation=acceptance(arm) == "bml_ablation",
                                 autonomous=acceptance(arm) == "autonomous", graded_bounded=acceptance(arm) == "graded_bounded"))
-                            with ranking_mode(ranking(arm)):
+                            with ranking_mode(ranking(arm)), progress_mode(plan.get("progress_recovery", "off")):
                                 result = runtime.kernel.dispatch(case, destination, settings[arm], sdk,
                                                                  factory, quota_online.QuotaContext)
                                 ranking_used = current_ranking()
@@ -645,6 +653,7 @@ def main():
     prepare.add_argument("--validator-advisor", action="store_true",
                          help="Use observed validator read batches in every experimental arm")
     prepare.add_argument("--seed", type=int, default=20261208)
+    prepare.add_argument("--progress-recovery", choices=("off", "shadow", "guidance"), default="off")
     check = commands.add_parser("preflight")
     check.add_argument("--plan", type=Path, required=True)
     check.add_argument("--out", type=Path, required=True)
@@ -670,7 +679,8 @@ def main():
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
                          seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation,
                          cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor, factorial=args.factorial,
-                         acquisition_only=args.acquisition_only, graded_factorial=args.graded_factorial, ranked_factorial=args.ranked_factorial)
+                         acquisition_only=args.acquisition_only, graded_factorial=args.graded_factorial, ranked_factorial=args.ranked_factorial,
+                         progress_recovery=args.progress_recovery)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
     elif args.command == "preflight":

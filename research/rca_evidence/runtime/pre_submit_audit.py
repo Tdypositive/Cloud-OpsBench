@@ -61,6 +61,11 @@ def summarize(trace, journal):
             counts["invalid_or_non_tool_steps"]+=1
         streak=0 if progress else streak+1
         longest=max(longest,streak)
+    recovery_counts=Counter()
+    for row in journal:
+        event=row.get("progress_recovery")
+        if isinstance(event,dict) and event.get("mode") in {"shadow","guidance"} and event.get("reason") in {"repeated_unparsed_output","repeated_request_without_new_receipt"}:
+            recovery_counts[event["mode"]+":"+event["reason"]]+=1
     finishes=Counter()
     requests=Counter()
     prompts=set()
@@ -79,7 +84,8 @@ def summarize(trace, journal):
             "longest_without_new_observed_receipt":longest,
             "whole_run_request_statuses":dict(requests),"whole_run_finish_reasons":dict(finishes),
             "whole_run_repeated_prompt_count":repeated if journal else None,
-            "trace_present":trace is not None,"journal_present":bool(journal)}
+            "trace_present":trace is not None,"journal_present":bool(journal),
+            **({"progress_recovery_counts":dict(recovery_counts)} if recovery_counts else {})}
 
 
 def from_run(path):
