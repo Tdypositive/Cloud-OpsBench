@@ -78,11 +78,11 @@ def placement_relation(lead, lead_info, rival, rival_info):
             "refs": sorted(refs), "limit": "conditional_on_captured_cordon_not_global_refutation"}
 
 
-def historical_creation_relation(lead, info, rival, details):
-    """Only distinguish an older account rejection with current existence.
+def historical_creation_pattern(lead, info, rival, details):
+    """Recognize a strictly ordered, same-source historical competitor.
 
-    Even then the older event is retained. Overlapping or missing ages
-    cannot establish succession, and a current read is not attempt proof.
+    This pattern alone does not establish recovery. It can identify
+    whether a future positive account read could change the adjudication.
     """
     if (info.get("validator") != "snapshot_quota" or details.get("validator") != "snapshot_account"
             or not info.get("competition_scope_key")
@@ -100,9 +100,8 @@ def historical_creation_relation(lead, info, rival, details):
         return None
     recent = [e for e in events if not e.get("definitely_older_than_an_observed_rejection")]
     older = [e for e in events if other in e.get("mechanisms", [])]
-    present = set(details.get("current_context", {}).get("configured_account_present_refs", []))
     sources = {e.get("source") for e in events}
-    if (not recent or not older or not present or len(sources) != 1
+    if (not recent or not older or len(sources) != 1
             or not sources <= lead.linkage.positive or not sources <= rival.mechanism.positive
             or any(e.get("mechanisms") != [name] for e in recent)
             or any(not e.get("definitely_older_than_an_observed_rejection") for e in older)):
@@ -113,11 +112,21 @@ def historical_creation_relation(lead, info, rival, details):
             a, b = previous.get("last_displayed_age_seconds"), current.get("last_displayed_age_seconds")
             if not a or not b or a[0] <= b[1]:
                 return None
-    return {"candidate":rival.identity, "relation":"older_observed_rejection_current_account_present",
+    return {"candidate":rival.identity,
             "older_age_intervals":[e["last_displayed_age_seconds"] for e in older],
             "recent_age_intervals":[e["last_displayed_age_seconds"] for e in recent],
-            "refs":sorted(sources | present),
-            "limit":"historical_mechanism_retained_not_attempt_refutation"}
+            "refs":sorted(sources)}
+
+
+def historical_creation_relation(lead, info, rival, details):
+    """Require observed current account existence in addition to age order."""
+    pattern = historical_creation_pattern(lead, info, rival, details)
+    present = set(details.get("current_context", {}).get("configured_account_present_refs", []))
+    if not pattern or not present:
+        return None
+    return dict(pattern, relation="older_observed_rejection_current_account_present",
+                refs=sorted(set(pattern["refs"]) | present),
+                limit="historical_mechanism_retained_not_attempt_refutation")
 
 
 def rival_matrix(evaluated, lead, info, certificate, contributors, historical, material, unresolved, conflicts, absent, competition):
