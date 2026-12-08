@@ -185,6 +185,16 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     return hold(state,step,event,"abstain","Snapshot ASRS: "+choice.reason)
                 if choice.action != Action.ABSTAIN:
                     raise ValueError("Unexecuted graded stop transition")
+                if observable and result.get("terminal_status") == "stalled" and action is None:
+                    from semantic_shadow import assess_shadow
+                    for candidate, info in evaluated:
+                        if candidate.identity == proposed:
+                            shadow = assess_shadow(state, self.ledger, candidate, info,
+                                remaining_models=max(0, self.agent.remaining),
+                                review_tokens=self.settings.review_tokens)
+                            if shadow is not None:
+                                event["performance_semantic_shadow"] = shadow
+                            break
                 event["asrs_decision"] = dict(result,decision="abstain",next_action=None,
                     terminal_status="stalled",reason=choice.reason)
                 status = ("max_steps" if choice.reason=="review_budget_exhausted" else
