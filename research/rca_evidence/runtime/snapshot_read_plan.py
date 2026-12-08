@@ -12,7 +12,7 @@ from cdea import Action, Branch, Question, select
 from cdea_actions import select_check, validated_arguments
 
 
-def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False):
+def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False):
     attempted = frozenset(attempted)
     groups, wires, outputs, branches = [], {}, {}, []
     distinct_batches = {}
@@ -24,7 +24,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     if investigate_competitors:
         from asrs_competition_plan import competition_gaps
         competition = competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining,
-                                       include_material=include_material_rivals)
+                                       include_material=include_material_rivals, include_capture_context=include_capture_context)
         competition_mode = competition["active"]
         if competition_mode:
             # The lead's local BML needs no more reads. This does not
