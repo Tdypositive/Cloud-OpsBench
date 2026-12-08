@@ -19,7 +19,25 @@ PERFORMANCE_CONTEXT_KINDS=frozenset({
 })
 
 
-def workload_discovery(ledger,registry,remaining):
+def aggregate_only_discovery_targets(evaluated):
+    """Already bound aggregate scopes without a validated local native test.
+
+    Defer *speculative performance workload discovery only*. Explicit
+    validator tests, service discovery, and node-operation discovery stay
+    available. This is not a claim that a competing mechanism is absent.
+    """
+    return {c.identity.split("@app/",1)[1] for c,info in evaluated
+            if c.scope=="snapshot" and "@app/" in c.identity
+            and c.conditions["B"]=="supported"
+            and not any(v in {"conflict","refuted"} for v in c.conditions.values())
+            and all(c.conditions[k]=="unknown" and
+                    info.get("native_condition_limits",{}).get(k)=="no_validated_native_path"
+                    for k in "ML")
+            and info.get("mechanism_indication",{}).get("status")==
+                "aggregate_mechanism_observed_not_candidate_verified"}
+
+
+def workload_discovery(ledger,registry,remaining,*,deferred_performance_targets=()):
     if remaining<=0:
         return []
     rows=observed_rows(ledger)
@@ -62,7 +80,7 @@ def workload_discovery(ledger,registry,remaining):
             scoped.setdefault(args.get("name"),set()).add(entry["step"])
     targets={r["target"][4:] for r in context["rows"] if r["target"].startswith("app/")
              and PERFORMANCE_CONTEXT_KINDS.intersection(r["categories"])}
-    for app in sorted(targets & scoped.keys()):
+    for app in sorted((targets & scoped.keys())-set(deferred_performance_targets)):
         # A name coincidence is a scoped discovery anchor, not proof of
         # alert ownership, measurement window, or Pod-level attribution.
         deps=descriptions(rows,ns,"deployments",app)
