@@ -117,7 +117,16 @@ def main():
             advice=json.loads((out/"advice.json").read_text())
             assert bool(events)==asrs
             assert bool(advice)==cdea
-            assert all(e["step"]>0 for e in ledger)
+            automatic=[e for e in ledger if e["step"]<0]
+            if not cdea:
+                assert not automatic
+            else:
+                assert result["tools"]==sum(e["step"]>0 for e in ledger)+len(automatic)
+                assert len({e["step"] for e in automatic})==len(automatic)
+                if automatic:
+                    assert any("Recorded CDEA automatic observations" in kw["messages"][0]["content"]
+                               for kw in diagnostics)
+            assert sum(row.get("status")=="read" for row in advice)<=len(automatic)
             if asrs:
                 assert events[-1]["decision"]=="accept" and not events[-1].get("asrs_error")
         print(json.dumps({"native_main_arm":mode,"cdea":cdea,"asrs":asrs,"status":result["status"],
