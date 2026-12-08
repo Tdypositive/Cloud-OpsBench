@@ -145,4 +145,20 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                     lead_local_bml_already_supported=True)
     if not lead_reachable:
         plan["scope_limit"] = "lead_current_read_batch_not_admitted_or_not_within_budget"
+    # The known component-state certificate has an additional positive
+    # counterwitness obligation even after local B/M/L is established.
+    # Do not search it when other local or material reads remain available.
+    if include_material_rivals and competition_mode and plan["selected"] is None:
+        from asrs_bounded import graded_decide
+        from asrs_component_effect import component_certificate_read_plan
+        current = graded_decide(evaluated, proposed=proposed, format_valid=True,
+            remaining_tools=remaining, remaining_models=0, competition=competition)
+        if current.get("terminal_status") == "provisionally_resolved":
+            candidate, info = next((c, d) for c, d in evaluated if c.identity == proposed)
+            extra, action = component_certificate_read_plan(ledger, candidate, info, registry,
+                                                             attempted, remaining, strategy)
+            if extra is not None:
+                if action is not None:
+                    return dict(plan, **extra), action
+                plan["component_certificate_read"] = extra["component_certificate_read"] | {"reason": extra["reason"]}
     return plan, wires.get(plan["selected"])
