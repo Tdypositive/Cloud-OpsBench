@@ -27,7 +27,8 @@ RIVAL_STATES = frozenset(("not_bound", "ambiguous_identity", "conflicting_eviden
     "unknown_capture_context_no_stop_effect", "unknown_current_read_available"))
 READ_STATES = frozenset(("read", "no_new_read", "budget"))
 ARMS = frozenset(("historical", "strict", "bml_ablation", "bml_direct_fill",
-    "direct_autonomous", "cdea_autonomous", "direct_strict", "cdea_strict", "direct_graded", "cdea_graded"))
+    "direct_autonomous", "cdea_autonomous", "direct_strict", "cdea_strict", "direct_graded", "cdea_graded",
+    "legacy_cdea_autonomous", "legacy_cdea_graded"))
 
 
 def token(value, allowed):
