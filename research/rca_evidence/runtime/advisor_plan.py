@@ -215,6 +215,17 @@ def candidate_choices(evaluated, ledger, registry, remaining):
             if (targets or certificate_test) and not identity_discovery:
                 competition_groups.setdefault(key,set()).update((g,goal,p) for g,goal in admitted_groups for p in pairs)
             refs.setdefault(key, set()).update(basis)
+    # Discovery is a separate opportunity, never a shortcut to completing
+    # an existing joint batch or a claim of verified B/M/L evidence.
+    from cdea_component_discovery import component_discovery
+    for check,basis in component_discovery(ledger,registry,remaining):
+        key=check.signature
+        if key in pool:
+            continue
+        pool[key]=check
+        singleton=frozenset({key})
+        groups[key]={(singleton,singleton)}
+        refs[key]=basis
     if not pool:
         return None
     checks = [replace(pool[key], read_groups=tuple(sorted(groups[key], key=lambda g: (sorted(g[0]), sorted(g[1])))),
