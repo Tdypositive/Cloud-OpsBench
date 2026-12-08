@@ -96,7 +96,11 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
         report["reason"] = "lead_not_local_bml_with_unknown_x"
         return report
     report["active"] = True
-    if not scope or not expected:
+    bound_family = bool(scope and expected)
+    # In the graded policy, an absent finite family must not suppress
+    # independently anchored material or draft candidates. This is an
+    # acquisition opportunity, not a proof of common effect or coverage.
+    if not bound_family and not include_material:
         report["reason"] = "no_bound_competitor_family"
         return report
     attempted = set(attempted)
@@ -107,7 +111,7 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
                 details.get("competition_scope_key") != scope):
             continue
         by_cause.setdefault(cause, []).append((rival, details))
-    for cause in sorted(expected):
+    for cause in sorted(expected if bound_family else ()):
         matched = by_cause.get(cause, [])
         if len(matched) != 1:
             report["rivals"].append({"cause": cause, "state": "not_bound" if not matched else "ambiguous_identity",
@@ -194,6 +198,10 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
         if decisive:
             report["eligible_rivals"] = sorted(decisive)
     report["eligible_rivals"] = sorted(set(report["eligible_rivals"]))
-    report["reason"] = ("known_rival_read_available" if report["eligible_rivals"]
-                        else "no_admitted_known_rival_batch")
+    if not bound_family:
+        report["reason"] = ("material_rival_read_available_without_bound_family"
+                            if report["eligible_rivals"] else "no_bound_competitor_family")
+    else:
+        report["reason"] = ("known_rival_read_available" if report["eligible_rivals"]
+                            else "no_admitted_known_rival_batch")
     return report
