@@ -388,3 +388,26 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
                     provisional_candidate=proposed)
     return dict(result, decision="abstain", next_action=None, terminal_status="stalled",
                 reason="material_rival_or_conflict" if material or conflicts else base["reason"])
+
+
+def qualified_alternative(evaluated, proposed):
+    """Recommend a unique independently qualified alternative for re-drafting.
+
+    Never rerank or submit on behalf of the model. A candidate that is only
+    provisional or a candidate with material/conflicting rivals is ineligible.
+    A repaired draft must undergo the ordinary gate and fresh review.
+    """
+    local = [c for c, _ in evaluated if c.scope == "snapshot"
+             and all(c.conditions[k] == "supported" for k in "BML")]
+    if len(local) != 1 or local[0].identity == proposed:
+        return None
+    candidate = local[0]
+    gate = graded_decide(evaluated, proposed=candidate.identity, format_valid=True,
+                         remaining_tools=0, remaining_models=0)
+    if gate["decision"] != "accept":
+        return None
+    cause, target = candidate.identity.split("@", 1)
+    return {"root_cause": cause, "fault_object": target,
+            "qualification": gate["qualification"],
+            "observation_refs": {k: sorted(f.positive) for k, f in
+                                 zip("BML", (candidate.binding, candidate.mechanism, candidate.linkage))}}
