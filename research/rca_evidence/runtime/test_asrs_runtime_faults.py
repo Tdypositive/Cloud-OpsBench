@@ -99,6 +99,15 @@ class RuntimeBindingTest(unittest.TestCase):
         self.assertEqual(candidate.linkage.positive, {1, 2, 3})
         self.assertTrue(all(v == "unknown" for v in self.evaluate(target="app/other")[0].conditions.values()))
 
+    def test_same_declared_probe_port_is_only_a_capture_counterwitness(self):
+        self.append("pods", "app-rs-p", self.raw)
+        self.owners()
+        rival, details = self.evaluate(LIVE_PORT)
+        self.assertEqual(rival.conditions["M"], "unknown")
+        self.assertEqual(details["capture_counterwitness"]["refs"], [1,2,3])
+        self.assertEqual(details["capture_counterwitness"]["probe"], "liveness")
+        self.assertEqual(details["capture_counterwitness"]["limit"], "declared_port_only_not_listener_or_attempt_bound")
+
     def test_conflicting_pod_source_blocks_linkage(self):
         self.append("pods", "app-rs-p", self.raw)
         self.owners()
