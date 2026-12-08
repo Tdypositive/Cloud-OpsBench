@@ -11,8 +11,8 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False):
-    if sum((strict, bml_ablation, autonomous)) > 1:
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False):
+    if sum((strict, bml_ablation, autonomous, graded_bounded)) > 1:
         raise ValueError("Snapshot acceptance policies are mutually exclusive")
     acceptance_policy = "bml_ablation" if bml_ablation else "strict"
     rules = engine.component.load_rules()
@@ -29,7 +29,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     return step
                 return super().after_action(state, step)
         return partial(AutonomousSnapshot, **options)
-    if not strict and not bml_ablation:
+    if not strict and not bml_ablation and not graded_bounded:
         return partial(base, **options)
 
     from claim_integration import ClaimHooks
@@ -47,7 +47,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             packet = ReviewPacket.from_draft(self.ledger, step.action_input)
             lead = packet.candidates[packet.lead]
             event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
-                     "lead_candidate": lead, "review_attempts": [], "asrs_policy": "bml_ablation" if bml_ablation else "strict_snapshot",
+                     "lead_candidate": lead, "review_attempts": [], "asrs_policy": "graded_bounded" if graded_bounded else "bml_ablation" if bml_ablation else "strict_snapshot",
                      "strict_followups": [], "runtime_plans": []}
             self.events.append(event)
             if self.agent.remaining <= 0:
@@ -77,6 +77,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                     remaining_models=max(0, self.agent.remaining),
                                     next_action=action, next_action_model_cost=2,
                                     acceptance_policy=acceptance_policy)
+                    if graded_bounded:
+                        from asrs_bounded import graded_decide
+                        result = graded_decide(evaluated, proposed=proposed, format_valid=True,
+                            remaining_tools=max(0, self.tools.remaining), remaining_models=max(0, self.agent.remaining),
+                            next_action=action, next_action_model_cost=2, competition=plan.get("competition_gaps"))
                     event["asrs_decision"] = result
                     if result["decision"] != "continue":
                         break
@@ -96,11 +101,23 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     self.pending = {"reason": "New observations require a fresh draft and review."}
                     return hold(state, step, event, "continue", self.pending["reason"])
                 if review["verdict"] == "supported" and review["candidate_id"] == lead["id"]:
-                    event.update(decision="accept", verification=("local_bml_ablation" if bml_ablation else "strict_snapshot"),
+                    event.update(decision="accept", verification=(result["qualification"] if graded_bounded else "local_bml_ablation" if bml_ablation else "strict_snapshot"),
                                  reason=result["reason"])
                     return step
                 event["asrs_decision"] = dict(result, decision="abstain", reason="review_guard")
-            return hold(state, step, event, "abstain", "Strict snapshot ASRS: " + event["asrs_decision"]["reason"])
+            if graded_bounded and event["asrs_decision"].get("terminal_status") == "provisionally_resolved":
+                if event["strict_followups"] and self.agent.remaining >= 2:
+                    event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required",
+                                                   terminal_status="need_more_evidence")
+                    self.pending = {"reason": "New evidence requires a fresh draft and review."}
+                    return hold(state, step, event, "continue", self.pending["reason"])
+                if not event["strict_followups"] and review["verdict"] == "supported" and review["candidate_id"] == lead["id"]:
+                    event["provisional_prediction"] = lead
+                else:
+                    event["asrs_decision"] = dict(result, terminal_status="stalled", reason="provisional_review_guard")
+            if graded_bounded and event["asrs_decision"].get("reason") in {"review_guard", "automatic_read_not_executed"}:
+                event["asrs_decision"]["terminal_status"] = "stalled"
+            return hold(state, step, event, "abstain", "Snapshot ASRS: " + event["asrs_decision"]["reason"])
 
     return partial(StrictSnapshotASRS, **options)
 
