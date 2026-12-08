@@ -39,8 +39,24 @@ class BoundedTest(unittest.TestCase):
                         format_valid=True, remaining_tools=0, remaining_models=0)
         self.assertEqual(strict["decision"], "abstain")
 
+    def test_selector_certificate_requires_positive_agreement_on_other_predicates(self):
+        from asrs_workload import SELECTOR, PORT, PROTOCOL
+        fixture = self.fixture(selector="application=app", endpoint="")
+        result = self.gate(self.rows(fixture, SELECTOR), SELECTOR)
+        self.assertEqual(result["terminal_status"], "resolved_bounded_local")
+        self.assertEqual(result["conditions"][SELECTOR+"@app/app"]["X"], "unknown")
+        proof = result["bounded_certificate"]
+        self.assertEqual(set(proof["rival_counterwitnesses"]), {PORT, PROTOCOL})
+        self.assertEqual(proof["rival_counterwitnesses"][PROTOCOL]["predicate"],
+                         "route_protocol_equals_declared_ready_probe_protocol")
+        for kwargs in ({"proto":"UDP"}, {"port":8081}):
+            result = self.gate(self.rows(self.fixture(selector="application=app", endpoint="", **kwargs),
+                                         SELECTOR), SELECTOR)
+            self.assertIsNone(result["bounded_certificate"])
+            self.assertNotEqual(result["decision"], "accept")
+
     def test_selector_local_effect_is_provisional_not_native_accept(self):
-        rows = self.rows(self.fixture(selector="application=app",endpoint=""), SELECTOR)
+        rows = self.rows(self.fixture(selector="application=app",endpoint="",proto="UDP"), SELECTOR)
         result = self.gate(rows, SELECTOR)
         self.assertEqual(result["terminal_status"], "provisionally_resolved")
         self.assertEqual(result["decision"], "abstain")
@@ -114,7 +130,7 @@ class BoundedTest(unittest.TestCase):
         self.assertEqual(result["conditions"][PROTOCOL+"@app/app"]["X"], "unknown")
 
     def test_missing_rival_identity_is_recorded_without_plan(self):
-        lead, info = self.rows(self.fixture(selector="application=app",endpoint=""), SELECTOR)[0]
+        lead, info = self.rows(self.fixture(selector="application=app",endpoint="",proto="UDP"), SELECTOR)[0]
         result = self.gate([(lead, info)], SELECTOR)
         self.assertEqual(set(result["unbound_known_rivals"]), {PORT, PROTOCOL})
         self.assertEqual(result["terminal_status"], "provisionally_resolved")
