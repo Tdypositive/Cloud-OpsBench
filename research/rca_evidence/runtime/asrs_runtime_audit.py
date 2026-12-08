@@ -186,6 +186,14 @@ def summarize_events(events):
                        "validator_error": bool(event.get("asrs_error")),
                        "provisional_prediction_present": bool(event.get("provisional_prediction")),
                        "event_decision": token(event.get("decision"), STATUSES),
+                       "stop_transitions": [{"action":token(mapping(t).get("action"),
+                            {"read","repair","redraft","review","accept","abstain","provisional"}),
+                            "reason":token(mapping(t).get("reason"), REASONS | {
+                                "admitted_evidence_action","read_budget_or_action_unavailable",
+                                "independent_gate_stalled","qualified_stable_evidence"}),
+                            "minimum_tools":number(mapping(t).get("minimum_tools")),
+                            "minimum_models":number(mapping(t).get("minimum_models"))}
+                            for t in sequence(event.get("stop_transitions"))],
                        "gate": gate_summary(mapping(event.get("asrs_decision"))),
                        "lead_source": lead_source_summary(event),
                        "candidate_state_summary": candidate_state_summary(event),
