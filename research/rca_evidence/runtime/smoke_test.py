@@ -105,6 +105,37 @@ def scripted_service_certificate_check():
     return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed
 
 
+def scripted_component_effect_check():
+    """Fixed observed identities from infrastructure/1, no live model."""
+    draft = {"key_evidence_summary":"Scoped captured component and Pod effect fixture.",
+             "top_3_predictions":[{"rank":i,"fault_object":"node/worker-01","root_cause":cause}
+                 for i,cause in enumerate(("containerd_unavailable","kubelet_unavailable",
+                                           "kube_proxy_unavailable"),1)]}
+    actions = iter([
+        ("CheckNodeServiceStatus",{"node_name":"worker-01","service_name":"containerd"}),
+        ("DescribeResource",{"resource_type":"nodes","name":"worker-01"}),
+        ("DescribeResource",{"resource_type":"pods","namespace":"boutique","name":"adservice-d68dfc56-lbl9p"}),
+        ("Submit",draft)])
+    consumed = []
+    def completion(**kwargs):
+        if kwargs.get("response_format"):
+            context = json.loads(kwargs["messages"][0]["content"].rsplit("\n",1)[-1])
+            ids = [span["id"] for observation in context["observations"]
+                   if observation["status"] == "observed"
+                   for span in observation["spans"] if any(
+                       term in span["text"] for term in ("inactive (dead)","container runtime is down",
+                                                         "FailedCreatePodSandBox"))]
+            content = json.dumps({"candidate_id":"C1","verdict":"supported" if ids else "unknown",
+                                  "evidence_ids":ids[:3]})
+        else:
+            action,args = next(actions)
+            content = f"Thought: Fixed observed component effect fixture.\nAction: {action}\nAction Input: {json.dumps(args)}"
+        consumed.append(content)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
+                               usage=None,model="local-component-fixture",id="local-fixture")
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion))), consumed
+
+
 def scripted_alias_check(bundle, *, omit_admission=False):
     namespace = bundle["report"]["namespace"]
     inputs = [
@@ -518,6 +549,24 @@ def main(data_root):
         print(json.dumps({"graded_local_accept_hook_fixture":{"native_status":route["status"],
                          "terminal_status":route_gate["terminal_status"],"model_calls":len(service_calls),
                          "tool_calls":route["tools"],"live_model_requests":0}}))
+        sdk, component_calls = scripted_component_effect_check()
+        component_result = runtime.kernel.dispatch("boutique/infrastructure/1", path / "graded-component",
+                          r.Settings(tools=3), sdk, snapshot_hooks(runtime, graded_bounded=True),
+                          quota_online.QuotaContext)
+        component_events = json.loads((path / "graded-component/reviews.json").read_text(encoding="utf-8"))
+        component_event = component_events[-1]
+        component_gate = component_event.get("asrs_decision", {})
+        if (component_result["status"] != "abstain" or component_result["predictions"]
+                or len(component_calls) != 5
+                or component_gate.get("terminal_status") != "provisionally_resolved"
+                or component_gate.get("conditions", {}).get(component_gate.get("proposed")) !=
+                    dict(B="supported", M="supported", L="supported", X="unknown")
+                or not component_event.get("provisional_prediction")
+                or component_event.get("asrs_error")):
+            raise ValueError("Component effect actual hook fixture failed: " + json.dumps(component_event))
+        print(json.dumps({"graded_component_effect_hook_fixture":{
+            "native_status":component_result["status"],"terminal_status":component_gate["terminal_status"],
+            "model_calls":len(component_calls),"tool_calls":component_result["tools"],"live_model_requests":0}}))
         # Keep exact historical replays above. Test both acquisition arms
         # with a separate identical scripted diagnostic sequence and review
         # references derived from each actual numbered evidence packet.
