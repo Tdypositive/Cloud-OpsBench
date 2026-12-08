@@ -1,0 +1,365 @@
+"""Main native-Agent 2x2 development experiment.
+
+No provider calls in prepare, report or score. Paid execution needs an exact
+frozen plan and explicit live authorization. Each arm runs in a new process,
+using the original native run_case (baseline) or its native harness with the
+independently enabled treatments. Evaluation uses unchanged official traces.
+"""
+import argparse
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path
+import random
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+from types import SimpleNamespace
+
+from run_development import (ROOT,case_fingerprint,native_source_fingerprint,
+    research_source_fingerprint,revision,load_cohort,validate_configuration,
+    read,write,METRICS,mean,scored_outcomes)
+from experiment_execution import (append_event,bind_endpoint,model_accounting,
+    resume_boundary,session_error_path)
+
+ARMS=("native_baseline","native_cdea","native_asrs","native_cdea_asrs")
+FLAGS=dict(zip(ARMS,((False,False),(True,False),(False,True),(True,True))))
+CONTRASTS=((ARMS[0],ARMS[1]),(ARMS[0],ARMS[2]),(ARMS[0],ARMS[3]),
+           (ARMS[1],ARMS[3]),(ARMS[2],ARMS[3]))
+PROTOCOL=ROOT/"research/rca_evidence/MAIN_EXPERIMENT_PROTOCOL.md"
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":"),
+                                    ensure_ascii=False).encode()).hexdigest()
+
+
+def arm_path(root,case,arm):
+    if arm not in FLAGS or not re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case):
+        raise ValueError("Unplanned arm or invalid native case")
+    return Path(root)/case/arm
+
+
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed):
+    validate_configuration(model,temperature,qwen,settings)
+    if settings["tools"]!=settings["models"]:
+        raise ValueError("Native main comparison requires equal tool/model ceilings")
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*",model) or ".." in model:
+        raise ValueError("Model identifier cannot form a native trace path")
+    if not cases or len(set(cases))!=len(cases) or type(seed) is not int:
+        raise ValueError("Distinct explicit development cases and seed required")
+    rng=random.Random(seed)
+    order=sorted(cases)
+    rng.shuffle(order)
+    assignments=[]
+    for case in order:
+        arms=list(ARMS)
+        rng.shuffle(arms)
+        assignments.append({"case":case,"arms":arms,"files":case_fingerprint(root,case)})
+    plan={"schema":1,"purpose":"native_main_development_only_not_confirmatory",
+          "code_revision":revision(ROOT),"native_source_fingerprint":native_source_fingerprint(root),
+          "research_source_fingerprint":research_source_fingerprint(),
+          "protocol_sha256":hashlib.sha256(PROTOCOL.read_bytes()).hexdigest(),
+          "cohort_sha256":cohort_digest,"seed":seed,"model":model,
+          "temperature":temperature,"qwen":qwen,"settings":settings,
+          "arms":list(ARMS),"arm_flags":{k:dict(cdea=c,asrs=a) for k,(c,a) in FLAGS.items()},
+          "assignments":assignments,"automatic_retries":0,"provider_timeout_seconds":60}
+    return dict(plan,plan_id=digest(plan))
+
+
+def verify_plan(root,plan):
+    if plan.get("purpose")!="native_main_development_only_not_confirmatory":
+        raise ValueError("Expected frozen native main plan")
+    cases=[row["case"] for row in plan["assignments"]]
+    regenerated=make_plan(root,cases,cohort_digest=plan["cohort_sha256"],model=plan["model"],
+        temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"])
+    if regenerated!=plan:
+        raise ValueError("Native main plan, source, data or order differs from frozen design")
+    return plan
+
+
+def envelope(plan):
+    n=len(plan["assignments"])*len(ARMS)
+    return {"planned_cases":len(plan["assignments"]),"planned_runs":n,
+            "maximum_model_requests":n*plan["settings"]["models"],
+            "maximum_charged_tools":n*plan["settings"]["tools"],
+            "live_model_requests":0}
+
+
+def write_execution(path,arm,plan,elapsed,*,fixture=False):
+    cdea,asrs=FLAGS[arm]
+    write(path/"execution.json",{"plan_id":plan["plan_id"],"arm":arm,"cdea":cdea,"asrs":asrs,
+        "semantic_mode":"assisted" if asrs else "off","elapsed_seconds":elapsed,
+        "fixture":fixture})
+
+
+def worker(root,plan,case,arm,path,api_base):
+    from adapters import model_configuration
+    from openai import OpenAI
+    verify_plan(root,plan)
+    if not any(a["case"]==case and arm in a["arms"] for a in plan["assignments"]):
+        raise ValueError("Worker assignment absent from frozen plan")
+    endpoint,secret=model_configuration(SimpleNamespace(model=plan["model"],api_base=api_base))
+    cdea,asrs=FLAGS[arm]
+    settings=plan["settings"]
+    start=time.perf_counter()
+    if arm=="native_baseline":
+        from native_baseline import execute
+        execute(root,case,path,model=plan["model"],temperature=plan["temperature"],
+                steps=settings["models"],diagnostic_tokens=settings["diagnostic_tokens"],
+                qwen=plan["qwen"],endpoint=endpoint,secret=secret)
+    else:
+        from native_treatment import execute
+        with OpenAI(base_url=endpoint,api_key=secret,max_retries=0,timeout=60) as sdk:
+            execute(root,case,path,cdea=cdea,asrs=asrs,settings=settings,model=plan["model"],
+                    temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk)
+    write_execution(path,arm,plan,time.perf_counter()-start)
+
+
+def run(root,plan,output,api_base):
+    """One fresh process per assignment. Never retry an attempted arm."""
+    from adapters import model_configuration
+    verify_plan(root,plan)
+    endpoint,secret=model_configuration(SimpleNamespace(model=plan["model"],api_base=api_base))
+    old=os.umask(0o077)
+    try:
+        resume_boundary(output,plan,resume=False)
+        bind_endpoint(output,endpoint,resume=False)
+        errors=[]
+        for item in plan["assignments"]:
+            for arm in item["arms"]:
+                case=item["case"]
+                path=arm_path(output,case,arm)
+                append_event(output,{"event":"started","case":case,"arm":arm})
+                # Credentials are never passed as command arguments or written
+                # to the plan. Raw child output stays private, not in CI logs.
+                env=os.environ.copy()
+                env.update(RCA_API_BASE=endpoint,RCA_API_KEY=secret)
+                env.pop("RCA_TRACE_ARCHIVE_PASSPHRASE",None)
+                env["RCA_CAPTURE_MODEL_PROMPTS"]="1"
+                cmd=[sys.executable,str(Path(__file__).resolve()),"worker",
+                     "--plan",str(output/"plan.json"),"--case",case,"--arm",arm,
+                     "--output",str(path),"--authorize-live"]
+                completed=subprocess.run(cmd,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                if completed.returncode:
+                    errors.append({"case":case,"arm":arm,"reason":"worker_failed"})
+                    append_event(output,{"event":"worker_failed","case":case,"arm":arm})
+                    write(session_error_path(output),errors)
+                    return
+                record=arm_record(path,case,arm,plan,allow_fixture=False)
+                append_event(output,{"event":"completed","case":case,"arm":arm,
+                                     "status":record["status"],"model_calls":record["model_calls"],
+                                     "tools":record["tools"]})
+                print(json.dumps({"case":case,"arm":arm,"status":record["status"],
+                                  "model_calls":record["model_calls"],"tools":record["tools"]}),flush=True)
+                accounting=record["model_accounting"]
+                if accounting["provider_stop"] is not None or record["status"]=="run_failure":
+                    append_event(output,{"event":"provider_halt","case":case,"arm":arm})
+                    write(session_error_path(output),errors)
+                    return
+        write(session_error_path(output),errors)
+    finally:
+        os.umask(old)
+
+
+def arm_record(path,case,arm,plan,*,allow_fixture=False):
+    result_path=path/"result.json"
+    if not result_path.is_file():
+        return None
+    result=read(result_path)
+    execution=read(path/"execution.json")
+    cdea,asrs=FLAGS[arm]
+    if (execution.get("plan_id")!=plan["plan_id"] or execution.get("arm")!=arm
+            or (execution.get("cdea"),execution.get("asrs"))!=(cdea,asrs)
+            or (execution.get("fixture") is not False and not allow_fixture)
+            or result.get("case")!=case or (result.get("cdea"),result.get("asrs"))!=(cdea,asrs)
+            or (result.get("fixture") is True and not allow_fixture)):
+        raise ValueError("Native arm provenance mismatch")
+    settings=plan["settings"]
+    expected=settings if arm!="native_baseline" else {k:settings[k] for k in ("tools","models","diagnostic_tokens")}
+    if result.get("settings")!=expected:
+        raise ValueError("Native arm settings differ")
+    trace=read(path/"trace.json")
+    name=case.split("/")[-1]
+    if arm=="native_baseline":
+        system,category,_=case.split("/")
+        raw=path/"native"/system/plan["model"]/category/name/(name+".json")
+        entry="agents/cloudops_skill_agent/run.py:run_case"
+    else:
+        raw=path/"native"/(name+".json")
+        entry="agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"
+    if (result.get("native_entry")!=entry or trace.get("case_id")!=name
+            or trace.get("metadata",{}).get("model_name")!=plan["model"]
+            or trace.get("max_steps")!=settings["models"]
+            or raw.read_bytes()!=(path/"trace.json").read_bytes()):
+        raise ValueError("Original native trace identity mismatch")
+    accepted=result["status"]=="accept"
+    if accepted!=(trace.get("stop_reason")=="submit") or accepted!=bool(result["predictions"]):
+        raise ValueError("Native submission status mismatch")
+    if accepted and json.loads(trace["final_answer"])["top_3_predictions"]!=result["predictions"]:
+        raise ValueError("Native prediction changed")
+    account=model_accounting(path/"model.jsonl")
+    if (account["requests"]!=result["model_calls"] or not 0<=result["model_calls"]<=settings["models"]
+            or not 0<=result["tools"]<=settings["tools"]):
+        raise ValueError("Native shared budget or journal mismatch")
+    native_reads=sum(s.get("action_type")=="tool" for s in trace["steps"])
+    events=read(path/"reviews.json") if arm!="native_baseline" else []
+    ledger=read(path/"ledger.json") if arm!="native_baseline" else []
+    advice=read(path/"advice.json") if arm!="native_baseline" else []
+    automatic=[e for e in ledger if e["step"]<0]
+    if not cdea and (automatic or advice):
+        raise ValueError("Acquisition disabled but CDEA artifacts present")
+    if not asrs and (events or (path/"model.jsonl").read_text().find('"request_kind": "performance_semantic_shadow"')>=0):
+        raise ValueError("Stopping disabled but ASRS artifacts present")
+    if result["tools"]!=native_reads+len(automatic):
+        raise ValueError("Native and automatic read accounting mismatch")
+    if arm!="native_baseline":
+        observations=read(path/"observations.json")
+        if len(observations)!=len(ledger):
+            raise ValueError("Missing observation receipt")
+        for e,o in zip(ledger,observations,strict=True):
+            if (o["step"]!=e["step"] or o["tool"]!=e["tool"] or o["arguments"]!=e["args"]
+                    or o["observation_sha256"]!=e["observation_sha256"]
+                    or hashlib.sha256(o["observation"].encode()).hexdigest()!=e["observation_sha256"]):
+                raise ValueError("Raw observation receipt mismatch")
+    if asrs:
+        if not cdea and any(e.get("strict_followups") for e in events):
+            raise ValueError("ASRS-only automatic follow-up")
+        if accepted:
+            if not events or events[-1].get("decision")!="accept":
+                raise ValueError("ASRS acceptance missing matched stopping event")
+            from semantic_experiment_guard import verify_semantic_result
+            verify_semantic_result(path,"assisted",result,events)
+    return {"case":case,"arm":arm,"status":result["status"],"tools":result["tools"],
+            "model_calls":result["model_calls"],"model_accounting":account,
+            "automatic_reads":len(automatic),"elapsed_seconds":execution["elapsed_seconds"]}
+
+
+def report(root,output,*,allow_fixture=False):
+    plan=verify_plan(root,read(output/"plan.json"))
+    rows=[]
+    for item in plan["assignments"]:
+        for arm in ARMS:
+            case=item["case"]
+            row=arm_record(arm_path(output,case,arm),case,arm,plan,allow_fixture=allow_fixture)
+            if row is not None:
+                rows.append(row)
+    return {"scope":"native_main_development_label_free","plan_id":plan["plan_id"],
+            "planned_runs":len(plan["assignments"])*len(ARMS),"completed":len(rows),
+            "arms":{arm:{"statuses":dict(Counter(r["status"] for r in rows if r["arm"]==arm)),
+                         "mean_charged_tools":mean([r["tools"] for r in rows if r["arm"]==arm]),
+                         "mean_model_requests":mean([r["model_calls"] for r in rows if r["arm"]==arm]),
+                         "mean_tokens_complete_usage_only":mean([r["model_accounting"]["total_tokens"] for r in rows
+                              if r["arm"]==arm and r["model_accounting"]["total_tokens"] is not None]),
+                         "automatic_reads":sum(r["automatic_reads"] for r in rows if r["arm"]==arm)}
+                    for arm in ARMS},"runs":rows}
+
+
+def score(root,output):
+    # All result contracts are checked before the official scorer sees labels.
+    diagnostics=report(root,output)
+    plan=read(output/"plan.json")
+    cases=[i["case"] for i in plan["assignments"]]
+    statuses={(r["case"],r["arm"]):r["status"] for r in diagnostics["runs"]}
+    sys.path.insert(0,str(root/"agents/cloudops_skill_agent"))
+    from evaluation import evaluate_case,load_ground_truth,prediction_scores
+    from asrs_draft_score import terminal_draft
+    metrics={}
+    rejected={arm:Counter() for arm in ARMS if FLAGS[arm][1]}
+    with TemporaryDirectory(prefix="main-official-") as tmp:
+        for (case,arm),status in statuses.items():
+            _,category,name=case.split("/")
+            labels=root/"process-label/boutique"/category
+            if not (labels/name/"milestone.json").is_file():
+                continue
+            path=arm_path(output,case,arm)
+            agent_root=Path(tmp)/arm/category
+            dest=agent_root/name/(name+".json")
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(path/"trace.json",dest)
+            metrics[(case,arm)]=evaluate_case(name,labels,agent_root)["metrics"]
+            if FLAGS[arm][1]:
+                draft,reason=terminal_draft(read(path/"result.json"),read(path/"reviews.json"))
+                if draft is not None:
+                    correct=prediction_scores([draft],load_ground_truth(labels,name))["JRA"]==1
+                    rejected[arm][status+("_correct" if correct else "_incorrect")]+=1
+                else:
+                    rejected[arm][reason]+=1
+    common=[c for c in cases if all((c,a) in metrics for a in ARMS)]
+    pairs={}
+    for left,right in CONTRASTS:
+        matched=[c for c in cases if (c,left) in metrics and (c,right) in metrics]
+        pairs[left+"->"+right]={"paired_cases":len(matched),"right_minus_left":{
+            m:mean([metrics[(c,right)][m]-metrics[(c,left)][m] for c in matched]) for m in METRICS}}
+    return {"scope":"official_evaluator_unchanged_native_main_traces_development_only",
+            "common_scored_cases":len(common),"planned_cases":len(cases),
+            "metrics_on_common_cases":{a:{m:mean([metrics[(c,a)][m] for c in common]) for m in METRICS} for a in ARMS},
+            "paired_contrasts":pairs,"paired_interaction":{m:mean([metrics[(c,ARMS[3])][m]-
+                   metrics[(c,ARMS[1])][m]-metrics[(c,ARMS[2])][m]+metrics[(c,ARMS[0])][m] for c in common]) for m in METRICS},
+            "planned_outcomes":scored_outcomes(cases,ARMS,metrics,statuses),
+            "terminal_draft_counts":{a:dict(v) for a,v in rejected.items()},
+            "correct_terminal_draft_rejection_rate":{a:v["abstain_correct"]/(v["accept_correct"]+v["abstain_correct"])
+                if v["accept_correct"]+v["abstain_correct"] else None for a,v in rejected.items()},
+            "per_case_metrics":[{"case":c,"arm":a,"metrics":m} for (c,a),m in sorted(metrics.items())],
+            "diagnostics":diagnostics}
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    commands=p.add_subparsers(dest="command",required=True)
+    prepare=commands.add_parser("prepare")
+    prepare.add_argument("--cohort",type=Path,required=True)
+    prepare.add_argument("--plan",type=Path,required=True)
+    prepare.add_argument("--model",default="qwen3.8-flash")
+    prepare.add_argument("--temperature",type=float,default=0.6)
+    prepare.add_argument("--qwen",action="store_true")
+    prepare.add_argument("--ceiling",type=int,default=200)
+    prepare.add_argument("--diagnostic-tokens",type=int,default=550)
+    prepare.add_argument("--review-tokens",type=int,default=2048)
+    prepare.add_argument("--seed",type=int,default=20261208)
+    check=commands.add_parser("preflight")
+    check.add_argument("--plan",type=Path,required=True)
+    for name in ("run","worker"):
+        x=commands.add_parser(name)
+        x.add_argument("--plan",type=Path,required=True)
+        x.add_argument("--output",type=Path,required=True)
+        x.add_argument("--api-base")
+        x.add_argument("--authorize-live",action="store_true")
+        if name=="worker":
+            x.add_argument("--case",required=True)
+            x.add_argument("--arm",choices=ARMS,required=True)
+    for name in ("report","score"):
+        x=commands.add_parser(name)
+        x.add_argument("--output",type=Path,required=True)
+        x.add_argument("--out",type=Path,required=True)
+    args=p.parse_args()
+    if args.command=="prepare":
+        cases,cohort=load_cohort(args.cohort)
+        plan=make_plan(ROOT,cases,cohort_digest=cohort,model=args.model,temperature=args.temperature,
+            qwen=args.qwen,settings={"tools":args.ceiling,"models":args.ceiling,
+                "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed)
+        write(args.plan,plan)
+        print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
+    elif args.command=="preflight":
+        plan=verify_plan(ROOT,read(args.plan))
+        print(json.dumps({"plan_id":plan["plan_id"],"source_data_order_verified":True,**envelope(plan)}))
+    elif args.command in {"run","worker"}:
+        if not args.authorize_live:
+            p.error("Explicit paid experiment authorization required")
+        plan=read(args.plan)
+        if args.command=="run":
+            run(ROOT,plan,args.output.resolve(),args.api_base)
+        else:
+            worker(ROOT,plan,args.case,args.arm,args.output.resolve(),args.api_base)
+    else:
+        result=report(ROOT,args.output) if args.command=="report" else score(ROOT,args.output)
+        write(args.out,result)
+        print(json.dumps({"scope":result["scope"],"output_written":True}))
+
+
+if __name__=="__main__":
+    main()
