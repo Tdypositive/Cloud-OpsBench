@@ -253,9 +253,12 @@ class GeneralizationTest(unittest.TestCase):
 
     def test_candidate_advisor_ignores_untrusted_case_metadata(self):
         # Identical diagnostic observations, deliberately different fake labels.
-        ledger=route_fixture(proto="UDP")
-        # Drop owner/service reads; an anchored read is required.
-        ledger,_=clone(ledger,order=[0])
+        f=runtime.RuntimeBindingTest()
+        f.setUp()
+        f.append("pods","app-rs-p",f.raw)
+        # A displayed unhealthy event generates an observed candidate
+        # even before its owner chain has been read.
+        ledger,_=clone(f.ledger)
         with validator_advice(None,{}):
             outputs=[]
             for metadata in ({"namespace":"demo","case_id":"fake-1","root_cause":PROTOCOL},
