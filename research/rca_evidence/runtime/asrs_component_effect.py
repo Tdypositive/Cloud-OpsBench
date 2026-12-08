@@ -1,0 +1,125 @@
+"""Bound node component state to independent captured node and Pod effects.
+
+The local effect is not a request-level outage or a complete rival universe.
+Only admitted, exact-identity observations can contribute. No cache-key reads,
+case category, or ground truth are used by this validator.
+"""
+import re
+
+from asrs_decision import Finding
+from asrs_scheduling import observed_rows, check
+from asrs_workload import top_field
+from observation_helpers import named, RESOURCE_NAME
+
+COMPONENT_CAUSES = {
+    "containerd_unavailable": "containerd",
+    "kubelet_unavailable": "kubelet",
+}
+NODE_COMPONENTS = frozenset(COMPONENT_CAUSES) | {
+    "kube_proxy_unavailable", "kube_scheduler_unavailable"}
+
+
+def state(raw, node, service):
+    if top_field(raw, "Service") != service or top_field(raw, "Node") != node:
+        return None
+    values = re.findall(r"(?m)^[ \t]+Active:[ \t]+([^\r\n]+)$", raw)
+    if len(values) != 1:
+        return None
+    if values[0].startswith(("inactive (dead)", "failed (Result:")):
+        return "stopped"
+    if values[0].startswith("active (running)"):
+        return "running"
+    return None
+
+
+def node_ready(raw, component):
+    values = re.findall(r"(?m)^[ \t]+Ready[ \t]+(False|Unknown|True)[ \t]+([^\r\n]+)$", raw)
+    if len(values) != 1:
+        return False
+    status, detail = values[0]
+    if component == "containerd":
+        return status == "False" and bool(re.search(
+            r"\bKubeletNotReady[ \t]+container runtime is down[ \t]*$", detail))
+    return status == "Unknown" and bool(re.search(
+        r"\bNodeStatusUnknown[ \t]+Kubelet stopped posting node status\.[ \t]*$", detail))
+
+
+def listed_pods(raw, namespace):
+    # A named row is an identity anchor, not proof of inventory completeness.
+    block = re.search(r"(?ms)^Non-terminated Pods:[^\r\n]*\r?\n(.*?)(?=^[^ \t\r\n]|\Z)", raw)
+    if not block:
+        return []
+    lines = block[1].splitlines()
+    if not lines or lines[0].split()[:2] != ["Namespace", "Name"]:
+        return []
+    return sorted({parts[1] for line in lines[1:] if len(parts := line.split()) >= 2
+                   and parts[0] == namespace and re.fullmatch(RESOURCE_NAME, parts[1])})
+
+
+def pod_effect(raw, component, namespace, pod, node):
+    if not named(raw, namespace, pod):
+        return False
+    placement = top_field(raw, "Node") or ""
+    if placement.split("/", 1)[0] != node:
+        return False
+    if component == "containerd":
+        if top_field(raw, "Status") != "Pending":
+            return False
+        return bool(re.search(
+            r"(?m)^[ \t]+Warning[ \t]+FailedCreatePodSandBox[ \t]+[^\r\n]*\bkubelet\b"
+            r"[^\r\n]*dial unix /run/containerd/containerd\.sock: connect: (?:no such file or directory|connection refused)",
+            raw))
+    return bool(re.search(r"(?m)^[ \t]+Warning[ \t]+NodeNotReady[ \t]+[^\r\n]*"
+                          r"\bnode-controller[ \t]+Node is not ready[ \t]*$", raw))
+
+
+def local_effect(ledger, node, component, info):
+    rows = observed_rows(ledger)
+    service_rows = [(e, raw) for e, raw in rows if e["tool"] == "CheckNodeServiceStatus"
+                    and e["args"].get("node_name") == node and e["args"].get("service_name") == component]
+    states = [state(raw, node, component) for _, raw in service_rows]
+    if not states or any(s != "stopped" for s in states):
+        return None
+    status_refs = {e["step"] for e, _ in service_rows}
+    node_rows = [(e, raw) for e, raw in rows if e["tool"] == "DescribeResource"
+                 and e["args"].get("resource_type") in {"node", "nodes"}
+                 and e["args"].get("name") == node]
+    if not node_rows:
+        info["next_checks"] = [check("DescribeResource", {"resource_type":"nodes","name":node},
+            min(status_refs), "The same node reports a component-specific functional failure.",
+            "The node observation does not corroborate the stopped component's functional effect.")]
+        info["read_goal_kind"] = "local_link_test"
+        return None
+    if len({raw for _,raw in node_rows}) != 1:
+        return Finding(source_conflicts=frozenset(e["step"] for e,_ in node_rows)), Finding()
+    node_entry, raw = node_rows[0]
+    if top_field(raw,"Name") != node or not node_ready(raw,component):
+        return None
+    node_refs = {e["step"] for e,_ in node_rows}
+    mechanism = Finding(frozenset(status_refs | node_refs))
+    inventory = listed_pods(raw, ledger.namespace)
+    seen = {}
+    for e, pod_raw in rows:
+        args = e["args"]
+        if (e["tool"] == "DescribeResource" and args.get("resource_type") in {"pod","pods"}
+                and args.get("namespace") == ledger.namespace and args.get("name") in inventory):
+            seen.setdefault(args["name"], []).append((e,pod_raw))
+    witnesses, conflicts = {}, set()
+    for name, reads in seen.items():
+        if len({raw for _,raw in reads}) != 1:
+            conflicts.update(e["step"] for e,_ in reads)
+        elif pod_effect(reads[0][1], component, ledger.namespace, name, node):
+            witnesses[name] = sorted(e["step"] for e,_ in reads)
+    if conflicts:
+        return mechanism, Finding(source_conflicts=frozenset(conflicts))
+    if not witnesses:
+        info["next_checks"] = [check("DescribeResource", {"resource_type":"pods","namespace":ledger.namespace,
+            "name":name}, node_entry["step"], "A Pod listed on the affected node records the matching functional failure.",
+            "The Pod observation does not corroborate this component effect.") for name in inventory if name not in seen]
+        info["read_goal_kind"] = "local_link_test"
+        return mechanism, Finding()
+    refs = mechanism.positive | frozenset(r for rs in witnesses.values() for r in rs)
+    info["component_effect"] = {"node":node,"component":component,
+        "scope":"captured_node_function_and_bound_pod_effect", "pod_witnesses":witnesses,
+        "refs":sorted(refs),"limits":["not_request_bound","not_complete_component_or_network_exclusion"]}
+    return mechanism, Finding(refs)
