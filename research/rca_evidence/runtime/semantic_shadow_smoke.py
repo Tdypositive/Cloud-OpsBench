@@ -18,9 +18,6 @@ def main():
     case = "boutique/performance/1"
     with TemporaryDirectory(prefix="semantic-native-") as tmp, engine(REPO) as runtime:
         import quota_online
-        import inspect
-        for label, owner in (("dispatch",runtime.kernel.dispatch),("CaseBudgetModel",runtime.kernel.core.CaseBudgetModel),("ReviewView",runtime.kernel.r.ReviewView)):
-            print("RUNTIME_SOURCE",label,inspect.getsource(owner))
         from tools.cloudops import build_tool_registry, create_k8s_tools
         case_path = REPO / "benchmark" / case
         with metadata_canary(case_path) as isolation:
@@ -40,13 +37,19 @@ def main():
                  ("ListCodeFiles",{"app_name":app})]
         steps += [("GetSourceCode",{"app_name":app,"file_path":name}) for name in paths]
         steps += [("Submit",draft)]
-        for mode in ("disabled","enabled","exhausted"):
-            queue = iter(steps)
+        for mode in ("disabled","enabled","exhausted","partial","no_listing","disabled_partial","tool_exhausted"):
+            scripted = steps
+            if mode in {"partial","disabled_partial","tool_exhausted"}:
+                scripted = steps[:-2] + steps[-1:]
+            elif mode == "no_listing":
+                scripted = steps[:2] + steps[-1:]
+            should_review = mode in {"enabled","partial","no_listing"}
+            queue = iter(scripted)
             calls = []
             def completion(**kwargs):
                 prompt = kwargs["messages"][0]["content"]
                 if kwargs.get("response_format"):
-                    assert mode == "enabled"
+                    assert should_review
                     packet = json.loads(prompt.rsplit("\n",1)[-1])
                     assert packet["app"] == app and len(packet["sources"]) == len(paths)
                     assert "root_cause" not in packet and "rank" not in packet
@@ -66,12 +69,14 @@ def main():
                     finish_reason="stop")],usage=SimpleNamespace(model_dump=lambda **_:{"prompt_tokens":10,
                     "completion_tokens":5}),model="local-fixture",id="fixture")
             dest = Path(tmp)/mode
-            settings = runtime.kernel.r.Settings(tools=len(steps)-1,models=len(steps)+(mode!="exhausted"),
+            tool_limit = len(scripted)-1 if mode=="tool_exhausted" else len(steps)-1
+            model_limit = len(scripted) if mode=="exhausted" else len(steps)+3
+            settings = runtime.kernel.r.Settings(tools=tool_limit,models=model_limit,
                                                  review_tokens=2048,acquisition="cdea")
             with metadata_canary(case_path) as isolation:
                 sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
                     create=guarded_completion(completion,isolation))))
-                with semantic_shadow() if mode!="disabled" else nullcontext():
+                with semantic_shadow() if mode not in {"disabled","disabled_partial"} else nullcontext():
                     result = runtime.kernel.dispatch(case,dest,settings,sdk,
                                   snapshot_hooks(runtime,observable=True),quota_online.QuotaContext)
                 verify_isolation(isolation)
@@ -87,16 +92,27 @@ def main():
             print(json.dumps({"native_shadow_diagnostic":mode,"status":result["status"],"calls":calls,
                 "shadow":shadow,"review_phase":event.get("review_phase"),"asrs_error":event.get("asrs_error"),
                 "readiness":[d.get("semantic_review_readiness") for d in event.get("asrs_conditions",[]) if d.get("validator")=="snapshot_performance_context"]}))
-            assert calls.count("semantic") == int(mode=="enabled")
-            if mode=="enabled":
+            assert calls.count("semantic") == int(should_review)
+            reads = event["strict_followups"]
+            expected_tools = ([("ListCodeFiles",None),*[("GetSourceCode",name) for name in paths]]
+                              if mode=="no_listing" else [("GetSourceCode",paths[-1])] if mode=="partial" else [])
+            actual_tools = [(r["action"]["tool"],r["action"]["arguments"].get("file_path")) for r in reads]
+            assert sorted(actual_tools) == sorted(expected_tools), (mode,actual_tools)
+            assert all(r["status"]=="read" for r in reads)
+            assert result["tools"] == len(scripted)-1+len(expected_tools)
+            assert calls.count("diagnostic")==len(scripted)
+            if should_review:
                 assert shadow["comparative_verdict"]=="undetermined" and not shadow["native_acceptance_authorized"]
+                assert shadow["reviewed_source_count"]==len(paths)
             elif mode=="exhausted":
                 assert shadow["status"]=="semantic_review_budget_exhausted"
+            elif mode=="tool_exhausted":
+                assert shadow["status"]=="displayed_source_scope_incomplete"
             else:
                 assert shadow is None
             print(json.dumps({"native_semantic_shadow":mode,"status":result["status"],
                               "model_calls":result["model_calls"],"semantic_calls":calls.count("semantic"),
-                              "tokens":account["total_tokens"],"live_model_requests":0}))
+                              "tokens":account["total_tokens"],"automatic_source_reads":len(reads),"live_model_requests":0}))
 
 
 if __name__ == "__main__":
