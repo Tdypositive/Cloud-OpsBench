@@ -224,7 +224,7 @@ def component_certificate(candidate, info, proof, expected, scope, cause):
 
 
 def placement_certificate(candidate, info, proof, expected, scope, cause):
-    from decimal import Decimal, InvalidOperation
+    from asrs_predicates import exceeds_all_bounds
     from asrs_scheduling import CAUSES, CORDON, SELECTOR, TAINT, CPU, MEMORY
     predicates = {CORDON, SELECTOR, TAINT}
     capacity_domain = proof["domain"] == "captured_absolute_capacity_and_placement_predicates"
@@ -257,12 +257,7 @@ def placement_certificate(candidate, info, proof, expected, scope, cause):
                 or blocks.get(SELECTOR) != set() or blocks.get(TAINT) != set()
                 or cause in blocks):
             return None
-        try:
-            lower = Decimal(detail["request_lower_bound"])
-            bounds = [Decimal(v) for v in capacities.values()]
-            if not lower.is_finite() or lower <= 0 or not all(v.is_finite() and 0 <= v < lower for v in bounds):
-                return None
-        except (InvalidOperation, TypeError, KeyError, ValueError):
+        if not exceeds_all_bounds(detail.get("request_lower_bound"), capacities.values()):
             return None
         blocks[cause] = set(nodes)
     if (observed.get("scope") != "captured_effective_selector_taint_cordon_predicates" or not nodes
