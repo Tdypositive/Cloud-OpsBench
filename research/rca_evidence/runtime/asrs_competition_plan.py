@@ -150,7 +150,7 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
             row["minimum_reads_to_witness"] = cost
             decision_relevant = read_scope != "capture_context_only"
             if include_material and not decision_relevant:
-                from asrs_bounded import historical_creation_pattern
+                from asrs_relations import historical_creation_pattern
                 decision_relevant = bool(historical_creation_pattern(candidate, info, rival, details))
             row["potential_stop_effect"] = decision_relevant if include_material else None
             if not checks:
