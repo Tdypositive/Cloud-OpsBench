@@ -33,7 +33,8 @@ ACQUISITION_ARMS = FACTORIAL_ARMS[:2]
 GRADED_ARMS = ACQUISITION_ARMS + ("direct_graded", "cdea_graded")
 RANKED_ARMS = ("direct_autonomous", "legacy_cdea_autonomous", "cdea_autonomous",
                "direct_graded", "legacy_cdea_graded", "cdea_graded")
-ALL_ARMS = FOUR_ARMS + FACTORIAL_ARMS + GRADED_ARMS[2:] + ("legacy_cdea_autonomous", "legacy_cdea_graded")
+OBSERVABLE_ARMS = GRADED_ARMS + ("direct_observable", "cdea_observable")
+ALL_ARMS = FOUR_ARMS + FACTORIAL_ARMS + GRADED_ARMS[2:] + ("legacy_cdea_autonomous", "legacy_cdea_graded") + OBSERVABLE_ARMS[-2:]
 FACTORIAL_CONTRASTS = (("direct_autonomous", "cdea_autonomous"), ("direct_strict", "cdea_strict"),
                        ("direct_autonomous", "direct_strict"), ("cdea_autonomous", "cdea_strict"),
                        ("direct_autonomous", "cdea_strict"))
@@ -47,12 +48,24 @@ RANKED_CONTRASTS = GRADED_CONTRASTS + (("direct_autonomous","legacy_cdea_autonom
     ("legacy_cdea_graded","cdea_graded"), ("legacy_cdea_autonomous","legacy_cdea_graded"))
 
 
+OBSERVABLE_CONTRASTS = GRADED_CONTRASTS + (
+    ("direct_graded","direct_observable"), ("cdea_graded","cdea_observable"),
+    ("direct_observable","cdea_observable"), ("direct_autonomous","direct_observable"),
+    ("cdea_autonomous","cdea_observable"), ("direct_autonomous","cdea_observable"))
+
+
+def contrasts(arms):
+    return (OBSERVABLE_CONTRASTS if tuple(arms)==OBSERVABLE_ARMS else
+            RANKED_CONTRASTS if tuple(arms)==RANKED_ARMS else
+            GRADED_CONTRASTS if tuple(arms)==GRADED_ARMS else FACTORIAL_CONTRASTS)
+
+
 def ranking(arm):
     return "legacy" if arm.startswith("legacy_cdea_") else "quality"
 
 
 def acquisition(arm):
-    return "direct_fill" if arm in {"bml_direct_fill", "direct_autonomous", "direct_strict", "direct_graded"} else "cdea"
+    return "direct_fill" if arm in {"bml_direct_fill", "direct_autonomous", "direct_strict", "direct_graded", "direct_observable"} else "cdea"
 
 
 def acceptance(arm):
@@ -62,6 +75,8 @@ def acceptance(arm):
         return "strict"
     if arm in {"direct_graded", "cdea_graded", "legacy_cdea_graded"}:
         return "graded_bounded"
+    if arm in {"direct_observable", "cdea_observable"}:
+        return "observable_sufficient"
     return "bml_ablation" if arm == "bml_direct_fill" else arm
 METRICS = ("CA", "FA", "JRA", "MC", "EOC", "ECR", "EE", "steps", "RAR", "invalid_actions")
 
@@ -171,7 +186,7 @@ def validate_configuration(model, temperature, qwen, settings):
 
 
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False, graded_factorial=False, ranked_factorial=False, progress_recovery="off"):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False, graded_factorial=False, ranked_factorial=False, observable_factorial=False, progress_recovery="off"):
     from diagnostic_progress import MODES
     if progress_recovery not in MODES:
         raise ValueError("Unknown progress recovery mode")
@@ -181,11 +196,13 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
         raise ValueError("Provide distinct explicit development cases")
     validate_configuration(model, temperature, qwen, dict(tools=tools, models=models,
                             diagnostic_tokens=diagnostic_tokens, review_tokens=review_tokens))
-    if sum((factorial, include_cdea_ablation, acquisition_only, graded_factorial, ranked_factorial)) > 1:
+    if sum((factorial, include_cdea_ablation, acquisition_only, graded_factorial, ranked_factorial, observable_factorial)) > 1:
         raise ValueError("Choose only one experimental matrix")
     if ranked_factorial and not validator_advisor:
         raise ValueError("Ranking ablation requires shared observed validator Advisor")
-    selected_arms = (RANKED_ARMS if ranked_factorial else GRADED_ARMS if graded_factorial else ACQUISITION_ARMS if acquisition_only else FACTORIAL_ARMS if factorial else
+    if observable_factorial and not validator_advisor:
+        raise ValueError("Observable comparison requires observation-bound Advisor in every arm")
+    selected_arms = (OBSERVABLE_ARMS if observable_factorial else RANKED_ARMS if ranked_factorial else GRADED_ARMS if graded_factorial else ACQUISITION_ARMS if acquisition_only else FACTORIAL_ARMS if factorial else
                      FOUR_ARMS if include_cdea_ablation else ARMS)
     rng = random.Random(seed)
     order = sorted(cases)
@@ -214,7 +231,7 @@ def verify_plan(root, plan, code_revision):
         raise ValueError("Planned recovery requires observed validator Advisor")
     if (plan.get("schema") != 1 or plan.get("purpose") != "development_only_not_confirmatory_test"
             or plan["code_revision"] != code_revision
-            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS) or not plan["assignments"]):
+            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
     validate_configuration(plan["model"], plan["temperature"], plan["qwen"], plan["settings"])
     if "native_source_fingerprint" in plan and plan["native_source_fingerprint"] != native_source_fingerprint(root):
@@ -225,6 +242,8 @@ def verify_plan(root, plan, code_revision):
         raise ValueError("Unknown Advisor evidence model")
     if tuple(plan["arms"])==RANKED_ARMS and plan.get("advisor_model")!="observed_validator_batches":
         raise ValueError("Ranking ablation requires shared observed validator Advisor")
+    if tuple(plan["arms"])==OBSERVABLE_ARMS and plan.get("advisor_model")!="observed_validator_batches":
+        raise ValueError("Observable comparison requires observation-bound Advisor in every arm")
     cases = [a["case"] for a in plan["assignments"]]
     if len(set(cases)) != len(cases):
         raise ValueError("Duplicate planned case")
@@ -267,9 +286,8 @@ def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_c
                         for arm in plan["arms"]}
             args = SimpleNamespace(api_base=api_base, model=plan["model"], qwen=plan["qwen"],
                                    temperature=plan["temperature"])
-            advisor_context = (validator_advice(runtime.component, runtime.component.load_rules())
-                               if plan.get("advisor_model") == "observed_validator_batches" else nullcontext())
-            with advisor_context, model_client(args, runtime) as sdk:
+            rules = runtime.component.load_rules()
+            with model_client(args, runtime) as sdk:
                 for item in plan["assignments"]:
                     if halted:
                         break
@@ -283,8 +301,12 @@ def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_c
                         try:
                             factory, captured = capturing_hook(snapshot_hooks(runtime,
                                 strict=acceptance(arm) == "strict", bml_ablation=acceptance(arm) == "bml_ablation",
-                                autonomous=acceptance(arm) == "autonomous", graded_bounded=acceptance(arm) == "graded_bounded"))
-                            with ranking_mode(ranking(arm)), progress_mode(plan.get("progress_recovery", "off")):
+                                autonomous=acceptance(arm) == "autonomous", graded_bounded=acceptance(arm) == "graded_bounded",
+                                observable=acceptance(arm) == "observable_sufficient"))
+                            advisor_context = (validator_advice(runtime.component, rules,
+                                observable=acceptance(arm)=="observable_sufficient")
+                                if plan.get("advisor_model") == "observed_validator_batches" else nullcontext())
+                            with advisor_context, ranking_mode(ranking(arm)), progress_mode(plan.get("progress_recovery", "off")):
                                 result = runtime.kernel.dispatch(case, destination, settings[arm], sdk,
                                                                  factory, quota_online.QuotaContext)
                                 ranking_used = current_ranking()
@@ -333,10 +355,19 @@ def arm_record(path, arm, case):
                 or acceptance(arm) == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
                 or acceptance(arm) == "bml_ablation" and gate.get("qualification") != "local_attribution_not_exhaustive_exclusion"):
             raise ValueError("Accepted result lacks its required policy decision")
-    if acceptance(arm) == "graded_bounded" and result["status"] == "accept":
+    if acceptance(arm) in {"graded_bounded", "observable_sufficient"} and result["status"] == "accept":
         qualified = gate.get("qualification")
+        allowed = {"strict_global_exclusion", "bounded_local_configuration_not_global_exclusion"}
+        if acceptance(arm)=="observable_sufficient":
+            allowed.add("observable_local_attribution_not_global_exclusion")
         if (gate.get("decision") != "accept" or any(conditions.get(k) != "supported" for k in "BML")
-                or qualified not in {"strict_global_exclusion", "bounded_local_configuration_not_global_exclusion"}
+                or qualified not in allowed
+                or (qualified == "observable_local_attribution_not_global_exclusion"
+                    and (gate.get("terminal_status") != "resolved_observable_local"
+                         or conditions.get("X") not in {"unknown","supported"}
+                         or (gate.get("observable_competition") or {}).get("qualified") is not True
+                         or (gate.get("observable_competition") or {}).get("positive_or_unassessed_read_rivals")
+                         or (gate.get("observable_competition") or {}).get("pending_discriminative_reads")))
                 or (qualified == "strict_global_exclusion" and conditions.get("X") != "supported")
                 or (qualified == "bounded_local_configuration_not_global_exclusion"
                     and (gate.get("bounded_certificate") or {}).get("X_local") != "supported")):
@@ -424,8 +455,8 @@ def summarize_records(cases, records, arms=ARMS):
             "mean_cdea_minus_direct_fill_tools": mean([by_case[c]["bml_ablation"]["tools"] - by_case[c]["bml_direct_fill"]["tools"] for c in acquisition_pair]),
             "mean_cdea_minus_direct_fill_models": mean([by_case[c]["bml_ablation"]["model_calls"] - by_case[c]["bml_direct_fill"]["model_calls"] for c in acquisition_pair])}
     factorial_comparison = {}
-    if tuple(arms) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS):
-        for left, right in RANKED_CONTRASTS if tuple(arms)==RANKED_ARMS else GRADED_CONTRASTS if tuple(arms) == GRADED_ARMS else FACTORIAL_CONTRASTS:
+    if tuple(arms) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS):
+        for left, right in contrasts(arms):
             if left not in arms or right not in arms:
                 continue
             matched = [c for c in cases if by_case[c][left] and by_case[c][right]]
@@ -607,8 +638,8 @@ def score(root, output):
     acquisition_cases = [case for case in cases if (case, 'bml_ablation') in details and (case, 'bml_direct_fill') in details]
     acquisition_metrics = {metric: mean([details[(c, 'bml_ablation')][metric] - details[(c, 'bml_direct_fill')][metric] for c in acquisition_cases]) for metric in METRICS} if 'bml_direct_fill' in plan['arms'] else None
     factorial_metrics = {}
-    if tuple(plan["arms"]) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS):
-        for left, right in RANKED_CONTRASTS if tuple(plan["arms"])==RANKED_ARMS else GRADED_CONTRASTS if tuple(plan["arms"]) == GRADED_ARMS else FACTORIAL_CONTRASTS:
+    if tuple(plan["arms"]) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS):
+        for left, right in contrasts(plan["arms"]):
             if left not in plan["arms"] or right not in plan["arms"]:
                 continue
             matched = [c for c in cases if (c, left) in details and (c, right) in details]
@@ -653,6 +684,7 @@ def main():
     matrix.add_argument("--factorial", action="store_true", help="A/B/C/D autonomous vs strict, direct-fill vs CDEA")
     matrix.add_argument("--graded-factorial", action="store_true", help="Exploratory autonomous vs graded local discrimination; not global X")
     matrix.add_argument("--ranked-factorial", action="store_true", help="Six arms: direct, legacy and quality ranking crossed with autonomous and graded acceptance")
+    matrix.add_argument("--observable-factorial", action="store_true", help="Six arms: autonomous, graded and observable acceptance crossed with direct and CDEA acquisition")
     matrix.add_argument("--acquisition-only", action="store_true", help="A/B autonomous pair for first live RQ1 development pilot")
     prepare.add_argument("--validator-advisor", action="store_true",
                          help="Use observed validator read batches in every experimental arm")
@@ -683,7 +715,7 @@ def main():
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
                          seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation,
                          cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor, factorial=args.factorial,
-                         acquisition_only=args.acquisition_only, graded_factorial=args.graded_factorial, ranked_factorial=args.ranked_factorial,
+                         acquisition_only=args.acquisition_only, graded_factorial=args.graded_factorial, ranked_factorial=args.ranked_factorial, observable_factorial=args.observable_factorial,
                          progress_recovery=args.progress_recovery)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))

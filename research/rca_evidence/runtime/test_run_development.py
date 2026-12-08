@@ -46,6 +46,45 @@ class DevelopmentTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_plan(root, plan, "abc")
 
+    def test_observable_matrix_frozen_six_arms_and_shared_advisor(self):
+        from run_development import OBSERVABLE_ARMS, contrasts
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            case = root / "benchmark/boutique/admission/41"
+            case.mkdir(parents=True)
+            (case / "tool_cache.json").write_text("{}")
+            (case / "metadata.json").write_text("{}")
+            options = dict(model="fixture",temperature=0.6,qwen=False,tools=20,models=30,
+                diagnostic_tokens=550,review_tokens=550,seed=7,code_revision="abc",observable_factorial=True)
+            with self.assertRaises(ValueError):
+                make_plan(root,["boutique/admission/41"],**options)
+            plan=make_plan(root,["boutique/admission/41"],validator_advisor=True,**options)
+            verify_plan(root,plan,"abc")
+            self.assertEqual(tuple(plan["arms"]),OBSERVABLE_ARMS)
+            self.assertEqual(acquisition("direct_observable"),"direct_fill")
+            self.assertEqual(acceptance("cdea_observable"),"observable_sufficient")
+            self.assertIn(("cdea_graded","cdea_observable"),contrasts(OBSERVABLE_ARMS))
+            del plan["advisor_model"]
+            with self.assertRaises(ValueError):
+                verify_plan(root,plan,"abc")
+
+    def test_observable_report_rejects_unqualified_native_accept(self):
+        with TemporaryDirectory() as directory:
+            path=Path(directory)
+            case="boutique/admission/41"
+            gate={"acceptance_policy":"observable_sufficient","decision":"accept","proposed":"h",
+                  "conditions":{"h":dict(B="supported",M="supported",L="supported",X="unknown")},
+                  "qualification":"observable_local_attribution_not_global_exclusion",
+                  "terminal_status":"resolved_observable_local","observable_competition":{"qualified":False}}
+            rows={"result":{"case":case,"status":"accept","predictions":[{}],"tools":1,"model_calls":2,
+                           "settings":{"tools":20,"models":30,"acquisition":"cdea"}},
+                  "reviews":[{"asrs_decision":gate}],"ledger":[{"step":1}],
+                  "trace":{"steps":[{"action_type":"tool"}]}}
+            for name,value in rows.items():
+                (path/(name+".json")).write_text(json.dumps(value))
+            with self.assertRaises(ValueError):
+                arm_record(path,"cdea_observable",case)
+
     def test_summary_does_not_drop_missing_pairs_or_claim_accuracy(self):
         def row(status, tools, *, x=False):
             return dict(status=status, tools=tools, model_calls=6, settings={"tools": 20, "models": 30},

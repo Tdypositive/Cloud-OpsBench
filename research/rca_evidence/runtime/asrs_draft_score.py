@@ -16,7 +16,7 @@ def terminal_draft(result, events):
     if not events:
         return None,"missing_submit"
     event=events[-1]
-    if event.get("asrs_policy")!="graded_bounded" or event.get("decision")!=status:
+    if event.get("asrs_policy") not in {"graded_bounded","observable_sufficient"} or event.get("decision")!=status:
         return None,"terminal_event_mismatch"
     if event.get("asrs_error"):
         return None,"validator_error"
@@ -46,7 +46,7 @@ def draft_scores(root,output,plan,*,prediction_scores,load_ground_truth):
     rows=[]
     arms={}
     for arm in plan["arms"]:
-        if arm not in {"direct_graded","cdea_graded","legacy_cdea_graded"}:
+        if arm not in {"direct_graded","cdea_graded","legacy_cdea_graded","direct_observable","cdea_observable"}:
             continue
         counts=Counter()
         for item in plan["assignments"]:

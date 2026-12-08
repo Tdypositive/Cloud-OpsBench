@@ -56,6 +56,20 @@ jobs:
           assert p["arms"]["legacy_cdea_graded"]["ranking_mode"]=="legacy"
           print(json.dumps({"ranked_factorial_offline_preflight":p["budget"],"live_model_requests":0}))
           PY
+      - name: Verify observable six-arm matrix offline
+        run: |
+          python research/rca_evidence/runtime/run_development.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --observable-factorial --validator-advisor --model qwen3.8-flash --qwen --tools 100 --models 200 --plan "$RUNNER_TEMP/observable-plan.json"
+          python research/rca_evidence/runtime/run_development.py preflight --plan "$RUNNER_TEMP/observable-plan.json" --out "$RUNNER_TEMP/observable-preflight.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=json.loads((Path(os.environ["RUNNER_TEMP"])/"observable-preflight.json").read_text())
+          assert p["budget"]["planned_runs"]==48
+          assert p["arms"]["direct_observable"]["acquisition"]=="direct_fill"
+          assert p["arms"]["cdea_observable"]["acceptance"]=="observable_sufficient"
+          assert p["live_model_requests"]==0
+          print(json.dumps({"observable_factorial_offline_preflight":p["budget"],"live_model_requests":0}))
+          PY
       - name: Audit inventory source availability through native snapshot adapter
         run: python research/rca_evidence/runtime/inventory_source_audit.py --out "$RUNNER_TEMP/inventory-source-audit.json"
       - name: Audit performance alert context sources through native snapshot adapter

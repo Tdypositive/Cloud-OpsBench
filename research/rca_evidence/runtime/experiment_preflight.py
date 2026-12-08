@@ -70,7 +70,8 @@ def preflight(root, plan, api_base=None):
             r.Settings(goal=r.SNAPSHOT_GOAL, acquisition=acquisition(arm), **plan["settings"])
             if not callable(snapshot_hooks(runtime, strict=acceptance(arm) == "strict",
                             bml_ablation=acceptance(arm) == "bml_ablation",
-                            autonomous=acceptance(arm) == "autonomous", graded_bounded=acceptance(arm) == "graded_bounded")):
+                            autonomous=acceptance(arm) == "autonomous", graded_bounded=acceptance(arm) == "graded_bounded",
+                            observable=acceptance(arm) == "observable_sufficient")):
                 raise ValueError("Invalid stopping hook")
         for item in plan["assignments"]:
             case = item["case"]
