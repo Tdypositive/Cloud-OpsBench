@@ -24,11 +24,12 @@ COMPONENT_SERVICES = dict(COMPONENT_CAUSES, kube_proxy_unavailable="kube-proxy",
 
 
 def component_state_discrimination(ledger, node, cause, binding, mechanism, linkage, info):
-    """Discriminate captured stopped-service predicates, not global availability.
+    """Distinguish the two direct runtime-operation providers on this node.
 
-    Require three positive, exact-node rival status witnesses. Missing,
-    inconsistent, or stopped rivals never count as refutations. B/M/L
-    already establish the target service's independent Node/Pod effect.
+    The independently witnessed kubelet heartbeat or runtime socket failure
+    defines this local operation domain; scheduler/proxy state cannot establish
+    that operation's failure. Unknown out-of-domain rivals remain unknown.
+    Observed stopped/conflicting out-of-domain rivals still block certification.
     """
     if not all(f.verdict == "supported" for f in (binding, mechanism, linkage)):
         return
@@ -37,12 +38,10 @@ def component_state_discrimination(ledger, node, cause, binding, mechanism, link
             or not effect.get("pod_witnesses")):
         return
     refs = binding.positive | mechanism.positive | linkage.positive
-    witnesses, missing, blocked = {}, [], []
+    witnesses, missing, blocked, adverse = {}, [], [], []
     for rival, service in sorted(COMPONENT_SERVICES.items()):
         if rival == cause:
             continue
-        # Inspect all attempts, including unavailable or errored responses.
-        # Never keep only the positive read if the source is contradictory.
         attempts = [(entry, step) for entry, step in zip(ledger.entries, ledger.steps, strict=True)
                     if entry["tool"] == "CheckNodeServiceStatus"
                     and entry["args"].get("node_name") == node
@@ -50,6 +49,8 @@ def component_state_discrimination(ledger, node, cause, binding, mechanism, link
         states = [state(step.observation, node, service)
                   if entry["status"] == "observed" and isinstance(step.observation, str) else None
                   for entry, step in attempts]
+        if "stopped" in states:
+            adverse.append(rival)
         if not attempts:
             missing.append(rival)
         elif all(value == "running" for value in states):
@@ -57,18 +58,29 @@ def component_state_discrimination(ledger, node, cause, binding, mechanism, link
                                 "refs": sorted({entry["step"] for entry, _ in attempts})}
         else:
             blocked.append(rival)
+    peer, = set(COMPONENT_CAUSES) - {cause}
     info["component_discrimination"] = {
         "scope": "captured_same_node_stopped_service_predicates",
-        "missing": missing, "blocked": blocked, "running_witnesses": witnesses,
+        "missing": missing, "blocked": blocked, "adverse": adverse,
+        "operation_peer": peer, "running_witnesses": witnesses,
         "anchor_refs": sorted(refs)}
     if not missing and not blocked:
-        info["bounded_discrimination"] = {
-            "domain": "captured_same_node_stopped_service_predicates",
-            "coverage_refs": sorted(refs | {ref for w in witnesses.values() for ref in w["refs"]}),
-            "rival_counterwitnesses": witnesses,
-            "limits": ["same_node_captured_service_state_only",
-                       "active_service_not_complete_functionality_or_request_path",
-                       "not_same_attempt_or_global_exclusion"]}
+        domain = "captured_same_node_stopped_service_predicates"
+        selected = witnesses
+    elif peer in witnesses and not adverse:
+        domain = "captured_runtime_operation_provider_state_predicates"
+        selected = {peer: witnesses[peer]}
+    else:
+        return
+    info["bounded_discrimination"] = {
+        "domain": domain,
+        "coverage_refs": sorted(refs | {ref for w in selected.values() for ref in w["refs"]}),
+        "rival_counterwitnesses": selected,
+        "outside_domain_causes": sorted(NODE_COMPONENTS - {cause} - set(selected)),
+        "limits": ["same_node_captured_service_state_only",
+                   "active_service_not_complete_functionality_or_request_path",
+                   "outside_domain_causes_not_excluded",
+                   "not_same_attempt_or_global_exclusion"]}
 
 
 def state(raw, node, service):
@@ -225,7 +237,7 @@ def component_certificate_read_plan(ledger, candidate, info, registry, attempted
             or not all(candidate.conditions[k] == "supported" for k in "BML")
             or candidate.conditions["X"] != "unknown"
             or detail.get("scope") != "captured_same_node_stopped_service_predicates"
-            or detail.get("blocked") != [] or not detail.get("missing")):
+            or detail.get("adverse") != [] or detail.get("operation_peer") not in detail.get("missing", ())):
         return None, None
     node = target[5:]
     if not re.fullmatch(RESOURCE_NAME, node):
@@ -240,8 +252,8 @@ def component_certificate_read_plan(ledger, candidate, info, registry, attempted
                and isinstance(step.observation, str) and state(step.observation, node, own) == "stopped"]
     if not anchors or info.get("component_effect", {}).get("node") != node:
         return None, None
-    missing = set(detail["missing"])
-    if not missing <= NODE_COMPONENTS - {cause}:
+    missing = {detail["operation_peer"]}
+    if missing != set(COMPONENT_CAUSES) - {cause}:
         return None, None
     actions, wires = [], {}
     for rival in sorted(missing):
@@ -253,12 +265,12 @@ def component_certificate_read_plan(ledger, candidate, info, registry, attempted
         signature = json.dumps([tool, args], sort_keys=True)
         actions.append(Action(signature, frozenset({rival})))
         wires[signature] = {"tool": tool, "arguments": args}
-    # The whole batch is necessary: one read alone cannot certify coverage.
-    plan = select(Question("Read all missing same-node component status predicates",
+    # The direct peer is mandatory for the finite runtime-operation domain.
+    plan = select(Question("Read the missing same-node direct runtime-operation peer status",
         (Branch("component_discrimination", frozenset(missing), "Re-evaluate explicit running-state counterwitnesses", True),)),
         set(), actions, attempted, remaining, strategy)
     plan["component_certificate_read"] = {"missing_predicates": len(missing),
         "admitted_predicates": len(actions), "anchor_count": len(anchors),
-        "scope": "captured_same_node_stopped_service_predicates"}
+        "scope": "captured_runtime_operation_provider_state_predicates"}
     plan["read_goal_scope"] = "bounded_component_certificate_batch_not_verified_condition"
     return plan, wires.get(plan["selected"])
