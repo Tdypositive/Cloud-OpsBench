@@ -264,9 +264,9 @@ def report(root,output,*,allow_fixture=False):
                     for arm in ARMS},"runs":rows}
 
 
-def score(root,output):
+def score(root,output,*,allow_fixture=False):
     # All result contracts are checked before the official scorer sees labels.
-    diagnostics=report(root,output)
+    diagnostics=report(root,output,allow_fixture=allow_fixture)
     plan=read(output/"plan.json")
     cases=[i["case"] for i in plan["assignments"]]
     statuses={(r["case"],r["arm"]):r["status"] for r in diagnostics["runs"]}
@@ -274,6 +274,9 @@ def score(root,output):
     from evaluation import evaluate_case,load_ground_truth,prediction_scores
     from asrs_draft_score import terminal_draft
     metrics={}
+    # The native evaluator does not count research automatic reads in its
+    # process metrics. Preserve its output exactly and report charged tools
+    # independently, never claim native steps equals total acquisition cost.
     rejected={arm:Counter() for arm in ARMS if FLAGS[arm][1]}
     with TemporaryDirectory(prefix="main-official-") as tmp:
         for (case,arm),status in statuses.items():
@@ -309,7 +312,8 @@ def score(root,output):
         return "correct_accept" if m["JRA"]==1 else "wrong_accept"
     outcomes["outcome_transitions_all_planned"]={a+"->"+b:dict(Counter(
         outcome(c,a)+"->"+outcome(c,b) for c in cases)) for a,b in CONTRASTS}
-    return {"scope":"official_evaluator_unchanged_native_main_traces_development_only",
+    return {"scope":("offline_fixture_evaluator_test_not_experiment" if allow_fixture else
+                     "official_evaluator_unchanged_native_main_traces_development_only"),
             "common_scored_cases":len(common),"planned_cases":len(cases),
             "metrics_on_common_cases":{a:{m:mean([metrics[(c,a)][m] for c in common]) for m in METRICS} for a in ARMS},
             "paired_contrasts":pairs,"paired_interaction":{m:mean([metrics[(c,ARMS[3])][m]-
@@ -319,6 +323,7 @@ def score(root,output):
             "correct_terminal_draft_rejection_rate":{a:v["abstain_correct"]/(v["accept_correct"]+v["abstain_correct"])
                 if v["accept_correct"]+v["abstain_correct"] else None for a,v in rejected.items()},
             "per_case_metrics":[{"case":c,"arm":a,"metrics":m} for (c,a),m in sorted(metrics.items())],
+            "official_process_metric_scope":"native_trace_only_automatic_reads_reported_separately",
             "diagnostics":diagnostics}
 
 
