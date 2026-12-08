@@ -598,6 +598,7 @@ def main(data_root):
         if (stalled["status"] != "abstain" or stalled["predictions"]
                 or len(stalled_calls) != 4
                 or stalled_event.get("review_phase") != "skipped_independent_gate_stalled"
+                or [t["action"] for t in stalled_event.get("stop_transitions",[])] != ["abstain"]
                 or stalled_event.get("review_attempts") or stalled_event.get("asrs_error")
                 or stalled_event.get("asrs_decision",{}).get("terminal_status") != "stalled"):
             raise ValueError("Evidence-first stalled hook fixture failed: " + json.dumps(stalled_event))
@@ -637,7 +638,9 @@ def main(data_root):
                 or deferred_events[0].get("review_attempts")
                 or not deferred_events[0].get("strict_followups")
                 or deferred_events[-1].get("review_phase") != "qualified_stable_evidence"
-                or not deferred_events[-1].get("provisional_prediction")):
+                or not deferred_events[-1].get("provisional_prediction")
+                or [t["action"] for t in deferred_events[0].get("stop_transitions",[])] != ["read","redraft"]
+                or [t["action"] for t in deferred_events[-1].get("stop_transitions",[])] != ["review","provisional"]):
             raise ValueError("Evidence-first fresh review fixture failed: " + json.dumps(deferred_events))
         print(json.dumps({"evidence_first_deferred_fixture": {
             "native_status":deferred["status"], "model_calls":len(issued),
@@ -872,6 +875,8 @@ def main(data_root):
         repair_events = json.loads((path / "evidence-first-repair/reviews.json").read_text(encoding="utf-8"))
         if (repaired["status"] != "accept" or len(repair_events) != 2 or repair_calls.count("review") != 1
                 or repair_events[0].get("review_phase") != "deferred_qualified_alternative"
+                or [t["action"] for t in repair_events[0].get("stop_transitions",[])] != ["repair"]
+                or [t["action"] for t in repair_events[-1].get("stop_transitions",[])] != ["review","accept"]
                 or repair_events[0].get("review_attempts")
                 or repair_events[-1].get("asrs_decision",{}).get("terminal_status") != "resolved_bounded_local"):
             raise ValueError("Evidence-qualified alternative repair fixture failed: " + json.dumps(repair_events))
@@ -920,6 +925,8 @@ def main(data_root):
                 or multi_reads[0]["action"]["arguments"]["resource_type"]!="services"
                 or multi_events[0]["runtime_plans"][0].get("planning_mode")!="alternative_recovery"
                 or multi_events[0].get("review_phase")!="deferred_qualified_alternative"
+                or [t["action"] for t in multi_events[0].get("stop_transitions",[])] != ["read","repair"]
+                or [t["action"] for t in multi_events[-1].get("stop_transitions",[])] != ["review","accept"]
                 or multi_events[0].get("review_attempts") or multi_calls.count("review")!=1
                 or multi_events[-1]["asrs_decision"].get("terminal_status")!="resolved_bounded_local"):
             raise ValueError("Multi-candidate recovery native fixture failed: "+json.dumps(multi_events))
