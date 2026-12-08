@@ -42,6 +42,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
 
     class StrictSnapshotASRS(base):
         """Scope-limited experimental gate over real benchmark observations."""
+        def __init__(self, *args, **kwargs):
+            view = kwargs.get("review_model")
+            self._semantic_review_view = getattr(view, "model", None)
+            super().__init__(*args, **kwargs)
+
         def after_action(self, state, step):
             if step.action_type != "submit" or step.error:
                 return super().after_action(state, step)
@@ -191,7 +196,9 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         if candidate.identity == proposed:
                             shadow = assess_shadow(state, self.ledger, candidate, info,
                                 remaining_models=max(0, self.agent.remaining),
-                                review_tokens=self.settings.review_tokens)
+                                review_tokens=self.settings.review_tokens,
+                                owner=getattr(self.agent, "model", None),
+                                review=self._semantic_review_view)
                             if shadow is not None:
                                 event["performance_semantic_shadow"] = shadow
                             break
