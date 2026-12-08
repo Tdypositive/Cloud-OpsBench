@@ -15,17 +15,24 @@ def bounded_certificate(candidate, info):
         return None
     # Only reviewed domain-specific constructors are accepted. A generic
     # hypothesis list (or a model-supplied confidence) cannot certify K.
-    if (info.get("validator") != "snapshot_service"
-            or candidate.identity.split("@", 1)[0] != "service_protocol_mismatch"
+    cause = candidate.identity.split("@", 1)[0]
+    domains = {
+        "service_protocol_mismatch": {
+            "service_selector_mismatch": "selector_matches_bound_ready_backend",
+            "service_port_mapping_mismatch": "numeric_target_equals_declared_ready_probe_port"},
+        "service_selector_mismatch": {
+            "service_port_mapping_mismatch": "numeric_target_equals_declared_ready_probe_port",
+            "service_protocol_mismatch": "route_protocol_equals_declared_ready_probe_protocol"},
+    }
+    predicates = domains.get(cause)
+    if (info.get("validator") != "snapshot_service" or not predicates
             or proof.get("domain") != "bound_service_backend_declared_route_predicates"
-            or expected != {"service_selector_mismatch", "service_port_mapping_mismatch"}):
+            or expected != set(predicates)):
         return None
     witnesses = proof.get("rival_counterwitnesses", {})
     coverage = set(proof.get("coverage_refs", ()))
     if not coverage or not coverage <= candidate.binding.positive or set(witnesses) != expected:
         return None
-    predicates = {"service_selector_mismatch": "selector_matches_bound_ready_backend",
-                  "service_port_mapping_mismatch": "numeric_target_equals_declared_ready_probe_port"}
     for rival, witness in witnesses.items():
         refs = set(witness.get("refs", ()))
         if not refs or not refs <= candidate.binding.positive or witness.get("predicate") != predicates[rival]:
