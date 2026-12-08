@@ -573,6 +573,37 @@ def main(data_root):
         print(json.dumps({"graded_provisional_hook_fixture":{"native_status":graded["status"],
                          "terminal_status":graded_gate["terminal_status"],"model_calls":len(graded_calls),
                          "tool_calls":graded["tools"],"live_model_requests":0}}))
+        # An independently unqualified lead with exhausted tool budget
+        # must not consume a numbered model review. Keep the same native
+        # fixture observations, but reverse the candidate order.
+        sdk, stalled_calls = scripted_snapshot_check()
+        original_completion = sdk.chat.completions.create
+        def stalled_completion(**kwargs):
+            if kwargs.get("response_format"):
+                raise AssertionError("Stalled evidence must not trigger model review")
+            reply = original_completion(**kwargs)
+            message = reply.choices[0].message
+            if "\nAction: Submit\n" in message.content:
+                prefix, raw = message.content.split("\nAction Input: ", 1)
+                draft = json.loads(raw)
+                rows = draft["top_3_predictions"]
+                draft["top_3_predictions"] = [dict(row, rank=i)
+                    for i, row in enumerate(reversed(rows), 1)]
+                message.content = prefix + "\nAction Input: " + json.dumps(draft)
+            return reply
+        sdk.chat.completions.create = stalled_completion
+        stalled = isolated_dispatch("boutique/admission/41",path / "evidence-first-stalled",
+                                   r.Settings(tools=3),sdk)
+        stalled_event = json.loads((path / "evidence-first-stalled/reviews.json").read_text(encoding="utf-8"))[-1]
+        if (stalled["status"] != "abstain" or stalled["predictions"]
+                or len(stalled_calls) != 4
+                or stalled_event.get("review_phase") != "skipped_independent_gate_stalled"
+                or stalled_event.get("review_attempts") or stalled_event.get("asrs_error")
+                or stalled_event.get("asrs_decision",{}).get("terminal_status") != "stalled"):
+            raise ValueError("Evidence-first stalled hook fixture failed: " + json.dumps(stalled_event))
+        print(json.dumps({"evidence_first_stalled_fixture": {
+            "native_status":stalled["status"], "model_calls":len(stalled_calls),
+            "numbered_reviews":0, "live_model_requests":0}}))
         sdk, service_calls = scripted_service_certificate_check()
         route = isolated_dispatch("boutique/service/25",path / "graded-route",r.Settings(tools=4),sdk)
         route_events = json.loads((path / "graded-route/reviews.json").read_text(encoding="utf-8"))
