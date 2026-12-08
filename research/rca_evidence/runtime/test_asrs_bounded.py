@@ -136,6 +136,21 @@ class BoundedTest(unittest.TestCase):
         self.assertEqual(result["terminal_status"], "provisionally_resolved")
         self.assertEqual(result["decision"], "abstain")
 
+    def test_actionable_other_scope_same_cause_is_not_discharged_by_local_certificate(self):
+        rows = self.rows(self.fixture(proto="UDP"), PROTOCOL)
+        other = PORT+"@app/other"
+        rows.append((Candidate(other,"snapshot",Finding(),Finding(),Finding(),Finding()),
+                     {"competition_scope_key":["other"],"candidate_source":"draft"}))
+        report = {"eligible_rivals":[other],"rivals":[],
+                  "additional_material_candidates":[{"candidate":other,"cause":PORT,
+                      "scope_key":["other"],"state":"unknown_current_read_available"}]}
+        result = self.gate(rows,PROTOCOL,remaining_tools=1,remaining_models=2,
+                           next_action={"tool":"DescribeResource"},next_action_model_cost=2,
+                           competition=report)
+        self.assertEqual(result["terminal_status"],"need_more_evidence")
+        self.assertEqual(result["decision"],"continue")
+        self.assertIsNotNone(result["bounded_certificate"])
+
     def test_conflicting_evidence_never_provisional_or_accepted(self):
         f = self.fixture(proto="UDP")
         f.service(proto="TCP")
