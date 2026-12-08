@@ -247,5 +247,57 @@ class RuntimeBindingTest(unittest.TestCase):
         self.assertIn("other@app/other",result["material_rivals"])
 
 
+
+    def observable_refusal_pod(self):
+        raw = self.raw.replace("Liveness: http-get http://:9555/", "Liveness: grpc <pod>:9556")
+        raw = raw.replace("  Ready True\n", "  Ready True\n  ContainersReady True\n")
+        return raw.replace('Get "http://10.0.0.1:9555/": malformed HTTP response',
+            'rpc error: dial tcp 10.0.0.1:9556: connect: connection refused')
+
+    def observable_port_rows(self, raw):
+        from asrs_snapshot import evaluate_snapshot_candidates
+        self.append("pods","app-rs-p",raw)
+        self.owners()
+        proposal={"root_cause":LIVE_PORT,"fault_object":"app/app"}
+        return (evaluate_snapshot_candidates(self.ledger,[proposal],None,{}),
+                evaluate_snapshot_candidates(self.ledger,[proposal],None,{},observable=True))
+
+    def test_observable_refusal_path_preserves_historical_linkage(self):
+        old,new=self.observable_port_rows(self.observable_refusal_pod())
+        self.assertEqual(old[0][0].conditions["L"],"unknown")
+        self.assertEqual(new[0][0].conditions["L"],"supported")
+        self.assertEqual(new[0][0].linkage.positive,{1,2,3})
+        self.assertEqual(new[0][0].conditions["X"],"unknown")
+        self.assertEqual(new[0][1]["observable_linkage"]["predicate"],
+                         "bound_wrong_endpoint_refusal_ready_peer_and_liveness_restart")
+        self.assertEqual(new[0][1]["next_checks"],[])
+        from asrs_bounded import graded_decide
+        gate=graded_decide(new,proposed=LIVE_PORT+"@app/app",format_valid=True,
+                           remaining_tools=0,remaining_models=0,observable=True)
+        self.assertEqual(gate["decision"],"accept")
+
+    def test_observable_refusal_requires_exact_endpoint_ready_peer_and_effect(self):
+        raw=self.observable_refusal_pod()
+        for variant in (raw.replace("connection refused","timeout"),
+                        raw.replace("dial tcp 10.0.0.1:9556","dial tcp 10.0.0.2:9556"),
+                        raw.replace("Ready: True","Ready: False"),
+                        raw.replace("Container server failed","Container other failed"),
+                        raw+"Warning Unhealthy 1s kubelet Readiness probe failed: timeout\n",
+                        raw.replace("    Restart Count: 2","    Last State: Terminated\n      Reason: OOMKilled\n    Restart Count: 2")):
+            with self.subTest(variant=variant):
+                self.setUp()
+                _,new=self.observable_port_rows(variant)
+                self.assertNotEqual(new[0][0].conditions["L"],"supported")
+
+    def test_observable_refusal_does_not_override_attempted_peer_source(self):
+        self.observable_port_rows(self.observable_refusal_pod())
+        self.ledger.append(SimpleNamespace(step_id=4,action_name="CheckServiceConnectivity",
+            action_input={"namespace":"demo","service_name":"app","port":9555},
+            observation="Connection Failed",error=None))
+        candidate,info=runtime_conditions(self.ledger,{"root_cause":LIVE_PORT,"fault_object":"app/app"},observable=True)
+        self.assertEqual(candidate.conditions["L"],"unknown")
+        self.assertNotIn("observable_linkage",info)
+
+
 if __name__ == "__main__":
     unittest.main()

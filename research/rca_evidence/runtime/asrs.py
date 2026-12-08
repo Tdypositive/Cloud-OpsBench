@@ -77,7 +77,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     return choice
             try:
                 while True:
-                    evaluated = evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules)
+                    evaluated = (evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules, observable=True)
+                                 if observable else evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules))
                     candidates = [candidate for candidate, _ in evaluated]
                     event["asrs_conditions"] = [details for _, details in evaluated]
                     event["candidate_universe"] = "draft_plus_observed_supported_validator_families_not_exhaustive"

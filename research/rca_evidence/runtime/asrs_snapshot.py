@@ -338,7 +338,7 @@ def component_conditions(ledger, proposal, component, rule):
     return Candidate(identity, "snapshot", b, m, l, x), info
 
 
-def evaluate_snapshot(ledger, proposal, component, rules):
+def evaluate_snapshot(ledger, proposal, component, rules, *, observable=False):
     from asrs_component_effect import COMPONENT_CAUSES, component_candidate
     cause = proposal["root_cause"]
     if cause in COMPONENT_CAUSES:
@@ -352,7 +352,7 @@ def evaluate_snapshot(ledger, proposal, component, rules):
     elif cause in STARTUP_CAUSES:
         candidate, info = startup_conditions(ledger, proposal)
     elif cause in RUNTIME_CAUSES:
-        candidate, info = runtime_conditions(ledger, proposal)
+        candidate, info = runtime_conditions(ledger, proposal, observable=observable)
     elif cause in PERFORMANCE_CAUSES:
         candidate, info = performance_conditions(ledger, proposal)
     elif cause in rules:
@@ -447,7 +447,7 @@ def observed_proposals(ledger):
             for cause, target in sorted(identities)]
 
 
-def evaluate_snapshot_candidates(ledger, proposals, component, rules):
+def evaluate_snapshot_candidates(ledger, proposals, component, rules, *, observable=False):
     """Keep the draft untouched; assess observed rivals as additional guards."""
     proposals = list(proposals)
     supplied = {(p["root_cause"], p["fault_object"]) for p in proposals}
@@ -456,6 +456,6 @@ def evaluate_snapshot_candidates(ledger, proposals, component, rules):
                 if (proposal["root_cause"], proposal["fault_object"]) not in supplied)
     evaluated = []
     for proposal, source in rows:
-        candidate, info = evaluate_snapshot(ledger, proposal, component, rules)
+        candidate, info = evaluate_snapshot(ledger, proposal, component, rules, observable=observable)
         evaluated.append((candidate, dict(info, candidate_source=source)))
     return evaluated

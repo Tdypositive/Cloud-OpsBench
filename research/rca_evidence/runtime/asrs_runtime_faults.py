@@ -73,6 +73,7 @@ def probe_evidence(raw):
                  and bool(re.search(r"(?m)^[ \t]+Ready[ \t]+False[ \t]*$", raw)))
     mechanisms, linked = set(), set()
     port_effects = []
+    refused_effects = []
     for kind, config, peer, protocol_cause, port_cause in (
             ("Liveness", live, ready, LIVE_PROTOCOL, LIVE_PORT),
             ("Readiness", ready, live, READY_PROTOCOL, READY_PORT)):
@@ -103,11 +104,23 @@ def probe_evidence(raw):
                     and peer[0] == "grpc" and ready_pod(raw)):
                 port_effects.append({"cause":port_cause,"failed_port":config[1],
                                      "working_candidate_port":peer[1],"pod_ip":ip})
+                # A positive, explicit TCP refusal is stronger than timeout.
+                # Require every recorded failure of this probe to name the
+                # exact wrong endpoint and explicitly report refusal.
+                refused = all(re.search(r"(?i)\bconnection refused\b", msg)
+                              and re.search(r'dial tcp ' + addr + r'(?=[:\s])', msg)
+                              for msg in messages)
+                container_ready = one(body, r"^[ \t]+Ready:[ \t]*(True|False)[ \t]*$") == "True"
+                other_failures = any("Readiness probe failed:" in line for line in events)
+                oom = bool(re.search(r"(?m)^\s*Reason:\s*OOMKilled\s*$", raw))
+                if refused and container_ready and not other_failures and not oom:
+                    refused_effects.append({"cause": port_cause, "failed_port": config[1],
+                                            "ready_peer_port": peer[1], "pod_ip": ip})
     info.update(mechanisms=sorted(mechanisms), linked=sorted(linked),
                 declared_port=port, liveness=list(live), readiness=list(ready),
                 restart_count=int(restart) if restart is not None else None,
                 liveness_killing_observed=killed, captured_not_ready=not_ready,
-                port_effect_candidates=port_effects)
+                port_effect_candidates=port_effects, observable_refused_effects=refused_effects)
     return info
 
 
@@ -162,7 +175,7 @@ def corroborate_liveness_port(ledger, app, binding, evidence, info):
     return frozenset()
 
 
-def runtime_conditions(ledger, proposal):
+def runtime_conditions(ledger, proposal, *, observable=False):
     cause, target = proposal["root_cause"], proposal["fault_object"]
     identity = f"{cause}@{target}"
     b = m = l = x = Finding()
@@ -208,6 +221,23 @@ def runtime_conditions(ledger, proposal):
         context = info if cause == LIVE_PORT else {}
         if (refs := corroborate_liveness_port(ledger, app, b, evidence, context)):
             linked[LIVE_PORT] = refs
+    if observable and cause == LIVE_PORT and cause not in linked:
+        alternatives = evidence.get("observable_refused_effects", [])
+        # Do not override an explicit contradictory or unavailable peer
+        # response: this alternative is for an unrequested source only.
+        peer = alternatives[0] if len(alternatives) == 1 else None
+        attempted_peer = peer and any(e["tool"] == "CheckServiceConnectivity"
+            and e["args"].get("namespace") == ledger.namespace
+            and e["args"].get("service_name") == app
+            and e["args"].get("port") == peer["ready_peer_port"] for e in ledger.entries)
+        if peer and not attempted_peer:
+            linked[cause] = b.positive
+            info["observable_linkage"] = dict(peer, refs=sorted(b.positive),
+                predicate="bound_wrong_endpoint_refusal_ready_peer_and_liveness_restart",
+                limits=["captured_local_effect_only","not_complete_listener_inventory",
+                        "not_same_attempt_counterfactual"])
+            info["next_checks"] = []
+            info["next_check_obligations"] = []
     if cause in linked:
         l = Finding(linked[cause])
         probe_discrimination(cause, b, l, evidence, pod, info)
