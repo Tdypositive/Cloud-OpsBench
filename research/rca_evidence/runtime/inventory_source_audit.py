@@ -15,6 +15,13 @@ from observation_helpers import response_status
 
 ROOT = Path(__file__).resolve().parents[3]
 RESOURCE_TYPES = ("secrets", "serviceaccounts", "resourcequotas")
+# The native adapter canonicalizes resourcequotas to singular resourcequota.
+# Audit both capture spellings without changing the native adapter.
+RESOURCE_ALIASES = {
+    "secrets": ("secrets", "secret"),
+    "serviceaccounts": ("serviceaccounts", "serviceaccount", "sa"),
+    "resourcequotas": ("resourcequotas", "resourcequota"),
+}
 
 
 def inventory_status(raw):
@@ -39,9 +46,18 @@ def inventory_status(raw):
 
 def captured_plain(cache, kind, namespace):
     rows = [raw for tool,args,raw in parsed_queries(cache)
-            if tool=="GetResources" and args.get("resource_type")==kind
+            if tool=="GetResources" and args.get("resource_type") in RESOURCE_ALIASES[kind]
             and args.get("namespace")==namespace and inventory_query(args)
             and not any(args.get(flag) for flag in ("show_labels","output_wide","output_yaml"))]
+    return combined_capture_status(rows)
+
+
+def raw_plain(raw, kind, namespace):
+    commands = [f"kubectl get {alias} -n {namespace}" for alias in RESOURCE_ALIASES[kind]]
+    return combined_capture_status([raw[command] for command in commands if command in raw])
+
+
+def combined_capture_status(rows):
     if not rows:
         return "not_captured"
     states = {inventory_status(raw) for raw in rows}
@@ -69,8 +85,7 @@ def probe(root, *, category=None):
             result={}
             for kind in RESOURCE_TYPES:
                 capture=captured_plain(cache,kind,"boutique")
-                command=f"kubectl get {kind} -n boutique"
-                original=inventory_status(raw[command]) if command in raw else "not_captured"
+                original=raw_plain(raw,kind,"boutique")
                 try:
                     value=native.GetResources(resource_type=kind,namespace="boutique")
                     returned=inventory_status(value)
@@ -84,7 +99,7 @@ def probe(root, *, category=None):
             rows.append({"case":case,"inventories":result})
     if not rows:
         raise ValueError("No cases for inventory audit")
-    return {"schema":1,"scope":"offline_inventory_source_availability_not_absence_or_diagnosis",
+    return {"schema":2,"scope":"offline_inventory_source_availability_not_absence_or_diagnosis",
             "cases":len(rows),"category":category,"cache_statuses":summary,
             "raw_capture_statuses":raw_summary,"native_return_statuses":native_summary,
             "cache_to_native":cross,"case_rows":rows,"live_model_requests":0}
