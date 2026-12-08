@@ -34,6 +34,20 @@ class RuntimeAuditTest(unittest.TestCase):
         self.assertEqual(last["plans"][0]["rival_states"], {"unknown_no_validated_offer": 1})
         self.assertEqual(last["automatic_reads"][0]["status"], "read")
 
+    def test_stop_transitions_omit_raw_fields(self):
+        event=self.event()
+        marker="sensitive_untrusted_marker"
+        event["stop_transitions"]=[{"action":"review","reason":"qualified_stable_evidence",
+                                     "minimum_tools":0,"minimum_models":1,"draft":marker},
+                                   {"action":marker,"reason":marker,"minimum_models":marker}]
+        out=summarize_events([event])
+        self.assertNotIn(marker,json.dumps(out))
+        rows=out["last_review"]["stop_transitions"]
+        self.assertEqual(rows[0],{"action":"review","reason":"qualified_stable_evidence",
+                                  "minimum_tools":0,"minimum_models":1})
+        self.assertEqual(rows[1]["action"],"other")
+        self.assertIsNone(rows[1]["minimum_models"])
+
     def test_relation_state_counts_never_export_raw_witness(self):
         event=self.event()
         marker="sensitive_untrusted_marker"
