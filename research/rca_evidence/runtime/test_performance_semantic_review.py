@@ -84,5 +84,37 @@ class SemanticReviewTest(unittest.TestCase):
         self.assertIsNotNone(validate_response(p,a))
 
 
+    def test_semantic_source_plan_completes_only_missing_listed_files(self):
+        from pydantic import BaseModel
+        from snapshot_read_plan import snapshot_read_plan
+        class SourceArgs(BaseModel):
+            app_name: str
+            file_path: str
+        ledger,c,info=self.fixture(full=False)
+        registry={"GetSourceCode":SimpleNamespace(args_schema=SourceArgs)}
+        self.assertEqual(len(info["semantic_source_checks"]),1)
+        for strategy in ("direct_fill","cdea"):
+            plan,action=snapshot_read_plan([(c,info)],c.identity,ledger,registry,set(),1,strategy,
+                                           multi_candidate=True)
+            self.assertEqual(action["arguments"],{"app_name":"app","file_path":"helper.go"})
+            self.assertEqual(plan["candidate_read_sets"][0]["read_scope"],"semantic_review_input")
+            self.assertEqual(plan["candidate_read_sets"][0]["condition_targets"],[])
+            _,blocked=snapshot_read_plan([(c,info)],c.identity,ledger,registry,set(),0,strategy,
+                                         multi_candidate=True)
+            self.assertIsNone(blocked)
+        full,c2,info2=self.fixture()
+        self.assertEqual(info2["semantic_source_checks"],[])
+        self.assertEqual(c2.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+
+    def test_failed_source_read_is_not_retried(self):
+        ledger,c,info=self.fixture(full=False)
+        ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name="GetSourceCode",
+            action_input={"app_name":"app","file_path":"helper.go"},observation="",error="unavailable"))
+        c,info=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},
+                                      observable=True)
+        self.assertEqual(info["semantic_source_checks"],[])
+        self.assertEqual(c.conditions["M"],"unknown")
+
+
 if __name__=="__main__":
     unittest.main()
