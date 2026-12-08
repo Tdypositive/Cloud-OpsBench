@@ -13,14 +13,14 @@ import re
 
 VERDICTS = frozenset(("unknown", "supported", "refuted", "conflict"))
 STATUSES = frozenset(("accept", "abstain", "max_steps", "format_incomplete", "run_failure", "continue"))
-TERMINALS = frozenset(("unresolved", "need_more_evidence", "stalled", "provisionally_resolved", "resolved_strict", "resolved_bounded_local", "resolved_observable_local"))
+TERMINALS = frozenset(("unresolved", "need_more_evidence", "stalled", "provisionally_resolved", "resolved_strict", "resolved_bounded_local", "resolved_observable_local", "resolved_observable_semantic"))
 REASONS = frozenset(("unique_qualified_proposal", "unique_local_bml_proposal", "multiple_local_bml_candidates",
     "multiple_qualified_candidates", "proposal_not_qualified_candidate", "invalid_submission_format",
     "evidence_conflict", "no_candidate_in_scope", "incomplete_or_refuted_conditions",
     "local_attribution_residual_uncertainty", "material_rival_or_conflict", "bounded_local_discrimination",
     "fresh_review_required", "review_guard", "provisional_review_guard", "automatic_read_not_executed",
     "review_budget_exhausted", "numbered_review_unvalidated", "review_evidence_changed",
-    "qualified_alternative_requires_fresh_draft", "observable_local_sufficiency", "unreviewed_provisional_not_native_accept"))
+    "qualified_alternative_requires_fresh_draft", "observable_local_sufficiency", "unreviewed_provisional_not_native_accept", "observable_semantic_assisted"))
 RIVAL_STATES = frozenset(("not_bound", "ambiguous_identity", "conflicting_evidence",
     "locally_refuted_not_global_exclusion", "local_bml_supported", "unknown_capture_counterwitness_only",
     "unknown_no_validated_offer", "unknown_no_admitted_batch", "unknown_budget_blocked",
@@ -28,7 +28,7 @@ RIVAL_STATES = frozenset(("not_bound", "ambiguous_identity", "conflicting_eviden
 READ_STATES = frozenset(("read", "no_new_read", "budget"))
 ARMS = frozenset(("historical", "strict", "bml_ablation", "bml_direct_fill",
     "direct_autonomous", "cdea_autonomous", "direct_strict", "cdea_strict", "direct_graded", "cdea_graded",
-    "legacy_cdea_autonomous", "legacy_cdea_graded", "direct_observable", "cdea_observable"))
+    "legacy_cdea_autonomous", "legacy_cdea_graded", "direct_observable", "cdea_observable", "direct_semantic_shadow", "cdea_semantic_shadow", "direct_semantic_assisted", "cdea_semantic_assisted"))
 
 
 def token(value, allowed):
