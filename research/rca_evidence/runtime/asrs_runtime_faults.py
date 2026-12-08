@@ -9,8 +9,9 @@ import ipaddress
 
 from asrs_decision import Candidate, Finding
 from asrs_competitors import exclusion
-from asrs_workload import bound_pod, app_pods, top_field
-from asrs_scheduling import observed_rows, quantity
+from asrs_workload import bound_pod, app_pods, top_field, ready_pod
+from asrs_scheduling import observed_rows, quantity, check
+from observation_helpers import named
 
 LIVE_PROTOCOL = "liveness_probe_incorrect_protocol"
 LIVE_PORT = "liveness_probe_incorrect_port"
@@ -71,6 +72,7 @@ def probe_evidence(raw):
     not_ready = (bool(re.search(r"(?m)^[ \t]+Ready:[ \t]*False[ \t]*$", raw))
                  and bool(re.search(r"(?m)^[ \t]+Ready[ \t]+False[ \t]*$", raw)))
     mechanisms, linked = set(), set()
+    port_effects = []
     for kind, config, peer, protocol_cause, port_cause in (
             ("Liveness", live, ready, LIVE_PROTOCOL, LIVE_PORT),
             ("Readiness", ready, live, READY_PROTOCOL, READY_PORT)):
@@ -89,15 +91,23 @@ def probe_evidence(raw):
                 linked.add(protocol_cause)
         # Explicit config disagreement is M only. The other declared port
         # is not a complete listener census, even if this attempt timed out.
-        target_failure = any(re.search(r'(?:service "|dial tcp |http://)' + addr + r'(?=["/ :])', msg)
-                             and re.search(r"timeout|connection refused|deadline exceeded", msg, re.I)
-                             for msg in messages)
-        if config[0] == peer[0] and config[1] != port and peer[1] == port and target_failure:
+        target_failures = [bool(re.search(r'(?:service "|dial tcp |http://)' + addr + r'(?=["/ :])', msg)
+                             and re.search(r"timeout|connection refused|deadline exceeded", msg, re.I))
+                             for msg in messages]
+        if config[0] == peer[0] and config[1] != port and peer[1] == port and any(target_failures):
             mechanisms.add(port_cause)
+            # Liveness can be independently corroborated by an observed
+            # working readiness endpoint at the same bound Pod. Readiness
+            # failures do not establish that the liveness peer succeeded.
+            if (kind == "Liveness" and effect and all(target_failures)
+                    and peer[0] == "grpc" and ready_pod(raw)):
+                port_effects.append({"cause":port_cause,"failed_port":config[1],
+                                     "working_candidate_port":peer[1],"pod_ip":ip})
     info.update(mechanisms=sorted(mechanisms), linked=sorted(linked),
                 declared_port=port, liveness=list(live), readiness=list(ready),
                 restart_count=int(restart) if restart is not None else None,
-                liveness_killing_observed=killed, captured_not_ready=not_ready)
+                liveness_killing_observed=killed, captured_not_ready=not_ready,
+                port_effect_candidates=port_effects)
     return info
 
 
@@ -116,6 +126,39 @@ def memory_context(raw):
             "sandbox_oom_hint": bool(re.search(r"(?m)^\s*Warning\s+FailedCreatePodSandBox\b.*container init was OOM-killed", raw)),
             "container_oom_state_observed": bool(re.search(r"(?m)^[ \t]+Reason:[ \t]*OOMKilled[ \t]*$", raw)),
             "causal_limit_attribution": "unverified"}
+
+
+def corroborate_liveness_port(ledger, app, binding, evidence, info):
+    effects = evidence.get("port_effect_candidates", [])
+    if len(effects) != 1 or effects[0]["cause"] != LIVE_PORT:
+        return frozenset()
+    effect = effects[0]
+    port, ip = effect["working_candidate_port"], effect["pod_ip"]
+    # The native cache may return Connection failed even for a missing key.
+    # Only a positive address-bound observation can corroborate the peer.
+    matching = [(e, step.observation) for e, step in zip(ledger.entries, ledger.steps, strict=True)
+                if e["tool"] == "CheckServiceConnectivity"
+                and e["args"].get("namespace") == ledger.namespace
+                and e["args"].get("service_name") == app and e["args"].get("port") == port]
+    expected = re.compile(re.escape(app) + r" \\(" + re.escape(ip) + ":" + str(port)
+                          + r"\\) open\\s+Connection Succeeded\\s*")
+    if matching and all(e["status"] == "observed" and isinstance(raw,str)
+                        and expected.fullmatch(raw.strip()) for e,raw in matching):
+        refs = frozenset(e["step"] for e,_ in matching) | binding.positive
+        info["port_effect_corroboration"] = dict(effect, refs=sorted(refs),
+            scope="captured_ready_peer_endpoint_and_liveness_restart",
+            limits=["not_listener_inventory","not_same_probe_attempt","timing_counterfactual_unverified"])
+        return refs
+    if not matching:
+        for e, raw in observed_rows(ledger):
+            if e["step"] in binding.positive and named(raw, ledger.namespace, app):
+                info["next_checks"] = [check("CheckServiceConnectivity",
+                    {"namespace":ledger.namespace,"service_name":app,"port":port},e["step"],
+                    "The ready peer endpoint is independently observed open at the bound Pod IP.",
+                    "The observation does not corroborate the bound peer endpoint.")]
+                info["read_goal_kind"] = "local_link_test"
+                break
+    return frozenset()
 
 
 def runtime_conditions(ledger, proposal):
@@ -158,6 +201,9 @@ def runtime_conditions(ledger, proposal):
         m = Finding(b.positive)
     if cause in evidence["linked"]:
         l = Finding(b.positive)
+    elif cause == LIVE_PORT and cause in evidence["mechanisms"]:
+        if (refs := corroborate_liveness_port(ledger, app, b, evidence, info)):
+            l = Finding(refs)
     rivals = {rival: Finding(b.positive) for rival in evidence["linked"] if rival != cause}
     x = exclusion(CAUSES - {cause}, rivals)
     return finish()
