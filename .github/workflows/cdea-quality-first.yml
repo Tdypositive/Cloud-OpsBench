@@ -56,5 +56,7 @@ jobs:
           assert p["arms"]["legacy_cdea_graded"]["ranking_mode"]=="legacy"
           print(json.dumps({"ranked_factorial_offline_preflight":p["budget"],"live_model_requests":0}))
           PY
+      - name: Audit inventory source availability through native snapshot adapter
+        run: python research/rca_evidence/runtime/inventory_source_audit.py --out "$RUNNER_TEMP/inventory-source-audit.json"
       - name: Run actual frozen runtime replay and verify safe telemetry
         run: python research/rca_evidence/runtime/audit_runtime_imports.py
