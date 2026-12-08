@@ -46,8 +46,21 @@ def main():
     if duplicate_fixture:
         assert paths
         steps.insert(4,steps[3])  # repeat the exact first observed source read
-    def scripted():
-        queue=iter(steps)
+    continuation_fixture=os.environ.get("RCA_NATIVE_CONTINUATION_FIXTURE","")
+    loop_fixture=os.environ.get("RCA_NATIVE_LOOP_FIXTURE")=="1"
+    assert continuation_fixture in {"","resume","repeat"}
+    assert not (continuation_fixture and (duplicate_fixture or loop_fixture))
+    reference_steps=list(steps)
+    if continuation_fixture:
+        assert mode=="asrs"
+        steps=steps[:3]+[("Submit",draft)]+(steps[3:] if continuation_fixture=="resume" else [("Submit",draft)])
+    if loop_fixture:
+        assert mode=="cdea" and not duplicate_fixture
+        steps=steps[:4]+[steps[3]]*4
+    expected_status="stalled_no_progress" if loop_fixture else "abstain" if continuation_fixture=="repeat" else "accept"
+
+    def scripted(actions):
+        queue=iter(actions)
         calls=[]
         redrafted=False
         def completion(**kw):
@@ -92,13 +105,13 @@ def main():
         return completion,calls
     with TemporaryDirectory(prefix="native-four-arm-") as tmp:
         root=Path(tmp)
-        ref,ref_calls=scripted()
+        ref,ref_calls=scripted(reference_steps)
         with metadata_canary(ROOT/"benchmark"/case) as isolation:
             baseline(ROOT,case,root/"reference",model="fixture",temperature=0.6,steps=20,
                      diagnostic_tokens=550,qwen=True,endpoint="http://127.0.0.1:1",
                      secret="offline-fixture",fixture=guarded_completion(ref,isolation))
         verify_isolation(isolation)
-        completion,calls=scripted()
+        completion,calls=scripted(steps)
         out=root/"arm"
         with metadata_canary(ROOT/"benchmark"/case) as isolation:
             if mode=="baseline":
@@ -121,12 +134,16 @@ def main():
         verify_isolation(isolation)
         diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
         reference=[kw for kind,kw in ref_calls if kind=="diagnostic"]
-        assert len(reference)==len(steps)
+        assert len(reference)==len(reference_steps)
         assert len(diagnostics) in ({len(steps),len(steps)+1} if mode=="combined" else {len(steps)})
         assert diagnostics[0]==reference[0],"First native diagnostic request differs"
         if not cdea:
-            assert diagnostics==reference,"Acquisition-disabled diagnostic prompts changed"
-        if result["status"]!="accept":
+            if continuation_fixture:
+                assert diagnostics[:4]==reference[:4]
+                assert "Evidence is not yet sufficient to stop." in diagnostics[4]["messages"][0]["content"]
+            else:
+                assert diagnostics==reference,"Acquisition-disabled diagnostic prompts changed"
+        if result["status"]!=expected_status:
             events=json.loads((out/"reviews.json").read_text()) if (out/"reviews.json").is_file() else []
             journal=[json.loads(line) for line in (out/"model.jsonl").read_text().splitlines()]
             print(json.dumps({"native_main_failure":mode,"status":result["status"],
@@ -136,7 +153,7 @@ def main():
                            "asrs_error":e.get("asrs_error"),
                            "semantic_status":(e.get("performance_semantic_shadow") or {}).get("status"),
                            "followups":len(e.get("strict_followups",[]))} for e in events]}))
-        assert result["status"]=="accept", (mode,result["status"])
+        assert result["status"]==expected_status, (mode,result["status"],expected_status)
         if duplicate_fixture:
             assert result.get("reused_native_attempts",0)==int(cdea)
             native_trace=json.loads((out/"trace.json").read_text())
@@ -150,10 +167,16 @@ def main():
                 assert original["observation"] not in e["observation"]
                 assert original["observation"] in after["prompt"]
                 print(json.dumps({"native_duplicate_receipt":mode,"reused":1,"raw_source_preserved":True,"duplicate_payload_removed":True}))
+        if loop_fixture:
+            assert result["reused_native_attempts"]==4
+            native_trace=json.loads((out/"trace.json").read_text())
+            assert native_trace["steps"][-1]["action_input"]["loop_termination"] is True
+            assert not result["predictions"]
+            print(json.dumps({"native_reuse_loop":"stalled_no_progress","reuse_attempts":4,"synthetic_submission":False}))
         assert result["model_calls"]==len(calls)
         assert result["cdea"]==cdea and result["asrs"]==asrs
-        assert sum(k=="semantic" for k,_ in calls)==int(asrs)
-        assert sum(k=="numbered" for k,_ in calls)==int(asrs)
+        assert sum(k=="semantic" for k,_ in calls)==int(asrs and expected_status=="accept")
+        assert sum(k=="numbered" for k,_ in calls)==int(asrs and expected_status=="accept")
         if mode!="baseline":
             ledger=json.loads((out/"ledger.json").read_text())
             events=json.loads((out/"reviews.json").read_text())
@@ -171,7 +194,14 @@ def main():
                                for kw in diagnostics)
             assert sum(row.get("status")=="read" for row in advice)<=len(automatic)
             if asrs:
-                assert events[-1]["decision"]=="accept" and not events[-1].get("asrs_error")
+                assert events[-1]["decision"]==expected_status and not events[-1].get("asrs_error")
+                if continuation_fixture:
+                    assert len(events)==2 and events[0]["decision"]=="continue"
+                    assert events[0]["native_continuation"]["scope"]=="model_directed_investigation_not_tool_selection"
+                    assert events[0]["runtime_plan"]["selected"] is None
+                    assert "native_continuation" not in events[-1]
+                    print(json.dumps({"native_asrs_continuation":continuation_fixture,"outcome":expected_status,
+                                      "continuations":1,"automatic_reads":0}))
         # Validate actual completed native traces through the same main
         # experiment result guard; offline fixtures cannot be scored as live.
         from native_main_experiment import make_plan,arm_record,write_execution,ARMS
@@ -187,7 +217,7 @@ def main():
             pass
         else:
             raise AssertionError("Offline fixture admitted as a paid experiment result")
-        retained=None if duplicate_fixture else os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
+        retained=None if duplicate_fixture or continuation_fixture or loop_fixture else os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
         if retained:
             from native_main_experiment import arm_path,write,read
             target=Path(retained).resolve()
