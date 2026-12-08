@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 from pydantic import BaseModel
 from cdea_actions import Check
-from diagnostic_progress import (plan_recovery_offer, publish_recovery_offer,
-                                 consume_recovery_offer, progress_mode, guidance)
+from diagnostic_progress import (plan_recovery_offer, bind_recovery_hook,
+                                 current_recovery_offer, progress_mode, guidance)
 
 
 class Args(BaseModel):
@@ -61,18 +61,25 @@ class RecoveryPlanTests(unittest.TestCase):
         wrong=replace(candidate("fresh"),tool="Unregistered")
         self.assertEqual(self.plan([bad,wrong])["status"],"no_unattempted_admitted_read")
 
-    def test_publisher_uses_fresh_pool_and_round_binding(self):
+    def test_dispatch_hook_replans_from_current_model_state_and_budget(self):
         planned=("current evidence gap",[candidate("fresh")],[1])
+        hook=SimpleNamespace(registry=self.registry,tools=SimpleNamespace(remaining=4),
+                             settings=SimpleNamespace(acquisition="direct_fill"))
+        factory=bind_recovery_hook(lambda: hook)
         with patch("advisor_plan.current_choices",return_value=planned) as build:
             with progress_mode("planned_guidance"):
-                publish_recovery_offer(self.state,self.registry,4,"direct_fill")
+                self.assertEqual(current_recovery_offer(self.state)["status"],"no_current_advisor_offer")
+                self.assertIs(factory(),hook)
+                offer=current_recovery_offer(self.state)
                 build.assert_called_once_with(self.state,self.registry,4)
-                offer=consume_recovery_offer(self.state)
                 self.assertEqual(offer["status"],"selected")
                 self.assertIn('"name": "fresh"',guidance("prompt",{"reason":"repeated_unparsed_output"},offer))
-                self.assertEqual(consume_recovery_offer(self.state)["status"],"no_current_advisor_offer")
-                publish_recovery_offer(self.state,self.registry,4,"cdea")
-                self.state.history.append(step(4,"failed"))
-                self.assertEqual(consume_recovery_offer(self.state)["status"],"no_current_advisor_offer")
-            publish_recovery_offer(self.state,self.registry,4,"cdea")
-            self.assertEqual(consume_recovery_offer(self.state)["status"],"no_current_advisor_offer")
+                self.state.history.append(step(4,"fresh"))
+                self.assertEqual(current_recovery_offer(self.state)["status"],"no_unattempted_admitted_read")
+                hook.tools.remaining=0
+                self.assertEqual(current_recovery_offer(self.state)["status"],"no_tool_budget")
+                with self.assertRaises(RuntimeError):
+                    factory()
+            self.assertEqual(current_recovery_offer(self.state)["status"],"no_current_advisor_offer")
+            factory()
+            self.assertEqual(current_recovery_offer(self.state)["status"],"no_current_advisor_offer")

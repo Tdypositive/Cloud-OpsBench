@@ -18,6 +18,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
     rules = engine.component.load_rules()
     base = engine.component.ComponentASRS
     options = dict(component_rules=rules, controller_route=True, template_route=True, workload_route=True)
+    from diagnostic_progress import bind_recovery_hook
     if autonomous:
         class AutonomousSnapshot(base):
             """Same research harness and tool history; native format-only submit."""
@@ -28,9 +29,9 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         "review_attempts": [], "draft": step.action_input})
                     return step
                 return super().after_action(state, step)
-        return partial(AutonomousSnapshot, **options)
+        return bind_recovery_hook(partial(AutonomousSnapshot, **options))
     if not strict and not bml_ablation and not graded_bounded:
-        return partial(base, **options)
+        return bind_recovery_hook(partial(base, **options))
 
     from claim_integration import ClaimHooks
     from numbered_review import ReviewPacket
@@ -195,7 +196,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 event["asrs_decision"] = dict(result, decision="abstain", reason="review_guard")
             return hold(state, step, event, "abstain", "Snapshot ASRS: " + event["asrs_decision"]["reason"])
 
-    return partial(StrictSnapshotASRS, **options)
+    return bind_recovery_hook(partial(StrictSnapshotASRS, **options))
 
 
 def incident_hooks(engine, *, legacy=False, strict=False):

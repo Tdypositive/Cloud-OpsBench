@@ -1514,7 +1514,8 @@ def main(data_root):
         planned_journal=[json.loads(line) for line in (planned_folder/"model.jsonl").read_text(encoding="utf-8").splitlines()]
         planned_events=[row["progress_recovery"] for row in planned_journal if "progress_recovery" in row]
         if (planned_result["status"]!="accept" or len(planned_prompts)<5 or MARKER not in planned_prompts[4]
-                or not planned_events or any(event.get("planner_status")=="no_current_advisor_offer" for event in planned_events)):
+                or not planned_events or not any(event.get("planner_status")=="selected" for event in planned_events)
+                or "Current independently admitted CDEA read" not in planned_prompts[4]):
             raise ValueError("Actual Advisor recovery bridge failed: "+json.dumps({"status":planned_result["status"],"events":planned_events}))
         print(json.dumps({"native_planned_progress_fixture":{"status":planned_result["status"],
                          "diagnostic_calls":len(planned_prompts),"recovery_events":planned_events,

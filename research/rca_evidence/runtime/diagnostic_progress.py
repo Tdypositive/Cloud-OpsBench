@@ -13,7 +13,7 @@ from observation_helpers import response_status
 
 MODES = ("off", "shadow", "guidance", "planned_guidance")
 _MODE = ContextVar("pre_submit_progress_mode", default="off")
-_OFFER = ContextVar("pre_submit_recovery_offer", default=None)
+_HOOK = ContextVar("pre_submit_recovery_hook", default=None)
 MARKER = "## Research diagnostic progress recovery"
 
 
@@ -22,11 +22,11 @@ def progress_mode(mode):
     if mode not in MODES:
         raise ValueError("Unknown progress recovery mode")
     token = _MODE.set(mode)
-    offer_token = _OFFER.set(None)
+    hook_token = _HOOK.set(None)
     try:
         yield
     finally:
-        _OFFER.reset(offer_token)
+        _HOOK.reset(hook_token)
         _MODE.reset(token)
 
 
@@ -169,27 +169,31 @@ def plan_recovery_offer(state, planned, registry, remaining, strategy):
     return {"status": "selected", "eligible": len(allowed), "wire": wire}
 
 
-def publish_recovery_offer(state, registry, remaining, strategy):
-    """Called by the actual archived Advisor before the model request.
+def bind_recovery_hook(factory):
+    """Bind actual dispatch-local hook; the model reads its current registry and budget.
 
-    Rebuild the current pool using all observed history, not a cache of prior
-    suggestions. No action is executed here. Bind the offer to this exact
-    state and history position; never reuse it in another task or round.
+    A prompt builder may use a copied state or filtered history. Use the model's
+    actual state instead, and never persist an offer between model requests.
     """
-    if current_mode() != "planned_guidance":
-        return
-    _OFFER.set(None)
-    if assess(state.history) is None:
-        return
+    def create(*args, **kwargs):
+        hook = factory(*args, **kwargs)
+        if current_mode() == "planned_guidance":
+            if _HOOK.get() is not None:
+                raise RuntimeError("Multiple recovery hooks in one dispatch")
+            _HOOK.set(hook)
+        return hook
+    return create
+
+
+def current_recovery_offer(state):
+    hook = _HOOK.get()
+    if hook is None:
+        return {"status": "no_current_advisor_offer", "eligible": 0}
     from advisor_plan import current_choices
-    planned = current_choices(state, registry, remaining)
-    offer = plan_recovery_offer(state, planned, registry, remaining, strategy)
-    _OFFER.set((state, len(state.history), offer))
-
-
-def consume_recovery_offer(state):
-    bound = _OFFER.get()
-    _OFFER.set(None)
-    if bound is not None and bound[0] is state and bound[1] == len(state.history):
-        return bound[2]
-    return {"status": "no_current_advisor_offer", "eligible": 0}
+    from cdea import remaining_tools
+    remaining = remaining_tools(hook.tools)
+    if remaining <= 0:
+        return {"status": "no_tool_budget", "eligible": 0}
+    planned = current_choices(state, hook.registry, remaining)
+    return plan_recovery_offer(state, planned, hook.registry, remaining,
+                               hook.settings.acquisition)
