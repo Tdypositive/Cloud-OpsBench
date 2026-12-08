@@ -1,0 +1,179 @@
+name: Seventh pilot private trace mechanism audit (offline)
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths: ['.github/workflows/rca-seventh-private-trace-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fc3d85742f0f161df7130a525f2e5f67826e989a
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-private-replay-encrypted
+          run-id: 48113053980
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/seventh-recovery/encrypted
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-development-pilot-results
+          run-id: 48113053980
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/seventh-recovery/results
+      - name: Verify and restore encrypted trace in isolated runner directory
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, hashlib, json, tarfile, subprocess, sys
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from private_trace_archive import collect
+          base=Path(os.environ["RUNNER_TEMP"])/"seventh-recovery"
+          sealed=base/"encrypted/replay.gpg"
+          report=json.loads((base/"encrypted/archive-report.json").read_text())
+          assert report["complete_arms"]==report["planned_arms"]==48
+          assert report["encrypted"] is True and report["missing_arms"]==0
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="36cf6977a476dc09d206f7e1cfb2fdf587cf9f5475e5271d8b923ba7ff9d11d4"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          root=base/"runs"
+          root.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as temp:
+              plain=Path(temp)/"replay.tar.gz"
+              result=subprocess.run(["gpg","--homedir",temp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
+              del secret
+              if result.returncode:
+                  sys.exit("Archive decryption failed")
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  names=[m.name for m in members]
+                  assert len(names)==len(set(names)) and "archive-manifest.json" in names
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  manifest=json.load(tar.extractfile("archive-manifest.json"))
+                  assert manifest["complete_arms"]==manifest["planned_arms"]==48 and not manifest["missing"]
+                  assert set(names)==set(manifest["sha256"])|{"archive-manifest.json"}
+                  for m in members:
+                      if m.name=="archive-manifest.json":
+                          continue
+                      raw=tar.extractfile(m).read()
+                      assert hashlib.sha256(raw).hexdigest()==manifest["sha256"][m.name]
+                      target=root/m.name
+                      assert target.resolve().is_relative_to(root.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(raw)
+                  _, verified=collect(root)
+                  assert verified==manifest
+          assert (root/"plan.json").read_bytes()==(base/"results/plan.json").read_bytes()
+          print(json.dumps({"verified_complete_arms":48,"verified_archive_files":len(manifest["sha256"]),"new_model_calls":0}))
+          PY
+      - name: Audit actual archived request cycles and evidence contexts
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          from collections import Counter
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from acquisition_trace import wire_identity
+          from diagnostic_progress import assess
+          from fixed_prefix_review import restore_prefix
+          from asrs_runtime_audit import lead_source_summary
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from adapters import engine
+          from run_development import ROOT, verify_plan, revision
+          from observation_helpers import response_status
+          base=Path(os.environ["RUNNER_TEMP"])/"seventh-recovery"
+          runs=base/"runs"
+          plan=json.loads((runs/"plan.json").read_text())
+          verify_plan(ROOT,plan,revision(ROOT))
+          score=json.loads((base/"results/score.json").read_text())
+          drafts={(r["case"],r["arm"]):r["draft_metrics"]["JRA"] for r in score["supplementary_terminal_draft_scores"]["rows"]}
+          def read(p):
+              return json.loads(p.read_text())
+          def key(name,args):
+              return json.dumps(wire_identity(name,args),sort_keys=True) if isinstance(name,str) and isinstance(args,dict) else None
+          def emit(k,v):
+              print(json.dumps({k:v},sort_keys=True))
+          with engine(ROOT) as runtime:
+              rules=runtime.component.load_rules()
+              for item in plan["assignments"]:
+                  for arm in item["arms"]:
+                      case=item["case"]
+                      path=runs/case/arm
+                      result=read(path/"result.json")
+                      trace=read(path/"trace.json")
+                      events=read(path/"reviews.json")
+                      journal=[json.loads(l) for l in (path/"model.jsonl").read_text().splitlines() if l.strip()]
+                      steps=trace["steps"]
+                      prefix=[]
+                      for step in steps:
+                          if step.get("action_name")=="Submit":
+                              break
+                          prefix.append(step)
+                      attempts=Counter(key(v.get("action_name"),v.get("action_input")) for v in prefix)
+                      attempts.pop(None,None)
+                      if attempts and max(attempts.values())>=3:
+                          repeated,n=attempts.most_common(1)[0]
+                          matched=[v for v in prefix if key(v.get("action_name"),v.get("action_input"))==repeated]
+                          first=next(i for i in range(1,len(prefix)+1) if assess(prefix[:i]) is not None) if any(assess(prefix[:i]) is not None for i in range(1,len(prefix)+1)) else None
+                          errors=Counter()
+                          for v in matched:
+                              error=str(v.get("error") or "").lower()
+                              category=("duplicate" if any(x in error for x in ("duplicate","already","repeat")) else
+                                  "schema_or_argument" if any(x in error for x in ("argument","validation","schema")) else
+                                  "other_error" if error else "no_error_field")
+                              errors[category]+=1
+                          advice=read(path/"advice.json") if (path/"advice.json").is_file() else []
+                          advice=advice if isinstance(advice,list) else []
+                          recs=[v.get("recommended") for v in advice if isinstance(v,dict) and isinstance(v.get("recommended"),dict)]
+                          emit("repeat_cycle",{"case":case,"arm":arm,"models":result["model_calls"],
+                              "tool":matched[0].get("action_name") if matched[0].get("action_name") in {"GetResources","DescribeResource","GetAppYAML","GetAlerts","GetErrorLogs","GetRecentLogs","GetClusterConfiguration","CheckNodeServiceStatus","CheckServiceConnectivity","GetServiceDependencies"} else "other",
+                              "identical_requests":n,"first_detector_history_position":first,
+                              "recorded_action_types":dict(Counter(v.get("action_type") if v.get("action_type") in {"tool","invalid","internal"} else "other" for v in matched)),
+                              "error_categories":dict(errors),
+                              "same_advisor_recommendation_count":sum(key(v.get("tool"),v.get("arguments"))==repeated for v in recs),
+                              "total_advisor_recommendations":len(recs),
+                              "model_finish_reasons":dict(Counter(v.get("finish_reason") if v.get("finish_reason") in {"stop","length","content_filter"} else "other" for v in journal)),
+                              "recovery_enabled":plan.get("progress_recovery","off")})
+                      if result["status"]!="abstain" or (case,arm) not in drafts or not events:
+                          continue
+                      event=events[-1]
+                      gate=event.get("asrs_decision",{})
+                      lead=gate.get("proposed")
+                      detail=next((v for v in event.get("asrs_conditions",[]) if v.get("candidate")==lead),{})
+                      source=lead_source_summary(event) or {}
+                      cfg=detail.get("cpu_configuration_context",{})
+                      signal=detail.get("mechanism_indication",{})
+                      secret=detail.get("secret_context",{})
+                      ledger=restore_prefix(path,trace["metadata"]["namespace"])
+                      tools=Counter(e["tool"] for e in ledger.entries if e["status"]=="observed")
+                      emit("refusal_evidence",{"case":case,"arm":arm,"correct_draft":drafts[case,arm]==1,
+                          "validator":source.get("validator_family"),
+                          "observed_tool_counts":dict(tools),
+                          "numeric_cpu_signal":bool(signal),"cpu_config_observed":bool(cfg.get("positive_limits")),
+                          "cpu_latency_coobservation":bool(signal.get("latency_increases")),
+                          "secret_template_match":bool(secret.get("template_warning_match")),
+                          "secret_inventory_state":secret.get("inventory_status","not_recorded"),
+                          "secret_present_ref_count":len(secret.get("current_present_refs",[])),
+                          "remaining_local_offers":len(detail.get("next_checks",[]))})
+          emit("boundary",{"new_model_calls":0,"new_tool_calls":0,"post_run_only":True})
+          PY
+      - name: Remove decrypted traces from runner directory
+        if: always()
+        run: |
+          rm -rf -- "$RUNNER_TEMP/seventh-recovery"
