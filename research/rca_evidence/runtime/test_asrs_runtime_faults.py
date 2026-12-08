@@ -167,5 +167,85 @@ class RuntimeBindingTest(unittest.TestCase):
         self.assertTrue(info["memory_context"]["sandbox_oom_hint"])
 
 
+    def graded(self, cause):
+        from asrs_snapshot import evaluate_snapshot_candidates
+        from asrs_bounded import graded_decide
+        rows = evaluate_snapshot_candidates(self.ledger,
+            [{"root_cause":cause,"fault_object":"app/app"}],None,{})
+        return graded_decide(rows,proposed=cause+"@app/app",format_valid=True,
+                             remaining_tools=0,remaining_models=0), rows
+
+    def test_liveness_protocol_certificate_needs_current_ready_peer(self):
+        from asrs_decision import decide
+        from asrs_bounded import bounded_certificate
+        self.append("pods","app-rs-p",self.raw.replace("  Ready True\n","  Ready True\n  ContainersReady True\n"))
+        self.owners()
+        result, rows = self.graded(LIVE_PROTOCOL)
+        self.assertEqual(result["decision"],"accept")
+        cert = result["bounded_certificate"]
+        self.assertEqual(cert["domain"],"captured_liveness_peer_configuration_predicates")
+        self.assertEqual(cert["global_exclusion"],"unknown")
+        self.assertEqual(set(cert["rival_counterwitnesses"]),{LIVE_PORT})
+        self.assertIn("liveness_probe_incorrect_timing",cert["outside_domain_causes"])
+        strict = decide([c for c,_ in rows],scope="snapshot",proposed=LIVE_PROTOCOL+"@app/app",
+            format_valid=True,remaining_tools=0,remaining_models=0)
+        self.assertEqual(strict["decision"],"abstain")
+        lead, info = rows[0]
+        proof = dict(info["bounded_discrimination"],rival_counterwitnesses={})
+        self.assertIsNone(bounded_certificate(lead,dict(info,bounded_discrimination=proof)))
+
+    def test_liveness_port_certificate_requires_independent_same_pod_connectivity(self):
+        raw = self.raw.replace("Liveness: http-get http://:9555/","Liveness: grpc <pod>:9556")
+        raw = raw.replace("  Ready True\n","  Ready True\n  ContainersReady True\n")
+        raw = raw.replace('Get "http://10.0.0.1:9555/": malformed HTTP response',
+            'timeout: failed to connect service "10.0.0.1:9556" within 1s: context deadline exceeded')
+        self.append("pods","app-rs-p",raw)
+        self.owners()
+        self.assertIsNone(self.graded(LIVE_PORT)[0]["bounded_certificate"])
+        self.ledger.append(SimpleNamespace(step_id=4,action_name="CheckServiceConnectivity",
+            action_input={"namespace":"demo","service_name":"app","port":9555},
+            observation="app (10.0.0.1:9555) open\nConnection Succeeded",error=None))
+        result,_ = self.graded(LIVE_PORT)
+        self.assertEqual(result["decision"],"accept")
+        self.assertEqual(result["bounded_certificate"]["coverage_refs"],[1,2,3,4])
+        self.assertEqual(set(result["bounded_certificate"]["rival_counterwitnesses"]),{LIVE_PROTOCOL})
+        self.ledger.append(SimpleNamespace(step_id=5,action_name="CheckServiceConnectivity",
+            action_input={"namespace":"demo","service_name":"app","port":9555},
+            observation="Connection Failed",error=None))
+        self.assertIsNone(self.graded(LIVE_PORT)[0]["bounded_certificate"])
+
+    def test_liveness_certificate_not_created_when_peer_or_effect_is_uncertain(self):
+        good = self.raw.replace("  Ready True\n","  Ready True\n  ContainersReady True\n")
+        variants = [self.raw,good.replace("Ready: True","Ready: False"),
+            good.replace("Container server failed","Container other failed"),
+            good + "Warning Unhealthy 1s kubelet Readiness probe failed: timeout\n",
+            good.replace("    Restart Count: 2","    Last State: Terminated\n      Reason: OOMKilled\n    Restart Count: 2")]
+        # A false container readiness field must not be hidden by stale
+        # positive Pod conditions.
+        variants[1] = variants[1].replace("  Ready True\n","  Ready False\n")
+        for raw in variants:
+            with self.subTest(raw=raw):
+                self.setUp()
+                self.append("pods","app-rs-p",raw)
+                self.owners()
+                result,_ = self.graded(LIVE_PROTOCOL)
+                self.assertIsNone(result["bounded_certificate"])
+                self.assertNotEqual(result["decision"],"accept")
+
+    def test_probe_certificate_does_not_discharge_other_material_candidate(self):
+        from asrs_decision import Candidate, Finding
+        from asrs_bounded import graded_decide
+        self.append("pods","app-rs-p",self.raw.replace("  Ready True\n","  Ready True\n  ContainersReady True\n"))
+        self.owners()
+        _, rows = self.graded(LIVE_PROTOCOL)
+        p = Finding(frozenset({1}))
+        rows.append((Candidate("other@app/other","snapshot",p,p,Finding(),Finding()),
+                    {"candidate_source":"draft","competition_scope_key":["other"]}))
+        result = graded_decide(rows,proposed=LIVE_PROTOCOL+"@app/app",format_valid=True,
+                               remaining_tools=0,remaining_models=0)
+        self.assertEqual(result["decision"],"abstain")
+        self.assertIn("other@app/other",result["material_rivals"])
+
+
 if __name__ == "__main__":
     unittest.main()
