@@ -58,6 +58,23 @@ class RuntimeAuditTest(unittest.TestCase):
         event["asrs_conditions"].append(event["asrs_conditions"][0])
         self.assertIsNone(summarize_events([event])["last_review"]["lead_source"])
 
+    def test_candidate_state_safe_counts_and_missing_state(self):
+        event=self.event()
+        marker="sensitive_untrusted_marker"
+        self.assertIsNone(summarize_events([event])["last_review"]["candidate_state_summary"])
+        event["candidate_state"]={"remaining":{"tools":4,"models":2},
+            "candidates":[{"candidate":marker,"acquisition":"no_validated_offer","scope_key":[marker]},
+                          {"candidate":"other","acquisition":"current_batch_reachable","conditions":{marker:marker}},
+                          {"candidate":"third","acquisition":marker}]}
+        event["runtime_plans"][0].update(planning_mode="alternative_recovery",alternative_reachable_batches=1)
+        out=summarize_events([event])
+        self.assertNotIn(marker,json.dumps(out))
+        summary=out["last_review"]["candidate_state_summary"]
+        self.assertEqual(summary["lead_acquisition"],"no_validated_offer")
+        self.assertEqual(summary["acquisition_counts"],{"no_validated_offer":1,"current_batch_reachable":1,"other":1})
+        self.assertEqual(summary["remaining_tools"],4)
+        self.assertEqual(out["last_review"]["plans"][0]["planning_mode"],"alternative_recovery")
+
     def test_repeated_attempts_counted_across_drafts(self):
         event = self.event()
         out = summarize_events([event, event])
