@@ -47,6 +47,9 @@ def probe(root, category="scheduling"):
                         continue
                     args = dict(args)
                     args.setdefault("namespace", None)
+                elif tool == "CheckServiceConnectivity" and category == "runtime":
+                    if args.get("namespace") != "boutique" or not args.get("service_name") or type(args.get("port")) is not int:
+                        continue
                 elif tool == "GetAlerts" and category == "performance":
                     if args:
                         continue
@@ -111,6 +114,7 @@ def probe(root, category="scheduling"):
                                 "anti_affinity_witness_refs": info.get("anti_affinity_witness_refs", {}),
                                 "secret_context": info.get("secret_context", {}),
                                 "probe_context": info.get("probe_context", {}),
+                                "port_effect_corroboration": info.get("port_effect_corroboration", {}),
                                 "memory_context": info.get("memory_context", {}),
                                 "performance_context": info.get("performance_context", {}),
                                 "coverage_limits": info.get("coverage_limits", [])})
@@ -136,6 +140,7 @@ def probe(root, category="scheduling"):
             "cases_with_joint_observed_cover": sum(any(c["placement_sets"].get("joint_cover_only") for c in row["candidates"]) for row in rows),
             "cases_with_anti_affinity_witnesses": sum(any(c["anti_affinity_witness_refs"] for c in row["candidates"]) for row in rows),
             "cases_with_matched_secret_warning": sum(any(c["secret_context"].get("template_warning_match") for c in row["candidates"]) for row in rows),
+            "cases_with_independent_port_effect_corroboration": sum(any(c["port_effect_corroboration"] for c in row["candidates"]) for row in rows),
             "category": category, "cases": len(rows), "cases_with_candidate_apps": sum(bool(row["pending_apps"]) for row in rows),
             "cases_with_pending_apps": sum(bool(row["pending_apps"]) for row in rows) if category in {"scheduling", "startup"} else None,
             "cases_with_candidates": sum(bool(row["candidates"]) for row in rows),
