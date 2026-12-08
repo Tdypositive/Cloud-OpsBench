@@ -13,30 +13,38 @@ def rival_read_set(details, *, graded=False):
     checks = details.get("next_checks", [])
     if checks:
         return checks, bool(details.get("all_next_checks_required")), "local_condition"
+    if graded and details.get("graded_binding_next_checks"):
+        return details["graded_binding_next_checks"], False, "identity_discovery"
     if graded and details.get("graded_competition_next_checks"):
         return (details["graded_competition_next_checks"],
                 bool(details.get("graded_competition_all_required")), "capture_context_only")
     return details.get("competition_next_checks", []), False, "capture_context_only"
 
 
-def material_rival_reads(evaluated, candidate, registry, ledger, attempted, remaining, eligible):
+def material_rival_reads(evaluated, candidate, registry, ledger, attempted, remaining, eligible, *, lead_info=None):
     """Consider additional evidence-backed rivals outside the static family.
 
     They are competing attribution candidates, not proven same-effect rivals.
     Only existing local-condition reads are admitted; no new target guesses.
     """
+    from asrs_relations import assess_relation, Obligation
     rows = []
     for rival, details in evaluated:
         if rival.identity == candidate.identity or rival.scope != candidate.scope or rival.identity in eligible:
             continue
         local = {k: rival.conditions[k] for k in "BML"}
-        material = local["B"] == "supported" and local["M"] == "supported" and local["L"] == "unknown"
+        relation = assess_relation(candidate,lead_info or {},rival,details)
+        material = (relation.obligation==Obligation.BLOCKING
+                    and "unknown" in local.values()
+                    and relation.reason!="conflicting_evidence")
         draft = details.get("candidate_source") == "draft" and "unknown" in local.values()
         if (not (material or draft) or any(v in {"refuted","conflict"} for v in local.values())
                 or rival.conditions["X"] == "conflict"):
             continue
         offers = details.get("next_checks", [])
         together = bool(details.get("all_next_checks_required"))
+        if not offers and details.get("graded_binding_next_checks"):
+            offers, together = details["graded_binding_next_checks"], False
         keys, rejected = set(), 0
         for offer in offers:
             _, admitted = select_check([offer], ledger, registry)
@@ -168,7 +176,8 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
         report["rivals"].append(row)
     if include_material:
         report["additional_material_candidates"] = material_rival_reads(
-            evaluated, candidate, registry, ledger, attempted, remaining, set(report["eligible_rivals"]))
+            evaluated, candidate, registry, ledger, attempted, remaining, set(report["eligible_rivals"]),
+            lead_info=info)
         report["eligible_rivals"].extend(row["candidate"] for row in report["additional_material_candidates"]
                                          if row["state"] == "unknown_current_read_available")
     if include_material:
