@@ -238,5 +238,66 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertIsNone(self.choices([(lead,info)],3))
 
 
+
+    def alternative_row(self, paths):
+        from asrs_decision import Candidate, Finding
+        u = Finding()
+        candidate = Candidate("cause@app/demo", "snapshot", u, u, u, u)
+        return candidate, {"advisor_read_alternatives": paths,
+                           "next_check_obligations": ["M", "L"],
+                           "read_goal_kind": "local_link_test"}
+
+    def test_equivalent_joint_paths_are_not_flattened_or_double_counted(self):
+        row = self.alternative_row([[self.offer("pod-a"), self.offer("pod-b")],
+                                    [self.offer("pod-a"), self.offer("pod-c")]])
+        question, checks, _ = self.choices([row])
+        result = advice_decision(question, checks, 3)
+        self.assertEqual(len(result["branches"]), 2)
+        self.assertEqual(len({b["direction"] for b in result["branches"]}), 1)
+        self.assertEqual(result["nominal_calls_to_branch"], 2)
+        self.assertEqual(result["quality_priority"]["selected_score"], [1, 2, 1, 0])
+        self.assertEqual(result["verified_slots"], [])
+        self.assertIsNone(self.choices([row], 1))
+        partial = [c for c in checks if "pod-a" not in c.signature]
+        self.assertIsNone(advice_decision(question, partial, 3)["selected"])
+
+    def test_invalid_alternative_does_not_poison_or_shorten_valid_path(self):
+        row = self.alternative_row([[self.offer("pod-a"), self.offer("pod-b", 99)],
+                                    [self.offer("pod-b"), self.offer("pod-c")]])
+        question, checks, refs = self.choices([row])
+        self.assertEqual(len(checks), 2)
+        self.assertEqual(refs, [1])
+        result = advice_decision(question, checks, 3)
+        self.assertEqual(len(result["branches"]), 1)
+        self.assertEqual(result["nominal_calls_to_branch"], 2)
+        self.assertTrue(all("pod-a" not in c.signature for c in checks))
+        self.assertIsNone(self.choices([row], 1))
+
+    def test_alternative_contract_rejects_empty_untyped_and_refuted(self):
+        from dataclasses import replace
+        from asrs_decision import Finding
+        row = self.alternative_row([[], [self.offer("pod-a", 99)], "invalid"])
+        row[1]["next_checks"] = [self.offer("pod-c")]
+        self.assertIsNone(self.choices([row]))
+        row = self.alternative_row([[self.offer("pod-a")]])
+        row[1]["next_check_obligations"] = []
+        self.assertIsNone(self.choices([row]))
+        row = self.alternative_row([[self.offer("pod-a")]])
+        for finding in (Finding(negative=frozenset({1})),
+                        Finding(source_conflicts=frozenset({1}))):
+            self.assertIsNone(self.choices([(replace(row[0], mechanism=finding), row[1])]))
+
+    def test_alternative_budget_and_removed_member_do_not_create_evidence(self):
+        row = self.alternative_row([[self.offer("pod-a"), self.offer("pod-b")],
+                                    [self.offer("pod-c")]])
+        question, checks, _ = self.choices([row], 1)
+        self.assertEqual(len(checks), 1)
+        self.assertIn("pod-c", checks[0].signature)
+        result = advice_decision(question, checks, 1)
+        self.assertEqual(result["verified_slots"], [])
+        self.assertEqual(result["nominal_calls_to_branch"], 1)
+        self.assertEqual(row[0].conditions["M"], "unknown")
+        self.assertEqual(row[0].conditions["L"], "unknown")
+
 if __name__ == "__main__":
     unittest.main()

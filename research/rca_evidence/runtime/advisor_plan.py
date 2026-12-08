@@ -105,6 +105,24 @@ def component_certificate_check(candidate, info, ledger, registry, remaining):
     return Check("validator_read",wire["tool"],args),set(candidate.binding.positive)
 
 
+def admit_read_batch(offers, ledger, registry):
+    """Validate each wire independently; never borrow an invalid anchor."""
+    current, rejected = {}, False
+    for offer in offers:
+        _, allowed = select_check([offer], ledger, registry)
+        if not allowed:
+            rejected = True
+            continue
+        wire = allowed[0]
+        args = validated_arguments(wire["tool"], wire["arguments"], registry, ledger.namespace)
+        if args is None:
+            rejected = True
+            continue
+        check = Check("validator_read", wire["tool"], args)
+        current.setdefault(check.signature, (check, set()))[1].add(wire["basis"])
+    return current, rejected
+
+
 def candidate_choices(evaluated, ledger, registry, remaining):
     """Convert independently admitted current validator batches to advice.
 
@@ -148,7 +166,8 @@ def candidate_choices(evaluated, ledger, registry, remaining):
         offers=batch or info.get("next_checks", [])
         declared=info.get("next_check_obligations", ())
         identity_discovery=False
-        if not offers and info.get("graded_binding_next_checks") and candidate.conditions["B"]=="unknown":
+        if ("advisor_read_alternatives" not in info and not offers
+                and info.get("graded_binding_next_checks") and candidate.conditions["B"]=="unknown"):
             offers=info["graded_binding_next_checks"]
             together=False
             declared=info.get("graded_binding_obligations", ())
@@ -185,36 +204,49 @@ def candidate_choices(evaluated, ledger, registry, remaining):
                         if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
                             pairs.add((candidate.identity,rival.identity))
         targets={k for k in declared if k in "BML" and candidate.conditions.get(k)=="unknown"}
-        current, rejected = {}, False
-        if component_check is not None:
-            check,basis=component_check
-            current[check.signature]=(check,basis)
-        for offer in offers:
-            _, allowed = select_check([offer], ledger, registry)
-            if not allowed:
-                rejected = True
+        # An explicitly declared OR of complete AND batches is not a flat
+        # list of checks. Only current validator output may declare it.
+        # Every alternative tests the SAME declared local obligation(s).
+        if "advisor_read_alternatives" in info and not certificate_test:
+            alternatives = info["advisor_read_alternatives"]
+            if (local_complete or not targets or not isinstance(alternatives, (list, tuple))
+                    or not alternatives):
                 continue
-            wire = allowed[0]
-            args = validated_arguments(wire["tool"], wire["arguments"], registry, ledger.namespace)
-            if args is None:
-                rejected = True
+            identity_discovery = False
+            admitted = []
+            for alternative in alternatives:
+                if not isinstance(alternative, (list, tuple)) or not alternative:
+                    continue
+                current, rejected = admit_read_batch(alternative, ledger, registry)
+                if current and not rejected and len(current) <= remaining:
+                    admitted.append(current)
+            # A common non-action group label ensures equivalent paths do
+            # not earn multiple decision/condition rewards in CDEA.
+            # Only the second member of read_groups is a completion goal.
+            label = frozenset({"alternative-obligation:" + candidate.identity
+                               + ":" + "".join(sorted(targets))})
+            batches = [(current, label, (frozenset(current),)) for current in admitted]
+        else:
+            current, rejected = admit_read_batch(offers, ledger, registry)
+            if component_check is not None:
+                check, basis = component_check
+                current[check.signature] = (check, basis)
+            if not current or (together and (rejected or len(current) > remaining)):
                 continue
-            check = Check("validator_read", wire["tool"], args)
-            current.setdefault(check.signature, (check, set()))[1].add(wire["basis"])
-        if not current or (together and (rejected or len(current) > remaining)):
-            continue
-        batch = frozenset(current)
-        goals = (batch,) if together else tuple(frozenset({key}) for key in sorted(batch))
-        for key, (check, basis) in current.items():
-            pool[key] = check
-            admitted_groups = {(batch, goal) for goal in goals if key in goal}
-            groups.setdefault(key, set()).update(admitted_groups)
-            if certificate_test or (not identity_discovery and info.get("read_goal_kind") == "local_link_test"):
-                decision_groups.setdefault(key, set()).update(admitted_groups)
-            condition_groups.setdefault(key,set()).update((g,goal,k) for g,goal in admitted_groups for k in targets)
-            if (targets or certificate_test) and not identity_discovery:
-                competition_groups.setdefault(key,set()).update((g,goal,p) for g,goal in admitted_groups for p in pairs)
-            refs.setdefault(key, set()).update(basis)
+            batch = frozenset(current)
+            goals = (batch,) if together else tuple(frozenset({key}) for key in sorted(batch))
+            batches = [(current, batch, goals)]
+        for current, batch, goals in batches:
+            for key, (check, basis) in current.items():
+                pool[key] = check
+                admitted_groups = {(batch, goal) for goal in goals if key in goal}
+                groups.setdefault(key, set()).update(admitted_groups)
+                if certificate_test or (not identity_discovery and info.get("read_goal_kind") == "local_link_test"):
+                    decision_groups.setdefault(key, set()).update(admitted_groups)
+                condition_groups.setdefault(key,set()).update((g,goal,k) for g,goal in admitted_groups for k in targets)
+                if (targets or certificate_test) and not identity_discovery:
+                    competition_groups.setdefault(key,set()).update((g,goal,p) for g,goal in admitted_groups for p in pairs)
+                refs.setdefault(key, set()).update(basis)
     # Discovery is a separate opportunity, never a shortcut to completing
     # an existing joint batch or a claim of verified B/M/L evidence.
     from cdea_component_discovery import component_discovery
