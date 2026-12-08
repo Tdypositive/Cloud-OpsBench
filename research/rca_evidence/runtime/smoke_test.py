@@ -714,6 +714,48 @@ def main(data_root):
         print(json.dumps({"graded_component_effect_hook_fixture":{
             "native_status":component_result["status"],"terminal_status":component_gate["terminal_status"],
             "model_calls":len(component_calls),"tool_calls":component_result["tools"],"live_model_requests":0}}))
+        # Capability check on the already-exposed native component fixture.
+        # Use actual benchmark tool responses, never synthesize rival states.
+        sdk, _ = scripted_component_effect_check()
+        original_completion = sdk.chat.completions.create
+        capability_calls = []
+        component_draft = None
+        def component_capability_completion(**kwargs):
+            nonlocal component_draft
+            if kwargs.get("response_format"):
+                capability_calls.append("review")
+                return original_completion(**kwargs)
+            capability_calls.append("diagnostic")
+            if component_draft is not None:
+                return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=component_draft),
+                    finish_reason="stop")],usage=None,model="local-component-capability",id="local-component-capability")
+            response = original_completion(**kwargs)
+            text = response.choices[0].message.content
+            if "\nAction: Submit\n" in text:
+                component_draft = text
+            return response
+        sdk.chat.completions.create = component_capability_completion
+        capability = isolated_dispatch("boutique/infrastructure/1",path / "component-native-certificate",
+                                      r.Settings(tools=6),sdk)
+        capability_events = json.loads((path / "component-native-certificate/reviews.json").read_text(encoding="utf-8"))
+        cap = capability_events[-1]["asrs_decision"]
+        lead = next(row for row in capability_events[-1]["asrs_conditions"] if row["candidate"] == cap["proposed"])
+        discrimination = lead.get("component_discrimination",{})
+        auto_reads = [row for event in capability_events for row in event.get("strict_followups",[])]
+        if not auto_reads or len(auto_reads)>3 or any(event.get("asrs_error") for event in capability_events):
+            raise ValueError("Native component certificate acquisition was not exercised")
+        if capability["status"] == "accept":
+            if (not cap.get("bounded_certificate") or discrimination.get("missing") or discrimination.get("blocked")
+                    or len(discrimination.get("running_witnesses",{})) != 3):
+                raise ValueError("Native component accepted without all affirmative rival witnesses")
+        elif capability["status"] != "abstain" or cap.get("bounded_certificate"):
+            raise ValueError("Native component capability audit unexpectedly changed acceptance semantics")
+        print(json.dumps({"native_component_certificate_capability":{
+            "native_status":capability["status"],"automatic_attempts":len(auto_reads),
+            "positive_running_witnesses":len(discrimination.get("running_witnesses",{})),
+            "missing_rival_states":len(discrimination.get("missing",[])),
+            "blocked_rival_states":len(discrimination.get("blocked",[])),
+            "terminal_status":cap["terminal_status"],"live_model_requests":0}}))
         # Keep exact historical replays above. Test both acquisition arms
         # with a separate identical scripted diagnostic sequence and review
         # references derived from each actual numbered evidence packet.
