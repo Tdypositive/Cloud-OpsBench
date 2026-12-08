@@ -62,7 +62,7 @@ jobs:
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_cdea_receipt_trigger.py'
       - name: Verify lossless context projection
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_context_projection.py'
-      - name: Verify native continuation and no-progress termination
+      - name: Verify native continuation and recovery after stagnation warning
         run: |
           RCA_NATIVE_CONTINUATION_FIXTURE=resume python research/rca_evidence/runtime/native_treatment_smoke.py asrs
           RCA_NATIVE_CONTINUATION_FIXTURE=repeat python research/rca_evidence/runtime/native_treatment_smoke.py asrs
