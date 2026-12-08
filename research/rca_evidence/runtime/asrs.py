@@ -50,14 +50,19 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                      "lead_candidate": lead, "review_attempts": [], "asrs_policy": "graded_bounded" if graded_bounded else "bml_ablation" if bml_ablation else "strict_snapshot",
                      "strict_followups": [], "runtime_plans": []}
             self.events.append(event)
-            if self.agent.remaining <= 0:
-                return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
-            review, _ = self.request_review(state, packet, event)
-            if review is None:
-                status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
-                return hold(state, step, event, status, "The numbered review could not be validated.")
-            event.update(verdict=review["verdict"], evidence=review["evidence"],
-                         reviewed_candidate=packet.candidates[review["candidate_id"]])
+            review = None
+            # Preserve strict/BML historical sequencing. For graded stopping,
+            # independent eligibility is evaluated before paying for review.
+            # An early supported model opinion cannot discharge B/M/L/X.
+            if not graded_bounded:
+                if self.agent.remaining <= 0:
+                    return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
+                review, _ = self.request_review(state, packet, event)
+                if review is None:
+                    status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
+                    return hold(state, step, event, status, "The numbered review could not be validated.")
+                event.update(verdict=review["verdict"], evidence=review["evidence"],
+                             reviewed_candidate=packet.candidates[review["candidate_id"]])
             proposed = f"{lead['root_cause']}@{lead['fault_object']}"
             attempted = set()
             try:
@@ -95,6 +100,34 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             except Exception as exc:
                 event["asrs_error"] = type(exc).__name__
                 return hold(state, step, event, "abstain", "Strict snapshot evidence validation failed.")
+            if graded_bounded:
+                qualified = (result["decision"] == "accept"
+                             or result.get("terminal_status") == "provisionally_resolved")
+                if not qualified:
+                    event["review_phase"] = "skipped_independent_gate_stalled"
+                elif event["strict_followups"]:
+                    # The draft and its packet predate the changed ledger.
+                    # Preserve the existing fresh draft + review requirement.
+                    event["review_phase"] = "deferred_new_observations"
+                else:
+                    event["review_phase"] = "qualified_stable_evidence"
+                    if self.agent.remaining <= 0:
+                        event["asrs_decision"] = dict(result, decision="abstain", next_action=None,
+                            terminal_status="stalled", reason="review_budget_exhausted")
+                        return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
+                    entries_before = len(self.ledger.entries)
+                    review, _ = self.request_review(state, packet, event)
+                    if review is None:
+                        status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
+                        event["asrs_decision"] = dict(result, decision="abstain", next_action=None,
+                            terminal_status="stalled", reason="numbered_review_unvalidated")
+                        return hold(state, step, event, status, "The numbered review could not be validated.")
+                    if len(self.ledger.entries) != entries_before:
+                        event["asrs_decision"] = dict(result, decision="abstain", next_action=None,
+                            terminal_status="stalled", reason="review_evidence_changed")
+                        return hold(state, step, event, "abstain", "Evidence changed during review.")
+                    event.update(verdict=review["verdict"], evidence=review["evidence"],
+                                 reviewed_candidate=packet.candidates[review["candidate_id"]])
             if result["decision"] == "accept":
                 if event["strict_followups"]:
                     event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required")
