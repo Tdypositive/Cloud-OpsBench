@@ -64,7 +64,9 @@ class ExperimentPreflightTest(unittest.TestCase):
         from snapshot_coverage_audit import x_construction_audit
         audit = x_construction_audit()
         self.assertFalse(audit["explicit_positive_coverage_constructor_found"])
-        self.assertEqual(len({r["file"] for r in audit["constructors"]}), 5)
+        self.assertEqual({r["file"] for r in audit["constructors"]},
+                         {"asrs_snapshot.py","asrs_scheduling.py","asrs_workload.py",
+                          "asrs_runtime_faults.py","asrs_performance.py","asrs_component_effect.py"})
 
     def test_invalid_configuration_is_rejected_without_network(self):
         with TemporaryDirectory() as directory:
