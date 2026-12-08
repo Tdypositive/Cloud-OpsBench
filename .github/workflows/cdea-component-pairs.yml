@@ -1,0 +1,46 @@
+name: CDEA component discovery pairs
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths:
+      - '.github/workflows/cdea-component-pairs.yml'
+      - 'research/rca_evidence/runtime/cdea_component_pairs.py'
+permissions:
+  contents: read
+jobs:
+  pairs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: driver
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d5fe92c7efe9e5d6e899a8d013a2aec74baa9d9f
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cec122c0a7538013824f598a6fb4c4572d68f9b6
+          path: refactored
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check matching dependencies
+        run: cmp baseline/research/rca_evidence/runtime/requirements.txt refactored/research/rca_evidence/runtime/requirements.txt
+      - run: python -m pip install -r baseline/research/rca_evidence/runtime/requirements.txt
+      - name: Baseline fixed native seed and trajectory
+        run: python driver/research/rca_evidence/runtime/cdea_component_pairs.py run --root baseline --out "$RUNNER_TEMP/base.json"
+      - name: Refactored fixed native seed and trajectory
+        run: python driver/research/rca_evidence/runtime/cdea_component_pairs.py run --root refactored --out "$RUNNER_TEMP/new.json"
+      - name: Compare shared prefixes and terminal evidence
+        run: python driver/research/rca_evidence/runtime/cdea_component_pairs.py compare --baseline "$RUNNER_TEMP/base.json" --refactored "$RUNNER_TEMP/new.json" --out "$RUNNER_TEMP/cdea-component-report.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdea-component-paired-aggregate
+          path: ${{ runner.temp }}/cdea-component-report.json
+          if-no-files-found: error
+          retention-days: 30
