@@ -389,6 +389,11 @@ def secret_context(ledger, app, pod, binding, info):
             or images != [containers[0].get("image")]):
         return result
     result.update(template_ref=ref, matched_names=sorted(matches), template_warning_match=bool(matches))
+    inventory_attempts = [e for e in ledger.entries if e["tool"]=="GetResources"
+        and e["args"].get("namespace")==ns and e["args"].get("resource_type") in {"secret","secrets"}
+        and not e["args"].get("name") and not e["args"].get("label_selector")]
+    result["inventory_attempt_count"] = len(inventory_attempts)
+    result["inventory_observed_count"] = sum(e["status"]=="observed" for e in inventory_attempts)
     # A positive, namespace-bound observation is useful context, but cannot
     # refute a historical retrieval failure. Never read Secret data fields.
     for e, raw in rows:
@@ -400,6 +405,9 @@ def secret_context(ledger, app, pod, binding, info):
             if lines and lines[0][:3] == ["NAME", "TYPE", "DATA"] and any(
                     line[0] in matches for line in lines[1:] if line):
                 result["current_present_refs"].append(e["step"])
+    result["inventory_status"] = ("matching_name_observed" if result["current_present_refs"] else
+        "observed_without_verified_presence" if result["inventory_observed_count"] else
+        "attempted_no_observed_return" if inventory_attempts else "not_requested")
     return result
 
 
