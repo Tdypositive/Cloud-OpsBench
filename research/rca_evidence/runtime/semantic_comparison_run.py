@@ -79,6 +79,55 @@ def execute(cohort, output, sdk, *, manifest_id, max_requests, review_tokens):
     return result
 
 
+
+def verified_attempt_rows(cohort, run_path):
+    """Bind scoring to the actual recorded request and validated packet.
+
+    Keep provider failures distinct from no attempt. The summary alone is
+    insufficient, and a response bundle must not overwrite journal truth.
+    """
+    from hashlib import sha256
+    manifest=verified_manifest(cohort)
+    plan_data=load(run_path/"plan.json")
+    bundle=load(run_path/"responses.json")
+    if plan_data["manifest_id"]!=manifest["manifest_id"] or bundle["manifest_id"]!=manifest["manifest_id"]:
+        raise ValueError("Run or response manifest mismatch")
+    journal=run_path/"model.jsonl"
+    records=[json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines() if line.strip()] if journal.is_file() else []
+    if [r.get("round") for r in records]!=list(range(1,len(records)+1)):
+        raise ValueError("Noncontiguous request journal")
+    ready={i["item_id"]:i for i in manifest["items"] if i["status"]=="ready_for_semantic_review"}
+    if plan_data["planned"]!=len(ready) or len(records)>plan_data["max_requests"]:
+        raise ValueError("Run accounting exceeds declared plan")
+    seen=set()
+    responses={}
+    results={}
+    for path in sorted((run_path/"attempts").glob("*.json")):
+        attempt=load(path)
+        key=attempt["item_id"]
+        rnd=attempt["request_round"]
+        if (path.stem!=key or key not in ready or key in results or
+                type(rnd) is not int or not 1<=rnd<=len(records) or rnd in seen):
+            raise ValueError("Unknown, duplicate or unjournaled attempt")
+        packet=load(cohort/"packets"/(key+".json"))
+        row=records[rnd-1]
+        if (attempt["packet_id"]!=packet["packet_id"] or row["packet_id"]!=packet["packet_id"]
+                or row["prompt_sha256"]!=sha256(review_prompt(packet).encode()).hexdigest()
+                or row["status"]!=attempt["provider_status"]):
+            raise ValueError("Attempt receipt mismatch")
+        status,parsed=classify(packet,row)
+        if status!=attempt["status"]:
+            raise ValueError("Attempt classification mismatch")
+        if row["status"]=="received":
+            responses[key]=parsed
+        results[key]=status
+        seen.add(rnd)
+    if len(seen)!=len(records) or responses!=bundle["responses"]:
+        raise ValueError("Incomplete or inconsistent request/response accounting")
+    return [(item,results.get(item["item_id"],"not_attempted" if item["item_id"] in ready
+                             else "input_unready")) for item in manifest["items"]]
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cohort",type=Path,required=True)
