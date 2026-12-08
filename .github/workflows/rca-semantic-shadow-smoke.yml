@@ -4,6 +4,9 @@ on:
     branches: [research/rca-cdea-quality-first]
     paths:
       - 'research/rca_evidence/runtime/semantic_shadow*.py'
+      - 'research/rca_evidence/runtime/semantic_partial_evidence.py'
+      - 'research/rca_evidence/runtime/semantic_response_normalization.py'
+      - 'research/rca_evidence/runtime/test_semantic_response_partial_runtime.py'
       - 'research/rca_evidence/runtime/asrs.py'
       - 'research/rca_evidence/runtime/model_runtime.py'
       - 'research/rca_evidence/runtime/performance_semantic_review.py'
