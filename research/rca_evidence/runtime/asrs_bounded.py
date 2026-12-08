@@ -78,7 +78,49 @@ def placement_relation(lead, lead_info, rival, rival_info):
             "refs": sorted(refs), "limit": "conditional_on_captured_cordon_not_global_refutation"}
 
 
-def rival_matrix(evaluated, lead, info, certificate, contributors, material, unresolved, conflicts, absent, competition):
+def historical_creation_relation(lead, info, rival, details):
+    """Only distinguish an older account rejection with current existence.
+
+    Even then the older event is retained. Overlapping or missing ages
+    cannot establish succession, and a current read is not attempt proof.
+    """
+    if (info.get("validator") != "snapshot_quota" or details.get("validator") != "snapshot_account"
+            or not info.get("competition_scope_key")
+            or info["competition_scope_key"] != details.get("competition_scope_key")
+            or not all(lead.conditions[k] == "supported" for k in "BML")
+            or not all(rival.conditions[k] == "supported" for k in "BM")
+            or rival.conditions["L"] != "unknown"):
+        return None
+    events = info.get("recorded_rejections", [])
+    if not events or events != details.get("recorded_rejections"):
+        return None
+    name = lead.identity.split("@",1)[0]
+    other = rival.identity.split("@",1)[0]
+    if other != "missing_service_account":
+        return None
+    recent = [e for e in events if not e.get("definitely_older_than_an_observed_rejection")]
+    older = [e for e in events if other in e.get("mechanisms", [])]
+    present = set(details.get("current_context", {}).get("configured_account_present_refs", []))
+    sources = {e.get("source") for e in events}
+    if (not recent or not older or not present or len(sources) != 1
+            or not sources <= lead.linkage.positive or not sources <= rival.mechanism.positive
+            or any(e.get("mechanisms") != [name] for e in recent)
+            or any(not e.get("definitely_older_than_an_observed_rejection") for e in older)):
+        return None
+    # Explicit pairwise non-overlap, not merely list order.
+    for previous in older:
+        for current in recent:
+            a, b = previous.get("last_displayed_age_seconds"), current.get("last_displayed_age_seconds")
+            if not a or not b or a[0] <= b[1]:
+                return None
+    return {"candidate":rival.identity, "relation":"older_observed_rejection_current_account_present",
+            "older_age_intervals":[e["last_displayed_age_seconds"] for e in older],
+            "recent_age_intervals":[e["last_displayed_age_seconds"] for e in recent],
+            "refs":sorted(sources | present),
+            "limit":"historical_mechanism_retained_not_attempt_refutation"}
+
+
+def rival_matrix(evaluated, lead, info, certificate, contributors, historical, material, unresolved, conflicts, absent, competition):
     """Inspectible per-rival adjudication; source refs remain attached.
 
     Unknown open-set hypotheses and unbound expected identities remain
@@ -88,6 +130,7 @@ def rival_matrix(evaluated, lead, info, certificate, contributors, material, unr
     scope = info.get("competition_scope_key")
     expected = set(info.get("known_rival_causes", ()))
     relations = {r["candidate"]: r for r in contributors}
+    past = {r["candidate"]: r for r in historical}
     checks = {r["candidate"]: r for r in (competition or {}).get("rivals", ())
               if r.get("candidate")}
     checks.update({r["candidate"]: r for r in (competition or {}).get("additional_material_candidates", ())})
@@ -98,7 +141,7 @@ def rival_matrix(evaluated, lead, info, certificate, contributors, material, unr
         same = bool(scope and detail.get("competition_scope_key") == scope)
         if not ((same and cause in expected) or detail.get("candidate_source") == "draft"
                 or rival.identity in material or rival.identity in conflicts or rival.identity in relations
-                or rival.identity in unresolved):
+                or rival.identity in unresolved or rival.identity in past):
             continue
         conditions = {}
         for key, finding in zip("BML", (rival.binding, rival.mechanism, rival.linkage)):
@@ -113,6 +156,8 @@ def rival_matrix(evaluated, lead, info, certificate, contributors, material, unr
             row["state"] = "local_refutation"
         elif rival.identity in relations:
             row.update(state="contributing_constraint", relation=relations[rival.identity])
+        elif rival.identity in past:
+            row.update(state="historical_competitor_retained", relation=past[rival.identity])
         elif rival.identity in material:
             row["state"] = "material_competitor"
         elif same and certificate and cause in certificate["rival_counterwitnesses"]:
@@ -159,6 +204,7 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     material = []
     unresolved = []
     contributors = []
+    historical = []
     for rival, details in evaluated:
         if rival.identity == proposed or rival.scope != "snapshot":
             continue
@@ -170,6 +216,8 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
             relation = placement_relation(candidate, info, rival, details)
             if relation:
                 contributors.append(relation)
+            elif (past := historical_creation_relation(candidate, info, rival, details)):
+                historical.append(past)
             else:
                 material.append(rival.identity)
         elif same or details.get("candidate_source") == "draft":
@@ -188,9 +236,9 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     certificate = bounded_certificate(candidate, info)
     result.update(bounded_certificate=certificate, unresolved_rivals=sorted(set(unresolved)),
                   material_rivals=sorted(set(material)), conflicting_candidates=sorted(set(conflicts)),
-                  contributing_constraints=contributors,
+                  contributing_constraints=contributors, historical_competitors=historical,
                   unbound_known_rivals=sorted(set(absent)), coverage_limits=info.get("coverage_limits", []))
-    result["rival_matrix"] = rival_matrix(evaluated, candidate, info, certificate, contributors,
+    result["rival_matrix"] = rival_matrix(evaluated, candidate, info, certificate, contributors, historical,
                                         material, unresolved, conflicts, absent, competition)
     if info.get("displayed_failure_class"):
         result["displayed_failure_class"] = info["displayed_failure_class"]
@@ -202,7 +250,7 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     # Do not use a local certificate to discharge a different scope or an
     # unresolved draft hypothesis. Known rivals within this exact scope
     # are compared by the certificate; others remain uncertainty.
-    if good and certificate and not contributors:
+    if good and certificate and not contributors and not historical:
         # The certificate covers only the explicit local predicates.
         # A distinct bound rival with a pending discriminative read still
         # deserves investigation before a local acceptance.
