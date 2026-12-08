@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 596f879f6c2936df9c5f7c21d39f66c7c216fd9f
+          ref: 36b9fd397d0c101f94144cb60dbc78451b8e21c2
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -72,6 +72,10 @@ jobs:
       - name: Diagnose actual model response contract failures
         run: |
           python research/rca_evidence/runtime/semantic_response_audit.py "$RUNNER_TEMP/semantic-audit/semantic-pilot"
+      - name: Test conservative replay and audit contracts
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_semantic_response_*.py'
+      - name: Re-evaluate narrowly recoverable presentation defects without changing verdicts
+        run: python research/rca_evidence/runtime/semantic_response_replay.py "$RUNNER_TEMP/semantic-audit/semantic-pilot"
       - name: Remove private recovered data
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/semantic-audit"
