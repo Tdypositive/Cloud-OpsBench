@@ -604,6 +604,44 @@ def main(data_root):
         print(json.dumps({"evidence_first_stalled_fixture": {
             "native_status":stalled["status"], "model_calls":len(stalled_calls),
             "numbered_reviews":0, "live_model_requests":0}}))
+        # Submit before the active ReplicaSet is read. The planner must
+        # take the missing read, defer review, then review a fresh draft.
+        sdk, _ = scripted_snapshot_check()
+        original_completion = sdk.chat.completions.create
+        issued = []
+        saved_submit = None
+        def deferred_completion(**kwargs):
+            nonlocal saved_submit
+            if kwargs.get("response_format"):
+                if issued != ["diagnostic", "diagnostic", "diagnostic", "diagnostic"]:
+                    raise AssertionError("Review was not deferred until the fresh draft")
+                issued.append("review")
+                return original_completion(**kwargs)
+            issued.append("diagnostic")
+            if len(issued) <= 2:
+                return original_completion(**kwargs)
+            if len(issued) == 3:
+                original_completion(**kwargs)  # skip scripted direct ReplicaSet read
+                saved_submit = original_completion(**kwargs)
+                return saved_submit
+            if len(issued) == 4 and saved_submit is not None:
+                return saved_submit
+            raise AssertionError("Unexpected evidence-first diagnostic request")
+        sdk.chat.completions.create = deferred_completion
+        deferred = isolated_dispatch("boutique/admission/41",path / "evidence-first-deferred",
+                                    r.Settings(tools=3),sdk)
+        deferred_events = json.loads((path / "evidence-first-deferred/reviews.json").read_text(encoding="utf-8"))
+        if (deferred["status"] != "abstain" or deferred["predictions"] or issued.count("review") != 1
+                or len(deferred_events) != 2
+                or deferred_events[0].get("review_phase") != "deferred_new_observations"
+                or deferred_events[0].get("review_attempts")
+                or not deferred_events[0].get("strict_followups")
+                or deferred_events[-1].get("review_phase") != "qualified_stable_evidence"
+                or not deferred_events[-1].get("provisional_prediction")):
+            raise ValueError("Evidence-first fresh review fixture failed: " + json.dumps(deferred_events))
+        print(json.dumps({"evidence_first_deferred_fixture": {
+            "native_status":deferred["status"], "model_calls":len(issued),
+            "numbered_reviews":1, "live_model_requests":0}}))
         sdk, service_calls = scripted_service_certificate_check()
         route = isolated_dispatch("boutique/service/25",path / "graded-route",r.Settings(tools=4),sdk)
         route_events = json.loads((path / "graded-route/reviews.json").read_text(encoding="utf-8"))
