@@ -534,9 +534,13 @@ def main(data_root):
                          "terminal_status":graded_gate["terminal_status"],"model_calls":len(graded_calls),
                          "tool_calls":graded["tools"],"live_model_requests":0}}))
         sdk, service_calls = scripted_service_certificate_check()
-        route = runtime.kernel.dispatch("boutique/service/25", path / "graded-route",
-                          r.Settings(tools=4), sdk, snapshot_hooks(runtime, graded_bounded=True),
-                          quota_online.QuotaContext)
+        from diagnostic_isolation_probe import metadata_canary, guarded_completion, verify_isolation
+        with metadata_canary(Path(data_root).resolve() / "benchmark/boutique/service/25") as isolation:
+            sdk.chat.completions.create = guarded_completion(sdk.chat.completions.create, isolation)
+            route = runtime.kernel.dispatch("boutique/service/25", path / "graded-route",
+                              r.Settings(tools=4), sdk, snapshot_hooks(runtime, graded_bounded=True),
+                              quota_online.QuotaContext)
+        print(json.dumps({"diagnostic_isolation_fixture":verify_isolation(isolation)}))
         route_events = json.loads((path / "graded-route/reviews.json").read_text(encoding="utf-8"))
         route_event = route_events[-1]
         route_gate = route_event.get("asrs_decision", {})
