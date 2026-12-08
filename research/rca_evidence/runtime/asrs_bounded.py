@@ -38,6 +38,39 @@ def bounded_certificate(candidate, info):
             "global_exclusion": candidate.conditions["X"].value}
 
 
+def placement_relation(lead, lead_info, rival, rival_info):
+    """Distinguish a verified complementary cordon from a standalone rival.
+
+    Both candidates must describe the exact same captured Pod and node
+    domain. A partial cordon does not cover the remaining nodes; the lead
+    must independently cover every one of those remaining nodes. This is
+    a conditional placement explanation, not refutation of cordon.
+    """
+    if (lead_info.get("validator") != "snapshot_scheduling"
+            or rival_info.get("validator") != "snapshot_scheduling"
+            or not lead_info.get("competition_scope_key")
+            or lead_info["competition_scope_key"] != rival_info.get("competition_scope_key")
+            or rival.identity.split("@", 1)[0] != "node_cordon_mismatch"
+            or rival.conditions["L"] != "unknown"
+            or not all(lead.conditions[k] == "supported" for k in "BML")
+            or not all(rival.conditions[k] == "supported" for k in "BM")):
+        return None
+    domain = lead_info.get("placement_domain")
+    if not domain or domain != rival_info.get("placement_domain"):
+        return None
+    nodes, cordon, remaining = (set(domain[k]) for k in ("nodes", "cordoned_nodes", "remaining_nodes"))
+    refs = set(domain.get("refs", ()))
+    cause = lead.identity.split("@", 1)[0]
+    if (not refs or not refs <= lead.linkage.positive or not refs <= rival.mechanism.positive
+            or not cordon or not remaining or cordon & remaining or cordon | remaining != nodes
+            or set(lead_info.get("blocked_nodes", {}).get(cause, ())) != remaining
+            or set(rival_info.get("blocked_nodes", {}).get("node_cordon_mismatch", ())) != cordon):
+        return None
+    return {"candidate": rival.identity, "relation": "complementary_partial_placement_constraint",
+            "blocked_nodes": sorted(cordon), "unblocked_by_this_constraint": sorted(remaining),
+            "refs": sorted(refs), "limit": "conditional_on_captured_cordon_not_global_refutation"}
+
+
 def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaining_models,
                   next_action=None, next_action_model_cost=0, competition=None):
     """Keep global X unchanged; separate local confirmation and provisional output.
@@ -66,6 +99,7 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     conflicts = [c.identity for c in candidates if c.scope == "snapshot" and "conflict" in c.conditions.values()]
     material = []
     unresolved = []
+    contributors = []
     for rival, details in evaluated:
         if rival.identity == proposed or rival.scope != "snapshot":
             continue
@@ -74,15 +108,28 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
         if "refuted" in local:
             continue
         if local[0] == "supported" and (local[1] == "supported" or local[2] == "supported"):
-            material.append(rival.identity)
+            relation = placement_relation(candidate, info, rival, details)
+            if relation:
+                contributors.append(relation)
+            else:
+                material.append(rival.identity)
         elif same or details.get("candidate_source") == "draft":
             unresolved.append(rival.identity)
     report = competition or {}
     absent = [r["cause"] for r in report.get("rivals", ())
               if r.get("state") in {"not_bound", "ambiguous_identity"}]
+    # An absent report (e.g. offline fixed-prefix replay) is not evidence
+    # that all expected rival identities were present.
+    for cause in expected:
+        matches = [c for c, details in evaluated if c.scope == candidate.scope
+                   and c.identity != proposed and c.identity.split("@", 1)[0] == cause
+                   and scope and details.get("competition_scope_key") == scope]
+        if len(matches) != 1:
+            absent.append(cause)
     certificate = bounded_certificate(candidate, info)
     result.update(bounded_certificate=certificate, unresolved_rivals=sorted(set(unresolved)),
                   material_rivals=sorted(set(material)), conflicting_candidates=sorted(set(conflicts)),
+                  contributing_constraints=contributors,
                   unbound_known_rivals=sorted(set(absent)), coverage_limits=info.get("coverage_limits", []))
     unique = base["local_bml_candidates"] == [proposed]
     good = (format_valid and unique and not conflicts and not material
@@ -92,7 +139,7 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     # Do not use a local certificate to discharge a different scope or an
     # unresolved draft hypothesis. Known rivals within this exact scope
     # are compared by the certificate; others remain uncertainty.
-    if good and certificate:
+    if good and certificate and not contributors:
         # The certificate covers only the explicit local predicates.
         # A distinct bound rival with a pending discriminative read still
         # deserves investigation before a local acceptance.
