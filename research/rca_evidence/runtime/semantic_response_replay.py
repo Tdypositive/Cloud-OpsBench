@@ -13,6 +13,7 @@ from pathlib import Path
 
 from performance_semantic_review import VERDICTS
 from semantic_response_normalization import normalize_response
+from asrs_semantic_stop import packet_qualification
 from semantic_comparison_ablation import ARMS, paired_summary, verify_design
 from semantic_comparison_cohort import load
 from semantic_comparison_run import verified_attempt_rows
@@ -36,6 +37,7 @@ def audit(root, label_root):
     original_rows={}
     replay_rows={}
     reports={}
+    qualification_rows={}
     for arm in ARMS:
         view=root/"views"/arm
         run=root/"runs"/arm
@@ -45,6 +47,7 @@ def audit(root, label_root):
         counts=Counter()
         edit_counts=Counter()
         repaired=[]
+        qualifications=[]
         for item,status in rows:
             new=status
             if status=="invalid_response":
@@ -60,7 +63,13 @@ def audit(root, label_root):
                     counts["still_invalid"]+=1
             counts["original_valid" if status in VERDICTS else "original_invalid"]+=1
             repaired.append((item,new))
+            attempt=load(run/"attempts"/(item["item_id"]+".json"))
+            packet=load(view/"packets"/(item["item_id"]+".json"))
+            checked,_=replay(packet,journal[attempt["request_round"]-1])
+            local=packet_qualification(packet,checked)
+            qualifications.append((item,"local_review_eligible" if local["qualified"] else "not_locally_eligible"))
         replay_rows[arm]=repaired
+        qualification_rows[arm]=qualifications
         reports[arm]={"counts":dict(counts),"recovery_edit_counts":dict(edit_counts)}
     # All corrections were frozen before importing any evaluation labels.
     import sys
@@ -75,7 +84,16 @@ def audit(root, label_root):
         if not gt.get("fault_object") or not gt.get("root_cause"):
             return None
         return prediction_scores([{"root_cause":"pod_cpu_overload","fault_object":item["target"]}],gt)["JRA"]==1
+    qualification={}
+    for arm,rows in qualification_rows.items():
+        totals=Counter()
+        for item,status in rows:
+            label=correct(item)
+            totals[("cpu_correct" if label is True else "cpu_incorrect" if label is False else "unscored",status)]+=1
+        qualification[arm]=[{"label":l,"status":s,"count":n} for (l,s),n in sorted(totals.items())]
     return {"scope":"exploratory_posthoc_presentation_recovery_not_new_inference",
+            "semantic_stop_packet_qualification":{"scope":"necessary_local_comparison_only_native_competition_and_review_not_replayed",
+                                                  "arms":qualification},
             "design_id":design["design_id"],"recovery":reports,
             "original":paired_summary(original_rows,correct),
             "replayed":paired_summary(replay_rows,correct),
