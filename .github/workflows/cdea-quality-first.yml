@@ -70,6 +70,28 @@ jobs:
           assert p["live_model_requests"]==0
           print(json.dumps({"observable_factorial_offline_preflight":p["budget"],"live_model_requests":0}))
           PY
+      - name: Verify matched semantic factorial experiment offline
+        run: |
+          python research/rca_evidence/runtime/run_development.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --semantic-factorial --validator-advisor --model qwen3.8-flash --qwen --tools 100 --models 200 --review-tokens 2048 --plan "$RUNNER_TEMP/semantic-plan.json"
+          python research/rca_evidence/runtime/run_development.py preflight --plan "$RUNNER_TEMP/semantic-plan.json" --out "$RUNNER_TEMP/semantic-preflight.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          plan=json.loads((root/"semantic-plan.json").read_text())
+          p=json.loads((root/"semantic-preflight.json").read_text())
+          assert p["budget"]["planned_runs"]==32
+          assert p["budget"]["maximum_model_requests"]==6400
+          assert p["budget"]["maximum_charged_tools"]==3200
+          assert p["live_model_requests"]==0
+          assert p["arms"]["direct_semantic_shadow"]["semantic_mode"]=="shadow"
+          assert p["arms"]["cdea_semantic_shadow"]["semantic_mode"]=="shadow"
+          assert p["arms"]["direct_semantic_assisted"]["semantic_mode"]=="assisted"
+          assert p["arms"]["cdea_semantic_assisted"]["semantic_mode"]=="assisted"
+          assert all(x["acceptance"]=="observable_sufficient" for x in p["arms"].values())
+          assert plan["settings"]=={"tools":100,"models":200,"diagnostic_tokens":550,"review_tokens":2048}
+          print(json.dumps({"semantic_factorial_preflight":p["budget"],"arms":p["arms"],"live_model_requests":0}))
+          PY
       - name: Audit inventory source availability through native snapshot adapter
         run: python research/rca_evidence/runtime/inventory_source_audit.py --out "$RUNNER_TEMP/inventory-source-audit.json"
       - name: Audit performance alert context sources through native snapshot adapter
