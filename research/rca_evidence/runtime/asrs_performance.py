@@ -171,6 +171,25 @@ def performance_conditions(ledger, proposal, *, observable=False):
             signal = signals[0]
             info["mechanism_indication"] = dict(signal, refs=[context["source_ref"]],
                 status="aggregate_mechanism_observed_not_candidate_verified")
+            # Preserve positive context only from the exact scoped reads.
+            # These are not time-aligned to the alert; never use absence
+            # as evidence against code or downstream failure.
+            from performance_context_sources import log_context, dependency_context
+            source_context = []
+            for e, raw in observed_rows(ledger):
+                args = e["args"]
+                if args.get("service_name") != target[4:]:
+                    continue
+                if (e["tool"] in {"GetErrorLogs","GetRecentLogs"}
+                        and args.get("namespace") == getattr(ledger,"namespace",None)):
+                    item = log_context(raw, summary=e["tool"]=="GetErrorLogs")
+                    if item["status"] != "unverified":
+                        source_context.append(dict(item,ref=e["step"],source=e["tool"]))
+                elif e["tool"]=="GetServiceDependencies":
+                    topology = dependency_context(raw,target[4:])
+                    if topology != "unverified":
+                        source_context.append({"status":topology,"ref":e["step"],"source":e["tool"]})
+            info["performance_competing_context"] = source_context
             # Only request configuration for an observed exact target.
             # It is context for subsequent mechanism evaluation, not a
             # promise to establish B/M/L or a countable causal test.

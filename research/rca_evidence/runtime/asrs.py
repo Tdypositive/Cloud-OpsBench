@@ -175,7 +175,13 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
                     return step
                 if choice.action == Action.PROVISIONAL:
-                    event["provisional_prediction"] = lead
+                    if choice.reason == "unreviewed_provisional_not_native_accept":
+                        event["review_phase"] = "skipped_provisional_not_native_accept"
+                        # Keep separate from the previously reviewed
+                        # supplementary prediction and official scorer.
+                        event["unreviewed_provisional_prediction"] = lead
+                    else:
+                        event["provisional_prediction"] = lead
                     return hold(state,step,event,"abstain","Snapshot ASRS: "+choice.reason)
                 if choice.action != Action.ABSTAIN:
                     raise ValueError("Unexecuted graded stop transition")

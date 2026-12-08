@@ -74,5 +74,25 @@ class PerformanceSourceAuditTest(unittest.TestCase):
             self.assertEqual(counts[key],1)
 
 
+
+    def test_positive_context_never_uses_empty_logs_or_wrong_service(self):
+        from performance_context_sources import log_context, dependency_context
+        import json
+        sample='2025-01-01T00:00:00+00:00 {"severity":"warning","message":"rpc error: code = Canceled desc = context canceled"}'
+        summary={"total_log_count":10,"total_errors":1,"patterns":[{"count":1,"sample":sample}]}
+        self.assertEqual(log_context(json.dumps(summary),summary=True),
+                         {"status":"positive_error_summary","signals":["rpc_cancelled"]})
+        self.assertEqual(log_context("No error logs found",summary=True)["status"],"unverified")
+        self.assertEqual(log_context(dict(summary,total_errors=2),summary=True)["status"],"unverified")
+        self.assertEqual(log_context(['{"level":"INFO","message":"NullPointerException"}'])["signals"],[])
+        self.assertEqual(log_context(['{"level":"ERROR","message":"NullPointerException"}'])["signals"],
+                         ["explicit_runtime_exception"])
+        leaf="[Service]: app\n[Upstream (Called By)]: frontend\n[Downstream (Calls)]:\n(None - Leaf Service)"
+        self.assertEqual(dependency_context(leaf,"app"),"displayed_leaf")
+        self.assertEqual(dependency_context(leaf,"other"),"unverified")
+        self.assertEqual(dependency_context(leaf.replace("(None - Leaf Service)","app\n└── dependency"),"app"),
+                         "displayed_downstream")
+
+
 if __name__ == "__main__":
     unittest.main()

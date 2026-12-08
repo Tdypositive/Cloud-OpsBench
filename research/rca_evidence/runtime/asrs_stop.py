@@ -63,6 +63,11 @@ def choose(gate, *, remaining_tools, remaining_models, draft_fresh,
             return Transition(Action.REDRAFT,"fresh_review_required",0,2)
         return Transition(Action.ABSTAIN,"review_budget_exhausted")
     if review_state=="pending":
+        # A provisional result still counts as abstention. Do not spend
+        # an extra model call on an already rejected, fresh draft just
+        # to populate supplementary telemetry. No accepted path is waived.
+        if decision=="abstain" and terminal=="provisionally_resolved" and gate.get("acceptance_policy")=="observable_sufficient":
+            return Transition(Action.PROVISIONAL,"unreviewed_provisional_not_native_accept")
         if remaining_models>=1:
             return Transition(Action.REVIEW,"qualified_stable_evidence",0,1)
         return Transition(Action.ABSTAIN,"review_budget_exhausted")

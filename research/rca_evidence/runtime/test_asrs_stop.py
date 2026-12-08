@@ -49,5 +49,20 @@ class StopTest(unittest.TestCase):
             self.select(self.gate("guess","unknown"))
 
 
+
+    def test_observable_provisional_skips_review_but_not_native_accept_guard(self):
+        gate=dict(self.gate("abstain","provisionally_resolved"),acceptance_policy="observable_sufficient")
+        for budget in (0,1,2):
+            result=self.select(gate,remaining_models=budget)
+            self.assertEqual(result.action,Action.PROVISIONAL)
+            self.assertEqual(result.models,0)
+            self.assertEqual(result.reason,"unreviewed_provisional_not_native_accept")
+        self.assertEqual(self.select(gate,review_state="rejected").action,Action.ABSTAIN)
+        self.assertEqual(self.select(gate,draft_fresh=False).action,Action.REDRAFT)
+        accept=dict(self.gate(),acceptance_policy="observable_sufficient")
+        self.assertEqual(self.select(accept).action,Action.REVIEW)
+        self.assertEqual(self.select(accept,remaining_models=0).action,Action.ABSTAIN)
+
+
 if __name__=="__main__":
     unittest.main()

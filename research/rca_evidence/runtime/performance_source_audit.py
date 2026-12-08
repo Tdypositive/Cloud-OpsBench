@@ -13,6 +13,7 @@ from pathlib import Path
 
 from benchmark_evidence_audit import case_paths
 from asrs_performance import alert_rows
+from performance_context_sources import log_context, dependency_context
 from observation_helpers import response_status
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -66,13 +67,25 @@ def audit_case(native, namespace):
         else:
             calls = [("node_detail", "DescribeResource",
                       {"resource_type": "nodes", "name": name, "namespace": None})]
-        states = {}
+        states, values = {}, {}
         for source, tool, args in calls:
             value, err = read(native, tool, **args)
             status = source_status(value, err)
             states[source] = status
+            if status == "observed":
+                values[source] = value
             result["sources"][source + ":" + status] += 1
         if kind == "app":
+            if target in co_targets:
+                counts = result["target_source_opportunities"]
+                summary = log_context(values.get("error_logs"), summary=True)
+                recent = log_context(values.get("recent_logs"))
+                topology = dependency_context(values.get("dependencies"), name)
+                counts["cpu_latency_error_summary_" + summary["status"]] += 1
+                counts["cpu_latency_recent_" + recent["status"]] += 1
+                counts["cpu_latency_topology_" + topology] += 1
+                for signal in set(summary["signals"]) | set(recent["signals"]):
+                    counts["cpu_latency_log_signal_" + signal] += 1
             if states["app_yaml"] == "observed":
                 result["target_source_opportunities"]["app_config"] += 1
             if any(states[s] == "observed" for s in ("error_logs", "recent_logs")):

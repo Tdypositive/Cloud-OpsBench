@@ -20,7 +20,7 @@ REASONS = frozenset(("unique_qualified_proposal", "unique_local_bml_proposal", "
     "local_attribution_residual_uncertainty", "material_rival_or_conflict", "bounded_local_discrimination",
     "fresh_review_required", "review_guard", "provisional_review_guard", "automatic_read_not_executed",
     "review_budget_exhausted", "numbered_review_unvalidated", "review_evidence_changed",
-    "qualified_alternative_requires_fresh_draft", "observable_local_sufficiency"))
+    "qualified_alternative_requires_fresh_draft", "observable_local_sufficiency", "unreviewed_provisional_not_native_accept"))
 RIVAL_STATES = frozenset(("not_bound", "ambiguous_identity", "conflicting_evidence",
     "locally_refuted_not_global_exclusion", "local_bml_supported", "unknown_capture_counterwitness_only",
     "unknown_no_validated_offer", "unknown_no_admitted_batch", "unknown_budget_blocked",
@@ -185,12 +185,13 @@ def summarize_events(events):
         reviewed = mapping(event.get("reviewed_candidate"))
         rounds.append({"round": number(event.get("round")),
                        "review_phase": token(event.get("review_phase"), {"qualified_stable_evidence",
-                           "skipped_independent_gate_stalled", "deferred_new_observations", "deferred_qualified_alternative"}),
+                           "skipped_independent_gate_stalled", "skipped_provisional_not_native_accept", "deferred_new_observations", "deferred_qualified_alternative"}),
                        "review_attempts": len(sequence(event.get("review_attempts"))),
                        "review_verdict": token(event.get("verdict"), {"supported", "refuted", "unknown", "conflict", "insufficient"}),
                        "review_matches_lead": lead == reviewed if lead and reviewed else None,
                        "validator_error": bool(event.get("asrs_error")),
                        "provisional_prediction_present": bool(event.get("provisional_prediction")),
+                       "unreviewed_provisional_prediction_present": bool(event.get("unreviewed_provisional_prediction")),
                        "event_decision": token(event.get("decision"), STATUSES),
                        "stop_transitions": [{"action":token(mapping(t).get("action"),
                             {"read","repair","redraft","review","accept","abstain","provisional"}),
