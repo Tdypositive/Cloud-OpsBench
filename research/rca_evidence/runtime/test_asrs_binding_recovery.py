@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from pydantic import BaseModel
 
-from test_asrs_workload import WorkloadTest
+import test_asrs_workload
 from asrs_snapshot import evaluate_snapshot_candidates
 from asrs_bounded import graded_decide
 from snapshot_read_plan import snapshot_read_plan
@@ -21,7 +21,7 @@ class DescribeArgs(ListArgs):
 
 class BindingRecoveryTest(unittest.TestCase):
     def setUp(self):
-        self.f = WorkloadTest()
+        self.f = test_asrs_workload.WorkloadTest()
         self.f.setUp()
         self.ledger = self.f.ledger
         self.proposed = PROTOCOL + "@app/app"
