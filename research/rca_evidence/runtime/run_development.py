@@ -442,12 +442,68 @@ def scored_outcomes(cases, arms, metrics, statuses):
             "jra_planned_upper_bound": (counts["correct_accept"] + counts["accepted_unscored"] + counts["missing_run"]) / n if n else None,
         }
     pairs = {}
-    for left, right in (("historical", "strict"), ("historical", "bml_ablation"), ("bml_direct_fill", "bml_ablation")) + FACTORIAL_CONTRASTS:
+    for left, right in (("historical", "strict"), ("historical", "bml_ablation"), ("bml_direct_fill", "bml_ablation")) + FACTORIAL_CONTRASTS + GRADED_CONTRASTS:
         if left not in outcomes or right not in outcomes:
             continue
         pairs[left + "->" + right] = dict(Counter(
             outcomes[left][case] + "->" + outcomes[right][case] for case in cases))
     return {"arms": result, "outcome_transitions_all_planned": pairs}
+
+
+def provisional_prediction(result, events):
+    """Return only a terminal, actually reviewed provisional lead, not any draft."""
+    if result.get("status") != "abstain" or result.get("predictions") or not events:
+        return None
+    event = events[-1]
+    gate = event.get("asrs_decision", {})
+    if gate.get("terminal_status") != "provisionally_resolved":
+        return None
+    pred = event.get("provisional_prediction")
+    if (not isinstance(pred, dict) or not pred.get("fault_object") or not pred.get("root_cause")
+            or gate.get("decision") != "abstain"
+            or gate.get("provisional_candidate") != pred["root_cause"]+"@"+pred["fault_object"]
+            or event.get("verdict") != "supported"
+            or event.get("reviewed_candidate") != pred):
+        raise ValueError("Provisional prediction lacks its terminal review qualification")
+    return {k:pred[k] for k in ("fault_object","root_cause")}
+
+
+def provisional_scores(root, output, plan, *, prediction_scores, load_ground_truth):
+    """Supplementary lead-only scoring; never change the native trace or JRA."""
+    rows, missing = [], []
+    summaries = {}
+    for arm in plan["arms"]:
+        if acceptance(arm) != "graded_bounded":
+            continue
+        counts = Counter()
+        for item in plan["assignments"]:
+            case = item["case"]
+            path = arm_path(output, case, arm)
+            if not (path/"result.json").is_file() or not (path/"reviews.json").is_file():
+                counts["missing_run"] += 1
+                continue
+            pred = provisional_prediction(read(path/"result.json"), read(path/"reviews.json"))
+            if pred is None:
+                counts["not_provisional"] += 1
+                continue
+            counts["provisional"] += 1
+            _, category, name = case.split("/")
+            label_root = root/"process-label/boutique"/category
+            if not (label_root/name/"milestone.json").is_file():
+                counts["unscored_provisional"] += 1
+                missing.append({"case":case,"arm":arm,"reason":"missing_process_label"})
+                continue
+            metrics = prediction_scores([pred], load_ground_truth(label_root,name))
+            counts["scored_provisional"] += 1
+            counts["correct_provisional"] += metrics["JRA"] == 1
+            rows.append({"case":case,"arm":arm,"metrics":metrics})
+        n = len(plan["assignments"])
+        summaries[arm] = {"counts":dict(counts),
+            "provisional_coverage_planned":counts["provisional"]/n if n else None,
+            "provisional_jra_scored_only":counts["correct_provisional"]/counts["scored_provisional"]
+                 if counts["scored_provisional"] else None}
+    return {"scope":"supplementary_terminal_provisional_lead_only_not_native_acceptance",
+            "arms":summaries,"rows":rows,"missing":missing}
 
 
 def score(root, output):
@@ -457,7 +513,7 @@ def score(root, output):
     diagnostics = report(output)
     cases = [a["case"] for a in plan["assignments"]]
     sys.path.insert(0, str(root / "agents/cloudops_skill_agent"))
-    from evaluation import evaluate_case
+    from evaluation import evaluate_case, prediction_scores, load_ground_truth
 
     details, statuses, missing = {}, {}, []
     with TemporaryDirectory(prefix="rca-dev-official-") as temp:
@@ -494,6 +550,8 @@ def score(root, output):
             factorial_metrics[left + "->" + right] = {"paired_cases": len(matched),
                 "right_minus_left": {m: mean([details[(c, right)][m]-details[(c, left)][m] for c in matched]) for m in METRICS}}
     return {"scope": "official_evaluator_on_unchanged_native_traces",
+            "supplementary_provisional_scores": provisional_scores(root, output, plan,
+                prediction_scores=prediction_scores, load_ground_truth=load_ground_truth),
             "factorial_metrics": factorial_metrics,
             "planned_cases": len(cases), "common_scored_cases": len(common),
             "missing": missing, "per_case_official_metrics": [{"case": c, "arm": a, "metrics": metrics}
