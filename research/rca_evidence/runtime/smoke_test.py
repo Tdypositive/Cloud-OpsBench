@@ -656,6 +656,50 @@ def main(data_root):
         print(json.dumps({"graded_local_accept_hook_fixture":{"native_status":route["status"],
                          "terminal_status":route_gate["terminal_status"],"model_calls":len(service_calls),
                          "tool_calls":route["tools"],"live_model_requests":0}}))
+        # Withhold the first Pod/ReplicaSet reads from the existing native
+        # route fixture. Verify the graded runtime tries actual inventory
+        # discovery, and never treats a name match as proof of ownership.
+        sdk, _ = scripted_service_certificate_check()
+        original_completion = sdk.chat.completions.create
+        discovery_calls = []
+        discovery_draft = None
+        def discovery_completion(**kwargs):
+            nonlocal discovery_draft
+            if kwargs.get("response_format"):
+                discovery_calls.append("review")
+                return original_completion(**kwargs)
+            discovery_calls.append("diagnostic")
+            if discovery_draft is not None:
+                return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=discovery_draft),
+                    finish_reason="stop")],usage=None,model="local-binding-discovery",id="local-binding-discovery")
+            if len(discovery_calls) == 1:
+                original_completion(**kwargs)
+                original_completion(**kwargs)
+            response = original_completion(**kwargs)
+            text = response.choices[0].message.content
+            if "\nAction: Submit\n" in text:
+                discovery_draft = text
+            return response
+        sdk.chat.completions.create = discovery_completion
+        discovery = isolated_dispatch("boutique/service/25",path / "graded-binding-discovery",
+                                      r.Settings(tools=6),sdk)
+        discovery_events = json.loads((path / "graded-binding-discovery/reviews.json").read_text(encoding="utf-8"))
+        attempts = [row for event in discovery_events for row in event.get("strict_followups",[])]
+        if (not attempts or attempts[0]["action"]["tool"] != "GetResources"
+                or attempts[0]["action"]["arguments"]["resource_type"] != "pods"
+                or any(event.get("asrs_error") for event in discovery_events)):
+            raise ValueError("Grounded Pod identity discovery not exercised")
+        discovery_gate = discovery_events[-1].get("asrs_decision",{})
+        if discovery["status"] == "accept":
+            if (not discovery_gate.get("bounded_certificate")
+                    or discovery_gate["conditions"][discovery_gate["proposed"]]["B"] != "supported"):
+                raise ValueError("Unbound discovered Pod was accepted")
+        elif discovery["status"] != "abstain":
+            raise ValueError("Unexpected native identity discovery outcome")
+        print(json.dumps({"native_workload_binding_discovery_capability":{
+            "native_status":discovery["status"],"automatic_attempts":len(attempts),
+            "numbered_reviews":discovery_calls.count("review"),
+            "terminal_status":discovery_gate.get("terminal_status"),"live_model_requests":0}}))
         # A format-valid but wrong first-ranked hypothesis must not hide an
         # independently qualified local alternative in the same evidence.
         # The agent still has to generate the corrected draft and review.
