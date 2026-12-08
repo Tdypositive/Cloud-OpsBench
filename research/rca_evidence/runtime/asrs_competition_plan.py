@@ -8,11 +8,14 @@ import json
 from cdea_actions import select_check, validated_arguments
 
 
-def rival_read_set(details):
+def rival_read_set(details, *, graded=False):
     """Prefer local missing evidence; only then investigate capture context."""
     checks = details.get("next_checks", [])
     if checks:
         return checks, bool(details.get("all_next_checks_required")), "local_condition"
+    if graded and details.get("graded_competition_next_checks"):
+        return (details["graded_competition_next_checks"],
+                bool(details.get("graded_competition_all_required")), "capture_context_only")
     return details.get("competition_next_checks", []), False, "capture_context_only"
 
 
@@ -116,7 +119,7 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
         elif not unknown:
             row["state"] = "local_bml_supported"
         else:
-            checks, together, read_scope = rival_read_set(details)
+            checks, together, read_scope = rival_read_set(details, graded=include_material)
             row.update(required_together=together, read_scope=read_scope)
             keys, rejected = set(), 0
             for offer in checks:
