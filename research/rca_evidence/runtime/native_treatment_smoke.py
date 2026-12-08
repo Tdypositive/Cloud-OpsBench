@@ -1,0 +1,130 @@
+"""Offline four-arm test of actual native diagnostic requests and isolation."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+import sys
+
+from native_baseline import ROOT,execute as baseline,native_module
+from native_treatment import execute as treatment
+from experiment_execution import model_accounting
+
+
+def main():
+    mode=sys.argv[1]
+    assert mode in {"baseline","cdea","asrs","combined"}
+    cdea=mode in {"cdea","combined"}
+    asrs=mode in {"asrs","combined"}
+    case="boutique/performance/1"
+    module=native_module(ROOT)
+    # Use only actual native alert and displayed source listing to construct
+    # the scripted actions; no process labels or case-specific algorithm rule.
+    from asrs_performance import alert_rows
+    from performance_code_scope import listed_paths
+    from diagnostic_isolation_probe import metadata_canary,verify_isolation
+    with metadata_canary(ROOT/"benchmark"/case) as isolation:
+        registry=module.build_tool_registry(module.create_k8s_tools(str(ROOT/"benchmark"/case),
+            system="boutique",fault_category="performance"))
+        targets=[r["target"] for r in alert_rows(str(registry["GetAlerts"]._run()))
+                 if r.get("cpu_signal",{}).get("latency_increases")]
+        assert len(targets)==1
+        target=targets[0]
+        app=target.removeprefix("app/")
+        paths=listed_paths(str(registry["ListCodeFiles"]._run(app_name=app)),app)
+    verify_isolation(isolation)
+    draft={"key_evidence_summary":"Scripted integration fixture, not a measured diagnosis.",
+           "top_3_predictions":[{"rank":i,"root_cause":cause,"fault_object":target}
+             for i,cause in enumerate(("pod_cpu_overload","pod_network_delay","service_protocol_mismatch"),1)]}
+    steps=[("GetAlerts",{}),("GetAppYAML",{"app_name":app}),("ListCodeFiles",{"app_name":app})]
+    steps.extend(("GetSourceCode",{"app_name":app,"file_path":p}) for p in paths)
+    steps.append(("Submit",draft))
+    def scripted():
+        queue=iter(steps)
+        calls=[]
+        def completion(**kw):
+            prompt=kw["messages"][0]["content"]
+            if kw.get("response_format"):
+                assert asrs
+                packet=json.loads(prompt.rsplit("\n",1)[-1])
+                if "packet_id" in packet:
+                    answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
+                            "verdict":"resource_pressure_more_supported",
+                            "rationale":"Controlled comparative fixture.",
+                            "files":[{"ref":s["ref"],"status":"no_specific_mechanism_identified",
+                                     "line_start":None,"line_end":None,"quote":None,
+                                     "reason":"Controlled fixture."} for s in packet["sources"]]}
+                    kind="semantic"
+                else:
+                    ids=[s["id"] for r in packet["observations"] if r["status"]=="observed" for s in r["spans"]]
+                    answer={"candidate_id":"C1","verdict":"supported","evidence_ids":ids[:3]}
+                    kind="numbered"
+                content=json.dumps(answer)
+            else:
+                action,args=next(queue)
+                content="Thought: Scripted native integration.\nAction: "+action+"\nAction Input: "+json.dumps(args)
+                kind="diagnostic"
+            calls.append((kind,kw))
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
+                usage=SimpleNamespace(prompt_tokens=10,completion_tokens=5,
+                    model_dump=lambda **_:{"prompt_tokens":10,"completion_tokens":5}),
+                model="fixture",id="fixture")
+        return completion,calls
+    with TemporaryDirectory(prefix="native-four-arm-") as tmp:
+        root=Path(tmp)
+        ref,ref_calls=scripted()
+        with metadata_canary(ROOT/"benchmark"/case) as isolation:
+            baseline(ROOT,case,root/"reference",model="fixture",temperature=0.6,steps=20,
+                     diagnostic_tokens=550,qwen=True,endpoint="http://127.0.0.1:1",
+                     secret="offline-fixture",fixture=ref)
+        verify_isolation(isolation)
+        completion,calls=scripted()
+        out=root/"arm"
+        with metadata_canary(ROOT/"benchmark"/case) as isolation:
+            if mode=="baseline":
+                result=baseline(ROOT,case,out,model="fixture",temperature=0.6,steps=20,
+                     diagnostic_tokens=550,qwen=True,endpoint="http://127.0.0.1:1",
+                     secret="offline-fixture",fixture=completion)
+            else:
+                sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+                # Guard *actual* disabled acquisition interfaces, not only flags.
+                from contextlib import ExitStack
+                with ExitStack() as guards:
+                    if not cdea:
+                        guards.enter_context(patch("snapshot_read_plan.snapshot_read_plan",
+                            side_effect=AssertionError("ASRS-only acquisition selector invoked")))
+                        guards.enter_context(patch("cdea.advice_decision",
+                            side_effect=AssertionError("ASRS-only Advisor invoked")))
+                    result=treatment(ROOT,case,out,cdea=cdea,asrs=asrs,model="fixture",
+                        temperature=0.6,qwen=True,sdk=sdk,
+                        settings={"tools":20,"models":20,"diagnostic_tokens":550,"review_tokens":2048})
+        verify_isolation(isolation)
+        diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
+        reference=[kw for kind,kw in ref_calls if kind=="diagnostic"]
+        assert len(diagnostics)==len(reference)==len(steps)
+        assert diagnostics[0]==reference[0],"First native diagnostic request differs"
+        if not cdea:
+            assert diagnostics==reference,"Acquisition-disabled diagnostic prompts changed"
+        assert result["status"]=="accept", (mode,result["status"])
+        assert result["model_calls"]==len(calls)
+        assert result["cdea"]==cdea and result["asrs"]==asrs
+        assert sum(k=="semantic" for k,_ in calls)==int(asrs)
+        assert sum(k=="numbered" for k,_ in calls)==int(asrs)
+        if mode!="baseline":
+            ledger=json.loads((out/"ledger.json").read_text())
+            events=json.loads((out/"reviews.json").read_text())
+            advice=json.loads((out/"advice.json").read_text())
+            assert bool(events)==asrs
+            assert bool(advice)==cdea
+            assert all(e["step"]>0 for e in ledger)
+            if asrs:
+                assert events[-1]["decision"]=="accept" and not events[-1].get("asrs_error")
+        print(json.dumps({"native_main_arm":mode,"cdea":cdea,"asrs":asrs,"status":result["status"],
+            "first_prompt_equal":True,"all_diagnostic_requests_equal":diagnostics==reference,
+            "diagnostic_calls":len(diagnostics),"semantic_calls":sum(k=="semantic" for k,_ in calls),
+            "numbered_calls":sum(k=="numbered" for k,_ in calls),"charged_tools":result["tools"],
+            "live_model_requests":0}))
+
+
+if __name__=="__main__":
+    main()
