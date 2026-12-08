@@ -154,6 +154,19 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
             evaluated, candidate, registry, ledger, attempted, remaining, set(report["eligible_rivals"]))
         report["eligible_rivals"].extend(row["candidate"] for row in report["additional_material_candidates"]
                                          if row["state"] == "unknown_current_read_available")
+    if include_material:
+        # Prefer a currently feasible batch that can test a local
+        # condition over capture-only context. Both acquisition policies
+        # see the same filtered pool. Unknowns are not removed from the
+        # diagnostic state, merely deferred as acquisition goals.
+        rows = report["rivals"] + report["additional_material_candidates"]
+        decisive = {r["candidate"] for r in rows if r.get("candidate")
+                    and r["state"] == "unknown_current_read_available"
+                    and r.get("read_scope") != "capture_context_only"}
+        capture = set(report["eligible_rivals"]) - decisive
+        report["deferred_capture_rivals"] = sorted(capture) if decisive else []
+        if decisive:
+            report["eligible_rivals"] = sorted(decisive)
     report["eligible_rivals"] = sorted(set(report["eligible_rivals"]))
     report["reason"] = ("known_rival_read_available" if report["eligible_rivals"]
                         else "no_admitted_known_rival_batch")
