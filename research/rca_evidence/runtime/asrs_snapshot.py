@@ -290,6 +290,9 @@ def creation_conditions(ledger, proposal):
     rivals = CREATION_CAUSES - {cause}
     supported = {rival: Finding(refs) for rival in rivals & linked}
     x = exclusion(rivals, supported)
+    if cause in QUOTA_CAUSES and all(f.verdict == "supported" for f in (b,m,l)) and x.verdict == "unknown":
+        from asrs_creation_certificate import derive
+        derive(ledger,cause,view,events,recent,account,info)
     info["supported_rivals"] = sorted(supported)
     info["competitors"] = {rival: {"verdict": supported.get(rival, Finding()).verdict.value,
                                     "positive": sorted(supported.get(rival, Finding()).positive)}
