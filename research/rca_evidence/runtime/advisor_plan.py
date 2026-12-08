@@ -87,20 +87,44 @@ def candidate_choices(evaluated, ledger, registry, remaining):
     """
     from asrs_relations import assess_relation, Obligation
     pool, groups, refs, decision_groups, condition_groups, competition_groups = {}, {}, {}, {}, {}, {}
-    # Before submission there is no proposed lead. Use only fully locally
-    # supported, same-effect observed anchors; never promote draft rank.
+    # Before submission there is no proposed lead. A fully locally
+    # supported anchor may have X refuted by another live explanation;
+    # that does not invalidate its own local evidence.
     anchors=[(c,d) for c,d in evaluated if c.scope=="snapshot"
              and d.get("competition_scope_key") and all(c.conditions[k]=="supported" for k in "BML")
-             and c.conditions["X"] in {"unknown","supported"}]
+             and c.conditions["X"]!="conflict"]
     for candidate, info in evaluated:
         if (candidate.scope != "snapshot"
                 or not any(candidate.conditions[k] == "unknown" for k in "BML")
-                or any(v in {"refuted", "conflict"} for v in candidate.conditions.values())):
+                or any(candidate.conditions[k] in {"refuted","conflict"} for k in "BML")
+                or candidate.conditions["X"]=="conflict"):
+            continue
+        pairs=set()
+        if info.get("competition_scope_key"):
+            for anchor,detail in anchors:
+                if anchor.identity==candidate.identity or detail.get("competition_scope_key")!=info["competition_scope_key"]:
+                    continue
+                relation=assess_relation(anchor,detail,candidate,info)
+                if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
+                    pairs.add((anchor.identity,candidate.identity))
+        # A rival's own exclusion can be refuted without refuting its
+        # mechanism. Only an independently bound material pair warrants
+        # the extra read opportunity; do not broaden all refuted X rows.
+        if candidate.conditions["X"]=="refuted" and not pairs:
             continue
         batch = info.get("advisor_read_batch")
         together = bool(batch or info.get("all_next_checks_required"))
+        offers=batch or info.get("next_checks", [])
+        declared=info.get("next_check_obligations", ())
+        identity_discovery=False
+        if not offers and info.get("graded_binding_next_checks") and candidate.conditions["B"]=="unknown":
+            offers=info["graded_binding_next_checks"]
+            together=False
+            declared=info.get("graded_binding_obligations", ())
+            identity_discovery=True
+        targets={k for k in declared if k in "BML" and candidate.conditions.get(k)=="unknown"}
         current, rejected = {}, False
-        for offer in batch or info.get("next_checks", []):
+        for offer in offers:
             _, allowed = select_check([offer], ledger, registry)
             if not allowed:
                 rejected = True
@@ -120,19 +144,10 @@ def candidate_choices(evaluated, ledger, registry, remaining):
             pool[key] = check
             admitted_groups = {(batch, goal) for goal in goals if key in goal}
             groups.setdefault(key, set()).update(admitted_groups)
-            if info.get("read_goal_kind") == "local_link_test":
+            if not identity_discovery and info.get("read_goal_kind") == "local_link_test":
                 decision_groups.setdefault(key, set()).update(admitted_groups)
-            targets = {k for k in info.get("next_check_obligations", ())
-                       if k in "BML" and candidate.conditions.get(k)=="unknown"}
             condition_groups.setdefault(key,set()).update((g,goal,k) for g,goal in admitted_groups for k in targets)
-            if targets and info.get("competition_scope_key"):
-                pairs=set()
-                for anchor,detail in anchors:
-                    if anchor.identity==candidate.identity or detail.get("competition_scope_key")!=info["competition_scope_key"]:
-                        continue
-                    relation=assess_relation(anchor,detail,candidate,info)
-                    if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
-                        pairs.add((anchor.identity,candidate.identity))
+            if targets and not identity_discovery:
                 competition_groups.setdefault(key,set()).update((g,goal,p) for g,goal in admitted_groups for p in pairs)
             refs.setdefault(key, set()).update(basis)
     if not pool:
