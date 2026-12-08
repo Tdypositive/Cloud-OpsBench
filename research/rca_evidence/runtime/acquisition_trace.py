@@ -24,6 +24,14 @@ def decision_counts(plans):
                 or (comparison["cdea"] == comparison["direct_fill"]) != (status == "same")):
             raise ValueError("Invalid action comparison")
         counts[status] += 1
+        quality = plan.get("quality_priority")
+        if isinstance(quality,dict):
+            if quality.get("status")=="evaluated":
+                counts["quality_evaluated"]+=1
+                if quality.get("changed_selection") is True:
+                    counts["quality_changed_legacy_selection"]+=1
+            elif quality.get("status")=="search_limited":
+                counts["quality_search_limited"]+=1
         if comparison["search_limited"]:
             counts["search_limited"] += 1
         if status == "different" and comparison["cdea_nominal_calls"] < comparison["direct_fill_nominal_calls"]:
