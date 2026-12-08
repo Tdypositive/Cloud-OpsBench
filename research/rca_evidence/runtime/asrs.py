@@ -101,6 +101,23 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 event["asrs_error"] = type(exc).__name__
                 return hold(state, step, event, "abstain", "Strict snapshot evidence validation failed.")
             if graded_bounded:
+                # A wrong or unsupported lead is not a reason to discard a
+                # separately qualified candidate already in the evidence.
+                # Offer at most one fresh-draft repair per ledger version.
+                # Never silently reorder the model's submitted predictions.
+                if result["decision"] == "abstain" and result.get("terminal_status") == "stalled" and self.agent.remaining >= 2:
+                    from asrs_bounded import qualified_alternative
+                    alternative = qualified_alternative(evaluated, proposed)
+                    version = len(self.ledger.entries)
+                    repaired = getattr(self, "_graded_repair_versions", set())
+                    if alternative and version not in repaired:
+                        self._graded_repair_versions = repaired | {version}
+                        event["review_phase"] = "deferred_qualified_alternative"
+                        event["asrs_decision"] = dict(result, decision="continue", next_action=None,
+                            terminal_status="need_more_evidence", reason="qualified_alternative_requires_fresh_draft")
+                        self.pending = {"reason": "Independent evidence qualifies a different candidate. Inspect its observation references and submit a fresh diagnosis if justified.",
+                                        "qualified_candidate": alternative}
+                        return hold(state, step, event, "continue", self.pending["reason"])
                 qualified = (result["decision"] == "accept"
                              or result.get("terminal_status") == "provisionally_resolved")
                 if not qualified:
