@@ -41,5 +41,20 @@ jobs:
           assert preflight["live_model_requests"] == 0
           print(json.dumps({"high_ceiling_offline_preflight":preflight["budget"],"live_model_requests":0}))
           PY
+      - name: Verify optional six-arm higher-ceiling plan offline
+        run: |
+          python research/rca_evidence/runtime/run_development.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --ranked-factorial --validator-advisor --model qwen3.8-flash --qwen --tools 100 --models 200 --plan "$RUNNER_TEMP/ranking-plan.json"
+          python research/rca_evidence/runtime/run_development.py preflight --plan "$RUNNER_TEMP/ranking-plan.json" --out "$RUNNER_TEMP/ranking-preflight.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=json.loads((Path(os.environ["RUNNER_TEMP"])/"ranking-preflight.json").read_text())
+          assert p["budget"]["planned_runs"]==48
+          assert p["budget"]["maximum_model_requests"]==9600
+          assert p["budget"]["maximum_charged_tools"]==4800
+          assert p["live_model_requests"]==0
+          assert p["arms"]["legacy_cdea_graded"]["ranking_mode"]=="legacy"
+          print(json.dumps({"ranked_factorial_offline_preflight":p["budget"],"live_model_requests":0}))
+          PY
       - name: Run actual frozen runtime replay and verify safe telemetry
         run: python research/rca_evidence/runtime/audit_runtime_imports.py
