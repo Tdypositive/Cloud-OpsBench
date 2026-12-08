@@ -123,3 +123,32 @@ def local_effect(ledger, node, component, info):
         "scope":"captured_node_function_and_bound_pod_effect", "pod_witnesses":witnesses,
         "refs":sorted(refs),"limits":["not_request_bound","not_complete_component_or_network_exclusion"]}
     return mechanism, Finding(refs)
+
+def component_candidate(ledger, proposal):
+    """Current runtime validator independent of legacy scheduler-only rules."""
+    from asrs_decision import Candidate
+    cause, target = proposal["root_cause"], proposal["fault_object"]
+    component = COMPONENT_CAUSES[cause]
+    ident = cause+"@"+target
+    b = m = l = x = Finding()
+    info = {"validator":"snapshot_component", "link_scope":"captured_node_component_effect",
+            "coverage":"unverified", "next_checks":[],
+            "coverage_limits":["not_request_bound","complete_component_and_network_exclusion_unverified"]}
+    if not target.startswith("node/") or not re.fullmatch(RESOURCE_NAME,target[5:]):
+        return Candidate(ident,"snapshot",b,m,l,x),info
+    node = target[5:]
+    readings = [(e["step"], state(raw,node,component)) for e,raw in observed_rows(ledger)
+                if e["tool"] == "CheckNodeServiceStatus" and e["args"].get("node_name") == node
+                and e["args"].get("service_name") == component]
+    known = {ref for ref, value in readings if value}
+    if known:
+        b = Finding(frozenset(known))
+    states = {value for _,value in readings}
+    info["instance_states"] = sorted(value for value in states if value)
+    if len(states) > 1:
+        m = Finding(source_conflicts=frozenset(ref for ref,_ in readings))
+    elif states == {"stopped"}:
+        effect = local_effect(ledger,node,component,info)
+        if effect is not None:
+            m,l = effect
+    return Candidate(ident,"snapshot",b,m,l,x),info
