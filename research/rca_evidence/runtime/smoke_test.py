@@ -559,6 +559,22 @@ def main(data_root):
                     raise ValueError("Answer canary leaked into persisted diagnostic output")
             print(json.dumps({"diagnostic_isolation_fixture":dict(verify_isolation(isolation),case=case)}))
             return result
+        # Exercise the actual native GetAlerts wrapper and the observation
+        # string conversion used by ToolExecutor. No hidden label or metric
+        # series is consumed, and no causal verdict is promoted.
+        from tools.cloudops import build_tool_registry, create_k8s_tools
+        from asrs_performance import alert_rows
+        performance_case=Path(data_root).resolve()/"benchmark/boutique/performance/1"
+        with metadata_canary(performance_case) as source_isolation:
+            registry=build_tool_registry(create_k8s_tools(str(performance_case),system="boutique",fault_category="performance"))
+            raw=registry["GetAlerts"]._run()
+            parsed=alert_rows(str(raw))
+        if not isinstance(raw,dict) or not parsed or not any("cpu_throttling_summary" in row["categories"] for row in parsed):
+            raise ValueError("Native performance alert representation failed")
+        if source_isolation["label_read_attempts"]:
+            raise ValueError("Performance source fixture accessed evaluation labels")
+        print(json.dumps({"native_performance_alert_parse":{"native_dict":True,"aggregate_rows":len(parsed),
+            "causal_conditions_promoted":0,"live_model_requests":0}}))
         sdk, graded_calls = scripted_snapshot_check()
         graded = isolated_dispatch("boutique/admission/41",path / "graded-snapshot",r.Settings(tools=3),sdk)
         graded_events = json.loads((path / "graded-snapshot/reviews.json").read_text(encoding="utf-8"))
