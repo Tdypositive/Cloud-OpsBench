@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b285a44a35ffbcaacd6c37adc97bb95772c75775
+          ref: e70d6163df81bd02ea5688b6c354dae11e86548f
           path: audit-code
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -106,6 +106,10 @@ jobs:
         run: |
           python audit-code/research/rca_evidence/runtime/eighth_quality_reachability.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs" --prefix "$RUNNER_TEMP/eighth-audit/quality-prefix.jsonl" > "$RUNNER_TEMP/eighth-audit/quality-reachability.jsonl"
           cat "$RUNNER_TEMP/eighth-audit/quality-reachability.jsonl"
+      - name: Challenge evidence gates with actual historical lower-ranked candidates
+        run: |
+          python audit-code/research/rca_evidence/runtime/eighth_candidate_challenge.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs" > "$RUNNER_TEMP/eighth-audit/candidate-challenge.jsonl"
+          cat "$RUNNER_TEMP/eighth-audit/candidate-challenge.jsonl"
       - name: Verify four-arm independent evidence review packet coverage privately
         run: |
           python -m unittest discover -s audit-code/research/rca_evidence/runtime -p 'test_native_independent_evidence.py'
