@@ -82,6 +82,10 @@ jobs:
         run: |
           python research/rca_evidence/runtime/run_development.py prepare --expanded-cohort research/rca_evidence/runtime/development_cohort.json --graded-factorial --validator-advisor --model frozen-fixture-not-live --plan "${{ runner.temp }}/graded-exposed-plan.json"
           python research/rca_evidence/runtime/run_development.py preflight --plan "${{ runner.temp }}/graded-exposed-plan.json" --out "${{ runner.temp }}/graded-exposed-preflight.json"
+      - name: Preflight targeted eight-case graded pilot
+        run: |
+          python research/rca_evidence/runtime/run_development.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --graded-factorial --validator-advisor --model frozen-fixture-not-live --plan "${{ runner.temp }}/graded-pilot-plan.json"
+          python research/rca_evidence/runtime/run_development.py preflight --plan "${{ runner.temp }}/graded-pilot-plan.json" --out "${{ runner.temp }}/graded-pilot-preflight.json"
       - name: Probe recorded scheduling placement
         run: python research/rca_evidence/runtime/benchmark_scheduling_probe.py --out "${{ runner.temp }}/benchmark-scheduling-probe.json"
       - name: Probe recorded service and startup evidence
@@ -117,6 +121,8 @@ jobs:
             ${{ runner.temp }}/factorial-exposed-preflight.json
             ${{ runner.temp }}/graded-exposed-plan.json
             ${{ runner.temp }}/graded-exposed-preflight.json
+            ${{ runner.temp }}/graded-pilot-plan.json
+            ${{ runner.temp }}/graded-pilot-preflight.json
             ${{ runner.temp }}/snapshot-coverage-summary.json
             ${{ runner.temp }}/ab-pilot-plan.json
             ${{ runner.temp }}/ab-pilot-preflight.json
