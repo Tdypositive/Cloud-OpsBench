@@ -90,4 +90,23 @@ def verify_reuse(trace,ledger,expected,*,cdea):
                 or s["step_id"] in source
                 or (e["step"]>0 and (e["step"]>=s["step_id"] or steps[e["step"]]["action_type"]!="tool"))):
             raise ValueError("Invalid source-bound reused observation")
+        # The actual diagnostic prompt must contain the original receipt,
+        # not merely a pointer to inaccessible storage.
+        prompt=s.get("prompt") or ""
+        if e["step"]>0:
+            raw=steps[e["step"]].get("observation")
+            if not isinstance(raw,str) or raw not in prompt:
+                raise ValueError("Reused native evidence not visible in diagnostic prompt")
+        else:
+            marker="## Recorded CDEA automatic observations\n"
+            if marker not in prompt:
+                raise ValueError("Reused automatic evidence not visible in diagnostic prompt")
+            visible=json.loads(prompt.rsplit(marker,1)[1])
+            matches=[r for r in visible if r.get("ref")==e["step"]
+                     and r.get("tool")==e["tool"] and r.get("arguments")==e["args"]]
+            if len(matches)!=1:
+                raise ValueError("Reused automatic receipt identity missing in diagnostic prompt")
+            raw=matches[0].get("observation")
+        if not isinstance(raw,str) or sha256(raw.encode()).hexdigest()!=e["observation_sha256"]:
+            raise ValueError("Visible original receipt changed")
     return len(reused)
