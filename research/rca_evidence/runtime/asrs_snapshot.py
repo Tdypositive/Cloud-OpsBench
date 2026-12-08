@@ -76,6 +76,7 @@ def creation_view(ledger, *, workload=None):
             "basis": ref, "supports": "The active ReplicaSet records scoped creation rejection.",
             "challenges": "The active ReplicaSet does not establish the proposed rejection."}]
         info["read_goal_kind"] = "local_link_test"
+        info["next_check_obligations"] = ["B","M","L"]
         return view
     rs = replicas[-1]
     if (describe_field(rs.text, "Name") != active["replicaset"]
