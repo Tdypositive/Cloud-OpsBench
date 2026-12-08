@@ -24,5 +24,22 @@ jobs:
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py' -v
       - name: Audit case-specific shortcuts
         run: python research/rca_evidence/runtime/generalization_audit.py --out "$RUNNER_TEMP/generalization-audit.json"
+      - name: Verify raised shared development ceilings offline
+        run: |
+          python research/rca_evidence/runtime/run_development.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --graded-factorial --validator-advisor --model qwen3.8-flash --qwen --plan "$RUNNER_TEMP/high-ceiling-plan.json"
+          python research/rca_evidence/runtime/run_development.py preflight --plan "$RUNNER_TEMP/high-ceiling-plan.json" --out "$RUNNER_TEMP/high-ceiling-preflight.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          plan=json.loads((root/"high-ceiling-plan.json").read_text())
+          preflight=json.loads((root/"high-ceiling-preflight.json").read_text())
+          assert plan["settings"] == {"tools":50,"models":100,"diagnostic_tokens":550,"review_tokens":550}
+          assert preflight["budget"]["planned_runs"] == 32
+          assert preflight["budget"]["maximum_charged_tools"] == 1600
+          assert preflight["budget"]["maximum_model_requests"] == 3200
+          assert preflight["live_model_requests"] == 0
+          print(json.dumps({"high_ceiling_offline_preflight":preflight["budget"],"live_model_requests":0}))
+          PY
       - name: Run actual frozen runtime replay and verify safe telemetry
         run: python research/rca_evidence/runtime/audit_runtime_imports.py
