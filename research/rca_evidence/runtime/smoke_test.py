@@ -984,6 +984,17 @@ def main(data_root):
         print(json.dumps({"native_multi_candidate_recovery":{
             "native_status":multi["status"],"automatic_attempts":len(multi_reads),
             "numbered_reviews":multi_calls.count("review"),"live_model_requests":0}}))
+        # Measure same-pool decisions in actual native frozen replays.
+        # No claim that the alternative ranking would produce the same
+        # subsequent evidence or that any nominal test proved a root cause.
+        from acquisition_trace import decision_counts
+        native_events=[route_event,*probe_events,*capacity_events,*creation_events,
+                       *multi_events,stalled_event,*deferred_events]
+        native_plans=[p for event in native_events for p in event.get("runtime_plans",[])]
+        native_counts=decision_counts(native_plans)
+        print(json.dumps({"native_cdea_joint_same_pool":{
+            "event_count":len(native_events),"comparison_counts":native_counts,
+            "scope":"exposed_native_fixture_prefixes_not_live_accuracy","live_model_requests":0}}))
         # Identical private, already validated evidence prefixes, no tools or labels.
         # Qualification alone is not final native acceptance or accuracy.
         from asrs_fixed_prefix import compare_prefix
