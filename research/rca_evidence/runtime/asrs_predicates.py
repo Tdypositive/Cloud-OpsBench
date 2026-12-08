@@ -28,7 +28,8 @@ def exceeds_all_bounds(request, bounds, *, used=0):
             or not limits or any(bound is None for bound in limits)):
         return False
     try:
-        return all(consumed + requested > bound for bound in limits)
+        total = requested if consumed == 0 else consumed + requested
+        return all(total > bound for bound in limits)
     except ArithmeticError:
         return False
 
