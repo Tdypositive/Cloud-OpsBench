@@ -191,5 +191,23 @@ class SnapshotPlanTest(unittest.TestCase):
             self.assertEqual(plan["budget_incompatible_batches"],1)
 
 
+    def test_graded_snapshot_quality_precedes_shortest_read_batch(self):
+        lead=self.row("lead",["node-a","node-b"],True)
+        lead[1]["next_check_obligations"]=["M","L"]
+        rival=self.row("rival",["node-z"])
+        rows=[lead,rival]
+        old,old_wire=self.plan(rows,3)
+        self.assertEqual(old_wire["arguments"]["name"],"node-z")
+        plans=[]
+        for strategy in ("cdea","direct_fill"):
+            plan,wire=snapshot_read_plan(rows,"lead",self.ledger,self.registry,(),3,strategy,multi_candidate=True)
+            self.assertIn(wire["arguments"]["name"],{"node-a","node-b"})
+            self.assertEqual(plan["verified_slots"],[])
+            self.assertEqual(plan["quality_priority"]["selected_score"],[0,2,1,0])
+            plans.append(plan)
+        self.assertEqual(plans[0]["pool"],plans[1]["pool"])
+        self.assertEqual(plans[0]["policy_comparison"],plans[1]["policy_comparison"])
+
+
 if __name__ == "__main__":
     unittest.main()
