@@ -29,6 +29,7 @@ class Branch:
     slots: frozenset
     consequence: str
     decision_test: bool = False
+    condition_targets: frozenset = frozenset()
 
 
 @dataclass(frozen=True)
@@ -45,11 +46,13 @@ def advice_decision(question, checks, remaining, strategy="cdea"):
     if groups:
         # A filtered member of a joint batch is not a completed observation.
         decision_groups = {group for check in checks for group in getattr(check, "decision_groups", ())}
-        branches = tuple(Branch(repr(sorted(batch)), goal, question, (batch, goal) in decision_groups)
+        condition_groups = {group for check in checks for group in getattr(check,"condition_groups",())}
+        branches = tuple(Branch(repr(sorted(batch)), goal, question, (batch, goal) in decision_groups,
+                                frozenset(k for g, slots, k in condition_groups if g==batch and slots==goal))
                          for batch, goal in sorted(groups, key=lambda g: (sorted(g[0]), sorted(g[1]))))
     else:
         branches = tuple(Branch("supports", action.outputs, question) for action in actions)
-    decision = select(Question(question, branches), set(), actions, set(), remaining, strategy)
+    decision = select(Question(question, branches), set(), actions, set(), remaining, strategy, quality_first=bool(groups))
     if groups:
         decision["read_goal_scope"] = "current_observed_validator_batch_not_verified_condition"
         decision["conditional_on_future_observation"] = True
@@ -105,7 +108,7 @@ def choose(slots, branches, actions, attempted, remaining, policy):
     return select(question, slots, actions, attempted, remaining, policy)["selected"]
 
 
-def select(question, known, actions, attempted, remaining, strategy):
+def select(question, known, actions, attempted, remaining, strategy, *, quality_first=False):
     if strategy not in ("cdea", "direct_fill"):
         raise ValueError("Unknown selection strategy")
     if len({a.signature for a in actions}) != len(actions):
@@ -177,6 +180,30 @@ def select(question, known, actions, attempted, remaining, strategy):
             "goal_count": len(decisive), "nominal_costs": decision_costs,
             "distance_only_selection": distance_only.signature,
             "priority_changed_selection": cdea_action.signature != distance_only.signature}
+    if quality_first:
+        from cdea_quality import rank_evidence_actions
+        legacy_action = cdea_action
+        quality = rank_evidence_actions(known, feasible, relevant, branches, remaining,
+                                       expand=expand,completion_distance=completion_distance)
+        if quality is not None:
+            details["quality_priority"] = {"scope":"independently_reachable_declared_tests_not_verified_evidence",
+                "status":quality["status"],"searches":quality["searches"],
+                "legacy_selection":legacy_action.signature}
+            if quality["status"]=="evaluated":
+                ranks=quality["ranks"]
+                # Quality lexicographic first. Preserve legacy behavior only
+                # for ties (or incomplete bounded search).
+                best=max(ranks.values())
+                winners=[a for a in feasible if ranks[a.signature]==best]
+                cdea_action=(legacy_action if legacy_action in winners else
+                    min(winners,key=lambda a:(distances[a.signature],a.signature)))
+                details["quality_priority"].update(
+                    scores={key:list(rank) for key,rank in ranks.items()},
+                    selected_score=list(ranks[cdea_action.signature]),
+                    legacy_score=list(ranks[legacy_action.signature]),
+                    changed_selection=cdea_action.signature!=legacy_action.signature)
+            else:
+                limited=True
     dependencies = closure - missing
     targets = [a for a in feasible if a.outputs & missing]
     used = missing
@@ -194,7 +221,8 @@ def select(question, known, actions, attempted, remaining, strategy):
     }
     if strategy == "cdea":
         action = cdea_action
-        details["reason"] = ("prioritize_feasible_local_link_test" if decision_costs else
+        details["reason"] = ("prioritize_declared_evidence_tests" if details.get("quality_priority",{}).get("status")=="evaluated"
+                             else "prioritize_feasible_local_link_test" if decision_costs else
                              "prioritize_branch_readiness_or_shortest_nominal_plan")
     else:
         action = fill_action
