@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
-from run_development import (ROOT, acquisition, acceptance, case_path, revision, verify_plan)
+from run_development import (ROOT, acquisition, acceptance, ranking, case_path, revision, verify_plan)
 
 # Audited validator families in the current strict snapshot dispatcher. None
 # supplies a validated competitor-universe coverage certificate. Keep this
@@ -90,7 +90,7 @@ def preflight(root, plan, api_base=None):
             "code_revision": plan["code_revision"], "cohort_sha256": plan.get("cohort_sha256"),
             "data_and_plan_verified": True, "native_registries_by_category": dict(registries),
             "native_tool_case_counts": dict(tools), "advisor_model": plan.get("advisor_model", "legacy_flat"),
-            "arms": {a: {"acquisition": acquisition(a), "acceptance": acceptance(a)} for a in plan["arms"]},
+            "arms": {a: {"acquisition": acquisition(a), "acceptance": acceptance(a), "ranking_mode": ranking(a)} for a in plan["arms"]},
             "budget": budget_envelope(plan), "connection": connection_status(plan, api_base),
             "strict_snapshot_boundary": {"complete_competitor_coverage_validator_implemented": False,
                 "families": SNAPSHOT_COVERAGE,
