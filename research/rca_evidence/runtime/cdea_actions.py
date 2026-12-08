@@ -21,6 +21,7 @@ class Check:
     evidence_refs: tuple = ()
     decision_groups: tuple = ()
     condition_groups: tuple = ()
+    competition_groups: tuple = ()
 
     @property
     def signature(self):
