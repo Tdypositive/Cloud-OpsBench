@@ -1,0 +1,77 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from asrs_runtime_audit import audit, summarize_events
+
+
+class RuntimeAuditTest(unittest.TestCase):
+    def event(self):
+        marker = "sensitive_untrusted_marker"
+        candidate = {"id": marker, "fault_object": marker}
+        return {"asrs_policy": "graded_bounded", "round": 1, "draft": marker,
+                "lead_candidate": candidate, "reviewed_candidate": candidate,
+                "review_attempts": [{"prompt": marker}], "verdict": "supported",
+                "asrs_decision": {"proposed": marker, "conditions": {marker: {
+                    "B": "supported", "M": "supported", "L": "supported", "X": "unknown"}},
+                    "decision": "abstain", "reason": "local_attribution_residual_uncertainty",
+                    "terminal_status": "provisionally_resolved", "local_bml_candidates": [marker],
+                    "unbound_known_rivals": [marker], "coverage_limits": [marker]},
+                "runtime_plans": [{"selected": marker, "competition_gaps": {
+                    "active": True, "coverage_read_available": False,
+                    "rivals": [{"state": "unknown_no_validated_offer", "candidate": marker}]}}],
+                "strict_followups": [{"status": "read", "action": {"tool": marker, "arguments": {"name": marker}},
+                                      "receipt": marker}]}
+
+    def test_allowlist_omits_raw_content(self):
+        out = summarize_events([self.event()])
+        self.assertNotIn("sensitive_untrusted_marker", json.dumps(out))
+        last = out["last_review"]
+        self.assertEqual(last["gate"]["lead_conditions"]["X"], "unknown")
+        self.assertEqual(last["gate"]["terminal"], "provisionally_resolved")
+        self.assertTrue(last["review_matches_lead"])
+        self.assertEqual(last["plans"][0]["rival_states"], {"unknown_no_validated_offer": 1})
+        self.assertEqual(last["automatic_reads"][0]["status"], "read")
+
+    def test_repeated_attempts_counted_across_drafts(self):
+        event = self.event()
+        out = summarize_events([event, event])
+        self.assertEqual(out["review_round_count"], 2)
+        self.assertEqual(out["repeated_automatic_action_attempts"], 1)
+
+    def test_unrecognized_strings_never_exported(self):
+        event = self.event()
+        event["verdict"] = "sensitive_untrusted_marker"
+        event["asrs_decision"]["reason"] = "sensitive_untrusted_marker"
+        event["asrs_decision"]["conditions"]["sensitive_untrusted_marker"]["X"] = "sensitive_untrusted_marker"
+        out = summarize_events([event])
+        self.assertNotIn("sensitive_untrusted_marker", json.dumps(out))
+        self.assertEqual(out["last_review"]["review_verdict"], "other")
+        self.assertEqual(out["last_review"]["gate"]["lead_conditions"]["X"], "other")
+
+    def test_absent_gate_and_legacy_plan_distinguished(self):
+        out = summarize_events([{"asrs_policy":"graded_bounded", "runtime_plan":{"selected":None}}])
+        self.assertIsNone(out["last_review"]["gate"])
+        self.assertTrue(out["last_review"]["plans_partial"])
+        self.assertIsNone(out["last_review"]["plans"][0]["coverage_read_available"])
+        self.assertIsNone(summarize_events([])["last_review"])
+
+    def test_missing_runs_are_not_abstentions(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case = "boutique/service/1"
+            (root/"plan.json").write_text(json.dumps({"assignments":[{"case":case,"arms":["direct_graded","cdea_graded"]}],"settings":{"tools":20,"models":30}}))
+            path = root/case/"direct_graded"
+            path.mkdir(parents=True)
+            (path/"result.json").write_text(json.dumps({"case":case,"status":"abstain","tools":3,"model_calls":5}))
+            (path/"reviews.json").write_text(json.dumps([self.event()]))
+            report = audit(root)
+            self.assertEqual(report["planned_runs"], 2)
+            self.assertEqual(report["result_count"], 1)
+            self.assertEqual(report["runs"][1]["native_status"], "missing")
+            self.assertIsNone(report["runs"][1]["model_calls"])
+
+
+if __name__ == "__main__":
+    unittest.main()
