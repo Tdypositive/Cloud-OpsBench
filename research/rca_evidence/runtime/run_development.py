@@ -34,7 +34,8 @@ GRADED_ARMS = ACQUISITION_ARMS + ("direct_graded", "cdea_graded")
 RANKED_ARMS = ("direct_autonomous", "legacy_cdea_autonomous", "cdea_autonomous",
                "direct_graded", "legacy_cdea_graded", "cdea_graded")
 OBSERVABLE_ARMS = GRADED_ARMS + ("direct_observable", "cdea_observable")
-ALL_ARMS = FOUR_ARMS + FACTORIAL_ARMS + GRADED_ARMS[2:] + ("legacy_cdea_autonomous", "legacy_cdea_graded") + OBSERVABLE_ARMS[-2:]
+SEMANTIC_ARMS = ("direct_semantic_shadow", "cdea_semantic_shadow", "direct_semantic_assisted", "cdea_semantic_assisted")
+ALL_ARMS = FOUR_ARMS + FACTORIAL_ARMS + GRADED_ARMS[2:] + ("legacy_cdea_autonomous", "legacy_cdea_graded") + OBSERVABLE_ARMS[-2:] + SEMANTIC_ARMS
 FACTORIAL_CONTRASTS = (("direct_autonomous", "cdea_autonomous"), ("direct_strict", "cdea_strict"),
                        ("direct_autonomous", "direct_strict"), ("cdea_autonomous", "cdea_strict"),
                        ("direct_autonomous", "cdea_strict"))
@@ -54,8 +55,16 @@ OBSERVABLE_CONTRASTS = GRADED_CONTRASTS + (
     ("cdea_autonomous","cdea_observable"), ("direct_autonomous","cdea_observable"))
 
 
+SEMANTIC_CONTRASTS = ((SEMANTIC_ARMS[0],SEMANTIC_ARMS[1]),(SEMANTIC_ARMS[2],SEMANTIC_ARMS[3]),
+                      (SEMANTIC_ARMS[0],SEMANTIC_ARMS[2]),(SEMANTIC_ARMS[1],SEMANTIC_ARMS[3]))
+
+
+def semantic_mode(arm):
+    return "assisted" if arm in SEMANTIC_ARMS[2:] else "shadow" if arm in SEMANTIC_ARMS[:2] else "off"
+
+
 def contrasts(arms):
-    return (OBSERVABLE_CONTRASTS if tuple(arms)==OBSERVABLE_ARMS else
+    return (SEMANTIC_CONTRASTS if tuple(arms)==SEMANTIC_ARMS else OBSERVABLE_CONTRASTS if tuple(arms)==OBSERVABLE_ARMS else
             RANKED_CONTRASTS if tuple(arms)==RANKED_ARMS else
             GRADED_CONTRASTS if tuple(arms)==GRADED_ARMS else FACTORIAL_CONTRASTS)
 
@@ -65,7 +74,7 @@ def ranking(arm):
 
 
 def acquisition(arm):
-    return "direct_fill" if arm in {"bml_direct_fill", "direct_autonomous", "direct_strict", "direct_graded", "direct_observable"} else "cdea"
+    return "direct_fill" if arm in {"bml_direct_fill", "direct_autonomous", "direct_strict", "direct_graded", "direct_observable", "direct_semantic_shadow", "direct_semantic_assisted"} else "cdea"
 
 
 def acceptance(arm):
@@ -75,7 +84,7 @@ def acceptance(arm):
         return "strict"
     if arm in {"direct_graded", "cdea_graded", "legacy_cdea_graded"}:
         return "graded_bounded"
-    if arm in {"direct_observable", "cdea_observable"}:
+    if arm in {"direct_observable", "cdea_observable"} or arm in SEMANTIC_ARMS:
         return "observable_sufficient"
     return "bml_ablation" if arm == "bml_direct_fill" else arm
 METRICS = ("CA", "FA", "JRA", "MC", "EOC", "ECR", "EE", "steps", "RAR", "invalid_actions")
@@ -186,7 +195,7 @@ def validate_configuration(model, temperature, qwen, settings):
 
 
 def make_plan(root, cases, *, model, temperature, qwen, tools, models,
-              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False, graded_factorial=False, ranked_factorial=False, observable_factorial=False, progress_recovery="off"):
+              diagnostic_tokens, review_tokens, seed, code_revision, include_cdea_ablation=False, cohort_sha256=None, validator_advisor=False, factorial=False, acquisition_only=False, graded_factorial=False, ranked_factorial=False, observable_factorial=False, semantic_factorial=False, progress_recovery="off"):
     from diagnostic_progress import MODES
     if progress_recovery not in MODES:
         raise ValueError("Unknown progress recovery mode")
@@ -196,13 +205,13 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
         raise ValueError("Provide distinct explicit development cases")
     validate_configuration(model, temperature, qwen, dict(tools=tools, models=models,
                             diagnostic_tokens=diagnostic_tokens, review_tokens=review_tokens))
-    if sum((factorial, include_cdea_ablation, acquisition_only, graded_factorial, ranked_factorial, observable_factorial)) > 1:
+    if sum((factorial, include_cdea_ablation, acquisition_only, graded_factorial, ranked_factorial, observable_factorial, semantic_factorial)) > 1:
         raise ValueError("Choose only one experimental matrix")
     if ranked_factorial and not validator_advisor:
         raise ValueError("Ranking ablation requires shared observed validator Advisor")
-    if observable_factorial and not validator_advisor:
+    if (observable_factorial or semantic_factorial) and not validator_advisor:
         raise ValueError("Observable comparison requires observation-bound Advisor in every arm")
-    selected_arms = (OBSERVABLE_ARMS if observable_factorial else RANKED_ARMS if ranked_factorial else GRADED_ARMS if graded_factorial else ACQUISITION_ARMS if acquisition_only else FACTORIAL_ARMS if factorial else
+    selected_arms = (SEMANTIC_ARMS if semantic_factorial else OBSERVABLE_ARMS if observable_factorial else RANKED_ARMS if ranked_factorial else GRADED_ARMS if graded_factorial else ACQUISITION_ARMS if acquisition_only else FACTORIAL_ARMS if factorial else
                      FOUR_ARMS if include_cdea_ablation else ARMS)
     rng = random.Random(seed)
     order = sorted(cases)
@@ -231,7 +240,7 @@ def verify_plan(root, plan, code_revision):
         raise ValueError("Planned recovery requires observed validator Advisor")
     if (plan.get("schema") != 1 or plan.get("purpose") != "development_only_not_confirmatory_test"
             or plan["code_revision"] != code_revision
-            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS) or not plan["assignments"]):
+            or tuple(plan["arms"]) not in (ARMS, FOUR_ARMS, FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS, SEMANTIC_ARMS) or not plan["assignments"]):
         raise ValueError("Plan revision or schema mismatch")
     validate_configuration(plan["model"], plan["temperature"], plan["qwen"], plan["settings"])
     if "native_source_fingerprint" in plan and plan["native_source_fingerprint"] != native_source_fingerprint(root):
@@ -242,7 +251,7 @@ def verify_plan(root, plan, code_revision):
         raise ValueError("Unknown Advisor evidence model")
     if tuple(plan["arms"])==RANKED_ARMS and plan.get("advisor_model")!="observed_validator_batches":
         raise ValueError("Ranking ablation requires shared observed validator Advisor")
-    if tuple(plan["arms"])==OBSERVABLE_ARMS and plan.get("advisor_model")!="observed_validator_batches":
+    if tuple(plan["arms"]) in (OBSERVABLE_ARMS, SEMANTIC_ARMS) and plan.get("advisor_model")!="observed_validator_batches":
         raise ValueError("Observable comparison requires observation-bound Advisor in every arm")
     cases = [a["case"] for a in plan["assignments"]]
     if len(set(cases)) != len(cases):
@@ -264,6 +273,7 @@ def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_c
     from advisor_plan import validator_advice
     from cdea import ranking_mode, current_ranking
     from diagnostic_progress import progress_mode
+    from semantic_shadow import semantic_shadow
     from experiment_execution import append_event, model_accounting, resume_boundary, session_error_path, bind_endpoint
     from independent_evidence import save_observations, capturing_hook
     import time
@@ -302,17 +312,19 @@ def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_c
                             factory, captured = capturing_hook(snapshot_hooks(runtime,
                                 strict=acceptance(arm) == "strict", bml_ablation=acceptance(arm) == "bml_ablation",
                                 autonomous=acceptance(arm) == "autonomous", graded_bounded=acceptance(arm) == "graded_bounded",
-                                observable=acceptance(arm) == "observable_sufficient"))
+                                observable=acceptance(arm) == "observable_sufficient",
+                                semantic_assisted=semantic_mode(arm)=="assisted"))
                             advisor_context = (validator_advice(runtime.component, rules,
                                 observable=acceptance(arm)=="observable_sufficient")
                                 if plan.get("advisor_model") == "observed_validator_batches" else nullcontext())
-                            with advisor_context, ranking_mode(ranking(arm)), progress_mode(plan.get("progress_recovery", "off")):
+                            semantic_context=semantic_shadow() if semantic_mode(arm)!="off" else nullcontext()
+                            with advisor_context, ranking_mode(ranking(arm)), progress_mode(plan.get("progress_recovery", "off")), semantic_context:
                                 result = runtime.kernel.dispatch(case, destination, settings[arm], sdk,
                                                                  factory, quota_online.QuotaContext)
                                 ranking_used = current_ranking()
                             save_observations(destination, captured)
                             elapsed = time.perf_counter() - started
-                            write(destination / "execution.json", {"elapsed_seconds": elapsed, "ranking_mode":ranking_used})
+                            write(destination / "execution.json", {"elapsed_seconds": elapsed, "ranking_mode":ranking_used, **({"semantic_mode":semantic_mode(arm)} if arm in SEMANTIC_ARMS else {})})
                             event = {"event": "completed", "case": case, "arm": arm, "status": result["status"],
                                      "tools": result["tools"], "model_calls": result["model_calls"]}
                             append_event(output, event)
@@ -350,6 +362,10 @@ def arm_record(path, arm, case):
     if gate and gate.get("acceptance_policy") != acceptance(arm):
         raise ValueError("Result policy differs from planned arm")
     conditions = gate.get("conditions", {}).get(gate.get("proposed"), {})
+    terminal = next((e for e in reversed(events) if "asrs_decision" in e), {})
+    if arm in SEMANTIC_ARMS:
+        from semantic_experiment_guard import verify_semantic_result
+        verify_semantic_result(path,semantic_mode(arm),result,events)
     if acceptance(arm) in {"strict", "bml_ablation"} and result["status"] == "accept":
         if (not gate or gate["decision"] != "accept"
                 or acceptance(arm) == "strict" and any(conditions.get(k) != "supported" for k in "BMLX")
@@ -360,7 +376,11 @@ def arm_record(path, arm, case):
         allowed = {"strict_global_exclusion", "bounded_local_configuration_not_global_exclusion"}
         if acceptance(arm)=="observable_sufficient":
             allowed.add("observable_local_attribution_not_global_exclusion")
-        if (gate.get("decision") != "accept" or any(conditions.get(k) != "supported" for k in "BML")
+        if (qualified=="observable_semantic_comparison_not_global_exclusion" and semantic_mode(arm)=="assisted"):
+            # The separate guard above checks the actual matched numbered review,
+            # current packet, native stalled gate and unchanged four-valued conditions.
+            allowed.add(qualified)
+        if (gate.get("decision") != "accept" or (qualified!="observable_semantic_comparison_not_global_exclusion" and any(conditions.get(k) != "supported" for k in "BML"))
                 or qualified not in allowed
                 or (qualified == "observable_local_attribution_not_global_exclusion"
                     and (gate.get("terminal_status") != "resolved_observable_local"
@@ -455,7 +475,7 @@ def summarize_records(cases, records, arms=ARMS):
             "mean_cdea_minus_direct_fill_tools": mean([by_case[c]["bml_ablation"]["tools"] - by_case[c]["bml_direct_fill"]["tools"] for c in acquisition_pair]),
             "mean_cdea_minus_direct_fill_models": mean([by_case[c]["bml_ablation"]["model_calls"] - by_case[c]["bml_direct_fill"]["model_calls"] for c in acquisition_pair])}
     factorial_comparison = {}
-    if tuple(arms) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS):
+    if tuple(arms) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS, SEMANTIC_ARMS):
         for left, right in contrasts(arms):
             if left not in arms or right not in arms:
                 continue
@@ -534,7 +554,7 @@ def scored_outcomes(cases, arms, metrics, statuses):
             "jra_planned_upper_bound": (counts["correct_accept"] + counts["accepted_unscored"] + counts["missing_run"]) / n if n else None,
         }
     pairs = {}
-    for left, right in (("historical", "strict"), ("historical", "bml_ablation"), ("bml_direct_fill", "bml_ablation")) + FACTORIAL_CONTRASTS + RANKED_CONTRASTS:
+    for left, right in (("historical", "strict"), ("historical", "bml_ablation"), ("bml_direct_fill", "bml_ablation")) + FACTORIAL_CONTRASTS + RANKED_CONTRASTS + SEMANTIC_CONTRASTS:
         if left not in outcomes or right not in outcomes:
             continue
         pairs[left + "->" + right] = dict(Counter(
@@ -638,7 +658,7 @@ def score(root, output):
     acquisition_cases = [case for case in cases if (case, 'bml_ablation') in details and (case, 'bml_direct_fill') in details]
     acquisition_metrics = {metric: mean([details[(c, 'bml_ablation')][metric] - details[(c, 'bml_direct_fill')][metric] for c in acquisition_cases]) for metric in METRICS} if 'bml_direct_fill' in plan['arms'] else None
     factorial_metrics = {}
-    if tuple(plan["arms"]) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS):
+    if tuple(plan["arms"]) in (FACTORIAL_ARMS, ACQUISITION_ARMS, GRADED_ARMS, RANKED_ARMS, OBSERVABLE_ARMS, SEMANTIC_ARMS):
         for left, right in contrasts(plan["arms"]):
             if left not in plan["arms"] or right not in plan["arms"]:
                 continue
@@ -685,6 +705,7 @@ def main():
     matrix.add_argument("--graded-factorial", action="store_true", help="Exploratory autonomous vs graded local discrimination; not global X")
     matrix.add_argument("--ranked-factorial", action="store_true", help="Six arms: direct, legacy and quality ranking crossed with autonomous and graded acceptance")
     matrix.add_argument("--observable-factorial", action="store_true", help="Six arms: autonomous, graded and observable acceptance crossed with direct and CDEA acquisition")
+    matrix.add_argument("--semantic-factorial", action="store_true", help="Matched semantic shadow versus active stopping crossed with direct and CDEA acquisition")
     matrix.add_argument("--acquisition-only", action="store_true", help="A/B autonomous pair for first live RQ1 development pilot")
     prepare.add_argument("--validator-advisor", action="store_true",
                          help="Use observed validator read batches in every experimental arm")
@@ -715,7 +736,7 @@ def main():
                          diagnostic_tokens=args.diagnostic_tokens, review_tokens=args.review_tokens,
                          seed=args.seed, code_revision=revision(ROOT), include_cdea_ablation=args.include_cdea_ablation,
                          cohort_sha256=cohort_sha256, validator_advisor=args.validator_advisor, factorial=args.factorial,
-                         acquisition_only=args.acquisition_only, graded_factorial=args.graded_factorial, ranked_factorial=args.ranked_factorial, observable_factorial=args.observable_factorial,
+                         acquisition_only=args.acquisition_only, graded_factorial=args.graded_factorial, ranked_factorial=args.ranked_factorial, observable_factorial=args.observable_factorial, semantic_factorial=args.semantic_factorial,
                          progress_recovery=args.progress_recovery)
         write(args.plan, plan)
         print(json.dumps({"cases": len(plan["assignments"]), "arms": plan["arms"], "plan": str(args.plan)}))
