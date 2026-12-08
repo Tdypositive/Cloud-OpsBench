@@ -136,7 +136,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
         result={"case":case,"status":status,"predictions":predictions,"tools":tools.calls,
                 "model_calls":account["requests"],"native_steps":final.current_step,"settings":settings,
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
-        for filename,value in (("result.json",result),("ledger.json",ledger.entries),("reviews.json",hooks.events),
+        from independent_evidence import observation_rows
+        for filename,value in (("result.json",result),("ledger.json",ledger.entries),
+                               ("observations.json",observation_rows(ledger)),("reviews.json",hooks.events),
                                ("advice.json",acquisition.records if acquisition else [])):
             (output/filename).write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding="utf-8")
         return result
