@@ -116,6 +116,23 @@ def native_source_fingerprint(root):
     return files
 
 
+def research_source_fingerprint(research=None):
+    """Freeze current implementation bytes, including the restored source archive.
+
+    Unlike the commit alone this also detects edits in an uncommitted checkout.
+    Only runtime code, configuration, and actual archived source inputs count.
+    """
+    research = Path(research) if research is not None else ROOT / "research/rca_evidence"
+    paths = [research / "evidence_rules.json", research / "pilots/manifest.csv",
+             research / "pilots/evidence/archive.tar.xz"]
+    runtime = research / "runtime"
+    paths.extend(p for p in runtime.rglob("*") if p.is_file()
+                 and "__pycache__" not in p.parts
+                 and p.suffix in {".py", ".json", ".yaml", ".yml", ".txt"}
+                 and p.resolve().is_relative_to(runtime.resolve()))
+    return {p.relative_to(research).as_posix(): sha_file(p) for p in sorted(set(paths))}
+
+
 def load_cohort(path):
     raw = path.read_bytes()
     cohort = json.loads(raw)
@@ -163,6 +180,7 @@ def make_plan(root, cases, *, model, temperature, qwen, tools, models,
         assignments.append({"case": case, "arms": arms, "files": case_fingerprint(root, case)})
     return {"schema": 1, "purpose": "development_only_not_confirmatory_test",
             "code_revision": code_revision, "native_source_fingerprint": native_source_fingerprint(root),
+            "research_source_fingerprint": research_source_fingerprint(),
             "cohort_sha256": cohort_sha256, "seed": seed, "model": model,
             "temperature": temperature, "qwen": qwen, "arms": list(selected_arms),
             "settings": {"tools": tools, "models": models,
@@ -178,6 +196,8 @@ def verify_plan(root, plan, code_revision):
     validate_configuration(plan["model"], plan["temperature"], plan["qwen"], plan["settings"])
     if "native_source_fingerprint" in plan and plan["native_source_fingerprint"] != native_source_fingerprint(root):
         raise ValueError("Native Agent, tools or evaluator source changed after planning")
+    if "research_source_fingerprint" in plan and plan["research_source_fingerprint"] != research_source_fingerprint():
+        raise ValueError("Research runtime source or archived inputs changed after planning")
     if plan.get("advisor_model", "legacy_flat") not in {"legacy_flat", "observed_validator_batches"}:
         raise ValueError("Unknown Advisor evidence model")
     cases = [a["case"] for a in plan["assignments"]]
@@ -198,15 +218,18 @@ def run_plan(root, plan, output, api_base, *, resume=False, acknowledge_strict_c
     from adapters import engine, model_client, model_configuration
     from asrs import snapshot_hooks
     from advisor_plan import validator_advice
-    from experiment_execution import append_event, model_accounting, resume_boundary, session_error_path
+    from experiment_execution import append_event, model_accounting, resume_boundary, session_error_path, bind_endpoint
     from independent_evidence import save_observations, capturing_hook
     import time
 
     verify_plan(root, plan, revision(ROOT))
     if tuple(plan["arms"]) == FACTORIAL_ARMS and not acknowledge_strict_coverage_limit:
         raise ValueError("Strict snapshot X has no coverage verifier; acknowledge exploratory abstention-only matrix")
-    model_configuration(SimpleNamespace(api_base=api_base, model=plan["model"]))
+    endpoint, _ = model_configuration(SimpleNamespace(api_base=api_base, model=plan["model"]))
+    if "research_source_fingerprint" not in plan:
+        raise ValueError("Prepare a new live plan with frozen research source fingerprints")
     attempted = resume_boundary(output, plan, resume=resume)
+    bind_endpoint(output, endpoint, resume=resume)
     errors = []
     halted = None
     try:
