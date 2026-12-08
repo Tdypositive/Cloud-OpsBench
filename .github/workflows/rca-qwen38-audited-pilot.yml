@@ -1,0 +1,104 @@
+name: Qwen 3.8 Flash instrumented development pilot
+on:
+  push:
+    branches: [research/rca-asrs-runtime-audit]
+    paths: ['.github/workflows/rca-qwen38-audited-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rca-qwen38-audited-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.ref_name == 'research/rca-asrs-runtime-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
+      RCA_MODEL: qwen3.8-flash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Set isolated runner temporary output directory
+        run: echo "PILOT_DIR=$RUNNER_TEMP/qwen38-audited-pilot" >> "$GITHUB_ENV"
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Freeze and verify eight-case four-arm exposed development plan
+        run: |
+          mkdir -p "$PILOT_DIR"
+          python research/rca_evidence/runtime/run_development.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --graded-factorial --validator-advisor --model "$RCA_MODEL" --qwen --tools 20 --models 30 --diagnostic-tokens 550 --review-tokens 550 --temperature 0.6 --seed 20261208 --plan "$PILOT_DIR/plan.json"
+          python research/rca_evidence/runtime/run_development.py preflight --plan "$PILOT_DIR/plan.json" --out "$PILOT_DIR/preflight.json"
+      - name: Verify explicitly configured credential and provider model
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          python - <<'PY'
+          import os, json, sys
+          from pathlib import Path
+          from openai import OpenAI
+          key = os.environ.get("RCA_API_KEY", "").strip()
+          if not key:
+              sys.exit("Missing repository Actions secret RCA_QWEN38_PILOT_KEY; no provider requests sent.")
+          try:
+              with OpenAI(api_key=key, base_url=os.environ["RCA_API_BASE"], max_retries=0, timeout=30) as client:
+                  response = client.chat.completions.create(model=os.environ["RCA_MODEL"], messages=[{"role":"user","content":"Reply OK."}], max_tokens=16, temperature=0, extra_body={"enable_thinking":False})
+              if not response.choices:
+                  raise ValueError("empty choices")
+              status = {"requested_model":os.environ["RCA_MODEL"],"returned_model":response.model,"provider_probe_requests":1,"connection":"success"}
+          except Exception as exc:
+              status = {"requested_model":os.environ["RCA_MODEL"],"provider_probe_requests_attempted":1,"connection":"failed","error_type":type(exc).__name__,"http_status":getattr(exc,"status_code",None)}
+              Path(os.environ["PILOT_DIR"],"provider-probe.json").write_text(json.dumps(status,indent=2))
+              sys.exit("Provider probe failed; no experimental arms launched: "+type(exc).__name__)
+          Path(os.environ["PILOT_DIR"],"provider-probe.json").write_text(json.dumps(status,indent=2))
+          print(json.dumps(status))
+          PY
+      - name: Run real model development pilot
+        id: pilot
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          python research/rca_evidence/runtime/run_development.py run --plan "$PILOT_DIR/plan.json" --output "$PILOT_DIR/runs"
+      - name: Export label-free per-round decision telemetry before scoring
+        if: always() && steps.pilot.outcome != 'skipped' && steps.pilot.outcome != ''
+        run: |
+          if test -f "$PILOT_DIR/runs/plan.json"; then
+            python research/rca_evidence/runtime/asrs_runtime_audit.py --output "$PILOT_DIR/runs" --out "$PILOT_DIR/runtime-audit.json"
+          fi
+      - name: Report and separately score completed native traces
+        if: always() && steps.pilot.outcome != 'skipped' && steps.pilot.outcome != ''
+        run: |
+          if test -f "$PILOT_DIR/runs/plan.json"; then
+            python research/rca_evidence/runtime/run_development.py report --output "$PILOT_DIR/runs" --out "$PILOT_DIR/report.json" > /dev/null
+            python research/rca_evidence/runtime/run_development.py score --output "$PILOT_DIR/runs" --out "$PILOT_DIR/score.json" > /dev/null
+            python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ["PILOT_DIR"])
+          score=json.loads((root/"score.json").read_text())
+          audit=json.loads((root/"runtime-audit.json").read_text())
+          if score.get("runtime_decision_audit") != audit:
+              raise SystemExit("Score artifact missing matching pre-scoring telemetry")
+          rows=score["per_case_official_metrics"]
+          print(json.dumps({"planned_runs":32,"scored_runs":len(rows),"common_scored_cases":score["common_scored_cases"],"missing":score["missing"]},ensure_ascii=False))
+          if len(rows)!=32:
+              raise SystemExit("Incomplete scored matrix; do not interpret as a complete pilot")
+          PY
+          fi
+      - name: Upload aggregate and per-case numeric results (no raw prompts or traces)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwen38-audited-development-pilot-results
+          path: |
+            ${{ runner.temp }}/qwen38-audited-pilot/plan.json
+            ${{ runner.temp }}/qwen38-audited-pilot/preflight.json
+            ${{ runner.temp }}/qwen38-audited-pilot/provider-probe.json
+            ${{ runner.temp }}/qwen38-audited-pilot/score.json
+            ${{ runner.temp }}/qwen38-audited-pilot/runtime-audit.json
+          if-no-files-found: warn
+          retention-days: 30
