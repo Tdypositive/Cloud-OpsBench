@@ -30,8 +30,10 @@ def material_rival_reads(evaluated, candidate, registry, ledger, attempted, rema
         if rival.identity == candidate.identity or rival.scope != candidate.scope or rival.identity in eligible:
             continue
         local = {k: rival.conditions[k] for k in "BML"}
-        if (local["B"] != "supported" or local["M"] != "supported"
-                or local["L"] != "unknown" or rival.conditions["X"] == "conflict"):
+        material = local["B"] == "supported" and local["M"] == "supported" and local["L"] == "unknown"
+        draft = details.get("candidate_source") == "draft" and "unknown" in local.values()
+        if (not (material or draft) or any(v in {"refuted","conflict"} for v in local.values())
+                or rival.conditions["X"] == "conflict"):
             continue
         offers = details.get("next_checks", [])
         together = bool(details.get("all_next_checks_required"))
@@ -58,7 +60,7 @@ def material_rival_reads(evaluated, candidate, registry, ledger, attempted, rema
                      "state": "unknown_current_read_available" if available else
                               "unknown_budget_blocked" if cost is not None else "unknown_no_admitted_batch",
                      "nominal_reads_to_batch": cost,
-                     "read_scope": "material_candidate_local_link_test",
+                     "read_scope": "material_candidate_local_link_test" if material else "draft_candidate_discriminating_check",
                      "offered": len(offers), "admitted_distinct_reads": len(keys),
                      "rejected_offers": rejected,
                      "required_together": together})
