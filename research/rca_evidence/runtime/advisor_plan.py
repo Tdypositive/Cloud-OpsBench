@@ -218,7 +218,9 @@ def candidate_choices(evaluated, ledger, registry, remaining):
     # Discovery is a separate opportunity, never a shortcut to completing
     # an existing joint batch or a claim of verified B/M/L evidence.
     from cdea_component_discovery import component_discovery
-    for check,basis in component_discovery(ledger,registry,remaining):
+    from cdea_workload_discovery import workload_discovery
+    for check,basis in (component_discovery(ledger,registry,remaining)
+                        +workload_discovery(ledger,registry,remaining)):
         key=check.signature
         if key in pool:
             continue
