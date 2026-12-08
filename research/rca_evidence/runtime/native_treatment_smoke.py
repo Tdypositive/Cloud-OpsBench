@@ -42,6 +42,10 @@ def main():
     steps=[("GetAlerts",{}),("GetAppYAML",{"app_name":app}),("ListCodeFiles",{"app_name":app})]
     steps.extend(("GetSourceCode",{"app_name":app,"file_path":p}) for p in paths)
     steps.append(("Submit",draft))
+    duplicate_fixture=os.environ.get("RCA_NATIVE_DUPLICATE_FIXTURE")=="1"
+    if duplicate_fixture:
+        assert paths
+        steps.insert(4,steps[3])  # repeat the exact first observed source read
     def scripted():
         queue=iter(steps)
         calls=[]
@@ -133,6 +137,19 @@ def main():
                            "semantic_status":(e.get("performance_semantic_shadow") or {}).get("status"),
                            "followups":len(e.get("strict_followups",[]))} for e in events]}))
         assert result["status"]=="accept", (mode,result["status"])
+        if duplicate_fixture:
+            assert result.get("reused_native_attempts",0)==int(cdea)
+            native_trace=json.loads((out/"trace.json").read_text())
+            reused=[s for s in native_trace["steps"] if s.get("action_name")=="ReuseObservation"]
+            assert len(reused)==int(cdea)
+            if cdea:
+                e=reused[0]
+                assert e["action_type"]=="internal" and e["action_input"]["requested_tool"]=="GetSourceCode"
+                original=next(s for s in native_trace["steps"] if s["step_id"]==e["action_input"]["source_step"])
+                after=next(s for s in native_trace["steps"] if s["step_id"]==e["step_id"]+1)
+                assert original["observation"] not in e["observation"]
+                assert original["observation"] in after["prompt"]
+                print(json.dumps({"native_duplicate_receipt":mode,"reused":1,"raw_source_preserved":True,"duplicate_payload_removed":True}))
         assert result["model_calls"]==len(calls)
         assert result["cdea"]==cdea and result["asrs"]==asrs
         assert sum(k=="semantic" for k,_ in calls)==int(asrs)
@@ -170,7 +187,7 @@ def main():
             pass
         else:
             raise AssertionError("Offline fixture admitted as a paid experiment result")
-        retained=os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
+        retained=None if duplicate_fixture else os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
         if retained:
             from native_main_experiment import arm_path,write,read
             target=Path(retained).resolve()
