@@ -601,8 +601,11 @@ def main(data_root):
             counts=progress["pre_submit_counts"]
             if (exhausted["model_calls"]!=3 or exhausted["status"]=="accept"
                     or progress["first_submit_attempt_seen"]
-                    or counts.get("repeated_tool_identity")!=1
-                    or counts.get("invalid_or_non_tool_steps")!=1
+                    or counts.get("tool_steps")!=1
+                    or counts.get("new_observed_receipts")!=1
+                    or counts.get("repeated_tool_identity",0)!=0
+                    or counts.get("invalid_or_non_tool_steps")!=2
+                    or progress["longest_without_new_observed_receipt"]!=2
                     or progress["whole_run_finish_reasons"]!={"stop":2,"length":1}):
                 raise ValueError("Native pre-submit audit failed: "+json.dumps(progress))
             print(json.dumps({"native_pre_submit_progress":{"strategy":strategy,"status":exhausted["status"],
