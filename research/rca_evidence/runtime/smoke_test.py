@@ -933,6 +933,24 @@ def main(data_root):
         print(json.dumps({"native_multi_candidate_recovery":{
             "native_status":multi["status"],"automatic_attempts":len(multi_reads),
             "numbered_reviews":multi_calls.count("review"),"live_model_requests":0}}))
+        # Identical private, already validated evidence prefixes, no tools or labels.
+        # Qualification alone is not final native acceptance or accuracy.
+        from asrs_fixed_prefix import compare_prefix
+        prefixes = [route_event,probe_events[-1],capacity_events[-1],creation_events[-1],
+                    multi_events[-1],stalled_event,deferred_events[-1]]
+        comparison = [compare_prefix(event) for event in prefixes]
+        for row in comparison[:5]:
+            if (row["strict_qualified"] or not row["bounded_qualified"]
+                    or row["unified_next_action"]!="review" or row["global_x"]!="unknown"):
+                raise ValueError("Fixed prefix qualification comparison failed")
+        if any(row["bounded_qualified"] for row in comparison[5:]):
+            raise ValueError("Unqualified prefix passed bounded qualification")
+        print(json.dumps({"fixed_prefix_qualification_fixture":{
+            "prefixes":len(comparison),"strict_qualified":sum(row["strict_qualified"] for row in comparison),
+            "bml_qualified":sum(row["bml_qualified"] for row in comparison),
+            "bounded_qualified":sum(row["bounded_qualified"] for row in comparison),
+            "final_accept_without_review":sum(row["unified_next_action"]=="accept" for row in comparison),
+            "scope":"selected_fixed_prefix_fixtures_not_accuracy","live_model_requests":0}}))
         sdk, component_calls = scripted_component_effect_check()
         component_result = isolated_dispatch("boutique/infrastructure/1",path / "graded-component",r.Settings(tools=3),sdk)
         component_events = json.loads((path / "graded-component/reviews.json").read_text(encoding="utf-8"))
