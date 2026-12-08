@@ -60,5 +60,19 @@ class PerformanceSourceAuditTest(unittest.TestCase):
         self.assertEqual(source_status("anything", "ValueError"), "native_exception")
 
 
+
+    def test_numeric_case_and_target_counts_do_not_double_count_duplicate_rows(self):
+        row=self.alert()
+        row["evidence"]=[
+            "RESOURCE_SATURATION [cpu_cfs] | Val=1.2s throttled",
+            "RESOURCE_SATURATION [cpu] | Normal=0.02 cores -> Current=0.2 cores (+900.0%)",
+            "LATENCY_DEGRADATION [Slow Response] | p95latency: Normal=2ms -> Current=10ms (+400.0%) | Peak=20ms"]
+        native=NativeFixture({"status":"has_anomalies","alert_count":2,"alerts":[row,row]})
+        counts=audit_case(native,"demo")["target_source_opportunities"]
+        for key in ("numeric_cpu_mechanism_indication","numeric_cpu_latency_coobservation",
+                    "case_with_numeric_cpu_mechanism","case_with_numeric_cpu_latency"):
+            self.assertEqual(counts[key],1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,7 @@ CAUSES = APP_CAUSES | NODE_CAUSES
 KINDS = {
     "RESOURCE_SATURATION [cpu_cfs]": "cpu_throttling_summary",
     "RESOURCE_SATURATION [cpu core]": "service_cpu_rate",
+    "RESOURCE_SATURATION [cpu]": "service_cpu_rate",
     "RESOURCE_SATURATION [cpu utilization]": "node_cpu_utilization",
     "LATENCY_DEGRADATION [Slow Response]": "service_latency",
     "TRAFFIC_ANOMALY [Network Drop]": "traffic_rate_drop",
@@ -37,27 +38,42 @@ def numeric_cpu_signal(row, name):
     """Positive aggregate mechanism indication; never a Pod-level M proof."""
     evidence = row["evidence"]
     throttle = [line for line in evidence if line.startswith("RESOURCE_SATURATION [cpu_cfs] |")]
-    usage = [line for line in evidence if line.startswith("RESOURCE_SATURATION [cpu core] |")]
+    usage = [line for line in evidence if line.partition(" | ")[0] in
+             {"RESOURCE_SATURATION [cpu core]", "RESOURCE_SATURATION [cpu]"}]
     latency = [line for line in evidence if line.startswith("LATENCY_DEGRADATION [Slow Response] |")]
     if len(throttle) != 1 or len(usage) != 1:
         return None
-    t = re.fullmatch(r"RESOURCE_SATURATION \[cpu_cfs\] \| Val: (" + _NUMBER + r")s \(Throttled\)", throttle[0])
-    u = re.fullmatch(r"RESOURCE_SATURATION \[cpu core\] \| Normal=(" + _NUMBER
+    t = re.fullmatch(r"RESOURCE_SATURATION \[cpu_cfs\] \| (?:Val: (" + _NUMBER
+        + r")s \(Throttled\)|Val=(" + _NUMBER + r")s throttled)", throttle[0])
+    u = re.fullmatch(r"RESOURCE_SATURATION \[cpu(?: core)?\] \| Normal=(" + _NUMBER
         + r") cores -> Current=(" + _NUMBER + r") cores \(\+[0-9.]+%\)", usage[0])
-    if not t or not u or Decimal(t[1]) <= 0 or Decimal(u[2]) <= Decimal(u[1]):
+    if not t or not u:
+        return None
+    seconds = t[1] or t[2]
+    if Decimal(seconds) <= 0 or Decimal(u[2]) <= Decimal(u[1]):
         return None
     effects = []
     if len(latency) == 1:
-        for part in latency[0].split(" | ")[1:]:
-            m = re.fullmatch(re.escape(name) + r"-(p(?:50|90|95|99))latency: Normal=("
+        # Older native alert records omit the target prefix and append
+        # Peak fields. The validated enclosing service row binds the
+        # unprefixed metric. Explicit foreign prefixes remain invalid.
+        parts = latency[0].split(" | ")[1:]
+        previous_metric = False
+        for part in parts:
+            peak = re.fullmatch(r"Peak=(" + _NUMBER + r")ms", part)
+            if peak and previous_metric and effects and Decimal(peak[1]) >= Decimal(effects[-1]["current_ms"]):
+                previous_metric = False
+                continue
+            m = re.fullmatch(r"(?:" + re.escape(name) + r"-)?(p(?:50|90|95|99))latency: Normal=("
                 + _NUMBER + r")ms -> Current=(" + _NUMBER + r")ms \(\+[0-9.]+%\)", part)
             if not m or Decimal(m[3]) <= Decimal(m[2]) or Decimal(m[2]) <= 0:
                 effects = []
                 break
             effects.append({"quantile":m[1], "normal_ms":m[2], "current_ms":m[3]})
+            previous_metric = True
         if len({v["quantile"] for v in effects}) != len(effects):
             effects = []
-    return {"throttled_seconds_displayed": t[1], "normal_cores":u[1],
+    return {"throttled_seconds_displayed": seconds, "normal_cores":u[1],
             "current_cores":u[2], "latency_increases":effects,
             "scope":"service_aggregate_same_alert_row",
             "limits":["throttle_measurement_denominator_unverified",

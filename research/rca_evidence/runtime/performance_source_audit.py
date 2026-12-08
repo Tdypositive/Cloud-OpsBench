@@ -51,6 +51,8 @@ def audit_case(native, namespace):
     co_targets = {row["target"] for row in rows if row.get("cpu_signal", {}).get("latency_increases")}
     result["target_source_opportunities"]["numeric_cpu_mechanism_indication"] += len(cpu_targets)
     result["target_source_opportunities"]["numeric_cpu_latency_coobservation"] += len(co_targets)
+    result["target_source_opportunities"]["case_with_numeric_cpu_mechanism"] += bool(cpu_targets)
+    result["target_source_opportunities"]["case_with_numeric_cpu_latency"] += bool(co_targets)
     for target in sorted({row["target"] for row in rows}):
         kind, name = target.split("/", 1)
         result["target_counts"][kind] += 1

@@ -118,5 +118,35 @@ class PerformanceTest(unittest.TestCase):
         self.assertTrue(all(v=="unknown" for v in candidate.conditions.values()))
 
 
+
+    def test_equivalent_native_alert_encodings_have_same_semantics(self):
+        first = self.numeric_sample()
+        second = self.numeric_sample()
+        second["alerts"][0]["evidence"] = [
+            "RESOURCE_SATURATION [cpu_cfs] | Val=0.824s throttled",
+            "RESOURCE_SATURATION [cpu] | Normal=0.03 cores -> Current=0.16 cores (+375.0%)",
+            "LATENCY_DEGRADATION [Slow Response] | p95latency: Normal=4.85ms -> Current=70.04ms (+1343.0%) | Peak=80.0ms"]
+        a,b = [alert_rows(json.dumps(x))[0] for x in (first,second)]
+        self.assertEqual(a,b)
+        for sample in (first,second):
+            c,info=performance_conditions(self.ledger(sample),
+                {"root_cause":"pod_cpu_overload","fault_object":"app/app"},observable=True)
+            self.assertTrue(all(v=="unknown" for v in c.conditions.values()))
+            self.assertIn("mechanism_indication",info)
+
+    def test_unprefixed_latency_still_rejects_foreign_duplicate_and_malformed_metrics(self):
+        for suffix in ("other-p95latency: Normal=4.85ms -> Current=70.04ms (+1343.0%)",
+                       "p95latency: Normal=4.85ms -> Current=70.04ms (+1343.0%) | Peak=2ms",
+                       "Peak=80ms | p95latency: Normal=4.85ms -> Current=70.04ms (+1343.0%)",
+                       "p95latency: Normal=4.85ms -> Current=70.04ms (+1343.0%) | p95latency: Normal=4.85ms -> Current=80ms (+1550.0%)"):
+            sample=self.numeric_sample()
+            sample["alerts"][0]["evidence"][2]="LATENCY_DEGRADATION [Slow Response] | "+suffix
+            self.assertEqual(alert_rows(json.dumps(sample))[0]["cpu_signal"]["latency_increases"],[])
+        sample=self.numeric_sample()
+        sample["alerts"][0]["evidence"].append(
+            "RESOURCE_SATURATION [cpu] | Normal=0.03 cores -> Current=0.16 cores (+375.0%)")
+        self.assertNotIn("cpu_signal",alert_rows(json.dumps(sample))[0])
+
+
 if __name__ == "__main__":
     unittest.main()
