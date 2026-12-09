@@ -5,8 +5,10 @@ on:
     paths:
       - 'research/rca_evidence/runtime/**'
       - '.github/workflows/rca-expanded-native-preflight.yml'
+      - 'research/rca_evidence/HARD_DEVELOPMENT_PROTOCOL.md'
 permissions:
   contents: read
+  actions: read
 jobs:
   preflight:
     runs-on: ubuntu-latest
@@ -48,6 +50,34 @@ jobs:
              "planned_cases":12,"planned_runs":48,"model":p["model"],"temperature":p["temperature"],
              "settings":p["settings"],"paid_execution_authorized":False,"new_model_requests":0}}))
           PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: hard-native-offline-plan
+          run-id: 48256506560
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-hard-plan
+      - name: Verify unchanged previously frozen case set and freeze analysis contract
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          b=Path(os.environ["RUNNER_TEMP"])
+          old=json.loads((b/"prior-hard-plan/cohort.json").read_text())
+          new=json.loads((b/"expanded-native/cohort.json").read_text())
+          assert old["cases"]==new["cases"]
+          print("Previously frozen 12-case set unchanged.")
+          PY
+          python research/rca_evidence/runtime/hard_pilot_analysis.py freeze --plan "$RUNNER_TEMP/expanded-native/plan.json" --cohort "$RUNNER_TEMP/expanded-native/cohort.json" --out "$RUNNER_TEMP/expanded-native/analysis-contract.json"
+      - name: Verify analysis and archive using actual scripted four-arm traces
+        run: |
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_hard_pilot_analysis.py'
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/hard-fixture"
+          export RCA_CAPTURE_MODEL_PROMPTS=1
+          for mode in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$mode"
+          done
+          python research/rca_evidence/runtime/native_main_archive_smoke.py "$RUNNER_TEMP/hard-fixture"
+          rm -rf "$RUNNER_TEMP/hard-fixture"
       - uses: actions/upload-artifact@v4
         with:
           name: hard-native-offline-plan

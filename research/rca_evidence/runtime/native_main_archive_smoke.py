@@ -40,6 +40,10 @@ def main():
     assert before["diagnostics"]["arms"][ARMS[2]]["automatic_reads"]==0
     assert before["diagnostics"]["arms"][ARMS[1]]["automatic_reads"]>0
     assert before["diagnostics"]["arms"][ARMS[3]]["automatic_reads"]>0
+    from hard_pilot_analysis import analyze
+    supplementary=analyze(ROOT,runs,before)
+    assert supplementary["scored"]==4 and supplementary["common_scored_cases"]==1
+    assert supplementary["independent_evidence_ratings_collected"]==0
     files,manifest=collect(runs)
     assert manifest["complete_arms"]==4 and not manifest["missing"]
     with TemporaryDirectory(prefix="native-main-archive-test-") as tmp:
@@ -81,6 +85,9 @@ def main():
         assert partial["planned_cases"]==1 and partial["common_scored_cases"]==0
         assert partial["diagnostics"]["completed"]==3
         assert partial["planned_outcomes"]["arms"][ARMS[3]]["outcome_counts"]=={"missing_run":1}
+        missing_analysis=analyze(ROOT,restored,partial)
+        assert missing_analysis["planned"]==4 and missing_analysis["scored"]==3
+        assert missing_analysis["paired_accuracy"][ARMS[0]+"->"+ARMS[3]]["JRA"] is None
         assert collect(restored)[1]["complete_arms"]==3
         # Full model prompt receipts are captured equally in all arms.
         for arm in ARMS[:3]:
@@ -114,7 +121,7 @@ def main():
         "official_evaluator_fixture_runs":4,"planned_denominator_missing_arm_verified":True,
         "archive_files":len(files),"byte_exact_recovery":True,
         "score_reproduced":True,"fixture_live_rejected":True,
-        "tampered_observation_rejected":True,"tampered_prompt_rejected":True,"live_model_requests":0}))
+        "tampered_observation_rejected":True,"tampered_prompt_rejected":True,"supplementary_full_receipt_verified":True,"partial_pair_not_imputed":True,"live_model_requests":0}))
 
 
 if __name__=="__main__":
