@@ -355,7 +355,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     # Reuse the frozen CDEA selector with just the admitted
                     # comparator-input alternatives, no M/L/X credit. Never
                     # accept a draft after a new read without re-submission.
-                    if (discrimination and automatic_acquisition and not event["strict_followups"]
+                    # Earlier successful strict reads make the draft stale,
+                    # not the current, subsequently prepared comparison.
+                    # A prior failed dispatch is still a recovery blocker.
+                    if (discrimination and automatic_acquisition
+                            and all(r.get("status")=="read" for r in event["strict_followups"])
                             and any(g["kind"]=="semantic_discrimination_context" and g["state"]=="reachable"
                                     for g in report["groups"])
                             and not any(g["state"]=="reachable" and g["kind"]!="semantic_discrimination_context"
@@ -386,6 +390,9 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                 event["review_phase"]="deferred_new_semantic_input"
                                 event["asrs_decision"]=dict(result,decision="continue",next_action=None,
                                     terminal_status="need_more_evidence",reason="fresh_semantic_input_requires_new_draft")
+                                event["stop_transitions"].append({"action":"continue",
+                                    "reason":"fresh_semantic_input_requires_new_draft",
+                                    "minimum_tools":0,"minimum_models":2})
                                 self.pending={"reason":"New observations require a fresh draft and review. A previously unresolved source/effect comparison has new scoped input. Inspect the actual return; it does not establish the root cause."}
                                 return hold(state,step,event,"continue",self.pending["reason"])
                             # No changed usable comparison: preserve the held

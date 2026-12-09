@@ -138,8 +138,14 @@ def main(positive):
         assert first["diagnostic_obstacle"]["kind"]=="semantic_uncertainty"
         assert first["semantic_discrimination_result"]["material_packet_changed"] is positive
         assert first["semantic_discrimination_result"]["read_status"]=="read"
-        assert len(scoped_calls)==1 and len(first["strict_followups"])==1
-        assert first["strict_followups"][0]["purpose"]=="semantic_discrimination_input_not_causal_credit"
+        directed=[r for r in first["strict_followups"]
+                  if r.get("purpose")=="semantic_discrimination_input_not_causal_credit"]
+        assert len(scoped_calls)==1 and len(directed)==1
+        # The real fixture exercises the formerly blocking earlier read.
+        assert first["strict_followups"][-1]==directed[0]
+        assert len(first["strict_followups"])>=2
+        assert all(r["status"]=="read" for r in first["strict_followups"])
+        assert directed[0]["status"]=="read"
         assert not first["review_attempts"]
         assert result["model_calls"]==len(diagnostics)+len(semantic)+len(numbered)
         assert result["tools"]==len([e for e in ledger])

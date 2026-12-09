@@ -23,7 +23,7 @@ def main(frozen,current,runs,structural,out):
     from advisor_plan import admit_read_batch
     from evidence_ledger import EvidenceLedger
     from native_baseline import native_module
-    from diagnostic_isolation_probe import metadata_canary,verify_isolation
+    from diagnostic_isolation_probe import metadata_canary
     native=native_module(frozen)
     rows=[]
     calls=0
@@ -99,7 +99,11 @@ def main(frozen,current,runs,structural,out):
                             "after_packet_status":prepared["status"],"comparison_content_changed":packet is not None and comparison_content(p)!=comparison_content(packet),
                             "new_eligible_effects":sum(x["ref"]==ref and x["effect_eligible"] for x in packet["effects"]) if packet else 0,
                             "new_compatible_effects":sum(x["ref"]==ref and compatible_effect(x,cause) for x in packet["effects"]) if packet else 0})
-                verify_isolation(guard)
+                # This audit intentionally never exercises the model-prompt
+                # path. Do not apply a diagnostic-run canary success rule
+                # that requires at least one model request.
+                assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
+                row["snapshot_only_isolation_checked"]=True
         rows.append(row)
         print(json.dumps({"twelfth_disagreement_feasibility":row},sort_keys=True))
     pairs=[]

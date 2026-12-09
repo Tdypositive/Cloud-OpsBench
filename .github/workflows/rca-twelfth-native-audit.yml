@@ -4,6 +4,7 @@ on:
     branches: [research/rca-cdea-quality-first]
     paths:
       - '.github/workflows/rca-twelfth-native-audit.yml'
+      - 'research/rca_evidence/audits/twelfth_disagreement_feasibility.py'
 permissions:
   contents: read
   actions: read
