@@ -1,0 +1,183 @@
+name: RCA thirteenth single unstarted assignment continuation
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths:
+      - 'research/rca_evidence/round13-continuation-authorization.json'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-native-hard-pilot
+  cancel-in-progress: false
+jobs:
+  continuation:
+    if: github.ref_name == 'research/rca-cdea-quality-first' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c5fd7e93b89b493b8328535d45bf871266323368
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          path: audit-code
+          persist-credentials: false
+      - name: Require exact one-assignment continuation authorization
+        working-directory: audit-code
+        run: |
+          set -eu
+          marker=research/rca_evidence/round13-continuation-authorization.json
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$marker")"
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          m=json.loads(Path("research/rca_evidence/round13-continuation-authorization.json").read_text())
+          assert m=={"schema":1,"authorize_one_unstarted_assignment":True,"pilot":13,
+                     "frozen_revision":"c5fd7e93b89b493b8328535d45bf871266323368",
+                     "plan_id":"66514e06c45917d9b56290200353abb9541c60cf6d0ae2d5e33e5ee8a16127ff",
+                     "analysis_id":"1e7e6515ef702402a7dfc43236a2fddeb0dc202a4516ac2b0d89973e34e0fab9",
+                     "parent_archive_sha256":"9dedd817bd4192dc98cb980142a0365fc4c68e5d721e32a17d1797b4bd91d96c",
+                     "case":"boutique/codedefect/91","arm":"native_cdea","planned_new_diagnoses":1,
+                     "recovery_revision":subprocess.check_output(["git","rev-parse","HEAD^"],text=True).strip()}
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r frozen/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48351502991
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/thirteenth-recovery/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48351502991
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/thirteenth-recovery/aggregate
+      - name: Restore exact private archive and verify file manifest
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"thirteenth-recovery"
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==11 and report["missing_arms"]==1 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="9dedd817bd4192dc98cb980142a0365fc4c68e5d721e32a17d1797b4bd91d96c"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==11 and manifest["planned_arms"]==12 and len(manifest["missing"])==1
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":11,"new_model_requests":0}))
+          PY
+      - name: Reproduce and diagnose frozen validation failure, score only verified original traces
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          python audit-code/research/rca_evidence/audits/thirteenth_partial_recovery.py --frozen "$PWD/frozen" --runs "$base/runs" --out "$base/recovered"
+      - name: Verify exactly one never-started assignment and original endpoint
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          python audit-code/research/rca_evidence/audits/thirteenth_resume_boundary.py --frozen "$PWD/frozen" --runs "$base/runs" --recovery "$base/recovered" --out "$base/resume-preflight.json"
+      - name: Compare verified preflight against previously sealed boundary
+        uses: actions/download-artifact@v4
+        with:
+          name: round13-resume-preflight
+          run-id: 48355665578
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/thirteenth-recovery/verified-preflight
+      - name: Check exact same continuation boundary
+        run: cmp "$RUNNER_TEMP/thirteenth-recovery/resume-preflight.json" "$RUNNER_TEMP/thirteenth-recovery/verified-preflight/resume-preflight.json"
+      - name: Execute only the never-started frozen CDEA assignment
+        id: worker
+        timeout-minutes: 120
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          python -u audit-code/research/rca_evidence/audits/thirteenth_complete.py execute --frozen "$PWD/frozen" --parent "$base/runs" --recovery "$base/recovered" --child "$base/child"
+      - name: Seal independent child archive before final evaluation
+        id: seal
+        if: always() && steps.worker.outcome != 'skipped' && steps.worker.outcome != ''
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          test -f "$base/child/plan.json"
+          mkdir "$base/child-sealed"
+          python frozen/research/rca_evidence/runtime/private_trace_archive.py --runs "$base/child" --out "$base/child-sealed/replay.gpg" > "$base/child-sealed/archive-report.json"
+          cat "$base/child-sealed/archive-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.seal.outcome == 'success'
+        with:
+          name: round13-continuation-child-encrypted
+          path: ${{ runner.temp }}/thirteenth-recovery/child-sealed
+          if-no-files-found: error
+          retention-days: 30
+      - name: Evaluate original twelve assignments without altering prior scores
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          python audit-code/research/rca_evidence/audits/thirteenth_complete.py finish --frozen "$PWD/frozen" --parent "$base/runs" --recovery "$base/recovered" --child "$base/child" --merged "$base/merged" --out "$base/final" --sealed "$base/child-sealed"
+      - name: Seal final blinded review packets and private mapping separately
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          python frozen/research/rca_evidence/runtime/hard_pilot_analysis.py seal-reviews --directory "$base/final/blind-review" --out "$base/final/sealed-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round13-complete-results
+          path: |
+            ${{ runner.temp }}/thirteenth-recovery/final/score.json
+            ${{ runner.temp }}/thirteenth-recovery/final/report.json
+            ${{ runner.temp }}/thirteenth-recovery/final/analysis.json
+            ${{ runner.temp }}/thirteenth-recovery/final/completion-audit.json
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round13-complete-blinded-review-encrypted
+          path: ${{ runner.temp }}/thirteenth-recovery/final/sealed-review/blinded.json.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round13-complete-review-mapping-encrypted
+          path: ${{ runner.temp }}/thirteenth-recovery/final/sealed-review/mapping.json.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove private plaintext
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/thirteenth-recovery"

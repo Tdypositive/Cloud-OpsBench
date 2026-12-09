@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/rca-round13-resume-preflight.yml'
       - 'research/rca_evidence/audits/thirteenth_resume_boundary.py'
+      - 'research/rca_evidence/audits/thirteenth_complete.py'
+      - '.github/workflows/rca-round13-continuation.yml'
 permissions:
   contents: read
   actions: read
@@ -89,6 +91,10 @@ jobs:
         run: |
           base="$RUNNER_TEMP/thirteenth-recovery"
           python audit-code/research/rca_evidence/audits/thirteenth_resume_boundary.py --frozen "$PWD/frozen" --runs "$base/runs" --recovery "$base/recovered" --out "$base/resume-preflight.json"
+      - name: Compile continuation driver and verify frozen worker CLI
+        run: |
+          python -m py_compile audit-code/research/rca_evidence/audits/thirteenth_complete.py
+          python frozen/research/rca_evidence/runtime/native_main_experiment.py worker --help
       - uses: actions/upload-artifact@v4
         with:
           name: round13-resume-preflight
