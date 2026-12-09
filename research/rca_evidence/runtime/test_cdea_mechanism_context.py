@@ -138,6 +138,26 @@ class LocalEvidenceViewTests(unittest.TestCase):
         self.assertEqual(view["hypotheses"][0]["local_test_receipts"]["object"],
                          {"support_refs_unverified_count": 1})
 
+    def test_identical_identity_only_hypotheses_add_no_discrimination(self):
+        from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
+        ledger=SimpleNamespace(entries=[receipt(1),receipt(2)])
+        rows=[self.candidate("a@app/demo"),self.candidate("b@app/demo")]
+        view=local_evidence_view(rows,ledger)
+        self.assertEqual(len(view["hypotheses"]),2)
+        self.assertEqual(local_evidence_prompt(view),"")
+        self.assertTrue(local_evidence_prompt(local_evidence_view(
+            [rows[0],self.candidate("b@app/other")],ledger)))
+        self.assertTrue(local_evidence_prompt(local_evidence_view(
+            [rows[0],self.candidate("b@app/demo",binding=(2,))],ledger)))
+        self.assertTrue(local_evidence_prompt(local_evidence_view(
+            [rows[0],self.candidate("b@app/demo",mechanism=(2,))],ledger)))
+        self.assertTrue(local_evidence_prompt(local_evidence_view(
+            [rows[0],self.candidate("b@app/demo",counter=(2,))],ledger)))
+        self.assertTrue(local_evidence_prompt(local_evidence_view(
+            [rows[0],self.candidate("b@app/demo",conflicts=(2,))],ledger)))
+        self.assertTrue(local_evidence_prompt(dict(view,additional_hypotheses_not_indexed=1)))
+        self.assertEqual(len(ledger.entries),2)
+
     def test_early_recovery_uses_existing_version_guard(self):
         from unittest.mock import patch
         from native_cdea_acquisition import NativeCDEA
