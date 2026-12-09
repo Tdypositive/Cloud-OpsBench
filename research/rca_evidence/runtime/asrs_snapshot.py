@@ -397,7 +397,7 @@ def evaluate_snapshot(ledger, proposal, component, rules, *, observable=False):
                     for k, f in zip("BMLX", findings)})
 
 
-def observed_proposals(ledger):
+def observed_proposals(ledger, *, observable=False):
     """Generate a bounded rival set from already admitted observations.
 
     This is not a complete hypothesis universe. It cannot use cache keys,
@@ -445,7 +445,7 @@ def observed_proposals(ledger):
         if (entry["tool"] == "CheckNodeServiceStatus" and node and service in COMPONENT_CAUSES.values()
                 and state(raw, node, service) == "stopped"):
             identities.update((cause, "node/" + node) for cause in COMPONENT_CAUSES)
-    identities.update((p["root_cause"], p["fault_object"]) for p in performance_proposals(ledger))
+    identities.update((p["root_cause"], p["fault_object"]) for p in performance_proposals(ledger,observable=observable))
     return [{"root_cause": cause, "fault_object": target}
             for cause, target in sorted(identities)]
 
@@ -455,7 +455,7 @@ def evaluate_snapshot_candidates(ledger, proposals, component, rules, *, observa
     proposals = list(proposals)
     supplied = {(p["root_cause"], p["fault_object"]) for p in proposals}
     rows = [(proposal, "draft") for proposal in proposals]
-    rows.extend((proposal, "observed") for proposal in observed_proposals(ledger)
+    rows.extend((proposal, "observed") for proposal in observed_proposals(ledger,observable=observable)
                 if (proposal["root_cause"], proposal["fault_object"]) not in supplied)
     evaluated = []
     for proposal, source in rows:

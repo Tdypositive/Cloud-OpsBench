@@ -125,7 +125,33 @@ def alert_rows(raw):
     return result
 
 
-def performance_context(ledger):
+def scoped_positive_rows(raw):
+    """Recover validated service rows from an intact mixed envelope.
+
+    This is positive local context only, not cluster-wide coverage. Reuse
+    the existing scoped validator; do not merge rows or capture windows.
+    """
+    from code_semantic_review import scoped_service_alerts
+    data=decode_log(raw)
+    if not isinstance(data,dict) or not isinstance(data.get("alerts"),list):
+        return []
+    names={row["name"] for row in data["alerts"] if isinstance(row,dict)
+           and row.get("type")=="Service" and isinstance(row.get("name"),str)
+           and re.fullmatch(r"[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?",row["name"])}
+    result=[]
+    for name in sorted(names):
+        local=scoped_service_alerts(raw,name)
+        if local is None:
+            continue
+        result.extend(dict(parsed,scoped_alert_limits={
+            "unvalidated_unrelated_rows":local["unvalidated_unrelated_rows"],
+            "unattributed_request_error_rows":local["unattributed_request_error_rows"],
+            "scope":"positive_service_rows_not_cluster_coverage"})
+            for _,parsed in local["rows"])
+    return result
+
+
+def performance_context(ledger, *, observable=False):
     readings = [(entry["step"], raw) for entry, raw in observed_rows(ledger)
                 if entry["tool"] == "GetAlerts" and not entry["args"]]
     attempts = [e for e in ledger.entries if e["tool"]=="GetAlerts" and not e["args"]]
@@ -136,13 +162,18 @@ def performance_context(ledger):
         return {"rows": [], "source_conflicts": sorted(r for r, _ in readings) if len(readings) > 1 else [],
                 "source_ref": None, "status": "unverified","source_reason":reason}
     parsed = alert_rows(raw)
+    if parsed is None and observable:
+        local=scoped_positive_rows(raw)
+        if local:
+            return {"rows":local,"source_conflicts":[],"source_ref":ref,
+                    "status":"observed_scoped_aggregate","source_reason":"parsed_scoped_aggregate"}
     return {"rows": parsed or [], "source_conflicts": [], "source_ref": ref,
             "status": "observed_aggregate" if parsed is not None else "unverified",
             "source_reason": "parsed_aggregate" if parsed is not None else "unsupported_or_malformed_return"}
 
 
-def performance_proposals(ledger):
-    rows = performance_context(ledger)["rows"]
+def performance_proposals(ledger, *, observable=False):
+    rows = performance_context(ledger,observable=observable)["rows"]
     targets = {row["target"] for row in rows}
     return [{"root_cause": cause, "fault_object": target}
             for target in sorted(targets) for cause in sorted(APP_CAUSES if target.startswith("app/") else NODE_CAUSES)]
@@ -150,7 +181,7 @@ def performance_proposals(ledger):
 
 def performance_conditions(ledger, proposal, *, observable=False):
     cause, target = proposal["root_cause"], proposal["fault_object"]
-    context = performance_context(ledger)
+    context = performance_context(ledger,observable=observable)
     rows = [row for row in context["rows"] if row["target"] == target]
     b = m = l = x = Finding()
     # An app-scoped alert alone does not prove workload identity.
@@ -237,6 +268,8 @@ def performance_conditions(ledger, proposal, *, observable=False):
                    if "cpu_signal" in row]
         if len(rows) == len(signals) == 1 and type(context["source_ref"]) is int:
             signal = signals[0]
+            if rows[0].get("scoped_alert_limits"):
+                signal["scoped_alert_limits"]=rows[0]["scoped_alert_limits"]
             info["mechanism_indication"] = dict(signal, refs=[context["source_ref"]],
                 status="aggregate_mechanism_observed_not_candidate_verified")
             # Preserve positive context only from the exact scoped reads.

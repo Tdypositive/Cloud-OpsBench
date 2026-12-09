@@ -149,6 +149,8 @@ def prepare_packet(ledger,candidate,info):
                       "displayed_source_listing_not_complete_deployed_code",
                       "same_window_coobservation_not_causal_order",
                       "optional_context_not_time_aligned_or_complete"]}
+    if signal.get("scoped_alert_limits"):
+        packet["signal"]["scoped_alert_limits"]=signal["scoped_alert_limits"]
     packet["packet_id"]=digest(packet)
     return {"status":"ready_for_semantic_review","packet":packet}
 
@@ -171,7 +173,9 @@ def review_prompt(packet):
         "mechanism requires a concrete relevant operation, not its filename, a comment, "
         "an ordinary finite loop, or absence of error logs. Do not claim deployment or "
         "execution coverage. CPU throttling and latency co-observation alone do not "
-        "establish causal direction. Optional context contains only already observed "
+        "establish causal direction. If the signal has scoped_alert_limits, the validated service row "
+        "is positive local context only; omitted or unattributed rows cannot exclude other causes. "
+        "Optional context contains only already observed "
         "positive log indications, template limits, or static topology. Missing context "
         "is not negative evidence; template limits are not measured Pod allocation. "
         "Do not claim log or topology time alignment. If competing explanations remain plausible, choose "

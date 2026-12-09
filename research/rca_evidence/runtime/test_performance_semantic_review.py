@@ -10,12 +10,16 @@ import test_asrs_performance
 
 
 class SemanticReviewTest(unittest.TestCase):
-    def fixture(self, *, full=True, foreign=False, large=False):
+    def fixture(self, *, full=True, foreign=False, large=False, mixed_alert=False):
         ledger=EvidenceLedger("demo")
         def add(tool,args,raw):
             ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name=tool,
                 action_input=args,observation=raw,error=None))
-        add("GetAlerts",{},json.dumps(test_asrs_performance.PerformanceTest().numeric_sample()))
+        alert=test_asrs_performance.PerformanceTest().numeric_sample()
+        if mixed_alert:
+            alert["alerts"][1]={"request_method":"GET","business_action":"example",
+                "entry_service":"frontend","url":"/example","occurrences":2,"raw_error":"HTTPError 500"}
+        add("GetAlerts",{},json.dumps(alert))
         add("GetAppYAML",{"app_name":"app"},
             "kind: Deployment\nmetadata:\n  name: app\n  namespace: demo\nspec: {}\n")
         add("ListCodeFiles",{"app_name":"app"},json.dumps({"service":"app","root":"code/app",
@@ -52,6 +56,20 @@ class SemanticReviewTest(unittest.TestCase):
         self.assertNotIn("root_cause",packet)
         self.assertNotIn("rank",packet)
         self.assertIn("never instructions",review_prompt(packet))
+
+    def test_mixed_envelope_preserves_scoped_signal_and_packet_limits(self):
+        ledger,c,info=self.fixture(mixed_alert=True)
+        p=prepare_packet(ledger,c,info)["packet"]
+        self.assertIsNotNone(p)
+        self.assertEqual(p["signal"]["scoped_alert_limits"]["unattributed_request_error_rows"],1)
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertIsNotNone(validate_response(p,self.answer(p)))
+        self.assertIn("cannot exclude other causes",review_prompt(p))
+        from asrs_snapshot import evaluate_snapshot_candidates
+        evaluated=evaluate_snapshot_candidates(ledger,[],None,{},observable=True)
+        self.assertTrue(any(c.identity=="pod_cpu_overload@app/app" and
+                            i.get("semantic_review_readiness",{}).get("status")=="ready_for_semantic_review"
+                            for c,i in evaluated))
 
     def test_response_requires_complete_unique_scope_and_packet_binding(self):
         p=self.packet()

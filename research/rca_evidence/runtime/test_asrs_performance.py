@@ -104,14 +104,40 @@ class PerformanceTest(unittest.TestCase):
             self.assertEqual(i["next_check_obligations"],["B"])
             self.assertEqual({o["tool"] for o in i["next_checks"]},{"GetAppYAML","DescribeResource"})
             self.assertTrue(all(o["basis"]==1 for o in i["next_checks"]))
-            self.assertNotIn("mechanism_indication",i)
+            if cause=="pod_cpu_overload":
+                self.assertEqual(i["mechanism_indication"]["refs"],[1])
+                self.assertEqual(i["mechanism_indication"]["scoped_alert_limits"]["unvalidated_unrelated_rows"],1)
+            else:
+                self.assertNotIn("mechanism_indication",i)
             foreign,_=performance_conditions(ledger,proposal|{"fault_object":"app/other"},observable=True)
             self.assertEqual(foreign.binding.verdict,"unknown")
         add(ledger,"GetAppYAML",{"app_name":"app"},manifest("app","demo"))
         c,i=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},observable=True)
-        self.assertEqual(c.binding.positive,{2})
+        self.assertEqual(c.binding.positive,{1,2})
         self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
-        self.assertNotIn("mechanism_indication",i)
+        self.assertIn("mechanism_indication",i)
+        self.assertEqual(i["performance_context"]["source_reason"],"parsed_scoped_aggregate")
+        self.assertEqual(performance_proposals(ledger),[])
+        self.assertEqual({p["fault_object"] for p in performance_proposals(ledger,observable=True)},{"app/app"})
+
+    def test_scoped_positive_parser_rejects_ambiguous_and_same_target_invalid_rows(self):
+        from asrs_performance import performance_context
+        for kind in ("same_target","ambiguous","bad_count","duplicate_window"):
+            sample=self.numeric_sample()
+            if kind=="same_target":
+                sample["alerts"][1].update(type="Service",name="app",time_range="invalid")
+            elif kind=="ambiguous":
+                sample["alerts"][1].pop("name")
+            elif kind=="bad_count":
+                sample["alert_count"]=3
+            else:
+                sample["alerts"][1]=dict(sample["alerts"][0])
+            ledger=self.ledger(sample)
+            c,i=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},observable=True)
+            self.assertNotIn("mechanism_indication",i)
+            self.assertTrue(all(v=="unknown" for v in c.conditions.values()))
+            if kind!="duplicate_window":
+                self.assertEqual(performance_context(ledger,observable=True)["rows"],[])
 
     def test_binding_is_independent_of_selected_performance_mechanism(self):
         from evidence_ledger import EvidenceLedger
