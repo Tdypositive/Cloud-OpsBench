@@ -33,6 +33,12 @@ def read(path):
 def rows(path,key):
     result={}
     for line in path.read_text(encoding="utf-8").splitlines():
+        # Native snapshot tools can print diagnostic console lines into
+        # the reachability stream. Only structured audit rows are inputs.
+        # Malformed JSON objects fail closed; exact case/arm coverage is
+        # checked by mine(), so a missing row cannot be silently accepted.
+        if not line.lstrip().startswith("{"):
+            continue
         row=json.loads(line).get(key)
         if row:
             k=(row["case"],row["arm"])
