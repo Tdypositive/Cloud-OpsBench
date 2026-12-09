@@ -159,5 +159,85 @@ class EffectChannelTest(unittest.TestCase):
         self.assertEqual(scoped_effect_inquiries(ledger),[])
 
 
+class ObservedSignalIndexTest(unittest.TestCase):
+    def ledger(self):
+        from evidence_ledger import EvidenceLedger
+        return EvidenceLedger("demo")
+
+    def alert(self, ledger, rows):
+        import json
+        from test_asrs_code_defect import add
+        add(ledger,"GetAlerts",{},json.dumps({"status":"has_anomalies",
+            "alert_count":len(rows),"alerts":rows}))
+
+    def row(self, name, evidence, kind="Service"):
+        return {"type":kind,"name":name,"status":"ABNORMAL",
+                "time_range":"2025-12-25 23:59:00 ~ 2025-12-26 00:01:00",
+                "evidence":evidence}
+
+    def test_quantitative_signal_without_source_listing_or_causal_promotion(self):
+        from native_semantic_acquisition import observed_signal_index,evidence_index_prompt,evidence_index
+        ledger=self.ledger()
+        self.alert(ledger,[self.row("demo",[
+            "RESOURCE_SATURATION [cpu_cfs] | Val: 5.50s (Throttled)",
+            "RESOURCE_SATURATION [cpu core] | Normal=0.20 cores -> Current=0.80 cores (+300%)",
+            "LATENCY_DEGRADATION [Slow Response] | p99latency: Normal=10ms -> Current=40ms (+300%)"])])
+        self.assertIsNone(evidence_index(ledger))
+        index=observed_signal_index(ledger)
+        row,=index["rows"]
+        self.assertEqual(row["target"],"app/demo")
+        self.assertEqual(row["ref"],1)
+        self.assertEqual(row["quantitative_observation"]["current_cores"],"0.80")
+        self.assertEqual(row["quantitative_observation"]["latency_increases"][0]["current_ms"],"40")
+        self.assertEqual(index["scope"],"aggregate_observations_not_causal_proof")
+        self.assertIn("not verified causes",evidence_index_prompt(ledger))
+        self.assertNotIn("pod_cpu_overload",evidence_index_prompt(ledger))
+        self.assertEqual(len(ledger.entries),1)
+
+    def test_multiple_categories_and_windows_remain_distinct(self):
+        from native_semantic_acquisition import observed_signal_index
+        ledger=self.ledger()
+        a=self.row("demo",["NETWORK_QUALITY_DEGRADED [TCP Retransmission] | observed"])
+        b=self.row("node-x",["TRAFFIC_ANOMALY [Network Drop] | observed"],"Node")
+        b["time_range"]="2025-12-26 01:00:00 ~ 2025-12-26 01:02:00"
+        self.alert(ledger,[a,b])
+        first,second=observed_signal_index(ledger)["rows"]
+        self.assertEqual(first["categories"],["tcp_retransmission"])
+        self.assertEqual(second["categories"],["traffic_rate_drop"])
+        self.assertNotEqual(first["window"],second["window"])
+        self.assertEqual(second["target"],"node/node-x")
+        self.assertNotIn("quantitative_observation",first)
+
+    def test_conflicting_receipts_withhold_positive_values(self):
+        from native_semantic_acquisition import observed_signal_index
+        ledger=self.ledger()
+        self.alert(ledger,[self.row("demo",["LATENCY_DEGRADATION [Slow Response] | observed"])])
+        self.alert(ledger,[self.row("demo",["TRAFFIC_ANOMALY [Network Drop] | observed"])])
+        index=observed_signal_index(ledger)
+        self.assertEqual(index["status"],"conflicting_observations")
+        self.assertEqual(index["conflict_refs"],[1,2])
+        self.assertEqual(index["rows"],[])
+
+    def test_unavailable_or_malformed_is_not_negative_evidence(self):
+        from native_semantic_acquisition import observed_signal_index,observed_signal_prompt
+        from test_asrs_code_defect import add
+        ledger=self.ledger()
+        self.assertIsNone(observed_signal_index(ledger))
+        add(ledger,"GetAlerts",{},"unavailable",error="failed")
+        self.assertEqual(observed_signal_prompt(ledger),"")
+        ledger=self.ledger()
+        add(ledger,"GetAlerts",{},"unparseable")
+        self.assertIsNone(observed_signal_index(ledger))
+
+    def test_bounded_rows_report_omissions(self):
+        from native_semantic_acquisition import observed_signal_index,MAX_SIGNAL_ROWS
+        ledger=self.ledger()
+        self.alert(ledger,[self.row("app-"+str(i),["LATENCY_DEGRADATION [Slow Response] | observed"])
+                           for i in range(MAX_SIGNAL_ROWS+2)])
+        index=observed_signal_index(ledger)
+        self.assertEqual(len(index["rows"]),MAX_SIGNAL_ROWS)
+        self.assertEqual(index["additional_rows"],2)
+
+
 if __name__=="__main__":
     unittest.main()
