@@ -108,6 +108,9 @@ def main():
         assert effect["cdea_read_attempts"]==len(reads)
         assert effect["usable_observations"]==len(reads)
         assert effect["live_model_requests"]==0
+        assert effect["usable_reads_with_source_input_progress"]==len(reads)
+        assert effect["displayed_source_batches_completed"]==1
+        assert effect["new_displayed_files"]==len(paths)
         print(json.dumps({"native_comparison_effect_audit":{k:v for k,v in effect.items() if k!="reads"}}))
         print(json.dumps({"native_comparison_reuse_chain":True,"source_files":len(paths),
             "automatic_reads":len(reads),"reused_receipts":len(paths),"stall_triggers":0,

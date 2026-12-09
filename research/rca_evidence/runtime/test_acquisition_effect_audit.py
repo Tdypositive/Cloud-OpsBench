@@ -31,6 +31,39 @@ class EffectTests(unittest.TestCase):
         self.assertTrue(result["tracked_state_changed"])
         self.assertFalse(result["receipt_bound_verdict_or_competition_progress"])
 
+    def test_code_readiness_is_tracked_separately(self):
+        c = candidate("a")
+        before = snapshot([(c, {"code_review_readiness": "missing"})])
+        after = snapshot([(c, {"code_review_readiness": "ready"})])
+        result = difference(before, after, -1)
+        self.assertEqual(result["semantic_readiness_changes"], 1)
+        self.assertFalse(result["receipt_bound_verdict_or_competition_progress"])
+
+    def test_displayed_source_progress_without_candidate(self):
+        import json
+        from evidence_ledger import EvidenceLedger
+        from independent_evidence import observation_rows
+        for app in ("one", "renamed"):
+            ledger = EvidenceLedger("demo")
+            entries = [
+                ("ListCodeFiles", {"app_name": app}, json.dumps({"service": app,
+                    "root": "code/" + app, "files": [{"path": "a.py"}, {"path": "b.py"}]})),
+                ("GetSourceCode", {"app_name": app, "file_path": "a.py"}, "a = 1"),
+                ("GetSourceCode", {"app_name": app, "file_path": "b.py"}, "b = 2"),
+            ]
+            for i, (tool, args, raw) in enumerate(entries, 1):
+                ledger.append(SimpleNamespace(step_id=-i, action_name=tool, action_input=args,
+                    observation=raw, error=None))
+            advice = [{"status":"read","read":{"status":"read","receipt": e,
+                       "action":{"tool":e["tool"],"arguments":e["args"]}}} for e in ledger.entries]
+            report = audit_receipts(EvidenceLedger("demo"), observation_rows(ledger),
+                                    ledger.entries, advice, lambda _: [])
+            self.assertEqual(report["usable_reads_with_source_input_progress"], 3)
+            self.assertEqual(report["displayed_source_batches_completed"], 1)
+            self.assertEqual(report["new_displayed_files"], 2)
+            self.assertEqual(report["usable_reads_with_receipt_bound_progress"], 0)
+            self.assertEqual(report["usable_reads_with_tracked_change"], 0)
+
     def test_candidate_discovery_not_proof(self):
         result = difference(state(), state(candidate("a", finding(-1))), -1)
         self.assertEqual(result["new_candidates"], 1)

@@ -26,7 +26,8 @@ def snapshot(evaluated):
             "conditions": {k: (str(f.verdict.value),
                 frozenset(f.positive) | frozenset(f.negative) | frozenset(f.source_conflicts))
                 for k, attr in FIELDS.items() for f in (getattr(c, attr),)},
-            "readiness": (detail.get("semantic_review_readiness") or {}).get("status"),
+            "readiness": ((detail.get("semantic_review_readiness") or {}).get("status"),
+                          detail.get("code_review_readiness"), detail.get("code_effect_context_status")),
             "effect": detail.get("competition_scope_key"),
         }
     pairs = {}
@@ -97,6 +98,27 @@ def difference(before, after, ref):
                 bound or counts["receipt_bound_competition_progress"])}
 
 
+def source_input_state(ledger, app):
+    """Track displayed-source input independently of candidate enumeration."""
+    from performance_code_scope import ledger_source_scope
+    scope = ledger_source_scope(ledger, app)
+    return {k: scope[k] for k in ("status", "listed_count", "observed_count",
+                                   "conflict_count", "listing_refs", "source_refs")}
+
+
+def source_input_delta(before, after, ref):
+    return {
+        "source_listing_newly_verified": ref in after["listing_refs"] and before["listed_count"] is None
+            and after["listed_count"] is not None,
+        "new_displayed_files": max(0, after["observed_count"] - before["observed_count"])
+            if ref in after["source_refs"] else 0,
+        "displayed_source_batch_completed": before["status"] != "all_listed_sources_observed"
+            and after["status"] == "all_listed_sources_observed" and ref in after["source_refs"],
+        "source_scope_conflict_discovered": after["status"] in {"conflicting_listing", "conflicting_source"}
+            and (before["status"] != after["status"] or after["conflict_count"] > before["conflict_count"]),
+    }
+
+
 def audit_receipts(ledger, observations, entries, advice, evaluate):
     """Rebuild every prefix, identify only CDEA-owned actual reads by receipt.
 
@@ -127,6 +149,10 @@ def audit_receipts(ledger, observations, entries, advice, evaluate):
         if ref in owned and owned[ref] != entry:
             raise ValueError("CDEA read does not match ledger")
         before = snapshot(evaluate(ledger)) if ref in owned else None
+        app = row["arguments"].get("app_name")
+        source_read = (ref in owned and row["tool"] in {"ListCodeFiles", "GetSourceCode"}
+                       and isinstance(app, str) and bool(app))
+        source_before = source_input_state(ledger, app) if source_read else None
         ledger.append(SimpleNamespace(step_id=ref, action_name=row["tool"],
             action_input=row["arguments"], observation=row["observation"], error=row["error"]))
         if (ledger.entries[-1] != entry or row["status"] != entry["status"]
@@ -135,7 +161,9 @@ def audit_receipts(ledger, observations, entries, advice, evaluate):
         if ref in owned:
             usable = entry["status"] == "observed" and not entry["error"]
             delta = difference(before, snapshot(evaluate(ledger)), ref)
+            source_delta = source_input_delta(source_before, source_input_state(ledger, app), ref) if source_read else None
             results.append({"ref": ref, "tool": row["tool"], "usable_observation": usable,
+                            "displayed_source_input": source_delta,
                             **delta})
     if not owned.keys() <= seen:
         raise ValueError("Missing CDEA-owned receipt")
@@ -148,6 +176,11 @@ def audit_receipts(ledger, observations, entries, advice, evaluate):
             "usable_reads_without_tracked_change": sum(r["usable_observation"] and not r["tracked_state_changed"] for r in results),
             "usable_reads_with_receipt_bound_progress": sum(r["usable_observation"] and r["receipt_bound_verdict_or_competition_progress"] for r in results),
             "usable_reads_with_competition_progress": sum(r["usable_observation"] and bool(r["receipt_bound_competition_progress"]) for r in results),
+            "usable_reads_with_source_input_progress": sum(
+                r["usable_observation"] and any((r["displayed_source_input"] or {}).values()) for r in results),
+            "displayed_source_batches_completed": sum(
+                bool((r["displayed_source_input"] or {}).get("displayed_source_batch_completed")) for r in results),
+            "new_displayed_files": sum((r["displayed_source_input"] or {}).get("new_displayed_files", 0) for r in results),
             "reads": results, "live_model_requests": 0}
 
 
