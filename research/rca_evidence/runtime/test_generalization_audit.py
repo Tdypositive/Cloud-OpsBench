@@ -15,6 +15,24 @@ class GeneralizationAuditTest(unittest.TestCase):
         self.assertGreaterEqual(report["module_count"],16)
         self.assertTrue(report["external_or_restored_dependencies"])
 
+    def test_native_comparison_entry_points_are_scanned(self):
+        report = audit()
+        required = {"native_cdea_acquisition", "native_semantic_acquisition",
+                    "comparison_opportunities"}
+        self.assertTrue(required <= set(report["scanned_modules"]),
+                        sorted(required - set(report["scanned_modules"])))
+
+    def test_planted_shortcut_in_native_entry_detected(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "native_cdea_acquisition.py").write_text(
+                'if case_id == 25: value = "known"\n', encoding="utf-8")
+            report = audit(root)
+            self.assertFalse(report["passed"])
+            self.assertTrue(any(
+                item["file"] == "native_cdea_acquisition.py"
+                for item in report["findings"]))
+
     def test_planted_case_identity_and_label_shortcuts_detected(self):
         examples=(
             'if case_id == 25: return_value = "known"',

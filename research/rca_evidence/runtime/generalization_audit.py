@@ -17,7 +17,8 @@ ROOTS = ("cdea", "cdea_actions", "cdea_advisor", "advisor_plan", "asrs",
          "asrs_bounded", "asrs_snapshot", "asrs_scheduling", "asrs_workload",
          "asrs_runtime_faults", "asrs_component_effect", "asrs_quota_context",
          "asrs_competition_plan", "asrs_performance", "snapshot_read_plan",
-         "evidence_ledger", "diagnostic_progress")
+         "evidence_ledger", "diagnostic_progress", "native_cdea_acquisition",
+         "native_semantic_acquisition", "comparison_opportunities")
 FORBIDDEN_FIELDS = {"case_id", "case_name", "fault_category", "ground_truth", "groundtruth",
                     "process_label", "process-label", "tool_cache", "tool_cache.json"}
 FORBIDDEN_MODULES = {"evaluation", "evaluation_utils", "benchmark_evidence_audit",
