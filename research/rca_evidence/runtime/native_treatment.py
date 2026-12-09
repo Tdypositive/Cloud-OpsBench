@@ -145,6 +145,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                     if cdea:
                         from native_semantic_acquisition import evidence_index_prompt
                         prompt+=evidence_index_prompt(ledger)
+                        from cdea_comparison_inputs import comparison_inputs_prompt
+                        prompt+=comparison_inputs_prompt(ledger)
                         from cdea_mechanism_context import comparison_context
                         prompt+=comparison_context(ledger,acquisition.records)
                         prompt+=acquisition.local_evidence_context()
