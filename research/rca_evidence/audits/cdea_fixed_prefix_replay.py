@@ -86,7 +86,7 @@ class NoExecution:
         raise AssertionError("Offline replay cannot execute a diagnostic tool")
 
 
-def snapshot_read_probe(ledger, wire, registry, native):
+def snapshot_read_probe(ledger, wire, registry, native, runtime, remaining, reason):
     """One isolated actual read of a selected recorded-snapshot action.
 
     Only the selected tool is called, never inspect cache keys or unchosen
@@ -95,7 +95,10 @@ def snapshot_read_probe(ledger, wire, registry, native):
     """
     from contextlib import redirect_stdout, redirect_stderr
     from io import StringIO
-    from observation_helpers import response_status
+    from copy import deepcopy
+    from native_treatment import ChargedNativeTools
+    from native_cdea_acquisition import NativeCDEA, cdea_evidence_version
+    from cdea_dependency_plan import dependency_plan
     from evidence_ledger import deployment_manifest
     from asrs_code_defect import app_binding
     from asrs_scheduling import observed_rows
@@ -108,11 +111,39 @@ def snapshot_read_probe(ledger, wire, registry, native):
     assert canonical==args
     assert all(action_key(e["tool"],a)!=action_key(tool,args) for e in ledger.entries
                if (a:=validated_arguments(e["tool"],e["args"],registry,ledger.namespace)) is not None)
-    # Native snapshot tools print command keys; never export private args.
+    # Drive the actual runtime recovery path on an isolated ledger fork.
+    # The historical prefix must remain byte-identical. Do not run a second
+    # tool: the next plan is inspected without executing any successor.
+    frozen=deepcopy(ledger.entries)
+    fork=deepcopy(ledger)
+    version_before=cdea_evidence_version(fork,registry)
+    tools=ChargedNativeTools(native.ToolExecutor(registry), min(remaining,1))
+    planner=NativeCDEA(fork,tools,registry,runtime.component,runtime.component.load_rules())
     with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-        response=native.ToolExecutor(registry).execute(tool,args)
-    raw=response.get("observation")
-    status=response_status(raw) if not response.get("error") else "error"
+        result=planner.recover(reason,1)
+    assert ledger.entries==frozen
+    assert tools.calls<=1
+    if not result or result.get("status")!="read":
+        return {"tool":tool,"executed_calls":tools.calls,"runtime_selection_matches":False,
+                "historical_ledger_unchanged":True}
+    receipt=result["receipt"]
+    raw=fork.raw(receipt["step"])
+    status=receipt["status"]
+    assert len(fork.entries)==len(frozen)+1 and fork.entries[:-1]==frozen
+    assert receipt["step"]<0 and tools.calls==1
+    same_action=result["action"]==wire
+    # Reconstruct real post-read availability, never predicted slots.
+    next_plan=dependency_plan(fork,registry,max(0,remaining-1))
+    repeated_same=False
+    if next_plan["wire"]:
+        repeated_same=next_plan["wire"]==result["action"]
+    assert not repeated_same
+    assert planner.recover(reason,1) is None
+    assert tools.calls==1
+    version_changed=cdea_evidence_version(fork,registry)!=version_before
+    if not same_action:
+        return {"tool":tool,"executed_calls":tools.calls,"runtime_selection_matches":False,
+                "historical_ledger_unchanged":True,"actual_tool":result["action"]["tool"]}
     app=args.get("app_name") or args.get("service_name") or args.get("name")
     spec=deployment_manifest(raw,ledger.namespace,app) if tool=="GetAppYAML" and status=="observed" else None
     matched=bool(spec)
@@ -122,12 +153,15 @@ def snapshot_read_probe(ledger, wire, registry, native):
     configuration=bool(isinstance(containers,list) and any(isinstance(c,dict) and
         isinstance(c.get("resources"),dict) and c["resources"] for c in containers))
     before={e["step"]:(e,raw) for e,raw in observed_rows(ledger)}
-    ref=min({0,*before.keys()})-1
-    after=dict(before)
-    if status=="observed":
-        after[ref]=({"tool":tool,"args":args,"status":"observed"},raw)
+    ref=receipt["step"]
+    after={e["step"]:(e,v) for e,v in observed_rows(fork)}
     parsed=observed_context(after,app,ledger.namespace)["observations"]
-    return {"tool":tool,"observed":status=="observed",
+    return {"tool":tool,"executed_calls":tools.calls,"runtime_selection_matches":same_action,
+            "historical_ledger_unchanged":True,"negative_receipt_appended":True,
+            "observed_version_changed":version_changed,
+            "next_dependency_action_available":bool(next_plan["wire"]),
+            "next_dependency_deferred_actions":next_plan["deferred_actions"],
+            "observed":status=="observed",
             "exact_deployment_manifest":matched,"resource_configuration_present":configuration,
             "previously_bound":app_binding(ledger,app)[0].verdict=="supported",
             "new_typed_optional_context":any(r["ref"]==ref for r in parsed),
@@ -250,8 +284,8 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
                 if fallback["wire"]:
                     key=json.dumps(fallback["wire"],sort_keys=True)
                     if key not in probes:
-                        probes[key]=snapshot_read_probe(ledger,fallback["wire"],registry,native)
-                        counts["isolated_snapshot_reads"] += 1
+                        probes[key]=snapshot_read_probe(ledger,fallback["wire"],registry,native,runtime,remaining,reason)
+                        counts["isolated_snapshot_reads"] += probes[key]["executed_calls"]
                         for k,v in probes[key].items():
                             if type(v) is bool:
                                 counts["snapshot_probe:"+k] += v
