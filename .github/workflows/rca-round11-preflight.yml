@@ -7,6 +7,8 @@ on:
       - '.github/workflows/rca-native-hard-pilot-11.yml'
       - '.github/workflows/rca-round11-preflight.yml'
       - 'research/rca_evidence/audits/fresh_case_inventory.py'
+      - 'research/rca_evidence/audits/live_progress.py'
+      - 'research/rca_evidence/audits/test_live_progress.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +25,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Verify live progress display with synthetic journals
+        run: python -m unittest discover -s research/rca_evidence/audits -p test_live_progress.py -v
       - name: Verify original agent and dataset unchanged
         run: |
           git fetch --no-tags --depth=1 origin 532af3df63cbb2a82ddfc689869fde5080018920

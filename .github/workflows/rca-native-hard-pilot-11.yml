@@ -123,7 +123,23 @@ jobs:
           RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
         run: |
           umask 077
-          python research/rca_evidence/runtime/native_main_experiment.py run --plan "$PILOT_DIR/plan.json" --output "$PILOT_DIR/runs" --authorize-live > "$PILOT_DIR/private-console.log" 2>&1
+          python research/rca_evidence/runtime/native_main_experiment.py run --plan "$PILOT_DIR/plan.json" --output "$PILOT_DIR/runs" --authorize-live > "$PILOT_DIR/private-console.log" 2>&1 &
+          experiment_pid=$!
+          trap 'kill "$experiment_pid" 2>/dev/null || true' EXIT
+          echo "Experiment started. Progress refreshes every 15 seconds."
+          show_progress() {
+            python -u research/rca_evidence/audits/live_progress.py --plan "$PILOT_DIR/plan.json" --runs "$PILOT_DIR/runs" --cursor "$PILOT_DIR/progress-cursor" || echo "Progress temporarily unavailable."
+          }
+          while kill -0 "$experiment_pid" 2>/dev/null; do
+            show_progress
+            sleep 15
+          done
+          status=0
+          wait "$experiment_pid" || status=$?
+          show_progress
+          trap - EXIT
+          echo "Experiment process exited with status $status."
+          exit "$status"
       - name: Seal original replay traces before evaluation
         id: archive
         if: always() && steps.pilot.outcome != 'skipped' && steps.pilot.outcome != ''
