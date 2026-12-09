@@ -224,7 +224,15 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
             # A common non-action group label ensures equivalent paths do
             # not earn multiple decision/condition rewards in CDEA.
             # Only the second member of read_groups is a completion goal.
-            label = frozenset({"alternative-obligation:" + candidate.identity
+            # Performance app identity is now mechanism-independent.
+            # CPU and network hypotheses must not multiply the value of
+            # the SAME scoped B observation. Never merge M/L obligations.
+            identity=candidate.identity
+            if (targets=={"B"} and info.get("validator")=="snapshot_performance_context"
+                    and identity.partition("@")[0] in {"pod_cpu_overload","pod_network_delay"}
+                    and identity.partition("@")[2].startswith("app/")):
+                identity="application_identity:"+str(ledger.namespace)+":"+identity.partition("@")[2]
+            label = frozenset({"alternative-obligation:" + identity
                                + ":" + "".join(sorted(targets))})
             batches = [(current, label, (frozenset(current),)) for current in admitted]
         else:
