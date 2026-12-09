@@ -30,8 +30,12 @@ def freeze(plan,cohort_path):
     verify_plan(ROOT,plan)
     cohort=read(cohort_path)
     cases=[x["case"] for x in plan["assignments"]]
-    if (len(cases)!=12 or set(cases)!=set(cohort["cases"])
-            or Counter(c.split("/")[1] for c in cases)!={"codedefect":10,"performance":2}
+    from expanded_native_cohort import TARGETED_THREE
+    if (len(cases)!=3 or set(cases)!=set(cohort["cases"]) or set(cases)!=set(TARGETED_THREE)
+            or cohort.get("provenance",{}).get("selection")!="targeted_three_round9_regression_probes"
+            or cohort.get("provenance",{}).get("parent_case_count")!=12
+            or cohort.get("provenance",{}).get("all_selected_previously_evaluated") is not True
+            or Counter(c.split("/")[1] for c in cases)!={"codedefect":2,"performance":1}
             or plan["cohort_sha256"]!=sha256(cohort_path.read_bytes()).hexdigest()
             or plan["model"]!="qwen3.8-flash" or plan["temperature"]!=0.6
             or plan["qwen"] is not True or plan["seed"]!=SEED
@@ -47,7 +51,7 @@ def freeze(plan,cohort_path):
           "official_accuracy":list(PRIMARY),"independent_evidence_conditions":list(CONDITIONS),
           "independent_rubric":RUBRIC,"independent_verdicts":sorted(VERDICTS),
           "paired_contrasts":[list(x) for x in CONTRASTS],"paired_bootstrap":{"seed":SEED,"resamples":RESAMPLES,"interval":0.95,"scope":"descriptive_development_only"},
-          "planned_cases":12,"planned_runs":48,"maximum_model_requests":envelope(plan)["maximum_model_requests"],
+          "planned_cases":len(cases),"planned_runs":len(cases)*len(ARMS),"maximum_model_requests":envelope(plan)["maximum_model_requests"],
           "maximum_charged_tools":envelope(plan)["maximum_charged_tools"]}
     return dict(body,analysis_id=digest(body))
 
@@ -186,7 +190,7 @@ def main():
         value=freeze(read(a.plan),a.cohort)
         write_new(a.out,value)
         print(json.dumps({"hard_analysis_contract":{"analysis_id":value["analysis_id"],"plan_id":value["plan_id"],
-                  "revision":value["revision"],"planned_runs":48,"new_model_requests":0}}))
+                  "revision":value["revision"],"planned_runs":value["planned_runs"],"new_model_requests":0}}))
     elif a.command=="analyze":
         value=analyze(ROOT,a.runs,read(a.score))
         write_new(a.out,value)

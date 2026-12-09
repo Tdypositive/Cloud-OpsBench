@@ -36,7 +36,7 @@ jobs:
           assert m["schema"]==1 and m["authorize_paid_development"] is True and m["pilot"]==10
           import subprocess
           parent=subprocess.check_output(["git","rev-parse","HEAD^"],text=True).strip()
-          assert m["frozen_revision"]==parent and m["planned_runs"]==48
+          assert m["frozen_revision"]==parent and m["planned_runs"]==12
           assert re.fullmatch(r"[0-9a-f]{64}",m["analysis_id"])
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               f.write("revision="+parent+"\n")
@@ -77,7 +77,7 @@ jobs:
           path: ${{ runner.temp }}/prior-hard-plan
       - name: Verify exactly authorized plan and request ceilings
         run: |
-          python research/rca_evidence/runtime/expanded_native_cohort.py --repeat-cohort "$RUNNER_TEMP/prior-hard-plan/cohort.json" --out "$PILOT_DIR/cohort.json"
+          python research/rca_evidence/runtime/expanded_native_cohort.py --targeted-three --repeat-cohort "$RUNNER_TEMP/prior-hard-plan/cohort.json" --out "$PILOT_DIR/cohort.json"
           python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$PILOT_DIR/cohort.json" --model "$RCA_MODEL" --qwen --temperature 0.6 --ceiling 200 --diagnostic-tokens 2048 --review-tokens 2048 --seed 20261209 --plan "$PILOT_DIR/plan.json"
           python research/rca_evidence/runtime/hard_pilot_analysis.py freeze --plan "$PILOT_DIR/plan.json" --cohort "$PILOT_DIR/cohort.json" --out "$PILOT_DIR/analysis-contract.json"
           python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$PILOT_DIR/plan.json"
@@ -89,7 +89,7 @@ jobs:
           assert p["plan_id"]==m["plan_id"] and p["code_revision"]==m["frozen_revision"]
           contract=json.loads(Path(os.environ["PILOT_DIR"],"analysis-contract.json").read_text())
           assert contract["analysis_id"]==m["analysis_id"] and contract["plan_id"]==p["plan_id"]
-          assert len(p["assignments"])==12 and len(p["arms"])==4
+          assert len(p["assignments"])==3 and len(p["arms"])==4
           assert p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":2048,"review_tokens":2048}
           assert p["model"]=="qwen3.8-flash" and p["temperature"]==0.6 and p["qwen"] is True
           PY
@@ -113,7 +113,7 @@ jobs:
               probe=d/"probe"
               probe.mkdir()
               (probe/"plan.json").write_bytes(Path(os.environ["PILOT_DIR"],"plan.json").read_bytes())
-              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==48
+              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==12
           print("Encryption preflight passed; zero provider requests.")
           PY
       - name: Run explicitly authorized native four-arm development experiment
@@ -154,8 +154,8 @@ jobs:
           p=Path(os.environ["PILOT_DIR"])
           s=json.loads((p/"score.json").read_text())
           a=json.loads((p/"archive-report.json").read_text())
-          print(json.dumps({"planned_runs":48,"completed":s["diagnostics"]["completed"],"common_scored_cases":s["common_scored_cases"],"complete_archived_arms":a["complete_arms"]}))
-          assert a["planned_arms"]==48 and a["encrypted"] is True
+          print(json.dumps({"planned_runs":12,"completed":s["diagnostics"]["completed"],"common_scored_cases":s["common_scored_cases"],"complete_archived_arms":a["complete_arms"]}))
+          assert a["planned_arms"]==12 and a["encrypted"] is True
           PY
       - name: Calculate prespecified paired and full-receipt supplementary metrics
         if: always() && steps.evaluate.outcome == 'success'
@@ -206,8 +206,8 @@ jobs:
           p=Path(os.environ["PILOT_DIR"])
           s=json.loads((p/"score.json").read_text())
           a=json.loads((p/"archive-report.json").read_text())
-          assert s["diagnostics"]["completed"]==48 and s["common_scored_cases"]==12
-          assert a["complete_arms"]==48 and a["encrypted"] is True
+          assert s["diagnostics"]["completed"]==12 and s["common_scored_cases"]==3
+          assert a["complete_arms"]==12 and a["encrypted"] is True
           assert (p/"analysis.json").is_file() and (p/"sealed-review/blinded.json.gpg").is_file()
           PY
       - name: Remove private plaintext files

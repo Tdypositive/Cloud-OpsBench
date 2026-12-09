@@ -42,7 +42,20 @@ def select(candidates,excluded,size=SIZE,seed=SEED):
     return chosen,quotas
 
 
-def build(root,repeat_cohort=None):
+# Development-only regression probes selected after round 9, not an unbiased sample.
+TARGETED_THREE=("boutique/codedefect/83","boutique/codedefect/91","boutique/performance/11")
+
+
+def targeted_subset(prior_cases):
+    if (not isinstance(prior_cases,list) or len(prior_cases)!=SIZE or len(set(prior_cases))!=SIZE
+            or not set(TARGETED_THREE)<=set(prior_cases)):
+        raise ValueError("Targeted probes must belong to the original twelve-case cohort")
+    return list(TARGETED_THREE)
+
+
+def build(root,repeat_cohort=None,*,targeted_three=False):
+    if targeted_three and repeat_cohort is None:
+        raise ValueError("Targeted subset requires the original frozen cohort")
     root=Path(root).resolve()
     tracked=subprocess.check_output(["git","-C",str(root),"ls-files","-z"]).decode().split("\0")
     candidates={m.group(1) for name in tracked if (m:=TRACKED_CACHE.fullmatch(name))}
@@ -80,6 +93,9 @@ def build(root,repeat_cohort=None):
         quotas=dict(Counter(c.split("/")[1] for c in selected))
         if quotas!={"codedefect":10,"performance":2}:
             raise ValueError("Frozen Hard strata differ")
+        if targeted_three:
+            selected=targeted_subset(selected)
+            quotas=dict(Counter(c.split("/")[1] for c in selected))
     assert set(quotas)==HARD_CATEGORIES
     def by_category(items):
         return dict(sorted(Counter(c.split("/")[1] for c in items).items()))
@@ -105,6 +121,13 @@ def build(root,repeat_cohort=None):
             repeated_prior_cohort_sha256=sha256(Path(repeat_cohort).read_bytes()).hexdigest(),
             currently_literally_referenced_selected=sorted(set(selected)&excluded),
             all_selected_previously_evaluated=True)
+    if targeted_three:
+        cohort["note"]="Three deliberately selected, previously evaluated development regression probes; no representative or held-out inference."
+        cohort["provenance"].update(selection="targeted_three_round9_regression_probes",
+            parent_case_count=SIZE,selection_based_on_prior_failures=True,
+            selection_reason={"boutique/codedefect/83":"positive scoped effect parser",
+                "boutique/codedefect/91":"source citation validation",
+                "boutique/performance/11":"truncated diagnostic actions and undetermined comparison recovery"})
     return cohort
 
 
@@ -113,8 +136,9 @@ if __name__=="__main__":
     p.add_argument("--root",type=Path,default=Path(__file__).resolve().parents[3])
     p.add_argument("--out",type=Path,required=True)
     p.add_argument('--repeat-cohort',type=Path)
+    p.add_argument('--targeted-three',action='store_true')
     a=p.parse_args()
-    cohort=build(a.root,a.repeat_cohort)
+    cohort=build(a.root,a.repeat_cohort,targeted_three=a.targeted_three)
     with a.out.open("x",encoding="utf-8") as f:
         json.dump(cohort,f,sort_keys=True,indent=2)
     v=cohort["provenance"]

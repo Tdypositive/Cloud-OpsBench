@@ -34,8 +34,8 @@ jobs:
       - name: Preserve the previously evaluated development cohort and record current exposure
         run: |
           mkdir "$RUNNER_TEMP/expanded-native"
-          python research/rca_evidence/runtime/expanded_native_cohort.py --repeat-cohort "$RUNNER_TEMP/prior-hard-plan/cohort.json" --out "$RUNNER_TEMP/expanded-native/cohort.json"
-          python research/rca_evidence/runtime/expanded_native_cohort.py --repeat-cohort "$RUNNER_TEMP/prior-hard-plan/cohort.json" --out "$RUNNER_TEMP/expanded-native/recheck.json"
+          python research/rca_evidence/runtime/expanded_native_cohort.py --targeted-three --repeat-cohort "$RUNNER_TEMP/prior-hard-plan/cohort.json" --out "$RUNNER_TEMP/expanded-native/cohort.json"
+          python research/rca_evidence/runtime/expanded_native_cohort.py --targeted-three --repeat-cohort "$RUNNER_TEMP/prior-hard-plan/cohort.json" --out "$RUNNER_TEMP/expanded-native/recheck.json"
           cmp "$RUNNER_TEMP/expanded-native/cohort.json" "$RUNNER_TEMP/expanded-native/recheck.json"
           rm "$RUNNER_TEMP/expanded-native/recheck.json"
       - name: Freeze four-arm settings and exact case/source fingerprints
@@ -48,17 +48,17 @@ jobs:
           root=Path(os.environ["RUNNER_TEMP"])/"expanded-native"
           p=json.loads((root/"plan.json").read_text())
           c=json.loads((root/"cohort.json").read_text())
-          assert len(p["assignments"])==len(c["cases"])==12
+          assert len(p["assignments"])==len(c["cases"])==3
           assert {a["case"] for a in p["assignments"]}==set(c["cases"])
           assert {a["case"].split("/")[1] for a in p["assignments"]}=={"performance","codedefect"}
           assert len(p["arms"])==4 and c["provenance"]["all_selected_previously_evaluated"] is True
           assert p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":2048,"review_tokens":2048}
           print(json.dumps({"literal_exposure_in_fixed_development_set":c["provenance"]["currently_literally_referenced_selected"],"held_out":False}))
           print(json.dumps({"expanded_native_plan":{"plan_id":p["plan_id"],"revision":p["code_revision"],
-             "planned_cases":12,"planned_runs":48,"model":p["model"],"temperature":p["temperature"],
+             "planned_cases":3,"planned_runs":12,"model":p["model"],"temperature":p["temperature"],
              "settings":p["settings"],"paid_execution_authorized":False,"new_model_requests":0}}))
           PY
-      - name: Verify unchanged previously frozen case set and freeze analysis contract
+      - name: Verify exact three-case subset and freeze analysis contract
         run: |
           python - <<'PY'
           import json,os
@@ -66,10 +66,13 @@ jobs:
           b=Path(os.environ["RUNNER_TEMP"])
           old=json.loads((b/"prior-hard-plan/cohort.json").read_text())
           new=json.loads((b/"expanded-native/cohort.json").read_text())
-          assert old["cases"]==new["cases"]
+          import sys
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from expanded_native_cohort import targeted_subset
+          assert new["cases"]==targeted_subset(old["cases"])
           import hashlib
           assert new["provenance"]["repeated_prior_cohort_sha256"]==hashlib.sha256((b/"prior-hard-plan/cohort.json").read_bytes()).hexdigest()
-          print("Previously frozen 12-case set unchanged.")
+          print("Three targeted probes verified against original frozen 12-case set.")
           PY
           python research/rca_evidence/runtime/hard_pilot_analysis.py freeze --plan "$RUNNER_TEMP/expanded-native/plan.json" --cohort "$RUNNER_TEMP/expanded-native/cohort.json" --out "$RUNNER_TEMP/expanded-native/analysis-contract.json"
       - name: Verify analysis and archive using actual scripted four-arm traces
