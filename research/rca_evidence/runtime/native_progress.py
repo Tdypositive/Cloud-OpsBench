@@ -1,0 +1,74 @@
+"""Advisory recovery from stagnant native diagnostic action sequences.
+
+CDEA-only context guidance; never stops, fabricates a read, changes a
+candidate, or credits a skill selection as diagnostic evidence. Trigger
+only repeated failed/invalid actions or repeated symptom selection
+without a new observed receipt. All new observed receipts reset the
+local detector, including automatic reads.
+"""
+import json
+from native_stop_recovery import evidence_version
+
+MARKER="## CDEA investigation progress"
+
+
+class NativeProgress:
+    def __init__(self):
+        self.version=None
+        self.seen_skills=set()
+        self.attempts={}
+        self.invalid_streak=0
+        self.last_step=0
+        self.warning=None
+
+    def update(self,state,ledger):
+        version=evidence_version(ledger)
+        if version!=self.version:
+            self.version=version
+            self.seen_skills=set()
+            self.attempts={}
+            self.invalid_streak=0
+            self.warning=None
+            self.last_step=len(state.history)
+            return None
+        if len(state.history)==self.last_step:
+            return self.warning
+        for step in state.history[self.last_step:]:
+            kind=step.action_type
+            name=step.action_name
+            args=step.action_input or {}
+            self.warning=None
+            if name=="SelectSymptom" and kind=="internal" and not step.error:
+                skill=args.get("symptom_id")
+                if isinstance(skill,str):
+                    if skill in self.seen_skills:
+                        self.warning="repeated_symptom_selection_without_new_evidence"
+                    self.seen_skills.add(skill)
+                self.invalid_streak=0
+            elif kind=="invalid":
+                self.invalid_streak+=1
+                if self.invalid_streak>=2:
+                    self.warning="repeated_invalid_diagnostic_output"
+            elif step.error:
+                key=json.dumps([name,args],sort_keys=True,ensure_ascii=False)
+                self.attempts[key]=self.attempts.get(key,0)+1
+                if self.attempts[key]>=2:
+                    self.warning="repeated_failed_request_without_new_evidence"
+                self.invalid_streak=0
+            else:
+                self.invalid_streak=0
+        self.last_step=len(state.history)
+        return self.warning
+
+
+def guidance(reason):
+    messages={
+        "repeated_symptom_selection_without_new_evidence":
+            "Symptom selection has returned to a previously selected skill without any new observed receipt. Selecting a skill does not verify a diagnosis. Use the active skill to choose a concrete relevant investigation; change skills only if current observations justify it.",
+        "repeated_invalid_diagnostic_output":
+            "Several diagnostic outputs failed the existing output protocol. Emit exactly one valid Action and Action Input according to that protocol.",
+        "repeated_failed_request_without_new_evidence":
+            "A failed request has repeated without a new observed receipt. Recheck its scope and arguments against the tool schema and observed identities; use a different material investigation if appropriate."
+    }
+    return ("\n\n"+MARKER+"\n"+messages[reason]+
+            "\nThis is an investigation reminder, not a stopping condition. Preserve all actual evidence and normal submission requirements.")
