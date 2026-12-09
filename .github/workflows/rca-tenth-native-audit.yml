@@ -91,6 +91,10 @@ jobs:
         run: |
           base="$RUNNER_TEMP/tenth-audit"
           python audit-code/research/rca_evidence/audits/tenth_recovery_audit.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/tenth-structural.json" --out "$base/tenth-recovery.json"
+      - name: Run actual CDEA dispatch on observation-selected frozen prefixes
+        run: |
+          base="$RUNNER_TEMP/tenth-audit"
+          python audit-code/research/rca_evidence/audits/tenth_cdea_dispatch_audit.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/tenth-structural.json" --out "$base/tenth-cdea-dispatch.json"
       - uses: actions/upload-artifact@v4
         with:
           name: tenth-structural-audit
@@ -98,6 +102,7 @@ jobs:
             ${{ runner.temp }}/tenth-audit/tenth-structural.json
             ${{ runner.temp }}/tenth-audit/tenth-format.json
             ${{ runner.temp }}/tenth-audit/tenth-recovery.json
+            ${{ runner.temp }}/tenth-audit/tenth-cdea-dispatch.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored traces

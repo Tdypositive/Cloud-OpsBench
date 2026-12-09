@@ -126,6 +126,55 @@ class GeneralityTest(unittest.TestCase):
                 foreign,fi=evaluate_snapshot(ledger,{"root_cause":"pod_network_delay","fault_object":"app/foreign"},None,{},observable=True)
                 self.assertEqual(list(comparison_opportunities(ledger,[(foreign,fi),(cpu,ci)],foreign.identity)),[])
 
+    def test_renamed_scopes_use_actual_cdea_dispatch_and_receipt_accounting(self):
+        import sys
+        from unittest.mock import patch
+        from native_cdea_acquisition import NativeCDEA
+        from native_treatment import ChargedNativeTools
+        # Only the tool's response boundary is synthetic; the planner,
+        # action gate, selection, shared budget and receipt logic are real.
+        for app,ns in (("worker-red","tenant-a"),("worker-blue","tenant-b")):
+            calls=[]
+            class Executor:
+                def execute(self,tool,args):
+                    calls.append((tool,args))
+                    if tool=="ListCodeFiles":
+                        return {"observation":json.dumps({"service":app,"root":"code/"+app,
+                            "files":[{"path":"entry.py"}]}),"error":None}
+                    if tool=="GetSourceCode":
+                        return {"observation":"def handler():\\n    return 1\\n","error":None}
+                    raise AssertionError("Unplanned tool "+tool)
+            def record(ledger,tool,args,raw,error):
+                ref=min([0]+[e["step"] for e in ledger.entries])-1
+                ledger.append(SimpleNamespace(step_id=ref,action_name=tool,action_input=args,
+                    observation=raw,error=error))
+            ledger=pod_ledger(app,ns)
+            tools=ChargedNativeTools(Executor(),2)
+            acq=NativeCDEA(ledger,tools,self.registry,None,{})
+            with patch.dict(sys.modules,{"shared_gap_loop":SimpleNamespace(append_observation=record)}):
+                self.assertEqual(acq.advance(10)["status"],"read")
+                self.assertEqual(calls,[("ListCodeFiles",{"app_name":app})])
+                self.assertEqual(ledger.entries[-1]["step"],-1)
+                self.assertEqual(ledger.entries[-1]["status"],"observed")
+                self.assertEqual(tools.remaining,1)
+                self.assertIsNone(acq.advance(10))
+                self.assertEqual(acq.recover("extended_investigation_without_new_evidence",9)["status"],"read")
+                self.assertEqual(calls[-1],("GetSourceCode",{"app_name":app,"file_path":"entry.py"}))
+                self.assertEqual(ledger.entries[-1]["step"],-2)
+                self.assertEqual(tools.remaining,0)
+                self.assertIsNone(acq.recover("extended_investigation_without_new_evidence",8))
+                self.assertEqual(len(calls),2)
+            self.assertEqual(acq.records[0]["decision"]["verified_slots"],[])
+            c,_=code_conditions(ledger,{"root_cause":"code_memory_leak","fault_object":"app/"+app},observable=True)
+            self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+
+    def test_init_only_oom_is_not_an_application_container_witness(self):
+        ledger=pod_ledger("worker-red","tenant-a")
+        raw=ledger.steps[0].observation.replace("Containers:", "Init Containers:")
+        isolated=EvidenceLedger("tenant-a")
+        append(isolated,"DescribeResource",ledger.entries[0]["args"],raw)
+        self.assertFalse(oom_source_inquiries(isolated))
+
     def test_scoped_runtime_modules_have_no_direct_case_or_label_access(self):
         # Narrow regression guard, not a complete information-flow proof.
         root=Path(__file__).parent
