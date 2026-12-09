@@ -36,9 +36,16 @@ def main():
         paths=listed_paths(str(registry["ListCodeFiles"]._run(app_name=app)),app)
     # Tool-only fixture discovery has no model request by construction.
     assert not isolation['label_read_attempts'] and not isolation['canary_leaks']
+    code_fixture=os.environ.get("RCA_NATIVE_CODE_FIXTURE")=="1"
+    skill_fixture=os.environ.get("RCA_NATIVE_SKILL_FIXTURE")=="1"
+    if code_fixture:
+        assert asrs
+    if skill_fixture:
+        assert mode=="cdea" and not code_fixture
+    causes=("code_busy_loop","code_artificial_delay","code_memory_leak") if code_fixture else ("pod_cpu_overload","pod_network_delay","service_protocol_mismatch")
     draft={"key_evidence_summary":"Scripted integration fixture, not a measured diagnosis.",
            "top_3_predictions":[{"rank":i,"root_cause":cause,"fault_object":target}
-             for i,cause in enumerate(("pod_cpu_overload","pod_network_delay","service_protocol_mismatch"),1)]}
+             for i,cause in enumerate(causes,1)]}
     steps=[("GetAlerts",{}),("GetAppYAML",{"app_name":app}),("ListCodeFiles",{"app_name":app})]
     steps.extend(("GetSourceCode",{"app_name":app,"file_path":p}) for p in paths)
     steps.append(("Submit",draft))
@@ -50,6 +57,11 @@ def main():
     loop_fixture=os.environ.get("RCA_NATIVE_LOOP_FIXTURE")=="1"
     assert continuation_fixture in {"","resume","repeat"}
     assert not (continuation_fixture and (duplicate_fixture or loop_fixture))
+    if skill_fixture:
+        skills=module.SymptomDagRegistry.load(module.PROJECT_ROOT/"harness"/"skills"/"boutique",expected_system="boutique")
+        ids=sorted(x["symptom_id"] for x in skills.catalog())
+        assert len(ids)>=2
+        steps=[("SelectSymptom",{"symptom_id":name}) for name in (ids[0],ids[1],ids[0])]+steps
     reference_steps=list(steps)
     if continuation_fixture:
         assert mode=="asrs"
@@ -69,7 +81,24 @@ def main():
             if kw.get("response_format"):
                 assert asrs
                 packet=json.loads(prompt.rsplit("\n",1)[-1])
-                if "packet_id" in packet:
+                if packet.get("schema")=="code_comparison_v1":
+                    assert code_fixture
+                    # Controlled comparator response solely for wiring and
+                    # provenance tests, never a semantic correctness claim.
+                    source=next(s for s in packet["sources"] if any(line.strip() for line in s["text"].splitlines()))
+                    index=next(i for i,line in enumerate(source["text"].splitlines(),1) if line.strip())
+                    effect=next(e for e in packet["effects"] if e["effect_eligible"])
+                    answer={"packet_id":packet["packet_id"],"verdict":"code_more_supported","selected_cause":causes[0],
+                            "effect_id":effect["id"],"effect_quote":effect["text"],
+                            "rationale":"Controlled wiring fixture only.",
+                            "files":[{"ref":s["ref"],"status":"mechanism_indicated" if s["ref"]==source["ref"] else "no_specific_mechanism",
+                                      "cause":causes[0] if s["ref"]==source["ref"] else None,
+                                      "line_start":index if s["ref"]==source["ref"] else None,
+                                      "line_end":index if s["ref"]==source["ref"] else None,
+                                      "quote":source["text"].splitlines()[index-1] if s["ref"]==source["ref"] else None,
+                                      "reason":"Controlled wiring fixture only."} for s in packet["sources"]]}
+                    kind="semantic"
+                elif "packet_id" in packet:
                     answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
                             "verdict":"resource_pressure_more_supported",
                             "rationale":"Controlled comparative fixture.",
@@ -154,6 +183,14 @@ def main():
                            "semantic_status":(e.get("performance_semantic_shadow") or {}).get("status"),
                            "followups":len(e.get("strict_followups",[]))} for e in events]}))
         assert result["status"]==expected_status, (mode,result["status"],expected_status)
+        if skill_fixture:
+            from native_progress import MARKER
+            assert all(MARKER not in kw["messages"][0]["content"] for kw in reference)
+            assert MARKER in diagnostics[3]["messages"][0]["content"]
+            assert result["status"]=="accept" and result["predictions"]==draft["top_3_predictions"]
+            assert all(MARKER not in kw["messages"][0]["content"] for kw in diagnostics[4:])
+            print(json.dumps({"native_skill_cycle":"warning_then_normal_investigation","baseline_unchanged":True,
+                              "synthetic_submit":False,"live_model_requests":0}))
         if duplicate_fixture or loop_fixture:
             native_trace=json.loads((out/"trace.json").read_text())
             reused=[s for s in native_trace["steps"] if s.get("action_name")=="ReuseObservation"]
@@ -217,6 +254,11 @@ def main():
             assert sum(row.get("status")=="read" for row in advice)<=len(automatic)
             if asrs:
                 assert events[-1]["decision"]==expected_status and not events[-1].get("asrs_error")
+                if code_fixture:
+                    from code_semantic_review import QUALIFICATION
+                    assert events[-1]["verification"]==QUALIFICATION
+                    assert events[-1]["native_gate_before_semantic"]["decision"]=="abstain"
+                    assert events[-1]["performance_semantic_shadow"]["review_domain"]=="code_defect"
                 if continuation_fixture:
                     assert len(events)==2 and events[0]["decision"]=="continue"
                     assert events[0]["native_continuation"]["scope"]=="model_directed_investigation_not_tool_selection"
@@ -239,7 +281,29 @@ def main():
             pass
         else:
             raise AssertionError("Offline fixture admitted as a paid experiment result")
-        retained=None if duplicate_fixture or continuation_fixture or loop_fixture else os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
+        if code_fixture:
+            # The original code response is verified against the actual
+            # source/effect packet by arm_record. Alter one recorded quote
+            # and require the same guard to reject it, then restore bytes.
+            journal=out/"model.jsonl"
+            original=journal.read_bytes()
+            data=[json.loads(line) for line in original.decode().splitlines()]
+            sem=next(row for row in data if row.get("request_kind")=="performance_semantic_shadow")
+            response=json.loads(sem["text"])
+            response["effect_quote"]="not an observed effect in this fixture"
+            sem["text"]=json.dumps(response)
+            journal.write_text("".join(json.dumps(row)+"\n" for row in data))
+            try:
+                arm_record(out,case,arm,plan,allow_fixture=True)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Fabricated effect quote admitted")
+            finally:
+                journal.write_bytes(original)
+            print(json.dumps({"native_code_review":mode,"qualified":True,"actual_receipts":True,
+                              "fabricated_effect_rejected":True,"scripted_not_semantic_truth":True,"live_model_requests":0}))
+        retained=None if duplicate_fixture or continuation_fixture or loop_fixture or skill_fixture or code_fixture else os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
         if retained:
             from native_main_experiment import arm_path,write,read
             target=Path(retained).resolve()
