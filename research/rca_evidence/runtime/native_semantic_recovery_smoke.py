@@ -114,10 +114,13 @@ def run(source_only,reconsider=False):
         elif reconsider:
             assert result["status"]=="accept" and len(semantic)==1 and len(numbered)==1
             assert events[0]["decision"]=="continue"
-            assert events[0]["native_continuation"]["reachability"]["minimum_tools"]==0
-            assert any(g["kind"]=="same_object_reconsideration" and g["state"]=="reachable"
-                       for g in events[0]["native_continuation"]["reachability"]["groups"])
-            assert any("Reconsider resource pressure" in prompt for prompt in diagnostics)
+            offer=events[0]["competitive_revision"]
+            assert offer["candidate"]==cause+"@app/"+app
+            assert offer["native_acceptance_authorized"] is False
+            assert events[0]["competitive_comparison"]["assessment"]["request_round"]<events[-1]["round"]+2
+            assert not events[0]["review_attempts"]
+            assert any("competitive_alternative" in prompt for prompt in diagnostics)
+            assert events[-1]["performance_semantic_shadow"]["reused"] is True
             assert events[-1]["decision"]=="accept"
             print(json.dumps({"native_observed_alternative_reconsideration":True,"automatic_reads":0,
                               "semantic_requests":1,"numbered_requests":1,"live_model_requests":0}))

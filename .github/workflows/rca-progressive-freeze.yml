@@ -1,0 +1,78 @@
+name: RCA progressive content one freeze and content two integration (offline)
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths:
+      - 'research/rca_evidence/runtime/asrs_competitive_revision.py'
+      - 'research/rca_evidence/runtime/test_asrs_competitive_revision.py'
+      - 'research/rca_evidence/runtime/asrs.py'
+      - 'research/rca_evidence/runtime/native_semantic_recovery_smoke.py'
+      - 'research/rca_evidence/PROGRESSIVE_RESEARCH_PROTOCOL.md'
+      - '.github/workflows/rca-progressive-freeze.yml'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3760a813c1f06a46d46a65c85c058f88bc3c2980
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: current
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r current/research/rca_evidence/runtime/requirements.txt
+      - name: Check unchanged shared runtime and original data
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          # The only runtime implementation change in this phase is ASRS.
+          def files(root):
+              root=Path(root)
+              p=root/"research/rca_evidence/runtime"
+              return {f.relative_to(root).as_posix():sha256(f.read_bytes()).hexdigest()
+                      for f in p.rglob("*") if f.is_file() and "__pycache__" not in f.parts
+                      and not f.name.startswith("test_")
+                      and f.name not in {"asrs.py","asrs_competitive_revision.py","native_semantic_recovery_smoke.py"}}
+          a,b=files("frozen"),files("current")
+          assert a==b, sorted(set(a)^set(b)|{k for k in a.keys()&b.keys() if a[k]!=b[k]})
+          print("Frozen shared runtime implementation verified; files:",len(a))
+          PY
+          for path in agents/cloudops_skill_agent benchmark process-label; do
+            test "$(git -C frozen rev-parse HEAD:$path)" = "$(git -C current rev-parse HEAD:$path)"
+          done
+      - name: Run content-one identical controlled diagnostic fixtures in separate processes
+        run: |
+          export RCA_CAPTURE_MODEL_PROMPTS=1
+          export RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS=2048
+          for revision in frozen current; do
+            RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/$revision-fixture" python "$revision/research/rca_evidence/runtime/native_treatment_smoke.py" cdea
+          done
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          base=Path(os.environ["RUNNER_TEMP"])
+          a,b=[base/(x+"-fixture")/"boutique/performance/1/native_cdea" for x in ("frozen","current")]
+          for f in ("ledger.json","observations.json","advice.json","reviews.json","result.json"):
+              assert json.loads((a/f).read_text())==json.loads((b/f).read_text()),f
+          def journal(p):
+              return [{k:r.get(k) for k in ("round","request_kind","prompt","prompt_sha256","text","finish_reason","usage")}
+                      for r in map(json.loads,(p/"model.jsonl").read_text().splitlines())]
+          assert journal(a)==journal(b)
+          print(json.dumps({"content_one_fixture_exact_parity":True,"diagnostic_requests":len(journal(a)),"live_model_requests":0}))
+          PY
+      - name: Exercise ready alternative without automatic acceptance
+        run: |
+          python -m unittest discover -s current/research/rca_evidence/runtime -p test_asrs_competitive_revision.py -v
+          python current/research/rca_evidence/runtime/native_semantic_recovery_smoke.py reconsider
+      - name: Remove fixture traces
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/frozen-fixture" "$RUNNER_TEMP/current-fixture"

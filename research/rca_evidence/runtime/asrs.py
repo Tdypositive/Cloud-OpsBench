@@ -257,6 +257,37 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                                 "cross_family_alternative":offer}
                                             return hold(state,step,event,"continue",self.pending["reason"])
                             break
+                # A ready observation-conditioned alternative need not wait
+                # for the diagnostic model to guess its label. This is ASRS
+                # review of existing inputs, never CDEA acquisition or native
+                # acceptance. Reserve one corrective attempt before dispatch.
+                if (native_isolation and semantic_assisted and choice.action==Action.ABSTAIN
+                        and state.stop_reason!="run_failure" and not event["strict_followups"]):
+                    from asrs_competitive_revision import choose_ready_alternative,revision_offer
+                    used=getattr(self,"_competitive_revision_attempts",set())
+                    selected=choose_ready_alternative(self.ledger,evaluated,proposed,result,plan,
+                        event.get("performance_semantic_shadow"),remaining_models=max(0,self.agent.remaining),used=used)
+                    if selected is not None:
+                        key,rival,rival_info,rival_packet=selected
+                        self._competitive_revision_attempts=used | {key}
+                        from semantic_shadow import assess_shadow
+                        rival_review=assess_shadow(state,self.ledger,rival,rival_info,
+                            remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
+                            owner=getattr(self.agent,"model",None),review=self._semantic_review_view)
+                        event["competitive_comparison"]={"candidate":rival.identity,
+                            "packet_id":rival_packet["packet_id"],"assessment":rival_review,
+                            "native_acceptance_authorized":False}
+                        offer=revision_offer(self.ledger,selected,rival_review,remaining_models=max(0,self.agent.remaining))
+                        if offer is not None:
+                            repair=transition(result,draft_fresh=False,alternative=offer)
+                            if repair.action==Action.REPAIR:
+                                event["competitive_revision"]=offer
+                                event["review_phase"]="deferred_competitive_revision"
+                                event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                    terminal_status="need_more_evidence",reason="competitive_comparison_requires_fresh_draft")
+                                self.pending={"reason":"An independently grounded comparison of an alternative mechanism is available. Reconsider the held proposal using the cited observations; submit a fresh diagnosis only if justified. This is comparative model judgment, not independent causal proof. No replacement is accepted.",
+                                    "competitive_alternative":offer}
+                                return hold(state,step,event,"continue",self.pending["reason"])
                 # All graded actions are selected by the same controller;
                 # this adapter only executes the selected transition.
                 if choice.action == Action.REPAIR:
