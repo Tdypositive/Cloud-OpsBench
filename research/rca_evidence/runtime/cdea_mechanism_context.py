@@ -141,8 +141,25 @@ def local_evidence_view(evaluated, ledger):
 
 
 def local_evidence_prompt(view):
-    if not view["hypotheses"]:
+    # Identity alone cannot distinguish mechanisms for the same object.
+    # Suppress the entire redundant hypothesis enumeration only when every
+    # indexed row has the same positive identity receipts, no local test
+    # results, no conflict/negative/unverified references, and no omitted
+    # hypotheses. Preserve all other views and all original observations.
+    rows=view["hypotheses"]
+    if not rows:
         return ""
+    tests=[r["local_test_receipts"] for r in rows]
+    identity=[t["object"] for t in tests]
+    if (len(rows)>1 and not view["additional_hypotheses_not_indexed"]
+            and all(not t["mechanism"] and not t["symptom_link"] for t in tests)
+            and all(set(o)=={"support_refs"} and o["support_refs"] for o in identity)
+            and all(o==identity[0] for o in identity[1:])):
+        # Require the same explicitly scoped target, not merely identical
+        # receipt IDs in a multi-object inventory.
+        targets=[r["hypothesis"].partition("@")[2] for r in rows]
+        if targets[0] and all(target==targets[0] for target in targets):
+            return ""
     return ("\n\n## CDEA local mechanism evidence comparison\n"
             "The following is a bounded index of existing observation-derived test inputs. "
             "Hypotheses are not recommendations or exhaustive alternatives. "
