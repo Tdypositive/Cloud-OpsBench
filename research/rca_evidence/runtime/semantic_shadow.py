@@ -82,9 +82,14 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
     session = _ACTIVE.get()
     if session is None:
         return None
-    if info.get("validator") != "snapshot_performance_context":
+    domain=info.get("validator")
+    if domain=="snapshot_code_defect_context":
+        from code_semantic_review import prepare_packet as prepare,review_prompt as prompt,validate_response as validate
+    elif domain=="snapshot_performance_context":
+        prepare,prompt,validate=prepare_packet,review_prompt,normalize_response
+    else:
         return None
-    prepared = prepare_packet(ledger, candidate, info)
+    prepared = prepare(ledger, candidate, info)
     packet = prepared["packet"]
     result = {"status": prepared["status"], "native_acceptance_authorized": False,
               "model_calls": 0}
@@ -106,7 +111,7 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
     # request under the same packet identity.
     cache[key] = dict(result, status="semantic_review_dispatch_unresolved")
     before = len(model.records)
-    row = model.request_semantic(review_prompt(packet), key, review_tokens)
+    row = model.request_semantic(prompt(packet), key, review_tokens)
     result["model_calls"] = len(model.records) - before
     result["request_round"] = row["round"]
     if row.get("status") != "received":
@@ -118,18 +123,18 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
             response = json.loads(row.get("text"))
         except (TypeError, json.JSONDecodeError):
             response = None
-        verified = normalize_response(packet, response)
+        verified = validate(packet, response)
         if verified is None:
             result["status"] = "semantic_review_invalid_response"
         else:
             result.update(verified)
         # Local observations survive an invalid global assessment but
         # cannot supply M/L/X or trigger a repeated native file read.
-        partial = inspect_partial(packet, response)
+        partial = inspect_partial(packet, response) if domain=="snapshot_performance_context" else None
         if partial is not None:
             result["local_source_evidence"] = partial
     # An assessment of stale observations is not reusable as current evidence.
-    current = prepare_packet(ledger, candidate, info)["packet"]
+    current = prepare(ledger, candidate, info)["packet"]
     if current is None or current["packet_id"] != key:
         result = {"status":"semantic_review_evidence_changed",
                   "packet_id":key,"model_calls":result["model_calls"],
