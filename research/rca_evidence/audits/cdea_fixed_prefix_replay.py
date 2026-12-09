@@ -187,6 +187,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
     from cdea import advice_decision
     from cdea_comparison_inputs import comparison_inputs,comparison_inputs_prompt
     from cdea_dependency_plan import dependency_plan
+    from cdea_observation_goals import resource_comparison_goals
 
     trace = read(path / "trace.json")
     result = read(path / "result.json")
@@ -259,7 +260,13 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
         counts["local_index_nonempty"] += bool(view["hypotheses"])
         counts["local_index_with_mechanism_refs"] += has_mechanism
         counts["source_index_nonempty"] += bool(source_index)
-        counts["local_index_chars"] += len(local_evidence_prompt(view))
+        rendered=local_evidence_prompt(view)
+        counts["local_index_chars"] += len(rendered)
+        counts["local_index_identity_only_suppressed"] += bool(view["hypotheses"] and not rendered)
+        counts["local_index_rendered_prefixes"] += bool(rendered)
+        observed_goals=resource_comparison_goals(ledger)
+        counts["observed_resource_goal_prefixes"] += bool(observed_goals)
+        counts["observed_multidimension_goal_prefixes"] += any(len(d)>1 for d in observed_goals.values())
         counts["local_index_omitted_hypotheses"] += view["additional_hypotheses_not_indexed"]
         is_submit = step.get("action_name") == "Submit"
         if is_submit:
@@ -285,6 +292,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
             counts["normal_shadow_deferred_prefixes"] += bool(candidate["wire"] and candidate["deferred_actions"])
             if candidate["wire"]:
                 counts["normal_shadow_selected:"+candidate["wire"]["tool"]] += 1
+                counts["normal_shadow_priority:"+candidate["decision"]["goal_priority"]] += 1
         # Mirror the normal entry guard: a new positive native receipt
         # must actually be present and not previously consumed. The prior
         # ordinary plan has precedence even when it is not material.
@@ -297,6 +305,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
             candidate=dependency_plan(ledger,registry,remaining,proactive=True)
             if candidate["wire"]:
                 counts["proactive_eligible_native_prefixes"] += 1
+                counts["proactive_typed_comparison_goal"] += bool(candidate["comparison_goal"])
                 key=json.dumps(candidate["wire"],sort_keys=True)
                 if key not in early_probes:
                     early_probes[key]=snapshot_read_probe(ledger,candidate["wire"],registry,native,runtime,
@@ -327,6 +336,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
                 counts["dependency_recovery_evaluated"] += 1
                 counts["dependency_recovery_has_action"] += bool(fallback["wire"])
                 counts["dependency_recovery_has_deferred"] += bool(fallback["deferred_actions"])
+                counts["dependency_recovery_typed_comparison_goal"] += bool(fallback["comparison_goal"])
                 if fallback["wire"]:
                     key=json.dumps(fallback["wire"],sort_keys=True)
                     if key not in probes:
