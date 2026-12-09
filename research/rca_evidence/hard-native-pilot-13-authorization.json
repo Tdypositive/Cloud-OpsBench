@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "authorize_paid_development": true,
+  "pilot": 13,
+  "frozen_revision": "c5fd7e93b89b493b8328535d45bf871266323368",
+  "plan_id": "66514e06c45917d9b56290200353abb9541c60cf6d0ae2d5e33e5ee8a16127ff",
+  "analysis_id": "1e7e6515ef702402a7dfc43236a2fddeb0dc202a4516ac2b0d89973e34e0fab9",
+  "planned_runs": 12,
+  "encrypted_trace_archive_required": true
+}
