@@ -12,7 +12,7 @@ from diagnostic_isolation_probe import metadata_canary,guarded_completion,verify
 from performance_code_scope import listed_paths
 from asrs_performance import alert_rows
 
-def run(source_only):
+def run(source_only,reconsider=False):
     case="boutique/codedefect/80" if source_only else "boutique/performance/1"
     category=case.split("/")[1]
     native=native_module(ROOT)
@@ -39,9 +39,15 @@ def run(source_only):
     steps.extend(("GetSourceCode",{"app_name":app,"file_path":path}) for path in paths)
     if source_only:
         steps.extend((n,{"namespace":"boutique","service_name":app}) for n in ("GetErrorLogs","GetRecentLogs"))
-    steps.append(("Submit",draft))
-    if not source_only:
-        steps.extend([("GetServiceDependencies",{"service_name":app}),("Submit",draft)])
+    if reconsider:
+        from copy import deepcopy
+        wrong=deepcopy(draft)
+        wrong["top_3_predictions"][0]["root_cause"],wrong["top_3_predictions"][1]["root_cause"]=other[0],cause
+        steps.extend([("Submit",wrong),("Submit",draft)])
+    else:
+        steps.append(("Submit",draft))
+        if not source_only:
+            steps.extend([("GetServiceDependencies",{"service_name":app}),("Submit",draft)])
     queue=iter(steps)
     diagnostics=[]
     semantic=[]
@@ -66,7 +72,7 @@ def run(source_only):
                 assert not source_only
                 semantic.append(packet)
                 answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
-                        "verdict":"undetermined" if len(semantic)==1 else "resource_pressure_more_supported",
+                        "verdict":"undetermined" if len(semantic)==1 and not reconsider else "resource_pressure_more_supported",
                         "rationale":"Controlled wiring fixture.",
                         "files":[{"ref":s["ref"],"status":"no_specific_mechanism_identified","line_start":None,
                                   "line_end":None,"quote":None,"reason":"Controlled fixture."} for s in packet["sources"]]}
@@ -105,6 +111,16 @@ def run(source_only):
             assert not e.get("native_gate_before_semantic")
             print(json.dumps({"native_source_only_hypothesis":True,"status":"abstain","semantic_requests":1,
                               "numbered_requests":0,"automatic_reads":0,"live_model_requests":0}))
+        elif reconsider:
+            assert result["status"]=="accept" and len(semantic)==1 and len(numbered)==1
+            assert events[0]["decision"]=="continue"
+            assert events[0]["native_continuation"]["reachability"]["minimum_tools"]==0
+            assert any(g["kind"]=="same_object_reconsideration" and g["state"]=="reachable"
+                       for g in events[0]["native_continuation"]["reachability"]["groups"])
+            assert any("Reconsider resource pressure" in prompt for prompt in diagnostics)
+            assert events[-1]["decision"]=="accept"
+            print(json.dumps({"native_observed_alternative_reconsideration":True,"automatic_reads":0,
+                              "semantic_requests":1,"numbered_requests":1,"live_model_requests":0}))
         else:
             assert result["status"]=="accept" and len(semantic)==2 and len(numbered)==1
             assert semantic[0]["packet_id"]!=semantic[1]["packet_id"]
@@ -117,6 +133,6 @@ def run(source_only):
                               "semantic_requests":2,"numbered_requests":1,"automatic_reads":0,"live_model_requests":0}))
 if __name__=="__main__":
     import sys
-    if len(sys.argv)!=2 or sys.argv[1] not in {"source","context"}:
+    if len(sys.argv)!=2 or sys.argv[1] not in {"source","context","reconsider"}:
         raise SystemExit("Specify source or context; each fixture requires its own process")
-    run(sys.argv[1]=="source")
+    run(sys.argv[1]=="source",reconsider=sys.argv[1]=="reconsider")

@@ -24,6 +24,8 @@ on:
       - 'research/rca_evidence/runtime/test_native_cdea_receipt_trigger.py'
       - 'research/rca_evidence/runtime/native_receipt_reuse.py'
       - 'research/rca_evidence/runtime/native_stop_recovery.py'
+      - 'research/rca_evidence/runtime/comparison_opportunities.py'
+      - 'research/rca_evidence/runtime/test_runtime_generality.py'
       - 'research/rca_evidence/runtime/native_semantic_recovery_smoke.py'
       - 'research/rca_evidence/runtime/native_feedback.py'
       - 'research/rca_evidence/runtime/native_context_projection.py'
@@ -100,6 +102,8 @@ jobs:
         run: |
           python research/rca_evidence/runtime/native_semantic_recovery_smoke.py source
           python research/rca_evidence/runtime/native_semantic_recovery_smoke.py context
+          python research/rca_evidence/runtime/native_semantic_recovery_smoke.py reconsider
+          python -m unittest discover -s research/rca_evidence/runtime -p test_runtime_generality.py
       - name: Freeze and verify proposed native main development plan (offline)
         run: |
           python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort research/rca_evidence/runtime/graded_pilot_cohort.json --qwen --plan "$RUNNER_TEMP/native-main-plan.json"

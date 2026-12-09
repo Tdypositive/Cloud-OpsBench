@@ -88,29 +88,21 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
         local(info,"local_condition")
         examine("semantic_input",info.get("semantic_source_checks") or [],True)
         examine("semantic_discrimination_context",info.get("semantic_recovery_checks") or [])
-    # A rejected mechanism may still have a fresh, same-app alternative
-    # investigation. This is deliberately not a new causal certificate.
-    cause,sep,app=proposed.partition("@app/")
+    # The generic controller consumes observation-conditioned provider
+    # opportunities, not lead/rival label-pair rules.
+    from comparison_opportunities import comparison_opportunities
     alternatives=[]
-    if sep and cause=="container_memory_limit_too_low":
-        from asrs_code_defect import oom_source_inquiries
-        for offers in oom_source_inquiries(ledger,app):
-            examine("oom_code_comparison_input",offers,True)
-    if sep and cause=="pod_network_delay":
-        for rival,detail in evaluated:
-            signal=detail.get("mechanism_indication") or {}
-            if (rival.identity!="pod_cpu_overload@app/"+app
-                    or rival.conditions["B"]!="supported"
-                    or any(v in {"conflict","refuted"} for v in rival.conditions.values())
-                    or not signal.get("latency_increases")):
-                continue
-            if detail.get("semantic_review_readiness",{}).get("status")=="ready_for_semantic_review":
-                groups.append({"kind":"same_app_cpu_reconsideration","state":"reachable",
-                               "minimum_tools":0,"offered":0,"admitted":0})
-                alternatives.append({"family":"resource_pressure","signal_refs":signal["refs"],
-                                     "scope":"observed_aggregate_not_causal_proof"})
-            else:
-                examine("same_app_cpu_comparison_input",detail.get("semantic_source_checks") or [],True)
+    comparison_goals=[]
+    for opportunity in comparison_opportunities(ledger,evaluated,proposed):
+        before=len(groups)
+        if opportunity.get("ready"):
+            groups.append({"kind":opportunity["kind"],"state":"reachable",
+                           "minimum_tools":0,"offered":0,"admitted":0})
+            alternatives.append(opportunity["indication"])
+        else:
+            examine(opportunity["kind"],opportunity["offers"],True)
+        if len(groups)>before and groups[-1]["state"]=="reachable":
+            comparison_goals.append(opportunity["goal"])
     blockers=set(gate.get("material_rivals") or [])
     blockers.update((gate.get("observable_competition") or {}).get("pending_discriminative_reads") or [])
     for rival,detail in evaluated:
@@ -126,7 +118,8 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
             "groups":groups,"unresolved_local_conditions":unknown,
             "native_condition_limits":limits,"material_competition_pending":bool(blockers),
             "scope":"current_admitted_batches_not_causal_sufficiency",
-            **({"observed_alternative_indications":alternatives} if alternatives else {})}
+            **({"observed_alternative_indications":alternatives} if alternatives else {}),
+            **({"comparison_goals":sorted(set(comparison_goals))} if comparison_goals else {})}
 
 
 def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
@@ -162,10 +155,8 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
         obligations.append({"condition":"semantic_input","goal":"Complete the displayed source scope needed to compare the proposed mechanism with code alternatives."})
     if any(g["kind"]=="semantic_discrimination_context" and g["state"]=="reachable" for g in report["groups"]):
         obligations.append({"condition":"semantic_discrimination","goal":"The CPU/source comparison is undetermined. Obtain fresh scoped positive log, dependency or resource-configuration context that may distinguish resource pressure from code-driven or downstream mechanisms. Missing context and static topology alone do not refute alternatives."})
-    if any(g["kind"]=="oom_code_comparison_input" and g["state"]=="reachable" for g in report["groups"]):
-        obligations.append({"condition":"competition","goal":"A scoped container OOM observation does not distinguish a low memory limit from abnormal application demand. Investigate the displayed source and compare both explanations; do not infer either cause from OOM alone."})
-    if any(g["kind"] in {"same_app_cpu_reconsideration","same_app_cpu_comparison_input"} and g["state"]=="reachable" for g in report["groups"]):
-        obligations.append({"condition":"competition","goal":"The same application has observed CPU throttling, increased CPU use and latency. Reconsider resource pressure, code demand and network delay using the current receipts and any missing comparison inputs. Co-observation is not proof of the replacement cause."})
+    for goal in report.get("comparison_goals",[]):
+        obligations.append({"condition":"competition","goal":goal})
     if report["material_competition_pending"]:
         obligations.append({"condition":"competition","goal":"Discriminate the remaining material competing explanations using actual scoped evidence."})
     return version,{"reason":"Evidence is not yet sufficient to stop. A fresh scoped investigation is available. Use the original tools and observations to resolve the stated evidence obligations, then submit a fresh diagnosis. Do not repeat unchanged reads or treat missing data as refutation.",
