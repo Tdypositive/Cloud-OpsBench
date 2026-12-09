@@ -87,12 +87,17 @@ jobs:
         run: |
           base="$RUNNER_TEMP/ninth-audit"
           python audit-code/research/rca_evidence/audits/ninth_packet_failure_audit.py --frozen "$PWD/frozen" --runs "$base/runs" --structural "$base/ninth-structural.json" --out "$base/ninth-packet-audit.json"
+      - name: Audit actual continuation segments and scoped evidence reachability
+        run: |
+          base="$RUNNER_TEMP/ninth-audit"
+          python audit-code/research/rca_evidence/audits/ninth_execution_obligation_audit.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/ninth-structural.json" --out "$base/ninth-obligation-audit.json"
       - uses: actions/upload-artifact@v4
         with:
           name: ninth-structural-audit
           path: |
             ${{ runner.temp }}/ninth-audit/ninth-structural.json
             ${{ runner.temp }}/ninth-audit/ninth-packet-audit.json
+            ${{ runner.temp }}/ninth-audit/ninth-obligation-audit.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored traces
