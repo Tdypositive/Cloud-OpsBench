@@ -8,6 +8,7 @@ A positive review may support a separately labelled bounded decision,
 never establishes independently measured execution or global exclusion.
 """
 import json
+import re
 from hashlib import sha256
 from collections import defaultdict
 from asrs_code_defect import CAUSES
@@ -19,6 +20,40 @@ from performance_semantic_review import digest,MAX_FILES,MAX_SOURCE_CHARS
 MAX_EFFECT_CHARS=24000
 MAX_EFFECTS=64
 QUALIFICATION="observable_code_semantic_comparison_not_execution_proof"
+
+
+def scoped_service_alerts(raw,app):
+    """Positive local rows can survive an invalid, identifiable foreign row.
+
+    The full envelope must be intact. Ambiguous scope or any invalid
+    same-target row blocks this source; unrelated defects cannot prove
+    absence of alternatives. The full-cluster performance parser is
+    deliberately unchanged.
+    """
+    data=decode_log(raw)
+    if not isinstance(data,dict) or data.get("status")!="has_anomalies":
+        return None
+    rows=data.get("alerts")
+    if not isinstance(rows,list) or type(data.get("alert_count")) is not int or data["alert_count"]!=len(rows):
+        return None
+    selected=[]
+    unrelated_invalid=0
+    for row in rows:
+        if not isinstance(row,dict):
+            return None
+        kind,name=row.get("type"),row.get("name")
+        if kind not in {"Service","Node"} or not isinstance(name,str) or not name or name.strip()!=name:
+            return None
+        if kind=="Service" and not re.fullmatch(r"[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?",name):
+            return None
+        parsed=alert_rows(json.dumps({"status":"has_anomalies","alert_count":1,"alerts":[row]}))
+        if kind=="Service" and name==app:
+            if parsed is None:
+                return None
+            selected.append((row,parsed[0]))
+        elif parsed is None:
+            unrelated_invalid+=1
+    return {"rows":selected,"unvalidated_unrelated_rows":unrelated_invalid}
 
 
 def effect_context(ledger,app):
@@ -39,13 +74,14 @@ def effect_context(ledger,app):
         ref,tool,raw=group[-1]
         data=decode_log(raw)
         if tool=="GetAlerts":
-            parsed=alert_rows(raw)
-            if parsed is None:
+            scoped=scoped_service_alerts(raw,app)
+            if scoped is None:
                 continue
-            for row,p in zip(data["alerts"],parsed,strict=True):
-                if p["target"]=="app/"+app and set(p["categories"])&{"service_latency","request_rate_drop","success_rate_drop"}:
+            for row,p in scoped["rows"]:
+                if set(p["categories"])&{"service_latency","request_rate_drop","success_rate_drop"}:
                     for line in row["evidence"]:
                         effects.append({"ref":ref,"source":tool,"text":line,"window":p["window"],
+                                        "unvalidated_unrelated_alert_rows":scoped["unvalidated_unrelated_rows"],
                                         "effect_eligible":KINDS.get(line.partition(" | ")[0]) in
                                             {"service_latency","request_rate_drop","success_rate_drop"}})
         elif tool=="GetErrorLogs":
@@ -142,6 +178,7 @@ def review_prompt(packet):
             "returns, comments, names or missing logs alone do not establish a defect. Require a positive "
             "same-application runtime effect consistent with the mechanism; explain why the selected mechanism "
             "is better supported than material alternatives. Do not infer deployed execution or time alignment. "
+            "An alert with unvalidated_unrelated_alert_rows is positive local context only; omitted unrelated rows cannot exclude alternatives. "
             "If the mechanism, effect connection, or comparative evidence is ambiguous, return undetermined. "
             "Return exactly one JSON object: packet_id, verdict (code_more_supported, other_more_supported, "
             "undetermined), selected_cause (one candidate_causes value only for code_more_supported, else null), "

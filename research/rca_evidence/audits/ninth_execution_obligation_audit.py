@@ -164,6 +164,12 @@ def main(frozen,current,runs,structural,out):
                 tool=s.get("action_name")
                 if kind!="tool":
                     actions["internal" if kind=="internal" else "invalid" if kind=="invalid" else "other"]+=1
+                    if kind=="invalid":
+                        err=s.get("error") or ""
+                        actions["invalid_missing_action_block" if err.startswith("Expected exactly one Action and Action Input block") else
+                                "invalid_json_object" if err.startswith("Action Input is not a valid object") else
+                                "invalid_trailing_text" if err.startswith("Action Input must be one JSON object with no trailing text") else
+                                "invalid_other_reason"]+=1
                     continue
                 binding=(tool=="GetAppYAML" and args.get("app_name")==app) or (tool=="DescribeResource" and args.get("name")==app and args.get("namespace")==ns and resource_type(args)=="deployments")
                 source=tool in {"ListCodeFiles","GetSourceCode"} and args.get("app_name")==app
@@ -223,6 +229,7 @@ def main(frozen,current,runs,structural,out):
             assert not isolation["label_read_attempts"] and not isolation["canary_leaks"]
         after,_,_=snapshot(ledger,draft)
         p={"case":case,"arm":arm,"historical_correct_draft":row["terminal"].get("draft_correct"),
+           "historical_semantic_status":row["terminal"].get("semantic_status"),
            "before":before,"after":after,"original_observation_shapes":original_shapes,
            "post_probe_observation_shapes":scoped_shapes(ledger,app),"fresh_probe_reads":new,
            "probe_limit_reached":len(new)==16,"semantic_truth_established":False}
@@ -234,6 +241,8 @@ def main(frozen,current,runs,structural,out):
              "segments_binding_improved":sum(r["before"] is not None and r["before"]["binding"]!="supported" and r["after"]["binding"]=="supported" for r in continuation_rows),
              "segments_source_count_improved":sum(r["before"] is not None and (r["after"]["observed"] or 0)>(r["before"]["observed"] or 0) for r in continuation_rows),
              "held_code_candidates":len(probes),"posthoc_snapshot_tool_calls":probe_calls,
+             "archived_effect_gap_now_packet_ready":sum(r["historical_semantic_status"]=="no_positive_scoped_effect" and r["before"]["packet"]=="ready_for_code_comparison" for r in probes),
+             "archived_effect_gap_now_packet_ready_correct_draft":sum(r["historical_correct_draft"] is True and r["historical_semantic_status"]=="no_positive_scoped_effect" and r["before"]["packet"]=="ready_for_code_comparison" for r in probes),
              "new_packet_ready":sum(r["before"]["packet"]!="ready_for_code_comparison" and r["after"]["packet"]=="ready_for_code_comparison" for r in probes),
              "new_model_requests":0,"historical_score_changed":False,"semantic_error_adjudicated":False}
     print(json.dumps({"ninth_obligation_summary":summary},sort_keys=True))

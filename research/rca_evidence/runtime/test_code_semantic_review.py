@@ -142,6 +142,44 @@ class CodeReviewTest(unittest.TestCase):
         self.assertIsNone(offer(r=review|{"packet_id":"stale"}))
         self.assertIsNone(offer(r=review|{"comparative_verdict":"undetermined"}))
 
+    def alert_sample(self):
+        return {"status":"has_anomalies","alert_count":2,"alerts":[
+            {"type":"Service","name":"demo","status":"ABNORMAL",
+             "time_range":"2025-12-25 23:59:00 ~ 2025-12-26 00:01:00",
+             "evidence":["LATENCY_DEGRADATION [Slow Response] | observed elevated latency"]},
+            {"type":"Node","name":"worker","status":"ABNORMAL",
+             "time_range":"invalid window","evidence":["RESOURCE_SATURATION [cpu] | high"]}]}
+
+    def test_valid_same_app_alert_survives_invalid_identifiable_foreign_row(self):
+        from asrs_performance import alert_rows
+        from code_semantic_review import effect_context
+        sample=self.alert_sample()
+        raw=json.dumps(sample)
+        self.assertIsNone(alert_rows(raw))
+        add(self.ledger,"GetAlerts",{},raw)
+        c,i,p=self.evaluated()
+        self.assertEqual(p["status"],"ready_for_code_comparison")
+        effects=p["packet"]["effects"]
+        self.assertEqual(len(effects),1)
+        self.assertEqual(effects[0]["text"],sample["alerts"][0]["evidence"][0])
+        self.assertEqual(effects[0]["unvalidated_unrelated_alert_rows"],1)
+        self.assertEqual(effect_context(self.ledger,"other")["status"],"no_positive_scoped_effect")
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+
+    def test_same_target_or_ambiguous_invalid_row_and_bad_count_fail_closed(self):
+        from code_semantic_review import scoped_service_alerts
+        for change in ("same_target","ambiguous","bad_count","unknown_kind"):
+            sample=self.alert_sample()
+            if change=="same_target":
+                sample["alerts"][1].update(type="Service",name="demo")
+            elif change=="ambiguous":
+                sample["alerts"][1].pop("name")
+            elif change=="bad_count":
+                sample["alert_count"]=3
+            else:
+                sample["alerts"][1]["type"]="Unknown"
+            self.assertIsNone(scoped_service_alerts(json.dumps(sample),"demo"),change)
+
     def test_conflicting_runtime_return_blocks_packet(self):
         self.positive_effect()
         add(self.ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"demo"},
