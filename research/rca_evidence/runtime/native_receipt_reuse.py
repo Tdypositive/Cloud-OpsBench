@@ -53,7 +53,8 @@ class NativeReceiptReuse:
         if source is None:
             self._reuse_streak=0
             return self.executor.execute(action_name,action_input)
-        version=frozenset((e["step"],e["observation_sha256"]) for e in self.ledger.entries)
+        from native_cdea_acquisition import cdea_evidence_version
+        version=cdea_evidence_version(self.ledger,self.registry)
         self._reuse_streak=self._reuse_streak+1 if version==self._receipt_version else 1
         self._receipt_version=version
         self.pending={"requested_tool":action_name,"requested_arguments":action_input,

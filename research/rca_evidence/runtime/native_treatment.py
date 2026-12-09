@@ -130,7 +130,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                         prompt+=held_feedback.render(state,ledger,hooks.events,hooks.pending)
                         hooks.pending=None
                     if progress is not None:
-                        reason=progress.update(state,ledger)
+                        reason=progress.update(state,ledger,registry)
                         if reason:
                             recovery=acquisition.recover(reason,agent.remaining) if acquired is None else None
                             prompt+=guidance(reason)
@@ -138,7 +138,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                                 prompt+="\nA scoped CDEA recovery read was attempted; inspect its actual recorded return below before choosing the next action."
                                 acquisition.complete_comparison_batch(recovery,agent.remaining)
                                 acquisition.complete_effect_context(agent.remaining)
-                                progress.update(state,ledger)
+                                progress.update(state,ledger,registry)
                     if cdea:
                         from native_semantic_acquisition import evidence_index_prompt
                         prompt+=evidence_index_prompt(ledger)

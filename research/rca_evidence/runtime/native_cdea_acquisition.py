@@ -24,6 +24,17 @@ def observed_identity(entry,registry,namespace):
     return action_key(entry["tool"],args),entry["observation_sha256"]
 
 
+def cdea_evidence_version(ledger,registry):
+    """Canonical observed request identities shared by all CDEA triggers.
+
+    Schema-equivalent requests with identical returns add no information.
+    A different validated scope or changed observation remains novel.
+    Unregistered, invalid and unsuccessful requests cannot reset a stall.
+    """
+    return frozenset(identity for e in ledger.entries
+                     if (identity:=observed_identity(e,registry,ledger.namespace)) is not None)
+
+
 def new_native_receipt(ledger,registry):
     """A native read of an already acquired snapshot receipt adds no trigger.
 
@@ -111,13 +122,12 @@ class NativeCDEA:
     def complete_effect_context(self,remaining_models):
         """Acquire at most one fresh missing effect channel, no extra LLM call."""
         from native_semantic_acquisition import scoped_effect_inquiries
-        from native_stop_recovery import evidence_version
         if remaining_models<1 or self.tools.remaining<=0:
             return None
         offers=scoped_effect_inquiries(self.ledger)
         if not offers:
             return None
-        version=evidence_version(self.ledger)
+        version=cdea_evidence_version(self.ledger,self.registry)
         if not version or version in self.effect_context_versions:
             return None
         self.effect_context_versions.add(version)
@@ -165,8 +175,7 @@ class NativeCDEA:
                           "repeated_symptom_selection_without_new_evidence",
                           "repeated_failed_request_without_new_evidence"}:
             return None
-        from native_stop_recovery import evidence_version
-        version=evidence_version(self.ledger)
+        version=cdea_evidence_version(self.ledger,self.registry)
         if not version or version in self.recovery_versions:
             return None
         self.recovery_versions.add(version)

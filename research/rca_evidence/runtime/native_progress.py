@@ -25,8 +25,12 @@ class NativeProgress:
         self.reuses_without_evidence=0
         self.warning=None
 
-    def update(self,state,ledger):
-        version=evidence_version(ledger)
+    def update(self,state,ledger,registry=None):
+        if registry is None:
+            version=evidence_version(ledger)
+        else:
+            from native_cdea_acquisition import cdea_evidence_version
+            version=cdea_evidence_version(ledger,registry)
         if version!=self.version:
             self.version=version
             self.seen_skills=set()
