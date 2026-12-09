@@ -192,6 +192,10 @@ def main():
                         # controlled fixture. Real recovery planning, tool dispatch,
                         # ledger append and prompt delivery remain unmocked.
                         guards.enter_context(patch("native_cdea_acquisition.NativeCDEA.advance",return_value=None))
+                        # Isolate the stall entry from the separate receipt-
+                        # reuse continuation entry. Both are independently
+                        # covered by actual native integration fixtures.
+                        guards.enter_context(patch("native_cdea_acquisition.NativeCDEA.advance_reused_comparison",return_value=None))
                     if not cdea:
                         guards.enter_context(patch("snapshot_read_plan.snapshot_read_plan",
                             side_effect=AssertionError("ASRS-only acquisition selector invoked")))
