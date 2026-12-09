@@ -12,6 +12,12 @@ class AppArgs(BaseModel):
     app_name:str
 
 
+class DescribeArgs(BaseModel):
+    namespace:str
+    resource_type:str
+    name:str
+
+
 class ServiceArgs(BaseModel):
     service_name:str
 
@@ -22,7 +28,7 @@ class LogsArgs(BaseModel):
 
 
 def registry(*names):
-    schemas={"GetAppYAML":AppArgs,"GetServiceDependencies":ServiceArgs,
+    schemas={"GetAppYAML":AppArgs,"DescribeResource":DescribeArgs,"GetServiceDependencies":ServiceArgs,
              "GetErrorLogs":LogsArgs,"GetRecentLogs":LogsArgs,"GetAlerts":None}
     return {name:SimpleNamespace(args_schema=schemas[name]) for name in names}
 
@@ -92,6 +98,80 @@ class DependencyPlanTests(unittest.TestCase):
             recovery.assert_not_called()
             self.assertEqual(planner._acquire({},3,recovery=True),{"status":"read"})
             recovery.assert_called_once()
+
+
+class DependencyContinuationTests(unittest.TestCase):
+    # The fixture supplies tool returns, not fabricated planner states.
+    # The actual native recovery/charging/receipt-validation code runs.
+    def scenario(self, *, valid=True, budget=2, direct=False, block_material=False):
+        from native_cdea_acquisition import NativeCDEA
+        from native_treatment import ChargedNativeTools
+        from cdea_actions import Check
+        ledger=EvidenceLedger("boutique")
+        alert(ledger)
+        names=["GetAlerts","GetErrorLogs", "GetAppYAML" if direct else "DescribeResource"]
+        reg=registry(*names)
+        calls=[]
+        description=("Name: demo\nNamespace: boutique\nSelector: app=demo\n"
+                     "Replicas: 1 desired | 1 updated | 1 total | 1 available | 0 unavailable\n")
+        def execute(tool,args):
+            calls.append(tool)
+            if tool=="GetErrorLogs":
+                return {"observation":json.dumps({"total_log_count":2,"total_errors":1,
+                          "patterns":[{"count":1,"sample":"request failed"}]}),"error":None}
+            return {"observation":(manifest() if direct else description) if valid else "Error: unavailable",
+                    "error":None}
+        def append(ledger,tool,args,raw,error):
+            ref=min([0]+[e["step"] for e in ledger.entries])-1
+            ledger.append(SimpleNamespace(step_id=ref,action_name=tool,action_input=args,
+                          observation=raw,error=error,action_type="tool"))
+        tools=ChargedNativeTools(SimpleNamespace(execute=execute),budget)
+        planner=NativeCDEA(ledger,tools,reg,None,{})
+        import sys
+        with patch.dict(sys.modules,{"shared_gap_loop":SimpleNamespace(append_observation=append)}):
+            with patch.object(planner,"_plan",return_value=(None,0)):
+                first=planner.recover("extended_investigation_without_new_evidence",3)
+            if block_material:
+                check=Check("validator_read","GetErrorLogs",{"namespace":"boutique","service_name":"demo"})
+                with patch.object(planner,"_plan",return_value=(("material",[check],[1]),0)), patch.object(planner,"_material_recovery_checks",return_value=[check]):
+                    second=planner.complete_dependency_path(first,3)
+            else:
+                with patch.object(planner,"_plan",return_value=(None,0)):
+                    second=planner.complete_dependency_path(first,3)
+                    self.assertIsNone(planner.complete_dependency_path(first,3))
+        return planner,calls,first,second
+
+    def test_real_identity_return_unlocks_exact_deferred_action(self):
+        planner,calls,first,second=self.scenario()
+        self.assertEqual(calls,["DescribeResource","GetErrorLogs"])
+        self.assertEqual(planner.tools.calls,2)
+        self.assertEqual([e["step"] for e in planner.ledger.entries],[1,-1,-2])
+        self.assertEqual(second["receipt"]["status"],"observed")
+        self.assertEqual(planner.records[-1]["trigger"],"conditional_dependency_continuation")
+        self.assertEqual(planner.records[-1]["prerequisite_receipt"],-1)
+        self.assertEqual(first["receipt"]["status"],"observed")
+
+    def test_failed_prerequisite_never_unlocks_future_action(self):
+        planner,calls,first,second=self.scenario(valid=False)
+        self.assertEqual(calls,["DescribeResource"])
+        self.assertNotEqual(first["receipt"]["status"],"observed")
+        self.assertIsNone(second)
+
+    def test_unaffordable_path_not_started(self):
+        planner,calls,first,second=self.scenario(budget=1)
+        self.assertEqual(calls,[])
+        self.assertIsNone(first)
+        self.assertIsNone(second)
+
+    def test_completed_immediate_goal_does_not_force_another_read(self):
+        planner,calls,first,second=self.scenario(direct=True)
+        self.assertEqual(calls,["GetAppYAML"])
+        self.assertIsNone(second)
+
+    def test_material_native_goals_retain_priority(self):
+        planner,calls,first,second=self.scenario(block_material=True)
+        self.assertEqual(calls,["DescribeResource"])
+        self.assertIsNone(second)
 
 
 if __name__=="__main__":
