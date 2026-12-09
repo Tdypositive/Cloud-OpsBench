@@ -253,12 +253,59 @@ class NativeCDEA:
         self._frontier_cache=(key,message)
         return message
 
-    def _dependency_recovery(self,record):
+    def complete_dependency_path(self,read,remaining_models):
+        """At most one next read on an unfinished conditional recovery path.
+
+        Continue only when the actual preceding receipt validated a missing
+        prerequisite for a previously planned action, and the independently
+        rebuilt graph now selects that action. No unrelated channel sweep,
+        no continuation after an immediate goal completion, and no recursive
+        execution. Ordinary material validator goals retain priority.
+        """
+        if (remaining_models<1 or self.tools.remaining<=0 or not read
+                or read.get("status")!="read" or not self.ledger.entries):
+            return None
+        receipt=read.get("receipt",{})
+        if (receipt!=self.ledger.entries[-1] or receipt.get("step",0)>=0
+                or receipt.get("status")!="observed" or receipt.get("error")):
+            return None
+        previous=next((r for r in reversed(self.records) if r.get("read") is read),None)
+        if not previous or previous.get("trigger")!="investigation_stall":
+            return None
+        old=(previous.get("dependency_recovery") or {}).get("decision") or {}
+        if not old.get("selected") or old.get("nominal_completion"):
+            return None
+        selected=next((a for a in old.get("pool",[]) if a["signature"]==old["selected"]),None)
+        if selected is None:
+            return None
+        outputs=set(selected["nominal_outputs"])
+        deferred={a["signature"]:set(a["missing_prerequisites"])
+                  for a in old["pool"] if a["missing_prerequisites"]
+                  and set(a["missing_prerequisites"])<=outputs}
+        if not deferred:
+            return None
+        planned,_=self._plan()
+        if planned and self._material_recovery_checks(planned[1]):
+            return None
+        from cdea_dependency_plan import dependency_plan
+        plan=dependency_plan(self.ledger,self.registry,self.tools.remaining)
+        decision=plan.get("decision") or {}
+        chosen=decision.get("selected")
+        # Verify that actual new evidence, not a predicted nominal output,
+        # enabled the exact previously deferred action.
+        if chosen not in deferred or not deferred[chosen]<=set(decision.get("verified_slots",())):
+            return None
+        record={"source_step":self.last_native_ref,"trigger":"conditional_dependency_continuation",
+                "prerequisite_receipt":receipt["step"],"status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._dependency_recovery(record,plan=plan)
+
+    def _dependency_recovery(self,record,*,plan=None):
         # The old planner only sees currently admitted validator goals.
         # Reopen a conditional, observation-scoped channel graph when those
         # goals are exhausted. No guessed scope, repeated read or stop gate.
         from cdea_dependency_plan import dependency_plan
-        plan=dependency_plan(self.ledger,self.registry,self.tools.remaining)
+        plan=dependency_plan(self.ledger,self.registry,self.tools.remaining) if plan is None else plan
         record["dependency_recovery"]=plan
         wire=plan["wire"]
         if wire is None:
