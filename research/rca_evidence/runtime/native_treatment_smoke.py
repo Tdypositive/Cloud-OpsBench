@@ -175,7 +175,10 @@ def main():
                     original=next(o for o in receipts if o["step"]==e["action_input"]["source_step"])
                     assert e["action_type"]=="internal"
                     assert original["observation"] not in e["observation"]
-                    assert original["observation"] in e["prompt"]
+                    # Native observations are rendered as text; automatic ones
+                    # are JSON-encoded and already hash-checked by verify_reuse.
+                    if original["step"]>0:
+                        assert original["observation"] in e["prompt"]
                 print(json.dumps({"native_duplicate_receipt":mode,"reused":len(reused),
                     "native_source_reuses":sum(s["action_input"]["source_step"]>0 for s in reused),
                     "automatic_source_reuses":sum(s["action_input"]["source_step"]<0 for s in reused),
