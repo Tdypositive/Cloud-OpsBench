@@ -85,6 +85,113 @@ class NoExecution:
         raise AssertionError("Offline replay cannot execute a diagnostic tool")
 
 
+def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
+    """Use only receipt prefixes visible before each historical model action.
+
+    Inspect exact diagnostic prompts (not auxiliary review calls). Compare
+    action availability, never execute a hypothetical tool or replay a
+    model response under a changed prompt. Tool headroom is nominal.
+    """
+    from evidence_ledger import EvidenceLedger
+    from native_cdea_acquisition import NativeCDEA
+    from native_progress import NativeProgress
+    from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
+    from native_semantic_acquisition import evidence_index
+    from cdea import advice_decision
+
+    trace = read(path / "trace.json")
+    result = read(path / "result.json")
+    events = read(path / "reviews.json")
+    numbered = {a["model_call"] for e in events for a in e.get("review_attempts", [])
+                if type(a.get("model_call")) is int}
+    journal = [json.loads(line) for line in (path / "model.jsonl").read_text().splitlines() if line.strip()]
+    diagnostics = [r for r in journal if r.get("request_kind") != "performance_semantic_shadow"
+                   and r["round"] not in numbered]
+    assert len(diagnostics) == len(trace["steps"])
+    by_ref = {row["step"]: row for row in rows}
+    state = SimpleNamespace(history=[])
+    progress = NativeProgress()
+    ledger = EvidenceLedger(namespace)
+    counts = Counter()
+    witnesses = []
+    rules = runtime.component.load_rules()
+    for step, model in zip(trace["steps"], diagnostics, strict=True):
+        prompt = model["prompt"]
+        assert sha256(prompt.encode()).hexdigest() == model["prompt_sha256"]
+        if step.get("prompt") != prompt:
+            # No assumed alignment when a runtime prompt differs.
+            counts["trace_prompt_mismatch"] += 1
+            break
+        positive = {e["step"] for e in entries if 0 < e["step"] < step["step_id"]}
+        automatic = json.loads(prompt.rsplit(MARKER, 1)[1]) if MARKER in prompt else []
+        negative = set()
+        for item in automatic:
+            ref = item["ref"]
+            row = by_ref[ref]
+            assert ref < 0 and ref not in negative
+            assert (item["tool"], item["arguments"], item["observation"]) == (
+                row["tool"], row["arguments"], row["observation"])
+            negative.add(ref)
+        visible = positive | negative
+        # The ledger is append-only. Require an exact initial prefix and
+        # retain chronology, including auto reads after a held submission.
+        prefix = entries[:len(visible)]
+        if {e["step"] for e in prefix} != visible:
+            counts["prefix_not_reconstructed"] += 1
+            break
+        assert ledger.entries == prefix[:len(ledger.entries)]
+        for entry in prefix[len(ledger.entries):]:
+            r = by_ref[entry["step"]]
+            ledger.append(SimpleNamespace(step_id=r["step"], action_name=r["tool"],
+                          action_input=r["arguments"], observation=r["observation"],
+                          error=r["error"], action_type="tool"))
+            assert ledger.entries[-1] == entry
+
+        # At least one original diagnostic step follows this state. Do not
+        # treat an inferred budget as verified charged executor accounting.
+        remaining = max(0, result["settings"]["tools"] - len(prefix))
+        planner = NativeCDEA(ledger, NoExecution(remaining), registry, runtime.component, rules)
+        view = local_evidence_view(planner._evaluated_local(), ledger)
+        has_mechanism = any(any(k in row["local_test_receipts"]["mechanism"] for k in
+            ("support_refs", "counter_refs", "conflict_refs")) for row in view["hypotheses"])
+        source_index = evidence_index(ledger)
+        counts["verified_diagnostic_prefixes"] += 1
+        counts["local_index_nonempty"] += bool(view["hypotheses"])
+        counts["local_index_with_mechanism_refs"] += has_mechanism
+        counts["source_index_nonempty"] += bool(source_index)
+        counts["local_index_chars"] += len(local_evidence_prompt(view))
+        counts["local_index_omitted_hypotheses"] += view["additional_hypotheses_not_indexed"]
+        is_submit = step.get("action_name") == "Submit"
+        if is_submit:
+            counts["submission_prefixes"] += 1
+            counts["submission_with_local_mechanism_refs"] += has_mechanism
+            counts["submission_with_source_index"] += bool(source_index)
+        reason = progress.update(state, ledger, registry)
+        if reason:
+            counts["detector_warning:" + reason] += 1
+        if reason in {"repeated_receipt_reuse_without_new_evidence",
+                      "extended_investigation_without_new_evidence",
+                      "repeated_symptom_selection_without_new_evidence",
+                      "repeated_failed_request_without_new_evidence"}:
+            plan, _ = planner._plan() if remaining else (None, 0)
+            checks = planner._material_recovery_checks(plan[1]) if plan else []
+            decision = advice_decision(plan[0], checks, remaining, "cdea") if checks else {}
+            counts["nominal_recovery_prefixes"] += 1
+            counts["nominal_recovery_has_action"] += bool(decision.get("selected"))
+            if reason == "repeated_receipt_reuse_without_new_evidence":
+                counts["early_reuse_warning_prefixes"] += 1
+                counts["early_reuse_has_nominal_action"] += bool(decision.get("selected"))
+            witnesses.append({"step": step["step_id"], "warning": reason,
+                "remaining_nominal_tools": remaining, "admitted_material_checks": len(checks),
+                "nominal_selection_available": bool(decision.get("selected")),
+                "local_mechanism_refs_present": has_mechanism})
+        state.history.append(SimpleNamespace(action_type=step.get("action_type"),
+            action_name=step.get("action_name"), action_input=step.get("action_input"),
+            error=step.get("error")))
+    counts["expected_diagnostic_prefixes"] = len(diagnostics)
+    return {"counts": dict(counts), "warnings": witnesses}
+
+
 def replay(path, root, case, runtime, native):
     from evidence_ledger import EvidenceLedger
     from native_cdea_acquisition import NativeCDEA
@@ -166,7 +273,8 @@ def replay(path, root, case, runtime, native):
         assert ledger.entries[-1] == e
     assert not by_ref
     assert counts["read_boundaries"] == counts["exact_old_decisions"] + counts["pool_not_reconstructed"] + counts["old_decision_not_exact"] + counts["special_effect_plan_not_replayed"]
-    return {"policy": dict(counts), "context": request_audit(path, entries, rows)}
+    return {"policy": dict(counts), "context": request_audit(path, entries, rows),
+            "model_prefix": model_prefix_audit(path, entries, rows, namespace, registry, runtime)}
 
 
 def main(root, runs, out):
@@ -198,6 +306,10 @@ def main(root, runs, out):
                 if field in acc:
                     acc[field] = max(r[key].get(field, 0) for r in group)
             totals[arm][key] = dict(acc)
+        model_counts = Counter()
+        for r in group:
+            model_counts.update(r["model_prefix"]["counts"])
+        totals[arm]["model_prefix"] = dict(model_counts)
     report = {"scope": "fixed_historical_prefix_not_counterfactual_diagnosis",
               "runs": len(result), "new_model_requests": 0, "new_diagnostic_tool_calls": 0,
               "context_unit": "unicode_characters_not_tokens", "arms": totals, "rows": result}
