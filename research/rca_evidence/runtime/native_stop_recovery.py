@@ -142,11 +142,13 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
     # Evidence obligations, not CDEA tool selection or ranking.
     obligations=[]
     if candidate.conditions["B"]=="unknown":
-        obligations.append({"condition":"B","goal":"Verify the proposed object's exact identity and scope using an independently bound observation; a candidate name or source listing alone is not binding."})
+        obligations.append({"condition":"B","goal":"Verify the proposed object's exact identity and scope using an independently bound observation; a candidate name or source listing alone is not binding.",
+                            "required_before_semantic_review":True})
     if info.get("validator")=="snapshot_code_defect_context":
         scope=info.get("code_source_scope") or {}
         if scope.get("status")!="all_listed_sources_observed":
             obligations.append({"condition":"semantic_input","goal":"Complete the independently displayed source scope for the proposed application. Source inspection is comparison input, not proof of deployed execution.",
+                                "requires_verified_object_identity":True,
                                 "scope_status":scope.get("status"),"listed_files":scope.get("listed_count"),
                                 "observed_files":scope.get("observed_count"),"listing_receipts":scope.get("listing_refs") or []})
         if info.get("code_effect_context_status")=="no_positive_scoped_effect":
@@ -159,7 +161,7 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
         obligations.append({"condition":"competition","goal":goal})
     if report["material_competition_pending"]:
         obligations.append({"condition":"competition","goal":"Discriminate the remaining material competing explanations using actual scoped evidence."})
-    return version,{"reason":"Evidence is not yet sufficient to stop. A fresh scoped investigation is available. Use the original tools and observations to resolve the stated evidence obligations, then submit a fresh diagnosis. Do not repeat unchanged reads or treat missing data as refutation.",
+    return version,{"reason":"Evidence is not yet sufficient to stop. A fresh scoped investigation is available. Resolve the evidence obligations with the original tools; choose the actions yourself. Object identity is a prerequisite for semantic review. If it is unresolved, completing source inspection alone cannot make the report eligible. Submit a fresh diagnosis when the prerequisites are satisfied or reconsider it if contradicted. Do not repeat unchanged reads or treat missing data as refutation.",
                     "proposed_object":proposed.partition("@")[2],"evidence_obligations":obligations,
                     "unresolved_local_conditions":report["unresolved_local_conditions"],
                     "material_competition_pending":report["material_competition_pending"],

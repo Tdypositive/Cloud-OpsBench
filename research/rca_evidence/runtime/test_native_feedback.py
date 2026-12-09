@@ -38,6 +38,42 @@ class HeldFeedbackTest(unittest.TestCase):
         self.assertIn('"observations_changed_since_hold": true',prompt)
         self.assertIn("previous_hold_not_new_acceptance_or_tool_selection",prompt)
 
+    def test_code_identity_remains_prerequisite_until_verified(self):
+        import json
+        from test_asrs_code_defect import add,listing,manifest
+        from native_feedback import local_facts
+        proposal={"root_cause":"code_busy_loop","fault_object":"app/demo"}
+        self.events=[{"lead_candidate":proposal}]
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        self.feedback.render(self.state,self.ledger,self.events,self.pending)
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo")
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"helper.go"},"package demo")
+        prompt=self.feedback.render(self.state,self.ledger,self.events,None)
+        facts=local_facts(self.ledger,proposal)
+        self.assertEqual(facts["prerequisite_state"],"object_identity_unresolved")
+        self.assertEqual(facts["source_scope"],"all_listed_sources_observed")
+        self.assertIn("object_identity_unresolved",prompt)
+        self.assertNotIn("GetAppYAML",prompt)
+        add(self.ledger,"GetAppYAML",{"app_name":"demo"},manifest(namespace="demo"))
+        prompt=self.feedback.render(self.state,self.ledger,self.events,None)
+        self.assertNotIn("object_identity_unresolved",prompt)
+        self.assertIn("no_positive_scoped_effect",prompt)
+        add(self.ledger,"GetErrorLogs",{"namespace":"demo","service_name":"demo"},
+            json.dumps({"total_log_count":2,"total_errors":1,"patterns":[{"count":1,"sample":"request failed"}]}))
+        facts=local_facts(self.ledger,proposal)
+        self.assertEqual(facts["prerequisite_state"],"semantic_inputs_ready_not_acceptance")
+        self.assertEqual(facts["conditions"],dict(B="supported",M="unknown",L="unknown",X="unknown"))
+
+    def test_performance_current_prerequisites_are_refreshed(self):
+        from test_performance_semantic_review import SemanticReviewTest
+        from native_feedback import local_facts
+        ledger,c,info=SemanticReviewTest().fixture()
+        facts=local_facts(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"})
+        self.assertEqual(facts["semantic_input_status"],"ready_for_semantic_review")
+        self.assertEqual(facts["prerequisite_state"],"semantic_inputs_ready_not_acceptance")
+        self.assertEqual(facts["conditions"],dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertIsNone(local_facts(ledger,{"root_cause":"some_other_cause","fault_object":"app/app"}))
+
     def test_other_feedback_remains_one_shot(self):
         self.feedback.render(self.state,self.ledger,self.events,{"reason":"candidate repair"})
         self.assertEqual(self.feedback.render(self.state,self.ledger,self.events,None),"")

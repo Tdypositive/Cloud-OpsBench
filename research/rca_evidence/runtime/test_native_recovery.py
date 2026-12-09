@@ -51,6 +51,9 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(feedback["proposed_object"],"app/app1")
         self.assertEqual([o["condition"] for o in feedback["evidence_obligations"]],["B","semantic_input"])
         self.assertEqual(feedback["evidence_obligations"][1]["observed_files"],1)
+        self.assertTrue(feedback["evidence_obligations"][0]["required_before_semantic_review"])
+        self.assertTrue(feedback["evidence_obligations"][1]["requires_verified_object_identity"])
+        self.assertIn("completing source inspection alone cannot make the report eligible",feedback["reason"])
         self.assertNotIn("GetAppYAML",str(feedback))
         self.assertIsNone(continuation([(self.candidate,info)],self.candidate.identity,self.ledger,self.registry,self.gate,
             remaining_tools=4,remaining_models=10,previous_version=version))

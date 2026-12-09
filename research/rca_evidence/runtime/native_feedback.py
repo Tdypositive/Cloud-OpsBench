@@ -27,6 +27,44 @@ def invalid_reason(step):
     return None
 
 
+def local_facts(ledger,proposal):
+    """Current input prerequisites, not an action recommendation or gate."""
+    from asrs_code_defect import CAUSES as CODE,code_conditions
+    from asrs_performance import APP_CAUSES,performance_conditions
+    cause=proposal["root_cause"]
+    if not proposal["fault_object"].startswith("app/"):
+        return None
+    if cause in CODE:
+        candidate,info=code_conditions(ledger,proposal,observable=True)
+        from code_semantic_review import prepare_packet
+        scope=info.get("code_source_scope") or {}
+    elif cause in APP_CAUSES:
+        candidate,info=performance_conditions(ledger,proposal,observable=True)
+        if cause=="pod_cpu_overload":
+            from performance_semantic_review import prepare_packet
+        else:
+            prepare_packet=None
+        scope=info.get("performance_code_scope") or {}
+    else:
+        return None
+    status=(prepare_packet(ledger,candidate,info)["status"] if prepare_packet else
+            "no_implemented_semantic_comparator")
+    current={"conditions":dict(candidate.conditions),"source_scope":scope.get("status"),
+             "listed_files":scope.get("listed_count"),"observed_files":scope.get("observed_count"),
+             "effect_context":info.get("code_effect_context_status"),
+             "semantic_input_status":status,
+             "qualification":"local_facts_only_not_stop_decision"}
+    if any(v in {"refuted","conflict"} for v in candidate.conditions.values()):
+        current["prerequisite_state"]="inconsistent_or_refuted"
+    elif candidate.conditions["B"]!="supported":
+        current["prerequisite_state"]="object_identity_unresolved"
+    elif status in {"ready_for_code_comparison","ready_for_semantic_review"}:
+        current["prerequisite_state"]="semantic_inputs_ready_not_acceptance"
+    else:
+        current["prerequisite_state"]="semantic_inputs_unready_or_unsupported"
+    return current
+
+
 class HeldFeedback:
     def __init__(self):
         self.event_count=0
@@ -57,17 +95,9 @@ class HeldFeedback:
                 "issued_unresolved_local_conditions":self.original.get("unresolved_local_conditions",[]),
                 "observations_changed_since_hold":version!=self.version,
                 "scope":"previous_hold_not_new_acceptance_or_tool_selection",
-                "instruction":"Continue resolving the held draft using the actual current observations. Do not resubmit an unchanged insufficient draft or repeat completed reads. Earlier obligations describe the last hold, not a new gate."}
+                "instruction":"Use current_local_facts when available. Object identity is a prerequisite for semantic review; source completion alone cannot resolve a missing identity. Do not repeat completed reads or resubmit an unchanged insufficient draft. Reconsider a contradicted diagnosis. Earlier obligations describe the last hold, not a new gate; choose your own actions."}
         if self.last_refresh is None or self.last_refresh[0]!=version:
-            current=None
-            from asrs_code_defect import CAUSES,code_conditions
-            if self.candidate["root_cause"] in CAUSES and self.candidate["fault_object"].startswith("app/"):
-                candidate,info=code_conditions(ledger,self.candidate,observable=True)
-                scope=info.get("code_source_scope") or {}
-                current={"conditions":dict(candidate.conditions),"source_scope":scope.get("status"),
-                         "listed_files":scope.get("listed_count"),"observed_files":scope.get("observed_count"),
-                         "effect_context":info.get("code_effect_context_status"),
-                         "qualification":"local_facts_only_not_stop_decision"}
+            current=local_facts(ledger,self.candidate)
             self.last_refresh=(version,current)
         if self.last_refresh[1] is not None:
             detail["current_local_facts"]=self.last_refresh[1]
