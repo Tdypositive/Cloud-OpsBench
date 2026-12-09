@@ -6,6 +6,7 @@ on:
       - 'research/rca_evidence/runtime/asrs_competitive_revision.py'
       - 'research/rca_evidence/runtime/asrs_obstacles.py'
       - 'research/rca_evidence/runtime/test_asrs_obstacles.py'
+      - 'research/rca_evidence/runtime/native_code_discrimination_smoke.py'
       - 'research/rca_evidence/runtime/test_asrs_competitive_revision.py'
       - 'research/rca_evidence/runtime/asrs.py'
       - 'research/rca_evidence/runtime/native_semantic_recovery_smoke.py'
@@ -43,7 +44,7 @@ jobs:
               return {f.relative_to(root).as_posix():sha256(f.read_bytes()).hexdigest()
                       for f in p.rglob("*") if f.is_file() and "__pycache__" not in f.parts
                       and not f.name.startswith("test_")
-                      and f.name not in {"asrs.py","asrs_competitive_revision.py","asrs_obstacles.py","native_semantic_recovery_smoke.py"}}
+                      and f.name not in {"asrs.py","asrs_competitive_revision.py","asrs_obstacles.py","native_semantic_recovery_smoke.py","native_code_discrimination_smoke.py"}}
           a,b=files("frozen"),files("current")
           assert a==b, sorted(set(a)^set(b)|{k for k in a.keys()&b.keys() if a[k]!=b[k]})
           print("Frozen shared runtime implementation verified; files:",len(a))
@@ -76,6 +77,12 @@ jobs:
           python -m unittest discover -s current/research/rca_evidence/runtime -p test_asrs_competitive_revision.py -v
           python -m unittest discover -s current/research/rca_evidence/runtime -p test_asrs_obstacles.py -v
           python current/research/rca_evidence/runtime/native_semantic_recovery_smoke.py reconsider
+      - name: Exercise combined-arm effect discrimination and unchanged-input rejection
+        env:
+          RCA_CAPTURE_MODEL_PROMPTS: '1'
+        run: |
+          python current/research/rca_evidence/runtime/native_code_discrimination_smoke.py positive
+          python current/research/rca_evidence/runtime/native_code_discrimination_smoke.py empty
       - name: Remove fixture traces
         if: always()
         run: rm -rf "$RUNNER_TEMP/frozen-fixture" "$RUNNER_TEMP/current-fixture"
