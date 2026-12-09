@@ -165,6 +165,24 @@ def code_conditions(ledger,proposal,*,observable=False):
     return Candidate(cause+"@"+target,"snapshot",b,m,l,x),info
 
  
+def scoped_oom_observations(ledger,app):
+    """One exact bound Pod receipt is abnormal-effect context, not a cause."""
+    pods,conflicts=app_pod_context(ledger,app)
+    if conflicts:
+        return [],conflicts
+    effects=[]
+    for ref,raw in pods:
+        body=re.search(r"(?ms)^Containers:[ \t]*\r?\n(.*?)(?=^[^ \t\r\n][^\r\n]*:|\Z)",raw)
+        if body is None:
+            continue
+        # Require the typed reason field inside the container section;
+        # arbitrary event text or a name containing OOM is not evidence.
+        matches=re.findall(r"(?m)^[ \t]+Reason:[ \t]*OOMKilled[ \t]*$",body[1])
+        if matches:
+            effects.append({"ref":ref,"text":matches[0].strip()})
+    return effects,set()
+
+
 def oom_source_inquiries(ledger,app=None):
     """Bound container OOM is a reason to inspect code, not a code diagnosis.
 
@@ -181,14 +199,10 @@ def oom_source_inquiries(ledger,app=None):
                 apps.add(target)
     batches=[]
     for target in sorted(apps):
-        pods,conflicts=app_pod_context(ledger,target)
+        effects,conflicts=scoped_oom_observations(ledger,target)
         if conflicts:
             continue
-        anchors=[]
-        for ref,raw in pods:
-            body=re.search(r"(?ms)^Containers:[ \t]*\r?\n(.*?)(?=^[^ \t\r\n][^\r\n]*:|\Z)",raw)
-            if body and re.search(r"(?m)^[ \t]+Reason:[ \t]*OOMKilled[ \t]*$",body[1]):
-                anchors.append(ref)
+        anchors=[e["ref"] for e in effects]
         if not anchors:
             continue
         binding,_=app_binding(ledger,target)

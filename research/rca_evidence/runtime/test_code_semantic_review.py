@@ -37,6 +37,39 @@ class CodeReviewTest(unittest.TestCase):
                 "effect_id":packet["effects"][0]["id"],"effect_quote":"deadline exceeded",
                 "rationale":"Controlled fixture: compare a specific operation with a scoped observed effect."}
 
+    def test_bound_container_oom_is_effect_input_not_mechanism_proof(self):
+        from code_semantic_review import effect_context
+        pod=("Name: demo-123\nNamespace: boutique\nLabels: app=demo\n"
+             "Status: Running\nControlled By: ReplicaSet/demo-123\n"
+             "Containers:\n  main:\n    Last State: Terminated\n      Reason: OOMKilled\n")
+        args={"resource_type":"pods","namespace":"boutique","name":"demo-123"}
+        add(self.ledger,"DescribeResource",args,pod)
+        c,i,p=self.evaluated()
+        self.assertEqual(p["status"],"ready_for_code_comparison")
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+        effect,=p["packet"]["effects"]
+        self.assertEqual(effect["effect_kind"],"scoped_container_oom")
+        self.assertEqual(effect["ref"],5)
+        self.assertIn(effect["text"],pod)
+        self.assertEqual(effect_context(self.ledger,"other")["status"],"no_positive_scoped_effect")
+        self.assertIn("not proof of insufficient memory limits",__import__("code_semantic_review").review_prompt(p["packet"]))
+        # A conflicting same-request return cannot be used to select a diagnosis.
+        add(self.ledger,"DescribeResource",args,pod.replace("OOMKilled","Completed"))
+        self.assertIsNone(self.evaluated()[2]["packet"])
+        self.assertEqual(effect_context(self.ledger,"demo")["status"],"conflicting_effect_observations")
+
+    def test_container_oom_text_outside_scoped_container_is_not_effect(self):
+        from code_semantic_review import effect_context
+        base=("Name: demo-123\nNamespace: boutique\nLabels: app=demo\n"
+              "Status: Running\nControlled By: ReplicaSet/demo-123\n")
+        args={"resource_type":"pods","namespace":"boutique","name":"demo-123"}
+        for raw in (base+"Events:\n  Reason: OOMKilled\n",
+                    base.replace("app=demo","app=foreign")+"Containers:\n  main:\n    Reason: OOMKilled\n",
+                    base.replace("Namespace: boutique","Namespace: foreign")+"Containers:\n  main:\n    Reason: OOMKilled\n"):
+            ledger=EvidenceLedger("boutique")
+            add(ledger,"DescribeResource",args,raw)
+            self.assertEqual(effect_context(ledger,"demo")["status"],"no_positive_scoped_effect")
+
     def test_requires_same_app_positive_effect(self):
         self.assertIsNone(self.evaluated()[2]["packet"])
         self.positive_effect("other")

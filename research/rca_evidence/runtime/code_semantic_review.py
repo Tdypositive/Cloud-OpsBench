@@ -103,7 +103,13 @@ def effect_context(ledger,app):
         else:
             continue
         groups[json.dumps([tool,args],sort_keys=True)].append((e["step"],tool,raw))
-    effects=[]
+    from asrs_code_defect import scoped_oom_observations
+    oom,conflicts=scoped_oom_observations(ledger,app)
+    if conflicts:
+        return {"status":"conflicting_effect_observations","effects":[]}
+    effects=[dict(row,source="DescribeResource",effect_eligible=True,
+                  effect_kind="scoped_container_oom",
+                  scope="container_termination_not_code_execution_or_request_trace") for row in oom]
     for group in groups.values():
         if len({raw for _,_,raw in group})!=1:
             return {"status":"conflicting_effect_observations","effects":[]}
@@ -237,6 +243,7 @@ def review_prompt(packet):
             "is better supported than material alternatives. Do not infer deployed execution or time alignment. "
             "An alert with unvalidated_unrelated_alert_rows or unattributed_request_error_rows is positive local context only; omitted rows cannot exclude alternatives or attribute business-request errors to the application. "
             "If an effect has compatible_code_causes, cite it only for a selected cause in that list. A resource surge may have a non-code explanation; require a specific source operation and compare alternatives. "
+            "A scoped container OOM termination is a positive abnormal effect, not proof of insufficient memory limits, a leak or any particular code defect. If citing it, explain the concrete memory-demand mechanism and why it is supported over configuration or other explanations. The Pod observation does not establish execution or temporal alignment. "
             "If the mechanism, effect connection, or comparative evidence is ambiguous, return undetermined. "
             "Return exactly one JSON object: packet_id, verdict (code_more_supported, other_more_supported, "
             "undetermined), selected_cause (one candidate_causes value only for code_more_supported, else null), "
