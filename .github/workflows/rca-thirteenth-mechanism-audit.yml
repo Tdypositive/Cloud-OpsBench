@@ -1,0 +1,158 @@
+name: RCA thirteenth complete trajectory mechanism audit (offline)
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths:
+      - '.github/workflows/rca-thirteenth-mechanism-audit.yml'
+      - 'research/rca_evidence/audits/thirteenth_mechanism_audit.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c5fd7e93b89b493b8328535d45bf871266323368
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: audit-code
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r frozen/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48351502991
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/thirteenth-recovery/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48351502991
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/thirteenth-recovery/aggregate
+      - name: Restore exact private archive and verify file manifest
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"thirteenth-recovery"
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==11 and report["missing_arms"]==1 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="9dedd817bd4192dc98cb980142a0365fc4c68e5d721e32a17d1797b4bd91d96c"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==11 and manifest["planned_arms"]==12 and len(manifest["missing"])==1
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":11,"new_model_requests":0}))
+          PY
+      - name: Reproduce and diagnose frozen validation failure, score only verified original traces
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          python audit-code/research/rca_evidence/audits/thirteenth_partial_recovery.py --frozen "$PWD/frozen" --runs "$base/runs" --out "$base/recovered"
+      - name: Verify exactly one never-started assignment and original endpoint
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          python audit-code/research/rca_evidence/audits/thirteenth_resume_boundary.py --frozen "$PWD/frozen" --runs "$base/runs" --recovery "$base/recovered" --out "$base/resume-preflight.json"
+      - uses: actions/download-artifact@v4
+        with:
+          name: round13-continuation-child-encrypted
+          run-id: 48360886423
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/thirteenth-recovery/child-sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: round13-complete-results
+          run-id: 48360886423
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/thirteenth-recovery/published
+      - name: Restore separately sealed one-arm continuation and verify manifest
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"thirteenth-recovery"
+          sealed=base/"child-sealed/replay.gpg"
+          report=json.loads((base/"child-sealed/archive-report.json").read_text())
+          assert report["complete_arms"]==1 and report["missing_arms"]==11 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="ad76420b858ac46a6a85d885f42a8f8640916142e8a4273fba33f33741e8398a"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"child"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==1 and manifest["planned_arms"]==12 and len(manifest["missing"])==11
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":1,"new_model_requests":0}))
+          PY
+      - name: Reproduce complete original score and analyze both sessions
+        run: |
+          base="$RUNNER_TEMP/thirteenth-recovery"
+          python audit-code/research/rca_evidence/audits/thirteenth_complete.py finish --frozen "$PWD/frozen" --parent "$base/runs" --recovery "$base/recovered" --child "$base/child" --merged "$base/merged" --out "$base/final" --sealed "$base/child-sealed"
+          python audit-code/research/rca_evidence/audits/thirteenth_mechanism_audit.py --frozen "$PWD/frozen" --runs "$base/merged" --original "$base/aggregate" --reproduced "$base/final" --published "$base/published" --out "$base/mechanisms"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round13-complete-mechanism-audit
+          path: ${{ runner.temp }}/thirteenth-recovery/mechanisms
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove restored private traces
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/thirteenth-recovery"
