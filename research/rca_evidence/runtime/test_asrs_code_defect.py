@@ -59,6 +59,20 @@ class CodeDefectTest(unittest.TestCase):
         self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
         self.assertEqual(listed_source_inquiries(self.ledger),[])
 
+    def test_unattempted_recent_logs_are_scoped_semantic_input(self):
+        add(self.ledger,"GetAppYAML",{"app_name":"demo"},manifest())
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo")
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"helper.go"},"package demo")
+        add(self.ledger,"GetAlerts",{},"No active metric anomalies detected at this time.")
+        add(self.ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"demo"},"No error logs found for demo in boutique namespace.")
+        c,i=self.candidate()
+        self.assertEqual([(o["tool"],o["arguments"]) for o in i["next_checks"]],
+            [("GetRecentLogs",{"namespace":"boutique","service_name":"demo"})])
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+        add(self.ledger,"GetRecentLogs",{"namespace":"boutique","service_name":"demo"},"No recent logs found for demo in boutique namespace.")
+        self.assertFalse(self.candidate()[1]["next_checks"])
+
     def test_wrong_app_and_conflicting_inputs_do_not_qualify(self):
         add(self.ledger,"GetAppYAML",{"app_name":"demo"},manifest("other"))
         self.assertEqual(self.candidate()[0].conditions["B"],"unknown")

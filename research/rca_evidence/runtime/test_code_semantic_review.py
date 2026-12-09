@@ -33,7 +33,6 @@ class CodeReviewTest(unittest.TestCase):
                      "cause":"code_busy_loop" if s["path"]=="main.go" else None,
                      "line_start":2 if s["path"]=="main.go" else None,
                      "line_end":2 if s["path"]=="main.go" else None,
-                     "quote":"func f() { for {} }" if s["path"]=="main.go" else None,
                      "reason":"Controlled fixture."} for s in packet["sources"]],
                 "effect_id":packet["effects"][0]["id"],"effect_quote":"deadline exceeded",
                 "rationale":"Controlled fixture: compare a specific operation with a scoped observed effect."}
@@ -63,10 +62,14 @@ class CodeReviewTest(unittest.TestCase):
     def test_fabricated_quote_unknown_file_or_wrong_effect_rejected(self):
         self.positive_effect()
         packet=self.evaluated()[2]["packet"]
-        for change in ("source_quote","effect_quote","source_omitted","unknown_source","wrong_cause","stale_packet"):
+        for change in ("source_id","source_ref","invented_quote","effect_quote","source_omitted","unknown_source","wrong_cause","stale_packet"):
             r=self.response(packet)
-            if change=="source_quote":
-                next(x for x in r["files"] if x["quote"])["quote"]="fabricated"
+            if change=="source_id":
+                next(x for x in r["files"] if x["status"]=="mechanism_indicated")["line_end"]=9999
+            elif change=="source_ref":
+                next(x for x in r["files"] if x["status"]=="mechanism_indicated")["ref"]=9999
+            elif change=="invented_quote":
+                next(x for x in r["files"] if x["status"]=="mechanism_indicated")["quote"]="fabricated"
             elif change=="effect_quote":
                 r["effect_quote"]="fabricated"
             elif change=="source_omitted":
@@ -78,6 +81,25 @@ class CodeReviewTest(unittest.TestCase):
             elif change=="stale_packet":
                 r["packet_id"]="stale"
             self.assertIsNone(validate_response(packet,r),change)
+
+    def test_numbered_source_citations_resolve_actual_receipt_without_model_quote(self):
+        from hashlib import sha256
+        from code_semantic_review import review_prompt
+        self.positive_effect()
+        c,i,p=self.evaluated()
+        packet=p["packet"]
+        self.assertEqual(packet["schema"],"code_comparison_v2")
+        source=next(s for s in packet["sources"] if s["path"]=="main.go")
+        self.assertEqual(source["lines"],[[1,"package demo"],[2,"func f() { for {} }"]])
+        self.assertEqual(source["source_sha256"],sha256(self.ledger.raw(source["ref"]).encode()).hexdigest())
+        self.assertEqual(json.loads(review_prompt(packet).rsplit("\n",1)[1]),packet)
+        result=validate_response(packet,self.response(packet))
+        self.assertEqual(result["code_indications"][0]["source_span_sha256"],
+                         sha256(b"func f() { for {} }").hexdigest())
+        tampered=deepcopy(packet)
+        tampered["sources"][0]["lines"][0][1]="changed"
+        self.assertIsNone(validate_response(tampered,self.response(tampered)))
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
 
     def test_native_competition_and_fresh_draft_still_required(self):
         self.positive_effect()

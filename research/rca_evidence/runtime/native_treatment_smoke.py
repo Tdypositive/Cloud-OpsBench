@@ -102,12 +102,12 @@ def main():
             if kw.get("response_format"):
                 assert asrs
                 packet=json.loads(prompt.rsplit("\n",1)[-1])
-                if packet.get("schema")=="code_comparison_v1":
+                if packet.get("schema")=="code_comparison_v2":
                     assert code_fixture
                     # Controlled comparator response solely for wiring and
                     # provenance tests, never a semantic correctness claim.
-                    source=next(s for s in packet["sources"] if any(line.strip() for line in s["text"].splitlines()))
-                    index=next(i for i,line in enumerate(source["text"].splitlines(),1) if line.strip())
+                    source=next(s for s in packet["sources"] if any(line.strip() for _,line in s["lines"]))
+                    index=next(i for i,line in source["lines"] if line.strip())
                     effect=next(e for e in packet["effects"] if e["effect_eligible"])
                     answer={"packet_id":packet["packet_id"],"verdict":"code_more_supported","selected_cause":causes[0],
                             "effect_id":effect["id"],"effect_quote":effect["text"],
@@ -116,7 +116,6 @@ def main():
                                       "cause":causes[0] if s["ref"]==source["ref"] else None,
                                       "line_start":index if s["ref"]==source["ref"] else None,
                                       "line_end":index if s["ref"]==source["ref"] else None,
-                                      "quote":source["text"].splitlines()[index-1] if s["ref"]==source["ref"] else None,
                                       "reason":"Controlled wiring fixture only."} for s in packet["sources"]]}
                     kind="semantic"
                 elif "packet_id" in packet:
@@ -375,7 +374,22 @@ def main():
                 raise AssertionError("Fabricated effect quote admitted")
             finally:
                 journal.write_bytes(original)
+            data=[json.loads(line) for line in original.decode().splitlines()]
+            sem=next(row for row in reversed(data) if row.get("request_kind")=="performance_semantic_shadow")
+            response=json.loads(sem["text"])
+            next(x for x in response["files"] if x["status"]=="mechanism_indicated")["line_end"]=99999999
+            sem["text"]=json.dumps(response)
+            journal.write_text("".join(json.dumps(row)+"\n" for row in data))
+            try:
+                arm_record(out,case,arm,plan,allow_fixture=True)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Unobserved source line ID admitted")
+            finally:
+                journal.write_bytes(original)
             print(json.dumps({"native_code_review":mode,"qualified":True,"actual_receipts":True,
+                              "program_assigned_source_ids":True,"foreign_source_id_rejected":True,
                               "fabricated_effect_rejected":True,"scripted_not_semantic_truth":True,"live_model_requests":0}))
         retained=None if duplicate_fixture or continuation_fixture or loop_fixture or skill_fixture or code_fixture or stall_fixture else os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
         if retained:

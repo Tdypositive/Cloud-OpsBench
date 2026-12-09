@@ -40,6 +40,21 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(report["minimum_tools"],1)
         self.assertEqual([g["state"] for g in report["groups"]],["budget_blocked","reachable","budget_blocked"])
         self.assertNotIn("app3",str(report))
+    def test_continuation_exposes_specific_obligation_not_action(self):
+        self.candidate.conditions["B"]="unknown"
+        info={"validator":"snapshot_code_defect_context",
+              "code_source_scope":{"status":"partial_listed_sources_observed","listed_count":3,
+                                   "observed_count":1,"listing_refs":[1]},
+              "advisor_read_alternatives":[[self.offer("app1")]]}
+        version,feedback=continuation([(self.candidate,info)],self.candidate.identity,self.ledger,self.registry,self.gate,
+            remaining_tools=4,remaining_models=10,previous_version=None)
+        self.assertEqual(feedback["proposed_object"],"app/app1")
+        self.assertEqual([o["condition"] for o in feedback["evidence_obligations"]],["B","semantic_input"])
+        self.assertEqual(feedback["evidence_obligations"][1]["observed_files"],1)
+        self.assertNotIn("GetAppYAML",str(feedback))
+        self.assertIsNone(continuation([(self.candidate,info)],self.candidate.identity,self.ledger,self.registry,self.gate,
+            remaining_tools=4,remaining_models=10,previous_version=version))
+
     def test_no_validated_path_not_refutation(self):
         report=self.report({"native_condition_limits":{"M":"no_validated_native_path"}},4)
         self.assertEqual(report["state"],"declared_native_path_limit")

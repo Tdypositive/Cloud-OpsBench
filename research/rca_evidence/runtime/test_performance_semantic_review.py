@@ -121,7 +121,7 @@ class SemanticReviewTest(unittest.TestCase):
         self.assertIsNotNone(p)
         a={"packet_id":p["packet_id"],"verdict":"other_more_supported","selected_cause":None,
            "files":[{"ref":s["ref"],"status":"no_specific_mechanism","cause":None,
-                     "line_start":None,"line_end":None,"quote":None,"reason":"Controlled fixture."} for s in p["sources"]],
+                     "line_start":None,"line_end":None,"reason":"Controlled fixture."} for s in p["sources"]],
            "effect_id":None,"effect_quote":None,"rationale":"Other mechanism, not a CPU conclusion."}
         r=validate_code(p,a)
         gate={"decision":"abstain","terminal_status":"stalled","acceptance_policy":"observable_sufficient",

@@ -85,7 +85,24 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
     report=reachability(evaluated,proposed,ledger,registry,gate,remaining_tools=remaining_tools)
     if report["state"]!="reachable":
         return None
-    return version,{"reason":"Evidence is not yet sufficient to stop. A fresh scoped investigation is available. Use the original tools and observations to resolve the remaining uncertainty, then submit a fresh diagnosis. Do not repeat unchanged reads or treat missing data as refutation.",
+    # Evidence obligations, not CDEA tool selection or ranking.
+    obligations=[]
+    if candidate.conditions["B"]=="unknown":
+        obligations.append({"condition":"B","goal":"Verify the proposed object's exact identity and scope using an independently bound observation; a candidate name or source listing alone is not binding."})
+    if info.get("validator")=="snapshot_code_defect_context":
+        scope=info.get("code_source_scope") or {}
+        if scope.get("status")!="all_listed_sources_observed":
+            obligations.append({"condition":"semantic_input","goal":"Complete the independently displayed source scope for the proposed application. Source inspection is comparison input, not proof of deployed execution.",
+                                "scope_status":scope.get("status"),"listed_files":scope.get("listed_count"),
+                                "observed_files":scope.get("observed_count"),"listing_receipts":scope.get("listing_refs") or []})
+        if info.get("code_effect_context_status")=="no_positive_scoped_effect":
+            obligations.append({"condition":"semantic_input","goal":"Obtain a positive same-application runtime anomaly that can be compared with the proposed code mechanism. Empty or unavailable logs do not disprove the defect."})
+    elif info.get("semantic_source_checks"):
+        obligations.append({"condition":"semantic_input","goal":"Complete the displayed source scope needed to compare the proposed mechanism with code alternatives."})
+    if report["material_competition_pending"]:
+        obligations.append({"condition":"competition","goal":"Discriminate the remaining material competing explanations using actual scoped evidence."})
+    return version,{"reason":"Evidence is not yet sufficient to stop. A fresh scoped investigation is available. Use the original tools and observations to resolve the stated evidence obligations, then submit a fresh diagnosis. Do not repeat unchanged reads or treat missing data as refutation.",
+                    "proposed_object":proposed.partition("@")[2],"evidence_obligations":obligations,
                     "unresolved_local_conditions":report["unresolved_local_conditions"],
                     "material_competition_pending":report["material_competition_pending"],
                     "displayed_source_scope_incomplete":bool(info.get("semantic_source_checks")),

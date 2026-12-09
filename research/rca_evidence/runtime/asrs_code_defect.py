@@ -82,7 +82,8 @@ def code_conditions(ledger,proposal,*,observable=False):
                 effect=effect_context(ledger,app)
                 info["code_effect_context_status"]=effect["status"]
                 if effect["status"]=="no_positive_scoped_effect":
-                    options=[("GetAlerts",{}),("GetErrorLogs",{"namespace":ledger.namespace,"service_name":app})]
+                    options=[("GetAlerts",{}),("GetErrorLogs",{"namespace":ledger.namespace,"service_name":app}),
+                             ("GetRecentLogs",{"namespace":ledger.namespace,"service_name":app})]
                     offers=[check(tool,args,min(b.positive),
                         "A scoped runtime anomaly may support comparison with the displayed mechanism.",
                         "The observation may leave effect attribution unresolved.")

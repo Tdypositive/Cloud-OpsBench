@@ -8,6 +8,7 @@ A positive review may support a separately labelled bounded decision,
 never establishes independently measured execution or global exclusion.
 """
 import json
+from hashlib import sha256
 from collections import defaultdict
 from asrs_code_defect import CAUSES
 from asrs_performance import alert_rows,KINDS
@@ -111,13 +112,19 @@ def prepare_packet(ledger,candidate,info):
         return blocked("displayed_source_scope_incomplete")
     if len(sources)>MAX_FILES or sum(len(s["text"]) for s in sources.values())>MAX_SOURCE_CHARS:
         return blocked("review_context_limit")
+    # Program-assigned coordinates bind each displayed line to its actual
+    # receipt. The model selects IDs rather than counting or copying text.
+    indexed=[{"ref":s["ref"],"path":s["path"],
+              "source_sha256":sha256(s["text"].encode()).hexdigest(),
+              "lines":[[i,line] for i,line in enumerate(s["text"].splitlines(),1)]}
+             for s in (sources[p] for p in sorted(sources))]
     effect=effect_context(ledger,app)
     if effect["status"]!="positive_scoped_effect":
         return blocked(effect["status"])
-    packet={"schema":"code_comparison_v1","app":app,
+    packet={"schema":"code_comparison_v2","app":app,
             "binding_refs":sorted(candidate.binding.positive),
             "listing_refs":scope["listing_refs"],
-            "sources":[sources[p] for p in sorted(sources)],
+            "sources":indexed,
             "effects":[dict(e,id=i+1) for i,e in enumerate(effect["effects"])],
             "candidate_causes":sorted(CAUSES),
             "alternatives":["resource_or_network_pressure","downstream_or_other_mechanism","unknown"],
@@ -138,10 +145,12 @@ def review_prompt(packet):
             "If the mechanism, effect connection, or comparative evidence is ambiguous, return undetermined. "
             "Return exactly one JSON object: packet_id, verdict (code_more_supported, other_more_supported, "
             "undetermined), selected_cause (one candidate_causes value only for code_more_supported, else null), "
-            "files (one per source, keys ref,status,cause,line_start,line_end,quote,reason; status is "
-            "mechanism_indicated, no_specific_mechanism, or unknown; for mechanism_indicated use a candidate "
-            "cause and exact whole-line quote at 1-based inclusive line numbers, otherwise cause and quote "
-            "fields null), effect_id and effect_quote (for code_more_supported cite a nonempty exact substring "
+            "Each source contains lines as [program-assigned line ID, exact line text]. "
+            "Select the IDs printed next to the actual operation; do not count, invent IDs, or copy source text. "
+            "files (one per source, keys ref,status,cause,line_start,line_end,reason; status is "
+            "mechanism_indicated, no_specific_mechanism, or unknown; for mechanism_indicated select a candidate "
+            "cause and inclusive first/last displayed line IDs of the actual mechanism. Otherwise cause and "
+            "both line IDs must be null), effect_id and effect_quote (for code_more_supported cite a nonempty exact substring "
             "of the corresponding effect text marked effect_eligible true, otherwise both null), rationale. Keep file reasons <=200 "
             "characters and rationale <=600. No independent causal proof or acceptance is authorized.\n"
             +json.dumps(packet,ensure_ascii=False,sort_keys=True))
@@ -150,7 +159,8 @@ def review_prompt(packet):
 def validate_response(packet,response):
     if not isinstance(packet,dict) or not isinstance(response,dict):
         return None
-    if (packet.get("packet_id")!=digest({k:v for k,v in packet.items() if k!="packet_id"})
+    if (packet.get("schema")!="code_comparison_v2"
+            or packet.get("packet_id")!=digest({k:v for k,v in packet.items() if k!="packet_id"})
             or set(response)!={"packet_id","verdict","selected_cause","files","effect_id","effect_quote","rationale"}
             or response["packet_id"]!=packet["packet_id"]
             or response["verdict"] not in ("code_more_supported","other_more_supported","undetermined")
@@ -162,22 +172,29 @@ def validate_response(packet,response):
     positive=[]
     unknown=0
     for row in response["files"]:
-        if (not isinstance(row,dict) or set(row)!={"ref","status","cause","line_start","line_end","quote","reason"}
+        if (not isinstance(row,dict) or set(row)!={"ref","status","cause","line_start","line_end","reason"}
                 or type(row["ref"]) is not int or row["ref"] not in sources or row["ref"] in seen
                 or row["status"] not in ("mechanism_indicated","no_specific_mechanism","unknown")
                 or not isinstance(row["reason"],str) or not 1<=len(row["reason"].strip())<=200):
             return None
         seen.add(row["ref"])
         if row["status"]=="mechanism_indicated":
-            cause,start,end,quote=(row[k] for k in ("cause","line_start","line_end","quote"))
-            lines=sources[row["ref"]]["text"].splitlines()
+            cause,start,end=(row[k] for k in ("cause","line_start","line_end"))
+            lines=sources[row["ref"]]["lines"]
             if (not isinstance(cause,str) or cause not in CAUSES or type(start) is not int or type(end) is not int
-                    or not 1<=start<=end<=len(lines) or not isinstance(quote,str) or not quote.strip()
-                    or quote!="\n".join(lines[start-1:end])):
+                    or not 1<=start<=end<=len(lines)):
                 return None
-            positive.append({"ref":row["ref"],"cause":cause,"line_start":start,"line_end":end})
+            span=lines[start-1:end]
+            if any(type(line[0]) is not int or line[0]!=i or not isinstance(line[1],str)
+                   for i,line in enumerate(span,start)):
+                return None
+            quote="\n".join(line[1] for line in span)
+            if not quote.strip():
+                return None
+            positive.append({"ref":row["ref"],"cause":cause,"line_start":start,"line_end":end,
+                             "source_span_sha256":sha256(quote.encode()).hexdigest()})
         else:
-            if any(row[k] is not None for k in ("cause","line_start","line_end","quote")):
+            if any(row[k] is not None for k in ("cause","line_start","line_end")):
                 return None
             unknown+=row["status"]=="unknown"
     if seen!=set(sources):
