@@ -1,0 +1,105 @@
+"""Actual native harness/ToolExecutor integration; controlled model only.
+
+The case is an exposed regression fixture, not a runtime rule. The app
+and pod are discovered through public tool observations, never labels.
+No semantic correctness claim is made by the acquisition-only Submit.
+"""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from native_baseline import ROOT,native_module
+from native_treatment import execute
+from diagnostic_isolation_probe import metadata_canary,guarded_completion,verify_isolation
+from evidence_ledger import EvidenceLedger
+from asrs_code_defect import oom_source_inquiries
+from observation_helpers import rows
+from performance_code_scope import listed_paths
+from native_receipt_reuse import verify_reuse
+
+
+def main():
+    case="boutique/codedefect/91"
+    ns="boutique"
+    native=native_module(ROOT)
+    with metadata_canary(ROOT/"benchmark"/case) as guard:
+        registry=native.build_tool_registry(native.create_k8s_tools(str(ROOT/"benchmark"/case),
+            system="boutique",fault_category="codedefect"))
+        executor=native.ToolExecutor(registry)
+        listing_args={"resource_type":"pods","namespace":ns,"name":""}
+        raw=executor.execute("GetResources",listing_args)["observation"]
+        eligible=[]
+        for pod in rows(raw,["NAME","READY","STATUS"]):
+            args={"resource_type":"pods","namespace":ns,"name":pod}
+            result=executor.execute("DescribeResource",args)
+            ledger=EvidenceLedger(ns)
+            ledger.append(SimpleNamespace(step_id=1,action_name="DescribeResource",action_input=args,
+                observation=result.get("observation"),error=result.get("error")))
+            offers=oom_source_inquiries(ledger)
+            if offers:
+                eligible.append((args,offers[0][0]["arguments"]["app_name"]))
+        assert len(eligible)==1
+        pod_args,app=eligible[0]
+        paths=listed_paths(executor.execute("ListCodeFiles",{"app_name":app})["observation"],app)
+        assert paths and len(paths)>1
+    assert not guard["label_read_attempts"] and not guard["canary_leaks"] and not guard["prompt_requests"]
+    prompts=[]
+    submitted=False
+    marker="## Recorded CDEA automatic observations\n"
+    def completion(**kw):
+        nonlocal submitted
+        assert not kw.get("response_format")
+        prompt=kw["messages"][0]["content"]
+        prompts.append(prompt)
+        assert kw["max_tokens"]==2048
+        if len(prompts)==1:
+            tool,args="GetResources",listing_args
+        elif len(prompts)==2:
+            tool,args="DescribeResource",pod_args
+        else:
+            assert marker in prompt
+            automatic=json.loads(prompt.rsplit(marker,1)[1])
+            source=[r for r in automatic if r["tool"]=="GetSourceCode" and r["arguments"]["app_name"]==app]
+            if len(source)==len(paths):
+                assert {r["arguments"]["file_path"] for r in source}==set(paths)
+                # The CDEA-only arm must preserve native Submit semantics.
+                # These are controlled hypotheses, not a measured result.
+                tool,args="Submit",{"key_evidence_summary":"Controlled receipt-delivery fixture only.",
+                    "top_3_predictions":[{"rank":i,"root_cause":cause,"fault_object":"app/"+app}
+                    for i,cause in enumerate(("code_memory_leak","code_busy_loop","container_memory_limit_too_low"),1)]}
+                submitted=True
+            else:
+                last=automatic[-1]
+                assert last["tool"] in {"ListCodeFiles","GetSourceCode"} and last["arguments"]["app_name"]==app
+                tool,args=last["tool"],last["arguments"]
+        content="Thought: controlled comparison integration.\nAction: "+tool+"\nAction Input: "+json.dumps(args)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
+            usage=SimpleNamespace(prompt_tokens=10,completion_tokens=5,model_dump=lambda **_:{"prompt_tokens":10,"completion_tokens":5}),
+            model="fixture",id="fixture")
+    with TemporaryDirectory() as tmp:
+        out=Path(tmp)/"arm"
+        with metadata_canary(ROOT/"benchmark"/case) as guard:
+            sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=guarded_completion(completion,guard))))
+            result=execute(ROOT,case,out,cdea=True,asrs=False,settings={"tools":20,"models":20,
+                "diagnostic_tokens":2048,"review_tokens":2048},model="fixture",temperature=.6,qwen=True,sdk=sdk)
+        verify_isolation(guard)
+        ledger=json.loads((out/"ledger.json").read_text())
+        trace=json.loads((out/"trace.json").read_text())
+        advice=json.loads((out/"advice.json").read_text())
+        reads=[r for r in advice if r["status"]=="read"]
+        assert submitted and result["status"]=="accept"
+        assert json.loads((out/"reviews.json").read_text())==[]
+        assert len(reads)==len(paths)+1
+        assert reads[0]["read"]["action"]["tool"]=="ListCodeFiles"
+        assert all(r["trigger"]=="reused_comparison_receipt" for r in reads[1:])
+        assert not any(r.get("trigger")=="investigation_stall" for r in advice)
+        assert result["tools"]==len(paths)+3
+        assert result["model_calls"]==len(prompts)
+        assert verify_reuse(trace,ledger,len(paths),cdea=True)==len(paths)
+        print(json.dumps({"native_comparison_reuse_chain":True,"source_files":len(paths),
+            "automatic_reads":len(reads),"reused_receipts":len(paths),"stall_triggers":0,
+            "actual_tool_calls":result["tools"],"live_model_requests":0,
+            "semantic_correctness_claimed":False}))
+
+if __name__=="__main__":
+    main()

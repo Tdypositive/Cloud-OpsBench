@@ -27,6 +27,7 @@ on:
       - 'research/rca_evidence/runtime/comparison_opportunities.py'
       - 'research/rca_evidence/runtime/test_runtime_generality.py'
       - 'research/rca_evidence/runtime/native_semantic_recovery_smoke.py'
+      - 'research/rca_evidence/runtime/native_comparison_reuse_smoke.py'
       - 'research/rca_evidence/runtime/native_feedback.py'
       - 'research/rca_evidence/runtime/native_context_projection.py'
       - 'research/rca_evidence/runtime/test_native_context_projection.py'
@@ -92,6 +93,8 @@ jobs:
           RCA_NATIVE_CODE_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py combined
           RCA_NATIVE_SKILL_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py cdea
           RCA_NATIVE_STALL_ACQUISITION_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py cdea
+      - name: Verify native comparison continuation from actual reused automatic observations
+        run: python research/rca_evidence/runtime/native_comparison_reuse_smoke.py
       - name: Verify native continuation and recovery after stagnation warning
         run: |
           RCA_NATIVE_CONTINUATION_FIXTURE=resume python research/rca_evidence/runtime/native_treatment_smoke.py asrs
