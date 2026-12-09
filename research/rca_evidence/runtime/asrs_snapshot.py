@@ -340,6 +340,7 @@ def component_conditions(ledger, proposal, component, rule):
 
 def evaluate_snapshot(ledger, proposal, component, rules, *, observable=False):
     from asrs_component_effect import COMPONENT_CAUSES, component_candidate
+    from asrs_code_defect import CAUSES as CODE_CAUSES, code_conditions
     cause = proposal["root_cause"]
     if cause in COMPONENT_CAUSES:
         candidate, info = component_candidate(ledger, proposal)
@@ -355,6 +356,8 @@ def evaluate_snapshot(ledger, proposal, component, rules, *, observable=False):
         candidate, info = runtime_conditions(ledger, proposal, observable=observable)
     elif cause in PERFORMANCE_CAUSES:
         candidate, info = performance_conditions(ledger, proposal, observable=observable)
+    elif cause in CODE_CAUSES and observable:
+        candidate, info = code_conditions(ledger, proposal, observable=True)
     elif cause in rules:
         candidate, info = component_conditions(ledger, proposal, component, rules[cause])
     else:
