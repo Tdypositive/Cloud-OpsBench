@@ -96,6 +96,12 @@ def main():
         assert result["tools"]==len(paths)+3
         assert result["model_calls"]==len(prompts)
         assert verify_reuse(trace,ledger,len(paths),cdea=True)==len(paths)
+        from acquisition_effect_audit import audit_run
+        effect=audit_run(ROOT,out)
+        assert effect["cdea_read_attempts"]==len(reads)
+        assert effect["usable_observations"]==len(reads)
+        assert effect["live_model_requests"]==0
+        print(json.dumps({"native_comparison_effect_audit":{k:v for k,v in effect.items() if k!="reads"}}))
         print(json.dumps({"native_comparison_reuse_chain":True,"source_files":len(paths),
             "automatic_reads":len(reads),"reused_receipts":len(paths),"stall_triggers":0,
             "actual_tool_calls":result["tools"],"live_model_requests":0,
