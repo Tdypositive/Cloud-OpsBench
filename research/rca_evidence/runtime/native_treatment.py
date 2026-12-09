@@ -137,6 +137,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                             if recovery is not None:
                                 prompt+="\nA scoped CDEA recovery read was attempted; inspect its actual recorded return below before choosing the next action."
                                 acquisition.complete_comparison_batch(recovery,agent.remaining)
+                                acquisition.complete_dependency_path(recovery,agent.remaining)
                                 acquisition.complete_effect_context(agent.remaining)
                                 progress.update(state,ledger,registry)
                             if reason!="repeated_invalid_diagnostic_output":
