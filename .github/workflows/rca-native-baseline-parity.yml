@@ -7,6 +7,15 @@ on:
       - 'research/rca_evidence/runtime/native_treatment*.py'
       - 'research/rca_evidence/runtime/native_cdea_acquisition.py'
       - 'research/rca_evidence/runtime/native_semantic_acquisition.py'
+      - 'research/rca_evidence/runtime/asrs_code_defect.py'
+      - 'research/rca_evidence/runtime/code_semantic_review.py'
+      - 'research/rca_evidence/runtime/semantic_shadow.py'
+      - 'research/rca_evidence/runtime/asrs_semantic_stop.py'
+      - 'research/rca_evidence/runtime/semantic_experiment_guard.py'
+      - 'research/rca_evidence/runtime/native_progress.py'
+      - 'research/rca_evidence/runtime/test_asrs_code_defect.py'
+      - 'research/rca_evidence/runtime/test_code_semantic_review.py'
+      - 'research/rca_evidence/runtime/test_native_progress.py'
       - 'research/rca_evidence/runtime/test_native_semantic_acquisition.py'
       - 'research/rca_evidence/runtime/cdea_workload_discovery.py'
       - 'research/rca_evidence/runtime/advisor_plan.py'
@@ -66,6 +75,14 @@ jobs:
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_cdea_receipt_trigger.py'
       - name: Verify lossless context projection
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_context_projection.py'
+      - name: Verify code comparison and skill-cycle recovery in the native runtime
+        run: |
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_asrs_code_defect.py'
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_code_semantic_review.py'
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_progress.py'
+          RCA_NATIVE_CODE_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py asrs
+          RCA_NATIVE_CODE_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py combined
+          RCA_NATIVE_SKILL_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py cdea
       - name: Verify native continuation and recovery after stagnation warning
         run: |
           RCA_NATIVE_CONTINUATION_FIXTURE=resume python research/rca_evidence/runtime/native_treatment_smoke.py asrs
