@@ -149,8 +149,22 @@ def main(positive):
         assert not first["review_attempts"]
         assert result["model_calls"]==len(diagnostics)+len(semantic)+len(numbered)
         assert result["tools"]==len([e for e in ledger])
-        assert len([s for s in trace["steps"] if s["action_type"]=="submit"])== (2 if positive else 1)
-        assert len(events)==(2 if positive else 1)
+        # The archived hold hook records a rejected native Submit as
+        # internal ReviewSubmission; counting final submit actions alone
+        # undercounts actual model-generated submissions.
+        submitted_steps=[s for s in trace["steps"] if s["action_type"]=="submit"
+                         or (s["action_type"]=="internal" and s["action_name"]=="ReviewSubmission")]
+        journal=[json.loads(line) for line in (out/"model.jsonl").read_text().splitlines()]
+        model_submits=[r for r in journal if r.get("request_kind")=="diagnostic"
+                       and isinstance(r.get("text"),str)
+                       and "\nAction: Submit\n" in r["text"]]
+        print(json.dumps({"native_discrimination_final_witness":{
+            "status":result["status"],"actions":[(s["step_id"],s["action_type"],s["action_name"]) for s in trace["steps"]],
+            "event_decisions":[e.get("decision") for e in events],"event_rounds":[e.get("round") for e in events],
+            "model_generated_submit_count":len(model_submits),"semantic_requests":len(semantic),
+            "numbered_requests":len(numbered),"diagnostic_requests":len(diagnostics)}},sort_keys=True))
+        assert len(submitted_steps)==len(model_submits)==len(events)==(2 if positive else 1)
+        assert [s["step_id"] for s in submitted_steps]==[e["round"] for e in events]
         assert result["status"]==("accept" if positive else "abstain")
         assert len(semantic)==(2 if positive else 1) and len(numbered)==int(positive)
         if positive:
