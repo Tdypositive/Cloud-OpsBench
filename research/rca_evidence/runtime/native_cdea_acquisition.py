@@ -1,9 +1,10 @@
 """Native-loop CDEA acquisition, shared by the CDEA-only and combined arms.
 
 Rank independently admitted validator batches over the complete actual
-ledger. Perform at most one additional read per new native observation,
-or once per evidence version at a genuine investigation stall, then expose
- the receipt in the next diagnostic prompt. No Submit handling,
+ledger. Start one scoped read per new native observation or recovery trigger.
+A selected source comparison batch can finish before the next diagnostic
+request, with each read independently replanned, admitted and charged.
+No Submit handling,
 semantic review, root-cause acceptance, or ASRS stopping control here.
 """
 from advisor_plan import candidate_choices
@@ -62,6 +63,49 @@ class NativeCDEA:
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
         self.records.append(record)
         return self._acquire(record,remaining_models,recovery=False)
+
+    def complete_comparison_batch(self,read,remaining_models):
+        """Finish one selected same-app displayed-source batch, without a model reread.
+
+        Re-evaluate after each actual read. Do not continue if a different
+        higher-priority validator goal appears or a receipt is not observed.
+        Bound continuation by the displayed source inventory and budget.
+        """
+        from performance_semantic_review import MAX_FILES
+        if not read or read.get("status")!="read":
+            return 0
+        completed=0
+        app=None
+        for _ in range(MAX_FILES):
+            latest=read.get("receipt",{})
+            previous=next((r for r in reversed(self.records) if r.get("read") is read),None)
+            args=latest.get("args",{})
+            if (not previous or previous.get("acquisition_scope")!="semantic_comparison_input_not_causal_proof"
+                    or latest.get("tool") not in {"ListCodeFiles","GetSourceCode"}
+                    or latest.get("status")!="observed" or latest.get("error")
+                    or not self.ledger.entries or self.ledger.entries[-1]!=latest
+                    or type(latest.get("step")) is not int or latest["step"]>=0
+                    or not isinstance(args.get("app_name"),str) or not args["app_name"]):
+                break
+            if app is None:
+                app=args["app_name"]
+            if args["app_name"]!=app or latest["step"] in self.consumed_comparison_receipts:
+                break
+            from performance_code_scope import ledger_source_scope
+            scope=ledger_source_scope(self.ledger,app)
+            if (scope["status"] not in {"listed_no_verified_source","partial_listed_sources_observed"}
+                    or type(scope["listed_count"]) is not int or not 0<scope["listed_count"]<=MAX_FILES
+                    or scope["listed_count"]-scope["observed_count"]>self.tools.remaining):
+                break
+            self.consumed_comparison_receipts.add(latest["step"])
+            record={"source_step":self.last_native_ref,"trigger":"selected_comparison_batch_continuation",
+                    "comparison_source_ref":latest["step"],"status":"no_admitted_read","read":None}
+            self.records.append(record)
+            read=self._acquire(record,remaining_models,recovery=False,comparison_app=app)
+            if not read or read.get("status")!="read":
+                break
+            completed+=1
+        return completed
 
     def advance_reused_comparison(self,step,remaining_models):
         """One fresh scoped comparison read after actual reuse of our latest receipt.

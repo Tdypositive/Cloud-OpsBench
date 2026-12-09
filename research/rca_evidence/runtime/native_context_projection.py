@@ -2,9 +2,11 @@
 
 Only exact, successfully observed same-request/same-content copies can be
 replaced by a reference to the first full observation in the SAME prompt.
-No distinct observation, conflicting receipt, unsuccessful response, action,
-thought, ASRS event, or original trace is deleted. The evidence ledger and
-native CaseState are never mutated. This is not semantic summarization.
+No distinct observation, conflicting receipt or unsuccessful response is
+deleted. Verified no-op reuse is rendered as a nonexecutable reference, with
+only the latest model thought for that receipt. Full actions and thoughts
+remain in the original trace. The evidence ledger and native state are never
+mutated. No generated evidence summary is substituted for raw observations.
 """
 from dataclasses import replace
 from hashlib import sha256
@@ -51,6 +53,65 @@ def project_history(history):
     return projected,references
 
 
-def project_state(state):
+def project_reuse_history(history,ledger):
+    """Render verified no-op reuse as references, not executable examples.
+
+    Keep the latest thought for each immutable receipt. Older thoughts on
+    the same reused receipt are model text, not tool evidence; the exact
+    original history remains in the private trace. Preserve errors and
+    unverified or conflicting references unchanged.
+    """
+    if ledger is None:
+        return history,[]
+    by_ref={e["step"]:e for e in ledger.entries}
+    native={s.step_id:s for s in history}
+    matches={}
+    for step in history:
+        if step.action_type!="internal" or step.action_name!="ReuseObservation" or step.error:
+            continue
+        args=step.action_input
+        if not isinstance(args,dict) or type(args.get("source_step")) is not int:
+            continue
+        ref=args["source_step"]
+        source=by_ref.get(ref)
+        if (not source or source["status"]!="observed" or source.get("error")
+                or source["tool"]!=args.get("requested_tool") or source["args"]!=args.get("requested_arguments")
+                or source["observation_sha256"]!=args.get("observation_sha256")
+                or ref==0 or step.step_id in by_ref):
+            continue
+        raw=ledger.raw(ref)
+        if not isinstance(raw,str) or sha256(raw.encode()).hexdigest()!=source["observation_sha256"]:
+            continue
+        related=[e for e in ledger.entries if e["tool"]==source["tool"] and e["args"]==source["args"]]
+        if any(e["status"]!="observed" or e.get("error") or e["observation_sha256"]!=source["observation_sha256"] for e in related):
+            continue
+        if ref>0 and (ref>=step.step_id or ref not in native or native[ref].action_type!="tool"
+                      or native[ref].observation!=raw):
+            continue
+        matches[step.step_id]=ref
+    last={ref:step for step,ref in matches.items()}
+    projected,changes=[],[]
+    for step in history:
+        if step.step_id not in matches:
+            projected.append(step)
+            continue
+        ref=matches[step.step_id]
+        message=("Prior read reused the unchanged observation at "+
+                 ("native Step " if ref>0 else "automatic receipt ")+str(ref)+
+                 ". No new tool evidence; consult that complete observation.")
+        thought=step.thought if last[ref]==step.step_id else None
+        projected.append(replace(step,action_type="receipt_reference",observation=message,thought=thought))
+        changes.append({"step":step.step_id,"source_step":ref,"kind":"verified_reuse_reference",
+                        "older_model_thought_omitted":thought is None and bool(step.thought)})
+    return projected,changes
+
+
+def project_state(state,ledger=None):
     history,references=project_history(state.history)
+    # Validate the source against the original history before projecting it.
+    reuse_view,reuse_refs=project_reuse_history(state.history,ledger)
+    if reuse_refs:
+        replaced={s.step_id:s for s in reuse_view if s.action_type=="receipt_reference"}
+        history=[replaced.get(s.step_id,s) for s in history]
+    references+=reuse_refs
     return (replace(state,history=history) if references else state),references

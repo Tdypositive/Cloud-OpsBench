@@ -143,6 +143,35 @@ class CodeReviewTest(unittest.TestCase):
                 r["packet_id"]="stale"
             self.assertIsNone(validate_response(packet,r),change)
 
+    def test_presentation_normalization_does_not_relax_evidence(self):
+        from semantic_response_normalization import normalize_code_response
+        self.positive_effect()
+        c,_,p=self.evaluated()
+        packet=p["packet"]
+        response=self.response(packet)
+        response["rationale"]="Explanation. "*100
+        response["files"][0]["reason"]="Reason. "*100
+        original=deepcopy(response)
+        self.assertIsNone(validate_response(packet,response))
+        checked=normalize_code_response(packet,response)
+        self.assertEqual(checked["normalization_edits"],["file_reason_presentation_length","rationale_presentation_length"])
+        self.assertEqual(response,original)
+        self.assertTrue(packet_qualification(packet,checked,c)["qualified"])
+        self.assertFalse(checked["native_acceptance_authorized"])
+        for change in ("missing_rationale","invalid_type","wrong_effect","missing_file","stale_packet"):
+            bad=deepcopy(response)
+            if change=="missing_rationale":
+                bad["rationale"]=""
+            elif change=="invalid_type":
+                bad["rationale"]=["text"]
+            elif change=="wrong_effect":
+                bad["effect_quote"]="invented"
+            elif change=="missing_file":
+                bad["files"].pop()
+            else:
+                bad["packet_id"]="stale"
+            self.assertIsNone(normalize_code_response(packet,bad),change)
+
     def test_numbered_source_citations_resolve_actual_receipt_without_model_quote(self):
         from hashlib import sha256
         from code_semantic_review import review_prompt

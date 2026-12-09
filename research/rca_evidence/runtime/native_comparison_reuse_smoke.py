@@ -91,11 +91,11 @@ def main():
         assert json.loads((out/"reviews.json").read_text())==[]
         assert len(reads)==len(paths)+1
         assert reads[0]["read"]["action"]["tool"]=="ListCodeFiles"
-        assert all(r["trigger"]=="reused_comparison_receipt" for r in reads[1:])
+        assert all(r["trigger"]=="selected_comparison_batch_continuation" for r in reads[1:])
         assert not any(r.get("trigger")=="investigation_stall" for r in advice)
         assert result["tools"]==len(paths)+3
         assert result["model_calls"]==len(prompts)
-        assert verify_reuse(trace,ledger,len(paths),cdea=True)==len(paths)
+        assert len(prompts)==3 and verify_reuse(trace,ledger,0,cdea=True)==0
         # The historical engine binds restored imports to a temporary
         # workspace for the process lifetime. Reopen in a fresh process,
         # not after the native execution has removed its workspace.
@@ -112,8 +112,8 @@ def main():
         assert effect["displayed_source_batches_completed"]==1
         assert effect["new_displayed_files"]==len(paths)
         print(json.dumps({"native_comparison_effect_audit":{k:v for k,v in effect.items() if k!="reads"}}))
-        print(json.dumps({"native_comparison_reuse_chain":True,"source_files":len(paths),
-            "automatic_reads":len(reads),"reused_receipts":len(paths),"stall_triggers":0,
+        print(json.dumps({"native_comparison_batch_without_model_reread":True,"source_files":len(paths),
+            "automatic_reads":len(reads),"reused_receipts":0,"stall_triggers":0,
             "actual_tool_calls":result["tools"],"live_model_requests":0,
             "semantic_correctness_claimed":False}))
 

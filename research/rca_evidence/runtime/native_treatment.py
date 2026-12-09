@@ -120,7 +120,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                         acquired=acquisition.advance(agent.remaining)
                         if acquired is None and state.history:
                             acquired=acquisition.advance_reused_comparison(state.history[-1],agent.remaining)
-                    view,_=project_state(state) if cdea else (state,[])
+                        acquisition.complete_comparison_batch(acquired,agent.remaining)
+                    view,_=project_state(state,ledger) if cdea else (state,[])
                     prompt=base.build(view)
                     if held_feedback is not None:
                         prompt+=held_feedback.render(state,ledger,hooks.events,hooks.pending)
@@ -132,12 +133,14 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                             prompt+=guidance(reason)
                             if recovery is not None:
                                 prompt+="\nA scoped CDEA recovery read was attempted; inspect its actual recorded return below before choosing the next action."
+                                acquisition.complete_comparison_batch(recovery,agent.remaining)
                                 progress.update(state,ledger)
                     # A combined-arm automatic read is not a native history
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
                                 "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
                     if automatic:
+                        prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False)
                     return prompt
             # Reuse is CDEA acquisition control, not ASRS stopping control.

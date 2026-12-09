@@ -84,7 +84,8 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
         return None
     domain=info.get("validator")
     if domain=="snapshot_code_defect_context":
-        from code_semantic_review import prepare_packet as prepare,review_prompt as prompt,validate_response as validate
+        from code_semantic_review import prepare_packet as prepare,review_prompt as prompt
+        from semantic_response_normalization import normalize_code_response as validate
     elif domain=="snapshot_performance_context":
         prepare,prompt,validate=prepare_packet,review_prompt,normalize_response
     else:

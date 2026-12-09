@@ -62,3 +62,34 @@ def normalize_response(packet, response):
     return dict(checked,normalization_edits=sorted(set(edits)),
                 relocated_source_locations=sorted(locations,key=lambda row:row["ref"]),
                 normalization_scope="presentation_only_not_semantic_proof")
+
+
+def normalize_code_response(packet, response):
+    """Repair only excessive presentation length in the code comparator.
+
+    Keep the original response in the journal. Never fill missing text,
+    coerce types, adjust a source span, effect quotation or verdict.
+    """
+    from code_semantic_review import validate_response as validate
+    checked=validate(packet,response)
+    if checked is not None:
+        return dict(checked,normalization_edits=[],normalization_scope="none")
+    if not isinstance(packet,dict) or not isinstance(response,dict) or not isinstance(response.get("files"),list):
+        return None
+    copy=deepcopy(response)
+    edits=[]
+    def bound_text(obj,key,limit,tag):
+        value=obj.get(key)
+        if isinstance(value,str) and len(value.strip())>limit:
+            obj[key]=value.strip()[:limit]
+            edits.append(tag)
+    bound_text(copy,"rationale",600,"rationale_presentation_length")
+    for row in copy["files"]:
+        if not isinstance(row,dict):
+            return None
+        bound_text(row,"reason",200,"file_reason_presentation_length")
+    checked=validate(packet,copy)
+    if checked is None or not edits:
+        return None
+    return dict(checked,normalization_edits=sorted(set(edits)),
+                normalization_scope="presentation_only_not_semantic_proof")

@@ -48,6 +48,32 @@ class ProjectionTests(unittest.TestCase):
         self.assertIs(view,state)
         self.assertEqual(refs,[])
 
+    def test_verified_reuse_is_not_rendered_as_action_and_older_thought_is_compact(self):
+        from native_context_projection import project_reuse_history
+        from test_native_receipt_reuse import Ledger
+        ledger=Ledger()
+        raw="complete source\n"*100
+        ledger.add(-1,raw)
+        e=ledger.entries[0]
+        args={"source_step":-1,"requested_tool":e["tool"],"requested_arguments":e["args"],
+              "observation_sha256":e["observation_sha256"]}
+        history=[Step(1,"reference",action_type="internal",action_name="ReuseObservation",
+                      action_input=args,thought="old reasoning"*100),
+                 Step(2,"reference",action_type="internal",action_name="ReuseObservation",
+                      action_input=args,thought="latest reasoning"),
+                 Step(3,"distinct observation",action_input={"app_name":"other"})]
+        view,refs=project_state(State(history),ledger)
+        self.assertEqual(len(refs),2)
+        self.assertTrue(all(s.action_type=="receipt_reference" for s in view.history[:2]))
+        self.assertIsNone(view.history[0].thought)
+        self.assertEqual(view.history[1].thought,"latest reasoning")
+        self.assertEqual(history[0].thought,"old reasoning"*100)
+        self.assertEqual(history[0].action_type,"internal")
+        self.assertIs(view.history[2],history[2])
+        self.assertEqual(ledger.raw(-1),raw)
+        ledger.add(-2,"conflict")
+        self.assertEqual(project_reuse_history(history,ledger),(history,[]))
+
     def test_short_unknown_and_internal_not_projected(self):
         args={}
         state=State([Step(1,"No recent logs found for app",action_input=args),
