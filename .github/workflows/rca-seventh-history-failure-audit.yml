@@ -16,6 +16,11 @@ jobs:
           ref: fc3d85742f0f161df7130a525f2e5f67826e989a
           path: frozen
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5cc8ced7251676c118e73a85b56fdb0f33aca4b4
+          path: current
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -142,10 +147,17 @@ jobs:
           (base/"seventh-history-summary.json").write_text(json.dumps(out,indent=2))
           print(json.dumps({"seventh_history_summary":out["seventh_history_summary"]}))
           PY
+      - name: Replay current evidence gate on seventh-round archived drafts
+        run: |
+          base="$RUNNER_TEMP/seventh-audit"
+          python current/research/rca_evidence/runtime/seventh_failure_replay.py --frozen "$PWD/frozen" --runs "$base/runs" --aggregate "$base/aggregate" > "$base/current-gate.jsonl"
+          cat "$base/current-gate.jsonl"
       - uses: actions/upload-artifact@v4
         with:
           name: seventh-history-structural-failure-audit
-          path: ${{ runner.temp }}/seventh-audit/seventh-history-summary.json
+          path: |
+            ${{ runner.temp }}/seventh-audit/seventh-history-summary.json
+            ${{ runner.temp }}/seventh-audit/current-gate.jsonl
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored data
