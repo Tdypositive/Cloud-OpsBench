@@ -301,6 +301,8 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
                    and latest["step"] not in seen_native_refs and new_native_receipt(ledger,registry))
         if latest and latest["step"]>0:
             seen_native_refs.add(latest["step"])
+        from cdea_goal_disposition import goal_disposition
+        counts.update(goal_disposition(ledger,registry,remaining,plan,fresh))
         if fresh and plan is None and remaining:
             candidate=dependency_plan(ledger,registry,remaining,proactive=True)
             if candidate["wire"]:
