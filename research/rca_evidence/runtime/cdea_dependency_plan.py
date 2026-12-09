@@ -13,37 +13,30 @@ from observation_helpers import action_key
 
 def dependency_plan(ledger, registry, remaining, *, proactive=False):
     from asrs_performance import performance_context
-    from asrs_code_defect import app_binding, scoped_oom_observations
+    from asrs_code_defect import app_binding
     from asrs_scheduling import observed_rows
     from performance_code_scope import listed_paths
     from code_semantic_review import effect_context
-    from evidence_ledger import described_pod
-    from observation_helpers import resource_type
+    from cdea_observation_goals import resource_comparison_goals
 
     empty={"scope":"conditional_observation_channel_plan_not_causal_proof",
-           "decision":None,"wire":None,"basis_refs":[],"deferred_actions":0}
+           "decision":None,"wire":None,"basis_refs":[],"deferred_actions":0,"comparison_goal":None}
     if remaining<=0:
         return empty
     context=performance_context(ledger,observable=True)
     # Names are taken only from validated actual observations, never case
     # metadata, fault labels or guessed future resource identifiers.
-    anchors={}
-    if not context["source_conflicts"] and context["source_ref"] is not None:
+    goals=resource_comparison_goals(ledger)
+    anchors={app:set().union(*map(set,dimensions.values())) for app,dimensions in goals.items()}
+    if not proactive and not context["source_conflicts"] and context["source_ref"] is not None:
         for row in context["rows"]:
-            if (row["target"].startswith("app/") and set(row["categories"])-{"unclassified"}
-                    and (not proactive or row.get("cpu_signal"))):
+            if row["target"].startswith("app/") and set(row["categories"])-{"unclassified"}:
                 anchors.setdefault(row["target"][4:],set()).add(context["source_ref"])
     for e,raw in observed_rows(ledger):
         app=e["args"].get("app_name")
         if not proactive and e["tool"]=="ListCodeFiles" and listed_paths(raw,app):
             if effect_context(ledger,app)["status"]=="positive_scoped_effect":
                 anchors.setdefault(app,set()).add(e["step"])
-        if proactive and e["tool"]=="DescribeResource" and resource_type(e["args"])=="pods":
-            target=(described_pod(raw).get("labels") or {}).get("app")
-            if isinstance(target,str) and target:
-                effects,conflicts=scoped_oom_observations(ledger,target)
-                if effects and not conflicts:
-                    anchors.setdefault(target,set()).update(item["ref"] for item in effects)
     observed={e["step"] for e in ledger.entries if e["status"]=="observed" and not e.get("error")}
     attempted=set()
     for e in ledger.entries:
@@ -132,5 +125,12 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False):
     if chosen is not None and not actions[chosen].prerequisites<=known:
         raise RuntimeError("Conditional action was selected before prerequisites")
     wire,basis=wires[chosen] if chosen is not None else (None,[])
-    return dict(empty,decision=decision,wire=wire,basis_refs=basis,
+    goal=None
+    if wire is not None:
+        app=wire["arguments"].get("app_name") or wire["arguments"].get("service_name") or wire["arguments"].get("name")
+        if wire["tool"]=="GetAppYAML" and app in goals:
+            goal={"app":app,"complementary_channel":"workload_configuration",
+                  "observed_resource_dimensions":goals[app],
+                  "scope":"comparison_opportunity_not_validated_mechanism"}
+    return dict(empty,decision=decision,wire=wire,basis_refs=basis,comparison_goal=goal,
                 deferred_actions=sum(not a.prerequisites<=known for a in actions.values()))
