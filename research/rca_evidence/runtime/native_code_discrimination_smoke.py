@@ -122,6 +122,19 @@ def main(positive):
         ledger=json.loads((out/"ledger.json").read_text())
         trace=json.loads((out/"trace.json").read_text())
         first=events[0]
+        if "semantic_discrimination_result" not in first:
+            from asrs_obstacles import code_discrimination
+            print(json.dumps({"native_code_discrimination_blocked":{
+                "status":result["status"],"decision":first.get("decision"),
+                "obstacle":first.get("diagnostic_obstacle"),"reachability":first.get("native_gap_reachability"),
+                "plan_selected":(first.get("runtime_plan") or {}).get("selected") is not None,
+                "discrimination_plan":(first.get("semantic_discrimination_plan") or {}).get("reason"),
+                "discrimination_selected":(first.get("semantic_discrimination_plan") or {}).get("selected") is not None,
+                "strict_followups":len(first.get("strict_followups",[])),
+                "semantic_verdict":(first.get("performance_semantic_shadow") or {}).get("comparative_verdict"),
+                "ledger_tools":[(e["step"],e["tool"],e["status"]) for e in ledger],
+                "scope_log_calls":len(scoped_calls),"semantic_calls":len(semantic),
+                "diagnostic_calls":len(diagnostics)}},sort_keys=True))
         assert first["diagnostic_obstacle"]["kind"]=="semantic_uncertainty"
         assert first["semantic_discrimination_result"]["material_packet_changed"] is positive
         assert first["semantic_discrimination_result"]["read_status"]=="read"
