@@ -141,6 +141,9 @@ def snapshot_read_probe(ledger, wire, registry, native, runtime, remaining, reas
     assert planner.recover(reason,1) is None
     assert tools.calls==1
     version_changed=cdea_evidence_version(fork,registry)!=version_before
+    from cdea_comparison_inputs import comparison_inputs
+    comparison=comparison_inputs(fork)
+    new_comparison_input=bool(comparison and any(i["ref"]==receipt["step"] for a in comparison["applications"] for i in a["inputs"]))
     if not same_action:
         return {"tool":tool,"executed_calls":tools.calls,"runtime_selection_matches":False,
                 "historical_ledger_unchanged":True,"actual_tool":result["action"]["tool"]}
@@ -159,6 +162,7 @@ def snapshot_read_probe(ledger, wire, registry, native, runtime, remaining, reas
     return {"tool":tool,"executed_calls":tools.calls,"runtime_selection_matches":same_action,
             "historical_ledger_unchanged":True,"negative_receipt_appended":True,
             "observed_version_changed":version_changed,
+            "new_receipt_visible_in_cross_channel_index":new_comparison_input,
             "next_dependency_action_available":bool(next_plan["wire"]),
             "next_dependency_deferred_actions":next_plan["deferred_actions"],
             "observed":status=="observed",
@@ -181,6 +185,8 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
     from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
     from native_semantic_acquisition import evidence_index, observed_signal_index, observed_signal_prompt
     from cdea import advice_decision
+    from cdea_comparison_inputs import comparison_inputs,comparison_inputs_prompt
+    from cdea_dependency_plan import dependency_plan
 
     trace = read(path / "trace.json")
     result = read(path / "result.json")
@@ -260,6 +266,23 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
             counts["submission_with_source_index"] += bool(source_index)
             counts["submission_with_observed_signals"] += bool(signal_rows)
             counts["submission_with_quantitative_signals"] += quantitative
+        cross= comparison_inputs(ledger)
+        counts["cross_channel_prefixes"] += bool(cross)
+        counts["cross_channel_chars"] += len(comparison_inputs_prompt(ledger))
+        counts["submission_with_cross_channel_inputs"] += bool(is_submit and cross)
+        if cross:
+            counts["cross_channel_configuration_prefixes"] += any(
+                i["source"]=="GetAppYAML" for a in cross["applications"] for i in a["inputs"])
+        # Audit normal-path opportunities without activating them. No new
+        # tool call, no future observations and no counterfactual trajectory.
+        plan,_=planner._plan() if remaining else (None,0)
+        material=planner._material_recovery_checks(plan[1]) if plan else []
+        if not material and remaining:
+            candidate=dependency_plan(ledger,registry,remaining)
+            counts["normal_shadow_eligible_prefixes"] += bool(candidate["wire"])
+            counts["normal_shadow_deferred_prefixes"] += bool(candidate["wire"] and candidate["deferred_actions"])
+            if candidate["wire"]:
+                counts["normal_shadow_selected:"+candidate["wire"]["tool"]] += 1
         reason = progress.update(state, ledger, registry)
         if reason:
             counts["detector_warning:" + reason] += 1
