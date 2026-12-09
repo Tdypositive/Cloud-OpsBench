@@ -67,9 +67,14 @@ class NativeCDEA:
         record["deferred_aggregate_discovery_count"]=len(deferred)
         planned=candidate_choices(evaluated,self.ledger,self.registry,self.tools.remaining,
                                   defer_aggregate_only_discovery=True)
+        from native_semantic_acquisition import prefer_semantic_inputs
+        planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining)
         if planned is None:
             return None
         question,checks,refs=planned
+        record["acquisition_scope"]=("semantic_comparison_input_not_causal_proof"
+            if all(c.role=="semantic_comparison_input" for c in checks)
+            else "declared_native_tests_or_scoped_discovery")
         decision=advice_decision(question,checks,self.tools.remaining,"cdea")
         record["decision"]=decision
         chosen=next((check for check in checks if check.signature==decision.get("selected")),None)
