@@ -3,7 +3,7 @@ on:
   push:
     branches: [research/rca-cdea-quality-first]
     paths:
-      - 'research/rca_evidence/runtime/expanded_native_cohort.py'
+      - 'research/rca_evidence/runtime/**'
       - '.github/workflows/rca-expanded-native-preflight.yml'
 permissions:
   contents: read
