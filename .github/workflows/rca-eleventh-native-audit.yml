@@ -2,7 +2,9 @@ name: RCA eleventh frozen result and trajectory audit (offline)
 on:
   push:
     branches: [research/rca-cdea-quality-first]
-    paths: ['.github/workflows/rca-eleventh-native-audit.yml']
+    paths:
+      - '.github/workflows/rca-eleventh-native-audit.yml'
+      - 'research/rca_evidence/audits/eleventh_qualification_delivery.py'
 permissions:
   contents: read
   actions: read

@@ -135,6 +135,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                                 prompt+="\nA scoped CDEA recovery read was attempted; inspect its actual recorded return below before choosing the next action."
                                 acquisition.complete_comparison_batch(recovery,agent.remaining)
                                 progress.update(state,ledger)
+                    if cdea:
+                        from native_semantic_acquisition import evidence_index_prompt
+                        prompt+=evidence_index_prompt(ledger)
                     # A combined-arm automatic read is not a native history
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],

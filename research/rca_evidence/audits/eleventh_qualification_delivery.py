@@ -26,6 +26,10 @@ def main(frozen,current,runs,structural,out):
         current/"research/rca_evidence/runtime/semantic_response_normalization.py")
     normalization=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(normalization)
+    spec=importlib.util.spec_from_file_location("current_native_semantic_acquisition",
+        current/"research/rca_evidence/runtime/native_semantic_acquisition.py")
+    acquisition=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(acquisition)
     outcomes=[]
     deliveries=[]
     for row in read(structural)["rows"]:
@@ -73,6 +77,10 @@ def main(frozen,current,runs,structural,out):
             item={"case":case,"arm":arm,"historical_status":row["status"],
                   "historical_draft_correct":row["terminal"]["draft_correct"],
                   "same_packet_verified":True,"normalized_valid":review is not None,
+                  "normalized_verdict":review.get("comparative_verdict") if review else None,
+                  "normalized_selected_cause":review.get("selected_cause") if review else None,
+                  "normalized_effect_ref":review.get("effect_ref") if review else None,
+                  "normalized_effect_id":review.get("effect_id") if review else None,
                   "eligibility":checked["decision"],"required_next_action":checked["required_next_action"],
                   "reasons":checked["reasons"],"final_acceptance_established":False,
                   "new_model_requests":0}
@@ -88,6 +96,9 @@ def main(frozen,current,runs,structural,out):
         auto=json.loads(prompt.rsplit(marker,1)[1]) if marker in prompt else []
         visible_auto={r["ref"]:r for r in auto}
         preds=result["predictions"]
+        index=acquisition.evidence_index(ledger)
+        print(json.dumps({"eleventh_cdea_index_replay":{"case":case,"arm":arm,
+            "index":index,"scope":"fixed_archived_observations_not_new_diagnosis"}},sort_keys=True))
         for p in preds:
             if p["root_cause"] not in CAUSES or not p["fault_object"].startswith("app/"):
                 continue

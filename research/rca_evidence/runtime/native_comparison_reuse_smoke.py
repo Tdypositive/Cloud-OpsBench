@@ -62,6 +62,13 @@ def main():
             source=[r for r in automatic if r["tool"]=="GetSourceCode" and r["arguments"]["app_name"]==app]
             if len(source)==len(paths):
                 assert {r["arguments"]["file_path"] for r in source}==set(paths)
+                assert "## CDEA evidence receipt index" in prompt
+                index=json.loads(prompt.split("## CDEA evidence receipt index\n",1)[1]
+                    .split("\n",1)[1].split("\n\n",1)[0])
+                target=next(r for r in index["applications"] if r["app"]==app)
+                assert target["source_status"]=="all_listed_sources_observed"
+                assert target["observed_files"]==len(paths)
+                assert any(r.get("kind")=="scoped_container_oom" for r in target["positive_effects"])
                 # The CDEA-only arm must preserve native Submit semantics.
                 # These are controlled hypotheses, not a measured result.
                 tool,args="Submit",{"key_evidence_summary":"Controlled receipt-delivery fixture only.",

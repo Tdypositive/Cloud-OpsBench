@@ -54,5 +54,52 @@ class SemanticAcquisitionTest(unittest.TestCase):
             self.assertIs(prefer_semantic_inputs(speculative,[],None,None,2),speculative)
 
 
+class EvidenceIndexTest(unittest.TestCase):
+    def test_scoped_typed_effect_and_partial_source_without_causal_claim(self):
+        import json
+        from evidence_ledger import EvidenceLedger
+        from test_asrs_code_defect import add,listing,manifest
+        from native_semantic_acquisition import evidence_index,evidence_index_prompt
+        ledger=EvidenceLedger("boutique")
+        self.assertIsNone(evidence_index(ledger))
+        add(ledger,"GetAppYAML",{"app_name":"demo"},manifest())
+        add(ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo")
+        metric="FILESYSTEM_WRITE_SURGE [fs_write_bytes] | Normal=0.00B/s -> Current=130908.56B/s (New Spike) | Peak=365007.86B/s"
+        alert={"status":"has_anomalies","alert_count":1,"alerts":[
+            {"type":"Service","name":"demo","status":"ABNORMAL",
+             "time_range":"2025-12-25 23:59:00 ~ 2025-12-26 00:01:00","evidence":[metric]}]}
+        add(ledger,"GetAlerts",{},json.dumps(alert))
+        index=evidence_index(ledger)
+        row,=index["applications"]
+        self.assertEqual(row["object_binding"],"supported")
+        self.assertEqual(row["source_status"],"partial_listed_sources_observed")
+        self.assertEqual(row["observed_files"],1)
+        self.assertEqual(row["positive_effects"],[{"ref":4,"tool":"GetAlerts",
+            "compatible_code_causes":["code_excessive_file_writes"],
+            "scope":"typed_effect_compatibility_not_cause_proof"}])
+        text=evidence_index_prompt(ledger)
+        self.assertIn("not a proposed root cause",text)
+        self.assertNotIn(metric,text)
+        self.assertEqual(len(ledger.entries),4)
+        # The conflict remains visible rather than selecting one of two
+        # returns. No hypothetical absence/refutation is manufactured.
+        add(ledger,"GetAlerts",{},json.dumps(alert|{"alerts":[],"alert_count":0}))
+        row,=evidence_index(ledger)["applications"]
+        self.assertEqual(row["effect_status"],"conflicting_effect_observations")
+        self.assertEqual(row["positive_effects"],[])
+
+    def test_listing_without_identity_or_effect_does_not_create_support(self):
+        from evidence_ledger import EvidenceLedger
+        from test_asrs_code_defect import add,listing
+        from native_semantic_acquisition import evidence_index
+        ledger=EvidenceLedger("boutique")
+        add(ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        row,=evidence_index(ledger)["applications"]
+        self.assertEqual(row["object_binding"],"unknown")
+        self.assertEqual(row["observed_files"],0)
+        self.assertEqual(row["positive_effects"],[])
+
+
 if __name__=="__main__":
     unittest.main()
