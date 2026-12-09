@@ -11,12 +11,14 @@ from cdea_actions import validated_arguments, select_check
 from observation_helpers import action_key
 
 
-def dependency_plan(ledger, registry, remaining):
+def dependency_plan(ledger, registry, remaining, *, proactive=False):
     from asrs_performance import performance_context
-    from asrs_code_defect import app_binding
+    from asrs_code_defect import app_binding, scoped_oom_observations
     from asrs_scheduling import observed_rows
     from performance_code_scope import listed_paths
     from code_semantic_review import effect_context
+    from evidence_ledger import described_pod
+    from observation_helpers import resource_type
 
     empty={"scope":"conditional_observation_channel_plan_not_causal_proof",
            "decision":None,"wire":None,"basis_refs":[],"deferred_actions":0}
@@ -28,13 +30,20 @@ def dependency_plan(ledger, registry, remaining):
     anchors={}
     if not context["source_conflicts"] and context["source_ref"] is not None:
         for row in context["rows"]:
-            if row["target"].startswith("app/") and set(row["categories"])-{"unclassified"}:
+            if (row["target"].startswith("app/") and set(row["categories"])-{"unclassified"}
+                    and (not proactive or row.get("cpu_signal"))):
                 anchors.setdefault(row["target"][4:],set()).add(context["source_ref"])
     for e,raw in observed_rows(ledger):
         app=e["args"].get("app_name")
-        if e["tool"]=="ListCodeFiles" and listed_paths(raw,app):
+        if not proactive and e["tool"]=="ListCodeFiles" and listed_paths(raw,app):
             if effect_context(ledger,app)["status"]=="positive_scoped_effect":
                 anchors.setdefault(app,set()).add(e["step"])
+        if proactive and e["tool"]=="DescribeResource" and resource_type(e["args"])=="pods":
+            target=(described_pod(raw).get("labels") or {}).get("app")
+            if isinstance(target,str) and target:
+                effects,conflicts=scoped_oom_observations(ledger,target)
+                if effects and not conflicts:
+                    anchors.setdefault(target,set()).update(item["ref"] for item in effects)
     observed={e["step"] for e in ledger.entries if e["status"]=="observed" and not e.get("error")}
     attempted=set()
     for e in ledger.entries:
@@ -90,6 +99,11 @@ def dependency_plan(ledger, registry, remaining):
                               ("GetRecentLogs",{"namespace":ledger.namespace,"service_name":app}))),
             ("dependency_topology",(("GetServiceDependencies",{"service_name":app}),)),
         )
+        if proactive:
+            # Early acquisition requires a typed observed resource signal
+            # and a specific complementary input, not any alert or any
+            # unattempted tool. Keep broad channel exploration stall-only.
+            channels=channels[:1]
         for channel,alternatives in channels:
             # Treat a prior attempt at any alternative as exhausted for this
             # conservative recovery policy, not as proof of normality.
