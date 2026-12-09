@@ -12,7 +12,7 @@ from cdea import Action, Branch, Question, select
 from cdea_actions import select_check, validated_arguments
 
 
-def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False, multi_candidate=False, include_semantic_sources=True):
+def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False, multi_candidate=False, include_semantic_sources=True, material_only=False):
     attempted = frozenset(attempted)
     groups, wires, outputs, branches = [], {}, {}, []
     distinct_batches = {}
@@ -25,7 +25,8 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     if investigate_competitors:
         from asrs_competition_plan import competition_gaps
         competition = competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining,
-                                       include_material=include_material_rivals, include_capture_context=include_capture_context)
+                                       include_material=include_material_rivals, include_capture_context=include_capture_context,
+                                       material_only=material_only)
         competition_mode = competition["active"]
         if competition_mode:
             # The lead's local BML needs no more reads. This does not
@@ -203,7 +204,8 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
         from asrs_bounded import graded_decide
         from asrs_component_effect import component_certificate_read_plan
         current = graded_decide(evaluated, proposed=proposed, format_valid=True,
-            remaining_tools=remaining, remaining_models=0, competition=competition)
+            remaining_tools=remaining, remaining_models=0, competition=competition,
+            observable=material_only)
         if current.get("terminal_status") == "provisionally_resolved":
             candidate, info = next((c, d) for c, d in evaluated if c.identity == proposed)
             extra, action = component_certificate_read_plan(ledger, candidate, info, registry,

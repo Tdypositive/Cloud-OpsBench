@@ -21,7 +21,13 @@ def rival_read_set(details, *, graded=False):
     return details.get("competition_next_checks", []), False, "capture_context_only"
 
 
-def material_rival_reads(evaluated, candidate, registry, ledger, attempted, remaining, eligible, *, lead_info=None):
+def has_material_indication(candidate, details):
+    """Observed mechanism/effect or explicit validator indication, not identity alone."""
+    return (any(candidate.conditions[k] == "supported" for k in "ML")
+            or bool(details.get("material_observation")))
+
+
+def material_rival_reads(evaluated, candidate, registry, ledger, attempted, remaining, eligible, *, lead_info=None, material_only=False):
     """Consider additional evidence-backed rivals outside the static family.
 
     They are competing attribution candidates, not proven same-effect rivals.
@@ -38,6 +44,12 @@ def material_rival_reads(evaluated, candidate, registry, ledger, attempted, rema
                     and "unknown" in local.values()
                     and relation.reason!="conflicting_evidence")
         draft = details.get("candidate_source") == "draft" and "unknown" in local.values()
+        if material_only:
+            # A top-k draft alone is not an observed competing mechanism.
+            # Keep an explicit material indication even before full binding.
+            material = ("unknown" in local.values() and
+                        has_material_indication(rival, details))
+            draft = False
         if (not (material or draft) or any(v in {"refuted","conflict"} for v in local.values())
                 or rival.conditions["X"] == "conflict"):
             continue
@@ -75,12 +87,14 @@ def material_rival_reads(evaluated, candidate, registry, ledger, attempted, rema
     return rows
 
 
-def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining, *, include_material=False, include_capture_context=False):
+def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining, *, include_material=False, include_capture_context=False, material_only=False):
     lead = next(((c, info) for c, info in evaluated if c.identity == proposed), None)
     report = {"scope": "bounded_known_rivals_not_exhaustive_exclusion",
               "proposed": proposed, "eligible_rivals": [], "rivals": [],
               "coverage": "unverified", "coverage_read_available": False,
               "coverage_limits": [], "active": False}
+    if material_only:
+        report["investigation_policy"] = "observed_material_indications_only"
     if lead is None:
         report["reason"] = "lead_not_evaluated"
         return report
@@ -132,6 +146,11 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
             row["state"] = "locally_refuted_not_global_exclusion"
         elif not unknown:
             row["state"] = "local_bml_supported"
+        elif material_only and not has_material_indication(rival, details):
+            # Residual uncertainty stays recorded. Do not count it as a
+            # refutation, or generate an obligation merely from the catalogue.
+            row["state"] = "unknown_no_material_indication"
+            row["potential_stop_effect"] = False
         else:
             checks, together, read_scope = rival_read_set(details, graded=include_material)
             row.update(required_together=together, read_scope=read_scope)
@@ -181,7 +200,7 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
     if include_material:
         report["additional_material_candidates"] = material_rival_reads(
             evaluated, candidate, registry, ledger, attempted, remaining, set(report["eligible_rivals"]),
-            lead_info=info)
+            lead_info=info, material_only=material_only)
         report["eligible_rivals"].extend(row["candidate"] for row in report["additional_material_candidates"]
                                          if row["state"] == "unknown_current_read_available")
     if include_material:

@@ -184,6 +184,53 @@ class CompetitionPlanTest(unittest.TestCase):
             self.assertEqual(record["minimum_reads_to_witness"],2)
             self.assertFalse(record["potential_stop_effect"])
 
+    def test_native_material_only_defers_identity_only_known_and_draft_rivals(self):
+        known = self.row()
+        draft = self.row(cause="other_family", scope=["other"])
+        draft[1]["candidate_source"] = "draft"
+        evaluated = [(self.lead, self.lead_info), known, draft]
+        legacy, wire = snapshot_read_plan(evaluated,self.lead.identity,self.ledger,self.registry,
+            (),2,"cdea",investigate_competitors=True,include_material_rivals=True,multi_candidate=True)
+        self.assertIsNotNone(wire)
+        for strategy in ("cdea","direct_fill"):
+            plan, wire = snapshot_read_plan(evaluated,self.lead.identity,self.ledger,self.registry,
+                (),2,strategy,investigate_competitors=True,include_material_rivals=True,
+                multi_candidate=True,material_only=True)
+            self.assertIsNone(wire)
+            report = plan["competition_gaps"]
+            self.assertEqual(report["rivals"][0]["state"],"unknown_no_material_indication")
+            self.assertEqual(report["additional_material_candidates"],[])
+            self.assertEqual(report["eligible_rivals"],[])
+            self.assertEqual(known[0].conditions["M"],"unknown")
+            self.assertEqual(self.lead.conditions["X"],"unknown")
+
+    def test_native_material_only_preserves_positive_or_explicit_indications(self):
+        for row in (self.row(mechanism=self.positive),self.row(linkage=self.positive),
+                    self.row(cause="other_family",scope=["other"])):
+            if row[0].identity.startswith("other_family"):
+                row[1]["material_observation"] = True
+            report = competition_gaps([(self.lead,self.lead_info),row],self.lead.identity,
+                self.ledger,self.registry,(),2,include_material=True,material_only=True)
+            self.assertIn(row[0].identity,report["eligible_rivals"])
+
+    def test_native_material_only_keeps_conflict_and_unresolved_local_gate(self):
+        from dataclasses import replace
+        from asrs_bounded import graded_decide
+        row = self.row(mechanism=Finding(source_conflicts=frozenset({1})))
+        evaluated = [(self.lead,self.lead_info),row]
+        report = competition_gaps(evaluated,self.lead.identity,self.ledger,self.registry,
+            (),2,include_material=True,material_only=True)
+        self.assertEqual(report["rivals"][0]["state"],"conflicting_evidence")
+        self.assertNotEqual(graded_decide(evaluated,proposed=self.lead.identity,format_valid=True,
+            remaining_tools=2,remaining_models=2,competition=report,observable=True)["decision"],"accept")
+        incomplete=replace(self.lead,mechanism=Finding())
+        report=competition_gaps([(incomplete,self.lead_info),self.row()],incomplete.identity,
+            self.ledger,self.registry,(),2,include_material=True,material_only=True)
+        self.assertFalse(report["active"])
+        self.assertNotEqual(graded_decide([(incomplete,self.lead_info)],proposed=incomplete.identity,
+            format_valid=True,remaining_tools=2,remaining_models=2,competition=report,
+            observable=True)["decision"],"accept")
+
     def test_attempted_reads_do_not_reenter_pool(self):
         plan, wire = self.plan([self.row()])
         plan, wire = self.plan([self.row()], attempted={plan["selected"]})

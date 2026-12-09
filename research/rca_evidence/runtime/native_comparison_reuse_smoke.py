@@ -96,8 +96,15 @@ def main():
         assert result["tools"]==len(paths)+3
         assert result["model_calls"]==len(prompts)
         assert verify_reuse(trace,ledger,len(paths),cdea=True)==len(paths)
-        from acquisition_effect_audit import audit_run
-        effect=audit_run(ROOT,out)
+        # The historical engine binds restored imports to a temporary
+        # workspace for the process lifetime. Reopen in a fresh process,
+        # not after the native execution has removed its workspace.
+        import subprocess
+        import sys
+        effect_path=Path(tmp)/"acquisition-effect.json"
+        subprocess.run([sys.executable,str(Path(__file__).with_name("acquisition_effect_audit.py")),
+            "--root",str(ROOT),"--run",str(out),"--out",str(effect_path)],check=True)
+        effect=json.loads(effect_path.read_text(encoding="utf-8"))
         assert effect["cdea_read_attempts"]==len(reads)
         assert effect["usable_observations"]==len(reads)
         assert effect["live_model_requests"]==0

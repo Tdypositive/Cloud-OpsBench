@@ -125,7 +125,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             max(0, self.tools.remaining), self.settings.acquisition,
                             investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded,
                             multi_candidate=graded_bounded,
-                            include_semantic_sources=observable and shadow_enabled())
+                            include_semantic_sources=observable and shadow_enabled(),
+                            material_only=observable and native_isolation)
                     else:
                         # ASRS may assess competition obligations, but must
                         # never invoke CDEA/Direct Fill selection or dispatch
@@ -133,7 +134,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         from asrs_competition_plan import competition_gaps
                         competition = competition_gaps(evaluated,proposed,self.ledger,
                             self.registry,attempted,max(0,self.tools.remaining),
-                            include_material=True)
+                            include_material=True, material_only=observable and native_isolation)
                         plan = {"selected":None,"acquisition_control":"native_agent_only",
                                 "competition_gaps":competition,"candidate_read_sets":[]}
                         action = None
