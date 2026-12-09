@@ -102,5 +102,39 @@ class LongHistoryPressure(unittest.TestCase):
         self.assertTrue(all(projected.history[i].action_type=="internal" for i in range(0,200,2)))
 
 
+class RecoveryFrontierPressure(unittest.TestCase):
+    def test_frontier_does_not_dispatch_or_offer_incomplete_speculative_batches(self):
+        import json
+        from unittest.mock import Mock,patch
+        from cdea_actions import Check
+        from native_cdea_acquisition import NativeCDEA
+        tools=Mock()
+        tools.remaining=2
+        ledger=SimpleNamespace(entries=[],namespace="example")
+        acq=NativeCDEA(ledger,tools,{},None,{})
+        a=Check("semantic_comparison_input","GetSourceCode",{"app_name":"example","file_path":"a.py"})
+        b=Check("semantic_comparison_input","GetSourceCode",{"app_name":"example","file_path":"b.py"})
+        group=frozenset((a.signature,b.signature))
+        a,b=[replace(c,read_groups=((group,group),),evidence_refs=(1,)) for c in (a,b)]
+        missing=frozenset({"unavailable","present"})
+        orphan=Check("semantic_comparison_input","GetAlerts",{},read_groups=((missing,missing),),evidence_refs=(1,))
+        speculative=Check("performance_workload_discovery","DescribeResource",{},evidence_refs=(1,))
+        with patch.object(acq,"_plan",return_value=(("test",[a,b,orphan,speculative],[1]),0)) as plan:
+            def read():
+                return json.loads(acq.recovery_frontier().rsplit("\n",1)[1])
+            rows=read()["admitted_options"]
+            self.assertEqual({r["arguments"]["file_path"] for r in rows},{"a.py","b.py"})
+            self.assertTrue(all(r["minimum_batch_reads"]==2 and r["basis_refs"]==[1] for r in rows))
+            self.assertEqual(read()["admitted_options"],rows)
+            self.assertEqual(plan.call_count,1)
+            tools.remaining=1
+            self.assertEqual(read()["admitted_options"],[])
+            self.assertEqual(plan.call_count,2)
+            tools.remaining=0
+            self.assertEqual(read()["admitted_options"],[])
+            self.assertEqual(plan.call_count,2)
+        tools.execute.assert_not_called()
+        self.assertEqual(acq.records,[])
+
 if __name__=="__main__":
     unittest.main()
