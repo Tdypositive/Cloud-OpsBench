@@ -1,7 +1,8 @@
-"""Round-13 fixed-prefix policy replay; no model or diagnostic tool execution.
+"""Round-13 fixed-prefix policy replay with isolated read-only snapshot probes; no model calls.
 
 The observed historical path is immutable. Compare only reconstructable
-decisions on their actual prior evidence, never follow a counterfactual read.
+decisions on their actual prior evidence. Isolated selected-action snapshot
+probes never feed returns into the historical prefix or model.
 Export counts only; no prompts, source contents, tool arguments or secrets.
 """
 import argparse
@@ -85,12 +86,60 @@ class NoExecution:
         raise AssertionError("Offline replay cannot execute a diagnostic tool")
 
 
-def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
+def snapshot_read_probe(ledger, wire, registry, native):
+    """One isolated actual read of a selected recorded-snapshot action.
+
+    Only the selected tool is called, never inspect cache keys or unchosen
+    outputs. This is not a historical receipt or a model counterfactual.
+    Do not append it to the reconstructed original evidence ledger.
+    """
+    from contextlib import redirect_stdout, redirect_stderr
+    from io import StringIO
+    from observation_helpers import response_status
+    from evidence_ledger import deployment_manifest
+    from asrs_code_defect import app_binding
+    from asrs_scheduling import observed_rows
+    from performance_semantic_review import observed_context
+    from cdea_actions import validated_arguments
+    from observation_helpers import action_key
+    tool,args=wire["tool"],wire["arguments"]
+    assert tool in {"GetAppYAML","DescribeResource","GetServiceDependencies","GetErrorLogs","GetRecentLogs"}
+    canonical=validated_arguments(tool,args,registry,ledger.namespace)
+    assert canonical==args
+    assert all(action_key(e["tool"],a)!=action_key(tool,args) for e in ledger.entries
+               if (a:=validated_arguments(e["tool"],e["args"],registry,ledger.namespace)) is not None)
+    # Native snapshot tools print command keys; never export private args.
+    with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+        response=native.ToolExecutor(registry).execute(tool,args)
+    raw=response.get("observation")
+    status=response_status(raw) if not response.get("error") else "error"
+    app=args.get("app_name") or args.get("service_name") or args.get("name")
+    spec=deployment_manifest(raw,ledger.namespace,app) if tool=="GetAppYAML" and status=="observed" else None
+    matched=bool(spec)
+    template=(spec or {}).get("template")
+    pod=template.get("spec") if isinstance(template,dict) else None
+    containers=pod.get("containers") if isinstance(pod,dict) else None
+    configuration=bool(isinstance(containers,list) and any(isinstance(c,dict) and
+        isinstance(c.get("resources"),dict) and c["resources"] for c in containers))
+    before={e["step"]:(e,raw) for e,raw in observed_rows(ledger)}
+    ref=min({0,*before.keys()})-1
+    after=dict(before)
+    if status=="observed":
+        after[ref]=({"tool":tool,"args":args,"status":"observed"},raw)
+    parsed=observed_context(after,app,ledger.namespace)["observations"]
+    return {"tool":tool,"observed":status=="observed",
+            "exact_deployment_manifest":matched,"resource_configuration_present":configuration,
+            "previously_bound":app_binding(ledger,app)[0].verdict=="supported",
+            "new_typed_optional_context":any(r["ref"]==ref for r in parsed),
+            "same_raw_as_prior_observation":status=="observed" and any(v==raw for _,v in before.values())}
+
+
+def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native):
     """Use only receipt prefixes visible before each historical model action.
 
     Inspect exact diagnostic prompts (not auxiliary review calls). Compare
-    action availability, never execute a hypothetical tool or replay a
-    model response under a changed prompt. Tool headroom is nominal.
+    action availability. Separately probe distinct selected snapshot reads,
+    without feeding their returns into history. No model replay. Tool headroom is nominal.
     """
     from evidence_ledger import EvidenceLedger
     from native_cdea_acquisition import NativeCDEA
@@ -114,6 +163,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
     ledger = EvidenceLedger(namespace)
     counts = Counter()
     witnesses = []
+    probes = {}
     rules = runtime.component.load_rules()
     for step, model in zip(trace["steps"], diagnostics, strict=True):
         prompt = model["prompt"]
@@ -197,6 +247,14 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
                 counts["dependency_recovery_evaluated"] += 1
                 counts["dependency_recovery_has_action"] += bool(fallback["wire"])
                 counts["dependency_recovery_has_deferred"] += bool(fallback["deferred_actions"])
+                if fallback["wire"]:
+                    key=json.dumps(fallback["wire"],sort_keys=True)
+                    if key not in probes:
+                        probes[key]=snapshot_read_probe(ledger,fallback["wire"],registry,native)
+                        counts["isolated_snapshot_reads"] += 1
+                        for k,v in probes[key].items():
+                            if type(v) is bool:
+                                counts["snapshot_probe:"+k] += v
             witnesses.append({"step": step["step_id"], "warning": reason,
                 "remaining_nominal_tools": remaining, "admitted_material_checks": len(checks),
                 "nominal_selection_available": bool(decision.get("selected")),
@@ -208,7 +266,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
             action_name=step.get("action_name"), action_input=step.get("action_input"),
             error=step.get("error")))
     counts["expected_diagnostic_prefixes"] = len(diagnostics)
-    return {"counts": dict(counts), "warnings": witnesses}
+    return {"counts": dict(counts), "warnings": witnesses, "isolated_snapshot_probes": list(probes.values())}
 
 
 def replay(path, root, case, runtime, native):
@@ -293,7 +351,7 @@ def replay(path, root, case, runtime, native):
     assert not by_ref
     assert counts["read_boundaries"] == counts["exact_old_decisions"] + counts["pool_not_reconstructed"] + counts["old_decision_not_exact"] + counts["special_effect_plan_not_replayed"]
     return {"policy": dict(counts), "context": request_audit(path, entries, rows),
-            "model_prefix": model_prefix_audit(path, entries, rows, namespace, registry, runtime)}
+            "model_prefix": model_prefix_audit(path, entries, rows, namespace, registry, runtime, native)}
 
 
 def main(root, runs, out):
@@ -331,6 +389,8 @@ def main(root, runs, out):
         totals[arm]["model_prefix"] = dict(model_counts)
     report = {"scope": "fixed_historical_prefix_not_counterfactual_diagnosis",
               "runs": len(result), "new_model_requests": 0, "new_diagnostic_tool_calls": 0,
+              "isolated_readonly_snapshot_calls":sum(r["model_prefix"]["counts"].get("isolated_snapshot_reads",0) for r in result),
+              "isolated_snapshot_probes_are_not_historical_receipts":True,
               "context_unit": "unicode_characters_not_tokens", "arms": totals, "rows": result}
     with out.open("x", encoding="utf-8") as f:
         json.dump(report, f, indent=2, sort_keys=True)
