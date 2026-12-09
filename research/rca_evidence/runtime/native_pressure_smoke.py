@@ -122,7 +122,54 @@ def main(scenario):
         # All actual observed references stay present in the final
         # diagnostic prompt. Native evidence exact text; automatic JSON.
         last=prompts[-1]
-        assert "## CDEA current investigation options" in last
+        frontier_marker="## CDEA current investigation options"
+        assert sum(frontier_marker in p for p in prompts)>=20
+        # A final Submit request may legitimately follow a novel receipt.
+        # Prove this using exact observed identities in the two real request
+        # prefixes, not the scripted intention or a change in step count.
+        from native_cdea_acquisition import observed_identity
+        automatic_marker="## Recorded CDEA automatic observations\n"
+        def visible_version(i):
+            prompt=prompts[i]
+            auto=json.loads(prompt.rsplit(automatic_marker,1)[1]) if automatic_marker in prompt else []
+            refs={r["ref"] for r in auto}
+            before=trace["steps"][i]["step_id"]
+            visible=[e for e in ledger if 0<e["step"]<before or e["step"] in refs]
+            return {identity for e in visible if (identity:=observed_identity(e,registry,"boutique")) is not None}
+        fresh_at_final=bool(visible_version(len(prompts)-1)-visible_version(len(prompts)-2))
+        if frontier_marker not in last:
+            assert not combined and fresh_at_final, "Guidance disappeared without novel observed evidence"
+            assert MARKER not in last, "Stale warning survived evidence reset"
+        elif fresh_at_final:
+            # Acquisition recovery can add a receipt after composing a
+            # warning; the current frontier itself must describe the new state.
+            assert MARKER in last
+        # Every displayed frontier is bounded, novel and registered, and
+        # grounded in a receipt visible in that exact request. Validate
+        # separately from the detector's warning count.
+        from cdea_actions import validated_arguments
+        from observation_helpers import action_key
+        frontier_options=0
+        for i,prompt in enumerate(prompts):
+            if frontier_marker not in prompt:
+                continue
+            section=prompt.split(frontier_marker+"\n",1)[1]
+            data=json.loads(section.split("\n",1)[1].split("\n\n",1)[0])
+            opts=data["admitted_options"]
+            assert len(opts)<=4
+            auto=json.loads(prompt.rsplit(automatic_marker,1)[1]) if automatic_marker in prompt else []
+            refs={r["ref"] for r in auto}
+            before=trace["steps"][i]["step_id"]
+            prior=[e for e in ledger if 0<e["step"]<before or e["step"] in refs]
+            observed={e["step"] for e in prior if e["status"]=="observed" and not e.get("error")}
+            attempted={action_key(e["tool"],args) for e in prior
+                       if (args:=validated_arguments(e["tool"],e["args"],registry,"boutique")) is not None}
+            for option in opts:
+                args=validated_arguments(option["tool"],option["arguments"],registry,"boutique")
+                assert args is not None and action_key(option["tool"],args) not in attempted
+                assert option["basis_refs"] and set(option["basis_refs"])<=observed
+                assert 1<=option["minimum_batch_reads"]<=data["remaining_tools"]
+                frontier_options+=1
         groups=last.count("verified no-op reads referenced the same unchanged")
         assert 1<=groups<=len({s["action_input"]["source_step"] for s in trace["steps"]
                                if s.get("action_name")=="ReuseObservation"})
@@ -144,7 +191,9 @@ def main(scenario):
             "automatic_reads":len(reads_charged),"reused_receipts":result["reused_native_attempts"],
             "warning_requests":sum(MARKER in p for p in prompts),"invalid_steps":sum(s["action_type"]=="invalid" for s in trace["steps"]),
             "aggregated_reuse_groups_in_last_prompt":groups,
-            "material_frontier_requests":sum("## CDEA current investigation options" in p for p in prompts),
+            "material_frontier_requests":sum(frontier_marker in p for p in prompts),
+            "frontier_options_validated":frontier_options,"fresh_evidence_at_final_request":fresh_at_final,
+            "frontier_at_final_request":frontier_marker in last,
             "first_prompt_chars":len(prompts[0]),"post_prefix_prompt_chars":len(prompts[len(prefix)]),
             "last_prompt_chars":len(last),"total_prompt_chars":sum(map(len,prompts)),
             "status":result["status"],"all_observed_receipts_visible":True,"synthetic_submit":False,
