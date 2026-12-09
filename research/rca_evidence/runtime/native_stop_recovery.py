@@ -13,6 +13,42 @@ def evidence_version(ledger):
                      for e in ledger.entries if e["status"]=="observed" and not e.get("error"))
 
 
+def semantic_recovery_checks(ledger,candidate,info,review):
+    """Unused scoped context that can change a CPU comparison packet.
+
+    Do not retry the same review, add speculative tools, or credit a failed
+    observation. Existing performance packet preparation and ordinary
+    admission remain authoritative. Static topology/positive logs/template
+    context do not independently establish mechanism or time alignment.
+    """
+    if (info.get("validator")!="snapshot_performance_context"
+            or not candidate.identity.startswith("pod_cpu_overload@app/")
+            or not isinstance(review,dict)
+            or review.get("status")!="structurally_valid_semantic_assessment"
+            or review.get("comparative_verdict")!="undetermined"
+            or candidate.conditions["B"]!="supported"
+            or any(v in {"conflict","refuted"} for v in candidate.conditions.values())):
+        return []
+    from performance_semantic_review import prepare_packet
+    from asrs_scheduling import check
+    packet=prepare_packet(ledger,candidate,info)["packet"]
+    if packet is None or review.get("packet_id")!=packet["packet_id"]:
+        return []
+    context=packet["optional_context"]
+    if context["conflicting_requests_withheld"] or context["additional_observations_omitted"]:
+        return []
+    app=packet["app"]
+    options=[("GetAppYAML",{"app_name":app}),("GetServiceDependencies",{"service_name":app})]
+    if ledger.namespace:
+        options.extend((tool,{"namespace":ledger.namespace,"service_name":app})
+                       for tool in ("GetErrorLogs","GetRecentLogs"))
+    attempted={action_key(e["tool"],e["args"]) for e in ledger.entries}
+    return [check(tool,args,packet["signal"]["ref"],
+                  "Fresh scoped comparator context may distinguish resource pressure, code or downstream mechanisms.",
+                  "An empty or inconclusive return cannot exclude a competing mechanism.")
+            for tool,args in options if action_key(tool,args) not in attempted]
+
+
 def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
     """Inspect admitted whole batches without ranking or dispatching a tool.
 
@@ -51,6 +87,7 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
     if unknown:
         local(info,"local_condition")
         examine("semantic_input",info.get("semantic_source_checks") or [],True)
+        examine("semantic_discrimination_context",info.get("semantic_recovery_checks") or [])
     blockers=set(gate.get("material_rivals") or [])
     blockers.update((gate.get("observable_competition") or {}).get("pending_discriminative_reads") or [])
     for rival,detail in evaluated:
@@ -99,6 +136,8 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
             obligations.append({"condition":"semantic_input","goal":"Obtain a positive same-application runtime anomaly that can be compared with the proposed code mechanism. Empty or unavailable logs do not disprove the defect."})
     elif info.get("semantic_source_checks"):
         obligations.append({"condition":"semantic_input","goal":"Complete the displayed source scope needed to compare the proposed mechanism with code alternatives."})
+    if any(g["kind"]=="semantic_discrimination_context" and g["state"]=="reachable" for g in report["groups"]):
+        obligations.append({"condition":"semantic_discrimination","goal":"The CPU/source comparison is undetermined. Obtain fresh scoped positive log, dependency or resource-configuration context that may distinguish resource pressure from code-driven or downstream mechanisms. Missing context and static topology alone do not refute alternatives."})
     if report["material_competition_pending"]:
         obligations.append({"condition":"competition","goal":"Discriminate the remaining material competing explanations using actual scoped evidence."})
     return version,{"reason":"Evidence is not yet sufficient to stop. A fresh scoped investigation is available. Use the original tools and observations to resolve the stated evidence obligations, then submit a fresh diagnosis. Do not repeat unchanged reads or treat missing data as refutation.",

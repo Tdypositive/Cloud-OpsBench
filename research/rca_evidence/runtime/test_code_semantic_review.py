@@ -46,6 +46,34 @@ class CodeReviewTest(unittest.TestCase):
         self.assertIsNotNone(p["packet"])
         self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
 
+    def test_source_only_review_requires_exhausted_paths_and_never_qualifies(self):
+        c,i,p=self.evaluated()
+        self.assertIsNone(prepare_packet(self.ledger,c,i,source_only=True)["packet"])
+        add(self.ledger,"GetAlerts",{},"No active metric anomalies detected at this time.")
+        add(self.ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"demo"},"{}")
+        add(self.ledger,"GetRecentLogs",{"namespace":"boutique","service_name":"demo"},"[]")
+        c,i,_=self.evaluated()
+        packet=prepare_packet(self.ledger,c,i,source_only=True)["packet"]
+        self.assertEqual(packet["schema"],"code_source_hypothesis_v1")
+        r={"packet_id":packet["packet_id"],"verdict":"undetermined","selected_cause":None,
+           "effect_id":None,"effect_quote":None,"rationale":"A source hypothesis only.",
+           "files":[{"ref":s["ref"],"status":"mechanism_indicated" if s["path"]=="main.go" else "no_specific_mechanism",
+                     "cause":"code_busy_loop" if s["path"]=="main.go" else None,
+                     "line_start":2 if s["path"]=="main.go" else None,
+                     "line_end":2 if s["path"]=="main.go" else None,"reason":"Controlled fixture."}
+                    for s in packet["sources"]]}
+        checked=validate_response(packet,r)
+        self.assertEqual(checked["status"],"structurally_valid_source_hypothesis")
+        self.assertFalse(packet_qualification(packet,checked,c)["qualified"])
+        self.assertIsNone(validate_response(packet,r|{"verdict":"code_more_supported","selected_cause":"code_busy_loop"}))
+        self.assertIsNone(validate_response(packet,r|{"effect_id":1}))
+        self.assertIsNone(validate_response(packet,r|{"packet_id":"stale"}))
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+        self.positive_effect()
+        c,i,_=self.evaluated()
+        self.assertIsNone(prepare_packet(self.ledger,c,i,source_only=True)["packet"])
+        self.assertIsNotNone(prepare_packet(self.ledger,c,i)["packet"])
+
     def test_cause_blind_packet_and_matching_positive_review(self):
         self.positive_effect()
         c,i,p=self.evaluated()

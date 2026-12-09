@@ -197,9 +197,19 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                 remaining_models=max(0, self.agent.remaining),
                                 review_tokens=self.settings.review_tokens,
                                 owner=getattr(self.agent, "model", None),
-                                review=self._semantic_review_view)
+                                review=self._semantic_review_view,
+                                source_hypothesis=bool(semantic_assisted and native_isolation))
                             if shadow is not None:
                                 event["performance_semantic_shadow"] = shadow
+                                if shadow.get("status")=="structurally_valid_source_hypothesis":
+                                    # Keep source-local indications separately from the official
+                                    # prediction. No effect, comparison or acceptance is claimed.
+                                    event["source_only_hypothesis"]={
+                                        "packet_id":shadow["packet_id"],"indications":shadow["code_indications"],
+                                        "reviewed_source_count":shadow["reviewed_source_count"],
+                                        "unknown_source_count":shadow["unknown_source_count"],
+                                        "scope":"source_hypotheses_without_runtime_effect_not_accepted",
+                                        "native_acceptance_authorized":False}
                                 from asrs_semantic_stop import assess_semantic_stop
                                 qualification = assess_semantic_stop(
                                     self.ledger,candidate,info,result,plan,shadow,
@@ -290,10 +300,16 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 # Never override a rejected/invalid review or a hard conflict.
                 if (native_isolation and choice.action in {Action.ABSTAIN,Action.PROVISIONAL}
                         and not event["review_attempts"] and state.stop_reason!="run_failure"):
-                    from native_stop_recovery import continuation,reachability
-                    event["native_gap_reachability"]=reachability(evaluated,proposed,self.ledger,self.registry,result,
+                    from native_stop_recovery import continuation,reachability,semantic_recovery_checks
+                    # Semantic uncertainty is not a new causal finding. Offer
+                    # only unused native inputs that the comparator actually
+                    # consumes, with the ordinary admission and hold guards.
+                    recovery_evaluated=[(c,dict(i,semantic_recovery_checks=semantic_recovery_checks(
+                        self.ledger,c,i,event.get("performance_semantic_shadow")))) if c.identity==proposed else (c,i)
+                        for c,i in evaluated]
+                    event["native_gap_reachability"]=reachability(recovery_evaluated,proposed,self.ledger,self.registry,result,
                         remaining_tools=max(0,self.tools.remaining))
-                    recovery=continuation(evaluated,proposed,self.ledger,self.registry,result,
+                    recovery=continuation(recovery_evaluated,proposed,self.ledger,self.registry,result,
                         remaining_tools=max(0,self.tools.remaining),
                         remaining_models=max(0,self.agent.remaining),
                         previous_version=getattr(self,"_native_recovery_version",None))

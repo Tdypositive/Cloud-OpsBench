@@ -55,6 +55,28 @@ class RecoveryTest(unittest.TestCase):
         self.assertIsNone(continuation([(self.candidate,info)],self.candidate.identity,self.ledger,self.registry,self.gate,
             remaining_tools=4,remaining_models=10,previous_version=version))
 
+    def test_semantic_undetermined_allows_only_fresh_context(self):
+        from native_stop_recovery import semantic_recovery_checks
+        from test_performance_semantic_review import SemanticReviewTest
+        from performance_semantic_review import prepare_packet,validate_response
+        ledger,c,i=SemanticReviewTest().fixture()
+        packet=prepare_packet(ledger,c,i)["packet"]
+        response=SemanticReviewTest().answer(packet)
+        response["verdict"]="undetermined"
+        review=validate_response(packet,response)
+        offers=semantic_recovery_checks(ledger,c,i,review)
+        self.assertEqual({o["tool"] for o in offers},{"GetServiceDependencies","GetErrorLogs","GetRecentLogs"})
+        self.assertFalse(semantic_recovery_checks(ledger,c,i,review|{"packet_id":"stale"}))
+        self.assertFalse(semantic_recovery_checks(ledger,c,i,review|{"comparative_verdict":"resource_pressure_more_supported"}))
+        for n in ("GetErrorLogs","GetRecentLogs"):
+            ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name=n,
+                action_input={"namespace":"demo","service_name":"app"},observation="{}",error=None))
+        self.assertEqual([o["tool"] for o in semantic_recovery_checks(ledger,c,i,review)],["GetServiceDependencies"])
+        ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name="GetServiceDependencies",
+            action_input={"service_name":"app"},observation="unverified",error=None))
+        self.assertFalse(semantic_recovery_checks(ledger,c,i,review))
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+
     def test_no_validated_path_not_refutation(self):
         report=self.report({"native_condition_limits":{"M":"no_validated_native_path"}},4)
         self.assertEqual(report["state"],"declared_native_path_limit")

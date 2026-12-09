@@ -78,7 +78,7 @@ def shared_model(session, state, remaining_models, *, owner=None, review=None):
     return first
 
 
-def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_tokens, owner=None, review=None):
+def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_tokens, owner=None, review=None, source_hypothesis=False):
     session = _ACTIVE.get()
     if session is None:
         return None
@@ -90,6 +90,13 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
     else:
         return None
     prepared = prepare(ledger, candidate, info)
+    if (source_hypothesis and domain=="snapshot_code_defect_context"
+            and prepared["status"]=="no_positive_scoped_effect"
+            and not info.get("next_checks") and not info.get("semantic_source_checks")):
+        from code_semantic_review import prepare_packet as prepare_code
+        def prepare(ledger,candidate,info):
+            return prepare_code(ledger,candidate,info,source_only=True)
+        prepared=prepare(ledger,candidate,info)
     packet = prepared["packet"]
     result = {"status": prepared["status"], "native_acceptance_authorized": False,
               "model_calls": 0}
