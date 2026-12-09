@@ -52,8 +52,11 @@ def comparison_inputs(ledger):
     from performance_code_scope import listed_paths
     from performance_semantic_review import observed_context
     rows={e["step"]:(e,raw) for e,raw in observed_rows(ledger) if not e.get("error")}
+    from cdea_observation_goals import resource_comparison_goals
+    resource_goals=resource_comparison_goals(ledger)
     context=performance_context(ledger,observable=True)
     apps={r["target"][4:] for r in context["rows"] if r["target"].startswith("app/")}
+    apps.update(resource_goals)
     apps.update(e["args"]["app_name"] for e,raw in rows.values()
                 if e["tool"]=="ListCodeFiles" and listed_paths(raw,e["args"].get("app_name")))
     result=[]
@@ -76,6 +79,7 @@ def comparison_inputs(ledger):
         inputs.sort(key=lambda item:(item["source"],item["ref"]))
         if inputs or optional["conflicting_requests_withheld"]:
             result.append({"app":app,"binding_refs":sorted(binding.positive),
+                "observed_resource_dimensions":resource_goals.get(app,{}),
                 "inputs":inputs[:MAX_INPUTS],
                 "omitted_inputs":max(0,len(inputs)-MAX_INPUTS)+optional["additional_observations_omitted"],
                 "conflicting_requests_withheld":optional["conflicting_requests_withheld"]})
