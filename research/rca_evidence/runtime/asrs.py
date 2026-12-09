@@ -213,6 +213,22 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         qualification=qualification["qualification"])
                                     event["asrs_decision"] = result
                                     choice = transition(result,draft_fresh=not event["strict_followups"])
+                                elif semantic_assisted and native_isolation:
+                                    from asrs_semantic_stop import code_redraft_offer
+                                    used=getattr(self,"_semantic_redraft_packets",set())
+                                    offer=code_redraft_offer(self.ledger,candidate,info,result,plan,shadow,
+                                        remaining_models=max(0,self.agent.remaining),used_packets=used)
+                                    if offer is not None:
+                                        repair=transition(result,draft_fresh=False,alternative=offer)
+                                        if repair.action==Action.REPAIR:
+                                            self._semantic_redraft_packets=used | {offer["packet_id"]}
+                                            event["review_phase"]="deferred_semantic_candidate_revision"
+                                            event["semantic_redraft"]=offer
+                                            event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                                terminal_status="need_more_evidence",reason="semantic_alternative_requires_fresh_draft")
+                                            self.pending={"reason":"A candidate-blind source/effect comparison favors a different code mechanism. Inspect the cited observations and revise the diagnosis only if justified. This is a model assessment, not causal proof or permission to submit without normal verification.",
+                                                "semantic_alternative":offer}
+                                            return hold(state,step,event,"continue",self.pending["reason"])
                             break
                 # All graded actions are selected by the same controller;
                 # this adapter only executes the selected transition.

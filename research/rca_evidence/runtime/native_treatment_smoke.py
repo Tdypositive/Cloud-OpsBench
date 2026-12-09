@@ -38,6 +38,9 @@ def main():
     assert not isolation['label_read_attempts'] and not isolation['canary_leaks']
     code_fixture=os.environ.get("RCA_NATIVE_CODE_FIXTURE")=="1"
     skill_fixture=os.environ.get("RCA_NATIVE_SKILL_FIXTURE")=="1"
+    repair_fixture=os.environ.get("RCA_NATIVE_CODE_REPAIR_FIXTURE")=="1"
+    if repair_fixture:
+        assert code_fixture and mode=="asrs"
     if code_fixture:
         assert asrs
     if skill_fixture:
@@ -62,7 +65,15 @@ def main():
         ids=sorted(x["symptom_id"] for x in skills.catalog())
         assert len(ids)>=2
         steps=[("SelectSymptom",{"symptom_id":name}) for name in (ids[0],ids[1],ids[0])]+steps
+    if repair_fixture:
+        from copy import deepcopy
+        wrong=deepcopy(draft)
+        wrong["top_3_predictions"][0]["root_cause"]=causes[1]
+        wrong["top_3_predictions"][1]["root_cause"]=causes[0]
+        steps[-1]=("Submit",wrong)
     reference_steps=list(steps)
+    if repair_fixture:
+        steps.append(("Submit",draft))
     if continuation_fixture:
         assert mode=="asrs"
         steps=steps[:3]+[("Submit",draft)]+(steps[3:] if continuation_fixture=="resume" else [("Submit",draft)])
@@ -170,6 +181,9 @@ def main():
             if continuation_fixture:
                 assert diagnostics[:4]==reference[:4]
                 assert "Evidence is not yet sufficient to stop." in diagnostics[4]["messages"][0]["content"]
+            elif repair_fixture:
+                assert diagnostics[:-1]==reference
+                assert "A candidate-blind source/effect comparison favors a different code mechanism." in diagnostics[-1]["messages"][0]["content"]
             else:
                 assert diagnostics==reference,"Acquisition-disabled diagnostic prompts changed"
         if result["status"]!=expected_status:
@@ -259,6 +273,15 @@ def main():
                     assert events[-1]["verification"]==QUALIFICATION
                     assert events[-1]["native_gate_before_semantic"]["decision"]=="abstain"
                     assert events[-1]["performance_semantic_shadow"]["review_domain"]=="code_defect"
+                if repair_fixture:
+                    assert len(events)==2 and events[0]["decision"]=="continue"
+                    assert events[0]["semantic_redraft"]["candidate"]==causes[0]+"@"+target
+                    assert events[0]["semantic_redraft"]["native_acceptance_authorized"] is False
+                    assert not events[0]["review_attempts"]
+                    assert events[-1]["performance_semantic_shadow"]["reused"] is True
+                    assert result["predictions"]==draft["top_3_predictions"]
+                    print(json.dumps({"native_code_candidate_redraft":True,"fresh_numbered_review":True,
+                                      "semantic_requests":1,"automatic_reads":0,"live_model_requests":0}))
                 if continuation_fixture:
                     assert len(events)==2 and events[0]["decision"]=="continue"
                     assert events[0]["native_continuation"]["scope"]=="model_directed_investigation_not_tool_selection"

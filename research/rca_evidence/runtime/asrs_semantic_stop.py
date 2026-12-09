@@ -88,3 +88,35 @@ def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_f
                       required_next_action="numbered_review" if draft_fresh else "redraft_then_numbered_review",
                       minimum_model_calls=required)
     return result
+
+
+def code_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining_models, used_packets):
+    """Offer a candidate-blind comparator's alternative for redrafting only.
+
+    No causal finding is promoted; a fresh draft must pass the ordinary
+    gate and numbered review. Never repeat an offer for an unchanged packet.
+    """
+    if (info.get("validator")!="snapshot_code_defect_context" or not isinstance(review,dict)
+            or any(v in {"conflict","refuted"} for v in candidate.conditions.values())):
+        return None
+    from code_semantic_review import CAUSES,prepare_packet
+    from asrs_code_defect import code_conditions
+    cause,sep,target=candidate.identity.partition("@")
+    selected=review.get("selected_cause")
+    if (cause not in CAUSES or not sep or not target.startswith("app/")
+            or not isinstance(selected,str) or selected not in CAUSES or selected==cause):
+        return None
+    packet=prepare_packet(ledger,candidate,info)["packet"]
+    if packet is None or packet["packet_id"] in used_packets:
+        return None
+    other,detail=code_conditions(ledger,{"root_cause":selected,"fault_object":target},observable=True)
+    other_packet=prepare_packet(ledger,other,detail)["packet"]
+    if other_packet is None or other_packet["packet_id"]!=packet["packet_id"]:
+        return None
+    check=assess_semantic_stop(ledger,other,detail,gate,plan,review,
+        draft_fresh=False,remaining_models=remaining_models)
+    if check["decision"]!="eligible_for_experimental_review":
+        return None
+    return {"candidate":other.identity,"packet_id":packet["packet_id"],
+            "source_indications":review["code_indications"],"effect_ref":review["effect_ref"],
+            "scope":"comparative_model_judgment_not_causal_proof","native_acceptance_authorized":False}

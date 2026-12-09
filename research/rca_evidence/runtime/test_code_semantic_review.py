@@ -4,7 +4,7 @@ import json
 import unittest
 from asrs_code_defect import code_conditions
 from code_semantic_review import prepare_packet,validate_response,packet_qualification,QUALIFICATION
-from asrs_semantic_stop import assess_semantic_stop
+from asrs_semantic_stop import assess_semantic_stop,code_redraft_offer
 from evidence_ledger import EvidenceLedger
 from test_asrs_code_defect import add,listing,manifest
 
@@ -97,6 +97,28 @@ class CodeReviewTest(unittest.TestCase):
             self.assertEqual(qualify(gate|changes)["decision"],"retain_native_abstention")
         self.assertEqual(qualify(plan={"selected":"pending"})["decision"],"retain_native_abstention")
         self.assertEqual(qualify(remaining=0)["decision"],"retain_native_abstention")
+
+    def test_semantic_disagreement_offers_bounded_redraft_only(self):
+        self.positive_effect()
+        self.proposal["root_cause"]="code_artificial_delay"
+        c,i,p=self.evaluated()
+        review=validate_response(p["packet"],self.response(p["packet"]))
+        gate={"decision":"abstain","terminal_status":"stalled","acceptance_policy":"observable_sufficient",
+              "observable_competition":{"positive_or_unassessed_read_rivals":[],"pending_discriminative_reads":[]}}
+        def offer(g=gate,r=review,remaining=2,used=(),plan=None):
+            return code_redraft_offer(self.ledger,c,i,g,plan or {"selected":None},r,
+                remaining_models=remaining,used_packets=set(used))
+        suggested=offer()
+        self.assertEqual(suggested["candidate"],"code_busy_loop@app/demo")
+        self.assertIs(suggested["native_acceptance_authorized"],False)
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+        self.assertIsNone(offer(used=[p["packet"]["packet_id"]]))
+        self.assertIsNone(offer(remaining=1))
+        self.assertIsNone(offer(g=gate|{"conflicting_candidates":["other"]}))
+        self.assertIsNone(offer(g=gate|{"material_rivals":["other"]}))
+        self.assertIsNone(offer(plan={"selected":"pending"}))
+        self.assertIsNone(offer(r=review|{"packet_id":"stale"}))
+        self.assertIsNone(offer(r=review|{"comparative_verdict":"undetermined"}))
 
     def test_conflicting_runtime_return_blocks_packet(self):
         self.positive_effect()

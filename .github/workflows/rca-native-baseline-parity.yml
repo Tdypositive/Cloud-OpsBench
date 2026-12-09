@@ -81,6 +81,7 @@ jobs:
           python -m unittest discover -s research/rca_evidence/runtime -p 'test_code_semantic_review.py'
           python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_progress.py'
           RCA_NATIVE_CODE_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py asrs
+          RCA_NATIVE_CODE_FIXTURE=1 RCA_NATIVE_CODE_REPAIR_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py asrs
           RCA_NATIVE_CODE_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py combined
           RCA_NATIVE_SKILL_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py cdea
       - name: Verify native continuation and recovery after stagnation warning
