@@ -24,6 +24,7 @@ on:
       - 'research/rca_evidence/runtime/test_native_cdea_receipt_trigger.py'
       - 'research/rca_evidence/runtime/native_receipt_reuse.py'
       - 'research/rca_evidence/runtime/native_stop_recovery.py'
+      - 'research/rca_evidence/runtime/native_feedback.py'
       - 'research/rca_evidence/runtime/native_context_projection.py'
       - 'research/rca_evidence/runtime/test_native_context_projection.py'
       - 'research/rca_evidence/runtime/test_native_receipt_reuse.py'
@@ -92,6 +93,7 @@ jobs:
         run: |
           RCA_NATIVE_CONTINUATION_FIXTURE=resume python research/rca_evidence/runtime/native_treatment_smoke.py asrs
           RCA_NATIVE_CONTINUATION_FIXTURE=repeat python research/rca_evidence/runtime/native_treatment_smoke.py asrs
+          RCA_NATIVE_CONTINUATION_FIXTURE=format python research/rca_evidence/runtime/native_treatment_smoke.py asrs
           RCA_NATIVE_LOOP_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py cdea
       - name: Freeze and verify proposed native main development plan (offline)
         run: |

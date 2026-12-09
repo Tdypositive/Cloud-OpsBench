@@ -111,14 +111,16 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
             acquisition=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules()) if cdea else None
             from native_progress import NativeProgress,guidance
             progress=NativeProgress() if cdea else None
+            from native_feedback import HeldFeedback
+            held_feedback=HeldFeedback() if asrs else None
             class Context:
                 def build(self,state):
                     if acquisition is not None:
                         acquisition.advance(agent.remaining)
                     view,_=project_state(state) if cdea else (state,[])
                     prompt=base.build(view)
-                    if asrs and hooks.pending:
-                        prompt+="\n\n## ASRS diagnostic feedback\n"+json.dumps(hooks.pending,ensure_ascii=False)
+                    if held_feedback is not None:
+                        prompt+=held_feedback.render(state,ledger,hooks.events,hooks.pending)
                         hooks.pending=None
                     if progress is not None:
                         reason=progress.update(state,ledger)

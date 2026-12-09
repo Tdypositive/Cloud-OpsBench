@@ -62,7 +62,7 @@ def main():
         steps.insert(4,steps[3])  # repeat the exact first observed source read
     continuation_fixture=os.environ.get("RCA_NATIVE_CONTINUATION_FIXTURE","")
     loop_fixture=os.environ.get("RCA_NATIVE_LOOP_FIXTURE")=="1"
-    assert continuation_fixture in {"","resume","repeat"}
+    assert continuation_fixture in {"","resume","repeat","format"}
     assert not (continuation_fixture and (duplicate_fixture or loop_fixture))
     if skill_fixture or stall_fixture:
         skills=module.SymptomDagRegistry.load(module.PROJECT_ROOT/"harness"/"skills"/"boutique",expected_system="boutique")
@@ -86,7 +86,9 @@ def main():
         steps.append(("Submit",draft))
     if continuation_fixture:
         assert mode=="asrs"
-        steps=steps[:3]+[("Submit",draft)]+(steps[3:] if continuation_fixture=="resume" else [("Submit",draft)])
+        steps=steps[:3]+[("Submit",draft)]+(steps[3:] if continuation_fixture in {"resume","format"} else [("Submit",draft)])
+        if continuation_fixture=="format":
+            steps[4:4]=[("__invalid_missing__",{}),("__invalid_json__",{})]
     if loop_fixture:
         assert mode=="cdea" and not duplicate_fixture
         steps=steps[:4]+[steps[3]]*4+steps[4:]
@@ -152,6 +154,10 @@ def main():
                     action=("Submit",draft)
                 action,args=action
                 content="Thought: Scripted native integration.\nAction: "+action+"\nAction Input: "+json.dumps(args)
+                if action=="__invalid_missing__":
+                    content="I need further source inspection."
+                elif action=="__invalid_json__":
+                    content="Thought: inspect evidence.\nAction: GetSourceCode\nAction Input: {"
                 kind="diagnostic"
             calls.append((kind,kw))
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
@@ -337,6 +343,17 @@ def main():
                     assert events[0]["native_continuation"]["scope"]=="model_directed_investigation_not_tool_selection"
                     assert events[0]["runtime_plan"]["selected"] is None
                     assert "native_continuation" not in events[-1]
+                    if continuation_fixture=="format":
+                        from native_feedback import MARKER,FORMAT_MARKER
+                        native_trace=json.loads((out/"trace.json").read_text())
+                        assert len([s for s in native_trace["steps"] if s["action_type"]=="invalid"])==2
+                        for kw in diagnostics[5:7]:
+                            assert MARKER in kw["messages"][0]["content"] and FORMAT_MARKER in kw["messages"][0]["content"]
+                        assert all(MARKER in kw["messages"][0]["content"] for kw in diagnostics[5:])
+                        assert all(FORMAT_MARKER not in kw["messages"][0]["content"] for kw in diagnostics[7:])
+                        assert result["tools"]==len(paths)+3
+                        print(json.dumps({"native_asrs_format_recovery":True,"invalid_actions":2,
+                            "persistent_obligations":True,"automatic_reads":0,"live_model_requests":0}))
                     print(json.dumps({"native_asrs_continuation":continuation_fixture,"outcome":expected_status,
                                       "continuations":1,"automatic_reads":0}))
         # Validate actual completed native traces through the same main
