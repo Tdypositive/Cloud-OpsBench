@@ -100,5 +100,57 @@ class MechanismContextTests(unittest.TestCase):
         self.assertEqual(comparison_context(SimpleNamespace(entries=[]), []), "")
 
 
+class LocalEvidenceViewTests(unittest.TestCase):
+    def candidate(self, identity, *, source="observed", binding=(1,), mechanism=(), counter=(), conflicts=()):
+        from asrs_decision import Candidate, Finding
+        return (Candidate(identity, "snapshot", Finding(frozenset(binding)),
+                          Finding(frozenset(mechanism), frozenset(counter), frozenset(conflicts)),
+                          Finding(), Finding(frozenset({999}))), {"candidate_source": source})
+
+    def test_local_index_preserves_polarity_and_excludes_stop_result(self):
+        from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
+        ledger = SimpleNamespace(entries=[receipt(1), receipt(2), receipt(3), receipt(4, "error")])
+        view = local_evidence_view([
+            self.candidate("b", mechanism=(2, 4, 88), counter=(3,), conflicts=(2,)),
+            self.candidate("a", source="draft")], ledger)
+        self.assertEqual([r["hypothesis"] for r in view["hypotheses"]], ["b"])
+        tests = view["hypotheses"][0]["local_test_receipts"]
+        self.assertEqual(tests["object"], {"support_refs": [1]})
+        self.assertEqual(tests["mechanism"], {"support_refs": [2], "support_refs_unverified_count": 2,
+                                             "counter_refs": [3], "conflict_refs": [2]})
+        self.assertEqual(tests["symptom_link"], {})
+        self.assertNotIn("999", local_evidence_prompt(view))
+        self.assertIn("not candidate ranking", view["scope"].replace("_", " "))
+
+    def test_empty_and_bounded_view(self):
+        from cdea_mechanism_context import local_evidence_view, local_evidence_prompt, MAX_COMPARISON_ROWS
+        ledger = SimpleNamespace(entries=[receipt(1)])
+        self.assertEqual(local_evidence_prompt(local_evidence_view([], ledger)), "")
+        rows = [self.candidate(str(i)) for i in range(20)]
+        view = local_evidence_view(rows, ledger)
+        self.assertEqual(len(view["hypotheses"]), MAX_COMPARISON_ROWS)
+        self.assertEqual(view["additional_hypotheses_not_indexed"], 20-MAX_COMPARISON_ROWS)
+
+    def test_no_valid_receipts_does_not_fabricate_reference(self):
+        from cdea_mechanism_context import local_evidence_view
+        view = local_evidence_view([self.candidate("a", binding=(2,))],
+                                   SimpleNamespace(entries=[receipt(2, "error")]))
+        self.assertEqual(view["hypotheses"][0]["local_test_receipts"]["object"],
+                         {"support_refs_unverified_count": 1})
+
+    def test_early_recovery_uses_existing_version_guard(self):
+        from unittest.mock import patch
+        from native_cdea_acquisition import NativeCDEA
+        planner = NativeCDEA(SimpleNamespace(entries=[]), SimpleNamespace(remaining=3), {}, None, {})
+        reason = "repeated_receipt_reuse_without_new_evidence"
+        with patch("native_cdea_acquisition.cdea_evidence_version", return_value=frozenset({"v1"})), \\
+             patch.object(planner, "_acquire", return_value={"status": "read"}) as acquire:
+            self.assertEqual(planner.recover(reason, 4), {"status": "read"})
+            self.assertIsNone(planner.recover(reason, 4))
+            self.assertEqual(acquire.call_count, 1)
+            self.assertTrue(acquire.call_args.kwargs["recovery"])
+        self.assertEqual(planner.records[0]["progress_reason"], reason)
+
+
 if __name__ == "__main__":
     unittest.main()
