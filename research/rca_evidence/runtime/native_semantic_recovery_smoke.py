@@ -116,5 +116,7 @@ def run(source_only):
             print(json.dumps({"native_undetermined_recovery":True,"fresh_context_packet":True,
                               "semantic_requests":2,"numbered_requests":1,"automatic_reads":0,"live_model_requests":0}))
 if __name__=="__main__":
-    run(True)
-    run(False)
+    import sys
+    if len(sys.argv)!=2 or sys.argv[1] not in {"source","context"}:
+        raise SystemExit("Specify source or context; each fixture requires its own process")
+    run(sys.argv[1]=="source")
