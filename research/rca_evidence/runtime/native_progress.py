@@ -2,14 +2,16 @@
 
 CDEA-only context guidance; never stops, fabricates a read, changes a
 candidate, or credits a skill selection as diagnostic evidence. Trigger
-only repeated failed/invalid actions or repeated symptom selection
-without a new observed receipt. All new observed receipts reset the
-local detector, including automatic reads.
+on repeated failed/invalid actions, repeated symptom selection, or a
+bounded interval without a novel observed receipt. Novel receipts reset
+the local detector, including automatic reads. Identical receipt reuse
+does not reset it.
 """
 import json
 from native_stop_recovery import evidence_version
 
 MARKER="## CDEA investigation progress"
+NO_PROGRESS_INTERVAL=6
 
 
 class NativeProgress:
@@ -19,6 +21,7 @@ class NativeProgress:
         self.attempts={}
         self.invalid_streak=0
         self.last_step=0
+        self.steps_without_evidence=0
         self.warning=None
 
     def update(self,state,ledger):
@@ -30,6 +33,7 @@ class NativeProgress:
             self.invalid_streak=0
             self.warning=None
             self.last_step=len(state.history)
+            self.steps_without_evidence=0
             return None
         if len(state.history)==self.last_step:
             return self.warning
@@ -38,6 +42,7 @@ class NativeProgress:
             name=step.action_name
             args=step.action_input or {}
             self.warning=None
+            self.steps_without_evidence+=1
             if name=="SelectSymptom" and kind=="internal" and not step.error:
                 skill=args.get("symptom_id")
                 if isinstance(skill,str):
@@ -57,12 +62,17 @@ class NativeProgress:
                 self.invalid_streak=0
             else:
                 self.invalid_streak=0
+            if (self.warning is None and
+                    self.steps_without_evidence % NO_PROGRESS_INTERVAL == 0):
+                self.warning="extended_investigation_without_new_evidence"
         self.last_step=len(state.history)
         return self.warning
 
 
 def guidance(reason):
     messages={
+        "extended_investigation_without_new_evidence":
+            "Several diagnostic actions have produced no new observed evidence. Reassess the unresolved mechanism or competing explanation against the existing observations. Choose a fresh scoped investigation if one is available, or reconsider the candidate using actual evidence. Do not invent observations or submit solely because this reminder appeared.",
         "repeated_symptom_selection_without_new_evidence":
             "Symptom selection has returned to a previously selected skill without any new observed receipt. Selecting a skill does not verify a diagnosis. Use the active skill to choose a concrete relevant investigation; change skills only if current observations justify it.",
         "repeated_invalid_diagnostic_output":
