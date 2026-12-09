@@ -77,7 +77,7 @@ class NativeCDEA:
             return None
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
         self.records.append(record)
-        return self._acquire(record,remaining_models,recovery=False)
+        return self._acquire(record,remaining_models,recovery=False,proactive=True)
 
     def complete_comparison_batch(self,read,remaining_models):
         """Finish one selected same-app displayed-source batch, without a model reread.
@@ -326,7 +326,7 @@ class NativeCDEA:
                       acquisition_scope="conditional_scoped_comparison_input_not_causal_proof")
         return read
 
-    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None):
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False):
         if remaining_models<1 or self.tools.remaining<=0:
             record["status"]="budget"
             return None
@@ -344,7 +344,15 @@ class NativeCDEA:
             planned=semantic_input_choices([],self.ledger,self.registry,self.tools.remaining,
                 scoped_source_offers=effect_context_offers)
         if planned is None:
-            return self._dependency_recovery(record) if recovery else None
+            if recovery:
+                return self._dependency_recovery(record)
+            if proactive and comparison_app is None and effect_context_offers is None:
+                from cdea_dependency_plan import dependency_plan
+                plan=dependency_plan(self.ledger,self.registry,self.tools.remaining,proactive=True)
+                if plan["wire"]:
+                    record["trigger"]="typed_observation_dependency_acquisition"
+                    return self._dependency_recovery(record,plan=plan)
+            return None
         question,checks,refs=planned
         if comparison_app is not None:
             # Do not bypass a higher-priority native validator plan, and
