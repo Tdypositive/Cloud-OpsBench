@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/rca-cdea-cross-round-replay.yml'
       - 'research/rca_evidence/audits/cdea_cross_round_replay.py'
+      - 'research/rca_evidence/audits/cdea_fixed_prefix_replay.py'
+      - 'research/rca_evidence/audits/cdea_goal_disposition.py'
 permissions:
   contents: read
   actions: read
