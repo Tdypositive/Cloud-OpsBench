@@ -86,7 +86,7 @@ class NoExecution:
         raise AssertionError("Offline replay cannot execute a diagnostic tool")
 
 
-def snapshot_read_probe(ledger, wire, registry, native, runtime, remaining, reason):
+def snapshot_read_probe(ledger, wire, registry, native, runtime, remaining, reason, *, proactive=False):
     """One isolated actual read of a selected recorded-snapshot action.
 
     Only the selected tool is called, never inspect cache keys or unchosen
@@ -120,7 +120,7 @@ def snapshot_read_probe(ledger, wire, registry, native, runtime, remaining, reas
     tools=ChargedNativeTools(native.ToolExecutor(registry), min(remaining,1))
     planner=NativeCDEA(fork,tools,registry,runtime.component,runtime.component.load_rules())
     with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-        result=planner.recover(reason,1)
+        result=planner.advance(1) if proactive else planner.recover(reason,1)
     assert ledger.entries==frozen
     assert tools.calls<=1
     if not result or result.get("status")!="read":
@@ -138,7 +138,7 @@ def snapshot_read_probe(ledger, wire, registry, native, runtime, remaining, reas
     if next_plan["wire"]:
         repeated_same=next_plan["wire"]==result["action"]
     assert not repeated_same
-    assert planner.recover(reason,1) is None
+    assert (planner.advance(1) if proactive else planner.recover(reason,1)) is None
     assert tools.calls==1
     version_changed=cdea_evidence_version(fork,registry)!=version_before
     from cdea_comparison_inputs import comparison_inputs
@@ -180,7 +180,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
     without feeding their returns into history. No model replay. Tool headroom is nominal.
     """
     from evidence_ledger import EvidenceLedger
-    from native_cdea_acquisition import NativeCDEA
+    from native_cdea_acquisition import NativeCDEA, new_native_receipt
     from native_progress import NativeProgress
     from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
     from native_semantic_acquisition import evidence_index, observed_signal_index, observed_signal_prompt
@@ -204,6 +204,8 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
     counts = Counter()
     witnesses = []
     probes = {}
+    early_probes = {}
+    seen_native_refs=set()
     rules = runtime.component.load_rules()
     for step, model in zip(trace["steps"], diagnostics, strict=True):
         prompt = model["prompt"]
@@ -283,6 +285,27 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
             counts["normal_shadow_deferred_prefixes"] += bool(candidate["wire"] and candidate["deferred_actions"])
             if candidate["wire"]:
                 counts["normal_shadow_selected:"+candidate["wire"]["tool"]] += 1
+        # Mirror the normal entry guard: a new positive native receipt
+        # must actually be present and not previously consumed. The prior
+        # ordinary plan has precedence even when it is not material.
+        latest=ledger.entries[-1] if ledger.entries else None
+        fresh=bool(latest and latest["step"]>0 and latest["status"]=="observed"
+                   and latest["step"] not in seen_native_refs and new_native_receipt(ledger,registry))
+        if latest and latest["step"]>0:
+            seen_native_refs.add(latest["step"])
+        if fresh and plan is None and remaining:
+            candidate=dependency_plan(ledger,registry,remaining,proactive=True)
+            if candidate["wire"]:
+                counts["proactive_eligible_native_prefixes"] += 1
+                key=json.dumps(candidate["wire"],sort_keys=True)
+                if key not in early_probes:
+                    early_probes[key]=snapshot_read_probe(ledger,candidate["wire"],registry,native,runtime,
+                                                          remaining,None,proactive=True)
+                    early_probes[key]["first_prefix_step"]=step["step_id"]
+                    counts["isolated_proactive_snapshot_reads"] += early_probes[key]["executed_calls"]
+                    for k,v in early_probes[key].items():
+                        if type(v) is bool:
+                            counts["proactive_probe:"+k] += v
         reason = progress.update(state, ledger, registry)
         if reason:
             counts["detector_warning:" + reason] += 1
@@ -323,7 +346,8 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
             action_name=step.get("action_name"), action_input=step.get("action_input"),
             error=step.get("error")))
     counts["expected_diagnostic_prefixes"] = len(diagnostics)
-    return {"counts": dict(counts), "warnings": witnesses, "isolated_snapshot_probes": list(probes.values())}
+    return {"counts": dict(counts), "warnings": witnesses, "isolated_snapshot_probes": list(probes.values()),
+            "isolated_proactive_probes":list(early_probes.values())}
 
 
 def replay(path, root, case, runtime, native):
@@ -446,7 +470,7 @@ def main(root, runs, out):
         totals[arm]["model_prefix"] = dict(model_counts)
     report = {"scope": "fixed_historical_prefix_not_counterfactual_diagnosis",
               "runs": len(result), "new_model_requests": 0, "new_diagnostic_tool_calls": 0,
-              "isolated_readonly_snapshot_calls":sum(r["model_prefix"]["counts"].get("isolated_snapshot_reads",0) for r in result),
+              "isolated_readonly_snapshot_calls":sum(r["model_prefix"]["counts"].get("isolated_snapshot_reads",0)+r["model_prefix"]["counts"].get("isolated_proactive_snapshot_reads",0) for r in result),
               "isolated_snapshot_probes_are_not_historical_receipts":True,
               "context_unit": "unicode_characters_not_tokens", "arms": totals, "rows": result}
     with out.open("x", encoding="utf-8") as f:
