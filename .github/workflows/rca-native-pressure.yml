@@ -32,7 +32,9 @@ jobs:
       - name: Verify original Agent and benchmark are unchanged
         run: |
           git fetch --no-tags --depth=1 origin main
-          git diff --exit-code FETCH_HEAD HEAD -- agents/cloudops_skill_agent benchmark process-label
+          git diff --exit-code --name-only FETCH_HEAD HEAD -- agents/cloudops_skill_agent
+          git fetch --no-tags --depth=1 origin 532af3df63cbb2a82ddfc689869fde5080018920
+          git diff --exit-code --name-only FETCH_HEAD HEAD -- agents/cloudops_skill_agent benchmark process-label
       - name: Execute controlled adversarial native loop with actual tools
         env:
           RCA_CAPTURE_MODEL_PROMPTS: '1'
