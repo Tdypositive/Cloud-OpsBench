@@ -1,0 +1,109 @@
+"""Positive source and runtime evidence are both required; comparison isn't proof."""
+from copy import deepcopy
+import json
+import unittest
+from asrs_code_defect import code_conditions
+from code_semantic_review import prepare_packet,validate_response,packet_qualification,QUALIFICATION
+from asrs_semantic_stop import assess_semantic_stop
+from evidence_ledger import EvidenceLedger
+from test_asrs_code_defect import add,listing,manifest
+
+
+class CodeReviewTest(unittest.TestCase):
+    def setUp(self):
+        self.ledger=EvidenceLedger("boutique")
+        add(self.ledger,"GetAppYAML",{"app_name":"demo"},manifest())
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo\nfunc f() { for {} }")
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"helper.go"},"package demo")
+        self.effect={"total_log_count":5,"total_errors":1,"patterns":[{"count":1,"sample":"request processing deadline exceeded"}]}
+        self.proposal={"root_cause":"code_busy_loop","fault_object":"app/demo"}
+
+    def evaluated(self):
+        c,i=code_conditions(self.ledger,self.proposal,observable=True)
+        return c,i,prepare_packet(self.ledger,c,i)
+
+    def positive_effect(self,app="demo"):
+        add(self.ledger,"GetErrorLogs",{"namespace":"boutique","service_name":app},json.dumps(self.effect))
+
+    def response(self,packet):
+        return {"packet_id":packet["packet_id"],"verdict":"code_more_supported",
+                "selected_cause":"code_busy_loop","files":[
+                    {"ref":s["ref"],"status":"mechanism_indicated" if s["path"]=="main.go" else "no_specific_mechanism",
+                     "cause":"code_busy_loop" if s["path"]=="main.go" else None,
+                     "line_start":2 if s["path"]=="main.go" else None,
+                     "line_end":2 if s["path"]=="main.go" else None,
+                     "quote":"func f() { for {} }" if s["path"]=="main.go" else None,
+                     "reason":"Controlled fixture."} for s in packet["sources"]],
+                "effect_id":packet["effects"][0]["id"],"effect_quote":"deadline exceeded",
+                "rationale":"Controlled fixture: compare a specific operation with a scoped observed effect."}
+
+    def test_requires_same_app_positive_effect(self):
+        self.assertIsNone(self.evaluated()[2]["packet"])
+        self.positive_effect("other")
+        self.assertIsNone(self.evaluated()[2]["packet"])
+        self.positive_effect()
+        c,i,p=self.evaluated()
+        self.assertIsNotNone(p["packet"])
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+
+    def test_cause_blind_packet_and_matching_positive_review(self):
+        self.positive_effect()
+        c,i,p=self.evaluated()
+        packet=p["packet"]
+        old=packet["packet_id"]
+        self.proposal["root_cause"]="code_artificial_delay"
+        other,_,p2=self.evaluated()
+        self.assertEqual(old,p2["packet"]["packet_id"])
+        checked=validate_response(packet,self.response(packet))
+        self.assertTrue(packet_qualification(packet,checked,c)["qualified"])
+        self.assertFalse(packet_qualification(packet,checked,other)["qualified"])
+        self.assertIs(checked["native_acceptance_authorized"],False)
+
+    def test_fabricated_quote_unknown_file_or_wrong_effect_rejected(self):
+        self.positive_effect()
+        packet=self.evaluated()[2]["packet"]
+        for change in ("source_quote","effect_quote","source_omitted","unknown_source","wrong_cause","stale_packet"):
+            r=self.response(packet)
+            if change=="source_quote":
+                next(x for x in r["files"] if x["quote"])["quote"]="fabricated"
+            elif change=="effect_quote":
+                r["effect_quote"]="fabricated"
+            elif change=="source_omitted":
+                r["files"].pop()
+            elif change=="unknown_source":
+                next(x for x in r["files"] if x["status"]=="no_specific_mechanism")["status"]="unknown"
+            elif change=="wrong_cause":
+                r["selected_cause"]="code_memory_leak"
+            elif change=="stale_packet":
+                r["packet_id"]="stale"
+            self.assertIsNone(validate_response(packet,r),change)
+
+    def test_native_competition_and_fresh_draft_still_required(self):
+        self.positive_effect()
+        c,i,p=self.evaluated()
+        r=validate_response(p["packet"],self.response(p["packet"]))
+        gate={"decision":"abstain","terminal_status":"stalled","acceptance_policy":"observable_sufficient",
+              "observable_competition":{"positive_or_unassessed_read_rivals":[],"pending_discriminative_reads":[]}}
+        def qualify(g=gate,plan=None,remaining=2,fresh=True):
+            return assess_semantic_stop(self.ledger,c,i,g,plan or {"selected":None},r,
+                draft_fresh=fresh,remaining_models=remaining)
+        q=qualify()
+        self.assertEqual(q["qualification"],QUALIFICATION)
+        self.assertEqual(q["required_next_action"],"numbered_review")
+        self.assertIs(q["native_acceptance_authorized"],False)
+        self.assertEqual(qualify(fresh=False)["required_next_action"],"redraft_then_numbered_review")
+        for changes in ({"material_rivals":["other"]},{"conflicting_candidates":["other"]},{"blocked_by":"budget"}):
+            self.assertEqual(qualify(gate|changes)["decision"],"retain_native_abstention")
+        self.assertEqual(qualify(plan={"selected":"pending"})["decision"],"retain_native_abstention")
+        self.assertEqual(qualify(remaining=0)["decision"],"retain_native_abstention")
+
+    def test_conflicting_runtime_return_blocks_packet(self):
+        self.positive_effect()
+        add(self.ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"demo"},
+            json.dumps(dict(self.effect,total_log_count=6)))
+        self.assertEqual(self.evaluated()[2]["status"],"conflicting_effect_observations")
+
+
+if __name__=="__main__":
+    unittest.main()
