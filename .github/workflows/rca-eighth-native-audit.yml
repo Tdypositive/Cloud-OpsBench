@@ -26,6 +26,11 @@ jobs:
           ref: 62534c963b96d707c8503fce4e286c5f69acdb8c
           path: mining-code
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: step-audit
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -226,6 +231,17 @@ jobs:
         with:
           name: eighth-native-structural-audit
           path: ${{ runner.temp }}/eighth-audit/audit.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Replay current progress detector on historical native prefixes
+        run: |
+          python -m unittest discover -s step-audit/research/rca_evidence/runtime -p 'test_history_step_audit.py'
+          base="$RUNNER_TEMP/eighth-audit"
+          python step-audit/research/rca_evidence/runtime/history_step_audit.py --runs "$base/runs" --aggregate "$base/aggregate" --round eighth --out "$base/history-step-audit.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eighth-history-step-audit
+          path: ${{ runner.temp }}/eighth-audit/history-step-audit.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored traces
