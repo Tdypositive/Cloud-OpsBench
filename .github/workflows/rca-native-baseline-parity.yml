@@ -6,6 +6,8 @@ on:
       - 'research/rca_evidence/runtime/native_baseline*.py'
       - 'research/rca_evidence/runtime/native_treatment*.py'
       - 'research/rca_evidence/runtime/native_cdea_acquisition.py'
+      - 'research/rca_evidence/runtime/native_semantic_acquisition.py'
+      - 'research/rca_evidence/runtime/test_native_semantic_acquisition.py'
       - 'research/rca_evidence/runtime/cdea_workload_discovery.py'
       - 'research/rca_evidence/runtime/advisor_plan.py'
       - 'research/rca_evidence/runtime/test_native_cdea_discovery_scope.py'
@@ -58,6 +60,8 @@ jobs:
           python research/rca_evidence/runtime/native_treatment_smoke.py combined
       - name: Verify scoped automatic discovery deferral
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_cdea_discovery_scope.py'
+      - name: Verify semantic comparison input acquisition
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_semantic_acquisition.py'
       - name: Verify novel native acquisition triggers
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_cdea_receipt_trigger.py'
       - name: Verify lossless context projection
