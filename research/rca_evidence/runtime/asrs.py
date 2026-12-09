@@ -290,7 +290,9 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 # Never override a rejected/invalid review or a hard conflict.
                 if (native_isolation and choice.action in {Action.ABSTAIN,Action.PROVISIONAL}
                         and not event["review_attempts"] and state.stop_reason!="run_failure"):
-                    from native_stop_recovery import continuation
+                    from native_stop_recovery import continuation,reachability
+                    event["native_gap_reachability"]=reachability(evaluated,proposed,self.ledger,self.registry,result,
+                        remaining_tools=max(0,self.tools.remaining))
                     recovery=continuation(evaluated,proposed,self.ledger,self.registry,result,
                         remaining_tools=max(0,self.tools.remaining),
                         remaining_models=max(0,self.agent.remaining),
@@ -302,7 +304,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         event["asrs_decision"]=dict(result,decision="continue",next_action=None,
                             terminal_status="need_more_evidence",reason="fresh_model_directed_investigation")
                         event["stop_transitions"].append({"action":"continue","reason":"fresh_model_directed_investigation",
-                                                          "minimum_tools":1,"minimum_models":3})
+                                                          "minimum_tools":self.pending["reachability"]["minimum_tools"],"minimum_models":3})
                         return hold(state,step,event,"continue",self.pending["reason"])
                 if choice.action == Action.PROVISIONAL:
                     if choice.reason == "unreviewed_provisional_not_native_accept":

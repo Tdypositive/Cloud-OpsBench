@@ -123,7 +123,11 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                     if progress is not None:
                         reason=progress.update(state,ledger)
                         if reason:
+                            recovery=acquisition.recover(reason,agent.remaining)
                             prompt+=guidance(reason)
+                            if recovery is not None:
+                                prompt+="\nA scoped CDEA recovery read was attempted; inspect its actual recorded return below before choosing the next action."
+                                progress.update(state,ledger)
                     # A combined-arm automatic read is not a native history
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],

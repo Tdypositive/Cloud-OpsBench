@@ -5,13 +5,67 @@ test of a missing local condition or of the displayed semantic scope.
 Do not dispatch, rank or recommend tools. An unchanged observation set
 cannot earn another hold, even if the model changes the draft wording.
 """
-from cdea_actions import select_check
 from observation_helpers import action_key
 
 
 def evidence_version(ledger):
     return frozenset((action_key(e["tool"],e["args"]),e["observation_sha256"])
                      for e in ledger.entries if e["status"]=="observed" and not e.get("error"))
+
+
+def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
+    """Inspect admitted whole batches without ranking or dispatching a tool.
+
+    A reachable input is not a promise of a successful result or resolution.
+    No validated native path means a validator limitation, not proof that the
+    benchmark can never expose the mechanism. Keep local and semantic tests
+    separate and do not expose action identities in ASRS-only feedback.
+    """
+    from advisor_plan import admit_read_batch
+    lead=next(((c,i) for c,i in evaluated if c.identity==proposed),None)
+    if lead is None:
+        return {"state":"candidate_not_evaluated","minimum_tools":None,"groups":[]}
+    candidate,info=lead
+    unknown=[k for k in "BML" if candidate.conditions[k]=="unknown"]
+    groups=[]
+    def examine(kind,offers,together=False):
+        if not offers:
+            return
+        admitted,rejected=admit_read_batch(offers,ledger,registry)
+        count=len(admitted)
+        minimum=(count if together else 1) if count and (not together or not rejected) else None
+        state=("no_admitted_complete_batch" if minimum is None else
+               "budget_blocked" if minimum>remaining_tools else "reachable")
+        groups.append({"kind":kind,"state":state,"minimum_tools":minimum,
+                       "offered":len(offers),"admitted":count})
+    def local(detail,kind):
+        if "advisor_read_alternatives" in detail:
+            for batch in detail["advisor_read_alternatives"]:
+                examine(kind,batch,True)
+        elif detail.get("advisor_read_batch"):
+            examine(kind,detail["advisor_read_batch"],True)
+        elif detail.get("next_checks"):
+            examine(kind,detail["next_checks"],bool(detail.get("all_next_checks_required")))
+        else:
+            examine(kind,detail.get("graded_binding_next_checks") or [])
+    if unknown:
+        local(info,"local_condition")
+        examine("semantic_input",info.get("semantic_source_checks") or [],True)
+    blockers=set(gate.get("material_rivals") or [])
+    blockers.update((gate.get("observable_competition") or {}).get("pending_discriminative_reads") or [])
+    for rival,detail in evaluated:
+        if rival.identity in blockers and rival.identity!=proposed:
+            local(detail,"material_competition")
+    feasible=[g["minimum_tools"] for g in groups if g["state"]=="reachable"]
+    limits={k:v for k,v in (info.get("native_condition_limits") or {}).items() if k in unknown}
+    state=("reachable" if feasible else
+           "budget_blocked" if any(g["state"]=="budget_blocked" for g in groups) else
+           "no_admitted_complete_batch" if groups else
+           "declared_native_path_limit" if limits else "no_current_validated_offer")
+    return {"state":state,"minimum_tools":min(feasible) if feasible else None,
+            "groups":groups,"unresolved_local_conditions":unknown,
+            "native_condition_limits":limits,"material_competition_pending":bool(blockers),
+            "scope":"current_admitted_batches_not_causal_sufficiency"}
 
 
 def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
@@ -26,32 +80,15 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
     if lead is None:
         return None
     candidate,info=lead
-    conditions=candidate.conditions
-    if any(v in {"conflict","refuted"} for v in conditions.values()):
+    if any(v in {"conflict","refuted"} for v in candidate.conditions.values()) or gate.get("conflicting_candidates"):
         return None
-    if gate.get("conflicting_candidates"):
-        return None
-    unknown=[k for k in "BML" if conditions[k]=="unknown"]
-    offers=[]
-    if unknown:
-        for key in ("next_checks","graded_binding_next_checks","semantic_source_checks"):
-            offers.extend(info.get(key) or [])
-    blockers=set(gate.get("material_rivals") or [])
-    blockers.update((gate.get("observable_competition") or {}).get("pending_discriminative_reads") or [])
-    for rival,detail in evaluated:
-        if rival.identity in blockers:
-            offers.extend(detail.get("next_checks") or detail.get("graded_binding_next_checks") or [])
-    # Admission is used only as a reachability test. Discard the selected
-    # action and do not expose tool identities or arguments to the model.
-    admitted=[]
-    for offer in offers:
-        _,allowed=select_check([offer],ledger,registry)
-        admitted.extend(allowed)
-    if not admitted:
+    report=reachability(evaluated,proposed,ledger,registry,gate,remaining_tools=remaining_tools)
+    if report["state"]!="reachable":
         return None
     return version,{"reason":"Evidence is not yet sufficient to stop. A fresh scoped investigation is available. Use the original tools and observations to resolve the remaining uncertainty, then submit a fresh diagnosis. Do not repeat unchanged reads or treat missing data as refutation.",
-                    "unresolved_local_conditions":unknown,
-                    "material_competition_pending":bool(blockers),
+                    "unresolved_local_conditions":report["unresolved_local_conditions"],
+                    "material_competition_pending":report["material_competition_pending"],
                     "displayed_source_scope_incomplete":bool(info.get("semantic_source_checks")),
+                    "reachability":report,
                     "condition_meanings":{"B":"object binding","M":"local failure mechanism","L":"observed effect linkage"},
                     "scope":"model_directed_investigation_not_tool_selection"}

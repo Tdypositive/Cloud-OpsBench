@@ -2,7 +2,8 @@
 
 Rank independently admitted validator batches over the complete actual
 ledger. Perform at most one additional read per new native observation,
-then expose the receipt in the next diagnostic prompt. No Submit handling,
+or once per evidence version at a genuine investigation stall, then expose
+ the receipt in the next diagnostic prompt. No Submit handling,
 semantic review, root-cause acceptance, or ASRS stopping control here.
 """
 from advisor_plan import candidate_choices
@@ -43,6 +44,7 @@ class NativeCDEA:
         self.component,self.rules=component,rules
         self.records=[]
         self.last_native_ref=None
+        self.recovery_versions=set()
 
     def advance(self,remaining_models):
         # No acquisition without a new actual native observation. Negative
@@ -58,6 +60,27 @@ class NativeCDEA:
             return None
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
         self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=False)
+
+    def recover(self,reason,remaining_models):
+        # Format failures need protocol guidance, not a new observation.
+        # A recovery attempt cannot recursively trigger itself. The next
+        # recovery requires a fresh detector warning and evidence version.
+        if reason not in {"extended_investigation_without_new_evidence",
+                          "repeated_symptom_selection_without_new_evidence",
+                          "repeated_failed_request_without_new_evidence"}:
+            return None
+        from native_stop_recovery import evidence_version
+        version=evidence_version(self.ledger)
+        if not version or version in self.recovery_versions:
+            return None
+        self.recovery_versions.add(version)
+        record={"source_step":self.last_native_ref,"trigger":"investigation_stall",
+                "progress_reason":reason,"status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=True)
+
+    def _acquire(self,record,remaining_models,*,recovery):
         if remaining_models<1 or self.tools.remaining<=0:
             record["status"]="budget"
             return None
@@ -74,6 +97,21 @@ class NativeCDEA:
         if planned is None:
             return None
         question,checks,refs=planned
+        if recovery:
+            # Only typed validator obligations or complete displayed-source
+            # inputs are recovery goals. Do not expand speculative discovery.
+            checks=[c for c in checks if c.condition_groups or c.decision_groups
+                    or c.competition_groups or c.role=="semantic_comparison_input"]
+            if not checks:
+                record["status"]="no_material_recovery_goal"
+                return None
+            # Removing discovery must not make a joint goal look reachable.
+            available={c.signature for c in checks}
+            checks=[c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
+                                            for _,goal in c.read_groups)]
+            if not checks:
+                record["status"]="no_reachable_recovery_batch"
+                return None
         record["acquisition_scope"]=("semantic_comparison_input_not_causal_proof"
             if all(c.role=="semantic_comparison_input" for c in checks)
             else "declared_native_tests_or_scoped_discovery")

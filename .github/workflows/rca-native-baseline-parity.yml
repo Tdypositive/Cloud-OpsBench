@@ -13,6 +13,7 @@ on:
       - 'research/rca_evidence/runtime/asrs_semantic_stop.py'
       - 'research/rca_evidence/runtime/semantic_experiment_guard.py'
       - 'research/rca_evidence/runtime/native_progress.py'
+      - 'research/rca_evidence/runtime/test_native_recovery.py'
       - 'research/rca_evidence/runtime/test_asrs_code_defect.py'
       - 'research/rca_evidence/runtime/test_code_semantic_review.py'
       - 'research/rca_evidence/runtime/test_native_progress.py'
@@ -80,6 +81,7 @@ jobs:
           python -m unittest discover -s research/rca_evidence/runtime -p 'test_asrs_code_defect.py'
           python -m unittest discover -s research/rca_evidence/runtime -p 'test_code_semantic_review.py'
           python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_progress.py'
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_native_recovery.py'
           RCA_NATIVE_CODE_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py asrs
           RCA_NATIVE_CODE_FIXTURE=1 RCA_NATIVE_CODE_REPAIR_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py asrs
           RCA_NATIVE_CODE_FIXTURE=1 RCA_NATIVE_CROSS_FAMILY_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py asrs

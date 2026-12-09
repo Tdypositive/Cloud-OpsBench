@@ -1,0 +1,83 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+from dataclasses import replace
+from pydantic import BaseModel
+from evidence_ledger import EvidenceLedger
+from cdea_actions import Check
+from native_cdea_acquisition import NativeCDEA
+from native_stop_recovery import reachability,continuation
+
+class Args(BaseModel):
+    app_name:str
+
+class RecoveryTest(unittest.TestCase):
+    def setUp(self):
+        self.ledger=EvidenceLedger("demo")
+        self.ledger.append(SimpleNamespace(step_id=1,action_name="GetAlerts",action_input={},
+            observation="app1 app2 app3",error=None))
+        self.registry={"GetAlerts":SimpleNamespace(args_schema=None),"GetAppYAML":SimpleNamespace(args_schema=Args)}
+        self.tools=SimpleNamespace(remaining=4)
+        self.candidate=SimpleNamespace(identity="cause@app/app1",scope="snapshot",
+            conditions={"B":"supported","M":"unknown","L":"unknown","X":"unknown"})
+        self.gate={"decision":"abstain","terminal_status":"stalled"}
+    def offer(self,name):
+        return {"tool":"GetAppYAML","arguments":{"app_name":name},"basis":1,
+                "supports":"A positive mechanism observation","challenges":"The mechanism is not supported"}
+    def report(self,info,budget):
+        return reachability([(self.candidate,info)],self.candidate.identity,self.ledger,self.registry,self.gate,remaining_tools=budget)
+    def test_joint_batch_budget_and_rejection(self):
+        info={"advisor_read_batch":[self.offer("app1"),self.offer("app2")]}
+        self.assertEqual(self.report(info,1)["state"],"budget_blocked")
+        self.assertEqual(self.report(info,2)["minimum_tools"],2)
+        info["advisor_read_batch"][1]=self.offer("not_observed")
+        self.assertEqual(self.report(info,2)["state"],"no_admitted_complete_batch")
+    def test_alternative_batches_and_semantic_inputs(self):
+        info={"advisor_read_alternatives":[[self.offer("app1"),self.offer("app2")],[self.offer("app3")]],
+              "semantic_source_checks":[self.offer("app1"),self.offer("app2")]}
+        report=self.report(info,1)
+        self.assertEqual(report["minimum_tools"],1)
+        self.assertEqual([g["state"] for g in report["groups"]],["budget_blocked","reachable","budget_blocked"])
+        self.assertNotIn("app3",str(report))
+    def test_no_validated_path_not_refutation(self):
+        report=self.report({"native_condition_limits":{"M":"no_validated_native_path"}},4)
+        self.assertEqual(report["state"],"declared_native_path_limit")
+        self.assertEqual(self.candidate.conditions["M"],"unknown")
+        self.assertIsNone(continuation([(self.candidate,{})],self.candidate.identity,self.ledger,self.registry,self.gate,
+            remaining_tools=4,remaining_models=10,previous_version=None))
+    def test_recovery_trigger_is_once_per_evidence_version_and_not_format(self):
+        acq=NativeCDEA(self.ledger,self.tools,self.registry,None,{})
+        with patch.object(acq,"_acquire",return_value={"status":"read"}) as run:
+            self.assertIsNone(acq.recover("repeated_invalid_diagnostic_output",10))
+            self.assertEqual(acq.recover("extended_investigation_without_new_evidence",10)["status"],"read")
+            self.assertIsNone(acq.recover("repeated_symptom_selection_without_new_evidence",10))
+            self.assertEqual(run.call_count,1)
+    def test_recovery_does_not_dispatch_untyped_discovery(self):
+        acq=NativeCDEA(self.ledger,self.tools,self.registry,None,{})
+        c=Check("workload_discovery","GetAppYAML",{"app_name":"app1"},evidence_refs=(1,))
+        with patch("native_cdea_acquisition.evaluate_snapshot_candidates",return_value=[]), \
+             patch("native_cdea_acquisition.candidate_choices",return_value=("test",[c],[1])), \
+             patch("native_semantic_acquisition.prefer_semantic_inputs",return_value=("test",[c],[1])), \
+             patch("asrs_code_defect.listed_source_inquiries",return_value=[]), \
+             patch("native_cdea_acquisition.execute_planned_read") as read:
+            self.assertIsNone(acq.recover("extended_investigation_without_new_evidence",10))
+            self.assertEqual(acq.records[-1]["status"],"no_material_recovery_goal")
+            read.assert_not_called()
+    def test_recovery_dispatches_admitted_typed_goal(self):
+        acq=NativeCDEA(self.ledger,self.tools,self.registry,None,{})
+        c=Check("validator_read","GetAppYAML",{"app_name":"app1"},evidence_refs=(1,))
+        goal=frozenset({c.signature})
+        c=replace(c,read_groups=((goal,goal),),condition_groups=((goal,goal,"M"),))
+        with patch("native_cdea_acquisition.evaluate_snapshot_candidates",return_value=[]), \
+             patch("native_cdea_acquisition.candidate_choices",return_value=("test",[c],[1])), \
+             patch("native_semantic_acquisition.prefer_semantic_inputs",return_value=("test",[c],[1])), \
+             patch("asrs_code_defect.listed_source_inquiries",return_value=[]), \
+             patch("native_cdea_acquisition.advice_decision",return_value={"selected":c.signature}), \
+             patch("native_cdea_acquisition.execute_planned_read",return_value={"status":"read"}) as read:
+            self.assertEqual(acq.recover("extended_investigation_without_new_evidence",10)["status"],"read")
+            self.assertEqual(read.call_count,1)
+            self.assertEqual(read.call_args.args[2],{"tool":"GetAppYAML","arguments":{"app_name":"app1"}})
+            self.assertIsNone(acq.recover("extended_investigation_without_new_evidence",10))
+
+if __name__=="__main__":
+    unittest.main()
