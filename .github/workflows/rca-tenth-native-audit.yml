@@ -95,6 +95,10 @@ jobs:
         run: |
           base="$RUNNER_TEMP/tenth-audit"
           python audit-code/research/rca_evidence/audits/tenth_cdea_dispatch_audit.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/tenth-structural.json" --out "$base/tenth-cdea-dispatch.json"
+      - name: Replay current validators and audit actual CDEA receipt effects without model calls
+        run: |
+          base="$RUNNER_TEMP/tenth-audit"
+          python audit-code/research/rca_evidence/audits/current_historical_replay.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/tenth-structural.json" --out "$base/tenth-current-replay.json"
       - uses: actions/upload-artifact@v4
         with:
           name: tenth-structural-audit
@@ -103,6 +107,7 @@ jobs:
             ${{ runner.temp }}/tenth-audit/tenth-format.json
             ${{ runner.temp }}/tenth-audit/tenth-recovery.json
             ${{ runner.temp }}/tenth-audit/tenth-cdea-dispatch.json
+            ${{ runner.temp }}/tenth-audit/tenth-current-replay.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored traces
