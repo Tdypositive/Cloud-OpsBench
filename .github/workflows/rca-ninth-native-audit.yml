@@ -95,6 +95,10 @@ jobs:
         run: |
           base="$RUNNER_TEMP/ninth-audit"
           python audit-code/research/rca_evidence/audits/ninth_format_audit.py --frozen "$PWD/frozen" --runs "$base/runs" --out "$base/ninth-format-audit.json"
+      - name: Replay source-only readiness and new semantic recovery context
+        run: |
+          base="$RUNNER_TEMP/ninth-audit"
+          python audit-code/research/rca_evidence/audits/ninth_semantic_recovery_audit.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/ninth-structural.json" --out "$base/ninth-semantic-recovery.json"
       - uses: actions/upload-artifact@v4
         with:
           name: ninth-structural-audit
@@ -103,6 +107,7 @@ jobs:
             ${{ runner.temp }}/ninth-audit/ninth-packet-audit.json
             ${{ runner.temp }}/ninth-audit/ninth-obligation-audit.json
             ${{ runner.temp }}/ninth-audit/ninth-format-audit.json
+            ${{ runner.temp }}/ninth-audit/ninth-semantic-recovery.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored traces
