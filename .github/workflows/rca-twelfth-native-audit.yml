@@ -1,0 +1,116 @@
+name: RCA twelfth frozen result and trajectory audit (offline)
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths:
+      - '.github/workflows/rca-twelfth-native-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3760a813c1f06a46d46a65c85c058f88bc3c2980
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: audit-code
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r frozen/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48320520490
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/twelfth-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48320520490
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/twelfth-audit/aggregate
+      - name: Restore exact private archive and verify file manifest
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"twelfth-audit"
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==12 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="6567a1dcf83d406bc717619726defe677b499ca30f5436a09cb75a9d02c1188e"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==12 and manifest["planned_arms"]==12 and not manifest["missing"]
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":12,"new_model_requests":0}))
+          PY
+      - name: Reproduce frozen scores and extract structural witnesses
+        run: |
+          base="$RUNNER_TEMP/twelfth-audit"
+          python audit-code/research/rca_evidence/audits/tenth_native_audit.py --frozen "$PWD/frozen" --runs "$base/runs" --aggregate "$base/aggregate" --out "$base/twelfth-structural.json"
+      - name: Align diagnostic requests with invalid output and finish reasons
+        run: |
+          base="$RUNNER_TEMP/twelfth-audit"
+          python audit-code/research/rca_evidence/audits/tenth_format_audit.py --frozen "$PWD/frozen" --runs "$base/runs" --out "$base/twelfth-format.json"
+      - name: Replay current validators and audit actual CDEA receipt effects without model calls
+        run: |
+          base="$RUNNER_TEMP/twelfth-audit"
+          python audit-code/research/rca_evidence/audits/current_historical_replay.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/twelfth-structural.json" --out "$base/twelfth-current-replay.json"
+      - name: Audit actual request growth and held-draft feedback
+        run: |
+          base="$RUNNER_TEMP/twelfth-audit"
+          python audit-code/research/rca_evidence/audits/eleventh_request_growth.py --runs "$base/runs" --structural "$base/twelfth-structural.json" --out "$base/twelfth-request-growth.json"
+      - name: Classify archived code-comparison response contract failures
+        run: |
+          base="$RUNNER_TEMP/twelfth-audit"
+          python audit-code/research/rca_evidence/audits/eleventh_code_response_audit.py --frozen "$PWD/frozen" --runs "$base/runs" --structural "$base/twelfth-structural.json" --out "$base/twelfth-code-response.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: twelfth-structural-audit
+          path: |
+            ${{ runner.temp }}/twelfth-audit/twelfth-structural.json
+            ${{ runner.temp }}/twelfth-audit/twelfth-format.json
+            ${{ runner.temp }}/twelfth-audit/twelfth-current-replay.json
+            ${{ runner.temp }}/twelfth-audit/twelfth-request-growth.json
+            ${{ runner.temp }}/twelfth-audit/twelfth-code-response.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove private restored traces
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/twelfth-audit"
