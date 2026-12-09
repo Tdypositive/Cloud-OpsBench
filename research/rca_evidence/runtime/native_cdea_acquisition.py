@@ -10,6 +10,7 @@ semantic review, root-cause acceptance, or ASRS stopping control here.
 from advisor_plan import candidate_choices
 from asrs_snapshot import evaluate_snapshot_candidates
 from cdea import advice_decision
+from cdea_mechanism_context import mechanism_pool, acquisition_basis
 from cdea_actions import validated_arguments
 from observation_helpers import action_key
 from asrs_runtime_plan import execute_planned_read
@@ -283,6 +284,8 @@ class NativeCDEA:
             if not checks:
                 record["status"]="no_reachable_recovery_batch"
                 return None
+        checks, priority = mechanism_pool(checks, self.tools.remaining)
+        record["mechanism_priority"] = priority
         record["acquisition_scope"]=("semantic_comparison_input_not_causal_proof"
             if all(c.role=="semantic_comparison_input" for c in checks)
             else "declared_native_tests_or_scoped_discovery")
@@ -302,6 +305,7 @@ class NativeCDEA:
                 or action_key(chosen.tool,args) in prior):
             record["status"]="selected_action_not_currently_admissible"
             return None
+        record["selected_basis"] = acquisition_basis(chosen)
         from shared_gap_loop import append_observation
         read=execute_planned_read(self.ledger,self.tools,{"tool":chosen.tool,"arguments":args},
                                   append=append_observation)
