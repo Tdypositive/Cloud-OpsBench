@@ -17,7 +17,19 @@ def main(frozen,runs,aggregate,out):
     from hard_pilot_analysis import analyze,freeze
     from native_independent_evidence import observations
     from native_failure_mining import receipt_witnesses
-    from history_step_audit import native_prefix
+    import history_step_audit
+    # The frozen detector in later rounds emits the additional controlled
+    # reuse warning. Extend only this audit's event vocabulary, not frozen
+    # scoring, evidence, detector behavior or original archived outputs.
+    from native_progress import guidance
+    extra="repeated_receipt_reuse_without_new_evidence"
+    try:
+        guidance(extra)
+    except KeyError:
+        pass
+    else:
+        history_step_audit.WARNINGS.add(extra)
+    native_prefix=history_step_audit.native_prefix
     from asrs_draft_score import terminal_draft
     from evaluation import prediction_scores,load_ground_truth
     plan=read(runs/"plan.json")
