@@ -74,6 +74,30 @@ def main(frozen,current,runs,structural,out):
                     "current_packet_available":packet is not None,
                     "current_source_count":len(packet["sources"]) if packet else 0,
                     "scope":"terminal_archived_observations_not_new_model_verdict"}
+                # Replay only the admission decision at the archived terminal
+                # boundary. Never invent a comparator response or new draft.
+                if old["status"]=="abstain":
+                    from asrs_competitive_revision import choose_ready_alternative
+                    from asrs_obstacles import zero_read_reconsideration_key
+                    event=read(path/"reviews.json")[-1]
+                    result=read(path/"result.json")
+                    selected=choose_ready_alternative(ledger,evaluated,identity,
+                        event["asrs_decision"],event["runtime_plan"],
+                        event.get("performance_semantic_shadow"),
+                        remaining_models=result["settings"]["models"]-result["model_calls"],
+                        used=set())
+                    report=event.get("native_gap_reachability") or {}
+                    key=zero_read_reconsideration_key(ledger,evaluated,identity,report)
+                    row["competitive_revision_replay"]={
+                        "ready_alternative_admitted":selected is not None,
+                        "comparison_candidate":selected[1].identity if selected else None,
+                        "source_count":len(selected[3]["sources"]) if selected else 0,
+                        "prior_strict_followup_count":len(event.get("strict_followups",[])),
+                        "no_read_reconsideration_content_key_available":key is not None,
+                        "scope":"terminal_admission_only_not_model_verdict_or_acceptance",
+                        "new_model_requests":0}
+                    print(json.dumps({"competitive_revision_replay":dict(row["competitive_revision_replay"],
+                        case=case,arm=arm)},sort_keys=True))
             else:
                 row["terminal_unavailable"]=reason
             rows.append(row)
