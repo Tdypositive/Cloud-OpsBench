@@ -253,6 +253,32 @@ class NativeCDEA:
         self._frontier_cache=(key,message)
         return message
 
+    def _dependency_recovery(self,record):
+        # The old planner only sees currently admitted validator goals.
+        # Reopen a conditional, observation-scoped channel graph when those
+        # goals are exhausted. No guessed scope, repeated read or stop gate.
+        from cdea_dependency_plan import dependency_plan
+        plan=dependency_plan(self.ledger,self.registry,self.tools.remaining)
+        record["dependency_recovery"]=plan
+        wire=plan["wire"]
+        if wire is None:
+            return None
+        args=validated_arguments(wire["tool"],wire["arguments"],self.registry,self.ledger.namespace)
+        observed={e["step"] for e in self.ledger.entries
+                  if e["status"]=="observed" and not e.get("error")}
+        prior={action_key(e["tool"],canonical) for e in self.ledger.entries
+               if (canonical:=validated_arguments(e["tool"],e["args"],self.registry,self.ledger.namespace)) is not None}
+        if (args is None or not plan["basis_refs"] or not set(plan["basis_refs"])<=observed
+                or action_key(wire["tool"],args) in prior):
+            record["status"]="dependency_action_not_currently_admissible"
+            return None
+        from shared_gap_loop import append_observation
+        read=execute_planned_read(self.ledger,self.tools,{"tool":wire["tool"],"arguments":args},
+                                  append=append_observation)
+        record.update(status=read["status"],read=read,
+                      acquisition_scope="conditional_scoped_comparison_input_not_causal_proof")
+        return read
+
     def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None):
         if remaining_models<1 or self.tools.remaining<=0:
             record["status"]="budget"
@@ -271,7 +297,7 @@ class NativeCDEA:
             planned=semantic_input_choices([],self.ledger,self.registry,self.tools.remaining,
                 scoped_source_offers=effect_context_offers)
         if planned is None:
-            return None
+            return self._dependency_recovery(record) if recovery else None
         question,checks,refs=planned
         if comparison_app is not None:
             # Do not bypass a higher-priority native validator plan, and
@@ -291,12 +317,12 @@ class NativeCDEA:
                     or c.competition_groups or c.role=="semantic_comparison_input"]
             if not checks:
                 record["status"]="no_material_recovery_goal"
-                return None
+                return self._dependency_recovery(record)
             # Removing discovery must not make a joint goal look reachable.
             checks=self._material_recovery_checks(checks)
             if not checks:
                 record["status"]="no_reachable_recovery_batch"
-                return None
+                return self._dependency_recovery(record)
         checks, priority = mechanism_pool(checks, self.tools.remaining)
         record["mechanism_priority"] = priority
         record["acquisition_scope"]=("semantic_comparison_input_not_causal_proof"
