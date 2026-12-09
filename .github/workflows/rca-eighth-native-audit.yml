@@ -21,6 +21,11 @@ jobs:
           ref: 532af3df63cbb2a82ddfc689869fde5080018920
           path: frozen
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c6e3a796401b3d39b5f1fe010a2d2290279a0111
+          path: mining-code
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -114,6 +119,46 @@ jobs:
         run: |
           python audit-code/research/rca_evidence/runtime/eighth_full_process_audit.py --frozen "$PWD/frozen" --runs "$RUNNER_TEMP/eighth-audit/runs" --aggregate "$RUNNER_TEMP/eighth-audit/aggregate" > "$RUNNER_TEMP/eighth-audit/full-process.jsonl"
           cat "$RUNNER_TEMP/eighth-audit/full-process.jsonl"
+      - name: Mine structural failure witnesses and prepare complete private review packets
+        run: |
+          umask 077
+          base="$RUNNER_TEMP/eighth-audit"
+          PYTHONPATH="$PWD/audit-code/research/rca_evidence/runtime" python mining-code/research/rca_evidence/runtime/native_failure_mining.py --runs "$base/runs" --aggregate "$base/aggregate" --prior "$base/audit.json" --prefix "$base/quality-prefix.jsonl" --reach "$base/quality-reachability.jsonl" --process "$base/full-process.jsonl" --private-out "$base/failure-review.json" > "$base/failure-mining.jsonl"
+          cat "$base/failure-mining.jsonl"
+      - name: Encrypt complete failure review inputs before any upload
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"eighth-audit"
+          plain=base/"failure-review.json"
+          sealed=base/"failure-review.json.gpg"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          with TemporaryDirectory(dir=base) as tmp:
+              cmd=["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0"]
+              subprocess.run(cmd+["--symmetric","--cipher-algo","AES256","--output",str(sealed),str(plain)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              raw=subprocess.run(cmd+["--decrypt",str(sealed)],input=(secret+"\n").encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+              assert raw==plain.read_bytes()
+              assert len(json.loads(raw)["packets"])==32
+          print(json.dumps({"failure_review_sealed":True,"packets":32,"sha256":hashlib.sha256(sealed.read_bytes()).hexdigest(),"plaintext_uploaded":False}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eighth-failure-review-encrypted
+          path: ${{ runner.temp }}/eighth-audit/failure-review.json.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eighth-failure-mining-structural
+          path: ${{ runner.temp }}/eighth-audit/failure-mining.jsonl
+          if-no-files-found: error
+          retention-days: 30
       - name: Verify four-arm independent evidence review packet coverage privately
         run: |
           python -m unittest discover -s audit-code/research/rca_evidence/runtime -p 'test_native_independent_evidence.py'
