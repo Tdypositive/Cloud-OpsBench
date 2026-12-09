@@ -87,6 +87,7 @@ jobs:
           RCA_NATIVE_CODE_FIXTURE=1 RCA_NATIVE_CROSS_FAMILY_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py asrs
           RCA_NATIVE_CODE_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py combined
           RCA_NATIVE_SKILL_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py cdea
+          RCA_NATIVE_STALL_ACQUISITION_FIXTURE=1 python research/rca_evidence/runtime/native_treatment_smoke.py cdea
       - name: Verify native continuation and recovery after stagnation warning
         run: |
           RCA_NATIVE_CONTINUATION_FIXTURE=resume python research/rca_evidence/runtime/native_treatment_smoke.py asrs

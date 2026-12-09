@@ -38,6 +38,9 @@ def main():
     assert not isolation['label_read_attempts'] and not isolation['canary_leaks']
     code_fixture=os.environ.get("RCA_NATIVE_CODE_FIXTURE")=="1"
     skill_fixture=os.environ.get("RCA_NATIVE_SKILL_FIXTURE")=="1"
+    stall_fixture=os.environ.get("RCA_NATIVE_STALL_ACQUISITION_FIXTURE")=="1"
+    if stall_fixture:
+        assert mode=="cdea" and not skill_fixture and not code_fixture
     repair_fixture=os.environ.get("RCA_NATIVE_CODE_REPAIR_FIXTURE")=="1"
     cross_fixture=os.environ.get("RCA_NATIVE_CROSS_FAMILY_FIXTURE")=="1"
     if repair_fixture or cross_fixture:
@@ -61,11 +64,12 @@ def main():
     loop_fixture=os.environ.get("RCA_NATIVE_LOOP_FIXTURE")=="1"
     assert continuation_fixture in {"","resume","repeat"}
     assert not (continuation_fixture and (duplicate_fixture or loop_fixture))
-    if skill_fixture:
+    if skill_fixture or stall_fixture:
         skills=module.SymptomDagRegistry.load(module.PROJECT_ROOT/"harness"/"skills"/"boutique",expected_system="boutique")
         ids=sorted(x["symptom_id"] for x in skills.catalog())
         assert len(ids)>=2
-        steps=[("SelectSymptom",{"symptom_id":name}) for name in (ids[0],ids[1],ids[0])]+steps
+        cycle=[("SelectSymptom",{"symptom_id":name}) for name in (ids[0],ids[1],ids[0])]
+        steps=steps[:3]+cycle+steps[3:] if stall_fixture else cycle+steps
     if repair_fixture:
         from copy import deepcopy
         wrong=deepcopy(draft)
@@ -176,6 +180,11 @@ def main():
                 # Guard *actual* disabled acquisition interfaces, not only flags.
                 from contextlib import ExitStack
                 with ExitStack() as guards:
+                    if stall_fixture:
+                        # Suppress only ordinary receipt-triggered acquisitions in this
+                        # controlled fixture. Real recovery planning, tool dispatch,
+                        # ledger append and prompt delivery remain unmocked.
+                        guards.enter_context(patch("native_cdea_acquisition.NativeCDEA.advance",return_value=None))
                     if not cdea:
                         guards.enter_context(patch("snapshot_read_plan.snapshot_read_plan",
                             side_effect=AssertionError("ASRS-only acquisition selector invoked")))
@@ -221,6 +230,24 @@ def main():
             assert all(MARKER not in kw["messages"][0]["content"] for kw in diagnostics[4:])
             print(json.dumps({"native_skill_cycle":"warning_then_normal_investigation","baseline_unchanged":True,
                               "synthetic_submit":False,"live_model_requests":0}))
+        if stall_fixture:
+            from native_progress import MARKER
+            advice=json.loads((out/"advice.json").read_text())
+            recovery=[a for a in advice if a.get("trigger")=="investigation_stall" and a["status"]=="read"]
+            assert len(recovery)==1
+            ledger=json.loads((out/"ledger.json").read_text())
+            automatic=[r for r in ledger if r["step"]<0 and r["status"]=="observed"]
+            assert len(automatic)==1 and automatic[0]["tool"]=="GetSourceCode"
+            prompt=diagnostics[6]["messages"][0]["content"]
+            assert MARKER in prompt and "A scoped CDEA recovery read was attempted" in prompt
+            receipts=json.loads((out/"observations.json").read_text())
+            raw=next(r for r in receipts if r["step"]==automatic[0]["step"])
+            section=json.loads(prompt.rsplit("## Recorded CDEA automatic observations\n",1)[1])
+            assert any(x["ref"]==raw["step"] and x["observation"]==raw["observation"] for x in section)
+            assert result["predictions"]==draft["top_3_predictions"]
+            assert all(MARKER not in kw["messages"][0]["content"] for kw in reference)
+            print(json.dumps({"native_stall_acquisition":True,"actual_observed_receipt":True,
+                              "receipt_in_next_prompt":True,"recovery_reads":1,"live_model_requests":0}))
         if duplicate_fixture or loop_fixture:
             native_trace=json.loads((out/"trace.json").read_text())
             reused=[s for s in native_trace["steps"] if s.get("action_name")=="ReuseObservation"]
@@ -350,7 +377,7 @@ def main():
                 journal.write_bytes(original)
             print(json.dumps({"native_code_review":mode,"qualified":True,"actual_receipts":True,
                               "fabricated_effect_rejected":True,"scripted_not_semantic_truth":True,"live_model_requests":0}))
-        retained=None if duplicate_fixture or continuation_fixture or loop_fixture or skill_fixture or code_fixture else os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
+        retained=None if duplicate_fixture or continuation_fixture or loop_fixture or skill_fixture or code_fixture or stall_fixture else os.environ.get("RCA_NATIVE_OFFLINE_FIXTURE_ROOT")
         if retained:
             from native_main_experiment import arm_path,write,read
             target=Path(retained).resolve()

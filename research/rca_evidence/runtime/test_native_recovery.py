@@ -1,4 +1,5 @@
 import unittest
+import sys
 from types import SimpleNamespace
 from unittest.mock import patch
 from dataclasses import replace
@@ -72,6 +73,7 @@ class RecoveryTest(unittest.TestCase):
              patch("native_cdea_acquisition.candidate_choices",return_value=("test",[c],[1])), \
              patch("native_semantic_acquisition.prefer_semantic_inputs",return_value=("test",[c],[1])), \
              patch("asrs_code_defect.listed_source_inquiries",return_value=[]), \
+             patch.dict(sys.modules,{"shared_gap_loop":SimpleNamespace(append_observation=lambda *a:None)}), \
              patch("native_cdea_acquisition.advice_decision",return_value={"selected":c.signature}), \
              patch("native_cdea_acquisition.execute_planned_read",return_value={"status":"read"}) as read:
             self.assertEqual(acq.recover("extended_investigation_without_new_evidence",10)["status"],"read")
