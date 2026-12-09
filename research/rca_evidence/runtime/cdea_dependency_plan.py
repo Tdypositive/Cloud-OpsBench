@@ -28,15 +28,18 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False):
     # metadata, fault labels or guessed future resource identifiers.
     goals=resource_comparison_goals(ledger)
     anchors={app:set().union(*map(set,dimensions.values())) for app,dimensions in goals.items()}
+    broad_scope=set()
     if not proactive and not context["source_conflicts"] and context["source_ref"] is not None:
         for row in context["rows"]:
             if row["target"].startswith("app/") and set(row["categories"])-{"unclassified"}:
                 anchors.setdefault(row["target"][4:],set()).add(context["source_ref"])
+                broad_scope.add(row["target"][4:])
     for e,raw in observed_rows(ledger):
         app=e["args"].get("app_name")
         if not proactive and e["tool"]=="ListCodeFiles" and listed_paths(raw,app):
             if effect_context(ledger,app)["status"]=="positive_scoped_effect":
                 anchors.setdefault(app,set()).add(e["step"])
+                broad_scope.add(app)
     observed={e["step"] for e in ledger.entries if e["status"]=="observed" and not e.get("error")}
     attempted=set()
     for e in ledger.entries:
@@ -46,6 +49,7 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False):
     known=set()
     actions={}
     branches=[]
+    specific=[]
     wires={}
     # Each channel is an acquisition input for comparison, not a certificate
     # for a named fault. Logs are alternative inputs to one channel, not
@@ -92,7 +96,7 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False):
                               ("GetRecentLogs",{"namespace":ledger.namespace,"service_name":app}))),
             ("dependency_topology",(("GetServiceDependencies",{"service_name":app}),)),
         )
-        if proactive:
+        if proactive or app not in broad_scope:
             # Early acquisition requires a typed observed resource signal
             # and a specific complementary input, not any alert or any
             # unattempted tool. Keep broad channel exploration stall-only.
@@ -115,12 +119,35 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False):
                     actions[sig]=Action(sig,previous.outputs|{slot},previous.prerequisites)
                 else:
                     register(tool,args,{slot},{anchor_slot,bound_slot},refs|set(binding.positive))
-            branches.append(Branch(slot,frozenset({bound_slot,slot}),
-                                   "Acquire an independent scoped comparison input; validate actual return."))
+            # A resource goal is counted once per distinct measured dimension,
+            # never once per alert, receipt, candidate or repeated tool.
+            # The shared manifest can cover several nominal comparisons.
+            dimensions=goals.get(app,{}) if channel=="workload_configuration" else {}
+            if dimensions:
+                for dimension in dimensions:
+                    branch=Branch(slot+":"+dimension,frozenset({bound_slot,slot}),
+                                  "Obtain displayed "+dimension+" configuration to contextualize the observed effect.")
+                    branches.append(branch)
+                    specific.append(branch)
+            else:
+                branches.append(Branch(slot,frozenset({bound_slot,slot}),
+                                       "Acquire an independent scoped comparison input; validate actual return."))
     if not actions or not branches:
         return empty
-    decision=select(Question("Acquire unresolved scoped observation channels",tuple(branches)),
-                    known,list(actions.values()),set(),remaining,"cdea")
+    # Prefer feasible observation-linked contrast goals over broad channel
+    # discovery. This is a structural priority, not empirical information gain.
+    # If the specific path is infeasible, keep the original recovery options.
+    decision=None
+    if specific:
+        decision=select(Question("Acquire complementary observed-resource comparison inputs",tuple(specific)),
+                        known,list(actions.values()),set(),remaining,"cdea")
+    if decision is not None and decision["selected"] is not None:
+        priority="observed_dimension_comparison"
+    else:
+        decision=select(Question("Acquire unresolved scoped observation channels",tuple(branches)),
+                        known,list(actions.values()),set(),remaining,"cdea")
+        priority="ordinary_scoped_channel"
+    decision["goal_priority"]=priority
     chosen=decision["selected"]
     if chosen is not None and not actions[chosen].prerequisites<=known:
         raise RuntimeError("Conditional action was selected before prerequisites")
