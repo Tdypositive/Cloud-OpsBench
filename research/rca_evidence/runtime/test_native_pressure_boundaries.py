@@ -86,6 +86,11 @@ class LongHistoryPressure(unittest.TestCase):
         self.assertEqual([s.thought for s in view.history[-2:]],[s.thought for s in history[-2:]])
         self.assertEqual(sum(bool(s.thought) for s in history),200)
         self.assertEqual(len(ledger.entries),2)
+        compact,compact_refs=project_state(state,ledger,aggregate_reuses=True)
+        self.assertEqual(len(compact.history),2)
+        self.assertEqual(len(compact_refs),200)
+        self.assertTrue(all("100 verified no-op reads" in s.observation for s in compact.history))
+        self.assertEqual(len(state.history),200)
         self.assertTrue(all(s.action_type=="receipt_reference" for s in view.history))
         self.assertTrue(all(s.action_type=="internal" for s in history))
         for e in ledger.entries:

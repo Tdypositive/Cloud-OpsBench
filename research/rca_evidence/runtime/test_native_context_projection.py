@@ -74,6 +74,34 @@ class ProjectionTests(unittest.TestCase):
         ledger.add(-2,"conflict")
         self.assertEqual(project_reuse_history(history,ledger),(history,[]))
 
+    def test_aggregate_only_validated_references_preserve_other_steps(self):
+        from test_native_receipt_reuse import Ledger
+        ledger=Ledger()
+        ledger.add(-1,"raw source\n"*100)
+        e=ledger.entries[0]
+        args={"source_step":-1,"requested_tool":e["tool"],"requested_arguments":e["args"],
+              "observation_sha256":e["observation_sha256"]}
+        history=[Step(1,"reference",action_type="internal",action_name="ReuseObservation",
+                      action_input=args,thought="old"),
+                 Step(2,"distinct",action_input={"app_name":"different"}),
+                 Step(3,"error",action_type="internal",action_name="ReuseObservation",
+                      action_input=args,error="failed"),
+                 Step(4,"reference",action_type="internal",action_name="ReuseObservation",
+                      action_input=args,thought="latest")]
+        state=State(history)
+        view,refs=project_state(state,ledger,aggregate_reuses=True)
+        self.assertEqual([s.step_id for s in view.history],[2,3,4])
+        self.assertEqual(len(refs),2)
+        self.assertIs(view.history[0],history[1])
+        self.assertIs(view.history[1],history[2])
+        self.assertIn("2 verified no-op reads",view.history[2].observation)
+        self.assertEqual(view.history[2].thought,"latest")
+        self.assertEqual(len(state.history),4)
+        ledger.add(-2,"conflicting return")
+        view,refs=project_state(state,ledger,aggregate_reuses=True)
+        self.assertIs(view,state)
+        self.assertEqual(refs,[])
+
     def test_short_unknown_and_internal_not_projected(self):
         args={}
         state=State([Step(1,"No recent logs found for app",action_input=args),

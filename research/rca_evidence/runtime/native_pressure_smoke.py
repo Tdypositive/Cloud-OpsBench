@@ -122,6 +122,10 @@ def main(scenario):
         # All actual observed references stay present in the final
         # diagnostic prompt. Native evidence exact text; automatic JSON.
         last=prompts[-1]
+        assert "## CDEA current investigation options" in last
+        groups=last.count("verified no-op reads referenced the same unchanged")
+        assert 1<=groups<=len({s["action_input"]["source_step"] for s in trace["steps"]
+                               if s.get("action_name")=="ReuseObservation"})
         marker="## Recorded CDEA automatic observations\n"
         auto=json.loads(last.rsplit(marker,1)[1]) if marker in last else []
         by_ref={r["ref"]:r["observation"] for r in auto}
@@ -139,6 +143,8 @@ def main(scenario):
             "diagnostic_requests":len(prompts),"shared_model_limit":limit,"actual_tools":result["tools"],
             "automatic_reads":len(reads_charged),"reused_receipts":result["reused_native_attempts"],
             "warning_requests":sum(MARKER in p for p in prompts),"invalid_steps":sum(s["action_type"]=="invalid" for s in trace["steps"]),
+            "aggregated_reuse_groups_in_last_prompt":groups,
+            "material_frontier_requests":sum("## CDEA current investigation options" in p for p in prompts),
             "first_prompt_chars":len(prompts[0]),"post_prefix_prompt_chars":len(prompts[len(prefix)]),
             "last_prompt_chars":len(last),"total_prompt_chars":sum(map(len,prompts)),
             "status":result["status"],"all_observed_receipts_visible":True,"synthetic_submit":False,

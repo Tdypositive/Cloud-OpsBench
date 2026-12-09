@@ -124,7 +124,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                         effect_read=acquisition.complete_effect_context(agent.remaining)
                         if acquired is None:
                             acquired=effect_read
-                    view,_=project_state(state,ledger) if cdea else (state,[])
+                    view,_=project_state(state,ledger,aggregate_reuses=True) if cdea else (state,[])
                     prompt=base.build(view)
                     if held_feedback is not None:
                         prompt+=held_feedback.render(state,ledger,hooks.events,hooks.pending)
@@ -139,6 +139,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                                 acquisition.complete_comparison_batch(recovery,agent.remaining)
                                 acquisition.complete_effect_context(agent.remaining)
                                 progress.update(state,ledger,registry)
+                            if reason!="repeated_invalid_diagnostic_output":
+                                prompt+=acquisition.recovery_frontier()
                     if cdea:
                         from native_semantic_acquisition import evidence_index_prompt
                         prompt+=evidence_index_prompt(ledger)

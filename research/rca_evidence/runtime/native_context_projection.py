@@ -106,7 +106,34 @@ def project_reuse_history(history,ledger):
     return projected,changes
 
 
-def project_state(state,ledger=None):
+def aggregate_reuse_view(history,reuse_refs):
+    """Collapse only verified no-evidence reuse entries in the prompt view.
+
+    The latest thought and one reference per original receipt remain. All
+    original step identities, actions and thoughts remain in the trace.
+    No observed, failed, conflicting or unverified entry is aggregated.
+    """
+    by_step={r["step"]:r["source_step"] for r in reuse_refs}
+    groups={}
+    for step in history:
+        if step.step_id in by_step:
+            groups.setdefault(by_step[step.step_id],[]).append(step)
+    omitted=set()
+    last={}
+    for ref,steps in groups.items():
+        if len(steps)<2:
+            continue
+        latest=steps[-1]
+        omitted.update(s.step_id for s in steps[:-1])
+        last[latest.step_id]=replace(latest,observation=(
+            f"{len(steps)} verified no-op reads referenced the same unchanged "
+            f"receipt (first reuse Step {steps[0].step_id}, last reuse Step {latest.step_id}; "
+            "intervening other actions are not counted). "
+            +latest.observation+" Complete individual reuse records are archived."))
+    return [last.get(s.step_id,s) for s in history if s.step_id not in omitted]
+
+
+def project_state(state,ledger=None,*,aggregate_reuses=False):
     history,references=project_history(state.history)
     # Validate the source against the original history before projecting it.
     reuse_view,reuse_refs=project_reuse_history(state.history,ledger)
@@ -114,4 +141,6 @@ def project_state(state,ledger=None):
         replaced={s.step_id:s for s in reuse_view if s.action_type=="receipt_reference"}
         history=[replaced.get(s.step_id,s) for s in history]
     references+=reuse_refs
+    if aggregate_reuses and reuse_refs:
+        history=aggregate_reuse_view(history,reuse_refs)
     return (replace(state,history=history) if references else state),references

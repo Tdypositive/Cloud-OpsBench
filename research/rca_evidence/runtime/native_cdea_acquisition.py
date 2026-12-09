@@ -59,6 +59,7 @@ class NativeCDEA:
         self.recovery_versions=set()
         self.consumed_comparison_receipts=set()
         self.effect_context_versions=set()
+        self._frontier_cache=None
 
     def advance(self,remaining_models):
         # No acquisition without a new actual native observation. Negative
@@ -184,20 +185,66 @@ class NativeCDEA:
         self.records.append(record)
         return self._acquire(record,remaining_models,recovery=True)
 
-    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None):
-        if remaining_models<1 or self.tools.remaining<=0:
-            record["status"]="budget"
-            return None
+    def _plan(self):
         evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component,self.rules,observable=True)
         from cdea_workload_discovery import aggregate_only_discovery_targets
         deferred=aggregate_only_discovery_targets(evaluated)
-        record["deferred_aggregate_discovery_count"]=len(deferred)
         planned=candidate_choices(evaluated,self.ledger,self.registry,self.tools.remaining,
                                   defer_aggregate_only_discovery=True)
         from native_semantic_acquisition import prefer_semantic_inputs
         from asrs_code_defect import listed_source_inquiries,oom_source_inquiries
         planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining,
                                        scoped_source_offers=listed_source_inquiries(self.ledger)+oom_source_inquiries(self.ledger))
+        return planned,len(deferred)
+
+    def _material_recovery_checks(self,checks):
+        checks=[c for c in checks if c.condition_groups or c.decision_groups
+                or c.competition_groups or c.role=="semantic_comparison_input"]
+        available={c.signature for c in checks}
+        return [c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
+                                        for _,goal in c.read_groups)]
+
+    def recovery_frontier(self):
+        """Current admitted material reads, for model-directed reconsideration only.
+
+        This is a bounded view of the existing acquisition planner, not a
+        claim that all other native tool actions are invalid or unavailable.
+        No new tool call, candidate verdict or stopping decision.
+        """
+        import json
+        key=(self.tools.remaining,tuple((e["step"],e["status"],e["observation_sha256"])
+                                       for e in self.ledger.entries))
+        if self._frontier_cache is not None and self._frontier_cache[0]==key:
+            return self._frontier_cache[1]
+        planned,_=self._plan() if self.tools.remaining>0 else (None,0)
+        checks=self._material_recovery_checks(planned[1]) if planned else []
+        # Admission already verifies scope, novelty, registry and basis;
+        # preserve batch lower bounds and identify only currently viable goals.
+        available={c.signature for c in checks}
+        rows=[]
+        for c in sorted(checks,key=lambda c:c.signature)[:4]:
+            sizes=[len(goal) for _,goal in c.read_groups if goal<=available]
+            rows.append({"tool":c.tool,"arguments":c.arguments,"basis_refs":list(c.evidence_refs),
+                         "minimum_batch_reads":min(sizes),"role":c.role})
+        data={"scope":"current_material_cdea_plan_not_exhaustive_native_action_space",
+              "remaining_tools":self.tools.remaining,"admitted_options":rows,
+              "additional_options_not_listed":len(checks)-len(rows)}
+        message=("\n\n## CDEA current investigation options\n"
+                 "These are current admitted material evidence actions, not required actions or causal findings. "
+                 "Choose a new action only if relevant to the unresolved diagnosis. "
+                 "If no options are listed, no material action is offered by the current CDEA plan; "
+                 "this does not establish sufficiency, exclude other native investigations or authorize Submit. "
+                 "Reconsider the evidence already present and use the ordinary diagnostic protocol.\n"
+                 +json.dumps(data,ensure_ascii=False,sort_keys=True))
+        self._frontier_cache=(key,message)
+        return message
+
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None):
+        if remaining_models<1 or self.tools.remaining<=0:
+            record["status"]="budget"
+            return None
+        planned,deferred=self._plan()
+        record["deferred_aggregate_discovery_count"]=deferred
         if effect_context_offers is not None:
             # Preserve higher-priority independent tests and already
             # offered source batches. This input may precede speculative
@@ -232,9 +279,7 @@ class NativeCDEA:
                 record["status"]="no_material_recovery_goal"
                 return None
             # Removing discovery must not make a joint goal look reachable.
-            available={c.signature for c in checks}
-            checks=[c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
-                                            for _,goal in c.read_groups)]
+            checks=self._material_recovery_checks(checks)
             if not checks:
                 record["status"]="no_reachable_recovery_batch"
                 return None
