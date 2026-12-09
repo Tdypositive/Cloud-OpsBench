@@ -336,17 +336,84 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     # Semantic uncertainty is not a new causal finding. Offer
                     # only unused native inputs that the comparator actually
                     # consumes, with the ordinary admission and hold guards.
+                    from asrs_obstacles import (classify,code_discrimination,comparison_content,
+                        zero_read_reconsideration_key)
+                    lead_row=next(((c,i) for c,i in evaluated if c.identity==proposed),None)
+                    lead_review=event.get("performance_semantic_shadow")
+                    used_discrimination=getattr(self,"_code_discrimination_used",set())
+                    discrimination=(code_discrimination(self.ledger,*lead_row,lead_review,result,plan,
+                        remaining_models=max(0,self.agent.remaining),used=used_discrimination)
+                        if lead_row is not None else None)
                     recovery_evaluated=[(c,dict(i,semantic_recovery_checks=semantic_recovery_checks(
-                        self.ledger,c,i,event.get("performance_semantic_shadow")))) if c.identity==proposed else (c,i)
-                        for c,i in evaluated]
-                    event["native_gap_reachability"]=reachability(recovery_evaluated,proposed,self.ledger,self.registry,result,
+                        self.ledger,c,i,lead_review)+(discrimination[2] if discrimination else [])))
+                        if c.identity==proposed else (c,i) for c,i in evaluated]
+                    report=reachability(recovery_evaluated,proposed,self.ledger,self.registry,result,
                         remaining_tools=max(0,self.tools.remaining))
-                    recovery=continuation(recovery_evaluated,proposed,self.ledger,self.registry,result,
+                    event["native_gap_reachability"]=report
+                    event["diagnostic_obstacle"]=classify(*(lead_row or (None,{})),result,lead_review,report)
+                    # Only research content two can dispatch a scoped gap read.
+                    # Reuse the frozen CDEA selector with just the admitted
+                    # comparator-input alternatives, no M/L/X credit. Never
+                    # accept a draft after a new read without re-submission.
+                    if (discrimination and automatic_acquisition and not event["strict_followups"]
+                            and any(g["kind"]=="semantic_discrimination_context" and g["state"]=="reachable"
+                                    for g in report["groups"])
+                            and not any(g["state"]=="reachable" and g["kind"]!="semantic_discrimination_context"
+                                        for g in report["groups"])):
+                        key,before_packet,offers=discrimination
+                        c,i=lead_row
+                        input_info=dict(i,next_checks=offers,all_next_checks_required=False,
+                                        next_check_obligations=[],read_goal_kind="semantic_input")
+                        input_plan,input_action=snapshot_read_plan(
+                            [(c,input_info)],proposed,self.ledger,self.registry,attempted,
+                            max(0,self.tools.remaining),self.settings.acquisition,
+                            multi_candidate=True,include_semantic_sources=False)
+                        event["semantic_discrimination_plan"]=input_plan
+                        if input_action is not None:
+                            self._code_discrimination_used=used_discrimination | {key}
+                            read=execute_planned_read(self.ledger,self.tools,input_action,append=append_observation)
+                            event["strict_followups"].append({"decision_before":result,**read,
+                                "purpose":"semantic_discrimination_input_not_causal_credit"})
+                            from asrs_code_defect import code_conditions
+                            from code_semantic_review import prepare_packet as prepare_code
+                            fresh,detail=code_conditions(self.ledger,{"root_cause":lead["root_cause"],
+                                "fault_object":lead["fault_object"]},observable=True)
+                            after_packet=prepare_code(self.ledger,fresh,detail)["packet"]
+                            changed=(after_packet is not None and comparison_content(before_packet)!=comparison_content(after_packet))
+                            event["semantic_discrimination_result"]={"material_packet_changed":changed,
+                                "read_status":read["status"],"native_acceptance_authorized":False}
+                            if read["status"]=="read" and changed:
+                                event["review_phase"]="deferred_new_semantic_input"
+                                event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                    terminal_status="need_more_evidence",reason="fresh_semantic_input_requires_new_draft")
+                                self.pending={"reason":"New observations require a fresh draft and review. A previously unresolved source/effect comparison has new scoped input. Inspect the actual return; it does not establish the root cause."}
+                                return hold(state,step,event,"continue",self.pending["reason"])
+                            # No changed usable comparison: preserve the held
+                            # result, don't resample or reopen the same episode.
+                            report=reachability(evaluated,proposed,self.ledger,self.registry,result,
+                                remaining_tools=max(0,self.tools.remaining))
+                            event["post_discrimination_reachability"]=report
+                            recovery_evaluated=evaluated
+                            discrimination=None
+                    zero_key=zero_read_reconsideration_key(self.ledger,recovery_evaluated,proposed,report)
+                    zero_used=getattr(self,"_zero_read_reconsideration_used",set())
+                    recovery=(None if zero_key is not None and zero_key in zero_used else
+                        continuation(recovery_evaluated,proposed,self.ledger,self.registry,result,
                         remaining_tools=max(0,self.tools.remaining),
                         remaining_models=max(0,self.agent.remaining),
-                        previous_version=getattr(self,"_native_recovery_version",None))
+                        previous_version=getattr(self,"_native_recovery_version",None)))
+                    if zero_key is not None and zero_key in zero_used:
+                        event["material_recovery_suppressed"]="unchanged_ready_comparison_content"
                     if recovery is not None:
+                        if zero_key is not None:
+                            self._zero_read_reconsideration_used=zero_used | {zero_key}
                         self._native_recovery_version,self.pending=recovery
+                        self.pending["diagnostic_obstacle"]=event["diagnostic_obstacle"]
+                        if discrimination:
+                            self._code_discrimination_used=used_discrimination | {discrimination[0]}
+                            for obligation in self.pending["evidence_obligations"]:
+                                if obligation["condition"]=="semantic_discrimination":
+                                    obligation["goal"]="The source assessment indicates a concrete operation but the comparative effect connection is undetermined. Inspect a fresh scoped anomaly channel if available. Do not treat missing logs as refutation or repeat the unchanged comparison."
                         event["review_phase"]="deferred_model_directed_investigation"
                         event["native_continuation"]={**self.pending,"observed_receipts":len(self._native_recovery_version)}
                         event["asrs_decision"]=dict(result,decision="continue",next_action=None,
