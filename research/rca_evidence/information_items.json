@@ -1,0 +1,448 @@
+{
+  "schema_version": 1,
+  "scope_contract": {
+    "required": [
+      "incident_id",
+      "snapshot_id",
+      "object_binding",
+      "time_scope"
+    ],
+    "identity": "Use exact namespace/kind/name and UID or generation where available; no name-prefix-only inference",
+    "time": "Same relevant attempt/window; snapshot ID alone is not event-time proof",
+    "provenance": "Each verified information item carries observation IDs and relevant field or text spans",
+    "negative": "Require verified query success, complete applicable scope and recorded provenance; no inference from missing fields",
+    "sensitive": "Secret values, tokens, passwords and credential strings must not enter state or logs"
+  },
+  "information_items": {
+    "account_inventory": {
+      "scope": [
+        "namespace",
+        "account name"
+      ],
+      "definition": "Complete account inventory at relevant attempt; absence needs verified completeness",
+      "kind": "observation_or_verified_extraction"
+    },
+    "api_contract": {
+      "scope": [
+        "app",
+        "operation"
+      ],
+      "definition": "Independent API signature/schema and input contract; code alone may not establish intended behavior",
+      "kind": "derived_or_independently_verified"
+    },
+    "backend_binding": {
+      "scope": [
+        "namespace",
+        "service",
+        "backend app"
+      ],
+      "definition": "Independently confirmed intended backend, not inferred solely from faulty selector",
+      "kind": "derived_or_independently_verified"
+    },
+    "client_config": {
+      "scope": [
+        "namespace",
+        "caller",
+        "dependency"
+      ],
+      "definition": "Effective host, port, protocol, route or credentials reference; exclude secret values",
+      "kind": "observation_or_verified_extraction"
+    },
+    "client_failure": {
+      "scope": [
+        "namespace",
+        "caller",
+        "dependency"
+      ],
+      "definition": "Actual failed request, target and time; aggregated errors alone may lack time",
+      "kind": "observation_or_verified_extraction"
+    },
+    "code": {
+      "scope": [
+        "app",
+        "file_path"
+      ],
+      "definition": "Recorded deployed source version and exact listed relative path",
+      "kind": "observation_or_verified_extraction"
+    },
+    "creation_event": {
+      "scope": [
+        "namespace",
+        "owner",
+        "event"
+      ],
+      "definition": "Admission or creation error, owner lineage and attempt time",
+      "kind": "observation_or_verified_extraction"
+    },
+    "db_capacity": {
+      "scope": [
+        "database",
+        "time window"
+      ],
+      "definition": "Connection count/limit or authoritative capacity rejection",
+      "kind": "observation_or_verified_extraction"
+    },
+    "db_config": {
+      "scope": [
+        "database",
+        "session"
+      ],
+      "definition": "Effective database endpoint, role, mode and relevant authentication semantics; no secrets",
+      "kind": "observation_or_verified_extraction"
+    },
+    "db_error": {
+      "scope": [
+        "app",
+        "database",
+        "event"
+      ],
+      "definition": "Database error code/message bound to operation and target",
+      "kind": "observation_or_verified_extraction"
+    },
+    "dependency": {
+      "scope": [
+        "caller",
+        "callee"
+      ],
+      "definition": "Directed observed dependency, not necessarily causal",
+      "kind": "observation_or_verified_extraction"
+    },
+    "dns_measurement": {
+      "scope": [
+        "caller",
+        "hostname"
+      ],
+      "definition": "Actual DNS resolution result from relevant context and attempt",
+      "kind": "observation_or_verified_extraction"
+    },
+    "endpoint_state": {
+      "scope": [
+        "namespace",
+        "service",
+        "port"
+      ],
+      "definition": "Endpoint addresses, ports and readiness; complete listing needed for absence",
+      "kind": "observation_or_verified_extraction"
+    },
+    "event_link": {
+      "scope": [
+        "incident",
+        "object",
+        "event"
+      ],
+      "definition": "Verified incident/attempt temporal and causal relevance; derived, not a raw tool result",
+      "kind": "derived_or_independently_verified"
+    },
+    "execution_link": {
+      "scope": [
+        "app",
+        "version",
+        "operation"
+      ],
+      "definition": "Evidence of affected path execution and deployed code version",
+      "kind": "derived_or_independently_verified"
+    },
+    "gateway_config": {
+      "scope": [
+        "namespace",
+        "gateway",
+        "route"
+      ],
+      "definition": "Effective route including host/path/method/priority",
+      "kind": "observation_or_verified_extraction"
+    },
+    "image_event": {
+      "scope": [
+        "namespace",
+        "pod",
+        "container"
+      ],
+      "definition": "Exact pull event and image reference at relevant attempt",
+      "kind": "observation_or_verified_extraction"
+    },
+    "io_measurement": {
+      "scope": [
+        "app",
+        "time window"
+      ],
+      "definition": "Measured I/O latency/volume/count relative to workload",
+      "kind": "observation_or_verified_extraction"
+    },
+    "listener": {
+      "scope": [
+        "namespace",
+        "backend",
+        "container"
+      ],
+      "definition": "Actual listener address, port and protocol; declared containerPort not sufficient",
+      "kind": "observation_or_verified_extraction"
+    },
+    "logs": {
+      "scope": [
+        "namespace",
+        "app",
+        "time window"
+      ],
+      "definition": "Recent recorded log excerpts with source and timestamp if present",
+      "kind": "observation_or_verified_extraction"
+    },
+    "network_measurement": {
+      "scope": [
+        "source",
+        "destination",
+        "time window"
+      ],
+      "definition": "Path-level latency/loss samples and comparable control",
+      "kind": "observation_or_verified_extraction"
+    },
+    "node_component": {
+      "scope": [
+        "node",
+        "component"
+      ],
+      "definition": "Recorded component status at relevant time",
+      "kind": "observation_or_verified_extraction"
+    },
+    "node_inventory": {
+      "scope": [
+        "cluster",
+        "node"
+      ],
+      "definition": "Node labels, taints, schedulability and conditions with complete scope",
+      "kind": "observation_or_verified_extraction"
+    },
+    "node_placement": {
+      "scope": [
+        "namespace",
+        "pod",
+        "node"
+      ],
+      "definition": "Observed placement; not inferred from name",
+      "kind": "observation_or_verified_extraction"
+    },
+    "node_resources": {
+      "scope": [
+        "node",
+        "resource dimension"
+      ],
+      "definition": "Allocatable and allocated requests at admission, not instantaneous usage",
+      "kind": "observation_or_verified_extraction"
+    },
+    "pod_inventory": {
+      "scope": [
+        "namespace",
+        "pod"
+      ],
+      "definition": "Pod labels, ownership, topology and existence; complete scope where needed",
+      "kind": "observation_or_verified_extraction"
+    },
+    "pod_spec": {
+      "scope": [
+        "namespace",
+        "pod"
+      ],
+      "definition": "Effective Pod spec including owner, scheduler constraints and references",
+      "kind": "observation_or_verified_extraction"
+    },
+    "pod_state": {
+      "scope": [
+        "namespace",
+        "pod"
+      ],
+      "definition": "Container generation, status, restart and termination details",
+      "kind": "observation_or_verified_extraction"
+    },
+    "probe_config": {
+      "scope": [
+        "namespace",
+        "pod",
+        "container"
+      ],
+      "definition": "Effective probe type, port, scheme, delay, timeout and thresholds",
+      "kind": "observation_or_verified_extraction"
+    },
+    "probe_event": {
+      "scope": [
+        "namespace",
+        "pod",
+        "container"
+      ],
+      "definition": "Probe failure and restart/readiness consequence with time",
+      "kind": "observation_or_verified_extraction"
+    },
+    "pv_inventory": {
+      "scope": [
+        "cluster",
+        "pv"
+      ],
+      "definition": "PV labels, capacity, access mode, class, phase and claim UID",
+      "kind": "observation_or_verified_extraction"
+    },
+    "pvc_state": {
+      "scope": [
+        "namespace",
+        "pvc"
+      ],
+      "definition": "Requested capacity, class, selector, modes, binding and owner relation",
+      "kind": "observation_or_verified_extraction"
+    },
+    "quota": {
+      "scope": [
+        "namespace",
+        "quota"
+      ],
+      "definition": "Hard/used quantities, scope, dimension, relevant admission time",
+      "kind": "observation_or_verified_extraction"
+    },
+    "request": {
+      "scope": [
+        "namespace",
+        "owner",
+        "attempt"
+      ],
+      "definition": "Exact requested object/resource increment and applicable scope",
+      "kind": "derived_or_independently_verified"
+    },
+    "resource_measurement": {
+      "scope": [
+        "object",
+        "resource dimension"
+      ],
+      "definition": "Incident-window CPU/memory measurements, capacity and sampling context",
+      "kind": "observation_or_verified_extraction"
+    },
+    "scheduler_event": {
+      "scope": [
+        "namespace",
+        "pod",
+        "event"
+      ],
+      "definition": "FailedScheduling reason and time with exact Pod identity",
+      "kind": "observation_or_verified_extraction"
+    },
+    "secret_inventory": {
+      "scope": [
+        "namespace",
+        "secret"
+      ],
+      "definition": "Names, keys and metadata only; never record secret payloads",
+      "kind": "observation_or_verified_extraction"
+    },
+    "service_config": {
+      "scope": [
+        "namespace",
+        "service"
+      ],
+      "definition": "Effective selector, port, targetPort and transport",
+      "kind": "observation_or_verified_extraction"
+    },
+    "service_inventory": {
+      "scope": [
+        "namespace",
+        "service"
+      ],
+      "definition": "Service identity, DNS and client-facing ports, verified scope",
+      "kind": "observation_or_verified_extraction"
+    },
+    "startup_timing": {
+      "scope": [
+        "namespace",
+        "pod",
+        "container"
+      ],
+      "definition": "Observed startup/probe or request timing, comparable timestamps",
+      "kind": "observation_or_verified_extraction"
+    },
+    "storage_class": {
+      "scope": [
+        "cluster",
+        "class"
+      ],
+      "definition": "Effective StorageClass and provisioning semantics",
+      "kind": "observation_or_verified_extraction"
+    },
+    "storage_event": {
+      "scope": [
+        "namespace",
+        "pvc or pod",
+        "event"
+      ],
+      "definition": "Binding, provisioning, mount or access event with object and time",
+      "kind": "observation_or_verified_extraction"
+    },
+    "workload_config": {
+      "scope": [
+        "namespace",
+        "app"
+      ],
+      "definition": "Effective workload template and desired configuration",
+      "kind": "observation_or_verified_extraction"
+    },
+    "workload_status": {
+      "scope": [
+        "namespace",
+        "workload"
+      ],
+      "definition": "Desired/ready/available replicas and owner lineage at relevant time",
+      "kind": "observation_or_verified_extraction"
+    }
+  },
+  "binding_items": {
+    "namespace": [
+      "namespace"
+    ],
+    "app": [
+      "namespace",
+      "app"
+    ],
+    "service": [
+      "namespace",
+      "service"
+    ],
+    "pod": [
+      "namespace",
+      "pod"
+    ],
+    "workload": [
+      "namespace",
+      "workload"
+    ],
+    "replicaset": [
+      "namespace",
+      "replicaset"
+    ],
+    "node": [
+      "node"
+    ],
+    "component": [
+      "node",
+      "component"
+    ],
+    "port": [
+      "namespace",
+      "service",
+      "port"
+    ],
+    "file_path": [
+      "app",
+      "file_path"
+    ],
+    "pvc": [
+      "namespace",
+      "pvc"
+    ],
+    "pv": [
+      "pv"
+    ],
+    "resource_type": [
+      "resource_type"
+    ],
+    "resource_name": [
+      "resource_type",
+      "resource_name"
+    ],
+    "incident": [
+      "incident"
+    ]
+  }
+}

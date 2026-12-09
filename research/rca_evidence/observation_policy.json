@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "states": [
+    "valid",
+    "ambiguous",
+    "error",
+    "unavailable",
+    "out_of_scope"
+  ],
+  "provenance_required": [
+    "observation_id",
+    "tool",
+    "arguments",
+    "snapshot_id",
+    "source_status",
+    "scope",
+    "relevant_spans"
+  ],
+  "source_status": [
+    "recorded",
+    "derived_from_recorded",
+    "cache_miss",
+    "unknown"
+  ],
+  "negative_conditions": [
+    "recorded or justified derived provenance",
+    "complete applicable scope",
+    "correct object and time",
+    "successful query or authoritative negative response"
+  ],
+  "ambiguous_returns": [
+    {
+      "tool": "GetResources",
+      "pattern": "No resources found / No matching / NotFound",
+      "reason": "snapshot fallback can synthesize absence"
+    },
+    {
+      "tool": "DescribeResource",
+      "pattern": "NotFound",
+      "reason": "can reflect missing snapshot entry"
+    },
+    {
+      "tool": "CheckServiceConnectivity",
+      "pattern": "Connection failed",
+      "reason": "cache miss produces same text"
+    },
+    {
+      "tool": "GetErrorLogs",
+      "pattern": "No error logs found",
+      "reason": "recorded empty summary does not prove incident-wide absence"
+    }
+  ],
+  "rules": [
+    "Unknown or failed observations cannot support or refute predicates",
+    "Do not use log absence unless complete temporal and target coverage proven",
+    "Do not infer actual listener from containerPort declaration",
+    "Do not infer fault cause from alert alone",
+    "Do not expose raw secret payloads; retain only safely redacted metadata",
+    "Provenance adapter must expose only requested query result status; never reveal full cache index or case metadata"
+  ],
+  "implementation_status": "Conservative classifier can reject ambiguous results; exact cache provenance adapter still required for reliable negative evidence"
+}

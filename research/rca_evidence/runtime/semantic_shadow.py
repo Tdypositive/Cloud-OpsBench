@@ -1,0 +1,151 @@
+"""Explicitly scoped shadow comparison; never alters the native gate.
+
+A run may expose multiple views of one shared budget journal. Identical packets (including failed
+attempts) are not dispatched again. No session means no provider calls.
+"""
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import deepcopy
+import json
+
+from performance_semantic_review import prepare_packet, review_prompt
+from semantic_response_normalization import normalize_response
+from semantic_partial_evidence import inspect_partial
+
+_ACTIVE = ContextVar("performance_semantic_shadow", default=None)
+
+
+@contextmanager
+def semantic_shadow():
+    if _ACTIVE.get() is not None:
+        raise ValueError("Nested semantic shadow sessions are not allowed")
+    session = {"models": [], "cache": {}}
+    token = _ACTIVE.set(session)
+    try:
+        yield
+    finally:
+        _ACTIVE.reset(token)
+
+
+def shadow_enabled():
+    return _ACTIVE.get() is not None
+
+
+def bind_model(model):
+    session = _ACTIVE.get()
+    if session is not None:
+        session["models"].append(model)
+
+
+def shared_model(session, state, remaining_models, *, owner=None, review=None):
+    """Resolve after the archived runtime has finished constructing views.
+
+    A diagnostic owner must match the live state, shared remaining count,
+    and existing canonical journal. Review views may alias its records,
+    but independent counters cannot silently be used for another request.
+    """
+    candidates = []
+    for model in session["models"]:
+        if model.state is not state or model.control or model.journal.name != "model.jsonl":
+            continue
+        if state.max_steps - len(model.records) < remaining_models:
+            continue
+        try:
+            rows = [json.loads(line) for line in model.journal.read_text(encoding="utf-8").splitlines()]
+        except FileNotFoundError:
+            rows = []
+        except (OSError, ValueError):
+            continue
+        if rows == model.records:
+            candidates.append(model)
+    if not candidates:
+        return None
+    first = candidates[0]
+    if any(m.records is not first.records or m.journal != first.journal
+           for m in candidates[1:]):
+        return None
+    if owner is not None or review is not None:
+        # The native diagnostic and review SDK shims intentionally differ:
+        # their token limits differ. Use only the explicitly supplied review
+        # view, never infer a preferred SDK from construction order.
+        if not any(m is owner for m in candidates) or not any(m is review for m in candidates):
+            return None
+        if owner.state.max_steps - len(owner.records) != remaining_models:
+            return None
+        return review
+    if any(m.sdk is not first.sdk for m in candidates[1:]):
+        return None
+    return first
+
+
+def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_tokens, owner=None, review=None, source_hypothesis=False):
+    session = _ACTIVE.get()
+    if session is None:
+        return None
+    domain=info.get("validator")
+    if domain=="snapshot_code_defect_context":
+        from code_semantic_review import prepare_packet as prepare,review_prompt as prompt
+        from semantic_response_normalization import normalize_code_response as validate
+    elif domain=="snapshot_performance_context":
+        prepare,prompt,validate=prepare_packet,review_prompt,normalize_response
+    else:
+        return None
+    prepared = prepare(ledger, candidate, info)
+    if (source_hypothesis and domain=="snapshot_code_defect_context"
+            and prepared["status"]=="no_positive_scoped_effect"
+            and not info.get("next_checks") and not info.get("semantic_source_checks")):
+        from code_semantic_review import prepare_packet as prepare_code
+        def prepare(ledger,candidate,info):
+            return prepare_code(ledger,candidate,info,source_only=True)
+        prepared=prepare(ledger,candidate,info)
+    packet = prepared["packet"]
+    result = {"status": prepared["status"], "native_acceptance_authorized": False,
+              "model_calls": 0}
+    if packet is None:
+        return result
+    key = packet["packet_id"]
+    result["packet_id"] = key
+    model = shared_model(session, state, remaining_models, owner=owner, review=review)
+    if model is None:
+        return dict(result, status="shared_model_binding_unverified")
+    cache = session["cache"]
+    if key in cache:
+        return dict(deepcopy(cache[key]), model_calls=0, reused=True)
+    if remaining_models <= 0 or len(model.records) >= model.state.max_steps:
+        return dict(result, status="semantic_review_budget_exhausted")
+    if type(review_tokens) is not int or review_tokens <= 0:
+        return dict(result, status="invalid_review_token_limit")
+    # Reserve the identity before dispatch; do not retry a failed/uncertain
+    # request under the same packet identity.
+    cache[key] = dict(result, status="semantic_review_dispatch_unresolved")
+    before = len(model.records)
+    row = model.request_semantic(prompt(packet), key, review_tokens)
+    result["model_calls"] = len(model.records) - before
+    result["request_round"] = row["round"]
+    if row.get("status") != "received":
+        result["status"] = "semantic_review_provider_failure"
+    elif row.get("finish_reason") != "stop":
+        result["status"] = "semantic_review_incomplete_response"
+    else:
+        try:
+            response = json.loads(row.get("text"))
+        except (TypeError, json.JSONDecodeError):
+            response = None
+        verified = validate(packet, response)
+        if verified is None:
+            result["status"] = "semantic_review_invalid_response"
+        else:
+            result.update(verified)
+        # Local observations survive an invalid global assessment but
+        # cannot supply M/L/X or trigger a repeated native file read.
+        partial = inspect_partial(packet, response) if domain=="snapshot_performance_context" else None
+        if partial is not None:
+            result["local_source_evidence"] = partial
+    # An assessment of stale observations is not reusable as current evidence.
+    current = prepare(ledger, candidate, info)["packet"]
+    if current is None or current["packet_id"] != key:
+        result = {"status":"semantic_review_evidence_changed",
+                  "packet_id":key,"model_calls":result["model_calls"],
+                  "request_round":result["request_round"],"native_acceptance_authorized":False}
+    cache[key] = deepcopy(result)
+    return result

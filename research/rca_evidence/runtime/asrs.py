@@ -1,0 +1,603 @@
+"""Select the evidence and stopping scope for the common entry point."""
+
+from dataclasses import replace
+from functools import partial
+import json
+
+from asrs_quota_conditions import evaluate, trace
+from asrs_decision import decide
+from asrs_runtime_plan import registered_plan, execute_planned_read
+from cdea_actions import select_check, validated_arguments
+from observation_helpers import action_key
+
+
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False):
+    if sum((strict, bml_ablation, autonomous, graded_bounded, observable)) > 1:
+        raise ValueError("Snapshot acceptance policies are mutually exclusive")
+    if semantic_assisted and not observable:
+        raise ValueError("Semantic assisted stopping requires observable mode")
+    if not automatic_acquisition and not observable:
+        raise ValueError("Model-directed acquisition isolation requires observable ASRS")
+    graded_bounded = graded_bounded or observable
+    acceptance_policy = "bml_ablation" if bml_ablation else "strict"
+    rules = engine.component.load_rules()
+    base = engine.component.ComponentASRS
+    options = dict(component_rules=rules, controller_route=True, template_route=True, workload_route=True)
+    if native_isolation:
+        if not observable or not semantic_assisted:
+            raise ValueError("Native isolation is for the active observable ASRS arm")
+        from harness.hooks import HarnessHooks
+        from numbered_integration import NumberedReviewHooks
+
+        class NativeEvidenceHooks(HarnessHooks):
+            """No inherited acquisition/feedback routes or historical Advisor."""
+            def __init__(self, ledger, tools, agent, registry, tool_description, *,
+                         settings, review_model, **unused):
+                self.ledger,self.tools,self.agent,self.registry = ledger,tools,agent,registry
+                self.tool_description,self.settings,self.review_model = tool_description,settings,review_model
+                self.events,self.pending = [],None
+
+            def after_action(self,state,step):
+                if step.action_type=="tool":
+                    self.ledger.append(step)
+                return step
+
+            request_review = NumberedReviewHooks.request_review
+
+        base = NativeEvidenceHooks
+        options = {}
+    from diagnostic_progress import bind_recovery_hook
+    if autonomous:
+        class AutonomousSnapshot(base):
+            """Same research harness and tool history; native format-only submit."""
+            def after_action(self, state, step):
+                if step.action_type == "submit" and not step.error:
+                    self.events.append({"round": step.step_id, "decision": "accept",
+                                        "asrs_policy": "autonomous_format_only",
+                                        "review_attempts": [], "draft": step.action_input})
+                    return step
+                return super().after_action(state, step)
+        return bind_recovery_hook(partial(AutonomousSnapshot, **options))
+    if not strict and not bml_ablation and not graded_bounded:
+        return bind_recovery_hook(partial(base, **options))
+
+    from claim_integration import ClaimHooks
+    from numbered_review import ReviewPacket
+    from shared_gap_loop import append_observation
+    from asrs_snapshot import evaluate_snapshot_candidates
+    from snapshot_read_plan import snapshot_read_plan
+    from semantic_shadow import shadow_enabled
+
+    class StrictSnapshotASRS(base):
+        """Scope-limited experimental gate over real benchmark observations."""
+        def __init__(self, *args, **kwargs):
+            view = kwargs.get("review_model")
+            self._semantic_review_view = getattr(view, "model", None)
+            super().__init__(*args, **kwargs)
+
+        def after_action(self, state, step):
+            if step.action_type != "submit" or step.error:
+                return super().after_action(state, step)
+            hold = ClaimHooks.hold
+            packet = ReviewPacket.from_draft(self.ledger, step.action_input)
+            lead = packet.candidates[packet.lead]
+            event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
+                     "lead_candidate": lead, "review_attempts": [], "asrs_policy": "observable_sufficient" if observable else "graded_bounded" if graded_bounded else "bml_ablation" if bml_ablation else "strict_snapshot",
+                     "strict_followups": [], "runtime_plans": []}
+            if not automatic_acquisition:
+                event["acquisition_control"] = "native_agent_only"
+            if semantic_assisted:
+                event["experimental_stop_policy"] = "observable_semantic_assisted_v1"
+            self.events.append(event)
+            review = None
+            # Preserve strict/BML historical sequencing. For graded stopping,
+            # independent eligibility is evaluated before paying for review.
+            # An early supported model opinion cannot discharge B/M/L/X.
+            if not graded_bounded:
+                if self.agent.remaining <= 0:
+                    return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
+                review, _ = self.request_review(state, packet, event)
+                if review is None:
+                    status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
+                    return hold(state, step, event, status, "The numbered review could not be validated.")
+                event.update(verdict=review["verdict"], evidence=review["evidence"],
+                             reviewed_candidate=packet.candidates[review["candidate_id"]])
+            proposed = f"{lead['root_cause']}@{lead['fault_object']}"
+            attempted = set()
+            if graded_bounded:
+                from asrs_stop import choose, Action
+                event["stop_transitions"] = []
+                def transition(gate, **kwargs):
+                    choice = choose(gate, remaining_tools=max(0,self.tools.remaining),
+                                    remaining_models=max(0,self.agent.remaining), **kwargs)
+                    event["stop_transitions"].append(choice.report())
+                    return choice
+            try:
+                while True:
+                    evaluated = (evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules, observable=True)
+                                 if observable else evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules))
+                    candidates = [candidate for candidate, _ in evaluated]
+                    event["asrs_conditions"] = [details for _, details in evaluated]
+                    event["candidate_universe"] = "draft_plus_observed_supported_validator_families_not_exhaustive"
+                    if automatic_acquisition:
+                        plan, action = snapshot_read_plan(
+                            evaluated, proposed, self.ledger, self.registry, attempted,
+                            max(0, self.tools.remaining), self.settings.acquisition,
+                            investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded,
+                            multi_candidate=graded_bounded,
+                            include_semantic_sources=observable and shadow_enabled(),
+                            material_only=observable and native_isolation)
+                    else:
+                        # ASRS may assess competition obligations, but must
+                        # never invoke CDEA/Direct Fill selection or dispatch
+                        # a read in the acquisition-disabled experimental arm.
+                        from asrs_competition_plan import competition_gaps
+                        competition = competition_gaps(evaluated,proposed,self.ledger,
+                            self.registry,attempted,max(0,self.tools.remaining),
+                            include_material=True, material_only=observable and native_isolation)
+                        plan = {"selected":None,"acquisition_control":"native_agent_only",
+                                "competition_gaps":competition,"candidate_read_sets":[]}
+                        action = None
+                    event["runtime_plan"] = plan
+                    event["runtime_plans"].append(plan)
+                    if graded_bounded:
+                        from asrs_state import snapshot_state
+                        event["candidate_state"] = snapshot_state(evaluated,plan,
+                            tool_remaining=max(0,self.tools.remaining),
+                            model_remaining=max(0,self.agent.remaining))
+                    result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
+                                    remaining_tools=max(0, self.tools.remaining),
+                                    remaining_models=max(0, self.agent.remaining),
+                                    next_action=action, next_action_model_cost=2,
+                                    acceptance_policy=acceptance_policy)
+                    if graded_bounded:
+                        from asrs_bounded import graded_decide
+                        result = graded_decide(evaluated, proposed=proposed, format_valid=True,
+                            remaining_tools=max(0, self.tools.remaining), remaining_models=max(0, self.agent.remaining),
+                            next_action=action, next_action_model_cost=2, competition=plan.get("competition_gaps"),
+                            observable=observable)
+                    event["asrs_decision"] = result
+                    if graded_bounded:
+                        from asrs_bounded import qualified_alternative
+                        version = len(self.ledger.entries)
+                        repaired = getattr(self,"_graded_repair_versions",set())
+                        alternative = (qualified_alternative(evaluated,proposed,observable=observable)
+                            if result["decision"]=="abstain" and result.get("terminal_status")=="stalled"
+                            and self.agent.remaining>=2 and version not in repaired else None)
+                        choice = transition(result,draft_fresh=not event["strict_followups"],
+                            alternative=alternative,repair_used=version in repaired,
+                            read_available=bool(action is not None and plan.get("selected")
+                                                and plan["selected"] not in attempted))
+                        if choice.action != Action.READ:
+                            break
+                    elif result["decision"] != "continue":
+                        break
+                    if not automatic_acquisition:
+                        raise RuntimeError("ASRS-only arm attempted automatic acquisition")
+                    attempted.add(plan["selected"])
+                    read = execute_planned_read(self.ledger, self.tools, action, append=append_observation)
+                    event["strict_followups"].append({"decision_before": result, **read})
+                    if read["status"] != "read":
+                        result = dict(result, decision="abstain", next_action=None, reason="automatic_read_not_executed")
+                        event["asrs_decision"] = result
+                        if graded_bounded:
+                            result = dict(result,terminal_status="stalled")
+                            event["asrs_decision"] = result
+                            choice = transition(result,draft_fresh=False)
+                        break
+            except Exception as exc:
+                event["asrs_error"] = type(exc).__name__
+                return hold(state, step, event, "abstain", "Strict snapshot evidence validation failed.")
+            if graded_bounded:
+                if (choice.action == Action.ABSTAIN and observable and result.get("terminal_status") == "stalled"
+                        and action is None):
+                    from semantic_shadow import assess_shadow
+                    for candidate, info in evaluated:
+                        if candidate.identity == proposed:
+                            shadow = assess_shadow(state, self.ledger, candidate, info,
+                                remaining_models=max(0, self.agent.remaining),
+                                review_tokens=self.settings.review_tokens,
+                                owner=getattr(self.agent, "model", None),
+                                review=self._semantic_review_view,
+                                source_hypothesis=bool(semantic_assisted and native_isolation))
+                            if shadow is not None:
+                                event["performance_semantic_shadow"] = shadow
+                                if shadow.get("status")=="structurally_valid_source_hypothesis":
+                                    # Keep source-local indications separately from the official
+                                    # prediction. No effect, comparison or acceptance is claimed.
+                                    event["source_only_hypothesis"]={
+                                        "packet_id":shadow["packet_id"],"indications":shadow["code_indications"],
+                                        "reviewed_source_count":shadow["reviewed_source_count"],
+                                        "unknown_source_count":shadow["unknown_source_count"],
+                                        "scope":"source_hypotheses_without_runtime_effect_not_accepted",
+                                        "native_acceptance_authorized":False}
+                                from asrs_semantic_stop import assess_semantic_stop
+                                qualification = assess_semantic_stop(
+                                    self.ledger,candidate,info,result,plan,shadow,
+                                    draft_fresh=not event["strict_followups"],
+                                    remaining_models=max(0,self.agent.remaining))
+                                event["semantic_stop_shadow"] = qualification
+                                if semantic_assisted and qualification["decision"] == "eligible_for_experimental_review":
+                                    event["native_gate_before_semantic"] = result
+                                    result = dict(result, decision="accept",eligible=[proposed],next_action=None,
+                                        reason="observable_semantic_assisted",terminal_status="resolved_observable_semantic",
+                                        qualification=qualification["qualification"])
+                                    event["asrs_decision"] = result
+                                    choice = transition(result,draft_fresh=not event["strict_followups"])
+                                elif semantic_assisted and native_isolation:
+                                    from asrs_semantic_stop import code_redraft_offer
+                                    used=getattr(self,"_semantic_redraft_packets",set())
+                                    offer=code_redraft_offer(self.ledger,candidate,info,result,plan,shadow,
+                                        remaining_models=max(0,self.agent.remaining),used_packets=used)
+                                    if offer is not None:
+                                        repair=transition(result,draft_fresh=False,alternative=offer)
+                                        if repair.action==Action.REPAIR:
+                                            self._semantic_redraft_packets=used | {offer["packet_id"]}
+                                            event["review_phase"]="deferred_semantic_candidate_revision"
+                                            event["semantic_redraft"]=offer
+                                            event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                                terminal_status="need_more_evidence",reason="semantic_alternative_requires_fresh_draft")
+                                            self.pending={"reason":"A candidate-blind source/effect comparison favors a different code mechanism. Inspect the cited observations and revise the diagnosis only if justified. This is a model assessment, not causal proof or permission to submit without normal verification.",
+                                                "semantic_alternative":offer}
+                                            return hold(state,step,event,"continue",self.pending["reason"])
+                                    from asrs_semantic_stop import cross_family_redraft_offer
+                                    used=getattr(self,"_cross_family_redraft_versions",set())
+                                    cross=cross_family_redraft_offer(self.ledger,candidate,info,result,plan,shadow,
+                                        remaining_models=max(0,self.agent.remaining),used_versions=used)
+                                    if cross is not None:
+                                        cross_version,offer=cross
+                                        repair=transition(result,draft_fresh=False,alternative=offer)
+                                        if repair.action==Action.REPAIR:
+                                            self._cross_family_redraft_versions=used | {cross_version}
+                                            event["review_phase"]="deferred_cross_family_revision"
+                                            event["cross_family_redraft"]=offer
+                                            event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                                terminal_status="need_more_evidence",reason="cross_family_disagreement_requires_fresh_draft")
+                                            self.pending={"reason":"A bounded comparison indicates a competing fault family. Inspect the cited source and runtime observations; reconsider the mechanism and submit a fresh diagnosis only if justified. No replacement cause is established and normal verification remains required.",
+                                                "cross_family_alternative":offer}
+                                            return hold(state,step,event,"continue",self.pending["reason"])
+                            break
+                # A ready observation-conditioned alternative need not wait
+                # for the diagnostic model to guess its label. This is ASRS
+                # review of existing inputs, never CDEA acquisition or native
+                # acceptance. Reserve one corrective attempt before dispatch.
+                if (native_isolation and semantic_assisted and choice.action==Action.ABSTAIN
+                        and state.stop_reason!="run_failure" and not event["strict_followups"]):
+                    from asrs_competitive_revision import choose_ready_alternative,revision_offer
+                    used=getattr(self,"_competitive_revision_attempts",set())
+                    selected=choose_ready_alternative(self.ledger,evaluated,proposed,result,plan,
+                        event.get("performance_semantic_shadow"),remaining_models=max(0,self.agent.remaining),used=used)
+                    if selected is not None:
+                        key,rival,rival_info,rival_packet=selected
+                        self._competitive_revision_attempts=used | {key}
+                        from semantic_shadow import assess_shadow
+                        rival_review=assess_shadow(state,self.ledger,rival,rival_info,
+                            remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
+                            owner=getattr(self.agent,"model",None),review=self._semantic_review_view)
+                        event["competitive_comparison"]={"candidate":rival.identity,
+                            "packet_id":rival_packet["packet_id"],"assessment":rival_review,
+                            "native_acceptance_authorized":False}
+                        offer=revision_offer(self.ledger,selected,rival_review,remaining_models=max(0,self.agent.remaining))
+                        if offer is not None:
+                            repair=transition(result,draft_fresh=False,alternative=offer)
+                            if repair.action==Action.REPAIR:
+                                event["competitive_revision"]=offer
+                                event["review_phase"]="deferred_competitive_revision"
+                                event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                    terminal_status="need_more_evidence",reason="competitive_comparison_requires_fresh_draft")
+                                self.pending={"reason":"An independently grounded comparison of an alternative mechanism is available. Reconsider the held proposal using the cited observations; submit a fresh diagnosis only if justified. This is comparative model judgment, not independent causal proof. No replacement is accepted.",
+                                    "competitive_alternative":offer}
+                                return hold(state,step,event,"continue",self.pending["reason"])
+                # All graded actions are selected by the same controller;
+                # this adapter only executes the selected transition.
+                if choice.action == Action.REPAIR:
+                    self._graded_repair_versions = repaired | {version}
+                    event["review_phase"] = "deferred_qualified_alternative"
+                    event["asrs_decision"] = dict(result,decision="continue",next_action=None,
+                        terminal_status="need_more_evidence",reason=choice.reason)
+                    self.pending = {"reason":"Independent evidence qualifies a different candidate. Inspect its observation references and submit a fresh diagnosis if justified.",
+                                    "qualified_candidate":alternative}
+                    return hold(state,step,event,"continue",self.pending["reason"])
+                if choice.action == Action.REDRAFT:
+                    event["review_phase"] = "deferred_new_observations"
+                    event["asrs_decision"] = dict(result,decision="continue",next_action=None,
+                        terminal_status="need_more_evidence",reason=choice.reason)
+                    self.pending = {"reason":"New observations require a fresh draft and review."}
+                    return hold(state,step,event,"continue",self.pending["reason"])
+                if choice.action == Action.REVIEW:
+                    event["review_phase"] = "qualified_stable_evidence"
+                    entries_before = len(self.ledger.entries)
+                    review,_ = self.request_review(state,packet,event)
+                    if review is None:
+                        review_state = "invalid"
+                    elif len(self.ledger.entries) != entries_before:
+                        review_state = "changed"
+                    else:
+                        event.update(verdict=review["verdict"],evidence=review["evidence"],
+                                     reviewed_candidate=packet.candidates[review["candidate_id"]])
+                        review_state = ("matched" if review["verdict"]=="supported"
+                                        and review["candidate_id"]==lead["id"] else "rejected")
+                    choice = transition(result,draft_fresh=review_state!="changed",review_state=review_state)
+                else:
+                    event["review_phase"] = ("deferred_new_observations" if event["strict_followups"]
+                        and choice.reason=="review_budget_exhausted" else
+                        "qualified_stable_evidence" if choice.reason=="review_budget_exhausted" else
+                        "skipped_independent_gate_stalled")
+                if choice.action == Action.ACCEPT:
+                    event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
+                    return step
+                # A stalled independent gate does not mean the Agent has
+                # exhausted every admissible investigation. Permit a fresh
+                # model-directed investigation without selecting a CDEA read.
+                # Never override a rejected/invalid review or a hard conflict.
+                if (native_isolation and choice.action in {Action.ABSTAIN,Action.PROVISIONAL}
+                        and not event["review_attempts"] and state.stop_reason!="run_failure"):
+                    from native_stop_recovery import continuation,reachability,semantic_recovery_checks
+                    # Semantic uncertainty is not a new causal finding. Offer
+                    # only unused native inputs that the comparator actually
+                    # consumes, with the ordinary admission and hold guards.
+                    from asrs_obstacles import (classify,code_discrimination,comparison_content,
+                        zero_read_reconsideration_key)
+                    lead_row=next(((c,i) for c,i in evaluated if c.identity==proposed),None)
+                    lead_review=event.get("performance_semantic_shadow")
+                    used_discrimination=getattr(self,"_code_discrimination_used",set())
+                    discrimination=(code_discrimination(self.ledger,*lead_row,lead_review,result,plan,
+                        remaining_models=max(0,self.agent.remaining),used=used_discrimination)
+                        if lead_row is not None else None)
+                    recovery_evaluated=[(c,dict(i,semantic_recovery_checks=semantic_recovery_checks(
+                        self.ledger,c,i,lead_review)+(discrimination[2] if discrimination else [])))
+                        if c.identity==proposed else (c,i) for c,i in evaluated]
+                    report=reachability(recovery_evaluated,proposed,self.ledger,self.registry,result,
+                        remaining_tools=max(0,self.tools.remaining))
+                    event["native_gap_reachability"]=report
+                    event["diagnostic_obstacle"]=classify(*(lead_row or (None,{})),result,lead_review,report)
+                    # Only research content two can dispatch a scoped gap read.
+                    # Reuse the frozen CDEA selector with just the admitted
+                    # comparator-input alternatives, no M/L/X credit. Never
+                    # accept a draft after a new read without re-submission.
+                    # Earlier successful strict reads make the draft stale,
+                    # not the current, subsequently prepared comparison.
+                    # A prior failed dispatch is still a recovery blocker.
+                    if (discrimination and automatic_acquisition
+                            and all(r.get("status")=="read" for r in event["strict_followups"])
+                            and any(g["kind"]=="semantic_discrimination_context" and g["state"]=="reachable"
+                                    for g in report["groups"])
+                            and not any(g["state"]=="reachable" and g["kind"]!="semantic_discrimination_context"
+                                        for g in report["groups"])):
+                        key,before_packet,offers=discrimination
+                        c,i=lead_row
+                        input_info=dict(i,next_checks=offers,all_next_checks_required=False,
+                                        next_check_obligations=[],read_goal_kind="semantic_input")
+                        input_plan,input_action=snapshot_read_plan(
+                            [(c,input_info)],proposed,self.ledger,self.registry,attempted,
+                            max(0,self.tools.remaining),self.settings.acquisition,
+                            multi_candidate=True,include_semantic_sources=False)
+                        event["semantic_discrimination_plan"]=input_plan
+                        if input_action is not None:
+                            self._code_discrimination_used=used_discrimination | {key}
+                            read=execute_planned_read(self.ledger,self.tools,input_action,append=append_observation)
+                            event["strict_followups"].append({"decision_before":result,**read,
+                                "purpose":"semantic_discrimination_input_not_causal_credit"})
+                            from asrs_code_defect import code_conditions
+                            from code_semantic_review import prepare_packet as prepare_code
+                            fresh,detail=code_conditions(self.ledger,{"root_cause":lead["root_cause"],
+                                "fault_object":lead["fault_object"]},observable=True)
+                            after_packet=prepare_code(self.ledger,fresh,detail)["packet"]
+                            changed=(after_packet is not None and comparison_content(before_packet)!=comparison_content(after_packet))
+                            event["semantic_discrimination_result"]={"material_packet_changed":changed,
+                                "read_status":read["status"],"native_acceptance_authorized":False}
+                            if read["status"]=="read" and changed:
+                                event["review_phase"]="deferred_new_semantic_input"
+                                event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                    terminal_status="need_more_evidence",reason="fresh_semantic_input_requires_new_draft")
+                                event["stop_transitions"].append({"action":"continue",
+                                    "reason":"fresh_semantic_input_requires_new_draft",
+                                    "minimum_tools":0,"minimum_models":2})
+                                self.pending={"reason":"New observations require a fresh draft and review. A previously unresolved source/effect comparison has new scoped input. Inspect the actual return; it does not establish the root cause."}
+                                return hold(state,step,event,"continue",self.pending["reason"])
+                            # No changed usable comparison: preserve the held
+                            # result, don't resample or reopen the same episode.
+                            report=reachability(evaluated,proposed,self.ledger,self.registry,result,
+                                remaining_tools=max(0,self.tools.remaining))
+                            event["post_discrimination_reachability"]=report
+                            recovery_evaluated=evaluated
+                            discrimination=None
+                    zero_key=zero_read_reconsideration_key(self.ledger,recovery_evaluated,proposed,report)
+                    zero_used=getattr(self,"_zero_read_reconsideration_used",set())
+                    recovery=(None if zero_key is not None and zero_key in zero_used else
+                        continuation(recovery_evaluated,proposed,self.ledger,self.registry,result,
+                        remaining_tools=max(0,self.tools.remaining),
+                        remaining_models=max(0,self.agent.remaining),
+                        previous_version=getattr(self,"_native_recovery_version",None)))
+                    if zero_key is not None and zero_key in zero_used:
+                        event["material_recovery_suppressed"]="unchanged_ready_comparison_content"
+                    if recovery is not None:
+                        if zero_key is not None:
+                            self._zero_read_reconsideration_used=zero_used | {zero_key}
+                        self._native_recovery_version,self.pending=recovery
+                        self.pending["diagnostic_obstacle"]=event["diagnostic_obstacle"]
+                        if discrimination:
+                            self._code_discrimination_used=used_discrimination | {discrimination[0]}
+                            for obligation in self.pending["evidence_obligations"]:
+                                if obligation["condition"]=="semantic_discrimination":
+                                    obligation["goal"]="The source assessment indicates a concrete operation but the comparative effect connection is undetermined. Inspect a fresh scoped anomaly channel if available. Do not treat missing logs as refutation or repeat the unchanged comparison."
+                        event["review_phase"]="deferred_model_directed_investigation"
+                        event["native_continuation"]={**self.pending,"observed_receipts":len(self._native_recovery_version)}
+                        event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                            terminal_status="need_more_evidence",reason="fresh_model_directed_investigation")
+                        event["stop_transitions"].append({"action":"continue","reason":"fresh_model_directed_investigation",
+                                                          "minimum_tools":self.pending["reachability"]["minimum_tools"],"minimum_models":3})
+                        return hold(state,step,event,"continue",self.pending["reason"])
+                if choice.action == Action.PROVISIONAL:
+                    if choice.reason == "unreviewed_provisional_not_native_accept":
+                        event["review_phase"] = "skipped_provisional_not_native_accept"
+                        # Keep separate from the previously reviewed
+                        # supplementary prediction and official scorer.
+                        event["unreviewed_provisional_prediction"] = lead
+                    else:
+                        event["provisional_prediction"] = lead
+                    return hold(state,step,event,"abstain","Snapshot ASRS: "+choice.reason)
+                if choice.action != Action.ABSTAIN:
+                    raise ValueError("Unexecuted graded stop transition")
+                event["asrs_decision"] = dict(result,decision="abstain",next_action=None,
+                    terminal_status="stalled",reason=choice.reason)
+                status = ("max_steps" if choice.reason=="review_budget_exhausted" else
+                    ("run_failure" if state.stop_reason=="run_failure" else "format_incomplete")
+                    if choice.reason=="numbered_review_unvalidated" else "abstain")
+                return hold(state,step,event,status,"Snapshot ASRS: "+choice.reason)
+            if result["decision"] == "accept":
+                if event["strict_followups"]:
+                    event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required")
+                    if graded_bounded:
+                        event["asrs_decision"]["terminal_status"] = "need_more_evidence"
+                    self.pending = {"reason": "New observations require a fresh draft and review."}
+                    return hold(state, step, event, "continue", self.pending["reason"])
+                if review["verdict"] == "supported" and review["candidate_id"] == lead["id"]:
+                    event.update(decision="accept", verification=(result["qualification"] if graded_bounded else "local_bml_ablation" if bml_ablation else "strict_snapshot"),
+                                 reason=result["reason"])
+                    return step
+                event["asrs_decision"] = dict(result, decision="abstain", reason="review_guard")
+            return hold(state, step, event, "abstain", "Snapshot ASRS: " + event["asrs_decision"]["reason"])
+
+    return bind_recovery_hook(partial(StrictSnapshotASRS, **options))
+
+
+def incident_hooks(engine, *, legacy=False, strict=False):
+    if legacy and strict:
+        raise ValueError("Historical and strict ASRS modes are mutually exclusive")
+    if legacy:
+        return engine.target.CanonicalQuotaASRS
+    receipts = engine.receipts
+
+    if strict:
+        from claim_integration import ClaimHooks
+        from numbered_review import ReviewPacket
+        from shared_gap_loop import append_observation
+
+        class StrictQuotaASRS(receipts.ReceiptASRS):
+            """Apply the four-condition gate at the actual submit boundary.
+
+            Scope is the request-window Pod quota candidate only. Historical
+            negative propositions are not certified positive RCA diagnoses.
+            Selected reads use the same guarded tool executor and evidence ledger.
+            A changed ledger requires independent reassessment and fresh review.
+            """
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.strict_suggested = set()
+
+            def after_action(self, state, step):
+                if step.action_type != "submit" or step.error:
+                    return super().after_action(state, step)
+                # Use the common hold directly: inherited fallback policies
+                # must not convert a strict rejection into an accepted submit.
+                hold = ClaimHooks.hold
+                payload = step.action_input
+                namespace = f"namespace/{self.ledger.namespace}"
+                fault = receipts.quota.FAULT
+                predictions = [row | {"fault_object": namespace}
+                               if row["root_cause"] == fault and row["fault_object"] == self.ledger.namespace
+                               else row for row in payload["top_3_predictions"]]
+                if predictions != payload["top_3_predictions"]:
+                    payload = payload | {"top_3_predictions": predictions}
+                    step = replace(step, action_input=payload, final_answer=json.dumps(payload))
+                packet = ReviewPacket.from_draft(self.ledger, payload)
+                lead = packet.candidates[packet.lead]
+                event = {"round": step.step_id, "lead_candidate": lead, "draft": payload,
+                         "scope": self.settings.goal, "review_attempts": [], "asrs_policy": "strict"}
+                self.events.append(event)
+                if self.agent.remaining <= 0:
+                    return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
+                review, _ = self.request_review(state, packet, event)
+                if review is None:
+                    status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
+                    return hold(state, step, event, status, "The numbered review could not be validated.")
+                event.update(verdict=review["verdict"], evidence=review["evidence"],
+                             reviewed_candidate=packet.candidates[review["candidate_id"]])
+                proposed = f"{lead['root_cause']}@{lead['fault_object']}"
+                automatic_reads = event["strict_followups"] = []
+                try:
+                    while True:
+                        evaluated = evaluate(self.ledger, receipts.quota, receipts.admission_receipts)
+                        candidate, _ = evaluated
+                        details = trace(self.ledger, receipts.quota, receipts.admission_receipts, evaluated=evaluated)
+                        event["asrs_conditions"] = details
+                        actual = self.assess_current(self.ledger)
+                        event["scope_finding"] = {"status": actual.status, "details": actual.proof}
+                        plan = registered_plan(
+                            self.ledger, receipts.quota, self.registry, actual, details, self.tools.remaining,
+                            select_check=select_check, validated_arguments=validated_arguments, action_key=action_key)
+                        plan["mode"] = "strict_auto"
+                        event["runtime_plan"] = plan
+                        next_action = plan["selected_action"] if proposed == candidate.identity else None
+                        signature = (json.dumps([next_action["tool"], next_action["arguments"]], sort_keys=True)
+                                     if next_action else None)
+                        if signature in self.strict_suggested:
+                            next_action = None
+                        result = decide([candidate], scope="incident", proposed=proposed, format_valid=True,
+                                        remaining_tools=max(0, self.tools.remaining),
+                                        remaining_models=max(0, self.agent.remaining),
+                                        next_action=next_action, next_action_model_cost=2)
+                        event["asrs_decision"] = result
+                        if result["decision"] != "continue":
+                            break
+                        self.strict_suggested.add(signature)
+                        read = execute_planned_read(self.ledger, self.tools, next_action, append=append_observation)
+                        automatic_reads.append({"decision_before": result, "conditions_before": details, **read})
+                        if read["status"] != "read":
+                            result = dict(result, decision="abstain", next_action=None,
+                                          reason="automatic_read_not_executed")
+                            event["asrs_decision"] = result
+                            break
+                except Exception as exc:
+                    event["asrs_error"] = type(exc).__name__
+                    return hold(state, step, event, "abstain", "Strict evidence validation failed.")
+                if result["decision"] == "accept" and automatic_reads:
+                    # The previous review did not have access to these new observations.
+                    # Never accept a changed evidence state using that stale review.
+                    event["asrs_decision"] = dict(result, decision="continue", reason="fresh_review_required")
+                    self.pending = {"reason": "The independent evidence changed. Submit a fresh draft for review.",
+                                    "new_observations": [{"receipt": read["receipt"],
+                                        "observation": self.ledger.raw(read["receipt"]["step"])}
+                                        for read in automatic_reads if read["status"] == "read"]}
+                    return hold(state, step, event, "continue", self.pending["reason"])
+                if result["decision"] == "accept":
+                    if details["issues"] or actual.status != "supported" or review["verdict"] != "supported" or review["candidate_id"] != lead["id"]:
+                        event["asrs_decision"] = dict(result, decision="abstain", reason="independent_or_review_guard")
+                        return hold(state, step, event, "abstain", "Independent proof or review did not qualify the proposal.")
+                    return self.submit_verified(step, event, actual)
+                return hold(state, step, event, "abstain", "Strict ASRS: " + result["reason"])
+
+        return partial(StrictQuotaASRS, reuse=True)
+
+    class ShadowQuotaASRS(receipts.ReceiptASRS):
+        """Log independent conditions at the actual assessment boundary; do not alter stopping."""
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            original = self.assess_current
+
+            def assess_with_trace(ledger):
+                finding = original(ledger)
+                if self.events:
+                    try:
+                        details = trace(ledger, receipts.quota, receipts.admission_receipts)
+                    except Exception as exc:
+                        # A diagnostic-only observer must not change the frozen stopping policy.
+                        details = {"trace_error": type(exc).__name__}
+                    if "trace_error" not in details and hasattr(self, "registry") and hasattr(self, "tools"):
+                        try:
+                            from claim_review import action_key, select_check, validated_arguments
+                            from asrs_runtime_plan import registered_plan
+                            details["runtime_plan"] = registered_plan(
+                                ledger, receipts.quota, self.registry, finding, details, self.tools.remaining,
+                                select_check=select_check, validated_arguments=validated_arguments, action_key=action_key)
+                        except Exception as exc:
+                            details["runtime_plan_error"] = type(exc).__name__
+                    self.events[-1].setdefault("asrs_shadow", []).append(details)
+                return finding
+
+            self.assess_current = assess_with_trace
+
+    return partial(ShadowQuotaASRS, reuse=True)

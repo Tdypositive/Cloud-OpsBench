@@ -1,0 +1,163 @@
+"""Semantic input acquisition is not causal proof or stop control."""
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+from cdea_actions import Check
+from native_semantic_acquisition import semantic_input_choices,prefer_semantic_inputs
+
+
+def candidate(**conditions):
+    return SimpleNamespace(scope="snapshot",conditions=dict(B="supported",M="unknown",L="unknown",X="unknown")|conditions)
+
+
+class SemanticAcquisitionTest(unittest.TestCase):
+    def setUp(self):
+        self.offers=[{"tool":"GetSourceCode","arguments":{"app_name":"example","file_path":p},"basis":1}
+                     for p in ("main.py","helper.py")]
+        self.checks=[Check("validator_read",o["tool"],o["arguments"]) for o in self.offers]
+        self.admitted={c.signature:(c,{1}) for c in self.checks}
+        self.evaluated=[(candidate(),{"semantic_source_checks":self.offers})]
+
+    def test_joint_batch_has_no_condition_or_decision_credit(self):
+        with patch("native_semantic_acquisition.admit_read_batch",return_value=(self.admitted,False)):
+            plan=semantic_input_choices(self.evaluated,None,None,2)
+        group=frozenset(self.admitted)
+        self.assertEqual(len(plan[1]),2)
+        for check in plan[1]:
+            self.assertEqual(check.read_groups,((group,group),))
+            self.assertEqual(check.evidence_refs,(1,))
+            self.assertEqual(check.role,"semantic_comparison_input")
+            self.assertFalse(check.condition_groups or check.decision_groups or check.competition_groups)
+
+    def test_rejected_incomplete_or_unaffordable_batch_is_not_shortcut(self):
+        with patch("native_semantic_acquisition.admit_read_batch",return_value=(self.admitted,True)):
+            self.assertIsNone(semantic_input_choices(self.evaluated,None,None,2))
+        with patch("native_semantic_acquisition.admit_read_batch",return_value=(self.admitted,False)):
+            self.assertIsNone(semantic_input_choices(self.evaluated,None,None,1))
+
+    def test_bound_consistent_candidate_required(self):
+        for change in ({"B":"unknown"},{"M":"refuted"},{"L":"conflict"},{"X":"refuted"}):
+            with patch("native_semantic_acquisition.admit_read_batch") as admission:
+                self.assertIsNone(semantic_input_choices([(candidate(**change),{"semantic_source_checks":self.offers})],None,None,2))
+                admission.assert_not_called()
+
+    def test_preserve_declared_native_tests_and_prefer_semantic_to_speculation(self):
+        g=frozenset({"test"})
+        direct=Check("validator_read","DescribeResource",{},condition_groups=((g,g,"M"),))
+        discovery=Check("performance_workload_discovery","DescribeResource",{})
+        typed=("direct",[direct],[1])
+        speculative=("discovery",[discovery],[1])
+        with patch("native_semantic_acquisition.admit_read_batch",return_value=(self.admitted,False)):
+            self.assertIs(prefer_semantic_inputs(typed,self.evaluated,None,None,2),typed)
+            self.assertEqual(prefer_semantic_inputs(speculative,self.evaluated,None,None,2)[1][0].role,
+                             "semantic_comparison_input")
+            self.assertIs(prefer_semantic_inputs(speculative,[],None,None,2),speculative)
+
+
+class EvidenceIndexTest(unittest.TestCase):
+    def test_scoped_typed_effect_and_partial_source_without_causal_claim(self):
+        import json
+        from evidence_ledger import EvidenceLedger
+        from test_asrs_code_defect import add,listing,manifest
+        from native_semantic_acquisition import evidence_index,evidence_index_prompt
+        ledger=EvidenceLedger("boutique")
+        self.assertIsNone(evidence_index(ledger))
+        add(ledger,"GetAppYAML",{"app_name":"demo"},manifest())
+        add(ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo")
+        metric="FILESYSTEM_WRITE_SURGE [fs_write_bytes] | Normal=0.00B/s -> Current=130908.56B/s (New Spike) | Peak=365007.86B/s"
+        alert={"status":"has_anomalies","alert_count":1,"alerts":[
+            {"type":"Service","name":"demo","status":"ABNORMAL",
+             "time_range":"2025-12-25 23:59:00 ~ 2025-12-26 00:01:00","evidence":[metric]}]}
+        add(ledger,"GetAlerts",{},json.dumps(alert))
+        index=evidence_index(ledger)
+        row,=index["applications"]
+        self.assertEqual(row["object_binding"],"supported")
+        self.assertEqual(row["source_status"],"partial_listed_sources_observed")
+        self.assertEqual(row["observed_files"],1)
+        self.assertEqual(row["positive_effects"],[{"ref":4,"tool":"GetAlerts",
+            "compatible_code_causes":["code_excessive_file_writes"],
+            "scope":"typed_effect_compatibility_not_cause_proof"}])
+        text=evidence_index_prompt(ledger)
+        self.assertIn("not a proposed root cause",text)
+        self.assertNotIn(metric,text)
+        self.assertEqual(len(ledger.entries),4)
+        # The conflict remains visible rather than selecting one of two
+        # returns. No hypothetical absence/refutation is manufactured.
+        add(ledger,"GetAlerts",{},json.dumps(alert|{"alerts":[],"alert_count":0}))
+        row,=evidence_index(ledger)["applications"]
+        self.assertEqual(row["effect_status"],"conflicting_effect_observations")
+        self.assertEqual(row["positive_effects"],[])
+
+    def test_listing_without_identity_or_effect_does_not_create_support(self):
+        from evidence_ledger import EvidenceLedger
+        from test_asrs_code_defect import add,listing
+        from native_semantic_acquisition import evidence_index
+        ledger=EvidenceLedger("boutique")
+        add(ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        row,=evidence_index(ledger)["applications"]
+        self.assertEqual(row["object_binding"],"unknown")
+        self.assertEqual(row["observed_files"],0)
+        self.assertEqual(row["positive_effects"],[])
+
+
+class EffectChannelTest(unittest.TestCase):
+    def complete_oom_source(self,complete=True):
+        from evidence_ledger import EvidenceLedger
+        from test_asrs_code_defect import add,listing
+        ledger=EvidenceLedger("boutique")
+        pod=("Name: demo-123\nNamespace: boutique\nLabels: app=demo\n"
+             "Status: Running\nControlled By: ReplicaSet/demo-123\n"
+             "Containers:\n  main:\n    Last State: Terminated\n      Reason: OOMKilled\n")
+        add(ledger,"DescribeResource",{"resource_type":"pods","namespace":"boutique","name":"demo-123"},pod)
+        add(ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo")
+        if complete:
+            add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"helper.go"},"package demo")
+        return ledger
+
+    def test_only_complete_bound_oom_source_admits_one_metric_channel(self):
+        from advisor_plan import admit_read_batch
+        from native_semantic_acquisition import scoped_effect_inquiries,semantic_input_choices
+        ledger=self.complete_oom_source()
+        offers=scoped_effect_inquiries(ledger)
+        self.assertEqual(len(offers),1)
+        self.assertEqual(offers[0][0]["tool"],"GetAlerts")
+        self.assertEqual(offers[0][0]["basis"],1)
+        registry={"GetAlerts":SimpleNamespace(args_schema=None)}
+        self.assertTrue(admit_read_batch(offers[0],ledger,registry)[0])
+        plan=semantic_input_choices([],ledger,registry,1,scoped_source_offers=offers)
+        check,=plan[1]
+        self.assertEqual(check.role,"semantic_comparison_input")
+        self.assertFalse(check.condition_groups or check.decision_groups or check.competition_groups)
+        self.assertIsNone(semantic_input_choices([],ledger,{},1,scoped_source_offers=offers))
+        self.assertIsNone(semantic_input_choices([],ledger,registry,0,scoped_source_offers=offers))
+        self.assertEqual(scoped_effect_inquiries(self.complete_oom_source(False)),[])
+
+    def test_no_repeat_after_attempt_or_when_additional_effect_already_present(self):
+        import json
+        from test_asrs_code_defect import add
+        from native_semantic_acquisition import scoped_effect_inquiries
+        ledger=self.complete_oom_source()
+        add(ledger,"GetAlerts",{},"unavailable",error="failed")
+        self.assertEqual(scoped_effect_inquiries(ledger),[])
+        ledger=self.complete_oom_source()
+        add(ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"demo"},
+            json.dumps({"total_log_count":2,"total_errors":1,
+                        "patterns":[{"count":1,"sample":"request failed"}]}))
+        self.assertEqual(scoped_effect_inquiries(ledger),[])
+
+    def test_conflicting_source_or_identity_never_triggers_effect_read(self):
+        from test_asrs_code_defect import add
+        from native_semantic_acquisition import scoped_effect_inquiries
+        ledger=self.complete_oom_source()
+        add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"different")
+        self.assertEqual(scoped_effect_inquiries(ledger),[])
+        ledger=self.complete_oom_source()
+        args=ledger.entries[0]["args"]
+        add(ledger,"DescribeResource",args,ledger.raw(1).replace("OOMKilled","Completed"))
+        self.assertEqual(scoped_effect_inquiries(ledger),[])
+
+
+if __name__=="__main__":
+    unittest.main()

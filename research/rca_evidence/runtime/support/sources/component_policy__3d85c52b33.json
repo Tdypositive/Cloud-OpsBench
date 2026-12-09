@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "kube_scheduler_unavailable": {
+      "component": "kube-scheduler",
+      "function": "default_pod_scheduling",
+      "source_support": "kube_scheduler_unavailable.support",
+      "source_refute": "kube_scheduler_unavailable.refute",
+      "source_attribution": "kube_scheduler_unavailable.link"
+    }
+  }
+}

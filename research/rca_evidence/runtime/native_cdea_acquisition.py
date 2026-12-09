@@ -1,0 +1,309 @@
+"""Native-loop CDEA acquisition, shared by the CDEA-only and combined arms.
+
+Rank independently admitted validator batches over the complete actual
+ledger. Start one scoped read per new native observation or recovery trigger.
+A selected source comparison batch can finish before the next diagnostic
+request, with each read independently replanned, admitted and charged.
+No Submit handling,
+semantic review, root-cause acceptance, or ASRS stopping control here.
+"""
+from advisor_plan import candidate_choices
+from asrs_snapshot import evaluate_snapshot_candidates
+from cdea import advice_decision
+from cdea_actions import validated_arguments
+from observation_helpers import action_key
+from asrs_runtime_plan import execute_planned_read
+
+
+def observed_identity(entry,registry,namespace):
+    if entry.get("status")!="observed" or entry.get("error"):
+        return None
+    args=validated_arguments(entry["tool"],entry["args"],registry,namespace)
+    if args is None:
+        return None
+    return action_key(entry["tool"],args),entry["observation_sha256"]
+
+
+def cdea_evidence_version(ledger,registry):
+    """Canonical observed request identities shared by all CDEA triggers.
+
+    Schema-equivalent requests with identical returns add no information.
+    A different validated scope or changed observation remains novel.
+    Unregistered, invalid and unsuccessful requests cannot reset a stall.
+    """
+    return frozenset(identity for e in ledger.entries
+                     if (identity:=observed_identity(e,registry,ledger.namespace)) is not None)
+
+
+def new_native_receipt(ledger,registry):
+    """A native read of an already acquired snapshot receipt adds no trigger.
+
+    Compare with ALL earlier observed receipts, including automatic reads.
+    Changed content is new evidence, and errors or invalid scopes do not
+    create an observation identity. Canonicalize only existing registered
+    tool schema aliases/defaults, not guessed equivalences.
+    """
+    if not ledger.entries or ledger.entries[-1]["step"]<=0:
+        return False
+    current=observed_identity(ledger.entries[-1],registry,ledger.namespace)
+    return current is not None and not any(
+        observed_identity(e,registry,ledger.namespace)==current for e in ledger.entries[:-1])
+
+
+class NativeCDEA:
+    def __init__(self,ledger,tools,registry,component,rules):
+        self.ledger,self.tools,self.registry=ledger,tools,registry
+        self.component,self.rules=component,rules
+        self.records=[]
+        self.last_native_ref=None
+        self.recovery_versions=set()
+        self.consumed_comparison_receipts=set()
+        self.effect_context_versions=set()
+        self._frontier_cache=None
+
+    def advance(self,remaining_models):
+        # No acquisition without a new actual native observation. Negative
+        # IDs belong to automatic reads, not fresh model-directed steps.
+        latest=self.ledger.entries[-1] if self.ledger.entries else None
+        if (not latest or latest["step"]<=0 or latest["status"]!="observed"
+                or latest["step"]==self.last_native_ref):
+            return None
+        self.last_native_ref=latest["step"]
+        if not new_native_receipt(self.ledger,self.registry):
+            self.records.append({"source_step":self.last_native_ref,
+                                 "status":"no_new_observed_receipt","read":None})
+            return None
+        record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=False)
+
+    def complete_comparison_batch(self,read,remaining_models):
+        """Finish one selected same-app displayed-source batch, without a model reread.
+
+        Re-evaluate after each actual read. Do not continue if a different
+        higher-priority validator goal appears or a receipt is not observed.
+        Bound continuation by the displayed source inventory and budget.
+        """
+        from performance_semantic_review import MAX_FILES
+        if not read or read.get("status")!="read":
+            return 0
+        completed=0
+        app=None
+        for _ in range(MAX_FILES):
+            latest=read.get("receipt",{})
+            previous=next((r for r in reversed(self.records) if r.get("read") is read),None)
+            args=latest.get("args",{})
+            if (not previous or previous.get("acquisition_scope")!="semantic_comparison_input_not_causal_proof"
+                    or latest.get("tool") not in {"ListCodeFiles","GetSourceCode"}
+                    or latest.get("status")!="observed" or latest.get("error")
+                    or not self.ledger.entries or self.ledger.entries[-1]!=latest
+                    or type(latest.get("step")) is not int or latest["step"]>=0
+                    or not isinstance(args.get("app_name"),str) or not args["app_name"]):
+                break
+            if app is None:
+                app=args["app_name"]
+            if args["app_name"]!=app or latest["step"] in self.consumed_comparison_receipts:
+                break
+            from performance_code_scope import ledger_source_scope
+            scope=ledger_source_scope(self.ledger,app)
+            if (scope["status"] not in {"listed_no_verified_source","partial_listed_sources_observed"}
+                    or type(scope["listed_count"]) is not int or not 0<scope["listed_count"]<=MAX_FILES
+                    or scope["listed_count"]-scope["observed_count"]>self.tools.remaining):
+                break
+            self.consumed_comparison_receipts.add(latest["step"])
+            record={"source_step":self.last_native_ref,"trigger":"selected_comparison_batch_continuation",
+                    "comparison_source_ref":latest["step"],"status":"no_admitted_read","read":None}
+            self.records.append(record)
+            read=self._acquire(record,remaining_models,recovery=False,comparison_app=app)
+            if not read or read.get("status")!="read":
+                break
+            completed+=1
+        return completed
+
+    def complete_effect_context(self,remaining_models):
+        """Acquire at most one fresh missing effect channel, no extra LLM call."""
+        from native_semantic_acquisition import scoped_effect_inquiries
+        if remaining_models<1 or self.tools.remaining<=0:
+            return None
+        offers=scoped_effect_inquiries(self.ledger)
+        if not offers:
+            return None
+        version=cdea_evidence_version(self.ledger,self.registry)
+        if not version or version in self.effect_context_versions:
+            return None
+        self.effect_context_versions.add(version)
+        record={"source_step":self.last_native_ref,"trigger":"missing_independent_effect_channel",
+                "status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=False,effect_context_offers=offers)
+
+    def advance_reused_comparison(self,step,remaining_models):
+        """One fresh scoped comparison read after actual reuse of our latest receipt.
+
+        The model has elected to inspect that observation. Its reuse adds
+        no evidence itself; consume the preceding automatic receipt once.
+        Replan from the real ledger and retain the ordinary validator priority.
+        Never recurse, cross scopes or continue on an invalid/failed action.
+        """
+        if (step is None or step.action_type!="internal" or step.action_name!="ReuseObservation"
+                or step.error or not isinstance(step.action_input,dict)):
+            return None
+        args=step.action_input
+        latest=self.ledger.entries[-1] if self.ledger.entries else None
+        if (not latest or type(args.get("source_step")) is not int or latest["step"]>=0
+                or latest["step"]!=args["source_step"] or latest["step"] in self.consumed_comparison_receipts
+                or latest["status"]!="observed" or latest.get("error")
+                or latest["tool"]!=args.get("requested_tool") or latest["args"]!=args.get("requested_arguments")
+                or latest["observation_sha256"]!=args.get("observation_sha256")):
+            return None
+        previous=next((r for r in reversed(self.records)
+                       if r.get("read") and r["read"].get("receipt",{}).get("step")==latest["step"]),None)
+        app=latest["args"].get("app_name")
+        if (not previous or previous.get("acquisition_scope")!="semantic_comparison_input_not_causal_proof"
+                or not isinstance(app,str) or not app):
+            return None
+        self.consumed_comparison_receipts.add(latest["step"])
+        record={"source_step":self.last_native_ref,"trigger":"reused_comparison_receipt",
+                "comparison_source_ref":latest["step"],"status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=False,comparison_app=app)
+
+    def recover(self,reason,remaining_models):
+        # Format failures need protocol guidance, not a new observation.
+        # A recovery attempt cannot recursively trigger itself. The next
+        # recovery requires a fresh detector warning and evidence version.
+        if reason not in {"extended_investigation_without_new_evidence",
+                          "repeated_symptom_selection_without_new_evidence",
+                          "repeated_failed_request_without_new_evidence"}:
+            return None
+        version=cdea_evidence_version(self.ledger,self.registry)
+        if not version or version in self.recovery_versions:
+            return None
+        self.recovery_versions.add(version)
+        record={"source_step":self.last_native_ref,"trigger":"investigation_stall",
+                "progress_reason":reason,"status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=True)
+
+    def _plan(self):
+        evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component,self.rules,observable=True)
+        from cdea_workload_discovery import aggregate_only_discovery_targets
+        deferred=aggregate_only_discovery_targets(evaluated)
+        planned=candidate_choices(evaluated,self.ledger,self.registry,self.tools.remaining,
+                                  defer_aggregate_only_discovery=True)
+        from native_semantic_acquisition import prefer_semantic_inputs
+        from asrs_code_defect import listed_source_inquiries,oom_source_inquiries
+        planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining,
+                                       scoped_source_offers=listed_source_inquiries(self.ledger)+oom_source_inquiries(self.ledger))
+        return planned,len(deferred)
+
+    def _material_recovery_checks(self,checks):
+        checks=[c for c in checks if c.condition_groups or c.decision_groups
+                or c.competition_groups or c.role=="semantic_comparison_input"]
+        available={c.signature for c in checks}
+        return [c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
+                                        for _,goal in c.read_groups)]
+
+    def recovery_frontier(self):
+        """Current admitted material reads, for model-directed reconsideration only.
+
+        This is a bounded view of the existing acquisition planner, not a
+        claim that all other native tool actions are invalid or unavailable.
+        No new tool call, candidate verdict or stopping decision.
+        """
+        import json
+        key=(self.tools.remaining,tuple((e["step"],e["status"],e["observation_sha256"])
+                                       for e in self.ledger.entries))
+        if self._frontier_cache is not None and self._frontier_cache[0]==key:
+            return self._frontier_cache[1]
+        planned,_=self._plan() if self.tools.remaining>0 else (None,0)
+        checks=self._material_recovery_checks(planned[1]) if planned else []
+        # Admission already verifies scope, novelty, registry and basis;
+        # preserve batch lower bounds and identify only currently viable goals.
+        available={c.signature for c in checks}
+        rows=[]
+        for c in sorted(checks,key=lambda c:c.signature)[:4]:
+            sizes=[len(goal) for _,goal in c.read_groups if goal<=available]
+            rows.append({"tool":c.tool,"arguments":c.arguments,"basis_refs":list(c.evidence_refs),
+                         "minimum_batch_reads":min(sizes),"role":c.role})
+        data={"scope":"current_material_cdea_plan_not_exhaustive_native_action_space",
+              "remaining_tools":self.tools.remaining,"admitted_options":rows,
+              "additional_options_not_listed":len(checks)-len(rows)}
+        message=("\n\n## CDEA current investigation options\n"
+                 "These are current admitted material evidence actions, not required actions or causal findings. "
+                 "Choose a new action only if relevant to the unresolved diagnosis. "
+                 "If no options are listed, no material action is offered by the current CDEA plan; "
+                 "this does not establish sufficiency, exclude other native investigations or authorize Submit. "
+                 "Reconsider the evidence already present and use the ordinary diagnostic protocol.\n"
+                 +json.dumps(data,ensure_ascii=False,sort_keys=True))
+        self._frontier_cache=(key,message)
+        return message
+
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None):
+        if remaining_models<1 or self.tools.remaining<=0:
+            record["status"]="budget"
+            return None
+        planned,deferred=self._plan()
+        record["deferred_aggregate_discovery_count"]=deferred
+        if effect_context_offers is not None:
+            # Preserve higher-priority independent tests and already
+            # offered source batches. This input may precede speculative
+            # discovery only. No mandatory causal/competition credit.
+            if planned and any(c.condition_groups or c.decision_groups or c.competition_groups
+                    or c.role=="semantic_comparison_input" for c in planned[1]):
+                record["status"]="higher_priority_observation_pending"
+                return None
+            from native_semantic_acquisition import semantic_input_choices
+            planned=semantic_input_choices([],self.ledger,self.registry,self.tools.remaining,
+                scoped_source_offers=effect_context_offers)
+        if planned is None:
+            return None
+        question,checks,refs=planned
+        if comparison_app is not None:
+            # Do not bypass a higher-priority native validator plan, and
+            # never select a subset that cannot finish its current batch.
+            checks=[c for c in checks if c.role=="semantic_comparison_input"
+                    and c.arguments.get("app_name")==comparison_app]
+            available={c.signature for c in checks}
+            checks=[c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
+                                            for _,goal in c.read_groups)]
+            if not checks:
+                record["status"]="no_reachable_scoped_comparison_batch"
+                return None
+        if recovery:
+            # Only typed validator obligations or complete displayed-source
+            # inputs are recovery goals. Do not expand speculative discovery.
+            checks=[c for c in checks if c.condition_groups or c.decision_groups
+                    or c.competition_groups or c.role=="semantic_comparison_input"]
+            if not checks:
+                record["status"]="no_material_recovery_goal"
+                return None
+            # Removing discovery must not make a joint goal look reachable.
+            checks=self._material_recovery_checks(checks)
+            if not checks:
+                record["status"]="no_reachable_recovery_batch"
+                return None
+        record["acquisition_scope"]=("semantic_comparison_input_not_causal_proof"
+            if all(c.role=="semantic_comparison_input" for c in checks)
+            else "declared_native_tests_or_scoped_discovery")
+        decision=advice_decision(question,checks,self.tools.remaining,"cdea")
+        record["decision"]=decision
+        chosen=next((check for check in checks if check.signature==decision.get("selected")),None)
+        if chosen is None:
+            return None
+        args=validated_arguments(chosen.tool,chosen.arguments,self.registry,self.ledger.namespace)
+        observed={e["step"] for e in self.ledger.entries if e["status"]=="observed"}
+        prior=set()
+        for e in self.ledger.entries:
+            canonical=validated_arguments(e["tool"],e["args"],self.registry,self.ledger.namespace)
+            if canonical is not None:
+                prior.add(action_key(e["tool"],canonical))
+        if (args is None or not chosen.evidence_refs or not set(chosen.evidence_refs)<=observed
+                or action_key(chosen.tool,args) in prior):
+            record["status"]="selected_action_not_currently_admissible"
+            return None
+        from shared_gap_loop import append_observation
+        read=execute_planned_read(self.ledger,self.tools,{"tool":chosen.tool,"arguments":args},
+                                  append=append_observation)
+        record.update(status=read["status"],read=read)
+        return read

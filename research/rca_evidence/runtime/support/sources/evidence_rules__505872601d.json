@@ -1,0 +1,2594 @@
+{
+  "schema_version": 1,
+  "source_commit": "ec1d4f38b952a4dcb057af094290b4d35128c100",
+  "note": "AND within bundle, OR across bundles; semantic assessment required, not keyword match. Competitor hints are not exhaustive. Source hints not all individually reviewed. No case-specific labels or trajectories.",
+  "rules": [
+    {
+      "id": "namespace_cpu_quota_exceeded",
+      "target": "namespace",
+      "description": "CPU resource quota exceeded",
+      "source_hint": "fault_knowledge/namespace_cpu_quota_exceeded.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "namespace_cpu_quota_exceeded.support",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "Applicable CPU quota used plus requested exceeds hard at admission; normalize units and requests/limits dimension"
+        }
+      ],
+      "refute": [
+        {
+          "id": "namespace_cpu_quota_exceeded.refute",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "All applicable CPU quotas admit exact request at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "namespace_cpu_quota_exceeded.link",
+          "requires": [
+            "creation_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedCreate names same CPU quota/dimension and request, explaining replica shortfall"
+        }
+      ],
+      "competitors": [
+        "namespace_memory_quota_exceeded",
+        "namespace_pod_quota_exceeded",
+        "missing_service_account"
+      ]
+    },
+    {
+      "id": "namespace_memory_quota_exceeded",
+      "target": "namespace",
+      "description": "memory resource quota exceeded",
+      "source_hint": "fault_knowledge/namespace_memory_quota_exceeded.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "namespace_memory_quota_exceeded.support",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "Applicable memory quota used plus requested exceeds hard at admission; normalize units and dimension"
+        }
+      ],
+      "refute": [
+        {
+          "id": "namespace_memory_quota_exceeded.refute",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "All applicable memory quotas admit exact request at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "namespace_memory_quota_exceeded.link",
+          "requires": [
+            "creation_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedCreate names same memory quota/dimension and request, explaining replica shortfall"
+        }
+      ],
+      "competitors": [
+        "namespace_cpu_quota_exceeded",
+        "namespace_pod_quota_exceeded",
+        "missing_service_account"
+      ]
+    },
+    {
+      "id": "namespace_pod_quota_exceeded",
+      "target": "namespace",
+      "description": "Pod count quota exceeded",
+      "source_hint": "fault_knowledge/namespace_pod_quota_exceeded.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "namespace_pod_quota_exceeded.support",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "Applicable pod count quota used plus requested exceeds hard at admission"
+        }
+      ],
+      "refute": [
+        {
+          "id": "namespace_pod_quota_exceeded.refute",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "All applicable pod quotas admit exact request at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "namespace_pod_quota_exceeded.link",
+          "requires": [
+            "creation_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedCreate names pods quota and same workload, explaining replica shortfall"
+        }
+      ],
+      "competitors": [
+        "namespace_cpu_quota_exceeded",
+        "namespace_memory_quota_exceeded",
+        "missing_service_account"
+      ]
+    },
+    {
+      "id": "namespace_service_quota_exceeded",
+      "target": "namespace",
+      "description": "Service count quota exceeded",
+      "source_hint": "fault_knowledge/namespace_service_quota_exceeded.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "namespace_service_quota_exceeded.support",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "Applicable Service count quota blocks exact request"
+        }
+      ],
+      "refute": [
+        {
+          "id": "namespace_service_quota_exceeded.refute",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "All applicable service quotas admit exact request at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "namespace_service_quota_exceeded.link",
+          "requires": [
+            "creation_event",
+            "service_inventory",
+            "client_failure",
+            "event_link"
+          ],
+          "condition": "Current rejected Service creation names services quota and caller targets absent Service"
+        }
+      ],
+      "competitors": [
+        "service_selector_mismatch",
+        "service_dns_resolution_failure"
+      ]
+    },
+    {
+      "id": "namespace_storage_quota_exceeded",
+      "target": "namespace",
+      "description": "storage resource quota exceeded",
+      "source_hint": "fault_knowledge/namespace_storage_quota_exceeded.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "namespace_storage_quota_exceeded.support",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "Applicable storage quota used plus PVC request exceeds hard at admission"
+        }
+      ],
+      "refute": [
+        {
+          "id": "namespace_storage_quota_exceeded.refute",
+          "requires": [
+            "quota",
+            "request",
+            "creation_event"
+          ],
+          "condition": "All applicable storage quotas admit exact PVC request"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "namespace_storage_quota_exceeded.link",
+          "requires": [
+            "creation_event",
+            "pvc_state",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current PVC rejection names storage quota and blocks dependent workload"
+        }
+      ],
+      "competitors": [
+        "pvc_capacity_mismatch",
+        "pvc_storage_class_mismatch"
+      ]
+    },
+    {
+      "id": "missing_service_account",
+      "target": "app",
+      "description": "missing ServiceAccount",
+      "source_hint": "fault_knowledge/missing_service_account.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "missing_service_account.support",
+          "requires": [
+            "workload_config",
+            "account_inventory"
+          ],
+          "condition": "Effective account reference absent from complete same-namespace inventory at attempt; default account semantics applied"
+        }
+      ],
+      "refute": [
+        {
+          "id": "missing_service_account.refute",
+          "requires": [
+            "workload_config",
+            "account_inventory"
+          ],
+          "condition": "Exact referenced account exists at relevant attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "missing_service_account.link",
+          "requires": [
+            "creation_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedCreate names same missing account and owner chain, explaining replica shortfall"
+        }
+      ],
+      "competitors": [
+        "namespace_pod_quota_exceeded",
+        "namespace_cpu_quota_exceeded",
+        "namespace_memory_quota_exceeded"
+      ]
+    },
+    {
+      "id": "node_cordon_mismatch",
+      "target": "app",
+      "description": "Pod cannot be scheduled because the node is cordoned",
+      "source_hint": "fault_knowledge/cordoned_nodes.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "node_cordon_mismatch.support",
+          "requires": [
+            "pod_spec",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "All otherwise feasible nodes unschedulable for Pod under applicable toleration semantics"
+        }
+      ],
+      "refute": [
+        {
+          "id": "node_cordon_mismatch.refute",
+          "requires": [
+            "pod_spec",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "At least one otherwise feasible node schedulable at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "node_cordon_mismatch.link",
+          "requires": [
+            "scheduler_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedScheduling identifies cordon as blocker of affected Pending workload"
+        }
+      ],
+      "competitors": [
+        "node_selector_mismatch",
+        "taint_toleration_mismatch",
+        "cpu_capacity_mismatch"
+      ]
+    },
+    {
+      "id": "node_affinity_mismatch",
+      "target": "app",
+      "description": "node affinity configuration mismatch",
+      "source_hint": "fault_knowledge/node_affinity_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "node_affinity_mismatch.support",
+          "requires": [
+            "pod_spec",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "Required affinity matches no otherwise eligible node; OR terms and AND expressions evaluated"
+        }
+      ],
+      "refute": [
+        {
+          "id": "node_affinity_mismatch.refute",
+          "requires": [
+            "pod_spec",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "At least one otherwise eligible node satisfies required affinity"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "node_affinity_mismatch.link",
+          "requires": [
+            "scheduler_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedScheduling identifies affinity for same Pod"
+        }
+      ],
+      "competitors": [
+        "node_selector_mismatch",
+        "node_cordon_mismatch",
+        "taint_toleration_mismatch"
+      ]
+    },
+    {
+      "id": "node_selector_mismatch",
+      "target": "app",
+      "description": "node selector mismatch",
+      "source_hint": "fault_knowledge/node_selector_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "node_selector_mismatch.support",
+          "requires": [
+            "pod_spec",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "Required nodeSelector key/value conjunction matches no eligible node"
+        }
+      ],
+      "refute": [
+        {
+          "id": "node_selector_mismatch.refute",
+          "requires": [
+            "pod_spec",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "At least one eligible node matches every required key/value"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "node_selector_mismatch.link",
+          "requires": [
+            "scheduler_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedScheduling identifies selector constraint for same Pod, distinguish affinity"
+        }
+      ],
+      "competitors": [
+        "node_affinity_mismatch",
+        "taint_toleration_mismatch",
+        "node_cordon_mismatch"
+      ]
+    },
+    {
+      "id": "pod_anti_affinity_conflict",
+      "target": "app",
+      "description": "Pod anti-affinity rule conflict",
+      "source_hint": "fault_knowledge/pod_anti_affinity_conflict.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "pod_anti_affinity_conflict.support",
+          "requires": [
+            "pod_spec",
+            "pod_inventory",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "Required anti-affinity selector, namespace and topology domains eliminate all otherwise feasible nodes"
+        }
+      ],
+      "refute": [
+        {
+          "id": "pod_anti_affinity_conflict.refute",
+          "requires": [
+            "pod_spec",
+            "pod_inventory",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "At least one otherwise feasible domain satisfies required anti-affinity"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "pod_anti_affinity_conflict.link",
+          "requires": [
+            "scheduler_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedScheduling names anti-affinity for pending Pod"
+        }
+      ],
+      "competitors": [
+        "node_affinity_mismatch",
+        "node_selector_mismatch",
+        "cpu_capacity_mismatch"
+      ]
+    },
+    {
+      "id": "taint_toleration_mismatch",
+      "target": "app",
+      "description": "taint and toleration mismatch",
+      "source_hint": "fault_knowledge/taint_toleration_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "taint_toleration_mismatch.support",
+          "requires": [
+            "pod_spec",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "All otherwise feasible nodes have blocking untolerated taint under exact effect/operator semantics"
+        }
+      ],
+      "refute": [
+        {
+          "id": "taint_toleration_mismatch.refute",
+          "requires": [
+            "pod_spec",
+            "node_inventory",
+            "scheduler_event"
+          ],
+          "condition": "At least one otherwise feasible node lacks blocking untolerated taint"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "taint_toleration_mismatch.link",
+          "requires": [
+            "scheduler_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current scheduling or eviction event names untolerated taint affecting Pod"
+        }
+      ],
+      "competitors": [
+        "node_cordon_mismatch",
+        "node_affinity_mismatch",
+        "cpu_capacity_mismatch"
+      ]
+    },
+    {
+      "id": "cpu_capacity_mismatch",
+      "target": "app",
+      "description": "insufficient node CPU capacity",
+      "source_hint": "fault_knowledge/insufficient_cpu.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "cpu_capacity_mismatch.support",
+          "requires": [
+            "pod_spec",
+            "node_resources",
+            "scheduler_event"
+          ],
+          "condition": "Effective Pod CPU request including init/overhead exceeds unallocated allocatable CPU on all otherwise feasible nodes"
+        }
+      ],
+      "refute": [
+        {
+          "id": "cpu_capacity_mismatch.refute",
+          "requires": [
+            "pod_spec",
+            "node_resources",
+            "scheduler_event"
+          ],
+          "condition": "At least one otherwise feasible node has sufficient CPU at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "cpu_capacity_mismatch.link",
+          "requires": [
+            "scheduler_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedScheduling identifies Insufficient cpu for same Pending Pod"
+        }
+      ],
+      "competitors": [
+        "memory_capacity_mismatch",
+        "node_selector_mismatch",
+        "namespace_cpu_quota_exceeded"
+      ]
+    },
+    {
+      "id": "memory_capacity_mismatch",
+      "target": "app",
+      "description": "insufficient node memory capacity",
+      "source_hint": "fault_knowledge/insufficient_memory.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "memory_capacity_mismatch.support",
+          "requires": [
+            "pod_spec",
+            "node_resources",
+            "scheduler_event"
+          ],
+          "condition": "Effective Pod memory request exceeds unallocated allocatable memory on all otherwise feasible nodes"
+        }
+      ],
+      "refute": [
+        {
+          "id": "memory_capacity_mismatch.refute",
+          "requires": [
+            "pod_spec",
+            "node_resources",
+            "scheduler_event"
+          ],
+          "condition": "At least one otherwise feasible node has sufficient memory at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "memory_capacity_mismatch.link",
+          "requires": [
+            "scheduler_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current FailedScheduling identifies Insufficient memory for affected Pod"
+        }
+      ],
+      "competitors": [
+        "cpu_capacity_mismatch",
+        "node_affinity_mismatch",
+        "namespace_memory_quota_exceeded"
+      ]
+    },
+    {
+      "id": "node_network_delay",
+      "target": "node",
+      "description": "excessive node network latency",
+      "source_hint": "fault_knowledge/node_network_delay.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "node_network_delay.support",
+          "requires": [
+            "node_placement",
+            "network_measurement"
+          ],
+          "condition": "Time-aligned independent path measurements isolate abnormal node-wide latency relative to baseline/control"
+        }
+      ],
+      "refute": [
+        {
+          "id": "node_network_delay.refute",
+          "requires": [
+            "node_placement",
+            "network_measurement"
+          ],
+          "condition": "Comparable node-path measurements rule out abnormal delay during incident"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "node_network_delay.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "node_placement",
+            "event_link"
+          ],
+          "condition": "Affected traffic crosses delayed node; independent paths distinguish shared node impairment"
+        }
+      ],
+      "competitors": [
+        "pod_network_delay",
+        "pod_cpu_overload",
+        "node_network_packet_loss"
+      ]
+    },
+    {
+      "id": "node_network_packet_loss",
+      "target": "node",
+      "description": "node network packet loss",
+      "source_hint": "fault_knowledge/node_network_loss.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "node_network_packet_loss.support",
+          "requires": [
+            "node_placement",
+            "network_measurement"
+          ],
+          "condition": "Recorded node-path loss exceeds validated baseline with sufficient samples"
+        }
+      ],
+      "refute": [
+        {
+          "id": "node_network_packet_loss.refute",
+          "requires": [
+            "node_placement",
+            "network_measurement"
+          ],
+          "condition": "Adequately sampled comparable node-path loss within baseline during incident"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "node_network_packet_loss.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "node_placement",
+            "event_link"
+          ],
+          "condition": "Affected requests traverse impaired node and retransmission/timeouts align with loss"
+        }
+      ],
+      "competitors": [
+        "node_network_delay",
+        "pod_network_delay",
+        "kube_proxy_unavailable"
+      ]
+    },
+    {
+      "id": "containerd_unavailable",
+      "target": "node",
+      "description": "containerd unavailable",
+      "source_hint": "fault_knowledge/containerd_unavailable.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "containerd_unavailable.support",
+          "requires": [
+            "node_component",
+            "node_placement"
+          ],
+          "condition": "Recorded containerd inactive/failed on exact node at incident time"
+        }
+      ],
+      "refute": [
+        {
+          "id": "containerd_unavailable.refute",
+          "requires": [
+            "node_component",
+            "node_placement"
+          ],
+          "condition": "Verified healthy responsive containerd at relevant attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "containerd_unavailable.link",
+          "requires": [
+            "pod_state",
+            "creation_event",
+            "node_placement",
+            "event_link"
+          ],
+          "condition": "Current sandbox/start failure explicitly tied to containerd on affected node"
+        }
+      ],
+      "competitors": [
+        "kubelet_unavailable",
+        "image_registry_dns_failure",
+        "incorrect_image_reference"
+      ]
+    },
+    {
+      "id": "kubelet_unavailable",
+      "target": "node",
+      "description": "kubelet unavailable",
+      "source_hint": "fault_knowledge/kubelet_unavailable.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "kubelet_unavailable.support",
+          "requires": [
+            "node_component",
+            "node_placement"
+          ],
+          "condition": "Recorded kubelet inactive or nonfunctional on exact node"
+        }
+      ],
+      "refute": [
+        {
+          "id": "kubelet_unavailable.refute",
+          "requires": [
+            "node_component",
+            "node_placement"
+          ],
+          "condition": "Verified kubelet functioning during relevant interval"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "kubelet_unavailable.link",
+          "requires": [
+            "pod_state",
+            "node_inventory",
+            "node_placement",
+            "event_link"
+          ],
+          "condition": "Heartbeat/readiness or Pod lifecycle failure aligns with outage and placement"
+        }
+      ],
+      "competitors": [
+        "containerd_unavailable",
+        "node_network_delay"
+      ]
+    },
+    {
+      "id": "kube_proxy_unavailable",
+      "target": "node",
+      "description": "kube-proxy unavailable",
+      "source_hint": "fault_knowledge/kube_proxy_unavailable.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "kube_proxy_unavailable.support",
+          "requires": [
+            "node_component",
+            "node_placement"
+          ],
+          "condition": "Recorded kube-proxy unavailable on relevant node; account for alternative dataplane"
+        }
+      ],
+      "refute": [
+        {
+          "id": "kube_proxy_unavailable.refute",
+          "requires": [
+            "node_component",
+            "node_placement"
+          ],
+          "condition": "Verified functioning applicable dataplane on same node/time"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "kube_proxy_unavailable.link",
+          "requires": [
+            "client_failure",
+            "endpoint_state",
+            "node_placement",
+            "event_link"
+          ],
+          "condition": "Healthy endpoints exist but routing fails from affected node and outage matches path"
+        }
+      ],
+      "competitors": [
+        "service_selector_mismatch",
+        "service_port_mapping_mismatch",
+        "node_network_packet_loss"
+      ]
+    },
+    {
+      "id": "kube_scheduler_unavailable",
+      "target": "node",
+      "description": "kube-scheduler unavailable",
+      "source_hint": "fault_knowledge/kube_scheduler_unavailable.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "kube_scheduler_unavailable.support",
+          "requires": [
+            "node_component"
+          ],
+          "condition": "Responsible scheduler unavailable and no healthy applicable replacement"
+        }
+      ],
+      "refute": [
+        {
+          "id": "kube_scheduler_unavailable.refute",
+          "requires": [
+            "node_component"
+          ],
+          "condition": "Responsible scheduler actively schedules relevant workloads at incident time"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "kube_scheduler_unavailable.link",
+          "requires": [
+            "pod_state",
+            "scheduler_event",
+            "event_link"
+          ],
+          "condition": "New unscheduled Pods align with scheduler outage rather than resource constraints"
+        }
+      ],
+      "competitors": [
+        "cpu_capacity_mismatch",
+        "memory_capacity_mismatch",
+        "node_selector_mismatch"
+      ]
+    },
+    {
+      "id": "image_registry_dns_failure",
+      "target": "app",
+      "description": "image registry DNS resolution failure",
+      "source_hint": "fault_knowledge/image_registry_dns_failure.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "image_registry_dns_failure.support",
+          "requires": [
+            "pod_spec",
+            "image_event"
+          ],
+          "condition": "Pull event explicitly reports DNS resolution failure for exact configured registry"
+        }
+      ],
+      "refute": [
+        {
+          "id": "image_registry_dns_failure.refute",
+          "requires": [
+            "pod_spec",
+            "image_event"
+          ],
+          "condition": "Same registry hostname resolves in exact pull context at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "image_registry_dns_failure.link",
+          "requires": [
+            "image_event",
+            "pod_state",
+            "event_link"
+          ],
+          "condition": "Current pull fails at DNS stage and blocks affected container startup"
+        }
+      ],
+      "competitors": [
+        "incorrect_image_reference",
+        "missing_image_pull_secret",
+        "service_dns_resolution_failure"
+      ]
+    },
+    {
+      "id": "incorrect_image_reference",
+      "target": "app",
+      "description": "incorrect image reference",
+      "source_hint": "fault_knowledge/incorrect_image_reference.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "incorrect_image_reference.support",
+          "requires": [
+            "pod_spec",
+            "image_event"
+          ],
+          "condition": "Effective image name/tag/digest invalid or registry explicitly reports reference absent; not generic ImagePullBackOff"
+        }
+      ],
+      "refute": [
+        {
+          "id": "incorrect_image_reference.refute",
+          "requires": [
+            "pod_spec",
+            "image_event"
+          ],
+          "condition": "Exact configured image valid and retrievable in relevant context"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "incorrect_image_reference.link",
+          "requires": [
+            "image_event",
+            "pod_state",
+            "event_link"
+          ],
+          "condition": "Current pull error names same invalid reference and startup blockage"
+        }
+      ],
+      "competitors": [
+        "image_registry_dns_failure",
+        "missing_image_pull_secret"
+      ]
+    },
+    {
+      "id": "missing_image_pull_secret",
+      "target": "app",
+      "description": "missing image pull secret",
+      "source_hint": "fault_knowledge/missing_image_pull_secrets.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "missing_image_pull_secret.support",
+          "requires": [
+            "pod_spec",
+            "secret_inventory",
+            "image_event"
+          ],
+          "condition": "Required effective pull secret absent in same namespace including inherited references, verified inventory"
+        }
+      ],
+      "refute": [
+        {
+          "id": "missing_image_pull_secret.refute",
+          "requires": [
+            "pod_spec",
+            "secret_inventory",
+            "image_event"
+          ],
+          "condition": "Required referenced pull secret exists and usable at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "missing_image_pull_secret.link",
+          "requires": [
+            "image_event",
+            "pod_state",
+            "event_link"
+          ],
+          "condition": "Current pull failure linked to same missing required secret"
+        }
+      ],
+      "competitors": [
+        "incorrect_image_reference",
+        "image_registry_dns_failure"
+      ]
+    },
+    {
+      "id": "pvc_selector_mismatch",
+      "target": "app",
+      "description": "PVC selector mismatch",
+      "source_hint": "fault_knowledge/pvc_selector_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "pvc_selector_mismatch.support",
+          "requires": [
+            "pvc_state",
+            "pv_inventory"
+          ],
+          "condition": "PVC selector matches no otherwise eligible PV; all expressions evaluated"
+        }
+      ],
+      "refute": [
+        {
+          "id": "pvc_selector_mismatch.refute",
+          "requires": [
+            "pvc_state",
+            "pv_inventory"
+          ],
+          "condition": "Otherwise eligible PV satisfies selector at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "pvc_selector_mismatch.link",
+          "requires": [
+            "storage_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current unbound claim blocks Pod; binding evidence identifies selector"
+        }
+      ],
+      "competitors": [
+        "pvc_storage_class_mismatch",
+        "pvc_capacity_mismatch",
+        "pv_binding_occupied"
+      ]
+    },
+    {
+      "id": "pvc_storage_class_mismatch",
+      "target": "app",
+      "description": "PVC storage class mismatch",
+      "source_hint": "fault_knowledge/pvc_storageclass_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "pvc_storage_class_mismatch.support",
+          "requires": [
+            "pvc_state",
+            "pv_inventory",
+            "storage_class"
+          ],
+          "condition": "Effective PVC class incompatible with eligible PVs and no applicable provisioner can satisfy request"
+        }
+      ],
+      "refute": [
+        {
+          "id": "pvc_storage_class_mismatch.refute",
+          "requires": [
+            "pvc_state",
+            "pv_inventory",
+            "storage_class"
+          ],
+          "condition": "Matching eligible PV or valid provisioning at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "pvc_storage_class_mismatch.link",
+          "requires": [
+            "storage_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current binding/provisioning failure identifies class mismatch and blocks Pod"
+        }
+      ],
+      "competitors": [
+        "pvc_selector_mismatch",
+        "pvc_access_mode_mismatch",
+        "pvc_capacity_mismatch"
+      ]
+    },
+    {
+      "id": "pvc_access_mode_mismatch",
+      "target": "app",
+      "description": "PVC access mode mismatch",
+      "source_hint": "fault_knowledge/pv_accessmodes_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "pvc_access_mode_mismatch.support",
+          "requires": [
+            "pvc_state",
+            "pv_inventory"
+          ],
+          "condition": "No otherwise eligible PV offers all requested access modes with compatible volume mode"
+        }
+      ],
+      "refute": [
+        {
+          "id": "pvc_access_mode_mismatch.refute",
+          "requires": [
+            "pvc_state",
+            "pv_inventory"
+          ],
+          "condition": "Eligible PV offers required modes at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "pvc_access_mode_mismatch.link",
+          "requires": [
+            "storage_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current binding failure identifies access mode incompatibility and blocks Pod"
+        }
+      ],
+      "competitors": [
+        "pvc_storage_class_mismatch",
+        "pvc_capacity_mismatch",
+        "pv_binding_occupied"
+      ]
+    },
+    {
+      "id": "pvc_capacity_mismatch",
+      "target": "app",
+      "description": "PVC capacity mismatch",
+      "source_hint": "fault_knowledge/pvc_capacity_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "pvc_capacity_mismatch.support",
+          "requires": [
+            "pvc_state",
+            "pv_inventory"
+          ],
+          "condition": "No otherwise eligible PV capacity meets normalized PVC storage request; account for provisioning"
+        }
+      ],
+      "refute": [
+        {
+          "id": "pvc_capacity_mismatch.refute",
+          "requires": [
+            "pvc_state",
+            "pv_inventory"
+          ],
+          "condition": "Eligible PV/provisioner can satisfy capacity at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "pvc_capacity_mismatch.link",
+          "requires": [
+            "storage_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current binding failure identifies capacity shortfall for referenced claim"
+        }
+      ],
+      "competitors": [
+        "pvc_storage_class_mismatch",
+        "pvc_access_mode_mismatch",
+        "namespace_storage_quota_exceeded"
+      ]
+    },
+    {
+      "id": "pv_binding_occupied",
+      "target": "app",
+      "description": "PV binding already occupied",
+      "source_hint": "fault_knowledge/pv_binding_occupied.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "pv_binding_occupied.support",
+          "requires": [
+            "pvc_state",
+            "pv_inventory"
+          ],
+          "condition": "Required PV reserved/bound to different claim UID and no alternative eligible volume"
+        }
+      ],
+      "refute": [
+        {
+          "id": "pv_binding_occupied.refute",
+          "requires": [
+            "pvc_state",
+            "pv_inventory"
+          ],
+          "condition": "Required PV available or bound to same claim UID at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "pv_binding_occupied.link",
+          "requires": [
+            "storage_event",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current binding failure links occupied PV to unbound claim and workload"
+        }
+      ],
+      "competitors": [
+        "pvc_selector_mismatch",
+        "pvc_capacity_mismatch",
+        "pvc_storage_class_mismatch"
+      ]
+    },
+    {
+      "id": "volume_mount_permission_denied",
+      "target": "app",
+      "description": "volume mount permission denied",
+      "source_hint": "fault_knowledge/volume_mount_permission_denied.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "volume_mount_permission_denied.support",
+          "requires": [
+            "pod_spec",
+            "storage_event",
+            "logs"
+          ],
+          "condition": "Explicit permission denial names exact volume/path/operation and identity; distinguish mount vs app access"
+        }
+      ],
+      "refute": [
+        {
+          "id": "volume_mount_permission_denied.refute",
+          "requires": [
+            "pod_spec",
+            "storage_event",
+            "logs"
+          ],
+          "condition": "Verified successful relevant mount/access with same identity and permissions at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "volume_mount_permission_denied.link",
+          "requires": [
+            "pod_state",
+            "storage_event",
+            "event_link"
+          ],
+          "condition": "Current denial prevents startup or required operation for same volume"
+        }
+      ],
+      "competitors": [
+        "pvc_access_mode_mismatch",
+        "missing_secret_binding"
+      ]
+    },
+    {
+      "id": "container_memory_limit_too_low",
+      "target": "app",
+      "description": "process killed due to low memory configuration",
+      "source_hint": "fault_knowledge/oom_killed.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "container_memory_limit_too_low.support",
+          "requires": [
+            "workload_config",
+            "pod_state",
+            "resource_measurement"
+          ],
+          "condition": "Exact container OOM termination plus evidence configured limit constrains actual demand; distinguish eviction/leak"
+        }
+      ],
+      "refute": [
+        {
+          "id": "container_memory_limit_too_low.refute",
+          "requires": [
+            "workload_config",
+            "pod_state",
+            "resource_measurement"
+          ],
+          "condition": "Relevant limit not reached and termination attributable to different mechanism"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "container_memory_limit_too_low.link",
+          "requires": [
+            "pod_state",
+            "workload_status",
+            "event_link"
+          ],
+          "condition": "Current OOM/restart affects symptom path, same container generation"
+        }
+      ],
+      "competitors": [
+        "code_memory_leak",
+        "memory_capacity_mismatch"
+      ]
+    },
+    {
+      "id": "liveness_probe_incorrect_protocol",
+      "target": "app",
+      "description": "incorrect liveness probe protocol",
+      "source_hint": "fault_knowledge/liveness_probe_incorrect_protocol.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "liveness_probe_incorrect_protocol.support",
+          "requires": [
+            "probe_config",
+            "listener",
+            "probe_event"
+          ],
+          "condition": "Liveness protocol/scheme incompatible with verified endpoint protocol"
+        }
+      ],
+      "refute": [
+        {
+          "id": "liveness_probe_incorrect_protocol.refute",
+          "requires": [
+            "probe_config",
+            "listener",
+            "probe_event"
+          ],
+          "condition": "Verified liveness protocol compatible at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "liveness_probe_incorrect_protocol.link",
+          "requires": [
+            "probe_event",
+            "pod_state",
+            "event_link"
+          ],
+          "condition": "Current protocol-related probe failure triggers restart"
+        }
+      ],
+      "competitors": [
+        "liveness_probe_incorrect_port",
+        "liveness_probe_incorrect_timing"
+      ]
+    },
+    {
+      "id": "liveness_probe_incorrect_port",
+      "target": "app",
+      "description": "incorrect liveness probe port",
+      "source_hint": "fault_knowledge/liveness_probe_incorrect_port.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "liveness_probe_incorrect_port.support",
+          "requires": [
+            "probe_config",
+            "listener",
+            "probe_event"
+          ],
+          "condition": "Effective liveness port including named resolution differs from actual probe listener"
+        }
+      ],
+      "refute": [
+        {
+          "id": "liveness_probe_incorrect_port.refute",
+          "requires": [
+            "probe_config",
+            "listener",
+            "probe_event"
+          ],
+          "condition": "Effective port resolves to correct active probe endpoint"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "liveness_probe_incorrect_port.link",
+          "requires": [
+            "probe_event",
+            "pod_state",
+            "event_link"
+          ],
+          "condition": "Current wrong-port liveness failure triggers restart"
+        }
+      ],
+      "competitors": [
+        "liveness_probe_incorrect_protocol",
+        "liveness_probe_incorrect_timing"
+      ]
+    },
+    {
+      "id": "liveness_probe_incorrect_timing",
+      "target": "app",
+      "description": "incorrect liveness probe timing configuration",
+      "source_hint": "fault_knowledge/liveness_probe_incorrect_timing.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "liveness_probe_incorrect_timing.support",
+          "requires": [
+            "probe_config",
+            "probe_event",
+            "startup_timing"
+          ],
+          "condition": "Probe delay/timeout/threshold insufficient for measured startup or response; consider startup gating"
+        }
+      ],
+      "refute": [
+        {
+          "id": "liveness_probe_incorrect_timing.refute",
+          "requires": [
+            "probe_config",
+            "probe_event",
+            "startup_timing"
+          ],
+          "condition": "Relevant timing fits effective probe window with verified attempts"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "liveness_probe_incorrect_timing.link",
+          "requires": [
+            "probe_event",
+            "pod_state",
+            "event_link"
+          ],
+          "condition": "Current timing-related failures restart container before healthy initialization/response"
+        }
+      ],
+      "competitors": [
+        "liveness_probe_incorrect_port",
+        "liveness_probe_incorrect_protocol",
+        "pod_cpu_overload"
+      ]
+    },
+    {
+      "id": "readiness_probe_incorrect_protocol",
+      "target": "app",
+      "description": "incorrect readiness probe protocol",
+      "source_hint": "fault_knowledge/readiness_probe_incorrect_protocol.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "readiness_probe_incorrect_protocol.support",
+          "requires": [
+            "probe_config",
+            "listener",
+            "probe_event"
+          ],
+          "condition": "Readiness scheme/protocol incompatible with verified endpoint"
+        }
+      ],
+      "refute": [
+        {
+          "id": "readiness_probe_incorrect_protocol.refute",
+          "requires": [
+            "probe_config",
+            "listener",
+            "probe_event"
+          ],
+          "condition": "Verified readiness protocol compatible at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "readiness_probe_incorrect_protocol.link",
+          "requires": [
+            "probe_event",
+            "endpoint_state",
+            "client_failure",
+            "event_link"
+          ],
+          "condition": "Current failures remove otherwise functioning backend and explain client symptom"
+        }
+      ],
+      "competitors": [
+        "readiness_probe_incorrect_port",
+        "service_selector_mismatch"
+      ]
+    },
+    {
+      "id": "readiness_probe_incorrect_port",
+      "target": "app",
+      "description": "incorrect readiness probe port",
+      "source_hint": "fault_knowledge/readiness_probe_incorrect_port.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "readiness_probe_incorrect_port.support",
+          "requires": [
+            "probe_config",
+            "listener",
+            "probe_event"
+          ],
+          "condition": "Effective readiness port differs from verified actual endpoint listener"
+        }
+      ],
+      "refute": [
+        {
+          "id": "readiness_probe_incorrect_port.refute",
+          "requires": [
+            "probe_config",
+            "listener",
+            "probe_event"
+          ],
+          "condition": "Effective port resolves to correct listener at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "readiness_probe_incorrect_port.link",
+          "requires": [
+            "probe_event",
+            "endpoint_state",
+            "client_failure",
+            "event_link"
+          ],
+          "condition": "Current wrong-port readiness failure prevents usable endpoint"
+        }
+      ],
+      "competitors": [
+        "readiness_probe_incorrect_protocol",
+        "service_port_mapping_mismatch",
+        "service_selector_mismatch"
+      ]
+    },
+    {
+      "id": "service_selector_mismatch",
+      "target": "app",
+      "description": "Service selector mismatch",
+      "source_hint": "fault_knowledge/service_selector_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "service_selector_mismatch.support",
+          "requires": [
+            "service_config",
+            "pod_inventory",
+            "backend_binding"
+          ],
+          "condition": "Nonempty selector fails intended backend label match with independent intended mapping and complete scope"
+        }
+      ],
+      "refute": [
+        {
+          "id": "service_selector_mismatch.refute",
+          "requires": [
+            "service_config",
+            "pod_inventory",
+            "backend_binding"
+          ],
+          "condition": "Selector correctly selects intended backend set in same scope"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "service_selector_mismatch.link",
+          "requires": [
+            "endpoint_state",
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Missing/wrong endpoints due to selector mismatch on failed dependency"
+        }
+      ],
+      "competitors": [
+        "service_port_mapping_mismatch",
+        "service_protocol_mismatch",
+        "deployment_zero_replicas",
+        "readiness_probe_incorrect_port"
+      ]
+    },
+    {
+      "id": "service_port_mapping_mismatch",
+      "target": "app",
+      "description": "incorrect Service port mapping",
+      "source_hint": "fault_knowledge/service_port_mapping_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "service_port_mapping_mismatch.support",
+          "requires": [
+            "service_config",
+            "backend_binding",
+            "listener"
+          ],
+          "condition": "Effective numeric or named targetPort fails to resolve to verified actual backend listener; declaration alone insufficient"
+        }
+      ],
+      "refute": [
+        {
+          "id": "service_port_mapping_mismatch.refute",
+          "requires": [
+            "service_config",
+            "backend_binding",
+            "listener"
+          ],
+          "condition": "Effective targetPort resolves to verified compatible listener"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "service_port_mapping_mismatch.link",
+          "requires": [
+            "endpoint_state",
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Failed caller targets same Service port and routing maps to wrong/unresolved backend port"
+        }
+      ],
+      "competitors": [
+        "service_selector_mismatch",
+        "service_protocol_mismatch",
+        "service_env_var_address_mismatch"
+      ]
+    },
+    {
+      "id": "service_protocol_mismatch",
+      "target": "app",
+      "description": "incorrect Service protocol configuration",
+      "source_hint": "fault_knowledge/service_protocol_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "service_protocol_mismatch.support",
+          "requires": [
+            "service_config",
+            "backend_binding",
+            "listener",
+            "client_config"
+          ],
+          "condition": "Service transport protocol incompatible with verified actual client/backend for port"
+        }
+      ],
+      "refute": [
+        {
+          "id": "service_protocol_mismatch.refute",
+          "requires": [
+            "service_config",
+            "backend_binding",
+            "listener",
+            "client_config"
+          ],
+          "condition": "Service, client and backend transport compatible"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "service_protocol_mismatch.link",
+          "requires": [
+            "endpoint_state",
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Current failure on routing path explained by transport mismatch"
+        }
+      ],
+      "competitors": [
+        "service_port_mapping_mismatch",
+        "service_selector_mismatch"
+      ]
+    },
+    {
+      "id": "service_env_var_address_mismatch",
+      "target": "app",
+      "description": "incorrect service address environment variable configuration",
+      "source_hint": "fault_knowledge/service_env_var_addr_mismatch.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "service_env_var_address_mismatch.support",
+          "requires": [
+            "workload_config",
+            "service_inventory",
+            "client_config"
+          ],
+          "condition": "Effective dependency address differs from verified intended service endpoint, accounting for overrides"
+        }
+      ],
+      "refute": [
+        {
+          "id": "service_env_var_address_mismatch.refute",
+          "requires": [
+            "workload_config",
+            "service_inventory",
+            "client_config"
+          ],
+          "condition": "Effective address resolves to intended correct service/port"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "service_env_var_address_mismatch.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Current log/request names configured wrong target on failed path"
+        }
+      ],
+      "competitors": [
+        "service_dns_resolution_failure",
+        "service_port_mapping_mismatch",
+        "gateway_misrouted"
+      ]
+    },
+    {
+      "id": "pod_cpu_overload",
+      "target": "app",
+      "description": "excessive Pod CPU load",
+      "source_hint": "fault_knowledge/pod_cpu_overload.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "pod_cpu_overload.support",
+          "requires": [
+            "pod_state",
+            "resource_measurement"
+          ],
+          "condition": "Time-aligned per-Pod CPU saturation/throttling relative to capacity; high utilization alone insufficient"
+        }
+      ],
+      "refute": [
+        {
+          "id": "pod_cpu_overload.refute",
+          "requires": [
+            "pod_state",
+            "resource_measurement"
+          ],
+          "condition": "Adequate incident-window measures rule out saturation/throttling"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "pod_cpu_overload.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Requests traverse saturated Pod and local processing delay aligns"
+        }
+      ],
+      "competitors": [
+        "node_network_delay",
+        "pod_network_delay",
+        "code_busy_loop"
+      ]
+    },
+    {
+      "id": "pod_network_delay",
+      "target": "app",
+      "description": "excessive Pod network latency",
+      "source_hint": "fault_knowledge/pod_network_delay.yaml",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "pod_network_delay.support",
+          "requires": [
+            "pod_state",
+            "node_placement",
+            "network_measurement"
+          ],
+          "condition": "Time-aligned network path measurements isolate Pod-local delay vs node/downstream processing"
+        }
+      ],
+      "refute": [
+        {
+          "id": "pod_network_delay.refute",
+          "requires": [
+            "pod_state",
+            "node_placement",
+            "network_measurement"
+          ],
+          "condition": "Adequate same-path measurements rule out Pod-local delay"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "pod_network_delay.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Affected calls traverse delayed Pod path; controls separate node-wide delay"
+        }
+      ],
+      "competitors": [
+        "node_network_delay",
+        "node_network_packet_loss",
+        "pod_cpu_overload"
+      ]
+    },
+    {
+      "id": "service_sidecar_port_conflict",
+      "target": "app",
+      "description": "sidecar port conflict",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "service_sidecar_port_conflict.support",
+          "requires": [
+            "pod_spec",
+            "listener",
+            "logs"
+          ],
+          "condition": "Sidecar/app bind same address/port/protocol in shared Pod namespace with explicit bind failure"
+        }
+      ],
+      "refute": [
+        {
+          "id": "service_sidecar_port_conflict.refute",
+          "requires": [
+            "pod_spec",
+            "listener",
+            "logs"
+          ],
+          "condition": "Verified distinct bindings or successful intended listener at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "service_sidecar_port_conflict.link",
+          "requires": [
+            "pod_state",
+            "client_failure",
+            "event_link"
+          ],
+          "condition": "Current address-in-use failure prevents listener/readiness"
+        }
+      ],
+      "competitors": [
+        "service_port_mapping_mismatch",
+        "liveness_probe_incorrect_port"
+      ]
+    },
+    {
+      "id": "service_dns_resolution_failure",
+      "target": "app",
+      "description": "service DNS resolution failure",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "service_dns_resolution_failure.support",
+          "requires": [
+            "client_config",
+            "service_inventory",
+            "dns_measurement"
+          ],
+          "condition": "Valid intended internal DNS name fails in affected caller context; distinguish wrong hostname/absent Service"
+        }
+      ],
+      "refute": [
+        {
+          "id": "service_dns_resolution_failure.refute",
+          "requires": [
+            "client_config",
+            "service_inventory",
+            "dns_measurement"
+          ],
+          "condition": "Recorded successful resolution of exact name from same caller at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "service_dns_resolution_failure.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Current call fails specifically at DNS stage on intended dependency"
+        }
+      ],
+      "competitors": [
+        "service_env_var_address_mismatch",
+        "service_selector_mismatch",
+        "kube_proxy_unavailable"
+      ]
+    },
+    {
+      "id": "mysql_invalid_credentials",
+      "target": "app",
+      "description": "invalid MySQL credentials",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "mysql_invalid_credentials.support",
+          "requires": [
+            "client_config",
+            "db_error",
+            "db_config"
+          ],
+          "condition": "Exact DB auth failure for intended user/endpoint plus credential/account incompatibility; redact secret values"
+        }
+      ],
+      "refute": [
+        {
+          "id": "mysql_invalid_credentials.refute",
+          "requires": [
+            "client_config",
+            "db_error",
+            "db_config"
+          ],
+          "condition": "Authentication succeeds with same effective credentials/endpoint at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "mysql_invalid_credentials.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Current operation fails at authentication on same DB path"
+        }
+      ],
+      "competitors": [
+        "mysql_invalid_port",
+        "missing_secret_binding",
+        "db_connection_exhaustion"
+      ]
+    },
+    {
+      "id": "mysql_invalid_port",
+      "target": "app",
+      "description": "incorrect MySQL port",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "mysql_invalid_port.support",
+          "requires": [
+            "client_config",
+            "listener",
+            "db_config"
+          ],
+          "condition": "Effective client port differs from verified DB service listener/routing"
+        }
+      ],
+      "refute": [
+        {
+          "id": "mysql_invalid_port.refute",
+          "requires": [
+            "client_config",
+            "listener",
+            "db_config"
+          ],
+          "condition": "Effective port maps to correct verified DB listener"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "mysql_invalid_port.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Current connection targets wrong port and fails before authentication"
+        }
+      ],
+      "competitors": [
+        "mysql_invalid_credentials",
+        "service_port_mapping_mismatch",
+        "service_dns_resolution_failure"
+      ]
+    },
+    {
+      "id": "missing_secret_binding",
+      "target": "app",
+      "description": "missing Secret binding",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "missing_secret_binding.support",
+          "requires": [
+            "workload_config",
+            "secret_inventory",
+            "creation_event"
+          ],
+          "condition": "Required Secret/key absent or binding missing; verify namespace/optional flag/key, never expose values"
+        }
+      ],
+      "refute": [
+        {
+          "id": "missing_secret_binding.refute",
+          "requires": [
+            "workload_config",
+            "secret_inventory",
+            "creation_event"
+          ],
+          "condition": "All required references/keys valid and bound at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "missing_secret_binding.link",
+          "requires": [
+            "creation_event",
+            "pod_state",
+            "event_link"
+          ],
+          "condition": "Current CreateContainerConfigError/config failure names missing binding"
+        }
+      ],
+      "competitors": [
+        "missing_service_account",
+        "mysql_invalid_credentials",
+        "missing_image_pull_secret"
+      ]
+    },
+    {
+      "id": "db_connection_exhaustion",
+      "target": "app",
+      "description": "database connections exhausted",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "db_connection_exhaustion.support",
+          "requires": [
+            "db_error",
+            "db_capacity"
+          ],
+          "condition": "Connection limit reached relative to concurrency or authoritative too-many-connections response"
+        }
+      ],
+      "refute": [
+        {
+          "id": "db_connection_exhaustion.refute",
+          "requires": [
+            "db_error",
+            "db_capacity"
+          ],
+          "condition": "Verified available capacity and successful acquisition for same server/pool at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "db_connection_exhaustion.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Current acquisition rejected due to exhaustion on affected DB path"
+        }
+      ],
+      "competitors": [
+        "mysql_invalid_credentials",
+        "mysql_invalid_port",
+        "db_readonly_mode"
+      ]
+    },
+    {
+      "id": "db_readonly_mode",
+      "target": "app",
+      "description": "database in read-only mode",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "db_readonly_mode.support",
+          "requires": [
+            "db_config",
+            "db_error"
+          ],
+          "condition": "Effective DB server/session read-only prohibits intended write; distinguish privileges and replica routing"
+        }
+      ],
+      "refute": [
+        {
+          "id": "db_readonly_mode.refute",
+          "requires": [
+            "db_config",
+            "db_error"
+          ],
+          "condition": "Same target/session allows required write at attempt"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "db_readonly_mode.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Current write rejected explicitly by read-only state on DB path"
+        }
+      ],
+      "competitors": [
+        "mysql_invalid_credentials",
+        "gateway_misrouted",
+        "db_connection_exhaustion"
+      ]
+    },
+    {
+      "id": "gateway_misrouted",
+      "target": "app",
+      "description": "incorrect gateway routing",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "gateway_misrouted.support",
+          "requires": [
+            "gateway_config",
+            "client_config",
+            "service_inventory"
+          ],
+          "condition": "Effective gateway route host/path/method/priority selects wrong/missing backend"
+        }
+      ],
+      "refute": [
+        {
+          "id": "gateway_misrouted.refute",
+          "requires": [
+            "gateway_config",
+            "client_config",
+            "service_inventory"
+          ],
+          "condition": "Effective route selects intended backend for exact request"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "gateway_misrouted.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Current request follows wrong route and failure originates there"
+        }
+      ],
+      "competitors": [
+        "service_env_var_address_mismatch",
+        "service_selector_mismatch",
+        "service_port_mapping_mismatch"
+      ]
+    },
+    {
+      "id": "deployment_zero_replicas",
+      "target": "app",
+      "description": "Deployment replica count is 0",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "conditional",
+      "support": [
+        {
+          "id": "deployment_zero_replicas.support",
+          "requires": [
+            "workload_config",
+            "workload_status"
+          ],
+          "condition": "Effective Deployment desired replicas explicitly zero, not zero ready with positive desired"
+        }
+      ],
+      "refute": [
+        {
+          "id": "deployment_zero_replicas.refute",
+          "requires": [
+            "workload_config",
+            "workload_status"
+          ],
+          "condition": "Effective desired replicas positive at incident time"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "deployment_zero_replicas.link",
+          "requires": [
+            "endpoint_state",
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "No backends because desired scale zero; caller targets workload"
+        }
+      ],
+      "competitors": [
+        "missing_service_account",
+        "service_selector_mismatch",
+        "namespace_pod_quota_exceeded"
+      ]
+    },
+    {
+      "id": "code_busy_loop",
+      "target": "app",
+      "description": "application code contains a CPU-intensive busy loop",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "code_busy_loop.support",
+          "requires": [
+            "code",
+            "execution_link",
+            "resource_measurement"
+          ],
+          "condition": "Reachable loop consumes CPU without useful bounded progress; runtime corroboration"
+        }
+      ],
+      "refute": [
+        {
+          "id": "code_busy_loop.refute",
+          "requires": [
+            "code",
+            "execution_link",
+            "resource_measurement"
+          ],
+          "condition": "Affected execution bypasses loop or bounded loop and measurements rule it out"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "code_busy_loop.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Same deployed code executes loop on affected path and causes processing delay"
+        }
+      ],
+      "competitors": [
+        "pod_cpu_overload",
+        "code_artificial_delay"
+      ]
+    },
+    {
+      "id": "code_memory_leak",
+      "target": "app",
+      "description": "application code leaks memory or retains data unexpectedly",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "code_memory_leak.support",
+          "requires": [
+            "code",
+            "execution_link",
+            "resource_measurement"
+          ],
+          "condition": "Reachable retention/allocation exhibits unbounded growth across requests, verified runtime trend/retention"
+        }
+      ],
+      "refute": [
+        {
+          "id": "code_memory_leak.refute",
+          "requires": [
+            "code",
+            "execution_link",
+            "resource_measurement"
+          ],
+          "condition": "Bounded/released allocations and adequate memory trend rule out leak"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "code_memory_leak.link",
+          "requires": [
+            "pod_state",
+            "client_failure",
+            "event_link"
+          ],
+          "condition": "Deployed path executes retention mechanism and growth/OOM aligns with incident"
+        }
+      ],
+      "competitors": [
+        "container_memory_limit_too_low",
+        "code_busy_loop"
+      ]
+    },
+    {
+      "id": "code_artificial_delay",
+      "target": "app",
+      "description": "application code introduces artificial latency or blocking delay",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "code_artificial_delay.support",
+          "requires": [
+            "code",
+            "execution_link",
+            "startup_timing"
+          ],
+          "condition": "Reachable explicit sleep/blocking delay materially contributes to measured latency"
+        }
+      ],
+      "refute": [
+        {
+          "id": "code_artificial_delay.refute",
+          "requires": [
+            "code",
+            "execution_link",
+            "startup_timing"
+          ],
+          "condition": "Affected path bypasses delay or duration cannot explain observed latency"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "code_artificial_delay.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Deployed path executes delay on affected operation with aligned timing"
+        }
+      ],
+      "competitors": [
+        "pod_network_delay",
+        "pod_cpu_overload",
+        "code_busy_loop"
+      ]
+    },
+    {
+      "id": "code_excessive_file_reads",
+      "target": "app",
+      "description": "application code performs excessive file reads",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "code_excessive_file_reads.support",
+          "requires": [
+            "code",
+            "execution_link",
+            "io_measurement"
+          ],
+          "condition": "Reachable repeated/oversized reads impose abnormal I/O cost with runtime corroboration"
+        }
+      ],
+      "refute": [
+        {
+          "id": "code_excessive_file_reads.refute",
+          "requires": [
+            "code",
+            "execution_link",
+            "io_measurement"
+          ],
+          "condition": "Bounded reads and adequate I/O measurements rule out bottleneck"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "code_excessive_file_reads.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Deployed path executes excessive reads and I/O latency explains incident"
+        }
+      ],
+      "competitors": [
+        "code_excessive_file_writes",
+        "code_artificial_delay",
+        "pod_cpu_overload"
+      ]
+    },
+    {
+      "id": "code_excessive_file_writes",
+      "target": "app",
+      "description": "application code performs excessive file writes",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "code_excessive_file_writes.support",
+          "requires": [
+            "code",
+            "execution_link",
+            "io_measurement"
+          ],
+          "condition": "Reachable repeated/oversized/synchronous writes impose abnormal I/O cost with corroboration"
+        }
+      ],
+      "refute": [
+        {
+          "id": "code_excessive_file_writes.refute",
+          "requires": [
+            "code",
+            "execution_link",
+            "io_measurement"
+          ],
+          "condition": "Bounded writes and adequate I/O measurements rule out bottleneck"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "code_excessive_file_writes.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Deployed path executes excessive writes and I/O latency explains incident"
+        }
+      ],
+      "competitors": [
+        "code_excessive_file_reads",
+        "code_artificial_delay",
+        "pod_cpu_overload"
+      ]
+    },
+    {
+      "id": "code_wrong_return",
+      "target": "app",
+      "description": "application code returns an incorrect value or wrong response",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "code_wrong_return.support",
+          "requires": [
+            "code",
+            "execution_link",
+            "api_contract"
+          ],
+          "condition": "Executed return violates independently verified response contract for affected input"
+        }
+      ],
+      "refute": [
+        {
+          "id": "code_wrong_return.refute",
+          "requires": [
+            "code",
+            "execution_link",
+            "api_contract"
+          ],
+          "condition": "Return satisfies contract for same input/path/version"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "code_wrong_return.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Observed wrong response matches invalid return on deployed executed branch"
+        }
+      ],
+      "competitors": [
+        "code_missing_parameter",
+        "code_wrong_argument_order"
+      ]
+    },
+    {
+      "id": "code_missing_parameter",
+      "target": "app",
+      "description": "application code omits a required parameter in a call/request",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "code_missing_parameter.support",
+          "requires": [
+            "code",
+            "execution_link",
+            "api_contract"
+          ],
+          "condition": "Executed call/request omits required argument/field under actual contract without valid default"
+        }
+      ],
+      "refute": [
+        {
+          "id": "code_missing_parameter.refute",
+          "requires": [
+            "code",
+            "execution_link",
+            "api_contract"
+          ],
+          "condition": "All required parameters supplied or valid defaults apply on affected path"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "code_missing_parameter.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Observed rejection or wrong result identifies omitted parameter in deployed call path"
+        }
+      ],
+      "competitors": [
+        "code_wrong_argument_order",
+        "code_wrong_return"
+      ]
+    },
+    {
+      "id": "code_wrong_argument_order",
+      "target": "app",
+      "description": "application code passes arguments in the wrong order",
+      "source_hint": "domain semantics proposed from public fault vocabulary",
+      "review_status": "draft_semantic_specification_not_case_validated",
+      "feasibility": "limited_observability",
+      "support": [
+        {
+          "id": "code_wrong_argument_order.support",
+          "requires": [
+            "code",
+            "execution_link",
+            "api_contract"
+          ],
+          "condition": "Executed positional mapping disagrees with verified callee signature and changes semantics"
+        }
+      ],
+      "refute": [
+        {
+          "id": "code_wrong_argument_order.refute",
+          "requires": [
+            "code",
+            "execution_link",
+            "api_contract"
+          ],
+          "condition": "Positional mapping matches signature or equivalent values make order immaterial for affected input"
+        }
+      ],
+      "attribution": [
+        {
+          "id": "code_wrong_argument_order.link",
+          "requires": [
+            "client_failure",
+            "dependency",
+            "event_link"
+          ],
+          "condition": "Observed wrong result matches swapped arguments on deployed path"
+        }
+      ],
+      "competitors": [
+        "code_missing_parameter",
+        "code_wrong_return"
+      ]
+    }
+  ]
+}
