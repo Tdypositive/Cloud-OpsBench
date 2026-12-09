@@ -1,5 +1,6 @@
 """No-provider parity test: original native run_case versus baseline adapter."""
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -9,6 +10,8 @@ from experiment_execution import model_accounting
 
 
 def main():
+    diagnostic_tokens=int(os.environ.get("RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS","550"))
+    assert diagnostic_tokens>0
     case="boutique/performance/1"
     system,category,name=case.split("/")
     with TemporaryDirectory(prefix="native-baseline-parity-") as tmp:
@@ -32,7 +35,7 @@ def main():
             return completion,calls
         reference,reference_calls=scripted()
         config={"model":{"model":"fixture","provider":"openai_compatible","api_base":"http://127.0.0.1:1",
-                         "api_key":"offline-fixture","temperature":0.6,"max_tokens":550,
+                         "api_key":"offline-fixture","temperature":0.6,"max_tokens":diagnostic_tokens,
                          "timeout":60,"enable_thinking":False},
                 "diagnosis":{"system":system,"fault_category":category,"case_name":name,
                              "dataset_root":str(ROOT),"save_root":str(base/"reference"),"max_iterations":4}}
@@ -48,7 +51,7 @@ def main():
         test,test_calls=scripted()
         output=base/"adapter"
         result=execute(ROOT,case,output,model="fixture",temperature=0.6,steps=4,
-                       diagnostic_tokens=550,qwen=True,endpoint="http://127.0.0.1:1",
+                       diagnostic_tokens=diagnostic_tokens,qwen=True,endpoint="http://127.0.0.1:1",
                        secret="offline-fixture",fixture=test)
         first=json.loads((base/"reference"/system/"fixture"/category/name/(name+".json")).read_text())
         second=json.loads((output/"trace.json").read_text())
@@ -58,6 +61,7 @@ def main():
                 row.pop("tool_latency",None)
             return trace
         assert reference_calls==test_calls and len(test_calls)==2
+        assert all(kw.get("max_tokens")==diagnostic_tokens for kw in test_calls)
         assert stable(first)==stable(second)
         assert (output/"trace.json").read_bytes()==(output/"native"/system/"fixture"/category/name/(name+".json")).read_bytes()
         account=model_accounting(output/"model.jsonl")

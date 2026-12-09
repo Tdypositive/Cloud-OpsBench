@@ -40,7 +40,7 @@ jobs:
           rm "$RUNNER_TEMP/expanded-native/recheck.json"
       - name: Freeze four-arm settings and exact case/source fingerprints
         run: |
-          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$RUNNER_TEMP/expanded-native/cohort.json" --model qwen3.8-flash --qwen --temperature 0.6 --ceiling 200 --diagnostic-tokens 550 --review-tokens 2048 --seed 20261209 --plan "$RUNNER_TEMP/expanded-native/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$RUNNER_TEMP/expanded-native/cohort.json" --model qwen3.8-flash --qwen --temperature 0.6 --ceiling 200 --diagnostic-tokens 2048 --review-tokens 2048 --seed 20261209 --plan "$RUNNER_TEMP/expanded-native/plan.json"
           python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$RUNNER_TEMP/expanded-native/plan.json"
           python - <<'PY'
           import json, os
@@ -52,6 +52,7 @@ jobs:
           assert {a["case"] for a in p["assignments"]}==set(c["cases"])
           assert {a["case"].split("/")[1] for a in p["assignments"]}=={"performance","codedefect"}
           assert len(p["arms"])==4 and c["provenance"]["all_selected_previously_evaluated"] is True
+          assert p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":2048,"review_tokens":2048}
           print(json.dumps({"literal_exposure_in_fixed_development_set":c["provenance"]["currently_literally_referenced_selected"],"held_out":False}))
           print(json.dumps({"expanded_native_plan":{"plan_id":p["plan_id"],"revision":p["code_revision"],
              "planned_cases":12,"planned_runs":48,"model":p["model"],"temperature":p["temperature"],
@@ -76,6 +77,8 @@ jobs:
           python -m unittest discover -s research/rca_evidence/runtime -p 'test_hard_pilot_analysis.py'
           export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/hard-fixture"
           export RCA_CAPTURE_MODEL_PROMPTS=1
+          export RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS=2048
+          python research/rca_evidence/runtime/native_baseline_smoke.py
           for mode in baseline cdea asrs combined; do
             python research/rca_evidence/runtime/native_treatment_smoke.py "$mode"
           done

@@ -358,7 +358,7 @@ def main():
     prepare.add_argument("--temperature",type=float,default=0.6)
     prepare.add_argument("--qwen",action="store_true")
     prepare.add_argument("--ceiling",type=int,default=200)
-    prepare.add_argument("--diagnostic-tokens",type=int,default=550)
+    prepare.add_argument("--diagnostic-tokens",type=int,default=2048)
     prepare.add_argument("--review-tokens",type=int,default=2048)
     prepare.add_argument("--seed",type=int,default=20261208)
     check=commands.add_parser("preflight")

@@ -35,7 +35,7 @@ def freeze(plan,cohort_path):
             or plan["cohort_sha256"]!=sha256(cohort_path.read_bytes()).hexdigest()
             or plan["model"]!="qwen3.8-flash" or plan["temperature"]!=0.6
             or plan["qwen"] is not True or plan["seed"]!=SEED
-            or plan["settings"]!={"tools":200,"models":200,"diagnostic_tokens":550,"review_tokens":2048}
+            or plan["settings"]!={"tools":200,"models":200,"diagnostic_tokens":2048,"review_tokens":2048}
             or tuple(plan["arms"])!=ARMS or plan["automatic_retries"]!=0
             or plan["provider_timeout_seconds"]!=60):
         raise ValueError("Hard development configuration differs")
