@@ -1,0 +1,55 @@
+name: RCA expanded native evaluation cohort (offline)
+on:
+  push:
+    branches: [research/rca-cdea-quality-first]
+    paths:
+      - 'research/rca_evidence/runtime/expanded_native_cohort.py'
+      - '.github/workflows/rca-expanded-native-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Verify original agent and dataset unchanged
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          git diff --exit-code FETCH_HEAD HEAD -- agents/cloudops_skill_agent benchmark process-label
+      - name: Enumerate and sample without labels or model requests
+        run: |
+          mkdir "$RUNNER_TEMP/expanded-native"
+          python research/rca_evidence/runtime/expanded_native_cohort.py --out "$RUNNER_TEMP/expanded-native/cohort.json"
+          python research/rca_evidence/runtime/expanded_native_cohort.py --out "$RUNNER_TEMP/expanded-native/recheck.json"
+          cmp "$RUNNER_TEMP/expanded-native/cohort.json" "$RUNNER_TEMP/expanded-native/recheck.json"
+          rm "$RUNNER_TEMP/expanded-native/recheck.json"
+      - name: Freeze four-arm settings and exact case/source fingerprints
+        run: |
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$RUNNER_TEMP/expanded-native/cohort.json" --model qwen3.8-flash --qwen --temperature 0.6 --ceiling 200 --diagnostic-tokens 550 --review-tokens 2048 --seed 20261209 --plan "$RUNNER_TEMP/expanded-native/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$RUNNER_TEMP/expanded-native/plan.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])/"expanded-native"
+          p=json.loads((root/"plan.json").read_text())
+          c=json.loads((root/"cohort.json").read_text())
+          assert len(p["assignments"])==len(c["cases"])==35
+          assert {a["case"] for a in p["assignments"]}==set(c["cases"])
+          assert len(p["arms"])==4 and not set(c["cases"])&set(c["provenance"]["known_reference_exclusions"])
+          print(json.dumps({"expanded_native_plan":{"plan_id":p["plan_id"],"revision":p["code_revision"],
+             "planned_cases":35,"planned_runs":140,"model":p["model"],"temperature":p["temperature"],
+             "settings":p["settings"],"paid_execution_authorized":False,"new_model_requests":0}}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expanded-native-offline-plan
+          path: ${{ runner.temp }}/expanded-native
+          if-no-files-found: error
+          retention-days: 30
