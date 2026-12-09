@@ -154,31 +154,44 @@ def main():
                            "semantic_status":(e.get("performance_semantic_shadow") or {}).get("status"),
                            "followups":len(e.get("strict_followups",[]))} for e in events]}))
         assert result["status"]==expected_status, (mode,result["status"],expected_status)
-        if duplicate_fixture:
-            assert result.get("reused_native_attempts",0)==int(cdea)
+        if duplicate_fixture or loop_fixture:
             native_trace=json.loads((out/"trace.json").read_text())
             reused=[s for s in native_trace["steps"] if s.get("action_name")=="ReuseObservation"]
-            assert len(reused)==int(cdea)
+            assert len(reused)==result.get("reused_native_attempts",0)
             if cdea:
-                e=reused[0]
-                assert e["action_type"]=="internal" and e["action_input"]["requested_tool"]=="GetSourceCode"
-                original=next(s for s in native_trace["steps"] if s["step_id"]==e["action_input"]["source_step"])
-                after=next(s for s in native_trace["steps"] if s["step_id"]==e["step_id"]+1)
-                assert original["observation"] not in e["observation"]
-                assert original["observation"] in after["prompt"]
-                print(json.dumps({"native_duplicate_receipt":mode,"reused":1,"raw_source_preserved":True,"duplicate_payload_removed":True}))
-        if loop_fixture:
-            assert result["reused_native_attempts"]==4
-            native_trace=json.loads((out/"trace.json").read_text())
-            warned=[s for s in native_trace["steps"] if s.get("action_name")=="ReuseObservation"
-                    and s["action_input"].get("stagnation_warning")]
-            assert len(warned)==1
-            assert native_trace["steps"][-1]["action_name"]=="Submit"
-            assert native_trace["steps"][-1]["step_id"]>warned[0]["step_id"]
-            assert result["predictions"]==draft["top_3_predictions"]
-            assert not any(s.get("action_input",{}).get("loop_termination") for s in native_trace["steps"])
-            print(json.dumps({"native_reuse_loop":"recovered_after_warning","reuse_attempts":4,
-                              "new_evidence_after_warning":True,"synthetic_submission":False}))
+                from native_receipt_reuse import verify_reuse
+                ledger=json.loads((out/"ledger.json").read_text())
+                receipts=json.loads((out/"observations.json").read_text())
+                assert verify_reuse(native_trace,ledger,len(reused),cdea=True)==len(reused)
+                # The CDEA planner may acquire an input before the script's
+                # first explicit source read. Do not hard-code how many of
+                # the script's requests become references. Require the
+                # intended repeated request to use an actual original receipt.
+                repeated=steps[3][1]
+                same=[s for s in reused if s["action_input"]["requested_tool"]=="GetSourceCode"
+                      and s["action_input"]["requested_arguments"]==repeated]
+                assert len(same)>=(4 if loop_fixture else 1)
+                for e in reused:
+                    original=next(o for o in receipts if o["step"]==e["action_input"]["source_step"])
+                    assert e["action_type"]=="internal"
+                    assert original["observation"] not in e["observation"]
+                    assert original["observation"] in e["prompt"]
+                print(json.dumps({"native_duplicate_receipt":mode,"reused":len(reused),
+                    "native_source_reuses":sum(s["action_input"]["source_step"]>0 for s in reused),
+                    "automatic_source_reuses":sum(s["action_input"]["source_step"]<0 for s in reused),
+                    "raw_source_preserved":True,"duplicate_payload_removed":True}))
+            else:
+                assert not reused
+            if loop_fixture:
+                warned=[s for s in reused if s["action_input"].get("stagnation_warning")]
+                assert warned
+                assert native_trace["steps"][-1]["action_name"]=="Submit"
+                assert native_trace["steps"][-1]["step_id"]>warned[0]["step_id"]
+                assert result["predictions"]==draft["top_3_predictions"]
+                assert not any(s.get("action_input",{}).get("loop_termination") for s in native_trace["steps"])
+                print(json.dumps({"native_reuse_loop":"recovered_after_warning",
+                    "reuse_attempts":len(reused),"warning_count":len(warned),
+                    "subsequent_native_submit":True,"synthetic_submission":False}))
         assert result["model_calls"]==len(calls)
         assert result["cdea"]==cdea and result["asrs"]==asrs
         assert sum(k=="semantic" for k,_ in calls)==int(asrs and expected_status=="accept")
