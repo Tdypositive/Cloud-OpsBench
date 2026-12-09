@@ -1,0 +1,212 @@
+"""Round-13 fixed-prefix policy replay; no model or diagnostic tool execution.
+
+The observed historical path is immutable. Compare only reconstructable
+decisions on their actual prior evidence, never follow a counterfactual read.
+Export counts only; no prompts, source contents, tool arguments or secrets.
+"""
+import argparse
+from collections import Counter
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+
+MARKER = "## Recorded CDEA automatic observations\n"
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def verified_receipts(path):
+    entries = read(path / "ledger.json")
+    rows = read(path / "observations.json")
+    assert len({e["step"] for e in entries}) == len(entries)
+    for e, row in zip(entries, rows, strict=True):
+        assert (e["step"], e["tool"], e["args"], e["status"], e["error"], e["observation_sha256"]) == (
+            row["step"], row["tool"], row["arguments"], row["status"], row["error"], row["observation_sha256"])
+        assert sha256(row["observation"].encode()).hexdigest() == e["observation_sha256"]
+    return entries, rows
+
+
+def request_audit(path, entries, rows):
+    by_ref = {r["step"]: r for r in rows}
+    counts = Counter()
+    seen = set()
+    for line in (path / "model.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        prompt = row["prompt"]
+        assert sha256(prompt.encode()).hexdigest() == row["prompt_sha256"]
+        if row.get("request_kind") == "performance_semantic_shadow":
+            continue
+        if MARKER not in prompt:
+            continue
+        visible = json.loads(prompt.rsplit(MARKER, 1)[1])
+        refs = set()
+        for item in visible:
+            ref = item["ref"]
+            r = by_ref[ref]
+            assert ref < 0 and ref not in refs
+            assert (item["tool"], item["arguments"], item["observation"]) == (
+                r["tool"], r["arguments"], r["observation"])
+            refs.add(ref)
+            length = len(item["observation"])
+            counts["raw_observation_chars_exposed"] += length
+            counts["receipt_exposures"] += 1
+            if ref in seen:
+                counts["repeated_across_requests_chars"] += length
+                counts["repeated_across_requests_exposures"] += 1
+        counts["requests_with_automatic_receipts"] += 1
+        counts["automatic_block_chars"] += len(prompt.rsplit(MARKER, 1)[1])
+        counts["max_automatic_block_chars"] = max(counts["max_automatic_block_chars"], len(prompt.rsplit(MARKER, 1)[1]))
+        seen.update(refs)
+    counts["unique_visible_automatic_receipts"] = len(seen)
+    # Reuse episodes are historical trace events, not new evidence.
+    trace = read(path / "trace.json")
+    streak = 0
+    for step in trace["steps"]:
+        if step.get("action_type") == "internal" and step.get("action_name") == "ReuseObservation":
+            streak += 1
+            counts["reuse_actions"] += 1
+            counts["max_consecutive_reuse_actions"] = max(counts["max_consecutive_reuse_actions"], streak)
+            if streak == 2:
+                counts["reuse_streak_reaches_two"] += 1
+        else:
+            streak = 0
+    return dict(counts)
+
+
+class NoExecution:
+    def __init__(self, remaining):
+        self.remaining = remaining
+
+    def execute(self, *args, **kwargs):
+        raise AssertionError("Offline replay cannot execute a diagnostic tool")
+
+
+def replay(path, root, case, runtime, native):
+    from evidence_ledger import EvidenceLedger
+    from native_cdea_acquisition import NativeCDEA
+    from cdea import advice_decision
+    from cdea_mechanism_context import mechanism_pool
+    entries, rows = verified_receipts(path)
+    system, category, _ = case.split("/")
+    metadata = read(root / "benchmark" / case / "metadata.json")
+    namespace = str(metadata.get("namespace") or native.DEFAULT_NAMESPACE[system])
+    registry = native.build_tool_registry(native.create_k8s_tools(str(root / "benchmark" / case),
+        system=native.TOOL_SYSTEM[system], fault_category=category))
+    ledger = EvidenceLedger(namespace)
+    advice = read(path / "advice.json")
+    by_ref = {}
+    counts = Counter()
+    for a in advice:
+        d = a.get("decision")
+        r = (a.get("read") or {}).get("receipt")
+        if not d:
+            continue
+        counts["logged_decisions"] += 1
+        if not r:
+            counts["no_recorded_read_boundary"] += 1
+            continue
+        ref = r["step"]
+        assert ref not in by_ref and ref < 0
+        by_ref[ref] = a
+    for e, row in zip(entries, rows, strict=True):
+        a = by_ref.pop(e["step"], None)
+        if a is not None:
+            d = a["decision"]
+            assert a["read"]["receipt"] == e
+            counts["read_boundaries"] += 1
+            if a.get("trigger") == "missing_independent_effect_channel":
+                counts["special_effect_plan_not_replayed"] += 1
+            else:
+                planner = NativeCDEA(ledger, NoExecution(d["remaining_calls"]), registry,
+                                     runtime.component, runtime.component.load_rules())
+                planned, _ = planner._plan()
+                if planned is None:
+                    counts["pool_not_reconstructed"] += 1
+                else:
+                    question, checks, _ = planned
+                    if a.get("trigger") in {"selected_comparison_batch_continuation", "reused_comparison_receipt"}:
+                        app = e["args"].get("app_name")
+                        checks = [c for c in checks if c.role == "semantic_comparison_input"
+                                  and c.arguments.get("app_name") == app]
+                        available = {c.signature for c in checks}
+                        checks = [c for c in checks if any(goal <= available and len(goal) <= d["remaining_calls"]
+                                                          for _, goal in c.read_groups)]
+                    if a.get("trigger") == "investigation_stall":
+                        checks = planner._material_recovery_checks(checks)
+                    if {c.signature for c in checks} != {p["signature"] for p in d["pool"]}:
+                        counts["pool_not_reconstructed"] += 1
+                    else:
+                        old = advice_decision(question, checks, d["remaining_calls"], "cdea")
+                        if old != d:
+                            counts["old_decision_not_exact"] += 1
+                        else:
+                            counts["exact_old_decisions"] += 1
+                            selected, reason = mechanism_pool(checks, d["remaining_calls"])
+                            new = advice_decision(question, selected, d["remaining_calls"], "cdea")
+                            counts[reason] += 1
+                            counts["new_selection_changed" if old["selected"] != new["selected"]
+                                   else "new_selection_unchanged"] += 1
+                            counts["new_selection_missing"] += new["selected"] is None
+        step = SimpleNamespace(step_id=row["step"], action_name=row["tool"],
+                               action_input=row["arguments"], observation=row["observation"],
+                               error=row["error"], action_type="tool")
+        ledger.append(step)
+        assert ledger.entries[-1] == e
+    assert not by_ref
+    assert counts["read_boundaries"] == counts["exact_old_decisions"] + counts["pool_not_reconstructed"] + counts["old_decision_not_exact"] + counts["special_effect_plan_not_replayed"]
+    return {"policy": dict(counts), "context": request_audit(path, entries, rows)}
+
+
+def main(root, runs, out):
+    sys.path.insert(0, str(root / "research/rca_evidence/runtime"))
+    from adapters import engine
+    from native_baseline import native_module
+    plan = read(runs / "plan.json")
+    result = []
+    with engine(root) as runtime:
+        native = native_module(root)
+        for assignment in plan["assignments"]:
+            case = assignment["case"]
+            for arm in assignment["arms"]:
+                if arm not in {"native_cdea", "native_cdea_asrs"}:
+                    continue
+                row = {"case": case, "arm": arm, **replay(runs / case / arm, root, case, runtime, native)}
+                result.append(row)
+                print(json.dumps({"fixed_prefix_replay": row}, sort_keys=True), flush=True)
+    assert len(result) == 2 * len(plan["assignments"])
+    totals = {}
+    for arm in ("native_cdea", "native_cdea_asrs"):
+        group = [r for r in result if r["arm"] == arm]
+        totals[arm] = {}
+        for key in ("policy", "context"):
+            acc = Counter()
+            for r in group:
+                acc.update(r[key])
+            for field in ("max_consecutive_reuse_actions", "max_automatic_block_chars"):
+                if field in acc:
+                    acc[field] = max(r[key].get(field, 0) for r in group)
+            totals[arm][key] = dict(acc)
+    report = {"scope": "fixed_historical_prefix_not_counterfactual_diagnosis",
+              "runs": len(result), "new_model_requests": 0, "new_diagnostic_tool_calls": 0,
+              "context_unit": "unicode_characters_not_tokens", "arms": totals, "rows": result}
+    with out.open("x", encoding="utf-8") as f:
+        json.dump(report, f, indent=2, sort_keys=True)
+    print(json.dumps({"fixed_prefix_summary": totals}, sort_keys=True), flush=True)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    for k in ("root", "runs", "out"):
+        p.add_argument("--" + k, type=Path, required=True)
+    a = p.parse_args()
+    try:
+        main(a.root.resolve(), a.runs.resolve(), a.out.resolve())
+    except Exception as exc:
+        # Preserve private raw source/arguments from exception messages.
+        import traceback
+        traceback.print_tb(exc.__traceback__)
+        sys.exit("Replay failed: " + type(exc).__name__)
