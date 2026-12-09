@@ -109,6 +109,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                         return step
                 hooks=AcquisitionOnly()
             acquisition=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules()) if cdea else None
+            from native_progress import NativeProgress,guidance
+            progress=NativeProgress() if cdea else None
             class Context:
                 def build(self,state):
                     if acquisition is not None:
@@ -118,6 +120,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                     if asrs and hooks.pending:
                         prompt+="\n\n## ASRS diagnostic feedback\n"+json.dumps(hooks.pending,ensure_ascii=False)
                         hooks.pending=None
+                    if progress is not None:
+                        reason=progress.update(state,ledger)
+                        if reason:
+                            prompt+=guidance(reason)
                     # A combined-arm automatic read is not a native history
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
