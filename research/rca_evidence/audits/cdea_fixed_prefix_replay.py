@@ -96,7 +96,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
     from native_cdea_acquisition import NativeCDEA
     from native_progress import NativeProgress
     from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
-    from native_semantic_acquisition import evidence_index
+    from native_semantic_acquisition import evidence_index, observed_signal_index, observed_signal_prompt
     from cdea import advice_decision
 
     trace = read(path / "trace.json")
@@ -155,6 +155,14 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
         has_mechanism = any(any(k in row["local_test_receipts"]["mechanism"] for k in
             ("support_refs", "counter_refs", "conflict_refs")) for row in view["hypotheses"])
         source_index = evidence_index(ledger)
+        signal_index = observed_signal_index(ledger)
+        signal_rows = signal_index["rows"] if signal_index else []
+        quantitative = any("quantitative_observation" in r for r in signal_rows)
+        counts["observed_signal_prefixes"] += bool(signal_rows)
+        counts["quantitative_signal_prefixes"] += quantitative
+        counts["signal_conflict_prefixes"] += bool(signal_index and signal_index["status"]=="conflicting_observations")
+        counts["signal_index_chars"] += len(observed_signal_prompt(ledger))
+        counts["signal_rows_omitted"] += signal_index.get("additional_rows",0) if signal_index else 0
         counts["verified_diagnostic_prefixes"] += 1
         counts["local_index_nonempty"] += bool(view["hypotheses"])
         counts["local_index_with_mechanism_refs"] += has_mechanism
@@ -166,6 +174,8 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
             counts["submission_prefixes"] += 1
             counts["submission_with_local_mechanism_refs"] += has_mechanism
             counts["submission_with_source_index"] += bool(source_index)
+            counts["submission_with_observed_signals"] += bool(signal_rows)
+            counts["submission_with_quantitative_signals"] += quantitative
         reason = progress.update(state, ledger, registry)
         if reason:
             counts["detector_warning:" + reason] += 1
