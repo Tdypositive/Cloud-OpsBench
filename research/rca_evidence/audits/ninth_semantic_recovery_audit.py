@@ -82,7 +82,7 @@ def main(frozen,current,runs,structural,out):
                     new=perf_packet(fresh,fc,fi)["packet"]
                     reads.append({"tool":check.tool,"status":fresh.entries[-1]["status"],
                                   "changes_packet":bool(new and new["packet_id"]!=old["packet_id"])})
-            verify_isolation(guard)
+            assert not guard['label_read_attempts'] and not guard['canary_leaks'] and not guard['prompt_requests']
         item={"case":row["case"],"arm":row["arm"],"reachability":report["state"],
               "admitted_context_reads":reads,"historical_score_changed":False}
         recovery_rows.append(item)

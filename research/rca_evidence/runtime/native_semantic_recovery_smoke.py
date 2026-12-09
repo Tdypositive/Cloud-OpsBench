@@ -29,7 +29,7 @@ def run(source_only):
         assert len(targets)==1
         app=targets[0]
         paths=listed_paths(str(registry["ListCodeFiles"]._run(app_name=app)),app)
-    verify_isolation(guard)
+    assert not guard['label_read_attempts'] and not guard['canary_leaks'] and not guard['prompt_requests']
     cause="code_wrong_return" if source_only else "pod_cpu_overload"
     other=("code_busy_loop","code_missing_parameter") if source_only else ("pod_network_delay","service_protocol_mismatch")
     draft={"key_evidence_summary":"Controlled integration fixture, not a real semantic conclusion.",

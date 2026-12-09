@@ -42,7 +42,7 @@ def select(candidates,excluded,size=SIZE,seed=SEED):
     return chosen,quotas
 
 
-def build(root):
+def build(root,repeat_cohort=None):
     root=Path(root).resolve()
     tracked=subprocess.check_output(["git","-C",str(root),"ls-files","-z"]).decode().split("\0")
     candidates={m.group(1) for name in tracked if (m:=TRACKED_CACHE.fullmatch(name))}
@@ -68,14 +68,25 @@ def build(root):
     hard={c for c in candidates if c.split('/')[1] in HARD_CATEGORIES}
     if {c.split('/')[1] for c in hard}!=HARD_CATEGORIES:
         raise ValueError('Both official Hard categories must be present')
-    selected,quotas=select(hard,excluded)
+    if repeat_cohort is None:
+        selected,quotas=select(hard,excluded)
+    else:
+        prior=json.loads(Path(repeat_cohort).read_bytes())
+        selected=prior.get("cases")
+        if (prior.get("schema")!=1 or prior.get("purpose")!="development_only_not_confirmatory_test"
+                or not isinstance(selected,list) or len(selected)!=SIZE or len(set(selected))!=SIZE
+                or not set(selected)<=hard):
+            raise ValueError("Invalid frozen development cohort")
+        quotas=dict(Counter(c.split("/")[1] for c in selected))
+        if quotas!={"codedefect":10,"performance":2}:
+            raise ValueError("Frozen Hard strata differ")
     assert set(quotas)==HARD_CATEGORIES
     def by_category(items):
         return dict(sorted(Counter(c.split("/")[1] for c in items).items()))
     skills=[name for name in tracked if name.startswith("agents/cloudops_skill_agent/harness/skills/")
             and Path(name).suffix in {".yaml",".yml",".json"}]
     skill_fingerprints={name:sha256((root/name).read_bytes()).hexdigest() for name in skills}
-    assert not set(selected)&excluded
+    assert repeat_cohort is not None or not set(selected)&excluded
     cohort={"schema":1,"purpose":"development_only_not_confirmatory_test",
             "note":"Prespecified Hard-only development evaluation. No known literal development reference; not certified held-out or skill-disjoint. Do not tune on this cohort and then claim confirmatory results.",
             "cases":selected,"provenance":{"seed":SEED,"selection":"category-stratified seeded sampling; minimum two then proportional deficit",
@@ -88,6 +99,12 @@ def build(root):
                 "limitations":["prior automated scans included all snapshots","historical exposure not exhaustively reconciled",
                     "skill construction case IDs not verified","literal references do not capture computed or untracked case IDs",
                     "Boutique only: native main experiment currently restricts case identifiers","Hard-only development sample does not estimate all-category performance"]}}
+    if repeat_cohort is not None:
+        cohort['note']='Fixed previously evaluated development cohort. Explicitly exposed by prior runs, analysis and regression fixtures; never held out.'
+        cohort['provenance'].update(selection='repeat original frozen development cases without resampling',
+            repeated_prior_cohort_sha256=sha256(Path(repeat_cohort).read_bytes()).hexdigest(),
+            currently_literally_referenced_selected=sorted(set(selected)&excluded),
+            all_selected_previously_evaluated=True)
     return cohort
 
 
@@ -95,8 +112,9 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--root",type=Path,default=Path(__file__).resolve().parents[3])
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument('--repeat-cohort',type=Path)
     a=p.parse_args()
-    cohort=build(a.root)
+    cohort=build(a.root,a.repeat_cohort)
     with a.out.open("x",encoding="utf-8") as f:
         json.dump(cohort,f,sort_keys=True,indent=2)
     v=cohort["provenance"]
