@@ -120,3 +120,84 @@ def code_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining
     return {"candidate":other.identity,"packet_id":packet["packet_id"],
             "source_indications":review["code_indications"],"effect_ref":review["effect_ref"],
             "scope":"comparative_model_judgment_not_causal_proof","native_acceptance_authorized":False}
+
+
+def cross_family_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining_models, used_versions):
+    """Route comparative disagreement back to the agent, not to acceptance.
+
+    CPU review can identify code indications but cannot name a code defect.
+    A code review's other_more_supported verdict cannot identify CPU pressure.
+    In the reverse direction require a separately observed CPU/latency signal.
+    Neither direction credits M/L/X or selects a replacement diagnosis.
+    """
+    from native_stop_recovery import evidence_version
+    from asrs_code_defect import CAUSES
+    cause,sep,target=candidate.identity.partition("@")
+    if (not sep or not target.startswith("app/") or not target[4:]
+            or candidate.conditions["B"]!="supported"
+            or any(v in {"conflict","refuted"} for v in candidate.conditions.values())
+            or not isinstance(review,dict) or review.get("native_acceptance_authorized") is not False
+            or review.get("scope")!="model_judgment_not_independent_causal_proof"
+            or type(remaining_models) is not int or remaining_models<3
+            or gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
+            or gate.get("acceptance_policy")!="observable_sufficient"
+            or gate.get("material_rivals") or gate.get("conflicting_candidates")
+            or gate.get("next_action") is not None or gate.get("blocked_by")=="budget"
+            or not isinstance(plan,dict) or plan.get("selected") is not None):
+        return None
+    competition=gate.get("observable_competition")
+    if (not isinstance(competition,dict)
+            or competition.get("positive_or_unassessed_read_rivals")!=[]
+            or competition.get("pending_discriminative_reads")!=[]):
+        return None
+    version=(target,evidence_version(ledger))
+    if version in used_versions:
+        return None
+    if cause=="pod_cpu_overload" and info.get("validator")=="snapshot_performance_context":
+        packet=prepare_packet(ledger,candidate,info)["packet"]
+        if (packet is None or review.get("packet_id")!=packet["packet_id"]
+                or review.get("status")!="structurally_valid_semantic_assessment"
+                or review.get("comparative_verdict")!="code_mechanism_indicated"
+                or review.get("reviewed_source_count")!=len(packet["sources"])
+                or review.get("unknown_source_count")!=0):
+            return None
+        refs=review.get("code_indication_refs")
+        partial=review.get("local_source_evidence") or {}
+        locations=partial.get("code_indications") or []
+        if (not isinstance(refs,list) or not refs or not isinstance(locations,list)
+                or partial.get("unreviewed_source_count")!=0
+                or partial.get("resource_claim_conflicts_with_local_indication")
+                or {r["ref"] for r in locations}!=set(refs)):
+            return None
+        sources={s["ref"]:s for s in packet["sources"]}
+        if any(r["ref"] not in sources or not 1<=r["line_start"]<=r["line_end"]<=len(sources[r["ref"]]["text"].splitlines())
+               for r in locations):
+            return None
+        context=packet["optional_context"]
+        if context["conflicting_requests_withheld"] or context["additional_observations_omitted"]:
+            return None
+        detail={"reconsider_family":"application_code_defect","source_indications":locations,
+                "observed_signal_ref":packet["signal"]["ref"],
+                "reason":"A code mechanism is indicated; the comparison does not identify a specific code fault type."}
+    elif cause in CAUSES and info.get("validator")=="snapshot_code_defect_context":
+        from code_semantic_review import prepare_packet as prepare_code
+        from asrs_performance import performance_conditions
+        packet=prepare_code(ledger,candidate,info)["packet"]
+        if (packet is None or review.get("packet_id")!=packet["packet_id"]
+                or review.get("status")!="structurally_valid_code_assessment"
+                or review.get("comparative_verdict")!="other_more_supported"
+                or review.get("selected_cause") is not None or review.get("code_indications")!=[]
+                or review.get("reviewed_source_count")!=len(packet["sources"])
+                or review.get("unknown_source_count")!=0):
+            return None
+        other,other_info=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":target},observable=True)
+        cpu=prepare_packet(ledger,other,other_info)["packet"]
+        if cpu is None or cpu["optional_context"]["conflicting_requests_withheld"] or cpu["optional_context"]["additional_observations_omitted"]:
+            return None
+        detail={"reconsider_family":"resource_pressure_or_other","source_refs":[s["ref"] for s in packet["sources"]],
+                "observed_signal_ref":cpu["signal"]["ref"],
+                "reason":"The code comparison favors an unspecified alternative; observed CPU/latency warrants reconsideration, not a CPU diagnosis."}
+    else:
+        return None
+    return version,dict(detail,object=target,packet_id=packet["packet_id"],
+                        scope="comparative_disagreement_not_causal_proof",native_acceptance_authorized=False)

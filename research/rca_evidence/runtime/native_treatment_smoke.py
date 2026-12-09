@@ -39,8 +39,9 @@ def main():
     code_fixture=os.environ.get("RCA_NATIVE_CODE_FIXTURE")=="1"
     skill_fixture=os.environ.get("RCA_NATIVE_SKILL_FIXTURE")=="1"
     repair_fixture=os.environ.get("RCA_NATIVE_CODE_REPAIR_FIXTURE")=="1"
-    if repair_fixture:
-        assert code_fixture and mode=="asrs"
+    cross_fixture=os.environ.get("RCA_NATIVE_CROSS_FAMILY_FIXTURE")=="1"
+    if repair_fixture or cross_fixture:
+        assert code_fixture and mode=="asrs" and not (repair_fixture and cross_fixture)
     if code_fixture:
         assert asrs
     if skill_fixture:
@@ -71,8 +72,13 @@ def main():
         wrong["top_3_predictions"][0]["root_cause"]=causes[1]
         wrong["top_3_predictions"][1]["root_cause"]=causes[0]
         steps[-1]=("Submit",wrong)
+    if cross_fixture:
+        from copy import deepcopy
+        wrong=deepcopy(draft)
+        wrong["top_3_predictions"][0]["root_cause"]="pod_cpu_overload"
+        steps[-1]=("Submit",wrong)
     reference_steps=list(steps)
-    if repair_fixture:
+    if repair_fixture or cross_fixture:
         steps.append(("Submit",draft))
     if continuation_fixture:
         assert mode=="asrs"
@@ -116,6 +122,13 @@ def main():
                             "files":[{"ref":s["ref"],"status":"no_specific_mechanism_identified",
                                      "line_start":None,"line_end":None,"quote":None,
                                      "reason":"Controlled fixture."} for s in packet["sources"]]}
+                    if cross_fixture:
+                        source=next(s for s in packet["sources"] if any(line.strip() for line in s["text"].splitlines()))
+                        index=next(i for i,line in enumerate(source["text"].splitlines(),1) if line.strip())
+                        answer["verdict"]="code_mechanism_indicated"
+                        next(f for f in answer["files"] if f["ref"]==source["ref"]).update(
+                            status="code_mechanism_indicated",line_start=index,line_end=index,
+                            quote=source["text"].splitlines()[index-1],reason="Controlled wiring fixture.")
                     kind="semantic"
                 else:
                     ids=[s["id"] for r in packet["observations"] if r["status"]=="observed" for s in r["spans"]]
@@ -181,6 +194,9 @@ def main():
             if continuation_fixture:
                 assert diagnostics[:4]==reference[:4]
                 assert "Evidence is not yet sufficient to stop." in diagnostics[4]["messages"][0]["content"]
+            elif cross_fixture:
+                assert diagnostics[:-1]==reference
+                assert "A bounded comparison indicates a competing fault family." in diagnostics[-1]["messages"][0]["content"]
             elif repair_fixture:
                 assert diagnostics[:-1]==reference
                 assert "A candidate-blind source/effect comparison favors a different code mechanism." in diagnostics[-1]["messages"][0]["content"]
@@ -248,7 +264,7 @@ def main():
                     "subsequent_native_submit":True,"synthetic_submission":False}))
         assert result["model_calls"]==len(calls)
         assert result["cdea"]==cdea and result["asrs"]==asrs
-        assert sum(k=="semantic" for k,_ in calls)==int(asrs and expected_status=="accept")
+        assert sum(k=="semantic" for k,_ in calls)==int(asrs and expected_status=="accept")+int(cross_fixture)
         assert sum(k=="numbered" for k,_ in calls)==int(asrs and expected_status=="accept")
         if mode!="baseline":
             ledger=json.loads((out/"ledger.json").read_text())
@@ -273,6 +289,14 @@ def main():
                     assert events[-1]["verification"]==QUALIFICATION
                     assert events[-1]["native_gate_before_semantic"]["decision"]=="abstain"
                     assert events[-1]["performance_semantic_shadow"]["review_domain"]=="code_defect"
+                if cross_fixture:
+                    assert len(events)==2 and events[0]["decision"]=="continue"
+                    assert events[0]["cross_family_redraft"]["reconsider_family"]=="application_code_defect"
+                    assert events[0]["cross_family_redraft"]["native_acceptance_authorized"] is False
+                    assert not events[0]["review_attempts"] and not automatic
+                    assert result["predictions"]==draft["top_3_predictions"]
+                    print(json.dumps({"native_cross_family_redraft":True,"fresh_numbered_review":True,
+                                      "semantic_requests":2,"automatic_reads":0,"live_model_requests":0}))
                 if repair_fixture:
                     assert len(events)==2 and events[0]["decision"]=="continue"
                     assert events[0]["semantic_redraft"]["candidate"]==causes[0]+"@"+target
@@ -311,7 +335,7 @@ def main():
             journal=out/"model.jsonl"
             original=journal.read_bytes()
             data=[json.loads(line) for line in original.decode().splitlines()]
-            sem=next(row for row in data if row.get("request_kind")=="performance_semantic_shadow")
+            sem=next(row for row in reversed(data) if row.get("request_kind")=="performance_semantic_shadow")
             response=json.loads(sem["text"])
             response["effect_quote"]="not an observed effect in this fixture"
             sem["text"]=json.dumps(response)

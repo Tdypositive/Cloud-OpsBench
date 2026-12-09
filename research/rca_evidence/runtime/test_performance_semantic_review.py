@@ -84,6 +84,55 @@ class SemanticReviewTest(unittest.TestCase):
         self.assertIsNotNone(validate_response(p,a))
 
 
+    def test_cross_family_redraft_is_advisory_and_evidence_bound(self):
+        from semantic_partial_evidence import inspect_partial
+        from asrs_semantic_stop import cross_family_redraft_offer
+        ledger,c,info=self.fixture()
+        p=prepare_packet(ledger,c,info)["packet"]
+        a=self.answer(p)
+        a["verdict"]="code_mechanism_indicated"
+        a["files"][0].update(status="code_mechanism_indicated",line_start=2,line_end=2,
+                            quote="func spin() { for {} }",reason="Concrete operation.")
+        r=dict(validate_response(p,a),local_source_evidence=inspect_partial(p,a))
+        gate={"decision":"abstain","terminal_status":"stalled","acceptance_policy":"observable_sufficient",
+              "observable_competition":{"positive_or_unassessed_read_rivals":[],"pending_discriminative_reads":[]}}
+        def offer(review=r,g=gate,remaining=3,used=()):
+            return cross_family_redraft_offer(ledger,c,info,g,{"selected":None},review,
+                remaining_models=remaining,used_versions=set(used))
+        version,detail=offer()
+        self.assertEqual(detail["reconsider_family"],"application_code_defect")
+        self.assertNotIn("candidate",detail)
+        self.assertIs(detail["native_acceptance_authorized"],False)
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertIsNone(offer(used=[version]))
+        self.assertIsNone(offer(remaining=2))
+        self.assertIsNone(offer(review=r|{"packet_id":"stale"}))
+        self.assertIsNone(offer(review=r|{"comparative_verdict":"undetermined"}))
+        self.assertIsNone(offer(review=r|{"unknown_source_count":1}))
+        self.assertIsNone(offer(g=gate|{"conflicting_candidates":["other"]}))
+
+    def test_cross_family_reverse_requires_observed_cpu_signal(self):
+        from asrs_code_defect import code_conditions
+        from code_semantic_review import prepare_packet as code_packet,validate_response as validate_code
+        from asrs_semantic_stop import cross_family_redraft_offer
+        ledger,_,_=self.fixture()
+        c,info=code_conditions(ledger,{"root_cause":"code_busy_loop","fault_object":"app/app"},observable=True)
+        p=code_packet(ledger,c,info)["packet"]
+        self.assertIsNotNone(p)
+        a={"packet_id":p["packet_id"],"verdict":"other_more_supported","selected_cause":None,
+           "files":[{"ref":s["ref"],"status":"no_specific_mechanism","cause":None,
+                     "line_start":None,"line_end":None,"quote":None,"reason":"Controlled fixture."} for s in p["sources"]],
+           "effect_id":None,"effect_quote":None,"rationale":"Other mechanism, not a CPU conclusion."}
+        r=validate_code(p,a)
+        gate={"decision":"abstain","terminal_status":"stalled","acceptance_policy":"observable_sufficient",
+              "observable_competition":{"positive_or_unassessed_read_rivals":[],"pending_discriminative_reads":[]}}
+        _,detail=cross_family_redraft_offer(ledger,c,info,gate,{"selected":None},r,
+            remaining_models=3,used_versions=set())
+        self.assertEqual(detail["reconsider_family"],"resource_pressure_or_other")
+        self.assertNotIn("candidate",detail)
+        self.assertIsNone(cross_family_redraft_offer(ledger,c,info,gate,{"selected":None},
+            r|{"unknown_source_count":1},remaining_models=3,used_versions=set()))
+
     def test_semantic_source_plan_completes_only_missing_listed_files(self):
         from pydantic import BaseModel
         from snapshot_read_plan import snapshot_read_plan

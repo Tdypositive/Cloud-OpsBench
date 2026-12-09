@@ -229,6 +229,22 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                             self.pending={"reason":"A candidate-blind source/effect comparison favors a different code mechanism. Inspect the cited observations and revise the diagnosis only if justified. This is a model assessment, not causal proof or permission to submit without normal verification.",
                                                 "semantic_alternative":offer}
                                             return hold(state,step,event,"continue",self.pending["reason"])
+                                    from asrs_semantic_stop import cross_family_redraft_offer
+                                    used=getattr(self,"_cross_family_redraft_versions",set())
+                                    cross=cross_family_redraft_offer(self.ledger,candidate,info,result,plan,shadow,
+                                        remaining_models=max(0,self.agent.remaining),used_versions=used)
+                                    if cross is not None:
+                                        cross_version,offer=cross
+                                        repair=transition(result,draft_fresh=False,alternative=offer)
+                                        if repair.action==Action.REPAIR:
+                                            self._cross_family_redraft_versions=used | {cross_version}
+                                            event["review_phase"]="deferred_cross_family_revision"
+                                            event["cross_family_redraft"]=offer
+                                            event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                                terminal_status="need_more_evidence",reason="cross_family_disagreement_requires_fresh_draft")
+                                            self.pending={"reason":"A bounded comparison indicates a competing fault family. Inspect the cited source and runtime observations; reconsider the mechanism and submit a fresh diagnosis only if justified. No replacement cause is established and normal verification remains required.",
+                                                "cross_family_alternative":offer}
+                                            return hold(state,step,event,"continue",self.pending["reason"])
                             break
                 # All graded actions are selected by the same controller;
                 # this adapter only executes the selected transition.
