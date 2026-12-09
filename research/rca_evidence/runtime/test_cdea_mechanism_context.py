@@ -143,8 +143,8 @@ class LocalEvidenceViewTests(unittest.TestCase):
         from native_cdea_acquisition import NativeCDEA
         planner = NativeCDEA(SimpleNamespace(entries=[]), SimpleNamespace(remaining=3), {}, None, {})
         reason = "repeated_receipt_reuse_without_new_evidence"
-        with patch("native_cdea_acquisition.cdea_evidence_version", return_value=frozenset({"v1"})), \\
-             patch.object(planner, "_acquire", return_value={"status": "read"}) as acquire:
+        with (patch("native_cdea_acquisition.cdea_evidence_version", return_value=frozenset({"v1"})),
+              patch.object(planner, "_acquire", return_value={"status": "read"}) as acquire):
             self.assertEqual(planner.recover(reason, 4), {"status": "read"})
             self.assertIsNone(planner.recover(reason, 4))
             self.assertEqual(acquire.call_count, 1)
