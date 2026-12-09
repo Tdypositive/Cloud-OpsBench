@@ -87,12 +87,17 @@ jobs:
         run: |
           base="$RUNNER_TEMP/tenth-audit"
           python audit-code/research/rca_evidence/audits/tenth_format_audit.py --frozen "$PWD/frozen" --runs "$base/runs" --out "$base/tenth-format.json"
+      - name: Replay new identity and competition recovery paths against actual historical observations
+        run: |
+          base="$RUNNER_TEMP/tenth-audit"
+          python audit-code/research/rca_evidence/audits/tenth_recovery_audit.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/tenth-structural.json" --out "$base/tenth-recovery.json"
       - uses: actions/upload-artifact@v4
         with:
           name: tenth-structural-audit
           path: |
             ${{ runner.temp }}/tenth-audit/tenth-structural.json
             ${{ runner.temp }}/tenth-audit/tenth-format.json
+            ${{ runner.temp }}/tenth-audit/tenth-recovery.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored traces
