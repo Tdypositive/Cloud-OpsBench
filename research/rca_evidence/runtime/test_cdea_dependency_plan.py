@@ -226,6 +226,47 @@ class ProactiveDependencyTests(unittest.TestCase):
             execute.assert_called_once()
             self.assertEqual(execute.call_args.kwargs["plan"]["wire"]["tool"],"GetAppYAML")
 
+    def test_specific_resource_goal_precedes_unrelated_lexical_scope(self):
+        from cdea_observation_goals import resource_comparison_goals
+        self.quantitative()
+        raw=json.loads(self.ledger.raw(1))
+        raw["alerts"].append({"type":"Service","name":"aaa","status":"ABNORMAL",
+            "time_range":"2025-12-25 23:59:00 ~ 2025-12-26 00:01:00",
+            "evidence":["LATENCY_DEGRADATION [Slow Response] | observed"]})
+        raw["alert_count"]=2
+        ledger=EvidenceLedger("boutique")
+        add(ledger,"GetAlerts",{},json.dumps(raw))
+        self.assertEqual(resource_comparison_goals(ledger),{"demo":{"cpu":[1]}})
+        plan=dependency_plan(ledger,self.registry,5)
+        self.assertEqual(plan["wire"]["arguments"],{"app_name":"demo"})
+        self.assertEqual(plan["decision"]["goal_priority"],"observed_dimension_comparison")
+        self.assertEqual(plan["comparison_goal"]["observed_resource_dimensions"],{"cpu":[1]})
+
+    def test_distinct_dimensions_count_once_and_oom_only_scope_is_visible(self):
+        from cdea_observation_goals import resource_comparison_goals
+        from cdea_comparison_inputs import comparison_inputs
+        from test_cdea_comparison_inputs import configured
+        self.quantitative()
+        raw=("Name: demo-123\nNamespace: boutique\nLabels: app=demo\n"
+             "Status: Running\nControlled By: ReplicaSet/demo-123\n"
+             "Containers:\n  main:\n    Last State: Terminated\n      Reason: OOMKilled\n")
+        args={"resource_type":"pods","namespace":"boutique","name":"demo-123"}
+        add(self.ledger,"DescribeResource",args,raw)
+        add(self.ledger,"DescribeResource",args,raw)
+        goals=resource_comparison_goals(self.ledger)
+        self.assertEqual(set(goals["demo"]),{"cpu","memory"})
+        plan=dependency_plan(self.ledger,self.registry,5)
+        self.assertEqual(len(plan["decision"]["branches"]),2)
+        self.assertEqual(len(plan["decision"]["nominal_completion"]),2)
+        ledger=EvidenceLedger("boutique")
+        add(ledger,"DescribeResource",args,raw)
+        self.assertEqual(dependency_plan(ledger,self.registry,5)["wire"]["tool"],"GetAppYAML")
+        add(ledger,"GetAppYAML",{"app_name":"demo"},configured())
+        self.assertIsNone(dependency_plan(ledger,self.registry,5)["wire"])
+        row,=comparison_inputs(ledger)["applications"]
+        self.assertEqual(row["observed_resource_dimensions"],{"memory":[1]})
+        self.assertEqual(row["inputs"][0]["ref"],2)
+
     def test_normal_path_preserves_existing_offer(self):
         from native_cdea_acquisition import NativeCDEA
         self.quantitative()
