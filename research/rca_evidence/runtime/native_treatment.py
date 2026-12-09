@@ -146,13 +146,14 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                         prompt+=evidence_index_prompt(ledger)
                         from cdea_mechanism_context import comparison_context
                         prompt+=comparison_context(ledger,acquisition.records)
+                        prompt+=acquisition.local_evidence_context()
                     # A combined-arm automatic read is not a native history
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
                                 "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
-                        prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False)
+                        prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))
                     return prompt
             # Reuse is CDEA acquisition control, not ASRS stopping control.
             # Only native model-directed reads use this wrapper. CDEA's own
