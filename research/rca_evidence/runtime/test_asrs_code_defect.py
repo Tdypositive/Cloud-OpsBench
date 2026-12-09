@@ -1,0 +1,88 @@
+"""Explicit code routes and scoped acquisition, with no invented causal evidence."""
+import json
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+from asrs_code_defect import CAUSES,code_conditions,listed_source_inquiries
+from asrs_snapshot import evaluate_snapshot
+from evidence_ledger import EvidenceLedger
+from native_semantic_acquisition import semantic_input_choices
+
+
+def add(ledger,tool,args,raw,error=None):
+    ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name=tool,
+        action_input=args,observation=raw,error=error))
+
+
+def listing(app="demo"):
+    return json.dumps({"service":app,"root":"code/"+app,"files":[{"path":"main.go"},{"path":"helper.go"}]})
+
+
+def manifest(name="demo",namespace="boutique"):
+    return "kind: Deployment\nmetadata:\n  name: "+name+"\n  namespace: "+namespace+"\nspec:\n  replicas: 1\n"
+
+
+class CodeDefectTest(unittest.TestCase):
+    def setUp(self):
+        self.ledger=EvidenceLedger("boutique")
+
+    def candidate(self,cause="code_busy_loop",target="app/demo"):
+        return code_conditions(self.ledger,{"root_cause":cause,"fault_object":target},observable=True)
+
+    def test_all_public_code_causes_route_even_without_rule_table(self):
+        self.assertEqual(len(CAUSES),8)
+        for cause in CAUSES:
+            c,info=evaluate_snapshot(self.ledger,{"root_cause":cause,"fault_object":"app/demo"},None,{},observable=True)
+            self.assertEqual(info["validator"],"snapshot_code_defect_context")
+            self.assertTrue(all(v=="unknown" for v in c.conditions.values()))
+
+    def test_listing_is_anchor_not_deployment_proof(self):
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        c,i=self.candidate()
+        self.assertEqual(c.conditions["B"],"unknown")
+        self.assertEqual({o["tool"] for o in i["next_checks"]},{"GetAppYAML","DescribeResource"})
+        self.assertTrue(all(o["basis"]==1 for o in i["next_checks"]))
+        self.assertEqual(len(listed_source_inquiries(self.ledger)[0]),2)
+
+    def test_binding_and_material_reads_not_mechanism_or_link_proof(self):
+        add(self.ledger,"GetAppYAML",{"app_name":"demo"},manifest())
+        c,i=self.candidate()
+        self.assertEqual(c.conditions["B"],"supported")
+        self.assertEqual(i["semantic_source_checks"][0]["tool"],"ListCodeFiles")
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo\nfunc f() { for {} }")
+        c,i=self.candidate()
+        self.assertEqual([o["arguments"]["file_path"] for o in i["semantic_source_checks"]],["helper.go"])
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"helper.go"},"package demo")
+        c,i=self.candidate()
+        self.assertEqual(i["code_review_readiness"],"displayed_sources_available_not_causal_proof")
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+        self.assertEqual(listed_source_inquiries(self.ledger),[])
+
+    def test_wrong_app_and_conflicting_inputs_do_not_qualify(self):
+        add(self.ledger,"GetAppYAML",{"app_name":"demo"},manifest("other"))
+        self.assertEqual(self.candidate()[0].conditions["B"],"unknown")
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo")
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package other")
+        c,i=self.candidate()
+        self.assertEqual(c.conditions["M"],"conflict")
+        self.assertFalse(i.get("semantic_source_checks"))
+        self.assertEqual(listed_source_inquiries(self.ledger),[])
+        self.assertTrue(all(v=="unknown" for v in self.candidate(target="node/demo")[0].conditions.values()))
+
+    def test_source_inventory_plan_without_invented_candidate(self):
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        offers=listed_source_inquiries(self.ledger)
+        from cdea_actions import Check
+        choices={str(i):(Check("validator_read",o["tool"],o["arguments"]),{1})
+                 for i,o in enumerate(offers[0])}
+        with patch("native_semantic_acquisition.admit_read_batch",return_value=(choices,False)):
+            result=semantic_input_choices([],self.ledger,None,2,scoped_source_offers=offers)
+        self.assertEqual(len(result[1]),2)
+        self.assertTrue(all(not (c.condition_groups or c.decision_groups or c.competition_groups)
+                            for c in result[1]))
+
+
+if __name__=="__main__":
+    unittest.main()
