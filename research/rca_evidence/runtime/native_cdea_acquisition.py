@@ -91,9 +91,9 @@ class NativeCDEA:
         planned=candidate_choices(evaluated,self.ledger,self.registry,self.tools.remaining,
                                   defer_aggregate_only_discovery=True)
         from native_semantic_acquisition import prefer_semantic_inputs
-        from asrs_code_defect import listed_source_inquiries
+        from asrs_code_defect import listed_source_inquiries,oom_source_inquiries
         planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining,
-                                       scoped_source_offers=listed_source_inquiries(self.ledger))
+                                       scoped_source_offers=listed_source_inquiries(self.ledger)+oom_source_inquiries(self.ledger))
         if planned is None:
             return None
         question,checks,refs=planned

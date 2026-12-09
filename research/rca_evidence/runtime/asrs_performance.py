@@ -165,6 +165,70 @@ def performance_conditions(ledger, proposal, *, observable=False):
             "coverage_limits": ["per_pod_cpu_series_unavailable",
                                 "controlled_network_path_measurements_unverified",
                                 "request_window_and_path_binding_unverified"]}
+    if observable and cause in APP_CAUSES and target.startswith("app/") and not context["source_conflicts"]:
+        # Independent object identity does not depend on a selected mechanism.
+        from observation_helpers import resource_type
+        from evidence_ledger import deployment_manifest
+        from asrs_scheduling import check, quantity
+        app = target[4:]
+        namespace = getattr(ledger,"namespace",None)
+        def yaml_read(e):
+            return e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app
+        def describe_read(e):
+            args=e["args"]
+            return (e["tool"]=="DescribeResource" and resource_type(args)=="deployments"
+                    and args.get("namespace")==namespace and args.get("name")==app)
+        attempts = [e for e in ledger.entries if yaml_read(e)]
+        describe_attempts = [e for e in ledger.entries if describe_read(e)]
+        observed = observed_rows(ledger)
+        yaml_rows=[(e["step"], raw) for e,raw in observed if yaml_read(e)]
+        desc_rows=[(e["step"], raw) for e,raw in observed if describe_read(e)]
+        ref, raw = same_read(yaml_rows)
+        spec = deployment_manifest(raw,namespace,app) if raw and namespace else None
+        desc_ref, desc = same_read(desc_rows)
+        conflicts={r for source in (yaml_rows,desc_rows) if len({v for _,v in source})>1
+                   for r,_ in source}
+        def exact_top_field(text,key):
+            matches=re.findall(r"(?m)^"+re.escape(key)+r":[ \t]*([^\r\n]*)$",text)
+            return matches[0].strip() if len(matches)==1 else None
+        paths={}
+        if spec is not None and type(ref) is int and ref!=0:
+            paths["deployment_manifest"]=ref
+        if (namespace and isinstance(desc,str) and type(desc_ref) is int and desc_ref!=0
+                and exact_top_field(desc,"Name")==app and exact_top_field(desc,"Namespace")==namespace
+                and exact_top_field(desc,"Selector")
+                and re.fullmatch(r"\d+ desired \| \d+ updated \| \d+ total \| \d+ available \| \d+ unavailable",
+                                 exact_top_field(desc,"Replicas") or "")):
+            paths["deployment_description"]=desc_ref
+        from asrs_code_defect import app_pod_context
+        pods,pod_conflicts=app_pod_context(ledger,app)
+        conflicts.update(pod_conflicts)
+        if conflicts:
+            b=Finding(source_conflicts=frozenset(conflicts))
+        elif paths or pods:
+            refs=set(paths.values())|{r for r,_ in pods}
+            if rows and type(context["source_ref"]) is int:
+                refs.add(context["source_ref"])
+            b=Finding(frozenset(refs))
+            info["performance_object_binding"]={"refs":sorted(b.positive),
+                "paths":sorted(set(paths)|({"scoped_pod_app_label"} if pods else set())),
+                "scope":"application_identity_not_individual_pod_metric_attribution"}
+        elif rows and type(context["source_ref"]) is int:
+            offers=[]
+            if not attempts:
+                offers.append(check("GetAppYAML",{"app_name":app},context["source_ref"],
+                    "An exact same-namespace Deployment manifest binds the application object.",
+                    "The returned manifest cannot establish the application identity."))
+            if namespace and not describe_attempts:
+                offers.append(check("DescribeResource",{"namespace":namespace,
+                    "resource_type":"deployments","name":app},context["source_ref"],
+                    "An exact scoped Deployment description binds the application object.",
+                    "The returned description cannot establish the application identity."))
+            if offers:
+                info["next_checks"]=offers
+                info["next_check_obligations"]=["B"]
+                info["advisor_read_alternatives"]=[[offer] for offer in offers]
+        info["native_condition_limits"]={"M":"no_validated_native_path","L":"no_validated_native_path"}
     if observable and cause == "pod_cpu_overload" and target.startswith("app/"):
         signals = [dict(row["cpu_signal"], window=row["window"]) for row in rows
                    if "cpu_signal" in row]
@@ -198,62 +262,6 @@ def performance_conditions(ledger, proposal, *, observable=False):
             # is not yet a validated path to M/L for this candidate.
             info["native_condition_limits"]={"M":"no_validated_native_path",
                                               "L":"no_validated_native_path"}
-            # Two independent tool paths can establish the SAME application
-            # identity predicate. Neither can establish Pod metric attribution.
-            from observation_helpers import resource_type
-            from evidence_ledger import deployment_manifest
-            from asrs_scheduling import check, quantity
-            app = target[4:]
-            namespace = getattr(ledger,"namespace",None)
-            def yaml_read(e):
-                return e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app
-            def describe_read(e):
-                args=e["args"]
-                return (e["tool"]=="DescribeResource" and resource_type(args)=="deployments"
-                        and args.get("namespace")==namespace and args.get("name")==app)
-            attempts = [e for e in ledger.entries if yaml_read(e)]
-            describe_attempts = [e for e in ledger.entries if describe_read(e)]
-            observed = observed_rows(ledger)
-            yaml_rows=[(e["step"], raw) for e,raw in observed if yaml_read(e)]
-            desc_rows=[(e["step"], raw) for e,raw in observed if describe_read(e)]
-            ref, raw = same_read(yaml_rows)
-            spec = deployment_manifest(raw,namespace,app) if raw and namespace else None
-            desc_ref, desc = same_read(desc_rows)
-            conflicts={r for source in (yaml_rows,desc_rows) if len({v for _,v in source})>1
-                       for r,_ in source}
-            def exact_top_field(text,key):
-                matches=re.findall(r"(?m)^"+re.escape(key)+r":[ \t]*([^\r\n]*)$",text)
-                return matches[0].strip() if len(matches)==1 else None
-            paths={}
-            if spec is not None and type(ref) is int and ref!=0:
-                paths["deployment_manifest"]=ref
-            if (namespace and isinstance(desc,str) and type(desc_ref) is int and desc_ref!=0
-                    and exact_top_field(desc,"Name")==app and exact_top_field(desc,"Namespace")==namespace
-                    and exact_top_field(desc,"Selector")
-                    and re.fullmatch(r"\d+ desired \| \d+ updated \| \d+ total \| \d+ available \| \d+ unavailable",
-                                     exact_top_field(desc,"Replicas") or "")):
-                paths["deployment_description"]=desc_ref
-            if conflicts:
-                b=Finding(source_conflicts=frozenset(conflicts))
-            elif paths:
-                b=Finding(frozenset({context["source_ref"],*paths.values()}))
-                info["performance_object_binding"]={"refs":sorted(b.positive),
-                    "paths":sorted(paths),"scope":"application_identity_not_individual_pod_metric_attribution"}
-            else:
-                offers=[]
-                if not attempts:
-                    offers.append(check("GetAppYAML",{"app_name":app},context["source_ref"],
-                        "An exact same-namespace Deployment manifest binds the application object.",
-                        "The returned manifest cannot establish the application identity."))
-                if namespace and not describe_attempts:
-                    offers.append(check("DescribeResource",{"namespace":namespace,
-                        "resource_type":"deployments","name":app},context["source_ref"],
-                        "An exact scoped Deployment description binds the application object.",
-                        "The returned description cannot establish the application identity."))
-                if offers:
-                    info["next_checks"]=offers
-                    info["next_check_obligations"]=["B"]
-                    info["advisor_read_alternatives"]=[[offer] for offer in offers]
             # Configuration remains optional context, not a new read goal
             # after B is established. Never assign M/L/X credit to these reads.
             if attempts:

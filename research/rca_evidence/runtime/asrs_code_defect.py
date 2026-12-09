@@ -8,8 +8,8 @@ has been validated. This module only creates evidence acquisition goals.
 """
 from asrs_decision import Candidate,Finding
 from asrs_scheduling import observed_rows,same_read,check
-from observation_helpers import resource_type
-from evidence_ledger import deployment_manifest
+from observation_helpers import resource_type,named
+from evidence_ledger import deployment_manifest,described_pod
 from performance_code_scope import ledger_source_scope,listed_paths,semantic_source_checks
 import re
 
@@ -18,8 +18,42 @@ CAUSES=frozenset({"code_missing_parameter","code_busy_loop","code_excessive_file
     "code_artificial_delay","code_memory_leak"})
 
 
+def app_pod_context(ledger,app):
+    """Exact observed Pod app-label identity, not proof of Deployment ownership.
+
+    Fail closed on inconsistent returns for a scoped Pod request. A Pod name
+    prefix, ServiceAccount name or source listing alone cannot bind the app.
+    """
+    namespace=getattr(ledger,"namespace",None)
+    if not namespace:
+        return [],set()
+    groups={}
+    for e,raw in observed_rows(ledger):
+        args=e["args"]
+        name=args.get("name")
+        if (e["tool"]=="DescribeResource" and resource_type(args)=="pods"
+                and args.get("namespace")==namespace and isinstance(name,str)):
+            groups.setdefault(name,[]).append((e["step"],raw))
+    selected=[]
+    conflicts=set()
+    for name,rows in groups.items():
+        matches=[]
+        for ref,raw in rows:
+            if not named(raw,namespace,name):
+                continue
+            pod=described_pod(raw)
+            if ((pod.get("labels") or {}).get("app")==app
+                    and re.fullmatch(r"ReplicaSet/[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?",pod.get("owner") or "")):
+                matches.append((ref,raw))
+        if matches and len({raw for _,raw in rows})>1:
+            conflicts.update(ref for ref,_ in rows)
+        elif matches:
+            selected.append(matches[-1])
+    return selected,conflicts
+
+
 def app_binding(ledger,app):
-    namespace=ledger.namespace
+    namespace=getattr(ledger,"namespace",None)
     def manifest(e):
         return e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app
     def description(e):
@@ -34,11 +68,13 @@ def app_binding(ledger,app):
     descriptions=[(e["step"],raw) for e,raw in observed if description(e)]
     conflicts={ref for group in (manifests,descriptions)
                if len({raw for _,raw in group})>1 for ref,_ in group}
+    pods,pod_conflicts=app_pod_context(ledger,app)
+    conflicts.update(pod_conflicts)
     if conflicts:
         return Finding(source_conflicts=frozenset(conflicts)),[]
     mr,raw=same_read(manifests)
     dr,desc=same_read(descriptions)
-    refs=set()
+    refs={ref for ref,_ in pods}
     if namespace and raw and deployment_manifest(raw,namespace,app) is not None:
         refs.add(mr)
     if (namespace and isinstance(desc,str) and field(desc,"Name")==app
@@ -108,6 +144,41 @@ def code_conditions(ledger,proposal,*,observable=False):
                 info.update(next_checks=offers,next_check_obligations=["B"],
                             advisor_read_alternatives=[[offer] for offer in offers])
     return Candidate(cause+"@"+target,"snapshot",b,m,l,x),info
+
+ 
+def oom_source_inquiries(ledger,app=None):
+    """Bound container OOM is a reason to inspect code, not a code diagnosis.
+
+    Only existing scoped Pod observations and fresh native source reads.
+    No use of fault labels, case category, resource limit thresholds or
+    a code-cause prior. Return one complete currently offered batch per app.
+    """
+    apps=set()
+    for e,raw in observed_rows(ledger):
+        if e["tool"]=="DescribeResource" and resource_type(e["args"])=="pods":
+            pod=described_pod(raw)
+            target=(pod.get("labels") or {}).get("app")
+            if isinstance(target,str) and target and (app is None or app==target):
+                apps.add(target)
+    batches=[]
+    for target in sorted(apps):
+        pods,conflicts=app_pod_context(ledger,target)
+        if conflicts:
+            continue
+        anchors=[]
+        for ref,raw in pods:
+            body=re.search(r"(?ms)^Containers:[ \t]*\r?\n(.*?)(?=^[^ \t\r\n][^\r\n]*:|\Z)",raw)
+            if body and re.search(r"(?m)^[ \t]+Reason:[ \t]*OOMKilled[ \t]*$",body[1]):
+                anchors.append(ref)
+        if not anchors:
+            continue
+        binding,_=app_binding(ledger,target)
+        if binding.verdict!="supported":
+            continue
+        offers=semantic_source_checks(ledger,target,min(anchors))
+        if offers:
+            batches.append(offers)
+    return batches
 
 
 def listed_source_inquiries(ledger):

@@ -77,6 +77,23 @@ class RecoveryTest(unittest.TestCase):
         self.assertFalse(semantic_recovery_checks(ledger,c,i,review))
         self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
 
+    def test_same_app_cpu_reconsideration_even_without_fresh_tool(self):
+        from test_performance_semantic_review import SemanticReviewTest
+        from asrs_performance import performance_conditions
+        ledger,cpu,info=SemanticReviewTest().fixture()
+        network,ni=performance_conditions(ledger,{"root_cause":"pod_network_delay","fault_object":"app/app"},observable=True)
+        evaluated=[(network,ni),(cpu,info)]
+        version,feedback=continuation(evaluated,network.identity,ledger,{},self.gate,
+            remaining_tools=0,remaining_models=3,previous_version=None)
+        self.assertEqual(feedback["reachability"]["minimum_tools"],0)
+        self.assertTrue(feedback["reachability"]["observed_alternative_indications"])
+        self.assertEqual(network.conditions["M"],"unknown")
+        self.assertEqual(cpu.conditions["M"],"unknown")
+        self.assertIsNone(continuation(evaluated,network.identity,ledger,{},self.gate,
+            remaining_tools=0,remaining_models=3,previous_version=version))
+        self.assertIsNone(continuation([(network,ni)],network.identity,ledger,{},self.gate,
+            remaining_tools=0,remaining_models=3,previous_version=None))
+
     def test_no_validated_path_not_refutation(self):
         report=self.report({"native_condition_limits":{"M":"no_validated_native_path"}},4)
         self.assertEqual(report["state"],"declared_native_path_limit")

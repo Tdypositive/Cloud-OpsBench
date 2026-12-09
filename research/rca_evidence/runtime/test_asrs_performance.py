@@ -89,6 +89,22 @@ class PerformanceTest(unittest.TestCase):
         self.assertTrue(all(v=="unknown" for v in candidate.conditions.values()))
         self.assertNotIn("mechanism_indication",performance_conditions(ledger,proposal)[1])
 
+    def test_binding_is_independent_of_selected_performance_mechanism(self):
+        from evidence_ledger import EvidenceLedger
+        ledger=EvidenceLedger("demo")
+        ledger.append(SimpleNamespace(step_id=1,action_name="GetAlerts",action_input={},
+            observation=json.dumps(self.sample()),error=None))
+        ledger.append(SimpleNamespace(step_id=2,action_name="DescribeResource",
+            action_input={"namespace":"demo","resource_type":"deployments","name":"app"},
+            observation="Name: app\nNamespace: demo\nSelector: app=app\nReplicas: 1 desired | 1 updated | 1 total | 1 available | 0 unavailable\n",error=None))
+        for cause in ("pod_network_delay","pod_cpu_overload"):
+            c,i=performance_conditions(ledger,{"root_cause":cause,"fault_object":"app/app"},observable=True)
+            self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+            self.assertEqual(c.binding.positive,{1,2})
+            self.assertNotIn("mechanism_indication",i)
+        c,_=performance_conditions(ledger,{"root_cause":"pod_network_delay","fault_object":"app/foreign"},observable=True)
+        self.assertEqual(c.conditions["B"],"unknown")
+
     def test_numeric_direction_unit_and_target_are_checked(self):
         for idx, before, after in ((0,"0.824s","0.824ms"),(0,"0.824s","0s"),
                                   (1,"0.16 cores","0.02 cores")):

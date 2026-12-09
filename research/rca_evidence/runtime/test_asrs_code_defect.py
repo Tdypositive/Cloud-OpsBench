@@ -85,6 +85,25 @@ class CodeDefectTest(unittest.TestCase):
         self.assertEqual(listed_source_inquiries(self.ledger),[])
         self.assertTrue(all(v=="unknown" for v in self.candidate(target="node/demo")[0].conditions.values()))
 
+    def test_scoped_pod_identity_and_oom_source_inquiry_are_not_causal_proof(self):
+        from asrs_code_defect import oom_source_inquiries
+        pod=("Name: demo-123\nNamespace: boutique\nLabels: app=demo\n"
+             "Status: Running\nControlled By: ReplicaSet/demo-123\n"
+             "Containers:\n  main:\n    Last State: Terminated\n      Reason: OOMKilled\n")
+        args={"resource_type":"pods","namespace":"boutique","name":"demo-123"}
+        add(self.ledger,"DescribeResource",args,pod)
+        c,i=self.candidate()
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertEqual(c.binding.positive,{1})
+        offers=oom_source_inquiries(self.ledger)
+        self.assertEqual(len(offers),1)
+        self.assertEqual(offers[0][0]["tool"],"ListCodeFiles")
+        self.assertEqual(offers[0][0]["basis"],1)
+        self.assertEqual(oom_source_inquiries(self.ledger,"foreign"),[])
+        add(self.ledger,"DescribeResource",args,pod.replace("app=demo","app=foreign"))
+        self.assertEqual(self.candidate()[0].conditions["B"],"conflict")
+        self.assertEqual(oom_source_inquiries(self.ledger),[])
+
     def test_source_inventory_plan_without_invented_candidate(self):
         add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
         offers=listed_source_inquiries(self.ledger)
