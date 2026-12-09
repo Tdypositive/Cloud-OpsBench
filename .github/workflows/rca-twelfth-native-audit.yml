@@ -104,6 +104,10 @@ jobs:
         run: |
           base="$RUNNER_TEMP/twelfth-audit"
           python audit-code/research/rca_evidence/audits/twelfth_semantic_packets.py --frozen "$PWD/frozen" --runs "$base/runs" --structural "$base/twelfth-structural.json" --out "$base/twelfth-semantic-packets.json"
+      - name: Test actual unused effect-channel availability on archived semantic disagreements
+        run: |
+          base="$RUNNER_TEMP/twelfth-audit"
+          python audit-code/research/rca_evidence/audits/twelfth_disagreement_feasibility.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/twelfth-structural.json" --out "$base/twelfth-disagreement-feasibility.json"
       - uses: actions/upload-artifact@v4
         with:
           name: twelfth-structural-audit
@@ -114,6 +118,7 @@ jobs:
             ${{ runner.temp }}/twelfth-audit/twelfth-request-growth.json
             ${{ runner.temp }}/twelfth-audit/twelfth-code-response.json
             ${{ runner.temp }}/twelfth-audit/twelfth-semantic-packets.json
+            ${{ runner.temp }}/twelfth-audit/twelfth-disagreement-feasibility.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored traces
