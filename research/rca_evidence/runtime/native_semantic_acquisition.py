@@ -9,16 +9,18 @@ from dataclasses import replace
 from advisor_plan import admit_read_batch
 
 
-def semantic_input_choices(evaluated,ledger,registry,remaining):
+def semantic_input_choices(evaluated,ledger,registry,remaining,*,scoped_source_offers=()):
     pool={}
     refs=set()
+    batches=list(scoped_source_offers)
     for candidate,info in evaluated:
         if (candidate.scope!="snapshot" or candidate.conditions["B"]!="supported"
                 or any(v in {"refuted","conflict"} for v in candidate.conditions.values())):
             continue
         offers=info.get("semantic_source_checks") or []
-        if not offers:
-            continue
+        if offers:
+            batches.append(offers)
+    for offers in batches:
         current,rejected=admit_read_batch(offers,ledger,registry)
         if rejected or not current or len(current)>remaining:
             continue
@@ -40,8 +42,8 @@ def semantic_input_choices(evaluated,ledger,registry,remaining):
             [pool[k] for k in sorted(pool)],sorted(refs))
 
 
-def prefer_semantic_inputs(planned,evaluated,ledger,registry,remaining):
+def prefer_semantic_inputs(planned,evaluated,ledger,registry,remaining,*,scoped_source_offers=()):
     if planned and any(c.condition_groups or c.decision_groups or c.competition_groups
                        for c in planned[1]):
         return planned
-    return semantic_input_choices(evaluated,ledger,registry,remaining) or planned
+    return semantic_input_choices(evaluated,ledger,registry,remaining,scoped_source_offers=scoped_source_offers) or planned
