@@ -94,3 +94,62 @@ def comparison_context(ledger, records):
             "Use the original diagnostic protocol; this guidance makes no acceptance or stopping decision."
             + ("\nRecent acquired receipts and their read bases (not causal edges): "
                + json.dumps(links, ensure_ascii=False, separators=(",", ":")) if links else ""))
+
+
+MAX_COMPARISON_ROWS = 8
+MAX_REFS_PER_POLARITY = 4
+
+
+def local_evidence_view(evaluated, ledger):
+    """Project existing observation-derived local tests, not ASRS decisions.
+
+    No submitted draft, exclusion result, ranking or acceptance condition is
+    used. A reference counts only if it exists as an observed receipt.
+    Keep unsupported and contradicted local tests visible; no implicit
+    inference that missing evidence refutes a hypothesis.
+    """
+    observed = {e["step"] for e in ledger.entries
+                if e.get("status") == "observed" and not e.get("error")}
+    rows = []
+    for candidate, info in evaluated:
+        if candidate.scope != "snapshot" or info.get("candidate_source") != "observed":
+            continue
+        tests = {}
+        for label, finding in (("object", candidate.binding),
+                               ("mechanism", candidate.mechanism),
+                               ("symptom_link", candidate.linkage)):
+            groups = {"support_refs": finding.positive,
+                      "counter_refs": finding.negative,
+                      "conflict_refs": finding.source_conflicts}
+            tests[label] = {}
+            for key, refs in groups.items():
+                valid = sorted(set(refs) & observed)
+                if valid:
+                    tests[label][key] = valid[:MAX_REFS_PER_POLARITY]
+                    if len(valid) > MAX_REFS_PER_POLARITY:
+                        tests[label][key + "_omitted"] = len(valid) - MAX_REFS_PER_POLARITY
+                if set(refs) - observed:
+                    tests[label][key + "_unverified_count"] = len(set(refs) - observed)
+        if not any(tests.values()):
+            continue
+        rows.append({"hypothesis": candidate.identity, "local_test_receipts": tests})
+    # Stable ordering only, not likelihood or evidence-based ranking.
+    rows.sort(key=lambda row: row["hypothesis"])
+    return {"scope": "bounded_observation_derived_local_test_index_not_candidate_ranking",
+            "hypotheses": rows[:MAX_COMPARISON_ROWS],
+            "additional_hypotheses_not_indexed": max(0, len(rows)-MAX_COMPARISON_ROWS)}
+
+
+def local_evidence_prompt(view):
+    if not view["hypotheses"]:
+        return ""
+    return ("\n\n## CDEA local mechanism evidence comparison\n"
+            "The following is a bounded index of existing observation-derived test inputs. "
+            "Hypotheses are not recommendations or exhaustive alternatives. "
+            "Inspect referenced original receipts, including counter-evidence and conflicts; "
+            "an empty test entry means no indexed evidence, not that the hypothesis is false. "
+            "Before choosing the next investigation, distinguish object identity, local mechanism "
+            "and symptom linkage. Compare actual source operations, configuration, logs or metrics "
+            "where available; do not rank by the number of references. "
+            "Use only the original diagnostic output protocol. No acceptance decision is made here.\n"
+            + json.dumps(view, ensure_ascii=False, separators=(",", ":")))
