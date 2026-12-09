@@ -103,6 +103,10 @@ jobs:
         run: |
           base="$RUNNER_TEMP/eleventh-audit"
           python audit-code/research/rca_evidence/audits/eleventh_repair_replay.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/eleventh-structural.json" --out "$base/eleventh-repair-replay.json"
+      - name: Replay normalized terminal qualification and verify actual delivered source and effect receipts
+        run: |
+          base="$RUNNER_TEMP/eleventh-audit"
+          python audit-code/research/rca_evidence/audits/eleventh_qualification_delivery.py --frozen "$PWD/frozen" --current "$PWD/audit-code" --runs "$base/runs" --structural "$base/eleventh-structural.json" --out "$base/eleventh-qualification-delivery.json"
       - uses: actions/upload-artifact@v4
         with:
           name: eleventh-structural-audit
@@ -113,6 +117,7 @@ jobs:
             ${{ runner.temp }}/eleventh-audit/eleventh-request-growth.json
             ${{ runner.temp }}/eleventh-audit/eleventh-code-response.json
             ${{ runner.temp }}/eleventh-audit/eleventh-repair-replay.json
+            ${{ runner.temp }}/eleventh-audit/eleventh-qualification-delivery.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private restored traces
