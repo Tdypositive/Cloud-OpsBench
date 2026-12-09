@@ -89,7 +89,7 @@ def replay(path, root, case, runtime, native):
     from evidence_ledger import EvidenceLedger
     from native_cdea_acquisition import NativeCDEA
     from cdea import advice_decision
-    from cdea_mechanism_context import mechanism_pool
+    from cdea_mechanism_context import mechanism_pool, local_evidence_view, local_evidence_prompt
     entries, rows = verified_receipts(path)
     system, category, _ = case.split("/")
     metadata = read(root / "benchmark" / case / "metadata.json")
@@ -123,6 +123,14 @@ def replay(path, root, case, runtime, native):
             else:
                 planner = NativeCDEA(ledger, NoExecution(d["remaining_calls"]), registry,
                                      runtime.component, runtime.component.load_rules())
+                view = local_evidence_view(planner._evaluated_local(), ledger)
+                prompt = local_evidence_prompt(view)
+                counts['local_view_prefixes'] += 1
+                counts['local_view_nonempty'] += bool(view['hypotheses'])
+                counts['local_view_multiple_hypotheses'] += len(view['hypotheses']) > 1
+                counts['local_view_mechanism_refs'] += sum(bool(r['local_test_receipts']['mechanism'].get('support_refs') or r['local_test_receipts']['mechanism'].get('counter_refs') or r['local_test_receipts']['mechanism'].get('conflict_refs')) for r in view['hypotheses'])
+                counts['local_view_chars'] += len(prompt)
+                counts['local_view_omitted_hypotheses'] += view['additional_hypotheses_not_indexed']
                 planned, _ = planner._plan()
                 if planned is None:
                     counts["pool_not_reconstructed"] += 1
