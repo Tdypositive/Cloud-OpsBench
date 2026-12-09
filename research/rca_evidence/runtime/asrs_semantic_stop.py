@@ -52,8 +52,15 @@ def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_f
             "qualification":"none","reasons":[],"required_next_action":None,
             "causal_conditions":{k:str(v.value) if hasattr(v,"value") else str(v)
                                  for k,v in candidate.conditions.items()}}
-    packet=prepare_packet(ledger,candidate,info)["packet"]
-    local=packet_qualification(packet,review)
+    qualification="observable_semantic_comparison_not_global_exclusion"
+    if info.get("validator")=="snapshot_code_defect_context":
+        from code_semantic_review import prepare_packet as prepare_code,packet_qualification as qualify_code,QUALIFICATION
+        packet=prepare_code(ledger,candidate,info)["packet"]
+        local=qualify_code(packet,review,candidate)
+        qualification=QUALIFICATION
+    else:
+        packet=prepare_packet(ledger,candidate,info)["packet"]
+        local=packet_qualification(packet,review)
     result["packet_qualification"]=local
     reasons=list(local["reasons"])
     if (gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
@@ -77,7 +84,7 @@ def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_f
         reasons.append("fresh_review_budget_unavailable")
     result["reasons"]=sorted(set(reasons))
     if not reasons:
-        result.update(decision="eligible_for_experimental_review",qualification="observable_semantic_comparison_not_global_exclusion",
+        result.update(decision="eligible_for_experimental_review",qualification=qualification,
                       required_next_action="numbered_review" if draft_fresh else "redraft_then_numbered_review",
                       minimum_model_calls=required)
     return result
