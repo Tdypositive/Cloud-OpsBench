@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "authorize_one_unstarted_assignment": true,
+  "pilot": 13,
+  "frozen_revision": "c5fd7e93b89b493b8328535d45bf871266323368",
+  "plan_id": "66514e06c45917d9b56290200353abb9541c60cf6d0ae2d5e33e5ee8a16127ff",
+  "analysis_id": "1e7e6515ef702402a7dfc43236a2fddeb0dc202a4516ac2b0d89973e34e0fab9",
+  "parent_archive_sha256": "9dedd817bd4192dc98cb980142a0365fc4c68e5d721e32a17d1797b4bd91d96c",
+  "case": "boutique/codedefect/91",
+  "arm": "native_cdea",
+  "planned_new_diagnoses": 1,
+  "recovery_revision": "48e4a709fe2e6e772ef12f06174b760c15edae40"
+}
