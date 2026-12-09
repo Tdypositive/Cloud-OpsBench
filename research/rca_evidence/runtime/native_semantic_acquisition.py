@@ -100,12 +100,72 @@ def evidence_index(ledger):
             "applications":rows,"additional_apps_not_indexed":len(apps)-len(rows)}
 
 
+MAX_SIGNAL_ROWS=8
+
+
+def observed_signal_index(ledger):
+    """Project validated aggregate observations, independently of hypotheses.
+
+    No candidate generation, ranking, causal promotion or stopping logic.
+    Retain row scope and window, original receipt reference and observation
+    limitations. Unclassified rows remain unclassified; absent categories
+    are not negatives. Do not combine rows or infer cross-source alignment.
+    """
+    from asrs_performance import performance_context
+    context=performance_context(ledger,observable=True)
+    observed={e["step"]: e for e in ledger.entries
+              if e.get("status")=="observed" and not e.get("error")
+              and e.get("tool")=="GetAlerts" and not e.get("args")}
+    conflicts=sorted(set(context.get("source_conflicts",())) & observed.keys())
+    if conflicts:
+        return {"scope":"aggregate_observations_not_causal_proof",
+                "status":"conflicting_observations",
+                "conflict_refs":conflicts[:MAX_SIGNAL_ROWS],
+                "additional_conflict_refs":max(0,len(conflicts)-MAX_SIGNAL_ROWS),
+                "rows":[],"additional_rows":0}
+    ref=context.get("source_ref")
+    if ref not in observed or not context["rows"]:
+        return None
+    rows=[]
+    for row in context["rows"][:MAX_SIGNAL_ROWS]:
+        item={k:row[k] for k in ("target","window","timezone","categories")}
+        item["ref"]=ref
+        # Values come from the existing strict metric parser. A quantitative
+        # indication is not a validated local mechanism or its causal effect.
+        if "cpu_signal" in row:
+            item["quantitative_observation"]=row["cpu_signal"]
+        if "scoped_alert_limits" in row:
+            item["scoped_alert_limits"]=row["scoped_alert_limits"]
+        rows.append(item)
+    return {"scope":"aggregate_observations_not_causal_proof",
+            "status":context["status"],"rows":rows,
+            "additional_rows":max(0,len(context["rows"])-len(rows))}
+
+
+def observed_signal_prompt(ledger):
+    import json
+    index=observed_signal_index(ledger)
+    if index is None:
+        return ""
+    return ("\n\n## CDEA observed signal comparison inputs\n"
+            "These are measured alert features from the referenced original observation, "
+            "not verified causes or candidate rankings. Compare their measured direction, "
+            "scope and window with the proposed generating mechanisms and the actual source, "
+            "configuration or log evidence. A shared abnormal effect is not a discriminator. "
+            "A metric category is not a causal explanation; omitted categories are not negative evidence. "
+            "Do not infer a deployed execution path, cross-source time alignment or per-object "
+            "measurement from aggregate values. Preserve uncertainty where the observations "
+            "cannot distinguish explanations. Use the original action/output protocol.\n"
+            +json.dumps(index,ensure_ascii=False,separators=(",",":")))
+
+
 def evidence_index_prompt(ledger):
     import json
     index=evidence_index(ledger)
+    signal_prompt=observed_signal_prompt(ledger)
     if index is None:
-        return ""
-    return ("\n\n## CDEA evidence receipt index\n"
+        return signal_prompt
+    return (signal_prompt+"\n\n## CDEA evidence receipt index\n"
             "This is a deterministic index of the observations already acquired, not a proposed root cause. "
             "Positive effects refer to complete original receipts in the history or automatic observations. "
             "For mechanism comparison, inspect actual source operations and their execution conditions and "
