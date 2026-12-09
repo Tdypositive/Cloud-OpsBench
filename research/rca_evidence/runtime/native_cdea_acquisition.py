@@ -61,6 +61,7 @@ class NativeCDEA:
         self.consumed_comparison_receipts=set()
         self.effect_context_versions=set()
         self._frontier_cache=None
+        self._local_evidence_cache=None
 
     def advance(self,remaining_models):
         # No acquisition without a new actual native observation. Negative
@@ -175,6 +176,7 @@ class NativeCDEA:
         # recovery requires a fresh detector warning and evidence version.
         if reason not in {"extended_investigation_without_new_evidence",
                           "repeated_symptom_selection_without_new_evidence",
+                          "repeated_receipt_reuse_without_new_evidence",
                           "repeated_failed_request_without_new_evidence"}:
             return None
         version=cdea_evidence_version(self.ledger,self.registry)
@@ -186,8 +188,19 @@ class NativeCDEA:
         self.records.append(record)
         return self._acquire(record,remaining_models,recovery=True)
 
+    def _evaluated_local(self):
+        key=tuple((e['step'],e['status'],e['observation_sha256']) for e in self.ledger.entries)
+        if self._local_evidence_cache is None or self._local_evidence_cache[0]!=key:
+            evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component,self.rules,observable=True)
+            self._local_evidence_cache=(key,evaluated)
+        return self._local_evidence_cache[1]
+
+    def local_evidence_context(self):
+        from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
+        return local_evidence_prompt(local_evidence_view(self._evaluated_local(),self.ledger))
+
     def _plan(self):
-        evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component,self.rules,observable=True)
+        evaluated=self._evaluated_local()
         from cdea_workload_discovery import aggregate_only_discovery_targets
         deferred=aggregate_only_discovery_targets(evaluated)
         planned=candidate_choices(evaluated,self.ledger,self.registry,self.tools.remaining,
