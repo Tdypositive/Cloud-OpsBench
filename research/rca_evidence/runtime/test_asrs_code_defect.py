@@ -44,6 +44,56 @@ class CodeDefectTest(unittest.TestCase):
         self.assertTrue(all(o["basis"]==1 for o in i["next_checks"]))
         self.assertEqual(len(listed_source_inquiries(self.ledger)[0]),2)
 
+    def test_scoped_alert_enables_binding_read_without_source_listing(self):
+        from pydantic import BaseModel
+        from advisor_plan import admit_read_batch
+        class AppArgs(BaseModel):
+            app_name: str
+        class ResourceArgs(BaseModel):
+            namespace: str
+            resource_type: str
+            name: str
+        registry={"GetAppYAML":SimpleNamespace(args_schema=AppArgs),
+                  "DescribeResource":SimpleNamespace(args_schema=ResourceArgs)}
+        for app in ("demo","renamed"):
+            self.ledger=EvidenceLedger("boutique")
+            raw={"status":"has_anomalies","alert_count":2,"alerts":[
+                {"type":"Service","name":app,"status":"ABNORMAL",
+                 "time_range":"2025-12-25 23:59:00 ~ 2025-12-26 00:01:00",
+                 "evidence":["LATENCY_DEGRADATION [Slow Response] | increased"]},
+                {"type":"Node","name":"other","status":"ABNORMAL",
+                 "time_range":"invalid","evidence":["unknown"]}]}
+            add(self.ledger,"GetAlerts",{},json.dumps(raw))
+            for cause in CAUSES:
+                c,i=self.candidate(cause,target="app/"+app)
+                self.assertTrue(all(v=="unknown" for v in c.conditions.values()))
+                self.assertEqual(i["next_check_obligations"],["B"])
+                admitted,rejected=admit_read_batch(i["next_checks"],self.ledger,registry)
+                self.assertFalse(rejected)
+                self.assertEqual(len(admitted),2)
+            self.assertFalse(self.candidate(target="app/foreign")[1]["next_checks"])
+            add(self.ledger,"GetAppYAML",{"app_name":app},manifest(app))
+            c,i=self.candidate(target="app/"+app)
+            self.assertEqual(c.binding.positive,{2})
+            self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+            self.assertFalse(i["next_checks"])
+
+    def test_alert_binding_anchor_rejects_bad_and_conflicting_scope(self):
+        from asrs_code_defect import scoped_alert_binding_anchor
+        raw={"status":"has_anomalies","alert_count":1,"alerts":[
+            {"type":"Service","name":"demo","status":"ABNORMAL",
+             "time_range":"2025-12-25 23:59:00 ~ 2025-12-26 00:01:00",
+             "evidence":["LATENCY_DEGRADATION [Slow Response] | increased"]}]}
+        add(self.ledger,"GetAlerts",{},json.dumps(raw|{"alert_count":2}))
+        self.assertIsNone(scoped_alert_binding_anchor(self.ledger,"demo"))
+        self.ledger=EvidenceLedger("boutique")
+        add(self.ledger,"GetAlerts",{},json.dumps(raw))
+        self.assertEqual(scoped_alert_binding_anchor(self.ledger,"demo"),1)
+        self.assertIsNone(scoped_alert_binding_anchor(self.ledger,"other"))
+        add(self.ledger,"GetAlerts",{},json.dumps(raw|{"alert_count":0,"alerts":[]}))
+        self.assertIsNone(scoped_alert_binding_anchor(self.ledger,"demo"))
+        self.assertFalse(self.candidate()[1]["next_checks"])
+
     def test_binding_and_material_reads_not_mechanism_or_link_proof(self):
         add(self.ledger,"GetAppYAML",{"app_name":"demo"},manifest())
         c,i=self.candidate()

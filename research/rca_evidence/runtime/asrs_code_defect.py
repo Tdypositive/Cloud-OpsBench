@@ -85,6 +85,24 @@ def app_binding(ledger,app):
     return Finding(frozenset(refs)),[manifest,description]
 
 
+def scoped_alert_binding_anchor(ledger, app):
+    """A validated same-app alert may justify identity acquisition only.
+
+    An aggregate alert is not a deployment identity or causal finding.
+    Preserve conflicting, malformed, ambiguous and foreign-scope boundaries.
+    """
+    from code_semantic_review import scoped_service_alerts
+    readings=[(e["step"],raw) for e,raw in observed_rows(ledger)
+              if e["tool"]=="GetAlerts" and not e["args"]]
+    ref,raw=same_read(readings)
+    if type(ref) is not int or ref==0 or raw is None:
+        return None
+    scoped=scoped_service_alerts(raw,app)
+    if scoped is not None and scoped["rows"]:
+        return ref
+    return None
+
+
 def code_conditions(ledger,proposal,*,observable=False):
     cause,target=proposal["root_cause"],proposal["fault_object"]
     b=m=l=x=Finding()
@@ -128,14 +146,15 @@ def code_conditions(ledger,proposal,*,observable=False):
                               e["args"].get("namespace")==ledger.namespace)) for e in ledger.entries)]
                     if offers:
                         info.update(next_checks=offers,advisor_read_alternatives=[[o] for o in offers])
-        elif b.verdict=="unknown" and m.verdict=="unknown" and scope["listing_refs"]:
-            basis=scope["listing_refs"][-1]
+        elif b.verdict=="unknown" and m.verdict=="unknown":
+            basis=(scope["listing_refs"][-1] if scope["listing_refs"]
+                   else scoped_alert_binding_anchor(ledger,app))
             offers=[]
-            if predicates and not any(predicates[0](e) for e in ledger.entries):
+            if basis is not None and predicates and not any(predicates[0](e) for e in ledger.entries):
                 offers.append(check("GetAppYAML",{"app_name":app},basis,
                     "An exact Deployment manifest binds the listed application.",
                     "The returned manifest does not establish application identity."))
-            if predicates and ledger.namespace and not any(predicates[1](e) for e in ledger.entries):
+            if basis is not None and predicates and ledger.namespace and not any(predicates[1](e) for e in ledger.entries):
                 offers.append(check("DescribeResource",{"namespace":ledger.namespace,
                     "resource_type":"deployments","name":app},basis,
                     "An exact scoped Deployment description binds the listed application.",

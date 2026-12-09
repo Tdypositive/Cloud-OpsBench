@@ -213,15 +213,18 @@ def performance_conditions(ledger, proposal, *, observable=False):
             info["performance_object_binding"]={"refs":sorted(b.positive),
                 "paths":sorted(set(paths)|({"scoped_pod_app_label"} if pods else set())),
                 "scope":"application_identity_not_individual_pod_metric_attribution"}
-        elif rows and type(context["source_ref"]) is int:
+        else:
+            from asrs_code_defect import scoped_alert_binding_anchor
+            anchor=(context["source_ref"] if rows and type(context["source_ref"]) is int
+                    else scoped_alert_binding_anchor(ledger,app))
             offers=[]
-            if not attempts:
-                offers.append(check("GetAppYAML",{"app_name":app},context["source_ref"],
+            if anchor is not None and not attempts:
+                offers.append(check("GetAppYAML",{"app_name":app},anchor,
                     "An exact same-namespace Deployment manifest binds the application object.",
                     "The returned manifest cannot establish the application identity."))
-            if namespace and not describe_attempts:
+            if anchor is not None and namespace and not describe_attempts:
                 offers.append(check("DescribeResource",{"namespace":namespace,
-                    "resource_type":"deployments","name":app},context["source_ref"],
+                    "resource_type":"deployments","name":app},anchor,
                     "An exact scoped Deployment description binds the application object.",
                     "The returned description cannot establish the application identity."))
             if offers:

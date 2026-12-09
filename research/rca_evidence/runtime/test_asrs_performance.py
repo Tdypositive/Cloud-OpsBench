@@ -89,6 +89,30 @@ class PerformanceTest(unittest.TestCase):
         self.assertTrue(all(v=="unknown" for v in candidate.conditions.values()))
         self.assertNotIn("mechanism_indication",performance_conditions(ledger,proposal)[1])
 
+    def test_scoped_valid_alert_can_anchor_identity_read_despite_foreign_invalid_row(self):
+        from evidence_ledger import EvidenceLedger
+        from test_asrs_code_defect import add, manifest
+        sample=self.numeric_sample()
+        sample["alerts"][1]["time_range"]="invalid"
+        self.assertIsNone(alert_rows(json.dumps(sample)))
+        ledger=EvidenceLedger("demo")
+        add(ledger,"GetAlerts",{},json.dumps(sample))
+        for cause in ("pod_cpu_overload","pod_network_delay"):
+            proposal={"root_cause":cause,"fault_object":"app/app"}
+            c,i=performance_conditions(ledger,proposal,observable=True)
+            self.assertTrue(all(v=="unknown" for v in c.conditions.values()))
+            self.assertEqual(i["next_check_obligations"],["B"])
+            self.assertEqual({o["tool"] for o in i["next_checks"]},{"GetAppYAML","DescribeResource"})
+            self.assertTrue(all(o["basis"]==1 for o in i["next_checks"]))
+            self.assertNotIn("mechanism_indication",i)
+            foreign,_=performance_conditions(ledger,proposal|{"fault_object":"app/other"},observable=True)
+            self.assertEqual(foreign.binding.verdict,"unknown")
+        add(ledger,"GetAppYAML",{"app_name":"app"},manifest("app","demo"))
+        c,i=performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},observable=True)
+        self.assertEqual(c.binding.positive,{2})
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+        self.assertNotIn("mechanism_indication",i)
+
     def test_binding_is_independent_of_selected_performance_mechanism(self):
         from evidence_ledger import EvidenceLedger
         ledger=EvidenceLedger("demo")
