@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: c6e3a796401b3d39b5f1fe010a2d2290279a0111
+          ref: 62534c963b96d707c8503fce4e286c5f69acdb8c
           path: mining-code
           persist-credentials: false
       - uses: actions/setup-python@v5
