@@ -240,7 +240,11 @@ def main():
             assert all(MARKER not in kw["messages"][0]["content"] for kw in reference)
             assert MARKER in diagnostics[3]["messages"][0]["content"]
             assert result["status"]=="accept" and result["predictions"]==draft["top_3_predictions"]
-            assert all(MARKER not in kw["messages"][0]["content"] for kw in diagnostics[4:])
+            assert MARKER not in diagnostics[4]["messages"][0]["content"]
+            # A new immutable-receipt loop may occur after the old skill
+            # cycle has ended. Its warning must be newly scoped, not a
+            # persistent warning about the earlier skill selection.
+            assert all("Symptom selection has returned" not in kw["messages"][0]["content"] for kw in diagnostics[4:])
             print(json.dumps({"native_skill_cycle":"warning_then_normal_investigation","baseline_unchanged":True,
                               "synthetic_submit":False,"live_model_requests":0}))
         if stall_fixture:
@@ -250,17 +254,21 @@ def main():
             assert len(recovery)==1
             ledger=json.loads((out/"ledger.json").read_text())
             automatic=[r for r in ledger if r["step"]<0 and r["status"]=="observed"]
-            assert len(automatic)==1 and automatic[0]["tool"]=="GetSourceCode"
+            assert len(automatic)==len(paths)
+            assert all(r["tool"]=="GetSourceCode" for r in automatic)
+            assert {r["args"]["file_path"] for r in automatic}==set(paths)
+            assert sum(a.get("trigger")=="selected_comparison_batch_continuation" and a["status"]=="read" for a in advice)==len(paths)-1
             prompt=diagnostics[6]["messages"][0]["content"]
             assert MARKER in prompt and "A scoped CDEA recovery read was attempted" in prompt
             receipts=json.loads((out/"observations.json").read_text())
-            raw=next(r for r in receipts if r["step"]==automatic[0]["step"])
             section=json.loads(prompt.rsplit("## Recorded CDEA automatic observations\n",1)[1])
-            assert any(x["ref"]==raw["step"] and x["observation"]==raw["observation"] for x in section)
+            for entry in automatic:
+                raw=next(r for r in receipts if r["step"]==entry["step"])
+                assert any(x["ref"]==raw["step"] and x["observation"]==raw["observation"] for x in section)
             assert result["predictions"]==draft["top_3_predictions"]
             assert all(MARKER not in kw["messages"][0]["content"] for kw in reference)
             print(json.dumps({"native_stall_acquisition":True,"actual_observed_receipt":True,
-                              "receipt_in_next_prompt":True,"recovery_reads":1,"live_model_requests":0}))
+                              "receipt_in_next_prompt":True,"recovery_reads":1,"completed_comparison_reads":len(automatic),"live_model_requests":0}))
         if duplicate_fixture or loop_fixture:
             native_trace=json.loads((out/"trace.json").read_text())
             reused=[s for s in native_trace["steps"] if s.get("action_name")=="ReuseObservation"]
