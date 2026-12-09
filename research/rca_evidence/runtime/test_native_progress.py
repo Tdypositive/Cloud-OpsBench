@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from native_progress import NativeProgress,guidance,MARKER
+from native_progress import NativeProgress,guidance,MARKER,NO_PROGRESS_INTERVAL
 
 class NativeProgressTest(unittest.TestCase):
     def setUp(self):
@@ -45,6 +45,44 @@ class NativeProgressTest(unittest.TestCase):
         self.skill("a")
         self.add("internal","ReuseObservation")
         self.assertEqual(self.skill("a"),"repeated_symptom_selection_without_new_evidence")
+
+    def test_mixed_stagnation_not_limited_to_exact_repetition(self):
+        actions=[("invalid",None,{},"bad format"),
+                 ("internal","SelectSymptom",{"symptom_id":"a"},None),
+                 ("tool","DescribeResource",{"name":"a"},"missing"),
+                 ("internal","SelectSymptom",{"symptom_id":"b"},None),
+                 ("tool","DescribeResource",{"name":"b"},"missing"),
+                 ("internal","ReuseObservation",{},None)]
+        self.assertEqual(len(actions),NO_PROGRESS_INTERVAL)
+        for action in actions[:-1]:
+            self.assertIsNone(self.add(*action))
+        warning=self.add(*actions[-1])
+        self.assertEqual(warning,"extended_investigation_without_new_evidence")
+        self.assertIn("not a stopping condition",guidance(warning))
+        self.assertIsNone(self.add("internal","ReuseObservation"))
+
+    def test_identical_receipt_does_not_reset_general_interval(self):
+        receipt={"status":"observed","error":None,"tool":"GetAlerts",
+                 "args":{},"observation_sha256":"same"}
+        self.ledger.entries.append(receipt)
+        self.assertIsNone(self.progress.update(self.state,self.ledger))
+        for i in range(NO_PROGRESS_INTERVAL):
+            self.ledger.entries.append(dict(receipt))
+            warning=self.add("internal","ReuseObservation")
+            if i<NO_PROGRESS_INTERVAL-1:
+                self.assertIsNone(warning)
+        self.assertEqual(warning,"extended_investigation_without_new_evidence")
+
+    def test_novel_evidence_resets_general_interval(self):
+        for _ in range(NO_PROGRESS_INTERVAL-1):
+            self.assertIsNone(self.add("internal","ReuseObservation"))
+        self.ledger.entries.append({"status":"observed","error":None,"tool":"GetAlerts",
+                                    "args":{},"observation_sha256":"new"})
+        self.assertIsNone(self.add("tool","GetAlerts"))
+        for _ in range(NO_PROGRESS_INTERVAL-1):
+            self.assertIsNone(self.add("internal","ReuseObservation"))
+        self.assertEqual(self.add("internal","ReuseObservation"),
+                         "extended_investigation_without_new_evidence")
 
 if __name__=="__main__":
     unittest.main()
