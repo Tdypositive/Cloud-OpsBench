@@ -10,7 +10,7 @@ never establishes independently measured execution or global exclusion.
 import json
 from collections import defaultdict
 from asrs_code_defect import CAUSES
-from asrs_performance import alert_rows
+from asrs_performance import alert_rows,KINDS
 from asrs_scheduling import observed_rows
 from observation_helpers import decode_log
 from performance_semantic_review import digest,MAX_FILES,MAX_SOURCE_CHARS
@@ -44,7 +44,9 @@ def effect_context(ledger,app):
             for row,p in zip(data["alerts"],parsed,strict=True):
                 if p["target"]=="app/"+app and set(p["categories"])&{"service_latency","request_rate_drop","success_rate_drop"}:
                     for line in row["evidence"]:
-                        effects.append({"ref":ref,"source":tool,"text":line,"window":p["window"]})
+                        effects.append({"ref":ref,"source":tool,"text":line,"window":p["window"],
+                                        "effect_eligible":KINDS.get(line.partition(" | ")[0]) in
+                                            {"service_latency","request_rate_drop","success_rate_drop"}})
         elif tool=="GetErrorLogs":
             if not isinstance(data,dict):
                 continue
@@ -71,10 +73,10 @@ def effect_context(ledger,app):
                     if isinstance(level,str) and level.lower() in {"warn","warning","error","fatal","critical"} and isinstance(msg,str) and msg.strip():
                         effects.append({"ref":ref,"source":tool,"text":line})
     unique={json.dumps(e,sort_keys=True,ensure_ascii=False):e for e in effects}
-    effects=[unique[k] for k in sorted(unique)]
+    effects=[dict(unique[k],effect_eligible=unique[k].get("effect_eligible",True)) for k in sorted(unique)]
     if len(effects)>MAX_EFFECTS or sum(len(e["text"]) for e in effects)>MAX_EFFECT_CHARS:
         return {"status":"effect_context_limit","effects":[]}
-    return {"status":"positive_scoped_effect" if effects else "no_positive_scoped_effect","effects":effects}
+    return {"status":"positive_scoped_effect" if any(e["effect_eligible"] for e in effects) else "no_positive_scoped_effect","effects":effects}
 
 
 def prepare_packet(ledger,candidate,info):
@@ -140,7 +142,7 @@ def review_prompt(packet):
             "mechanism_indicated, no_specific_mechanism, or unknown; for mechanism_indicated use a candidate "
             "cause and exact whole-line quote at 1-based inclusive line numbers, otherwise cause and quote "
             "fields null), effect_id and effect_quote (for code_more_supported cite a nonempty exact substring "
-            "of the corresponding effect text, otherwise both null), rationale. Keep file reasons <=200 "
+            "of the corresponding effect text marked effect_eligible true, otherwise both null), rationale. Keep file reasons <=200 "
             "characters and rationale <=600. No independent causal proof or acceptance is authorized.\n"
             +json.dumps(packet,ensure_ascii=False,sort_keys=True))
 
@@ -188,7 +190,7 @@ def validate_response(packet,response):
         quote=response["effect_quote"]
         if (not isinstance(cause,str) or cause not in CAUSES or not positive
                 or any(p["cause"]!=cause for p in positive) or unknown
-                or type(effect_id) is not int or effect_id not in effects or not isinstance(quote,str)
+                or type(effect_id) is not int or effect_id not in effects or not effects[effect_id]["effect_eligible"] or not isinstance(quote,str)
                 or not quote.strip() or quote not in effects[effect_id]["text"]):
             return None
         effect_ref=effects[effect_id]["ref"]
@@ -218,6 +220,6 @@ def packet_qualification(packet,review,candidate):
     if (review.get("reviewed_source_count")!=len(packet["sources"]) or review.get("unknown_source_count")!=0
             or not review.get("code_indications") or any(r.get("cause")!=cause for r in review["code_indications"])):
         reasons.append("source_comparison_unvalidated")
-    if (review.get("effect_id"),review.get("effect_ref")) not in {(e["id"],e["ref"]) for e in packet["effects"]}:
+    if (review.get("effect_id"),review.get("effect_ref")) not in {(e["id"],e["ref"]) for e in packet["effects"] if e["effect_eligible"]}:
         reasons.append("positive_effect_citation_unvalidated")
     return {"qualified":not reasons,"reasons":reasons,"scope":"source_effect_comparative_support_not_execution_proof"}
