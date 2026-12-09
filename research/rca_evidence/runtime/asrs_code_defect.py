@@ -74,6 +74,23 @@ def code_conditions(ledger,proposal,*,observable=False):
             info["semantic_source_checks"]=semantic_source_checks(ledger,app,min(b.positive))
             info["code_review_readiness"]=("displayed_sources_available_not_causal_proof"
                 if scope["status"]=="all_listed_sources_observed" else "displayed_source_scope_incomplete")
+            # After completing displayed source, obtain a scoped positive
+            # runtime effect if one has not been observed. These are
+            # semantic-review inputs, never native M/L evidence.
+            if scope["status"]=="all_listed_sources_observed":
+                from code_semantic_review import effect_context
+                effect=effect_context(ledger,app)
+                info["code_effect_context_status"]=effect["status"]
+                if effect["status"]=="no_positive_scoped_effect":
+                    options=[("GetAlerts",{}),("GetErrorLogs",{"namespace":ledger.namespace,"service_name":app})]
+                    offers=[check(tool,args,min(b.positive),
+                        "A scoped runtime anomaly may support comparison with the displayed mechanism.",
+                        "The observation may leave effect attribution unresolved.")
+                        for tool,args in options if not any(e["tool"]==tool and
+                            (tool=="GetAlerts" or (e["args"].get("service_name")==app and
+                              e["args"].get("namespace")==ledger.namespace)) for e in ledger.entries)]
+                    if offers:
+                        info.update(next_checks=offers,advisor_read_alternatives=[[o] for o in offers])
         elif b.verdict=="unknown" and m.verdict=="unknown" and scope["listing_refs"]:
             basis=scope["listing_refs"][-1]
             offers=[]
