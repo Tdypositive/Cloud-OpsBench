@@ -115,3 +115,42 @@ def evidence_index_prompt(ledger):
             "Incomplete, absent or conflicting inputs do not refute a hypothesis. "
             "Use the original observations and normal diagnostic protocol; do not reread merely to inspect them.\n"
             +json.dumps(index,ensure_ascii=False,sort_keys=True))
+
+
+def scoped_effect_inquiries(ledger):
+    """One fresh alert channel for complete, bound source investigations.
+
+    A container termination is a real abnormal effect but alone does not
+    discriminate memory-demand mechanisms from resource configuration.
+    Only complete displayed-source coverage with independently bound
+    identity and OOM-only eligible context justifies this extra input.
+    No candidate, causal finding, or requirement to stop is produced.
+    """
+    from asrs_scheduling import observed_rows,check
+    from asrs_code_defect import app_binding
+    from performance_code_scope import listed_paths,ledger_source_scope
+    from code_semantic_review import effect_context
+    # A native alert snapshot is global; one attempt covers this input
+    # channel. Do not retry an unavailable, empty or failed response.
+    if any(e["tool"]=="GetAlerts" for e in ledger.entries):
+        return []
+    apps=sorted({e["args"].get("app_name") for e,raw in observed_rows(ledger)
+                 if e["tool"]=="ListCodeFiles" and listed_paths(raw,e["args"].get("app_name"))})
+    batches=[]
+    for app in apps:
+        binding,_=app_binding(ledger,app)
+        if binding.verdict!="supported":
+            continue
+        if ledger_source_scope(ledger,app)["status"]!="all_listed_sources_observed":
+            continue
+        effect=effect_context(ledger,app)
+        positive=[e for e in effect["effects"] if e["effect_eligible"]]
+        if (effect["status"]!="positive_scoped_effect" or not positive
+                or any(e.get("effect_kind")!="scoped_container_oom" for e in positive)):
+            continue
+        # The original Pod receipt anchors the missing effect channel.
+        # The subsequent local effect parser still checks app scope.
+        batches.append([check("GetAlerts",{},min(e["ref"] for e in positive),
+            "A captured service metric anomaly may provide additional context for comparing the observed source and termination.",
+            "The alert snapshot may provide no additional scoped effect; the mechanism remains unresolved.")])
+    return batches

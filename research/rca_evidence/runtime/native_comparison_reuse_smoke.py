@@ -69,6 +69,11 @@ def main():
                 assert target["source_status"]=="all_listed_sources_observed"
                 assert target["observed_files"]==len(paths)
                 assert any(r.get("kind")=="scoped_container_oom" for r in target["positive_effects"])
+                alerts=[r for r in automatic if r["tool"]=="GetAlerts"]
+                assert len(alerts)==1
+                assert any(r["ref"]==alerts[0]["ref"] for r in target["positive_effects"])
+                assert not any(r.get("compatible_code_causes") for r in target["positive_effects"]
+                               if r.get("kind")=="scoped_container_oom")
                 # The CDEA-only arm must preserve native Submit semantics.
                 # These are controlled hypotheses, not a measured result.
                 tool,args="Submit",{"key_evidence_summary":"Controlled receipt-delivery fixture only.",
@@ -96,11 +101,13 @@ def main():
         reads=[r for r in advice if r["status"]=="read"]
         assert submitted and result["status"]=="accept"
         assert json.loads((out/"reviews.json").read_text())==[]
-        assert len(reads)==len(paths)+1
+        assert len(reads)==len(paths)+2
         assert reads[0]["read"]["action"]["tool"]=="ListCodeFiles"
-        assert all(r["trigger"]=="selected_comparison_batch_continuation" for r in reads[1:])
+        assert all(r["trigger"]=="selected_comparison_batch_continuation" for r in reads[1:-1])
+        assert reads[-1]["trigger"]=="missing_independent_effect_channel"
+        assert reads[-1]["read"]["action"]["tool"]=="GetAlerts"
         assert not any(r.get("trigger")=="investigation_stall" for r in advice)
-        assert result["tools"]==len(paths)+3
+        assert result["tools"]==len(paths)+4
         assert result["model_calls"]==len(prompts)
         assert len(prompts)==3 and verify_reuse(trace,ledger,0,cdea=True)==0
         # The historical engine binds restored imports to a temporary
@@ -115,12 +122,13 @@ def main():
         assert effect["cdea_read_attempts"]==len(reads)
         assert effect["usable_observations"]==len(reads)
         assert effect["live_model_requests"]==0
-        assert effect["usable_reads_with_source_input_progress"]==len(reads)
+        assert effect["usable_reads_with_source_input_progress"]==len(paths)+1
         assert effect["displayed_source_batches_completed"]==1
         assert effect["new_displayed_files"]==len(paths)
         print(json.dumps({"native_comparison_effect_audit":{k:v for k,v in effect.items() if k!="reads"}}))
         print(json.dumps({"native_comparison_batch_without_model_reread":True,"source_files":len(paths),
             "automatic_reads":len(reads),"reused_receipts":0,"stall_triggers":0,
+            "missing_effect_channel_reads":1,"effect_receipt_visible":True,
             "actual_tool_calls":result["tools"],"live_model_requests":0,
             "semantic_correctness_claimed":False}))
 

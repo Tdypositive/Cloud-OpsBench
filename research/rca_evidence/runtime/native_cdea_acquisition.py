@@ -47,6 +47,7 @@ class NativeCDEA:
         self.last_native_ref=None
         self.recovery_versions=set()
         self.consumed_comparison_receipts=set()
+        self.effect_context_versions=set()
 
     def advance(self,remaining_models):
         # No acquisition without a new actual native observation. Negative
@@ -107,6 +108,24 @@ class NativeCDEA:
             completed+=1
         return completed
 
+    def complete_effect_context(self,remaining_models):
+        """Acquire at most one fresh missing effect channel, no extra LLM call."""
+        from native_semantic_acquisition import scoped_effect_inquiries
+        from native_stop_recovery import evidence_version
+        if remaining_models<1 or self.tools.remaining<=0:
+            return None
+        offers=scoped_effect_inquiries(self.ledger)
+        if not offers:
+            return None
+        version=evidence_version(self.ledger)
+        if not version or version in self.effect_context_versions:
+            return None
+        self.effect_context_versions.add(version)
+        record={"source_step":self.last_native_ref,"trigger":"missing_independent_effect_channel",
+                "status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=False,effect_context_offers=offers)
+
     def advance_reused_comparison(self,step,remaining_models):
         """One fresh scoped comparison read after actual reuse of our latest receipt.
 
@@ -156,7 +175,7 @@ class NativeCDEA:
         self.records.append(record)
         return self._acquire(record,remaining_models,recovery=True)
 
-    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None):
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None):
         if remaining_models<1 or self.tools.remaining<=0:
             record["status"]="budget"
             return None
@@ -170,6 +189,17 @@ class NativeCDEA:
         from asrs_code_defect import listed_source_inquiries,oom_source_inquiries
         planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining,
                                        scoped_source_offers=listed_source_inquiries(self.ledger)+oom_source_inquiries(self.ledger))
+        if effect_context_offers is not None:
+            # Preserve higher-priority independent tests and already
+            # offered source batches. This input may precede speculative
+            # discovery only. No mandatory causal/competition credit.
+            if planned and any(c.condition_groups or c.decision_groups or c.competition_groups
+                    or c.role=="semantic_comparison_input" for c in planned[1]):
+                record["status"]="higher_priority_observation_pending"
+                return None
+            from native_semantic_acquisition import semantic_input_choices
+            planned=semantic_input_choices([],self.ledger,self.registry,self.tools.remaining,
+                scoped_source_offers=effect_context_offers)
         if planned is None:
             return None
         question,checks,refs=planned

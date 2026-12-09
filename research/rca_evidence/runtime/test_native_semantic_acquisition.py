@@ -101,5 +101,63 @@ class EvidenceIndexTest(unittest.TestCase):
         self.assertEqual(row["positive_effects"],[])
 
 
+class EffectChannelTest(unittest.TestCase):
+    def complete_oom_source(self,complete=True):
+        from evidence_ledger import EvidenceLedger
+        from test_asrs_code_defect import add,listing
+        ledger=EvidenceLedger("boutique")
+        pod=("Name: demo-123\nNamespace: boutique\nLabels: app=demo\n"
+             "Status: Running\nControlled By: ReplicaSet/demo-123\n"
+             "Containers:\n  main:\n    Last State: Terminated\n      Reason: OOMKilled\n")
+        add(ledger,"DescribeResource",{"resource_type":"pods","namespace":"boutique","name":"demo-123"},pod)
+        add(ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo")
+        if complete:
+            add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"helper.go"},"package demo")
+        return ledger
+
+    def test_only_complete_bound_oom_source_admits_one_metric_channel(self):
+        from advisor_plan import admit_read_batch
+        from native_semantic_acquisition import scoped_effect_inquiries,semantic_input_choices
+        ledger=self.complete_oom_source()
+        offers=scoped_effect_inquiries(ledger)
+        self.assertEqual(len(offers),1)
+        self.assertEqual(offers[0][0]["tool"],"GetAlerts")
+        self.assertEqual(offers[0][0]["basis"],1)
+        registry={"GetAlerts":SimpleNamespace(args_schema=None)}
+        self.assertTrue(admit_read_batch(offers[0],ledger,registry)[0])
+        plan=semantic_input_choices([],ledger,registry,1,scoped_source_offers=offers)
+        check,=plan[1]
+        self.assertEqual(check.role,"semantic_comparison_input")
+        self.assertFalse(check.condition_groups or check.decision_groups or check.competition_groups)
+        self.assertIsNone(semantic_input_choices([],ledger,{},1,scoped_source_offers=offers))
+        self.assertIsNone(semantic_input_choices([],ledger,registry,0,scoped_source_offers=offers))
+        self.assertEqual(scoped_effect_inquiries(self.complete_oom_source(False)),[])
+
+    def test_no_repeat_after_attempt_or_when_additional_effect_already_present(self):
+        import json
+        from test_asrs_code_defect import add
+        from native_semantic_acquisition import scoped_effect_inquiries
+        ledger=self.complete_oom_source()
+        add(ledger,"GetAlerts",{},"unavailable",error="failed")
+        self.assertEqual(scoped_effect_inquiries(ledger),[])
+        ledger=self.complete_oom_source()
+        add(ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"demo"},
+            json.dumps({"total_log_count":2,"total_errors":1,
+                        "patterns":[{"count":1,"sample":"request failed"}]}))
+        self.assertEqual(scoped_effect_inquiries(ledger),[])
+
+    def test_conflicting_source_or_identity_never_triggers_effect_read(self):
+        from test_asrs_code_defect import add
+        from native_semantic_acquisition import scoped_effect_inquiries
+        ledger=self.complete_oom_source()
+        add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"different")
+        self.assertEqual(scoped_effect_inquiries(ledger),[])
+        ledger=self.complete_oom_source()
+        args=ledger.entries[0]["args"]
+        add(ledger,"DescribeResource",args,ledger.raw(1).replace("OOMKilled","Completed"))
+        self.assertEqual(scoped_effect_inquiries(ledger),[])
+
+
 if __name__=="__main__":
     unittest.main()

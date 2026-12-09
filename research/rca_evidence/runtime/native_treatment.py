@@ -121,6 +121,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                         if acquired is None and state.history:
                             acquired=acquisition.advance_reused_comparison(state.history[-1],agent.remaining)
                         acquisition.complete_comparison_batch(acquired,agent.remaining)
+                        effect_read=acquisition.complete_effect_context(agent.remaining)
+                        if acquired is None:
+                            acquired=effect_read
                     view,_=project_state(state,ledger) if cdea else (state,[])
                     prompt=base.build(view)
                     if held_feedback is not None:
@@ -134,6 +137,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                             if recovery is not None:
                                 prompt+="\nA scoped CDEA recovery read was attempted; inspect its actual recorded return below before choosing the next action."
                                 acquisition.complete_comparison_batch(recovery,agent.remaining)
+                                acquisition.complete_effect_context(agent.remaining)
                                 progress.update(state,ledger)
                     if cdea:
                         from native_semantic_acquisition import evidence_index_prompt
