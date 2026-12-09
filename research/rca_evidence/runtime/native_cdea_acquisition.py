@@ -319,6 +319,10 @@ class NativeCDEA:
                 or action_key(wire["tool"],args) in prior):
             record["status"]="dependency_action_not_currently_admissible"
             return None
+        record["selected_basis"]={"basis_refs":list(plan["basis_refs"]),
+            "declared_tests":[],"declared_competition_test":False,
+            "declared_decision_test":False,"role":"conditional_comparison_input",
+            "comparison_goal":plan.get("comparison_goal")}
         from shared_gap_loop import append_observation
         read=execute_planned_read(self.ledger,self.tools,{"tool":wire["tool"],"arguments":args},
                                   append=append_observation)
