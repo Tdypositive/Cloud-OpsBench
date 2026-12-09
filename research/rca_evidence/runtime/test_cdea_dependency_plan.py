@@ -174,5 +174,66 @@ class DependencyContinuationTests(unittest.TestCase):
         self.assertIsNone(second)
 
 
+class ProactiveDependencyTests(unittest.TestCase):
+    def setUp(self):
+        self.ledger=EvidenceLedger("boutique")
+        self.registry=registry("GetAlerts","GetAppYAML","GetErrorLogs","GetServiceDependencies")
+
+    def quantitative(self):
+        add(self.ledger,"GetAlerts",{},json.dumps({"status":"has_anomalies","alert_count":1,"alerts":[
+            {"type":"Service","name":"demo","status":"ABNORMAL",
+             "time_range":"2025-12-25 23:59:00 ~ 2025-12-26 00:01:00",
+             "evidence":["RESOURCE_SATURATION [cpu_cfs] | Val: 5.50s (Throttled)",
+                         "RESOURCE_SATURATION [cpu core] | Normal=0.20 cores -> Current=0.80 cores (+300%)",
+                         "LATENCY_DEGRADATION [Slow Response] | p99latency: Normal=10ms -> Current=40ms (+300%)"]}]}))
+
+    def test_generic_latency_remains_recovery_only(self):
+        alert(self.ledger)
+        self.assertIsNone(dependency_plan(self.ledger,self.registry,5,proactive=True)["wire"])
+        self.assertIsNotNone(dependency_plan(self.ledger,self.registry,5)["wire"])
+
+    def test_quantitative_signal_only_admits_complementary_configuration(self):
+        self.quantitative()
+        plan=dependency_plan(self.ledger,self.registry,5,proactive=True)
+        self.assertEqual(plan["wire"],{"tool":"GetAppYAML","arguments":{"app_name":"demo"}})
+        self.assertEqual(plan["basis_refs"],[1])
+        self.assertEqual(len(plan["decision"]["branches"]),1)
+        add(self.ledger,"GetAppYAML",{"app_name":"demo"},manifest())
+        self.assertIsNone(dependency_plan(self.ledger,self.registry,5,proactive=True)["wire"])
+
+    def test_exact_scoped_oom_without_source_listing(self):
+        add(self.ledger,"DescribeResource",{"resource_type":"pods","namespace":"boutique","name":"demo-123"},
+            "Name: demo-123\nNamespace: boutique\nLabels: app=demo\n"
+            "Status: Running\nControlled By: ReplicaSet/demo-123\n"
+            "Containers:\n  main:\n    Last State: Terminated\n      Reason: OOMKilled\n")
+        plan=dependency_plan(self.ledger,self.registry,5,proactive=True)
+        self.assertEqual(plan["wire"],{"tool":"GetAppYAML","arguments":{"app_name":"demo"}})
+        self.assertEqual(plan["basis_refs"],[1])
+
+    def test_conflict_or_missing_registry_does_not_trigger(self):
+        self.quantitative()
+        self.assertIsNone(dependency_plan(self.ledger,registry("GetAlerts"),5,proactive=True)["wire"])
+        alert(self.ledger)
+        self.assertIsNone(dependency_plan(self.ledger,self.registry,5,proactive=True)["wire"])
+
+    def test_fresh_native_path_respects_ordinary_plan_and_no_repeat(self):
+        from native_cdea_acquisition import NativeCDEA
+        self.quantitative()
+        planner=NativeCDEA(self.ledger,SimpleNamespace(remaining=5),self.registry,None,{})
+        with patch.object(planner,"_plan",return_value=(None,0)), patch.object(planner,"_dependency_recovery",return_value={"status":"read"}) as execute:
+            self.assertEqual(planner.advance(2),{"status":"read"})
+            self.assertIsNone(planner.advance(2))
+            execute.assert_called_once()
+            self.assertEqual(execute.call_args.kwargs["plan"]["wire"]["tool"],"GetAppYAML")
+
+    def test_normal_path_preserves_existing_offer(self):
+        from native_cdea_acquisition import NativeCDEA
+        self.quantitative()
+        planner=NativeCDEA(self.ledger,SimpleNamespace(remaining=5),self.registry,None,{})
+        with patch.object(planner,"_plan",return_value=(("ordinary",[],[]),0)), patch.object(planner,"_dependency_recovery") as execute:
+            self.assertIsNone(planner.advance(2))
+            execute.assert_not_called()
+
+
 if __name__=="__main__":
     unittest.main()
