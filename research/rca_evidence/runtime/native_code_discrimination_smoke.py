@@ -155,9 +155,19 @@ def main(positive):
         submitted_steps=[s for s in trace["steps"] if s["action_type"]=="submit"
                          or (s["action_type"]=="internal" and s["action_name"]=="ReviewSubmission")]
         journal=[json.loads(line) for line in (out/"model.jsonl").read_text().splitlines()]
-        model_submits=[r for r in journal if r.get("request_kind")=="diagnostic"
-                       and isinstance(r.get("text"),str)
-                       and "\nAction: Submit\n" in r["text"]]
+        # Archived diagnostic requests have no uniform request_kind tag.
+        # Align every actual diagnostic prompt to its captured journal hash,
+        # then parse its returned action and exact JSON. Review responses
+        # cannot masquerade as a diagnostic submission.
+        from hashlib import sha256
+        diagnostic_rows=[r for r in journal if r.get("request_kind")!="performance_semantic_shadow"
+                         and isinstance(r.get("text"),str) and r["text"].startswith("Thought: Controlled integration.\n")]
+        assert len(diagnostic_rows)==len(diagnostics)
+        assert [r["prompt_sha256"] for r in diagnostic_rows]==[sha256(q.encode()).hexdigest() for q in diagnostics]
+        model_submits=[r for r in diagnostic_rows if "\nAction: Submit\n" in r["text"]]
+        assert all(r["status"]=="received" and r["finish_reason"]=="stop"
+                   and json.loads(r["text"].split("\nAction Input: ",1)[1])==draft
+                   for r in model_submits)
         print(json.dumps({"native_discrimination_final_witness":{
             "status":result["status"],"actions":[(s["step_id"],s["action_type"],s["action_name"]) for s in trace["steps"]],
             "event_decisions":[e.get("decision") for e in events],"event_rounds":[e.get("round") for e in events],
