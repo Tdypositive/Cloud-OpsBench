@@ -42,7 +42,9 @@ def main(frozen,current,runs,structural,out):
         effect=effect_context(ledger,draft["fault_object"][4:])
         return {"binding":c.conditions["B"],"scope":scope.get("status"),
                 "listed":scope.get("listed_count"),"observed":scope.get("observed_count"),
-                "effect":effect["status"],"packet":prepare_packet(ledger,c,i)["status"]},c,i
+                "effect":effect["status"],"packet":prepare_packet(ledger,c,i)["status"],
+                "compatible_effect_count":sum(e["effect_eligible"] and
+                    ("compatible_code_causes" not in e or draft["root_cause"] in e["compatible_code_causes"]) for e in effect["effects"])},c,i
     def scoped_shapes(ledger,app):
         counts=Counter()
         for e,step in zip(ledger.entries,ledger.steps,strict=True):

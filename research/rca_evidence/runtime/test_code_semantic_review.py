@@ -166,6 +166,55 @@ class CodeReviewTest(unittest.TestCase):
         self.assertEqual(effect_context(self.ledger,"other")["status"],"no_positive_scoped_effect")
         self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
 
+    def test_native_mixed_request_summary_and_metrics_are_distinct(self):
+        from asrs_performance import alert_rows
+        from code_semantic_review import scoped_service_alerts
+        sample=self.alert_sample()
+        sample["alerts"][1]={"request_method":"GET","business_action":"view product",
+            "entry_service":"frontend","url":"/product/{id}","occurrences":12,
+            "raw_error":"HTTPError 500"}
+        raw=json.dumps(sample)
+        self.assertIsNone(alert_rows(raw))
+        scoped=scoped_service_alerts(raw,"demo")
+        self.assertEqual(scoped["unattributed_request_error_rows"],1)
+        add(self.ledger,"GetAlerts",{},raw)
+        _,_,p=self.evaluated()
+        self.assertEqual(p["status"],"ready_for_code_comparison")
+        self.assertEqual(len(p["packet"]["effects"]),1)
+        self.assertEqual(p["packet"]["effects"][0]["unattributed_request_error_rows"],1)
+        sample["alerts"][1]["occurrences"]=0
+        self.assertIsNone(scoped_service_alerts(json.dumps(sample),"demo"))
+
+    def test_numeric_filesystem_effect_is_mechanism_specific_not_data_loss(self):
+        sample=self.alert_sample()
+        sample["alerts"]=sample["alerts"][:1]
+        sample["alert_count"]=1
+        metric="FILESYSTEM_WRITE_SURGE [fs_write_bytes] | Normal=0.00B/s -> Current=130908.56B/s (New Spike) | Peak=365007.86B/s"
+        sample["alerts"][0]["evidence"]=[metric,"AVAILABILITY_MISSING [Data Loss] | success_rate vanished"]
+        add(self.ledger,"GetAlerts",{},json.dumps(sample))
+        c,i,p=self.evaluated()
+        packet=p["packet"]
+        self.assertIsNotNone(packet)
+        effect=next(e for e in packet["effects"] if e["effect_eligible"])
+        self.assertEqual(effect["compatible_code_causes"],["code_excessive_file_writes"])
+        self.assertEqual(sum(e["effect_eligible"] for e in packet["effects"]),1)
+        response=self.response(packet)
+        response["effect_id"]=effect["id"]
+        response["effect_quote"]=metric
+        # Valid coordinates + a positive write metric cannot support a
+        # different code mechanism. No change to source semantics is made.
+        self.assertIsNone(validate_response(packet,response))
+        response["selected_cause"]="code_excessive_file_writes"
+        next(r for r in response["files"] if r["status"]=="mechanism_indicated")["cause"]="code_excessive_file_writes"
+        checked=validate_response(packet,response)
+        self.assertIsNotNone(checked)
+        self.assertFalse(packet_qualification(packet,checked,c)["qualified"])
+        self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
+        from code_semantic_review import filesystem_write_effect
+        self.assertFalse(filesystem_write_effect(metric.replace("130908.56","0.00")))
+        self.assertFalse(filesystem_write_effect(metric.replace("365007.86","1.00")))
+        self.assertFalse(filesystem_write_effect(metric.replace("B/s","B")))
+
     def test_same_target_or_ambiguous_invalid_row_and_bad_count_fail_closed(self):
         from code_semantic_review import scoped_service_alerts
         for change in ("same_target","ambiguous","bad_count","unknown_kind"):

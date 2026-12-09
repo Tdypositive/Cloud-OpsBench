@@ -10,6 +10,7 @@ never establishes independently measured execution or global exclusion.
 import json
 import re
 from hashlib import sha256
+from decimal import Decimal
 from collections import defaultdict
 from asrs_code_defect import CAUSES
 from asrs_performance import alert_rows,KINDS
@@ -20,6 +21,36 @@ from performance_semantic_review import digest,MAX_FILES,MAX_SOURCE_CHARS
 MAX_EFFECT_CHARS=24000
 MAX_EFFECTS=64
 QUALIFICATION="observable_code_semantic_comparison_not_execution_proof"
+
+
+def request_error_summary(row):
+    # The native alert envelope mixes metric rows and business-request
+    # summaries. A request error does not identify a failing downstream
+    # application; retain its existence without giving it local credit.
+    if set(row)!={"request_method","business_action","entry_service","url","occurrences","raw_error"}:
+        return False
+    return (all(isinstance(row[k],str) and row[k].strip() for k in
+                ("request_method","business_action","entry_service","url","raw_error"))
+            and re.fullmatch(r"[A-Z]{1,12}",row["request_method"]) is not None
+            and type(row["occurrences"]) is int and row["occurrences"]>0)
+
+
+def filesystem_write_effect(line):
+    """Typed positive same-app I/O anomaly; never proof of its code cause."""
+    number=r"(?:\d{1,15})(?:\.\d{1,12})?"
+    match=re.fullmatch(r"FILESYSTEM_WRITE_SURGE \[fs_write_bytes\] \| Normal=("+number+
+        r")B/s -> Current=("+number+r")B/s \((New Spike|\+[0-9.]+%)\) \| Peak=("+number+r")B/s",line)
+    if not match:
+        return False
+    before,current,kind,peak=match.groups()
+    before,current,peak=map(Decimal,(before,current,peak))
+    return 0<=before<current<=peak and ((kind=="New Spike" and before==0)
+                                        or (kind!="New Spike" and before>0))
+
+
+def compatible_effect(effect,cause):
+    return (effect.get("effect_eligible") is True and
+            ("compatible_code_causes" not in effect or cause in effect["compatible_code_causes"]))
 
 
 def scoped_service_alerts(raw,app):
@@ -38,9 +69,13 @@ def scoped_service_alerts(raw,app):
         return None
     selected=[]
     unrelated_invalid=0
+    request_summaries=0
     for row in rows:
         if not isinstance(row,dict):
             return None
+        if request_error_summary(row):
+            request_summaries+=1
+            continue
         kind,name=row.get("type"),row.get("name")
         if kind not in {"Service","Node"} or not isinstance(name,str) or not name or name.strip()!=name:
             return None
@@ -53,7 +88,8 @@ def scoped_service_alerts(raw,app):
             selected.append((row,parsed[0]))
         elif parsed is None:
             unrelated_invalid+=1
-    return {"rows":selected,"unvalidated_unrelated_rows":unrelated_invalid}
+    return {"rows":selected,"unvalidated_unrelated_rows":unrelated_invalid,
+            "unattributed_request_error_rows":request_summaries}
 
 
 def effect_context(ledger,app):
@@ -78,12 +114,16 @@ def effect_context(ledger,app):
             if scoped is None:
                 continue
             for row,p in scoped["rows"]:
-                if set(p["categories"])&{"service_latency","request_rate_drop","success_rate_drop"}:
+                general={"service_latency","request_rate_drop","success_rate_drop"}
+                if set(p["categories"])&general or any(filesystem_write_effect(line) for line in row["evidence"]):
                     for line in row["evidence"]:
-                        effects.append({"ref":ref,"source":tool,"text":line,"window":p["window"],
-                                        "unvalidated_unrelated_alert_rows":scoped["unvalidated_unrelated_rows"],
-                                        "effect_eligible":KINDS.get(line.partition(" | ")[0]) in
-                                            {"service_latency","request_rate_drop","success_rate_drop"}})
+                        item={"ref":ref,"source":tool,"text":line,"window":p["window"],
+                              "unvalidated_unrelated_alert_rows":scoped["unvalidated_unrelated_rows"],
+                              "unattributed_request_error_rows":scoped["unattributed_request_error_rows"],
+                              "effect_eligible":KINDS.get(line.partition(" | ")[0]) in general}
+                        if filesystem_write_effect(line):
+                            item.update(effect_eligible=True,compatible_code_causes=["code_excessive_file_writes"])
+                        effects.append(item)
         elif tool=="GetErrorLogs":
             if not isinstance(data,dict):
                 continue
@@ -178,7 +218,8 @@ def review_prompt(packet):
             "returns, comments, names or missing logs alone do not establish a defect. Require a positive "
             "same-application runtime effect consistent with the mechanism; explain why the selected mechanism "
             "is better supported than material alternatives. Do not infer deployed execution or time alignment. "
-            "An alert with unvalidated_unrelated_alert_rows is positive local context only; omitted unrelated rows cannot exclude alternatives. "
+            "An alert with unvalidated_unrelated_alert_rows or unattributed_request_error_rows is positive local context only; omitted rows cannot exclude alternatives or attribute business-request errors to the application. "
+            "If an effect has compatible_code_causes, cite it only for a selected cause in that list. A resource surge may have a non-code explanation; require a specific source operation and compare alternatives. "
             "If the mechanism, effect connection, or comparative evidence is ambiguous, return undetermined. "
             "Return exactly one JSON object: packet_id, verdict (code_more_supported, other_more_supported, "
             "undetermined), selected_cause (one candidate_causes value only for code_more_supported, else null), "
@@ -244,7 +285,7 @@ def validate_response(packet,response):
         quote=response["effect_quote"]
         if (not isinstance(cause,str) or cause not in CAUSES or not positive
                 or any(p["cause"]!=cause for p in positive) or unknown
-                or type(effect_id) is not int or effect_id not in effects or not effects[effect_id]["effect_eligible"] or not isinstance(quote,str)
+                or type(effect_id) is not int or effect_id not in effects or not compatible_effect(effects[effect_id],cause) or not isinstance(quote,str)
                 or not quote.strip() or quote not in effects[effect_id]["text"]):
             return None
         effect_ref=effects[effect_id]["ref"]
@@ -274,6 +315,6 @@ def packet_qualification(packet,review,candidate):
     if (review.get("reviewed_source_count")!=len(packet["sources"]) or review.get("unknown_source_count")!=0
             or not review.get("code_indications") or any(r.get("cause")!=cause for r in review["code_indications"])):
         reasons.append("source_comparison_unvalidated")
-    if (review.get("effect_id"),review.get("effect_ref")) not in {(e["id"],e["ref"]) for e in packet["effects"] if e["effect_eligible"]}:
+    if (review.get("effect_id"),review.get("effect_ref")) not in {(e["id"],e["ref"]) for e in packet["effects"] if compatible_effect(e,cause)}:
         reasons.append("positive_effect_citation_unvalidated")
     return {"qualified":not reasons,"reasons":reasons,"scope":"source_effect_comparative_support_not_execution_proof"}
