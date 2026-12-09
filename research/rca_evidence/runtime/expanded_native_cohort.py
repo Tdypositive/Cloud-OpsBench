@@ -18,7 +18,8 @@ import subprocess
 PATTERN=re.compile(r"(?<![a-zA-Z0-9_])boutique/[a-z_]+/[0-9]+(?![0-9])")
 TRACKED_CACHE=re.compile(r"benchmark/(boutique/[a-z_]+/[0-9]+)/tool_cache\.json")
 SEED=20261209
-SIZE=35
+SIZE=12
+HARD_CATEGORIES=frozenset({'performance','codedefect'})
 
 
 def select(candidates,excluded,size=SIZE,seed=SEED):
@@ -64,7 +65,11 @@ def build(root):
         if matches:
             excluded.update(matches)
             sources[name]={"count":len(matches),"sha256":sha256(raw).hexdigest()}
-    selected,quotas=select(candidates,excluded)
+    hard={c for c in candidates if c.split('/')[1] in HARD_CATEGORIES}
+    if {c.split('/')[1] for c in hard}!=HARD_CATEGORIES:
+        raise ValueError('Both official Hard categories must be present')
+    selected,quotas=select(hard,excluded)
+    assert set(quotas)==HARD_CATEGORIES
     def by_category(items):
         return dict(sorted(Counter(c.split("/")[1] for c in items).items()))
     skills=[name for name in tracked if name.startswith("agents/cloudops_skill_agent/harness/skills/")
@@ -72,17 +77,17 @@ def build(root):
     skill_fingerprints={name:sha256((root/name).read_bytes()).hexdigest() for name in skills}
     assert not set(selected)&excluded
     cohort={"schema":1,"purpose":"development_only_not_confirmatory_test",
-            "note":"Prespecified broader evaluation. No known literal development reference; not certified held-out or skill-disjoint. Do not tune on this cohort and then claim confirmatory results.",
+            "note":"Prespecified Hard-only development evaluation. No known literal development reference; not certified held-out or skill-disjoint. Do not tune on this cohort and then claim confirmatory results.",
             "cases":selected,"provenance":{"seed":SEED,"selection":"category-stratified seeded sampling; minimum two then proportional deficit",
                 "source_inventory":"tracked benchmark/boutique/*/*/tool_cache.json paths only",
-                "eligible_count":len(candidates-excluded),"total_count":len(candidates),
+                "eligible_count":len(hard-excluded),"total_count":len(hard),"difficulty":"Hard","difficulty_source":"Cloud-OpsBench v3 Table 2","hard_categories":sorted(HARD_CATEGORIES),
                 "known_reference_exclusions":sorted(excluded),"excluded_count":len(excluded),
-                "population_by_category":by_category(candidates),"eligible_by_category":by_category(candidates-excluded),
+                "population_by_category":by_category(hard),"eligible_by_category":by_category(hard-excluded),
                 "sample_by_category":quotas,"reference_sources":sources,"oversize_text_not_scanned":skipped,
                 "skill_files_sha256":skill_fingerprints,
                 "limitations":["prior automated scans included all snapshots","historical exposure not exhaustively reconciled",
                     "skill construction case IDs not verified","literal references do not capture computed or untracked case IDs",
-                    "Boutique only: native main experiment currently restricts case identifiers"]}}
+                    "Boutique only: native main experiment currently restricts case identifiers","Hard-only development sample does not estimate all-category performance"]}}
     return cohort
 
 
