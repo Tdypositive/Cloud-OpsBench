@@ -191,9 +191,18 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime):
             if reason == "repeated_receipt_reuse_without_new_evidence":
                 counts["early_reuse_warning_prefixes"] += 1
                 counts["early_reuse_has_nominal_action"] += bool(decision.get("selected"))
+            from cdea_dependency_plan import dependency_plan
+            fallback = dependency_plan(ledger, registry, remaining) if not decision.get("selected") else None
+            if fallback is not None:
+                counts["dependency_recovery_evaluated"] += 1
+                counts["dependency_recovery_has_action"] += bool(fallback["wire"])
+                counts["dependency_recovery_has_deferred"] += bool(fallback["deferred_actions"])
             witnesses.append({"step": step["step_id"], "warning": reason,
                 "remaining_nominal_tools": remaining, "admitted_material_checks": len(checks),
                 "nominal_selection_available": bool(decision.get("selected")),
+                "dependency_selection_available": bool(fallback and fallback["wire"]),
+                "dependency_selected_tool": fallback["wire"]["tool"] if fallback and fallback["wire"] else None,
+                "dependency_deferred_actions": fallback["deferred_actions"] if fallback else 0,
                 "local_mechanism_refs_present": has_mechanism})
         state.history.append(SimpleNamespace(action_type=step.get("action_type"),
             action_name=step.get("action_name"), action_input=step.get("action_input"),
