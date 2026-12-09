@@ -45,6 +45,7 @@ class NativeCDEA:
         self.records=[]
         self.last_native_ref=None
         self.recovery_versions=set()
+        self.consumed_comparison_receipts=set()
 
     def advance(self,remaining_models):
         # No acquisition without a new actual native observation. Negative
@@ -61,6 +62,37 @@ class NativeCDEA:
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
         self.records.append(record)
         return self._acquire(record,remaining_models,recovery=False)
+
+    def advance_reused_comparison(self,step,remaining_models):
+        """One fresh scoped comparison read after actual reuse of our latest receipt.
+
+        The model has elected to inspect that observation. Its reuse adds
+        no evidence itself; consume the preceding automatic receipt once.
+        Replan from the real ledger and retain the ordinary validator priority.
+        Never recurse, cross scopes or continue on an invalid/failed action.
+        """
+        if (step is None or step.action_type!="internal" or step.action_name!="ReuseObservation"
+                or step.error or not isinstance(step.action_input,dict)):
+            return None
+        args=step.action_input
+        latest=self.ledger.entries[-1] if self.ledger.entries else None
+        if (not latest or type(args.get("source_step")) is not int or latest["step"]>=0
+                or latest["step"]!=args["source_step"] or latest["step"] in self.consumed_comparison_receipts
+                or latest["status"]!="observed" or latest.get("error")
+                or latest["tool"]!=args.get("requested_tool") or latest["args"]!=args.get("requested_arguments")
+                or latest["observation_sha256"]!=args.get("observation_sha256")):
+            return None
+        previous=next((r for r in reversed(self.records)
+                       if r.get("read") and r["read"].get("receipt",{}).get("step")==latest["step"]),None)
+        app=latest["args"].get("app_name")
+        if (not previous or previous.get("acquisition_scope")!="semantic_comparison_input_not_causal_proof"
+                or not isinstance(app,str) or not app):
+            return None
+        self.consumed_comparison_receipts.add(latest["step"])
+        record={"source_step":self.last_native_ref,"trigger":"reused_comparison_receipt",
+                "comparison_source_ref":latest["step"],"status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=False,comparison_app=app)
 
     def recover(self,reason,remaining_models):
         # Format failures need protocol guidance, not a new observation.
@@ -80,7 +112,7 @@ class NativeCDEA:
         self.records.append(record)
         return self._acquire(record,remaining_models,recovery=True)
 
-    def _acquire(self,record,remaining_models,*,recovery):
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None):
         if remaining_models<1 or self.tools.remaining<=0:
             record["status"]="budget"
             return None
@@ -97,6 +129,17 @@ class NativeCDEA:
         if planned is None:
             return None
         question,checks,refs=planned
+        if comparison_app is not None:
+            # Do not bypass a higher-priority native validator plan, and
+            # never select a subset that cannot finish its current batch.
+            checks=[c for c in checks if c.role=="semantic_comparison_input"
+                    and c.arguments.get("app_name")==comparison_app]
+            available={c.signature for c in checks}
+            checks=[c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
+                                            for _,goal in c.read_groups)]
+            if not checks:
+                record["status"]="no_reachable_scoped_comparison_batch"
+                return None
         if recovery:
             # Only typed validator obligations or complete displayed-source
             # inputs are recovery goals. Do not expand speculative discovery.

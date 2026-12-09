@@ -168,6 +168,64 @@ class GeneralityTest(unittest.TestCase):
             c,_=code_conditions(ledger,{"root_cause":"code_memory_leak","fault_object":"app/"+app},observable=True)
             self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
 
+    def test_reuse_of_latest_automatic_comparison_receipt_enables_one_scoped_read(self):
+        import sys
+        from unittest.mock import patch
+        from native_cdea_acquisition import NativeCDEA
+        from native_treatment import ChargedNativeTools
+        from native_receipt_reuse import NativeReceiptReuse
+        for app,ns in (("probe-red","scope-a"),("probe-blue","scope-b")):
+            ledger=pod_ledger(app,ns)
+            calls=[]
+            class Executor:
+                def execute(self,tool,args):
+                    calls.append((tool,args))
+                    assert args["app_name"]==app
+                    if tool=="ListCodeFiles":
+                        return {"observation":json.dumps({"service":app,"root":"code/"+app,
+                            "files":[{"path":"a.py"},{"path":"b.py"}]}),"error":None}
+                    assert tool=="GetSourceCode"
+                    return {"observation":"def f():\\n    return 1\\n","error":None}
+            def record(ledger,tool,args,raw,error):
+                ref=min([0]+[e["step"] for e in ledger.entries])-1
+                ledger.append(SimpleNamespace(step_id=ref,action_name=tool,action_input=args,
+                    observation=raw,error=error))
+            tools=ChargedNativeTools(Executor(),3)
+            acq=NativeCDEA(ledger,tools,self.registry,None,{})
+            reuse=NativeReceiptReuse(tools,ledger,self.registry,None)
+            from dataclasses import dataclass
+            @dataclass
+            class Step:
+                step_id:int
+                action_type:str
+                action_name:str
+                action_input:dict
+                error:str|None=None
+            def inspect(entry,step):
+                # Actual reuse wrapper, not a forged reference.
+                result=reuse.execute(entry["tool"],entry["args"])
+                assert result["error"] is None
+                return reuse.after_action(None,Step(step,"tool",entry["tool"],entry["args"]))
+            with patch.dict(sys.modules,{"shared_gap_loop":SimpleNamespace(append_observation=record)}):
+                self.assertEqual(acq.advance(10)["status"],"read")
+                listing=ledger.entries[-1]
+                self.assertIsNone(acq.advance_reused_comparison(Step(2,"invalid","ReuseObservation",{}),9))
+                step=inspect(listing,2)
+                self.assertEqual(acq.advance_reused_comparison(step,9)["status"],"read")
+                self.assertEqual(tools.remaining,1)
+                self.assertIsNone(acq.advance_reused_comparison(step,9))
+                self.assertIsNone(acq.advance_reused_comparison(inspect(listing,3),8))
+                source=ledger.entries[-1]
+                self.assertEqual(acq.advance_reused_comparison(inspect(source,4),7)["status"],"read")
+                self.assertEqual(tools.remaining,0)
+                self.assertEqual(len(calls),3)
+                self.assertEqual([e["step"] for e in ledger.entries],[1,-1,-2,-3])
+                self.assertIsNone(acq.advance_reused_comparison(inspect(ledger.entries[-1],5),6))
+            self.assertEqual([r["trigger"] for r in acq.records if r.get("status")=="read" and r.get("trigger")],
+                             ["reused_comparison_receipt","reused_comparison_receipt"])
+            c,_=code_conditions(ledger,{"root_cause":"code_memory_leak","fault_object":"app/"+app},observable=True)
+            self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+
     def test_init_only_oom_is_not_an_application_container_witness(self):
         ledger=pod_ledger("worker-red","tenant-a")
         raw=ledger.steps[0].observation.replace("Containers:", "Init Containers:")

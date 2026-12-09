@@ -115,8 +115,11 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
             held_feedback=HeldFeedback() if asrs else None
             class Context:
                 def build(self,state):
+                    acquired=None
                     if acquisition is not None:
-                        acquisition.advance(agent.remaining)
+                        acquired=acquisition.advance(agent.remaining)
+                        if acquired is None and state.history:
+                            acquired=acquisition.advance_reused_comparison(state.history[-1],agent.remaining)
                     view,_=project_state(state) if cdea else (state,[])
                     prompt=base.build(view)
                     if held_feedback is not None:
@@ -125,7 +128,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                     if progress is not None:
                         reason=progress.update(state,ledger)
                         if reason:
-                            recovery=acquisition.recover(reason,agent.remaining)
+                            recovery=acquisition.recover(reason,agent.remaining) if acquired is None else None
                             prompt+=guidance(reason)
                             if recovery is not None:
                                 prompt+="\nA scoped CDEA recovery read was attempted; inspect its actual recorded return below before choosing the next action."
