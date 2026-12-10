@@ -163,6 +163,53 @@ jobs:
                   print(json.dumps({"asrs_decision_metadata":meta},sort_keys=True))
           print(json.dumps({"new_model_requests":0,"new_diagnostic_tool_calls":0}))
           PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: corrected
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate corrected runtime and protect original benchmark
+        working-directory: corrected
+        run: |
+          git diff --exit-code ed3b33cf444684fe8417047798c2a1cfbd5a8b3b HEAD -- agents benchmark process-label
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Replay current non-accepting classification on preserved receipts
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          from types import SimpleNamespace
+          root=Path.cwd()
+          sys.path.insert(0,str(root/"research/rca_evidence/runtime"))
+          from adapters import engine
+          read=lambda p:json.loads(p.read_text())
+          runs=Path(os.environ["RUNNER_TEMP"])/"round17-audit/runs"
+          with engine(root):
+              from evidence_ledger import EvidenceLedger
+              from asrs_code_defect import code_conditions
+              from asrs_source_only_stop import terminal_source_assessment
+              for arm in ("native_asrs","native_cdea_asrs"):
+                  path=runs/"boutique/codedefect/79"/arm
+                  result=read(path/"result.json")
+                  e=read(path/"reviews.json")[-1]
+                  ledger=EvidenceLedger(read(path/"trace.json")["metadata"]["namespace"])
+                  for old,o in zip(read(path/"ledger.json"),read(path/"observations.json"),strict=True):
+                      ledger.append(SimpleNamespace(step_id=o["step"],action_type="tool",
+                          action_name=o["tool"],action_input=o["arguments"],observation=o["observation"],error=o["error"]))
+                      assert ledger.entries[-1]==old
+                  candidate,info=code_conditions(ledger,e["lead_candidate"],observable=True)
+                  reach=e.get("post_discrimination_reachability") or e["native_gap_reachability"]
+                  grade=terminal_source_assessment(ledger,candidate,info,e["asrs_decision"],e["runtime_plan"],
+                      e["performance_semantic_shadow"],reach,strict_followups=e["strict_followups"])
+                  print(json.dumps({"corrected_source_stop_replay":{"arm":arm,"old_grade":(e.get("terminal_evidence_assessment") or {}).get("grade"),
+                      "new_grade":(grade or {}).get("grade"),"followups":len(e["strict_followups"]),
+                      "receipt_states":[{"dispatch":r.get("status"),"observation":r.get("receipt",{}).get("status"),"error":bool(r.get("receipt",{}).get("error"))} for r in e["strict_followups"]],
+                      "official_status":result["status"],"new_model_requests":0}},sort_keys=True),flush=True)
+                  assert grade is not None and grade["grade"]=="source_consistent_effect_unverified"
+                  assert grade["native_acceptance_authorized"] is False and grade["official_outcome"]==result["status"]=="abstain"
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round17-audit"
