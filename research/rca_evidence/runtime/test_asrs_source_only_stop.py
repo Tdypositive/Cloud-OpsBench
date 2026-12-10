@@ -45,6 +45,26 @@ class TerminalSourceAssessmentTests(unittest.TestCase):
                 self.assertEqual(outcome["official_outcome"],"abstain")
                 self.assertEqual([self.c.conditions[k] for k in "MLX"],["unknown"]*3)
 
+    def test_completed_followups_keep_nonaccepting_classification(self):
+        review=self.review("code_busy_loop")
+        receipt=self.ledger.entries[-1]
+        followups=[{"status":"read","receipt":receipt}]
+        outcome=terminal_source_assessment(self.ledger,self.c,self.i,self.gate,
+            self.plan,review,self.reach,strict_followups=followups)
+        self.assertEqual(outcome["grade"],"source_consistent_effect_unverified")
+        self.assertFalse(outcome["native_acceptance_authorized"])
+        self.assertEqual(outcome["official_outcome"],"abstain")
+
+    def test_unverified_or_failed_followups_do_not_classify(self):
+        review=self.review("code_busy_loop")
+        receipt=self.ledger.entries[-1]
+        for followups in ([{"status":"budget"}],[{"status":"no_new_read"}],
+                          [{"status":"read"}],[{"status":"read","receipt":receipt|{"step":99999}}],
+                          [{"status":"read","receipt":receipt|{"error":"failure"}}]):
+            with self.subTest(followups=followups):
+                self.assertIsNone(terminal_source_assessment(self.ledger,self.c,self.i,
+                    self.gate,self.plan,review,self.reach,strict_followups=followups))
+
     def test_pending_actions_competition_and_budget_block_grade(self):
         r=self.review("code_busy_loop")
         for key,value in (("material_rivals",["rival"]),("conflicting_candidates",["rival"]),
