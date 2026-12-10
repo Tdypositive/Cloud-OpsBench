@@ -103,6 +103,22 @@ def audit(root,runs,out):
                              "remaining_context_chars":len(rest)-len(auto),"verified_prompts":1})
                 assert sum(row[k] for k in ("pre_history_chars","native_history_chars","automatic_json_chars","remaining_context_chars"))==len(prompt)
                 row["native_thought_chars"]=sum(len(s.thought or "") for s in view.history)
+                # Only exact repeated text within THIS rendered request
+                # is eligible for a lossless thought-reference candidate.
+                # Do not treat shared wording, similar meaning, or repeats
+                # across independent requests as removable content.
+                first_thought={}
+                for item in view.history:
+                    thought=item.thought
+                    if item.error or not isinstance(thought,str) or not thought:
+                        continue
+                    original=first_thought.setdefault(thought,item.step_id)
+                    if original==item.step_id:
+                        continue
+                    pointer=f"Identical reasoning text to Step {original}; see that earlier thought."
+                    if len(pointer)<len(thought):
+                        row["exact_duplicate_thought_references"]+=1
+                        row["exact_duplicate_thought_net_chars"]+=len(thought)-len(pointer)
                 row["native_observation_chars"]=sum(len(s.observation or "") for s in view.history if s.action_type=="tool")
                 row["native_internal_observation_chars"]=sum(len(s.observation or "") for s in view.history if s.action_type!="tool")
                 row["native_history_other_chars"]=len(history)-row["native_thought_chars"]-row["native_observation_chars"]-row["native_internal_observation_chars"]
