@@ -1,0 +1,145 @@
+name: Round 17 balanced reliability development offline preflight
+on:
+  push:
+    branches: [research/rca-asrs-review-reliability]
+    paths:
+      - '.github/workflows/rca-round17-preflight.yml'
+      - '.github/workflows/rca-native-hard-pilot-17.yml'
+      - 'research/rca_evidence/audits/round17_design.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '16384'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+      EXPECTED_ARMS: '13'
+      EXPECTED_SHA: 4e2bc54bebee6c5fa861d98b720ffcff0330c25ade5066de14b52bc29b97343a
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify protected original code, data and scorer
+        run: |
+          git diff --exit-code 8dea08f79b1933eca2e89efda414fcec5285e4da HEAD -- agents benchmark process-label
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Full offline tests and four native paths
+        run: |
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/round17-fixture"
+          for arm in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+          done
+          python research/rca_evidence/runtime/native_main_archive_smoke.py "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+          rm -rf "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48536740691
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round17-parent/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48536740691
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round17-parent/aggregate
+      - name: Verify encrypted archive and restore private original records
+        id: restore
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round17-parent"
+          expected=int(os.environ["EXPECTED_ARMS"])
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==expected and report["planned_arms"]==16
+          assert report["missing_arms"]==35 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==expected and manifest["planned_arms"]==48 and len(manifest["missing"])==35
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          assert json.loads((runs/"plan.json").read_text())==json.loads((base/"aggregate/plan.json").read_text())
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":expected,"new_model_requests":0}))
+          PY
+      - name: Freeze four never-started cases and the complete new plan
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/round17-plan"
+          mkdir "$out"
+          python research/rca_evidence/audits/round17_design.py cohort --runs "$RUNNER_TEMP/round17-parent/runs" --out "$out/cohort.json"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$out/cohort.json" --seed 20261210 --review-tokens 16384 --provider-timeout-seconds 180 --plan "$out/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+          python research/rca_evidence/audits/round17_design.py freeze --cohort "$out/cohort.json" --plan "$out/plan.json" --out "$out/analysis-contract.json"
+      - name: Verify independent archive credential without provider requests
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          python - <<'PY'
+          import os,sys
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from private_trace_archive import pack
+          key=os.environ.pop("RCA_API_KEY","")
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert key.strip() and len(secret)>=16 and key!=secret
+          with TemporaryDirectory() as t:
+              d=Path(t)
+              probe=d/"probe"
+              probe.mkdir()
+              (probe/"plan.json").write_bytes((Path(os.environ["RUNNER_TEMP"])/"round17-plan/plan.json").read_bytes())
+              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==48
+          print("Credential presence and independent encryption verified; no provider requests.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round17-reliability-offline-plan
+          path: ${{ runner.temp }}/round17-plan
+          if-no-files-found: error
+          retention-days: 90
+      - name: Clean temporary history and plan
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round17-parent" "$RUNNER_TEMP/round17-plan" "$RUNNER_TEMP/round17-fixture"
