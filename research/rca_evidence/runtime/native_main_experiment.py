@@ -369,7 +369,7 @@ def main():
                          help="Legacy opt-in: explicitly disable Qwen thinking; default omits enable_thinking")
     prepare.add_argument("--ceiling",type=int,default=200)
     prepare.add_argument("--diagnostic-tokens",type=int,default=4096)
-    prepare.add_argument("--review-tokens",type=int,default=4096)
+    prepare.add_argument("--review-tokens",type=int,default=16384)
     prepare.add_argument("--seed",type=int,default=20261208)
     prepare.add_argument("--shared-output-protocol",action=argparse.BooleanOptionalAction,default=True)
     check=commands.add_parser("preflight")
