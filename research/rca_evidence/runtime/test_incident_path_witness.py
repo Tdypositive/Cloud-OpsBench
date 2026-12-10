@@ -39,6 +39,19 @@ class IncidentPathWitnessTests(unittest.TestCase):
         self.assertEqual(directed_paths(tree("entry","└── entry"),"entry"),[])
         self.assertEqual(directed_paths(tree("entry","└── demo\nnoise"),"entry"),[])
 
+    def test_opaque_terminal_annotations_do_not_discard_unrelated_paths(self):
+        raw=tree("entry","├── intermediate\n│   ├── demo\n│   └── shared  <-- (visited)\n└── other")
+        self.assertEqual(directed_paths(raw,"entry"),[("entry","intermediate"),
+            ("entry","intermediate","demo"),("entry","other")])
+        self.assertFalse(witnesses([self.rows[0],receipt(2,"GetServiceDependencies",
+            {"service_name":"entry"},tree("entry","└── demo  <-- (visited)"))],"demo"))
+
+    def test_marked_descendants_and_inconsistent_tree_indent_rejected(self):
+        for body in ("└── intermediate  <-- (visited)\n    └── demo",
+                     "├── intermediate\n    └── demo\n└── other",
+                     "└── intermediate\n└── demo"):
+            self.assertEqual(directed_paths(tree("entry",body),"entry"),[])
+
     def test_no_positive_error_or_conflicting_topology(self):
         normal=receipt(1,"GetAlerts",{},'{"status":"normal","alert_count":0,"alerts":[]}')
         self.assertFalse(witnesses([normal,self.rows[1]],"demo"))
