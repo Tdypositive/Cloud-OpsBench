@@ -130,13 +130,13 @@ def audit(root,runs,out,projection_code=None):
                     compact,references=projected_thoughts(view.history)
                     original={s.step_id:s for s in view.history}
                     assert [s.step_id for s in compact]==[s.step_id for s in view.history]
-                    by_ref={r["step"]:r for r in references}
+                    thought_by_ref={r["step"]:r for r in references}
                     for item in compact:
                         previous=original[item.step_id]
                         assert all(getattr(item,k)==getattr(previous,k) for k in
                             ("observation","action_type","action_name","action_input","error"))
-                        if item.step_id in by_ref:
-                            r=by_ref[item.step_id]
+                        if item.step_id in thought_by_ref:
+                            r=thought_by_ref[item.step_id]
                             source=original[r["source_step"]]
                             assert source.step_id<item.step_id and source.thought==previous.thought
                             assert sha256(previous.thought.encode()).hexdigest()==r["sha256"]
