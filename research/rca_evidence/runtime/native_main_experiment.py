@@ -44,7 +44,7 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True):
     if type(shared_output_protocol) is not bool:
         raise ValueError("Expected boolean shared output protocol")
     validate_configuration(model,temperature,qwen,settings)
@@ -370,7 +370,7 @@ def main():
     prepare.add_argument("--diagnostic-tokens",type=int,default=2048)
     prepare.add_argument("--review-tokens",type=int,default=2048)
     prepare.add_argument("--seed",type=int,default=20261208)
-    prepare.add_argument("--shared-output-protocol",action="store_true")
+    prepare.add_argument("--shared-output-protocol",action=argparse.BooleanOptionalAction,default=True)
     check=commands.add_parser("preflight")
     check.add_argument("--plan",type=Path,required=True)
     for name in ("run","worker"):
