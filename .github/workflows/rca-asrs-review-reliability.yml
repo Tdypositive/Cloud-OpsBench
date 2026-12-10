@@ -35,7 +35,7 @@ jobs:
           import subprocess
           prefix="research/rca_evidence/runtime/"
           changed=set(subprocess.check_output(["git","diff","--name-only","FETCH_HEAD","HEAD","--",prefix],text=True).splitlines())
-          allowed={"asrs.py","native_treatment.py","native_treatment_smoke.py","review_execution_policy.py","test_review_execution_policy.py","native_main_experiment.py","native_baseline.py","test_native_transport_timeout.py"}
+          allowed={"asrs.py","native_treatment.py","native_treatment_smoke.py","review_execution_policy.py","test_review_execution_policy.py","native_main_experiment.py","native_baseline.py","test_native_transport_timeout.py","asrs_source_only_stop.py","test_asrs_source_only_stop.py"}
           assert changed=={prefix+p for p in allowed},sorted(changed)
           PY
       - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
