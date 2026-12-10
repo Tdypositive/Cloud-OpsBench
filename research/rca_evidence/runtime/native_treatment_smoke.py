@@ -16,6 +16,7 @@ from experiment_execution import model_accounting
 def main():
     diagnostic_tokens=int(os.environ.get("RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS","550"))
     assert diagnostic_tokens>0
+    shared_protocol=os.environ.get("RCA_TEST_SHARED_OUTPUT_PROTOCOL")=="1"
     mode=sys.argv[1]
     assert mode in {"baseline","cdea","asrs","combined"}
     cdea=mode in {"cdea","combined"}
@@ -173,7 +174,7 @@ def main():
         with metadata_canary(ROOT/"benchmark"/case) as isolation:
             baseline(ROOT,case,root/"reference",model="fixture",temperature=0.6,steps=20,
                      diagnostic_tokens=diagnostic_tokens,qwen=True,endpoint="http://127.0.0.1:1",
-                     secret="offline-fixture",fixture=guarded_completion(ref,isolation))
+                     secret="offline-fixture",fixture=guarded_completion(ref,isolation),shared_output_protocol=shared_protocol)
         verify_isolation(isolation)
         completion,calls=scripted(steps)
         out=root/"arm"
@@ -181,7 +182,7 @@ def main():
             if mode=="baseline":
                 result=baseline(ROOT,case,out,model="fixture",temperature=0.6,steps=20,
                      diagnostic_tokens=diagnostic_tokens,qwen=True,endpoint="http://127.0.0.1:1",
-                     secret="offline-fixture",fixture=guarded_completion(completion,isolation))
+                     secret="offline-fixture",fixture=guarded_completion(completion,isolation),shared_output_protocol=shared_protocol)
             else:
                 sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=guarded_completion(completion,isolation))))
                 # Guard *actual* disabled acquisition interfaces, not only flags.
@@ -203,7 +204,8 @@ def main():
                             side_effect=AssertionError("ASRS-only Advisor invoked")))
                     result=treatment(ROOT,case,out,cdea=cdea,asrs=asrs,model="fixture",
                         temperature=0.6,qwen=True,sdk=sdk,
-                        settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":2048})
+                        settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":2048},
+                        shared_output_protocol=shared_protocol)
         verify_isolation(isolation)
         diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
         reference=[kw for kind,kw in ref_calls if kind=="diagnostic"]
@@ -212,6 +214,17 @@ def main():
         print(json.dumps({"native_diagnostic_token_cap_verified":diagnostic_tokens,"arm":mode,"diagnostic_requests":len(diagnostics),"live_model_requests":0}))
         assert len(diagnostics) in ({len(steps),len(steps)+1} if mode=="combined" else {len(steps)})
         assert diagnostics[0]==reference[0],"First native diagnostic request differs"
+        from shared_output_protocol import REMINDER,AUTO_MARKER
+        for kw in diagnostics+reference:
+            prompt=kw["messages"][0]["content"]
+            assert prompt.count(REMINDER)==int(shared_protocol)
+            if shared_protocol and AUTO_MARKER in prompt:
+                prefix,tail=prompt.rsplit(AUTO_MARKER,1)
+                assert prefix.endswith(REMINDER) and isinstance(json.loads(tail),list)
+        assert all(REMINDER not in kw["messages"][0]["content"] for kind,kw in calls if kind!="diagnostic")
+        print(json.dumps({"shared_output_protocol":shared_protocol,"arm":mode,
+            "all_diagnostic_requests_verified":True,"review_requests_unchanged":True,
+            "first_request_equal":True,"live_model_requests":0}))
         if not cdea:
             if continuation_fixture:
                 assert diagnostics[:4]==reference[:4]
@@ -377,7 +390,8 @@ def main():
         from native_main_experiment import make_plan,arm_record,write_execution,ARMS
         arm=ARMS[("baseline","cdea","asrs","combined").index(mode)]
         plan=make_plan(ROOT,[case],cohort_digest=None,model="fixture",temperature=0.6,
-            qwen=True,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":2048},seed=1)
+            qwen=True,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":2048},seed=1,
+            shared_output_protocol=shared_protocol)
         write_execution(out,arm,plan,0,fixture=True)
         checked=arm_record(out,case,arm,plan,allow_fixture=True)
         assert checked["model_calls"]==result["model_calls"]
