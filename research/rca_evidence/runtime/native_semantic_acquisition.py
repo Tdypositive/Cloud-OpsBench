@@ -178,7 +178,7 @@ def evidence_index_prompt(ledger):
 
 
 def scoped_effect_inquiries(ledger):
-    """One fresh alert channel for complete, bound source investigations.
+    """One fresh effect or dependency channel for bound source investigations.
 
     A container termination is a real abnormal effect but alone does not
     discriminate memory-demand mechanisms from resource configuration.
@@ -190,6 +190,12 @@ def scoped_effect_inquiries(ledger):
     from asrs_code_defect import app_binding
     from performance_code_scope import listed_paths,ledger_source_scope
     from code_semantic_review import effect_context
+    # Request failure and completed source inspection can justify a missing
+    # topology input independently of any ASRS candidate or stopping rule.
+    from incident_dependency_inputs import incident_dependency_inquiries
+    dependency_offers=incident_dependency_inquiries(ledger)
+    if dependency_offers:
+        return [[offer] for offer in dependency_offers]
     # A native alert snapshot is global; one attempt covers this input
     # channel. Do not retry an unavailable, empty or failed response.
     if any(e["tool"]=="GetAlerts" for e in ledger.entries):
