@@ -69,19 +69,32 @@ def audit(root,runs,out):
                 # Base history is built before a possible automatic recovery.
                 # Try only actual chronological prefixes with all previous
                 # native receipts. An exact rendered-history match is required.
-                view=state
-                matched=False
-                for e in prefix[len(ledger.entries):]:
-                    r=by_ref[e["step"]]
-                    ledger.append(SimpleNamespace(step_id=r["step"],action_name=r["tool"],
-                        action_input=r["arguments"],observation=r["observation"],error=r["error"],action_type="tool"))
-                    assert ledger.entries[-1]==e
-                view,changes=project_state(state,ledger,aggregate_reuses=True) if cdea else (state,[])
-                history="## Previous Steps\n"+("\n\n".join(ContextBuilder._format_step(s) for s in view.history)
-                    if view.history else "None yet.")
-                marker=history+"\n\n## Current Case\n"
-                pos=prompt.find(marker)
-                assert pos>=0 and prompt.count(marker)==1
+                matched=None
+                # The original runtime formats the heading and all steps
+                # through its own builder. The state visible at base.build
+                # may precede auto reads made by the later recovery hook.
+                pending=prefix[len(ledger.entries):]
+                required_native={e["step"] for e in prefix if e["step"]>0}
+                for i in range(len(pending)+1):
+                    if i:
+                        e=pending[i-1]
+                        r=by_ref[e["step"]]
+                        ledger.append(SimpleNamespace(step_id=r["step"],action_name=r["tool"],
+                            action_input=r["arguments"],observation=r["observation"],error=r["error"],action_type="tool"))
+                        assert ledger.entries[-1]==e
+                    if not required_native<={e["step"] for e in ledger.entries}:
+                        continue
+                    candidate,_=project_state(state,ledger,aggregate_reuses=True) if cdea else (state,[])
+                    rendered=ContextBuilder._build_history_section(ContextBuilder,candidate)
+                    marker=rendered+"\n\n## Current Case\n"
+                    location=prompt.find(marker)
+                    if location>=0 and prompt.count(marker)==1:
+                        matched=(candidate,rendered,location)
+                if matched is None:
+                    print(json.dumps({"unmatched_history":{"case":case,"arm":arm,"step":step.step_id,
+                         "native_steps":len(state.history),"visible_receipts":len(prefix)}}),flush=True)
+                    raise AssertionError("Exact frozen history rendering not located")
+                view,history,pos=matched
                 before=prompt[:pos]
                 rest=prompt[pos+len(history):]
                 auto=rest.rsplit(MARKER,1)[1] if MARKER in rest else ""
