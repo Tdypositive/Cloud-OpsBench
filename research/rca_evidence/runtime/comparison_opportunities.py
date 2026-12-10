@@ -56,5 +56,12 @@ def comparison_opportunities(ledger,evaluated,proposed):
             or any(v in {"conflict","refuted"} for v in lead.conditions.values())
             or not any(lead.conditions[k]=="unknown" for k in "BML")):
         return
+    # A source investigation with a missing local effect may have an
+    # observed request-entry topology input. Report the obligation; ASRS
+    # does not dispatch or rank tools. CDEA consumes the same provider.
+    from incident_dependency_inputs import incident_dependency_inquiries
+    for offer in incident_dependency_inquiries(ledger,app):
+        yield {"kind":"incident_dependency_input","offers":[offer],
+               "goal":"An observed request failure and a bound source investigation lack incident association context. Inspect fresh scoped dependency evidence if available; topology alone cannot prove propagation."}
     yield from source_comparisons(ledger,app)
     yield from resource_comparisons(ledger,evaluated,proposed,app)
