@@ -182,6 +182,28 @@ class EffectChannelTest(unittest.TestCase):
         self.assertIsNotNone(source)
         self.assertIsNone(early_effect_input(source,ledger,registry,2))
 
+    def test_resume_bound_source_only_after_revalidating_current_batch(self):
+        from native_semantic_acquisition import resume_bound_source
+        from test_asrs_code_defect import add
+        from pydantic import BaseModel
+        class SourceArgs(BaseModel):
+            app_name:str
+            file_path:str
+        registry={"GetSourceCode":SimpleNamespace(args_schema=SourceArgs)}
+        ledger=self.complete_oom_source(False)
+        add(ledger,"GetAlerts",{},"No active metric anomalies detected at this time.")
+        group=frozenset({"identity"})
+        identity=Check("validator_read","DescribeResource",{},condition_groups=((group,group,"B"),))
+        material=Check("validator_read","DescribeResource",{},condition_groups=((group,group,"M"),))
+        resumed=resume_bound_source(("identity",[identity],[1]),ledger,registry,1,"demo")
+        self.assertIsNotNone(resumed)
+        self.assertEqual([c.arguments["file_path"] for c in resumed[1]],["helper.go"])
+        self.assertIsNone(resume_bound_source(("mechanism",[material],[1]),ledger,registry,1,"demo"))
+        self.assertIsNone(resume_bound_source(None,ledger,registry,0,"demo"))
+        self.assertIsNone(resume_bound_source(None,ledger,registry,1,"other"))
+        add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"helper.go"},"package demo")
+        self.assertIsNone(resume_bound_source(None,ledger,registry,1,"demo"))
+
     def test_no_repeat_after_attempt_or_when_additional_effect_already_present(self):
         import json
         from test_asrs_code_defect import add
