@@ -38,7 +38,7 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True):
     """No network creation here: caller supplies the approved/mocked SDK."""
     import re
     if type(shared_output_protocol) is not bool:
