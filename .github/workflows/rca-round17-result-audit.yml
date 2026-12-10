@@ -247,7 +247,7 @@ jobs:
           runs=Path(os.environ["RUNNER_TEMP"])/"round17-audit/runs"
           calls=0
           # Replay selection from actual terminal events, never from evaluation labels.
-          with engine(root):
+          with engine(root) as runtime:
               native=native_module(root)
               for path in sorted(runs.glob("boutique/*/*/native_*/reviews.json")):
                   events=read(path)
@@ -326,6 +326,33 @@ jobs:
                                   contains_candidate=bool(isinstance(raw,str) and re.search(r"(?<![\\w.-])"+re.escape(target)+r"(?![\\w.-])",raw)),
                                   observation_chars=len(raw) if isinstance(raw,str) else 0)
                           records.append(result)
+                  # Exercise the new shared provider and the actual CDEA acquisition controller.
+                  from incident_dependency_inputs import incident_dependency_inquiries
+                  from native_stop_recovery import reachability,continuation
+                  from native_cdea_acquisition import NativeCDEA
+                  from native_treatment import ChargedNativeTools
+                  from native_semantic_acquisition import scoped_effect_inquiries
+                  offers=incident_dependency_inquiries(ledger,target)
+                  gate=event["asrs_decision"]
+                  with metadata_canary(root/"benchmark"/case) as guard,redirect_stdout(StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
+                          system=native.TOOL_SYSTEM[system],fault_category=category))
+                      report=reachability([(candidate,info)],candidate.identity,ledger,registry,gate,remaining_tools=10)
+                      offered=continuation([(candidate,info)],candidate.identity,ledger,registry,gate,
+                          remaining_tools=10,remaining_models=10,previous_version=None)
+                      tools=ChargedNativeTools(native.ToolExecutor(registry),10)
+                      controller=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules())
+                      result=controller.complete_effect_context(10)
+                      calls+=tools.calls
+                  assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
+                  assert offers and any(g["kind"]=="incident_dependency_input" and g["state"]=="reachable" for g in report["groups"])
+                  assert offered is not None and any(o["condition"]=="incident_association" for o in offered[1]["evidence_obligations"])
+                  print(json.dumps({"incident_runtime_replay":{"case":case,"arm":arm_dir.name,"offered_actions":len(offers),
+                      "asrs_reachability":report["state"],"asrs_dispatches":0,
+                      "cdea_calls":tools.calls,"cdea_status":controller.records[-1]["status"] if controller.records else None,
+                      "selected_tool":(result or {}).get("receipt",{}).get("tool"),
+                      "selected_receipt_status":(result or {}).get("receipt",{}).get("status"),
+                      "native_conditions":dict(candidate.conditions),"model_requests":0}},sort_keys=True),flush=True)
                   assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
                   print(json.dumps({"incident_availability_audit":{"case":case,"arm":arm_dir.name,
                       "alert_shapes":dict(alert_shapes),"request_entry_count":len(entries),
