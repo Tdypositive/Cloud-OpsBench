@@ -116,6 +116,51 @@ jobs:
                           # Only allowlisted metadata; never print raw prompts, responses, or exception text.
                           fields={k:j.get(k) for k in ("round","status","request_kind","http_status") if isinstance(j.get(k),(int,str))}
                           print(json.dumps({"failed_request_metadata":fields,"available_field_names":sorted(j)},sort_keys=True))
+          # Export only structured decision metadata, never raw prompts, observations, or free-text explanations.
+          import re
+          def enum(v):
+              return v if isinstance(v,str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,95}",v) else None
+          def enums(v):
+              return [enum(x) for x in v if enum(x)] if isinstance(v,list) else []
+          def subset(d,keys):
+              return {k:enum(d.get(k)) for k in keys if enum(d.get(k)) is not None}
+          for r in score["diagnostics"]["runs"]:
+              if r["arm"] not in ("native_asrs","native_cdea_asrs"):
+                  continue
+              p=root/"runs"/r["case"]/r["arm"]
+              events=read(p/"reviews.json")
+              journal=[json.loads(x) for x in (p/"model.jsonl").read_text().splitlines() if x.strip()]
+              for j in journal:
+                  if j.get("status")!="received":
+                      print(json.dumps({"failure_cause":enum(j.get("cause")),"round":j.get("round"),"request_kind":enum(j.get("request_kind")),"case":r["case"],"arm":r["arm"]}))
+              for e in events:
+                  g=e.get("asrs_decision") or {}
+                  sh=e.get("performance_semantic_shadow") or {}
+                  q=e.get("semantic_stop_shadow") or {}
+                  reach=e.get("post_discrimination_reachability") or e.get("native_gap_reachability") or {}
+                  obs=e.get("diagnostic_obstacle") or {}
+                  grade=e.get("terminal_evidence_assessment") or {}
+                  comp=g.get("observable_competition") or {}
+                  lead=e.get("lead_candidate") or {}
+                  meta={"case":r["case"],"arm":r["arm"],"round":e.get("round"),
+                    "lead_cause":enum(lead.get("root_cause")),
+                    "gate":subset(g,("decision","terminal_status","reason","qualification","blocked_by")),
+                    "review_phase":enum(e.get("review_phase")),"decision":enum(e.get("decision")),
+                    "semantic":subset(sh,("status","comparative_verdict","selected_cause")),
+                    "reviewed_source_count":sh.get("reviewed_source_count"),"unknown_source_count":sh.get("unknown_source_count"),
+                    "indicated_causes":[enum(i.get("cause")) for i in (sh.get("code_indications") or []) if isinstance(i,dict)],
+                    "semantic_reasons":enums(q.get("reasons")),
+                    "causal_conditions":subset(q.get("causal_conditions") or {},("B","M","L","X")),
+                    "material_rivals":len(g.get("material_rivals") or []),
+                    "pending_competitor_reads":len(comp.get("pending_discriminative_reads") or []),
+                    "reachability":subset(reach,("state",)),
+                    "reachability_groups":[subset(x,("kind","state")) for x in reach.get("groups",[]) if isinstance(x,dict)],
+                    "obstacle":subset(obs,("kind","state","reason")),
+                    "source_grade":enum(grade.get("grade")),
+                    "review_execution_failure":subset(e.get("review_execution_failure") or {},("status","outcome")),
+                    "strict_followup_count":len(e.get("strict_followups") or []),
+                    "transitions":[subset(t,("action","reason")) for t in e.get("stop_transitions",[]) if isinstance(t,dict)]}
+                  print(json.dumps({"asrs_decision_metadata":meta},sort_keys=True))
           print(json.dumps({"new_model_requests":0,"new_diagnostic_tool_calls":0}))
           PY
       - name: Remove private temporary data
