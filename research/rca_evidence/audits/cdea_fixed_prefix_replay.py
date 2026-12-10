@@ -192,6 +192,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
     trace = read(path / "trace.json")
     result = read(path / "result.json")
     events = read(path / "reviews.json")
+    historical_advice=read(path/"advice.json")
     numbered = {a["model_call"] for e in events for a in e.get("review_attempts", [])
                 if type(a.get("model_call")) is int}
     journal = [json.loads(line) for line in (path / "model.jsonl").read_text().splitlines() if line.strip()]
@@ -207,6 +208,7 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
     probes = {}
     early_probes = {}
     seen_native_refs=set()
+    completed_source_refs=set()
     rules = runtime.component.load_rules()
     for step, model in zip(trace["steps"], diagnostics, strict=True):
         prompt = model["prompt"]
@@ -303,10 +305,11 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
             seen_native_refs.add(latest["step"])
         from cdea_goal_disposition import goal_disposition
         counts.update(goal_disposition(ledger,registry,remaining,plan,fresh))
-        if fresh and plan is None and remaining:
-            candidate=dependency_plan(ledger,registry,remaining,proactive=True)
-            if candidate["wire"]:
+        if fresh and remaining:
+            candidate=planner.proactive_dependency_plan(plan)
+            if candidate is not None:
                 counts["proactive_eligible_native_prefixes"] += 1
+                counts["proactive_preempted_pure_discovery"] += planner.pure_discovery_plan(plan)
                 counts["proactive_typed_comparison_goal"] += bool(candidate["comparison_goal"])
                 key=json.dumps(candidate["wire"],sort_keys=True)
                 if key not in early_probes:
@@ -317,6 +320,27 @@ def model_prefix_audit(path, entries, rows, namespace, registry, runtime, native
                     for k,v in early_probes[key].items():
                         if type(v) is bool:
                             counts["proactive_probe:"+k] += v
+        # A negative receipt can be the last action of an already completed
+        # source batch. Require exact historical acquisition provenance;
+        # do not invent a batch label for older traces. Audit opportunities
+        # separately from the fresh-native entry, without executing a read.
+        if latest and latest["step"]<0 and latest["tool"]=="GetSourceCode" and latest["status"]=="observed" and latest["step"] not in completed_source_refs:
+            completed_source_refs.add(latest["step"])
+            from performance_code_scope import ledger_source_scope
+            from asrs_code_defect import app_binding
+            app=latest["args"].get("app_name")
+            scope=ledger_source_scope(ledger,app)
+            if scope["status"]=="all_listed_sources_observed" and latest["step"] in scope["source_refs"]:
+                counts["completed_source_batch_boundaries"] += 1
+                record=next((r for r in historical_advice if (r.get("read") or {}).get("receipt")==latest),None)
+                if record and record.get("acquisition_scope")=="semantic_comparison_input_not_causal_proof":
+                    counts["completed_source_batch_provenance_verified"] += 1
+                    if app_binding(ledger,app)[0].verdict=="supported":
+                        offer=planner.proactive_dependency_plan(plan,target_app=app)
+                        if offer is not None:
+                            counts["completed_source_resource_complement_available"] += 1
+                else:
+                    counts["completed_source_batch_provenance_unavailable"] += 1
         reason = progress.update(state, ledger, registry)
         if reason:
             counts["detector_warning:" + reason] += 1
