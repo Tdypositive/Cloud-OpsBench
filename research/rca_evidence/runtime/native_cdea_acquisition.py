@@ -305,18 +305,49 @@ class NativeCDEA:
             sizes=[len(goal) for _,goal in c.read_groups if goal<=available]
             rows.append({"tool":c.tool,"arguments":c.arguments,"basis_refs":list(c.evidence_refs),
                          "minimum_batch_reads":min(sizes),"role":c.role})
+        conditional=None
+        if not checks and self.tools.remaining>0:
+            from cdea_dependency_plan import dependency_plan
+            plan=dependency_plan(self.ledger,self.registry,self.tools.remaining)
+            if plan["wire"] is not None:
+                conditional={"tool":plan["wire"]["tool"],"arguments":plan["wire"]["arguments"],
+                             "basis_refs":plan["basis_refs"],"comparison_goal":plan["comparison_goal"],
+                             "scope":"conditional_comparison_input_not_causal_proof"}
         data={"scope":"current_material_cdea_plan_not_exhaustive_native_action_space",
               "remaining_tools":self.tools.remaining,"admitted_options":rows,
+              "conditional_comparison_option":conditional,
               "additional_options_not_listed":len(checks)-len(rows)}
         message=("\n\n## CDEA current investigation options\n"
                  "These are current admitted material evidence actions, not required actions or causal findings. "
                  "Choose a new action only if relevant to the unresolved diagnosis. "
-                 "If no options are listed, no material action is offered by the current CDEA plan; "
+                 "A conditional option is an observation-bound comparison input, not a verified mechanism or required action. "
+                 "If neither admitted nor conditional options are listed, no material action is offered by the current CDEA plan; "
                  "this does not establish sufficiency, exclude other native investigations or authorize Submit. "
                  "Reconsider the evidence already present and use the ordinary diagnostic protocol.\n"
                  +json.dumps(data,ensure_ascii=False,sort_keys=True))
         self._frontier_cache=(key,message)
         return message
+
+    def reuse_investigation_context(self,step):
+        """Show actual alternatives immediately after a verified no-op read.
+
+        Do not wait for a second reuse to expose the current planner
+        frontier. No acquisition, budget charge, verdict or stop decision.
+        The original raw observation remains in the native/automatic block.
+        """
+        from native_receipt_reuse import reusable_receipt
+        if (step is None or step.action_type!="internal" or step.action_name!="ReuseObservation"
+                or step.error or not isinstance(step.action_input,dict)):
+            return ""
+        args=step.action_input
+        tool,wire=args.get("requested_tool"),args.get("requested_arguments")
+        if not isinstance(tool,str) or not isinstance(wire,dict):
+            return ""
+        source=reusable_receipt(self.ledger,self.registry,tool,wire)
+        if (source is None or source["step"]!=args.get("source_step")
+                or source["observation_sha256"]!=args.get("observation_sha256")):
+            return ""
+        return self.recovery_frontier()
 
     def complete_dependency_path(self,read,remaining_models):
         """At most one next read on an unfinished conditional recovery path.
