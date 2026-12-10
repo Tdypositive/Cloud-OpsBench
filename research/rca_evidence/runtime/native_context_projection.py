@@ -133,7 +133,36 @@ def aggregate_reuse_view(history,reuse_refs):
     return [last.get(s.step_id,s) for s in history if s.step_id not in omitted]
 
 
-def project_state(state,ledger=None,*,aggregate_reuses=False):
+def project_identical_thoughts(history):
+    """Replace only exact same-request reasoning text with a visible reference.
+
+    Do not merge different interpretations or remove tool evidence. Keep
+    the first full thought in the current rendered history, never refer to
+    a previously sent request or to an omitted step. The reference is a
+    view-only annotation; all original thoughts remain in the trace.
+    """
+    first={}
+    projected=[]
+    changes=[]
+    for step in history:
+        thought=step.thought
+        if step.error or not isinstance(thought,str) or not thought:
+            projected.append(step)
+            continue
+        original=first.setdefault(thought,step.step_id)
+        pointer=f"Identical reasoning text to Step {original}; see that earlier thought."
+        if original==step.step_id or len(pointer)>=len(thought):
+            projected.append(step)
+            continue
+        projected.append(replace(step,thought=pointer))
+        changes.append({"step":step.step_id,"source_step":original,
+                        "kind":"identical_thought_reference",
+                        "sha256":sha256(thought.encode()).hexdigest(),
+                        "removed_chars":len(thought)-len(pointer)})
+    return projected,changes
+
+
+def project_state(state,ledger=None,*,aggregate_reuses=False,compact_identical_thoughts=False):
     history,references=project_history(state.history)
     # Validate the source against the original history before projecting it.
     reuse_view,reuse_refs=project_reuse_history(state.history,ledger)
@@ -143,4 +172,7 @@ def project_state(state,ledger=None,*,aggregate_reuses=False):
     references+=reuse_refs
     if aggregate_reuses and reuse_refs:
         history=aggregate_reuse_view(history,reuse_refs)
+    if compact_identical_thoughts:
+        history,thought_refs=project_identical_thoughts(history)
+        references+=thought_refs
     return (replace(state,history=history) if references else state),references
