@@ -51,7 +51,31 @@ def one(root,runs,case,arm,source_round,target_round):
     boundary=None
     recovery_attempts=[]
     competition_attempts=[]
-    import asrs_obstacles,asrs_competition_plan
+    plan_attempts=[]
+    import asrs_obstacles,asrs_competition_plan,snapshot_read_plan
+    original_plan=snapshot_read_plan.snapshot_read_plan
+    def observe_plan(evaluated,proposed,*args,**kwargs):
+        plan,wire=original_plan(evaluated,proposed,*args,**kwargs)
+        selected=plan.get("selected")
+        groups=[g for g in plan.get("candidate_read_sets",[])
+                if selected is not None and selected in g.get("read_signatures",[])
+                and g.get("within_budget")]
+        by_id={c.identity:(c,i) for c,i in evaluated}
+        selected_groups=[]
+        for g in groups:
+            c,i=by_id[g["candidate"]]
+            selected_groups.append({"is_lead":c.identity==proposed,
+                "same_object_as_lead":c.identity.partition("@")[2]==proposed.partition("@")[2],
+                "conditions":dict(c.conditions),
+                "material_indication":asrs_competition_plan.has_material_indication(c,i),
+                "read_scope":g.get("read_scope"),
+                "condition_targets":g.get("condition_targets",[])})
+        plan_attempts.append({"after_model_requests":matched,
+            "selected_tool":wire["tool"] if wire else None,
+            "selected_groups":selected_groups,
+            "partial_competition_assessment":bool((plan.get("competition_gaps") or {}).get("partial_lead_assessment")),
+            "eligible_material_rival_count":len((plan.get("competition_gaps") or {}).get("eligible_rivals",[]))})
+        return plan,wire
     original_discrimination=asrs_obstacles.code_discrimination
     original_competition=asrs_competition_plan.competition_gaps
     def observe_discrimination(ledger,candidate,info,review,gate,plan,**kwargs):
@@ -105,7 +129,7 @@ def one(root,runs,case,arm,source_round,target_round):
                 sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
                     create=guarded_completion(completion,isolation))))
                 try:
-                    with patch.object(asrs_obstacles,"code_discrimination",observe_discrimination), patch.object(asrs_competition_plan,"competition_gaps",observe_competition):
+                    with patch.object(asrs_obstacles,"code_discrimination",observe_discrimination), patch.object(asrs_competition_plan,"competition_gaps",observe_competition), patch.object(snapshot_read_plan,"snapshot_read_plan",observe_plan):
                         options={"shared_output_protocol":plan.get("shared_output_protocol",False)} if "shared_output_protocol" in signature(execute).parameters else {}
                         result=execute(root,case,out,cdea=arm=="native_cdea_asrs",asrs=True,
                             settings=plan["settings"],model=plan["model"],temperature=plan["temperature"],
@@ -123,7 +147,7 @@ def one(root,runs,case,arm,source_round,target_round):
             assert stable(out/"trace.json")==stable(path/"trace.json"), "Completed replay action trajectory differs"
         record={"case":case,"arm":arm,"source_round":source_round,"target_round":target_round,
             "expected_requests":len(journal),"exact_matched_requests":matched,"completed_identically":boundary is None,
-            "first_boundary":boundary,"recovery_attempts":recovery_attempts,"competition_attempts":competition_attempts,"new_provider_requests":0,"historical_archive_unchanged":True}
+            "first_boundary":boundary,"recovery_attempts":recovery_attempts,"competition_attempts":competition_attempts,"plan_attempts":plan_attempts,"new_provider_requests":0,"historical_archive_unchanged":True}
         if source_round==target_round:
             assert boundary is None, "Same-revision reproduction failed"
         return record
