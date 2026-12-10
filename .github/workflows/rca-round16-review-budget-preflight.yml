@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/rca-round16-review-budget-preflight.yml'
       - 'research/rca_evidence/audits/round16_review_budget_probe.py'
+      - 'research/rca_evidence/audits/round16_review_budget_execute.py'
+      - '.github/workflows/rca-round16-review-budget-live.yml'
 permissions:
   contents: read
   actions: read
@@ -111,6 +113,7 @@ jobs:
       - name: Verify exact historical requests and freeze larger review budget
         run: |
           base="$RUNNER_TEMP/round16-review-budget-preflight"
+          python -m py_compile audit-code/research/rca_evidence/audits/round16_review_budget_execute.py
           python audit-code/research/rca_evidence/audits/round16_review_budget_probe.py --root "$PWD/audit-code" --runs "$base/runs" --out "$base/output/probe.json" --revision "${{ github.sha }}"
       - uses: actions/upload-artifact@v4
         with:
