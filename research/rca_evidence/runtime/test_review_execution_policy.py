@@ -4,15 +4,15 @@ from review_execution_policy import failure_status,review_parameters
 
 
 class ReviewExecutionPolicyTest(unittest.TestCase):
-    def test_qwen_review_uses_visible_output_budget_without_mutation(self):
-        source={"model":"qwen3.8-flash","temperature":0,"max_completion_tokens":4096,
-                "extra_body":{"enable_thinking":True,"other":1},"response_format":{"type":"json_object"}}
+    def test_qwen_review_preserves_default_thinking_and_larger_budget(self):
+        source={"model":"qwen3.8-flash","temperature":0,"max_completion_tokens":16384,
+                "extra_body":{"enable_thinking":False},"response_format":{"type":"json_object"}}
         actual=review_parameters(source,source["model"],False)
-        self.assertFalse(actual["extra_body"]["enable_thinking"])
-        self.assertTrue(source["extra_body"]["enable_thinking"])
-        self.assertEqual(actual["extra_body"]["other"],1)
-        self.assertEqual({k:v for k,v in actual.items() if k!="extra_body"},
-                         {k:v for k,v in source.items() if k!="extra_body"})
+        self.assertNotIn("extra_body",actual)
+        self.assertFalse(source["extra_body"]["enable_thinking"])
+        self.assertEqual(actual["max_completion_tokens"],16384)
+        self.assertEqual(actual,{k:v for k,v in source.items() if k!="extra_body"})
+        self.assertIs(review_parameters(source,source["model"],True)["extra_body"]["enable_thinking"],False)
 
     def test_no_override_for_other_provider_without_opt_in(self):
         p={"extra_body":{"enable_thinking":False},"temperature":0}
