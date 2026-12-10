@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/rca-cdea-effect-order-replay.yml'
       - 'research/rca_evidence/audits/cdea_effect_order_recorded_replay.py'
+      - 'research/rca_evidence/runtime/native_semantic_acquisition.py'
+      - 'research/rca_evidence/runtime/native_cdea_acquisition.py'
 permissions:
   contents: read
   actions: read
