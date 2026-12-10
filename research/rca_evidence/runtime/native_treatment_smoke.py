@@ -16,7 +16,9 @@ from experiment_execution import model_accounting
 def main():
     diagnostic_tokens=int(os.environ.get("RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS","550"))
     assert diagnostic_tokens>0
-    shared_protocol=os.environ.get("RCA_TEST_SHARED_OUTPUT_PROTOCOL")=="1"
+    protocol_override=os.environ.get("RCA_TEST_SHARED_OUTPUT_PROTOCOL")
+    shared_protocol=protocol_override!="0"
+    protocol_kwargs={} if protocol_override is None else {"shared_output_protocol":shared_protocol}
     mode=sys.argv[1]
     assert mode in {"baseline","cdea","asrs","combined"}
     cdea=mode in {"cdea","combined"}
@@ -174,7 +176,7 @@ def main():
         with metadata_canary(ROOT/"benchmark"/case) as isolation:
             baseline(ROOT,case,root/"reference",model="fixture",temperature=0.6,steps=20,
                      diagnostic_tokens=diagnostic_tokens,qwen=True,endpoint="http://127.0.0.1:1",
-                     secret="offline-fixture",fixture=guarded_completion(ref,isolation),shared_output_protocol=shared_protocol)
+                     secret="offline-fixture",fixture=guarded_completion(ref,isolation),**protocol_kwargs)
         verify_isolation(isolation)
         completion,calls=scripted(steps)
         out=root/"arm"
@@ -182,7 +184,7 @@ def main():
             if mode=="baseline":
                 result=baseline(ROOT,case,out,model="fixture",temperature=0.6,steps=20,
                      diagnostic_tokens=diagnostic_tokens,qwen=True,endpoint="http://127.0.0.1:1",
-                     secret="offline-fixture",fixture=guarded_completion(completion,isolation),shared_output_protocol=shared_protocol)
+                     secret="offline-fixture",fixture=guarded_completion(completion,isolation),**protocol_kwargs)
             else:
                 sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=guarded_completion(completion,isolation))))
                 # Guard *actual* disabled acquisition interfaces, not only flags.
@@ -205,7 +207,7 @@ def main():
                     result=treatment(ROOT,case,out,cdea=cdea,asrs=asrs,model="fixture",
                         temperature=0.6,qwen=True,sdk=sdk,
                         settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":2048},
-                        shared_output_protocol=shared_protocol)
+                        **protocol_kwargs)
         verify_isolation(isolation)
         diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
         reference=[kw for kind,kw in ref_calls if kind=="diagnostic"]
@@ -391,7 +393,7 @@ def main():
         arm=ARMS[("baseline","cdea","asrs","combined").index(mode)]
         plan=make_plan(ROOT,[case],cohort_digest=None,model="fixture",temperature=0.6,
             qwen=True,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":2048},seed=1,
-            shared_output_protocol=shared_protocol)
+            **protocol_kwargs)
         write_execution(out,arm,plan,0,fixture=True)
         checked=arm_record(out,case,arm,plan,allow_fixture=True)
         assert checked["model_calls"]==result["model_calls"]
