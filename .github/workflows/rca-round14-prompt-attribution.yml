@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/rca-round14-prompt-attribution.yml'
       - 'research/rca_evidence/audits/round14_prompt_attribution.py'
+      - 'research/rca_evidence/audits/round14_reuse_frontier_replay.py'
 permissions:
   contents: read
   actions: read
@@ -60,6 +61,7 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/round14-audit/aggregate
       - name: Verify encrypted archive and restore private original records
+        id: restore
         env:
           RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
         run: |
@@ -108,6 +110,11 @@ jobs:
         run: |
           base="$RUNNER_TEMP/round14-audit"
           python audit-code/research/rca_evidence/audits/round14_prompt_attribution.py --root "$PWD/frozen" --runs "$base/runs" --out "$base/output/prompt-attribution.json"
+      - name: Replay updated first-reuse frontier on exact historical prefixes
+        if: always() && steps.restore.outcome == 'success'
+        run: |
+          base="$RUNNER_TEMP/round14-audit"
+          python audit-code/research/rca_evidence/audits/round14_reuse_frontier_replay.py --root "$PWD/audit-code" --runs "$base/runs" --out "$base/output/reuse-frontier-replay.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
