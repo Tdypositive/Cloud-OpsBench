@@ -92,7 +92,9 @@ def audit(root,runs,parent,parent_export,child,child_export,out,revision):
                     system=native.TOOL_SYSTEM[system],fault_category=category))
                 reachable=reachability([(c,info)],c.identity,ledger,registry,gate,remaining_tools=original["settings"]["tools"]-original["tools"])
             assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
-            row={"index":index,"case":meta["case"],"arm":meta["arm"],"source_only":source_only,
+            from asrs_source_only_stop import terminal_source_assessment
+            grade=terminal_source_assessment(ledger,c,info,gate,plan,review,reachable)
+            row={"terminal_evidence_assessment":grade,"index":index,"case":meta["case"],"arm":meta["arm"],"source_only":source_only,
                 "status":s["status"],"schema_valid":s["schema_valid"],"local_qualification":s["qualification"],
                 "full_gate":qualification,"mechanism_indications":len((review or {}).get("code_indications",[])),
                 "candidate_matched_indications":sum(i["cause"]==lead["root_cause"] for i in (review or {}).get("code_indications",[])),
