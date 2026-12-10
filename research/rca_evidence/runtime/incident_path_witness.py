@@ -12,33 +12,44 @@ from observation_helpers import decode_log
 from performance_context_sources import dependency_context
 
 _NAME=r"[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?"
-_BRANCH=re.compile(r"^((?:│   |    )*)(?:├──|└──)\s+("+_NAME+r")\s*$")
+_BRANCH=re.compile(r"^((?:│   |    )*)(├──|└──)\s+("+_NAME+r")(?:[ \t]+<--[ \t]+\(([a-zA-Z][a-zA-Z0-9_-]{0,63})\))?[ \t]*$")
 
 def directed_paths(raw,root):
     if dependency_context(raw,root)!="displayed_downstream":
         return []
     lines=raw.strip().splitlines()
     stack=[root]
+    flags=[]
     paths=[]
     seen=set()
-    # Only accept verified whole-tree syntax, not partial arbitrary matches.
+    marked=False
+    # Native output may annotate terminal nodes. Their meaning is not
+    # independently established; do not credit their edges or descendants.
+    # Parse the rest of the exact tree rather than discarding unrelated paths.
     for line in lines[4:]:
         match=_BRANCH.fullmatch(line)
         if match is None:
             return []
-        depth=len(match[1])//4+1
-        if depth>len(stack):
+        prefix,branch,child,annotation=match.groups()
+        depth=len(prefix)//4+1
+        if depth>len(stack) or (marked and depth==len(stack)):
+            return []
+        if prefix!="".join("│   " if f=="├──" else "    " for f in flags[:depth-1]):
+            return []
+        if depth<=len(flags) and flags[depth-1]=="└──":
             return []
         parent=stack[:depth]
-        child=match[2]
-        if child in parent:
-            return []
         path=tuple(parent+[child])
-        if path in seen:
+        if child in parent and annotation is None:
             return []
-        seen.add(path)
-        paths.append(path)
+        if annotation is None:
+            if path in seen:
+                return []
+            seen.add(path)
+            paths.append(path)
         stack=list(path)
+        flags=flags[:depth-1]+[branch]
+        marked=annotation is not None
     return paths
 
 def request_rows(raw):
@@ -114,6 +125,6 @@ def cites_witness(observations,target,citations):
         for c in linkage:
             line=c["quote"].rstrip()
             match=_BRANCH.fullmatch(line)
-            if match and match[2]==target:
+            if match and match[3]==target and match[4] is None:
                 return True
     return False
