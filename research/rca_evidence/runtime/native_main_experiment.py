@@ -44,7 +44,9 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=False):
+    if type(shared_output_protocol) is not bool:
+        raise ValueError("Expected boolean shared output protocol")
     validate_configuration(model,temperature,qwen,settings)
     if settings["tools"]!=settings["models"]:
         raise ValueError("Native main comparison requires equal tool/model ceilings")
@@ -68,6 +70,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed):
           "temperature":temperature,"qwen":qwen,"settings":settings,
           "arms":list(ARMS),"arm_flags":{k:dict(cdea=c,asrs=a) for k,(c,a) in FLAGS.items()},
           "assignments":assignments,"automatic_retries":0,"provider_timeout_seconds":60}
+    if shared_output_protocol:
+        plan["shared_output_protocol"]=True
     return dict(plan,plan_id=digest(plan))
 
 
@@ -76,7 +80,8 @@ def verify_plan(root,plan):
         raise ValueError("Expected frozen native main plan")
     cases=[row["case"] for row in plan["assignments"]]
     regenerated=make_plan(root,cases,cohort_digest=plan["cohort_sha256"],model=plan["model"],
-        temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"])
+        temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
+        shared_output_protocol=plan.get("shared_output_protocol",False))
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -111,12 +116,14 @@ def worker(root,plan,case,arm,path,api_base):
         from native_baseline import execute
         execute(root,case,path,model=plan["model"],temperature=plan["temperature"],
                 steps=settings["models"],diagnostic_tokens=settings["diagnostic_tokens"],
-                qwen=plan["qwen"],endpoint=endpoint,secret=secret)
+                qwen=plan["qwen"],endpoint=endpoint,secret=secret,
+                shared_output_protocol=plan.get("shared_output_protocol",False))
     else:
         from native_treatment import execute
         with OpenAI(base_url=endpoint,api_key=secret,max_retries=0,timeout=60) as sdk:
             execute(root,case,path,cdea=cdea,asrs=asrs,settings=settings,model=plan["model"],
-                    temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk)
+                    temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                    shared_output_protocol=plan.get("shared_output_protocol",False))
     write_execution(path,arm,plan,time.perf_counter()-start)
 
 
@@ -231,6 +238,8 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
                 or hashlib.sha256(r["prompt"].encode()).hexdigest()!=r.get("prompt_sha256"))
            for r in journal):
         raise ValueError("Missing or altered private model prompt")
+    from shared_output_protocol import verify_delivery
+    verify_delivery(trace,journal,events,plan.get("shared_output_protocol",False),allow_missing=allow_fixture)
     if any(r.get("status")=="received" and r.get("model")!=plan["model"] for r in journal):
         raise ValueError("Provider returned an unexpected model identifier")
     if not asrs and (events or any(r.get("request_kind")=="performance_semantic_shadow" for r in journal)):
@@ -361,6 +370,7 @@ def main():
     prepare.add_argument("--diagnostic-tokens",type=int,default=2048)
     prepare.add_argument("--review-tokens",type=int,default=2048)
     prepare.add_argument("--seed",type=int,default=20261208)
+    prepare.add_argument("--shared-output-protocol",action="store_true")
     check=commands.add_parser("preflight")
     check.add_argument("--plan",type=Path,required=True)
     for name in ("run","worker"):
@@ -381,7 +391,8 @@ def main():
         cases,cohort=load_cohort(args.cohort)
         plan=make_plan(ROOT,cases,cohort_digest=cohort,model=args.model,temperature=args.temperature,
             qwen=args.qwen,settings={"tools":args.ceiling,"models":args.ceiling,
-                "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed)
+                "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
+            shared_output_protocol=args.shared_output_protocol)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":
