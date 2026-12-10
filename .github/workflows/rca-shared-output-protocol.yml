@@ -38,10 +38,32 @@ jobs:
       - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - name: Full offline regression
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
-      - name: Verify default shared reminder in all four actual Agent paths
+      - name: Verify default CLI prepares a unified frozen plan without provider calls
+        run: |
+          base="$RUNNER_TEMP/unified-plan"
+          mkdir -p "$base"
+          python - "$base/cohort.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          Path(sys.argv[1]).write_text(json.dumps({"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/performance/1"]}))
+          PY
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$base/cohort.json" --plan "$base/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$base/plan.json"
+          python - "$base/plan.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=json.loads(Path(sys.argv[1]).read_text())
+          assert p["model"]=="qwen3.8-flash" and p["temperature"]==0.0 and p["qwen"] is True
+          assert p["shared_output_protocol"] is True and p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":4096,"review_tokens":4096}
+          assert len(p["arms"])==4 and p["automatic_retries"]==0 and p["provider_timeout_seconds"]==60
+          print(json.dumps({"unified_frozen_plan_verified":True,"temperature":p["temperature"],"enable_thinking":False,"settings":p["settings"],"new_model_requests":0}))
+          PY
+      - name: Verify unified configuration in all four actual Agent paths
         run: |
           unset RCA_TEST_SHARED_OUTPUT_PROTOCOL
-          export RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS=2048
+          export RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS=4096
+          export RCA_NATIVE_FIXTURE_REVIEW_TOKENS=4096
+          export RCA_NATIVE_FIXTURE_TEMPERATURE=0
           export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/protocol-default"
           for arm in baseline cdea asrs combined; do
             python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
