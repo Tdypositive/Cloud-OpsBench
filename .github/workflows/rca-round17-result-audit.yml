@@ -296,6 +296,9 @@ jobs:
                   system,category,_=case.split("/")
                   attempted={(e["tool"],json.dumps(e["args"],sort_keys=True)) for e in ledger.entries}
                   records=[]
+                  from incident_path_witness import directed_paths,witnesses
+                  from hashlib import sha256
+                  path_receipts=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],"observation":ledger.raw(e["step"]),"observation_sha256":e["observation_sha256"]} for e in ledger.entries if e["tool"] in {"GetAlerts","GetServiceDependencies"} and e["status"]=="observed" and not e.get("error")]
                   with metadata_canary(root/"benchmark"/case) as guard,redirect_stdout(StringIO()):
                       registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
                           system=native.TOOL_SYSTEM[system],fault_category=category))
@@ -325,6 +328,13 @@ jobs:
                                   fields=sorted(data) if isinstance(data,dict) and all(isinstance(k,str) and re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]{0,63}",k) for k in data) else [],
                                   contains_candidate=bool(isinstance(raw,str) and re.search(r"(?<![\\w.-])"+re.escape(target)+r"(?![\\w.-])",raw)),
                                   observation_chars=len(raw) if isinstance(raw,str) else 0)
+                              if status=="observed" and isinstance(raw,str):
+                                  paths=directed_paths(raw,service)
+                                  result.update(validated_directed_paths=len(paths),
+                                      target_path_lengths=sorted(len(p)-1 for p in paths if p[-1]==target),
+                                      tree_branch_line_count=sum(bool(re.search(r"[├└]──",line)) for line in raw.splitlines()))
+                                  path_receipts.append({"ref":-10000-len(path_receipts),"tool":"GetServiceDependencies",
+                                      "arguments":valid,"observation":raw,"observation_sha256":sha256(raw.encode()).hexdigest()})
                           records.append(result)
                   # Exercise the new shared provider and the actual CDEA acquisition controller.
                   from incident_dependency_inputs import incident_dependency_inquiries
@@ -357,7 +367,8 @@ jobs:
                   print(json.dumps({"incident_availability_audit":{"case":case,"arm":arm_dir.name,
                       "alert_shapes":dict(alert_shapes),"request_entry_count":len(entries),
                       "source_local_effect":effect_context(ledger,target)["status"],
-                      "dependency_probes":records,"label_reads":0,"model_requests":0}},sort_keys=True),flush=True)
+                      "dependency_probes":records,"directed_incident_witnesses":len(witnesses(path_receipts,target)),
+                      "label_reads":0,"model_requests":0}},sort_keys=True),flush=True)
           print(json.dumps({"offline_dependency_tool_calls":calls,"historical_results_modified":False,"new_model_requests":0}))
           PY
       - name: Remove private temporary data
