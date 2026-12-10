@@ -38,15 +38,21 @@ jobs:
       - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - name: Full offline regression
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
-      - name: Exercise actual four-arm paths with and without shared reminder
+      - name: Verify default shared reminder in all four actual Agent paths
         run: |
+          unset RCA_TEST_SHARED_OUTPUT_PROTOCOL
           export RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS=2048
-          for flag in 0 1; do
-            export RCA_TEST_SHARED_OUTPUT_PROTOCOL="$flag"
-            export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/protocol-$flag"
-            for arm in baseline cdea asrs combined; do
-              python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
-            done
-            python research/rca_evidence/runtime/native_main_archive_smoke.py "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
-            rm -rf "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/protocol-default"
+          for arm in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
           done
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          plan=json.loads((Path(os.environ["RCA_NATIVE_OFFLINE_FIXTURE_ROOT"])/"plan.json").read_text())
+          assert plan["shared_output_protocol"] is True
+          assert len(plan["arms"])==4
+          print("Default shared output protocol frozen in four-arm plan.")
+          PY
+          python research/rca_evidence/runtime/native_main_archive_smoke.py "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+          rm -rf "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
