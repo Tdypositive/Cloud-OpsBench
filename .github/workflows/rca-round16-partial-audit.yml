@@ -1,0 +1,124 @@
+name: Round16 partial archive and provider halt audit (offline)
+on:
+  push:
+    branches: [research/rca-asrs-observed-competition]
+    paths:
+      - '.github/workflows/rca-round16-partial-audit.yml'
+      - 'research/rca_evidence/audits/round16_partial_audit.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - round: 16
+            run_id: 48536740691
+            frozen: 414c2d7b0828007a54031a78e3def81bd0a816a8
+            arms: 13
+            sha: 4e2bc54bebee6c5fa861d98b720ffcff0330c25ade5066de14b52bc29b97343a
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      EXPECTED_ARMS: ${{ matrix.arms }}
+      EXPECTED_SHA: ${{ matrix.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.frozen }}
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: audit-code
+          persist-credentials: false
+      - name: Verify original benchmark and Agent tree identity
+        run: |
+          for tree in benchmark agents/cloudops_skill_agent process-label; do
+            old=$(git -C frozen rev-parse "HEAD:$tree")
+            new=$(git -C audit-code rev-parse "HEAD:$tree")
+            test "$old" = "$new"
+            printf '%s tree identity verified: %s\n' "$tree" "$old"
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r frozen/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: ${{ matrix.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-partial-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: ${{ matrix.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-partial-audit/aggregate
+      - name: Verify encrypted archive and restore private original records
+        id: restore
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round16-partial-audit"
+          expected=int(os.environ["EXPECTED_ARMS"])
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==expected and report["planned_arms"]==48
+          assert report["missing_arms"]==35 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==expected and manifest["planned_arms"]==48 and len(manifest["missing"])==35
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          assert json.loads((runs/"plan.json").read_text())==json.loads((base/"aggregate/plan.json").read_text())
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":expected,"new_model_requests":0}))
+          PY
+      - name: Reproduce scores and inspect recorded dispatch status and untouched assignments
+        run: |
+          base="$RUNNER_TEMP/round16-partial-audit"
+          python audit-code/research/rca_evidence/audits/round16_partial_audit.py --root "$PWD/frozen" --runs "$base/runs" --aggregate "$base/aggregate" --out "$base/output/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: round-${{ matrix.round }}-round16-partial-audit
+          path: ${{ runner.temp }}/round16-partial-audit/output
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Remove restored private traces
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round16-partial-audit"
