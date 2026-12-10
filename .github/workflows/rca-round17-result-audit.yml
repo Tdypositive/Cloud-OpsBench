@@ -209,6 +209,18 @@ jobs:
                       "official_status":result["status"],"new_model_requests":0}},sort_keys=True),flush=True)
                   assert grade is not None and grade["grade"]=="source_consistent_effect_unverified"
                   assert grade["native_acceptance_authorized"] is False and grade["official_outcome"]==result["status"]=="abstain"
+                  from asrs_incident_bounded_review import prepare
+                  from collections import Counter
+                  prepared=prepare(ledger,candidate,info,e["asrs_decision"],e["runtime_plan"],
+                      e["performance_semantic_shadow"],reach,strict_followups=e["strict_followups"],
+                      symptom=read(path/"trace.json")["metadata"]["query"])
+                  packet=prepared["packet"]
+                  print(json.dumps({"bounded_incident_input_replay":{"arm":arm,"status":prepared["status"],
+                      "packet_id":packet["packet_id"] if packet else None,
+                      "observed_context_tools":dict(Counter(r["tool"] for r in packet["observations"])) if packet else {},
+                      "source_spans":len(packet["source_indications"]) if packet else 0,
+                      "official_status":result["status"],"native_acceptance_authorized":False,
+                      "new_model_requests":0}},sort_keys=True),flush=True)
           PY
       - name: Remove private temporary data
         if: always()
