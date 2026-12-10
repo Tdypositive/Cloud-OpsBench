@@ -60,6 +60,7 @@ class NativeCDEA:
         self.recovery_versions=set()
         self.consumed_comparison_receipts=set()
         self.effect_context_versions=set()
+        self.completed_resource_batches=set()
         self._frontier_cache=None
         self._local_evidence_cache=None
 
@@ -121,6 +122,70 @@ class NativeCDEA:
                 break
             completed+=1
         return completed
+
+    @staticmethod
+    def pure_discovery_plan(planned):
+        # Only explicitly untyped discovery is lower priority. An unknown
+        # role or even an identity-test obligation must retain precedence.
+        return bool(planned and planned[1] and all(
+            c.role in {"component_discovery","service_workload_discovery","performance_workload_discovery"}
+            and not (c.condition_groups or c.decision_groups or c.competition_groups)
+            for c in planned[1]))
+
+    def proactive_dependency_plan(self,planned,*,target_app=None):
+        if planned is not None and not self.pure_discovery_plan(planned):
+            return None
+        from cdea_dependency_plan import dependency_plan
+        plan=dependency_plan(self.ledger,self.registry,self.tools.remaining,
+                             proactive=True,target_app=target_app)
+        return plan if plan["wire"] and plan["comparison_goal"] else None
+
+    def complete_resource_comparison(self,read,remaining_models):
+        """One complementary configuration read after an actual source batch.
+
+        The triggering source read and the final complete listing scope must
+        belong to the same app and current acquisition event. Do not continue
+        a partial/failed batch, reuse a stale completion, or override a typed
+        validator or another material source plan. No causal or stop credit.
+        """
+        if remaining_models<1 or self.tools.remaining<=0 or not read or not self.ledger.entries:
+            return None
+        first=read.get("receipt",{})
+        previous=next((r for r in reversed(self.records) if r.get("read") is read),None)
+        app=first.get("args",{}).get("app_name")
+        if (read.get("status")!="read" or not previous
+                or previous.get("acquisition_scope")!="semantic_comparison_input_not_causal_proof"
+                or first.get("status")!="observed" or first.get("error")
+                or first.get("tool") not in {"ListCodeFiles","GetSourceCode"}
+                or type(first.get("step")) is not int or first["step"]>=0
+                or not isinstance(app,str) or not app):
+            return None
+        latest=self.ledger.entries[-1]
+        last=next((r for r in reversed(self.records)
+                   if (r.get("read") or {}).get("receipt")==latest),None)
+        if (not last or last.get("acquisition_scope")!="semantic_comparison_input_not_causal_proof"
+                or last.get("source_step")!=previous.get("source_step")
+                or latest.get("args",{}).get("app_name")!=app
+                or latest.get("tool")!="GetSourceCode" or latest.get("status")!="observed"
+                or latest.get("error") or latest["step"]>=0 or latest["step"]>first["step"]
+                or latest["step"] in self.completed_resource_batches):
+            return None
+        from performance_code_scope import ledger_source_scope
+        scope=ledger_source_scope(self.ledger,app)
+        if scope["status"]!="all_listed_sources_observed" or latest["step"] not in scope["source_refs"]:
+            return None
+        from asrs_code_defect import app_binding
+        if app_binding(self.ledger,app)[0].verdict!="supported":
+            return None
+        planned,_=self._plan()
+        plan=self.proactive_dependency_plan(planned,target_app=app)
+        if plan is None:
+            return None
+        self.completed_resource_batches.add(latest["step"])
+        record={"source_step":self.last_native_ref,"trigger":"completed_source_resource_comparison",
+                "comparison_source_ref":latest["step"],"status":"no_admitted_read","read":None}
+        self.records.append(record)
+        return self._dependency_recovery(record,plan=plan)
 
     def complete_effect_context(self,remaining_models):
         """Acquire at most one fresh missing effect channel, no extra LLM call."""
@@ -347,16 +412,14 @@ class NativeCDEA:
             from native_semantic_acquisition import semantic_input_choices
             planned=semantic_input_choices([],self.ledger,self.registry,self.tools.remaining,
                 scoped_source_offers=effect_context_offers)
+        if proactive and not recovery and comparison_app is None and effect_context_offers is None:
+            plan=self.proactive_dependency_plan(planned)
+            if plan is not None:
+                record["trigger"]="typed_observation_dependency_acquisition"
+                record["preempted_pure_discovery"]=self.pure_discovery_plan(planned)
+                return self._dependency_recovery(record,plan=plan)
         if planned is None:
-            if recovery:
-                return self._dependency_recovery(record)
-            if proactive and comparison_app is None and effect_context_offers is None:
-                from cdea_dependency_plan import dependency_plan
-                plan=dependency_plan(self.ledger,self.registry,self.tools.remaining,proactive=True)
-                if plan["wire"]:
-                    record["trigger"]="typed_observation_dependency_acquisition"
-                    return self._dependency_recovery(record,plan=plan)
-            return None
+            return self._dependency_recovery(record) if recovery else None
         question,checks,refs=planned
         if comparison_app is not None:
             # Do not bypass a higher-priority native validator plan, and
