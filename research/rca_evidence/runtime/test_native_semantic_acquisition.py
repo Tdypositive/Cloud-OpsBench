@@ -134,6 +134,40 @@ class EffectChannelTest(unittest.TestCase):
         self.assertIsNone(semantic_input_choices([],ledger,registry,0,scoped_source_offers=offers))
         self.assertEqual(scoped_effect_inquiries(self.complete_oom_source(False)),[])
 
+    def test_early_effect_requires_admitted_source_batch_and_extra_budget(self):
+        from native_semantic_acquisition import early_effect_input,semantic_input_choices
+        from asrs_code_defect import oom_source_inquiries
+        from test_asrs_code_defect import add
+        ledger=self.complete_oom_source(False)
+        registry={tool:SimpleNamespace(args_schema=None) for tool in ("GetSourceCode","ListCodeFiles","GetAlerts")}
+        source=semantic_input_choices([],ledger,registry,2,scoped_source_offers=oom_source_inquiries(ledger))
+        self.assertIsNotNone(source)
+        self.assertEqual({c.tool for c in source[1]},{"GetSourceCode"})
+        early=early_effect_input(source,ledger,registry,2)
+        self.assertIsNotNone(early)
+        self.assertEqual([c.tool for c in early[1]],["GetAlerts"])
+        self.assertIsNone(early_effect_input(source,ledger,registry,1))
+        self.assertIsNone(early_effect_input(source,ledger,{},2))
+        self.assertIsNone(early_effect_input(None,ledger,registry,2))
+        from dataclasses import replace
+        self.assertIsNone(early_effect_input((source[0],[replace(c,role="component_discovery") for c in source[1]],source[2]),ledger,registry,2))
+        add(ledger,"GetAlerts",{},"unavailable",error="failed")
+        self.assertIsNone(early_effect_input(source,ledger,registry,2))
+
+    def test_early_effect_does_not_override_existing_specific_runtime_input(self):
+        import json
+        from native_semantic_acquisition import early_effect_input,semantic_input_choices
+        from asrs_code_defect import oom_source_inquiries
+        from test_asrs_code_defect import add
+        ledger=self.complete_oom_source(False)
+        registry={tool:SimpleNamespace(args_schema=None) for tool in ("GetSourceCode","ListCodeFiles","GetAlerts")}
+        add(ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"demo"},
+            json.dumps({"total_log_count":2,"total_errors":1,
+                        "patterns":[{"count":1,"sample":"request failed"}]}))
+        source=semantic_input_choices([],ledger,registry,2,scoped_source_offers=oom_source_inquiries(ledger))
+        self.assertIsNotNone(source)
+        self.assertIsNone(early_effect_input(source,ledger,registry,2))
+
     def test_no_repeat_after_attempt_or_when_additional_effect_already_present(self):
         import json
         from test_asrs_code_defect import add
