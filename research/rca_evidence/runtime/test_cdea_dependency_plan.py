@@ -276,5 +276,89 @@ class ProactiveDependencyTests(unittest.TestCase):
             execute.assert_not_called()
 
 
+class ComplementaryArbitrationTests(unittest.TestCase):
+    def setUp(self):
+        self.ledger=EvidenceLedger("boutique")
+        fixture=ProactiveDependencyTests()
+        fixture.ledger=self.ledger
+        fixture.quantitative()
+        self.registry=registry("GetAlerts","GetAppYAML","DescribeResource")
+
+    def test_pure_discovery_only_can_yield_priority(self):
+        from native_cdea_acquisition import NativeCDEA
+        from cdea_actions import Check
+        planner=NativeCDEA(self.ledger,SimpleNamespace(remaining=5),self.registry,None,{})
+        args={"namespace":"boutique","resource_type":"deployments","name":"demo"}
+        discovery=Check("performance_workload_discovery","DescribeResource",args)
+        self.assertTrue(planner.pure_discovery_plan(("discover",[discovery],[1])))
+        self.assertIsNotNone(planner.proactive_dependency_plan(("discover",[discovery],[1])))
+        self.assertIsNone(planner.proactive_dependency_plan(("unknown",[Check("other","DescribeResource",args)],[1])))
+        self.assertIsNone(planner.proactive_dependency_plan(("source",[Check("semantic_comparison_input","DescribeResource",args)],[1])))
+        group=frozenset({discovery.signature})
+        from dataclasses import replace
+        typed=replace(discovery,condition_groups=((group,group,"B"),))
+        self.assertIsNone(planner.proactive_dependency_plan(("binding",[typed],[1])))
+
+    def test_fresh_runtime_preempts_pure_discovery_without_extra_read(self):
+        from native_cdea_acquisition import NativeCDEA
+        from cdea_actions import Check
+        planner=NativeCDEA(self.ledger,SimpleNamespace(remaining=5),self.registry,None,{})
+        discovery=Check("component_discovery","DescribeResource",
+            {"namespace":"boutique","resource_type":"deployments","name":"demo"})
+        with patch.object(planner,"_plan",return_value=(("discover",[discovery],[1]),0)), patch.object(
+                planner,"_dependency_recovery",return_value={"status":"read"}) as execute:
+            self.assertEqual(planner.advance(2),{"status":"read"})
+            self.assertTrue(planner.records[-1]["preempted_pure_discovery"])
+            self.assertEqual(execute.call_args.kwargs["plan"]["wire"]["tool"],"GetAppYAML")
+            self.assertIsNone(planner.advance(2))
+            execute.assert_called_once()
+
+    def source_batch(self, *, complete=True, latest_error=False, same_app=True):
+        from native_cdea_acquisition import NativeCDEA
+        add(self.ledger,"DescribeResource",{"namespace":"boutique","resource_type":"deployments","name":"demo"},
+            "Name: demo\nNamespace: boutique\nSelector: app=demo\nReplicas: 1 desired | 1 updated | 1 total | 1 available | 0 unavailable\n")
+        files=[{"path":"a.py"}]+([] if complete else [{"path":"b.py"}])
+        def append(ref,tool,args,raw,error=None):
+            self.ledger.append(SimpleNamespace(step_id=ref,action_name=tool,action_input=args,observation=raw,
+                  error=error,action_type="tool"))
+            return {"status":"read","receipt":self.ledger.entries[-1]}
+        first=append(-1,"ListCodeFiles",{"app_name":"demo"},json.dumps({"service":"demo","root":"code/demo","files":files}))
+        last=append(-2,"GetSourceCode",{"app_name":"demo" if same_app else "other","file_path":"a.py"},
+                    "def example():\n    return 1",error="failed" if latest_error else None)
+        planner=NativeCDEA(self.ledger,SimpleNamespace(remaining=5),self.registry,None,{})
+        planner.last_native_ref=2
+        planner.records=[{"source_step":2,"read":r,"acquisition_scope":"semantic_comparison_input_not_causal_proof"}
+                         for r in (first,last)]
+        return planner,first
+
+    def test_completed_source_unlocks_same_app_complement_once(self):
+        planner,first=self.source_batch()
+        with patch.object(planner,"_plan",return_value=(None,0)), patch.object(
+                planner,"_dependency_recovery",return_value={"status":"read"}) as execute:
+            self.assertEqual(planner.complete_resource_comparison(first,2),{"status":"read"})
+            self.assertIsNone(planner.complete_resource_comparison(first,2))
+            self.assertEqual(execute.call_args.kwargs["plan"]["wire"]["arguments"],{"app_name":"demo"})
+            self.assertEqual(planner.records[-1]["comparison_source_ref"],-2)
+            execute.assert_called_once()
+
+    def test_incomplete_failed_and_cross_scope_batches_do_not_continue(self):
+        for kw in ({"complete":False},{"latest_error":True},{"same_app":False}):
+            with self.subTest(kw=kw):
+                self.setUp()
+                planner,first=self.source_batch(**kw)
+                with patch.object(planner,"_dependency_recovery") as execute:
+                    self.assertIsNone(planner.complete_resource_comparison(first,2))
+                    execute.assert_not_called()
+
+    def test_completed_source_does_not_override_material_plan(self):
+        from cdea_actions import Check
+        planner,first=self.source_batch()
+        check=Check("semantic_comparison_input","GetAppYAML",{"app_name":"other"})
+        with patch.object(planner,"_plan",return_value=(("other source",[check],[1]),0)), patch.object(
+                planner,"_dependency_recovery") as execute:
+            self.assertIsNone(planner.complete_resource_comparison(first,2))
+            execute.assert_not_called()
+
+
 if __name__=="__main__":
     unittest.main()
