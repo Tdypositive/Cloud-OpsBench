@@ -14,6 +14,8 @@ import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
+from unittest.mock import patch
+from shared_output_protocol import add_reminder
 
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -33,9 +35,11 @@ def native_module(root):
     return module
 
 
-def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,endpoint,secret,fixture=None):
+def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,endpoint,secret,fixture=None,shared_output_protocol=False):
     import re
     from openai import APIStatusError
+    if type(shared_output_protocol) is not bool:
+        raise ValueError("Expected boolean shared output protocol")
     if not re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case):
         raise ValueError("Invalid explicit case")
     if type(steps) is not int or steps<=0 or type(diagnostic_tokens) is not int or diagnostic_tokens<=0:
@@ -93,7 +97,14 @@ def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,en
     try:
         registry=module.SymptomDagRegistry.load(module.PROJECT_ROOT/"harness"/"skills"/system,expected_system=system)
         case_path=root/"benchmark"/case
-        module.run_case(config,case_path,runner,registry)
+        if shared_output_protocol:
+            original_build=module.ContextBuilder.build
+            def build(builder,state):
+                return add_reminder(original_build(builder,state),True)
+            with patch.object(module.ContextBuilder,"build",build):
+                module.run_case(config,case_path,runner,registry)
+        else:
+            module.run_case(config,case_path,runner,registry)
     finally:
         transport.close()
         client.close()
