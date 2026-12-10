@@ -255,3 +255,24 @@ def early_effect_input(planned,ledger,registry,remaining):
         "An independent metric anomaly may contextualize the bound termination before inspecting source.",
         "An unavailable or inconclusive snapshot does not block source investigation or refute a mechanism.")]]
     return semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=offers)
+
+
+def resume_bound_source(planned,ledger,registry,remaining,app):
+    """Revalidate a previously admitted scoped source investigation.
+
+    After one independent context read, do not let unrelated identity-only
+    discovery interrupt an already independently bound source batch.
+    Actual local mechanism/link tests and material competition keep priority.
+    Never reuse stale offers: reconstruct the current complete source batch.
+    """
+    if not isinstance(app,str) or not app or remaining<=0:
+        return None
+    if planned and any(c.decision_groups or c.competition_groups
+                       or any(k!="B" for _,_,k in c.condition_groups)
+                       for c in planned[1]):
+        return None
+    from asrs_code_defect import app_binding,oom_source_inquiries
+    if app_binding(ledger,app)[0].verdict!="supported":
+        return None
+    return semantic_input_choices([],ledger,registry,remaining,
+        scoped_source_offers=oom_source_inquiries(ledger,app))
