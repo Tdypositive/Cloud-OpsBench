@@ -6,7 +6,20 @@ competitors, or reopen an exhausted comparison.
 """
 from hashlib import sha256
 
-def terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachability):
+def terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachability,*,strict_followups=()):
+    # A successful same-submit acquisition is not a reason to suppress an
+    # explicitly non-accepting classification. Bind every follow-up to an
+    # actual receipt, then revalidate the current packet below. Stale drafts
+    # remain ineligible for native acceptance.
+    if not isinstance(strict_followups,(tuple,list)):
+        return None
+    for followup in strict_followups:
+        if not isinstance(followup,dict) or followup.get("status")!="read":
+            return None
+        receipt=followup.get("receipt")
+        if (not isinstance(receipt,dict) or receipt not in ledger.entries
+                or receipt.get("error") or receipt.get("status")=="error"):
+            return None
     from code_semantic_review import prepare_packet
     if (not isinstance(review,dict) or review.get("status")!="structurally_valid_source_hypothesis"
             or info.get("validator")!="snapshot_code_defect_context"
