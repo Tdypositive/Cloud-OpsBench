@@ -17,6 +17,13 @@ from cdea_fixed_prefix_replay import read,verified_receipts
 
 def main(root,runs,out,round_no):
     sys.path.insert(0,str(root/"research/rca_evidence/runtime"))
+    # Restore the same archived runtime modules as native_treatment.execute.
+    # In particular shared_gap_loop is available only inside this engine.
+    from adapters import engine
+    with engine(root):
+        return run_probe(root,runs,out,round_no)
+
+def run_probe(root,runs,out,round_no):
     from native_baseline import native_module
     from diagnostic_isolation_probe import metadata_canary
     from evidence_ledger import EvidenceLedger
