@@ -4,6 +4,7 @@ on:
     branches: [research/rca-asrs-observed-competition]
     paths:
       - '.github/workflows/rca-round16-preflight.yml'
+      - '.github/workflows/rca-native-hard-pilot-16.yml'
       - 'research/rca_evidence/audits/round16_design.py'
       - 'research/rca_evidence/ROUND16_DEVELOPMENT_PROTOCOL.md'
 permissions:
@@ -106,6 +107,28 @@ jobs:
           python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$out/cohort.json" --seed 20261209 --plan "$out/plan.json"
           python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
           python research/rca_evidence/audits/round16_design.py freeze --cohort "$out/cohort.json" --plan "$out/plan.json" --out "$out/analysis-contract.json"
+      - name: Verify independent archive credential without provider requests
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          python - <<'PY'
+          import os,sys
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from private_trace_archive import pack
+          key=os.environ.pop("RCA_API_KEY","")
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert key.strip() and len(secret)>=16 and key!=secret
+          with TemporaryDirectory() as t:
+              d=Path(t)
+              probe=d/"probe"
+              probe.mkdir()
+              (probe/"plan.json").write_bytes((Path(os.environ["RUNNER_TEMP"])/"round16-plan/plan.json").read_bytes())
+              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==48
+          print("Credential presence and independent encryption verified; no provider requests.")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: round16-expanded-offline-plan
