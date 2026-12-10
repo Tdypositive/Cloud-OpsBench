@@ -222,6 +222,117 @@ jobs:
                       "official_status":result["status"],"native_acceptance_authorized":False,
                       "new_model_requests":0}},sort_keys=True),flush=True)
           PY
+      - name: Audit incident evidence and actual dependency availability without LLM
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import json,os,sys,re
+          from pathlib import Path
+          from types import SimpleNamespace
+          from collections import Counter
+          from contextlib import redirect_stdout
+          from io import StringIO
+          root=Path.cwd()
+          sys.path.insert(0,str(root/"research/rca_evidence/runtime"))
+          from adapters import engine
+          from diagnostic_isolation_probe import metadata_canary,CANARY
+          from native_baseline import native_module
+          from observation_helpers import decode_log,response_status
+          from code_semantic_review import request_error_summary,effect_context
+          from evidence_ledger import EvidenceLedger
+          from asrs_code_defect import code_conditions
+          from cdea_actions import validated_arguments,select_check
+          from asrs_scheduling import check
+          read=lambda p:json.loads(p.read_text())
+          runs=Path(os.environ["RUNNER_TEMP"])/"round17-audit/runs"
+          calls=0
+          # Replay selection from actual terminal events, never from evaluation labels.
+          with engine(root):
+              native=native_module(root)
+              for path in sorted(runs.glob("boutique/*/*/native_*/reviews.json")):
+                  events=read(path)
+                  if not events:
+                      continue
+                  event=events[-1]
+                  shadow=event.get("performance_semantic_shadow") or {}
+                  if shadow.get("status")!="structurally_valid_source_hypothesis":
+                      continue
+                  arm_dir=path.parent
+                  case=read(arm_dir/"result.json")["case"]
+                  lead=event["lead_candidate"]
+                  target=lead["fault_object"].partition("app/")[2]
+                  if not target:
+                      continue
+                  ledger=EvidenceLedger(read(arm_dir/"trace.json")["metadata"]["namespace"])
+                  for old,o in zip(read(arm_dir/"ledger.json"),read(arm_dir/"observations.json"),strict=True):
+                      ledger.append(SimpleNamespace(step_id=o["step"],action_type="tool",
+                          action_name=o["tool"],action_input=o["arguments"],observation=o["observation"],error=o["error"]))
+                      assert ledger.entries[-1]==old
+                  candidate,info=code_conditions(ledger,lead,observable=True)
+                  entries={}
+                  alert_shapes=Counter()
+                  for row in ledger.entries:
+                      if row["tool"]!="GetAlerts" or row["status"]!="observed" or row.get("error"):
+                          continue
+                      data=decode_log(ledger.raw(row["step"]))
+                      if not isinstance(data,dict) or not isinstance(data.get("alerts"),list):
+                          continue
+                      for a in data["alerts"]:
+                          if not isinstance(a,dict):
+                              continue
+                          if request_error_summary(a):
+                              entries.setdefault(a["entry_service"],set()).add(row["step"])
+                              alert_shapes["request_error_summary"]+=1
+                          elif a.get("type")=="Service":
+                              alert_shapes["service_metric_row"]+=1
+                          elif a.get("type")=="Node":
+                              alert_shapes["node_metric_row"]+=1
+                          else:
+                              alert_shapes["other"]+=1
+                  # Use the observed candidate binding and request summary identities only.
+                  targets={target:set(candidate.binding.positive)}
+                  for service,refs in entries.items():
+                      targets.setdefault(service,set()).update(refs)
+                  system,category,_=case.split("/")
+                  attempted={(e["tool"],json.dumps(e["args"],sort_keys=True)) for e in ledger.entries}
+                  records=[]
+                  with metadata_canary(root/"benchmark"/case) as guard,redirect_stdout(StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
+                          system=native.TOOL_SYSTEM[system],fault_category=category))
+                      executor=native.ToolExecutor(registry)
+                      for service,refs in sorted(targets.items()):
+                          if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*",service) or not refs:
+                              continue
+                          args={"service_name":service}
+                          key=("GetServiceDependencies",json.dumps(args,sort_keys=True))
+                          if key in attempted:
+                              continue
+                          valid=validated_arguments("GetServiceDependencies",args,registry,ledger.namespace)
+                          offers=[check("GetServiceDependencies",args,ref,
+                              "Test whether an observed service identity has a recorded dependency context.",
+                              "Topology alone is not a fault mechanism.") for ref in sorted(refs)]
+                          allowed=select_check(offers,ledger,registry)[1] if valid is not None else []
+                          result={"role":"candidate" if service==target else "observed_request_entry",
+                                  "registered":"GetServiceDependencies" in registry,"admitted":bool(allowed)}
+                          if allowed:
+                              response=executor.execute("GetServiceDependencies",valid)
+                              calls+=1
+                              raw=response.get("observation")
+                              assert CANARY not in str(raw)
+                              status="error" if response.get("error") else response_status(raw)
+                              data=decode_log(raw) if isinstance(raw,str) else None
+                              result.update(status=status,decoded_type=type(data).__name__,
+                                  fields=sorted(data) if isinstance(data,dict) and all(isinstance(k,str) and re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]{0,63}",k) for k in data) else [],
+                                  contains_candidate=bool(isinstance(raw,str) and re.search(r"(?<![\\w.-])"+re.escape(target)+r"(?![\\w.-])",raw)),
+                                  observation_chars=len(raw) if isinstance(raw,str) else 0)
+                          records.append(result)
+                  assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
+                  print(json.dumps({"incident_availability_audit":{"case":case,"arm":arm_dir.name,
+                      "alert_shapes":dict(alert_shapes),"request_entry_count":len(entries),
+                      "source_local_effect":effect_context(ledger,target)["status"],
+                      "dependency_probes":records,"label_reads":0,"model_requests":0}},sort_keys=True),flush=True)
+          print(json.dumps({"offline_dependency_tool_calls":calls,"historical_results_modified":False,"new_model_requests":0}))
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round17-audit"
