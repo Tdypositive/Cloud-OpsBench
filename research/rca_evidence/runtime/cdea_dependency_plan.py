@@ -11,7 +11,7 @@ from cdea_actions import validated_arguments, select_check
 from observation_helpers import action_key
 
 
-def dependency_plan(ledger, registry, remaining, *, proactive=False):
+def dependency_plan(ledger, registry, remaining, *, proactive=False, target_app=None):
     from asrs_performance import performance_context
     from asrs_code_defect import app_binding
     from asrs_scheduling import observed_rows
@@ -56,6 +56,8 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False):
     # multiple independent causal witnesses. Already attempted channels are
     # not retried, including unavailable returns.
     for app,refs in sorted(anchors.items()):
+        if target_app is not None and app!=target_app:
+            continue
         refs=refs & observed
         if not refs:
             continue
