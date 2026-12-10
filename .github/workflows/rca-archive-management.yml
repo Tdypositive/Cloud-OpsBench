@@ -1,0 +1,25 @@
+name: Archive inventory and backup utility validation (offline)
+on:
+  push:
+    branches: [research/rca-archive-management]
+    paths:
+      - 'research/rca_evidence/archive/**'
+      - '.github/workflows/rca-archive-management.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate archived inventory and backup safeguards
+        run: |
+          python -m unittest discover -s research/rca_evidence/archive -p 'test_*.py'
+          python research/rca_evidence/archive/backup_artifacts.py --destination "$RUNNER_TEMP/unused" --dry-run
+          test ! -e "$RUNNER_TEMP/unused"
