@@ -35,9 +35,11 @@ def native_module(root):
     return module
 
 
-def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,endpoint,secret,fixture=None,shared_output_protocol=True):
+def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,endpoint,secret,fixture=None,shared_output_protocol=True,provider_timeout_seconds=180):
     import re
     from openai import APIStatusError
+    if type(provider_timeout_seconds) is not int or provider_timeout_seconds<=0:
+        raise ValueError("Invalid provider timeout")
     if type(shared_output_protocol) is not bool:
         raise ValueError("Expected boolean shared output protocol")
     if not re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case):
@@ -51,13 +53,13 @@ def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,en
     system,category,name=case.split("/")
     config={"model":{"model":model,"provider":"openai_compatible","api_base":endpoint,
                      "api_key":secret,"temperature":temperature,"max_tokens":diagnostic_tokens,
-                     "timeout":60,**({"enable_thinking":False} if qwen else {})},
+                     "timeout":provider_timeout_seconds,**({"enable_thinking":False} if qwen else {})},
             "diagnosis":{"system":system,"fault_category":category,"case_name":name,
                          "dataset_root":str(root),"save_root":str(output/"native"),
                          "max_iterations":steps}}
     runner=module.build_model_runner(config["model"])
     client=runner.client
-    transport=client.with_options(max_retries=0,timeout=60)
+    transport=client.with_options(max_retries=0,timeout=provider_timeout_seconds)
     actual=fixture if fixture is not None else transport.chat.completions.create
     journal=output/"model.jsonl"
     requests=[]
@@ -138,6 +140,7 @@ def main():
     p.add_argument("--qwen",action=argparse.BooleanOptionalAction,default=False,
                    help="Legacy opt-in: explicitly disable Qwen thinking; default omits enable_thinking")
     p.add_argument("--api-base")
+    p.add_argument("--provider-timeout-seconds",type=int,default=180)
     p.add_argument("--shared-output-protocol",action=argparse.BooleanOptionalAction,default=True)
     p.add_argument("--authorize-live",action="store_true")
     args=p.parse_args()
@@ -147,7 +150,8 @@ def main():
     result=execute(ROOT,args.case,args.output,model=args.model,temperature=args.temperature,
                    steps=args.steps,diagnostic_tokens=args.diagnostic_tokens,
                    qwen=args.qwen,
-                   endpoint=endpoint,secret=secret,shared_output_protocol=args.shared_output_protocol)
+                   endpoint=endpoint,secret=secret,shared_output_protocol=args.shared_output_protocol,
+                   provider_timeout_seconds=args.provider_timeout_seconds)
     print(json.dumps({k:result[k] for k in ("case","status","tools","model_calls","native_entry","cdea","asrs")}))
 
 
