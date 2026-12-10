@@ -225,7 +225,7 @@ def main():
         assert all(kw.get("max_tokens")==diagnostic_tokens for kw in diagnostics+reference)
         assert all(kw.get("temperature")==temperature for _,kw in calls+ref_calls)
         for kind,kw in calls+ref_calls:
-            explicit=qwen or (kind!="diagnostic" and fixture_model.lower().startswith("qwen"))
+            explicit=qwen
             if explicit:
                 assert kw.get("extra_body",{}).get("enable_thinking") is False
             else:
@@ -233,7 +233,7 @@ def main():
         review_caps=[kw.get("max_completion_tokens",kw.get("max_tokens")) for kind,kw in calls if kind!="diagnostic"]
         assert all(type(cap) is int and 0<cap<=review_tokens for cap in review_caps)
         print(json.dumps({"native_request_configuration":{"temperature":temperature,"thinking_parameter":"explicit_false" if qwen else "omitted",
-            "diagnostic_cap":diagnostic_tokens,"review_ceiling":review_tokens,"actual_review_caps":review_caps,"review_thinking_parameter":"explicit_false" if qwen or fixture_model.lower().startswith("qwen") else "omitted",
+            "diagnostic_cap":diagnostic_tokens,"review_ceiling":review_tokens,"actual_review_caps":review_caps,"review_thinking_parameter":"explicit_false" if qwen else "omitted",
             "arm":mode,"verified":True},"live_model_requests":0}))
         print(json.dumps({"native_diagnostic_token_cap_verified":diagnostic_tokens,"arm":mode,"diagnostic_requests":len(diagnostics),"live_model_requests":0}))
         if review_failure:
