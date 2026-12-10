@@ -35,7 +35,7 @@ jobs:
           import subprocess
           prefix="research/rca_evidence/runtime/"
           changed=set(subprocess.check_output(["git","diff","--name-only","FETCH_HEAD","HEAD","--",prefix],text=True).splitlines())
-          allowed={"asrs.py","native_treatment.py","native_treatment_smoke.py","review_execution_policy.py","test_review_execution_policy.py","native_main_experiment.py"}
+          allowed={"asrs.py","native_treatment.py","native_treatment_smoke.py","review_execution_policy.py","test_review_execution_policy.py","native_main_experiment.py","native_baseline.py","test_native_transport_timeout.py"}
           assert changed=={prefix+p for p in allowed},sorted(changed)
           PY
       - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
@@ -61,7 +61,8 @@ jobs:
                   assert exc.code==0
           assert captured["review_tokens"]==16384 and captured["diagnostic_tokens"]==4096
           assert captured["qwen"] is False and captured["temperature"]==0
-          print("Default review ceiling 16384, diagnostic ceiling 4096, thinking omitted; verified")
+          assert captured["provider_timeout_seconds"]==180
+          print("Default review ceiling 16384, diagnostic ceiling 4096, shared timeout 180, thinking omitted; verified")
           PY
       - name: Run full unit tests
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
