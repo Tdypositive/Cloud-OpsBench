@@ -109,7 +109,7 @@ jobs:
       - name: Attribute exact diagnostic prompt characters
         run: |
           base="$RUNNER_TEMP/round14-audit"
-          python audit-code/research/rca_evidence/audits/round14_prompt_attribution.py --root "$PWD/frozen" --runs "$base/runs" --out "$base/output/prompt-attribution.json"
+          python audit-code/research/rca_evidence/audits/round14_prompt_attribution.py --root "$PWD/frozen" --runs "$base/runs" --out "$base/output/prompt-attribution.json" --projection-code "$PWD/audit-code/research/rca_evidence/runtime/native_context_projection.py"
       - name: Replay updated first-reuse frontier on exact historical prefixes
         if: always() && steps.restore.outcome == 'success'
         run: |
