@@ -2,8 +2,9 @@
 
 Use exact historical receipts visible in the actual diagnostic prompt.
 The updated planner is read-only; compare displayed options to historical
-actions only after planning. No new model or diagnostic tool calls,
-ground-truth access, counterfactual outcome or raw evidence export.
+actions only after planning. Probe only distinct actually admitted options
+on isolated recorded-snapshot forks, never on the original prefix. No model
+calls, ground-truth access, counterfactual outcome or raw evidence export.
 """
 import argparse
 from collections import Counter
@@ -15,6 +16,40 @@ from types import SimpleNamespace
 import traceback
 
 from cdea_fixed_prefix_replay import read, verified_receipts, NoExecution, MARKER
+
+
+def probe(ledger,option,registry,native):
+    from copy import deepcopy
+    from contextlib import redirect_stdout,redirect_stderr
+    from io import StringIO
+    from native_treatment import ChargedNativeTools
+    from asrs_runtime_plan import execute_planned_read
+    from shared_gap_loop import append_observation
+    from cdea_comparison_inputs import comparison_inputs
+    from native_cdea_acquisition import cdea_evidence_version
+    original=deepcopy(ledger.entries)
+    fork=deepcopy(ledger)
+    version=cdea_evidence_version(fork,registry)
+    tools=ChargedNativeTools(native.ToolExecutor(registry),1)
+    wire={k:option[k] for k in ("tool","arguments")}
+    with redirect_stdout(StringIO()),redirect_stderr(StringIO()):
+        result=execute_planned_read(fork,tools,wire,append=append_observation)
+    assert ledger.entries==original and tools.calls<=1
+    receipt=result.get("receipt")
+    if receipt is None:
+        return {"tool":wire["tool"],"charged_calls":tools.calls,"appended":False,
+                "historical_ledger_unchanged":True}
+    assert result["action"]==wire and len(fork.entries)==len(original)+1
+    assert fork.entries[:-1]==original and receipt["step"]<0 and tools.calls==1
+    observed=receipt["status"]=="observed" and not receipt.get("error")
+    comparison=comparison_inputs(fork)
+    return {"tool":wire["tool"],"charged_calls":tools.calls,"appended":True,
+            "historical_ledger_unchanged":True,"observed":observed,
+            "new_observed_identity":cdea_evidence_version(fork,registry)!=version,
+            "new_cross_channel_input":bool(comparison and any(
+                i["ref"]==receipt["step"] for a in comparison["applications"] for i in a["inputs"])),
+            "same_raw_as_prior_observation":observed and any(
+                e["status"]=="observed" and e["observation_sha256"]==receipt["observation_sha256"] for e in original)}
 
 
 def main(root,runs,out):
@@ -55,6 +90,7 @@ def main(root,runs,out):
                 history=[]
                 counts=Counter()
                 witnesses=[]
+                probes={}
                 settings=read(path/"result.json")["settings"]
                 for step,model in zip(trace,diag,strict=True):
                     prompt=model["prompt"]
@@ -97,7 +133,14 @@ def main(root,runs,out):
                             for option in options:
                                 a=validated_arguments(option["tool"],option["arguments"],registry,ns)
                                 assert a is not None and option["basis_refs"] and set(option["basis_refs"])<=observed
-                                assert action_key(option["tool"],a) not in attempted
+                                key=action_key(option["tool"],a)
+                                assert key not in attempted
+                                if key not in probes:
+                                    probes[key]=probe(ledger,option,registry,native)
+                                    probes[key]["first_prefix_step"]=step["step_id"]
+                                    counts["isolated_snapshot_reads"]+=probes[key]["charged_calls"]
+                                    counts["isolated_observed_returns"]+=bool(probes[key].get("observed"))
+                                    counts["isolated_new_cross_channel_inputs"]+=bool(probes[key].get("new_cross_channel_input"))
                         counts["frontier_nonempty"]+=bool(options)
                         counts["conditional_option"]+=conditional
                         counts["new_earlier_nonempty_guidance"]+=bool(options) and not old_visible
@@ -118,10 +161,10 @@ def main(root,runs,out):
                     history.append(SimpleNamespace(step_id=step["step_id"],action_type=step.get("action_type"),
                         action_name=step.get("action_name"),action_input=step.get("action_input"),error=step.get("error")))
                 totals.update(counts)
-                result.append({"case":case,"arm":arm,"counts":dict(counts),"witnesses":witnesses})
+                result.append({"case":case,"arm":arm,"counts":dict(counts),"witnesses":witnesses,"distinct_option_probes":list(probes.values())})
                 print(json.dumps({"reuse_frontier_replay":result[-1]},sort_keys=True),flush=True)
     assert len(result)==6 and totals["verified_diagnostic_prefixes"]==43
-    report={"scope":"fixed_prefix_guidance_not_counterfactual_diagnosis","new_model_requests":0,"new_tool_calls":0,
+    report={"scope":"fixed_prefix_guidance_not_counterfactual_diagnosis","new_model_requests":0,"isolated_snapshot_tool_calls":totals["isolated_snapshot_reads"],
             "budget":"nominal_remaining_receipt_count_not_charged_executor","totals":dict(totals),"rows":result}
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(report,indent=2,sort_keys=True))
