@@ -360,5 +360,41 @@ class ComplementaryArbitrationTests(unittest.TestCase):
             execute.assert_not_called()
 
 
+class ReuseFrontierTests(unittest.TestCase):
+    def test_conditional_option_is_visible_without_execution(self):
+        from native_cdea_acquisition import NativeCDEA
+        ledger=EvidenceLedger("boutique")
+        alert(ledger)
+        planner=NativeCDEA(ledger,SimpleNamespace(remaining=3),
+            registry("GetAlerts","GetAppYAML","GetServiceDependencies"),None,{})
+        with patch.object(planner,"_plan",return_value=(None,0)), patch.object(
+                planner,"_dependency_recovery") as execute:
+            prompt=planner.recovery_frontier()
+            data=json.loads(prompt.split("\n")[-1])
+            self.assertEqual(data["admitted_options"],[])
+            self.assertEqual(data["conditional_comparison_option"]["tool"],"GetAppYAML")
+            self.assertEqual(data["conditional_comparison_option"]["arguments"],{"app_name":"demo"})
+            self.assertEqual(data["conditional_comparison_option"]["basis_refs"],[1])
+            self.assertEqual(planner.tools.remaining,3)
+            self.assertEqual(len(ledger.entries),1)
+            execute.assert_not_called()
+
+    def test_verified_reuse_exposes_frontier_only_for_exact_receipt(self):
+        from native_cdea_acquisition import NativeCDEA
+        ledger=EvidenceLedger("boutique")
+        args={"namespace":"boutique","service_name":"demo"}
+        add(ledger,"GetErrorLogs",args,"Observed error example")
+        planner=NativeCDEA(ledger,SimpleNamespace(remaining=2),registry("GetErrorLogs"),None,{})
+        source=ledger.entries[-1]
+        step=SimpleNamespace(action_type="internal",action_name="ReuseObservation",error=None,
+              action_input={"requested_tool":"GetErrorLogs","requested_arguments":args,"source_step":source["step"],
+                            "observation_sha256":source["observation_sha256"]})
+        with patch.object(planner,"recovery_frontier",return_value="actual frontier") as frontier:
+            self.assertEqual(planner.reuse_investigation_context(step),"actual frontier")
+            step.action_input["source_step"]=999
+            self.assertEqual(planner.reuse_investigation_context(step),"")
+            frontier.assert_called_once()
+
+
 if __name__=="__main__":
     unittest.main()
