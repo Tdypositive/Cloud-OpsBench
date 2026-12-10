@@ -89,9 +89,12 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 kwargs.pop("extra_body",None)
             return sdk.chat.completions.create(**kwargs)
         def review_create(**kwargs):
-            if not qwen:
-                kwargs.pop("extra_body",None)
-            return sdk.chat.completions.create(**kwargs)
+            # Structured ASRS reviews have a separate request contract.
+            # Qwen's default reasoning can exhaust the entire JSON output
+            # budget (round 16). Only internal review calls opt out; the
+            # four arms' native diagnostic requests remain identical.
+            from review_execution_policy import review_parameters
+            return sdk.chat.completions.create(**review_parameters(kwargs,model,qwen))
         diag_sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=diagnostic_create)))
         review_sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=review_create)))
         with semantic_shadow() if asrs else nullcontext():
