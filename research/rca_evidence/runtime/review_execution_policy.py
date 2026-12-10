@@ -1,14 +1,15 @@
 """Native structured-review transport policy and execution outcome.
 
-The primary diagnostic request is never modified here. Qwen review calls
-need a bounded visible JSON response rather than the default hidden
-reasoning budget. Other provider families retain their existing contract.
+The primary diagnostic request is never modified here. For the current
+experiment preserve the model's default thinking behavior in structured
+reviews too; the independently configured review output ceiling is larger.
+Only an explicit legacy opt-in disables Qwen thinking.
 This module cannot qualify evidence or authorize a Submit.
 """
 
 def review_parameters(parameters,model,legacy_qwen):
     result=dict(parameters)
-    if legacy_qwen or model.lower().startswith("qwen"):
+    if legacy_qwen:
         extra=dict(result.get("extra_body") or {})
         extra["enable_thinking"]=False
         result["extra_body"]=extra
