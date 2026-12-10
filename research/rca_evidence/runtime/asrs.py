@@ -445,6 +445,24 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         event["stop_transitions"].append({"action":"continue","reason":"fresh_model_directed_investigation",
                                                           "minimum_tools":self.pending["reachability"]["minimum_tools"],"minimum_models":3})
                         return hold(state,step,event,"continue",self.pending["reason"])
+                # Distinguish terminal observation limitation from mechanism
+                # disagreement only after all admitted continuation paths have
+                # been considered. This is a supplementary outcome, not
+                # native acceptance or an independently established M/L/X.
+                if (native_isolation and semantic_assisted and choice.action == Action.ABSTAIN
+                        and not event["review_attempts"] and state.stop_reason!="run_failure"
+                        and not event["strict_followups"]):
+                    from asrs_source_only_stop import terminal_source_assessment
+                    lead_row=next(((c,i) for c,i in evaluated if c.identity==proposed),None)
+                    if lead_row is not None:
+                        grade=terminal_source_assessment(self.ledger,*lead_row,result,plan,
+                            event.get("performance_semantic_shadow"),event.get("native_gap_reachability"))
+                        if grade is not None:
+                            event["terminal_evidence_assessment"]=grade
+                            event["review_phase"]="source_only_terminal"
+                            event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
+                                terminal_status="stalled",reason=grade["grade"])
+                            return hold(state,step,event,"abstain","Snapshot ASRS: "+grade["grade"])
                 if choice.action == Action.PROVISIONAL:
                     if choice.reason == "unreviewed_provisional_not_native_accept":
                         event["review_phase"] = "skipped_provisional_not_native_accept"
