@@ -18,6 +18,7 @@ from native_cdea_acquisition import NativeCDEA
 from native_receipt_reuse import NativeReceiptReuse
 from native_context_projection import project_state
 from asrs import snapshot_hooks
+from shared_output_protocol import add_reminder
 
 
 class ChargedNativeTools:
@@ -37,9 +38,11 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=False):
     """No network creation here: caller supplies the approved/mocked SDK."""
     import re
+    if type(shared_output_protocol) is not bool:
+        raise ValueError("Expected boolean shared output protocol")
     if not (type(cdea) is bool and type(asrs) is bool and (cdea or asrs)):
         raise ValueError("Use the separate native baseline entry for both disabled")
     if not re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case):
@@ -160,7 +163,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))
-                    return prompt
+                    return add_reminder(prompt,shared_output_protocol)
             # Reuse is CDEA acquisition control, not ASRS stopping control.
             # Only native model-directed reads use this wrapper. CDEA's own
             # admitted reads still use the charged underlying executor.
