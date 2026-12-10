@@ -1,0 +1,53 @@
+name: Early material competition and unified configuration regression
+on:
+  push:
+    branches: [research/rca-asrs-observed-competition]
+    paths:
+      - 'research/rca_evidence/runtime/**'
+      - '.github/workflows/rca-asrs-observed-competition.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify original source, data, scoring and frozen acquisition controller
+        run: |
+          git fetch --no-tags --depth=1 origin 8dea08f79b1933eca2e89efda414fcec5285e4da
+          git diff --exit-code FETCH_HEAD HEAD -- agents benchmark process-label
+          python - <<'PY'
+          import subprocess
+          paths=set(subprocess.check_output(["git","diff","--name-only","FETCH_HEAD","HEAD","--","research/rca_evidence/runtime"],text=True).splitlines())
+          allowed={"asrs_competition_plan.py","snapshot_read_plan.py","test_asrs_competition_plan.py"}
+          assert paths=={"research/rca_evidence/runtime/"+name for name in allowed},sorted(paths)
+          PY
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Targeted early competition tests
+        working-directory: research/rca_evidence/runtime
+        run: python -m unittest -v test_asrs_competition_plan
+      - name: Full offline runtime regression
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Verify actual four-arm paths and original scorer
+        run: |
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/early-competition"
+          for arm in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+          done
+          python research/rca_evidence/runtime/native_main_archive_smoke.py "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+          rm -rf "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
