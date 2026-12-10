@@ -306,7 +306,7 @@ class NativeCDEA:
             rows.append({"tool":c.tool,"arguments":c.arguments,"basis_refs":list(c.evidence_refs),
                          "minimum_batch_reads":min(sizes),"role":c.role})
         conditional=None
-        if not checks and self.tools.remaining>0:
+        if not checks and self.tools.remaining>0 and self.ledger.entries:
             from cdea_dependency_plan import dependency_plan
             plan=dependency_plan(self.ledger,self.registry,self.tools.remaining)
             if plan["wire"] is not None:
