@@ -44,10 +44,12 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180):
     if type(shared_output_protocol) is not bool:
         raise ValueError("Expected boolean shared output protocol")
     validate_configuration(model,temperature,qwen,settings)
+    if type(provider_timeout_seconds) is not int or provider_timeout_seconds<=0:
+        raise ValueError("Invalid provider timeout")
     if settings["tools"]!=settings["models"]:
         raise ValueError("Native main comparison requires equal tool/model ceilings")
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*",model) or ".." in model:
@@ -69,7 +71,7 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
           "cohort_sha256":cohort_digest,"seed":seed,"model":model,
           "temperature":temperature,"qwen":qwen,"settings":settings,
           "arms":list(ARMS),"arm_flags":{k:dict(cdea=c,asrs=a) for k,(c,a) in FLAGS.items()},
-          "assignments":assignments,"automatic_retries":0,"provider_timeout_seconds":60}
+          "assignments":assignments,"automatic_retries":0,"provider_timeout_seconds":provider_timeout_seconds}
     if shared_output_protocol:
         plan["shared_output_protocol"]=True
     return dict(plan,plan_id=digest(plan))
@@ -81,7 +83,8 @@ def verify_plan(root,plan):
     cases=[row["case"] for row in plan["assignments"]]
     regenerated=make_plan(root,cases,cohort_digest=plan["cohort_sha256"],model=plan["model"],
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
-        shared_output_protocol=plan.get("shared_output_protocol",False))
+        shared_output_protocol=plan.get("shared_output_protocol",False),
+        provider_timeout_seconds=plan["provider_timeout_seconds"])
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -117,10 +120,11 @@ def worker(root,plan,case,arm,path,api_base):
         execute(root,case,path,model=plan["model"],temperature=plan["temperature"],
                 steps=settings["models"],diagnostic_tokens=settings["diagnostic_tokens"],
                 qwen=plan["qwen"],endpoint=endpoint,secret=secret,
-                shared_output_protocol=plan.get("shared_output_protocol",False))
+                shared_output_protocol=plan.get("shared_output_protocol",False),
+                provider_timeout_seconds=plan["provider_timeout_seconds"])
     else:
         from native_treatment import execute
-        with OpenAI(base_url=endpoint,api_key=secret,max_retries=0,timeout=60) as sdk:
+        with OpenAI(base_url=endpoint,api_key=secret,max_retries=0,timeout=plan["provider_timeout_seconds"]) as sdk:
             execute(root,case,path,cdea=cdea,asrs=asrs,settings=settings,model=plan["model"],
                     temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
                     shared_output_protocol=plan.get("shared_output_protocol",False))
@@ -370,6 +374,7 @@ def main():
     prepare.add_argument("--ceiling",type=int,default=200)
     prepare.add_argument("--diagnostic-tokens",type=int,default=4096)
     prepare.add_argument("--review-tokens",type=int,default=16384)
+    prepare.add_argument("--provider-timeout-seconds",type=int,default=180)
     prepare.add_argument("--seed",type=int,default=20261208)
     prepare.add_argument("--shared-output-protocol",action=argparse.BooleanOptionalAction,default=True)
     check=commands.add_parser("preflight")
@@ -394,7 +399,7 @@ def main():
             qwen=args.qwen,
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
-            shared_output_protocol=args.shared_output_protocol)
+            shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":
