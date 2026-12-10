@@ -217,6 +217,23 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                     draft_fresh=not event["strict_followups"],
                                     remaining_models=max(0,self.agent.remaining))
                                 event["semantic_stop_shadow"] = qualification
+                                if native_isolation and semantic_assisted:
+                                    from review_execution_policy import failure_status
+                                    failed=failure_status(shadow)
+                                    if failed is not None:
+                                        # An incomplete/failed review is not a negative
+                                        # causal assessment. Preserve the draft, no
+                                        # acceptance, no evidence credit, no blind retry.
+                                        event["review_execution_failure"]={
+                                            "status":shadow["status"],"outcome":failed,
+                                            "request_round":shadow.get("request_round"),
+                                            "native_acceptance_authorized":False}
+                                        event["review_phase"]="semantic_review_execution_failed"
+                                        event["asrs_decision"]=dict(result,decision="abstain",
+                                            next_action=None,terminal_status="review_execution_failed",
+                                            reason=shadow["status"])
+                                        return hold(state,step,event,failed,
+                                            "ASRS structured review execution failed; evidence judgment unavailable.")
                                 if semantic_assisted and qualification["decision"] == "eligible_for_experimental_review":
                                     event["native_gate_before_semantic"] = result
                                     result = dict(result, decision="accept",eligible=[proposed],next_action=None,
