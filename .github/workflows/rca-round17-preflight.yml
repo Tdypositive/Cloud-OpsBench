@@ -72,7 +72,7 @@ jobs:
           sealed=base/"sealed/replay.gpg"
           report=json.loads((base/"sealed/archive-report.json").read_text())
           assert report==json.loads((base/"aggregate/archive-report.json").read_text())
-          assert report["complete_arms"]==expected and report["planned_arms"]==16
+          assert report["complete_arms"]==expected and report["planned_arms"]==48
           assert report["missing_arms"]==35 and report["encrypted"] is True
           assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
           secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
@@ -131,7 +131,7 @@ jobs:
               probe=d/"probe"
               probe.mkdir()
               (probe/"plan.json").write_bytes((Path(os.environ["RUNNER_TEMP"])/"round17-plan/plan.json").read_bytes())
-              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==48
+              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==16
           print("Credential presence and independent encryption verified; no provider requests.")
           PY
       - uses: actions/upload-artifact@v4
