@@ -335,10 +335,10 @@ jobs:
                                   # markers and punctuation without publishing snapshot data.
                                   def shape(line):
                                       return re.sub(r"[A-Za-z0-9][A-Za-z0-9_.:/-]*", "<word>",line)
-                                  print(json.dumps({"native_dependency_grammar":{
+                                  result["native_dependency_grammar"]={
                                       "role":result["role"],"line_shapes":[shape(line) for line in raw.splitlines()],
                                       "header_parser":__import__("performance_context_sources").dependency_context(raw,service),
-                                      "target_name_present":target in raw}},ensure_ascii=False,sort_keys=True),flush=True)
+                                      "target_name_present":target in raw}
                                   result.update(validated_directed_paths=len(paths),
                                       target_path_lengths=sorted(len(p)-1 for p in paths if p[-1]==target),
                                       tree_branch_line_count=sum(bool(re.search(r"[├└]──",line)) for line in raw.splitlines()))
