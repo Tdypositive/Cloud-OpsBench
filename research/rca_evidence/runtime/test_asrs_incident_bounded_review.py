@@ -42,9 +42,13 @@ class BoundedIncidentReviewTests(unittest.TestCase):
         observations=[{"ref":7,"tool":"GetErrorLogs","arguments":{"service_name":"entry"},
                        "observation":"Request to demo failed"},
                       {"ref":8,"tool":"GetServiceDependencies","arguments":{"service_name":"entry"},
-                       "observation":"entry calls demo"},
+                       "observation":"[Service]: entry (Entrypoint)\n[Upstream (Called By)]: none\n[Downstream (Calls)]:\nentry\n└── demo"},
                       {"ref":9,"tool":"GetAppYAML","arguments":{"app_name":"demo"},
-                       "observation":"name: demo"}]
+                       "observation":"name: demo"},
+                      {"ref":10,"tool":"GetAlerts","arguments":{},"observation":json.dumps({
+                          "status":"has_anomalies","alert_count":1,"alerts":[{"request_method":"GET",
+                          "business_action":"fetch","entry_service":"entry","url":"/items","occurrences":1,
+                          "raw_error":"Request to demo failed"}]})}]
         for r in observations:
             r["observation_sha256"]=sha256(r["observation"].encode()).hexdigest()
         body={"schema":"bounded_incident_review_v1","candidate":"code_busy_loop@app/demo",
@@ -54,8 +58,8 @@ class BoundedIncidentReviewTests(unittest.TestCase):
     def response(self,p):
         return {"packet_id":p["packet_id"],"verdict":"incident_association_supported",
             "relation":"observed_dependency_path","material_alternative_present":False,
-            "citations":[{"ref":7,"role":"incident","quote":"Request to demo failed"},
-                         {"ref":8,"role":"linkage","quote":"entry calls demo"}],
+            "citations":[{"ref":10,"role":"incident","quote":"Request to demo failed"},
+                         {"ref":8,"role":"linkage","quote":"└── demo"}],
             "rationale":"A positive failure and observed dependency support incident association."}
 
     def test_indirect_association_requires_exact_two_receipts_and_never_accepts(self):
@@ -80,7 +84,7 @@ class BoundedIncidentReviewTests(unittest.TestCase):
     def test_direct_scope_and_unknown(self):
         p=self.packet()
         r=self.response(p)
-        direct=r|{"relation":"direct_observation","citations":r["citations"][:1]}
+        direct=r|{"relation":"direct_observation","citations":[{"ref":7,"role":"incident","quote":"Request to demo failed"}]}
         self.assertTrue(validate_response(p,direct)["eligible_for_bounded_decision_study"])
         direct["citations"][0]["quote"]="failed"
         self.assertIsNone(validate_response(p,direct))
