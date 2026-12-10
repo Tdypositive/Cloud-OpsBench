@@ -330,6 +330,10 @@ jobs:
                                   observation_chars=len(raw) if isinstance(raw,str) else 0)
                               if status=="observed" and isinstance(raw,str):
                                   paths=directed_paths(raw,service)
+                                  grammar=__import__("performance_context_sources").dependency_context(raw,service)
+                                  if grammar=="displayed_downstream":
+                                      ordinary=sum(bool(re.search(r"[├└]──",line)) and "<--" not in line for line in raw.splitlines())
+                                      assert ordinary>0 and len(paths)==ordinary, "Native ordinary topology branches not fully parsed"
                                   # Report only the returned syntax, replacing every identifier
                                   # and free-text token. This preserves tree indentation, branch
                                   # markers and punctuation without publishing snapshot data.
@@ -366,6 +370,14 @@ jobs:
                   assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
                   assert offers and any(g["kind"]=="incident_dependency_input" and g["state"]=="reachable" for g in report["groups"])
                   assert offered is not None and any(o["condition"]=="incident_association" for o in offered[1]["evidence_obligations"])
+                  runtime_receipts=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
+                      "observation":ledger.raw(e["step"]),"observation_sha256":e["observation_sha256"]}
+                      for e in ledger.entries if e["tool"] in {"GetAlerts","GetServiceDependencies"}
+                      and e["status"]=="observed" and not e.get("error")]
+                  live_witnesses=witnesses(runtime_receipts,target)
+                  print(json.dumps({"incident_path_runtime_witness":{"arm":arm_dir.name,
+                      "witnesses":len(live_witnesses),"path_lengths":sorted({len(w["path"])-1 for w in live_witnesses}),
+                      "native_acceptance_authorized":False,"model_requests":0}},sort_keys=True),flush=True)
                   print(json.dumps({"incident_runtime_replay":{"case":case,"arm":arm_dir.name,"offered_actions":len(offers),
                       "asrs_reachability":report["state"],"asrs_dispatches":0,
                       "cdea_calls":tools.calls,"cdea_status":controller.records[-1]["status"] if controller.records else None,
