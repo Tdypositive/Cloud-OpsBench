@@ -1,0 +1,252 @@
+name: Authorized four-request ASRS review continuation
+on:
+  push:
+    branches: [research/rca-asrs-review-reliability]
+    paths: ['research/rca_evidence/round16-review-budget-resume-authorization.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-native-hard-pilot
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.run_attempt == 1 && github.ref_name == 'research/rca-asrs-review-reliability'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - round: 16
+            run_id: 48536740691
+            frozen: 414c2d7b0828007a54031a78e3def81bd0a816a8
+            arms: 13
+            sha: 4e2bc54bebee6c5fa861d98b720ffcff0330c25ade5066de14b52bc29b97343a
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      EXPECTED_ARMS: ${{ matrix.arms }}
+      EXPECTED_SHA: ${{ matrix.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          path: authorization
+          persist-credentials: false
+      - name: Require unique exact authorization
+        id: auth
+        working-directory: authorization
+        run: |
+          set -eu
+          marker=research/rca_evidence/round16-review-budget-resume-authorization.json
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$marker")"
+          python - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+          m=json.loads(Path("research/rca_evidence/round16-review-budget-resume-authorization.json").read_text())
+          assert set(m)=={"authorize_paid_review_resume","frozen_revision","continuation_id","planned_new_requests","preflight_run_id"}
+          assert m["authorize_paid_review_resume"] is True and m["planned_new_requests"]==4
+          assert m["frozen_revision"]==subprocess.check_output(["git","rev-parse","HEAD^"],text=True).strip()
+          assert re.fullmatch(r"[0-9a-f]{64}",m["continuation_id"])
+          assert type(m["preflight_run_id"]) is int and m["preflight_run_id"]>0
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("revision="+m["frozen_revision"]+"\n")
+              f.write("preflight_run_id="+str(m["preflight_run_id"])+"\n")
+          Path(os.environ["RUNNER_TEMP"],"review-budget-marker.json").write_text(json.dumps(m))
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.frozen }}
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.auth.outputs.revision }}
+          path: audit-code
+          persist-credentials: false
+      - name: Verify original benchmark and Agent tree identity
+        run: |
+          for tree in benchmark agents/cloudops_skill_agent process-label; do
+            old=$(git -C frozen rev-parse "HEAD:$tree")
+            new=$(git -C audit-code rev-parse "HEAD:$tree")
+            test "$old" = "$new"
+            printf '%s tree identity verified: %s\n' "$tree" "$old"
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r frozen/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: ${{ matrix.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-review-budget-resume-live/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: ${{ matrix.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-review-budget-resume-live/aggregate
+      - name: Verify encrypted archive and restore private original records
+        id: restore
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round16-review-budget-resume-live"
+          expected=int(os.environ["EXPECTED_ARMS"])
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==expected and report["planned_arms"]==48
+          assert report["missing_arms"]==35 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==expected and manifest["planned_arms"]==48 and len(manifest["missing"])==35
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          assert json.loads((runs/"plan.json").read_text())==json.loads((base/"aggregate/plan.json").read_text())
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":expected,"new_model_requests":0}))
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: round16-review-budget-probe-results
+          run-id: 48553300025
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-review-budget-resume-live/parent-export
+      - name: Verify and decrypt interrupted probe archive
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, hashlib, tarfile, subprocess
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round16-review-budget-resume-live"
+          sealed=base/"parent-export/probe.gpg"
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()=="cdcf0b6e02734dc9102a12f13222cd5295d82497463c434d512931184e256caf"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          dest=base/"parent"
+          dest.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"probe.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len(members)==3 and {m.name for m in members}=={"contract.json","dispatch.jsonl","responses.jsonl"}
+                  assert all(m.isfile() for m in members) and sum(m.size for m in members)<100_000_000
+                  for m in members:
+                      with (dest/m.name).open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          print("Encrypted parent probe verified; private files recovered")
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: round16-review-budget-resume-plan
+          run-id: ${{ steps.auth.outputs.preflight_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-review-budget-resume-live/plan
+      - name: Reproduce authorized request contract without provider calls
+        run: |
+          base="$RUNNER_TEMP/round16-review-budget-resume-live"
+          python audit-code/research/rca_evidence/audits/round16_review_budget_resume.py --root "$PWD/audit-code" --runs "$base/runs" --parent "$base/parent" --export "$base/parent-export" --out "$base/recomputed.json" --revision "${{ steps.auth.outputs.revision }}"
+          cmp "$base/recomputed.json" "$base/plan/continuation.json"
+          python -m py_compile audit-code/research/rca_evidence/audits/round16_review_budget_resume_execute.py
+      - name: Verify independent archive and provider credentials
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python - <<'PY'
+          import os
+          k=os.environ.pop("RCA_API_KEY","")
+          s=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert k.strip() and len(s)>=16 and k!=s and "\n" not in s and "\r" not in s
+          PY
+      - name: Execute exactly four authorized standalone comparator requests
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          umask 077
+          base="$RUNNER_TEMP/round16-review-budget-resume-live"
+          python audit-code/research/rca_evidence/audits/round16_review_budget_resume_execute.py --root "$PWD/audit-code" --runs "$base/runs" --parent "$base/parent" --export "$base/parent-export" --contract "$base/plan/continuation.json" --out "$base/probe" --marker "$RUNNER_TEMP/review-budget-marker.json" --authorize-live
+      - name: Encrypt any recorded private requests and responses
+        if: always()
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round16-review-budget-resume-live"
+          private=base/"probe/private"
+          if private.is_dir():
+              secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+              dest=base/"export"
+              dest.mkdir()
+              with TemporaryDirectory(dir=base) as tmp:
+                  plain=Path(tmp)/"probe.tar.gz"
+                  with tarfile.open(plain,"w:gz") as tar:
+                      for p in sorted(private.iterdir()):
+                          assert p.is_file() and not p.is_symlink()
+                          tar.add(p,arcname=p.name)
+                  sealed=dest/"probe.gpg"
+                  subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--cipher-algo","AES256","--symmetric","--output",str(sealed),str(plain)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              for name in ("report.json","summary.jsonl"):
+                  p=base/"probe"/name
+                  if p.is_file():
+                      (dest/name).write_bytes(p.read_bytes())
+              print(json.dumps({"review_probe_archive_sha256":hashlib.sha256(sealed.read_bytes()).hexdigest(),"encrypted":True}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: round16-review-budget-resume-results
+          path: ${{ runner.temp }}/round16-review-budget-resume-live/export
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Verify all four newly dispatched requests returned
+        run: |
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          d=Path(os.environ["RUNNER_TEMP"])/"round16-review-budget-resume-live/probe"
+          r=json.loads((d/"report.json").read_text())
+          rows=[json.loads(l) for l in (d/"summary.jsonl").read_text().splitlines()]
+          assert r["recorded"]==len(rows)==4 and [x["index"] for x in rows]==[3,4,5,6] and all(x["status"]=="received" and x["model"]=="qwen3.8-flash" for x in rows)
+          PY
+      - name: Remove private plaintext
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round16-review-budget-resume-live" "$RUNNER_TEMP/review-budget-marker.json"
