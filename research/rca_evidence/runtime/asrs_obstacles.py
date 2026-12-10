@@ -39,8 +39,10 @@ def code_discrimination(ledger,candidate,info,review,gate,plan,*,remaining_model
     """A fully reviewed concrete source indication but uncertain effect link.
 
     Admit only previously unattempted inputs of the existing code effect
-    parser; one recovery episode per bound app, not a repeated same-packet
-    model request. No authority to accept or to infer a negative effect.
+    parser; one recovery episode per remaining set of scoped channels, not
+    a repeated same-packet model request. Each actual attempted channel
+    reduces this finite set; unrelated receipts cannot reopen it. No
+    authority to accept or to infer a negative effect.
     """
     if (info.get("validator")!="snapshot_code_defect_context"
             or gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
@@ -67,9 +69,6 @@ def code_discrimination(ledger,candidate,info,review,gate,plan,*,remaining_model
             or any(i.get("cause")!=cause for i in indications)):
         return None
     app=packet["app"]
-    key=("code_effect_discrimination",app)
-    if key in used:
-        return None
     anchors=[e["ref"] for e in packet["effects"] if e["effect_eligible"]]
     if not anchors:
         return None
@@ -87,6 +86,16 @@ def code_discrimination(ledger,candidate,info,review,gate,plan,*,remaining_model
             "An unused scoped effect channel may clarify the connection between the indicated source operation and observed abnormality.",
             "An empty or inconclusive return does not refute the mechanism or establish comparative superiority."))
     if not offers:
+        return None
+    # A continuation offer is not evidence that the model attempted every
+    # channel. Reserve the current finite frontier rather than exhausting
+    # the entire app. Reopen only after an actual scoped read shrinks it.
+    # The stop controller separately guards observed evidence version,
+    # budget, admission and packet freshness before another continuation.
+    from observation_helpers import action_key
+    key=("code_effect_discrimination",app,tuple(sorted(
+        action_key(o["tool"],o["arguments"]) for o in offers)))
+    if key in used:
         return None
     return key,packet,offers
 
