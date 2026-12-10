@@ -365,8 +365,8 @@ def main():
     prepare.add_argument("--plan",type=Path,required=True)
     prepare.add_argument("--model",default="qwen3.8-flash")
     prepare.add_argument("--temperature",type=float,default=0.0)
-    prepare.add_argument("--qwen",action=argparse.BooleanOptionalAction,default=None,
-                         help="Use Qwen non-thinking requests (auto-detected from model name by default)")
+    prepare.add_argument("--qwen",action=argparse.BooleanOptionalAction,default=False,
+                         help="Legacy opt-in: explicitly disable Qwen thinking; default omits enable_thinking")
     prepare.add_argument("--ceiling",type=int,default=200)
     prepare.add_argument("--diagnostic-tokens",type=int,default=4096)
     prepare.add_argument("--review-tokens",type=int,default=4096)
@@ -391,7 +391,7 @@ def main():
     if args.command=="prepare":
         cases,cohort=load_cohort(args.cohort)
         plan=make_plan(ROOT,cases,cohort_digest=cohort,model=args.model,temperature=args.temperature,
-            qwen=(args.model.casefold().startswith("qwen") if args.qwen is None else args.qwen),
+            qwen=args.qwen,
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol)
