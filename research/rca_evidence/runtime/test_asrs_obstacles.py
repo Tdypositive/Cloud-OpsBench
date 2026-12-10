@@ -40,6 +40,34 @@ class ObstacleTest(unittest.TestCase):
         c,i,p=self.f.evaluated()
         self.assertIsNone(self.offers(candidate=c,info=i))
         self.assertEqual(comparison_content(p["packet"]),comparison_content(self.packet))
+    def test_unused_effect_frontier_survives_one_actual_channel_read(self):
+        old_key,packet,offers=self.offers()
+        self.assertEqual({o["tool"] for o in offers},{"GetAlerts","GetRecentLogs"})
+        # An unrelated successful receipt cannot consume a scoped channel
+        # or reopen an already offered investigation.
+        add(self.f.ledger,"GetRecentLogs",{"namespace":"boutique","service_name":"other"},"[]")
+        self.assertIsNone(self.offers(used={old_key}))
+        # The model chose only one of two offered channels. A new positive
+        # effect changes the packet, but the semantic judgment may remain
+        # undetermined. The other channel is still a legitimate obligation.
+        add(self.f.ledger,"GetRecentLogs",{"namespace":"boutique","service_name":"demo"},
+            json.dumps([json.dumps({"level":"error","message":"new scoped observation"})]))
+        c,i,p=self.f.evaluated()
+        packet2=p["packet"]
+        self.assertNotEqual(comparison_content(packet2),comparison_content(packet))
+        answer=self.f.response(packet2)
+        answer.update(verdict="undetermined",selected_cause=None,effect_id=None,effect_quote=None)
+        review=validate_response(packet2,answer)
+        self.assertIsNotNone(review)
+        key2,_,remaining=self.offers(candidate=c,info=i,review=review,used={old_key})
+        self.assertNotEqual(old_key,key2)
+        self.assertEqual([o["tool"] for o in remaining],["GetAlerts"])
+        self.assertIsNone(self.offers(candidate=c,info=i,review=review,used={old_key,key2}))
+        add(self.f.ledger,"GetAlerts",{},"No active metric anomalies detected at this time.")
+        c,i,p=self.f.evaluated()
+        self.assertIsNone(self.offers(candidate=c,info=i,review=review,used={old_key,key2}))
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+
     def test_material_effect_and_reference_renumbering(self):
         from copy import deepcopy
         p=deepcopy(self.packet)
