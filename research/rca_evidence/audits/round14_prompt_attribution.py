@@ -18,7 +18,7 @@ import traceback
 from cdea_fixed_prefix_replay import read, verified_receipts, MARKER
 
 
-def audit(root,runs,out):
+def audit(root,runs,out,projection_code=None):
     sys.path.insert(0,str(root/"research/rca_evidence/runtime"))
     sys.path.insert(0,str(root/"agents/cloudops_skill_agent"))
     from runtime.core import StepRecord,CaseState
@@ -27,6 +27,13 @@ def audit(root,runs,out):
     from native_context_projection import project_state
     from native_baseline import native_module
     native=native_module(root)
+    projected_thoughts=None
+    if projection_code is not None:
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('development_projection',projection_code)
+        module=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        projected_thoughts=module.project_identical_thoughts
     plan=read(runs/"plan.json")
     result=[]
     for assignment in plan["assignments"]:
@@ -119,6 +126,30 @@ def audit(root,runs,out):
                     if len(pointer)<len(thought):
                         row["exact_duplicate_thought_references"]+=1
                         row["exact_duplicate_thought_net_chars"]+=len(thought)-len(pointer)
+                if cdea and projected_thoughts is not None:
+                    compact,references=projected_thoughts(view.history)
+                    original={s.step_id:s for s in view.history}
+                    assert [s.step_id for s in compact]==[s.step_id for s in view.history]
+                    by_ref={r["step"]:r for r in references}
+                    for item in compact:
+                        previous=original[item.step_id]
+                        assert all(getattr(item,k)==getattr(previous,k) for k in
+                            ("observation","action_type","action_name","action_input","error"))
+                        if item.step_id in by_ref:
+                            r=by_ref[item.step_id]
+                            source=original[r["source_step"]]
+                            assert source.step_id<item.step_id and source.thought==previous.thought
+                            assert sha256(previous.thought.encode()).hexdigest()==r["sha256"]
+                            assert next(x for x in compact if x.step_id==source.step_id).thought==source.thought
+                        else:
+                            assert item.thought==previous.thought
+                    from dataclasses import replace
+                    candidate=ContextBuilder._build_history_section(ContextBuilder,replace(view,history=compact))
+                    row["actual_projected_history_net_chars"]=len(history)-len(candidate)
+                    row["actual_projected_thought_refs"]=len(references)
+                    assert row["actual_projected_history_net_chars"]==row["exact_duplicate_thought_net_chars"]
+                    assert len(references)==row["exact_duplicate_thought_references"]
+                    row["actual_projection_verified"]=1
                 row["native_observation_chars"]=sum(len(s.observation or "") for s in view.history if s.action_type=="tool")
                 row["native_internal_observation_chars"]=sum(len(s.observation or "") for s in view.history if s.action_type!="tool")
                 row["native_history_other_chars"]=len(history)-row["native_thought_chars"]-row["native_observation_chars"]-row["native_internal_observation_chars"]
@@ -152,9 +183,10 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("root","runs","out"):
         p.add_argument("--"+k,type=Path,required=True)
+    p.add_argument("--projection-code",type=Path)
     a=p.parse_args()
     try:
-        audit(a.root.resolve(),a.runs.resolve(),a.out.resolve())
+        audit(a.root.resolve(),a.runs.resolve(),a.out.resolve(),a.projection_code.resolve() if a.projection_code else None)
     except Exception as e:
         traceback.print_tb(e.__traceback__)
         sys.exit("Prompt attribution failed: "+type(e).__name__)
