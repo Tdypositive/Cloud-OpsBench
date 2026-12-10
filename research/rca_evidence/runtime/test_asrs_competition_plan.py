@@ -343,6 +343,71 @@ class CompetitionPlanTest(unittest.TestCase):
                 self.assertIsNone(wire)
                 self.assertEqual(retry["competition_gaps"]["reason"], "no_bound_competitor_family")
 
+    def test_partial_bound_lead_admits_material_rival_not_draft_only(self):
+        from dataclasses import replace
+        from asrs_bounded import graded_decide
+        lead=replace(self.lead,mechanism=self.unknown,linkage=self.unknown)
+        positive=self.row(cause="observed_alternative",mechanism=self.positive)
+        positive[1]["next_check_obligations"]=["L"]
+        draft=self.row(cause="draft_only",checks=[self.offer("node-b")])
+        draft[1]["candidate_source"]="draft"
+        evaluated=[(lead,self.lead_info),positive,draft]
+        for strategy in ("cdea","direct_fill"):
+            plan,wire=snapshot_read_plan(evaluated,lead.identity,self.ledger,self.registry,
+                (),2,strategy,investigate_competitors=True,include_material_rivals=True,
+                multi_candidate=True,material_only=True)
+            report=plan["competition_gaps"]
+            self.assertFalse(report["active"])
+            self.assertTrue(report["partial_lead_assessment"])
+            self.assertEqual(report["eligible_rivals"],[positive[0].identity])
+            self.assertEqual(wire["arguments"]["name"],"node-a")
+            self.assertEqual(plan["partial_lead_material_read"]["rival_candidates"],[positive[0].identity])
+            self.assertEqual(plan["verified_slots"],[])
+            gate=graded_decide(evaluated,proposed=lead.identity,format_valid=True,
+                remaining_tools=2,remaining_models=3,next_action=wire,next_action_model_cost=2,
+                competition=report,observable=True)
+            self.assertEqual(gate["decision"],"continue")
+            self.assertEqual(gate["conditions"][lead.identity]["M"],"unknown")
+            self.assertEqual(gate["conditions"][lead.identity]["X"],"unknown")
+
+    def test_partial_competition_reserves_lead_and_rejects_invalid_reads(self):
+        from dataclasses import replace
+        lead=replace(self.lead,mechanism=self.unknown,linkage=self.unknown)
+        detail=dict(self.lead_info,next_checks=[self.offer("node-b")],next_check_obligations=["M"])
+        good=self.row(cause="observed_alternative",mechanism=self.positive)
+        bad=self.row(cause="bad_anchor",mechanism=self.positive,checks=[self.offer(basis=99)])
+        for budget in (0,1,2):
+            plan,wire=snapshot_read_plan([(lead,detail),good,bad],lead.identity,self.ledger,self.registry,
+                (),budget,"cdea",investigate_competitors=True,include_material_rivals=True,
+                multi_candidate=True,material_only=True)
+            self.assertNotIn(bad[0].identity,plan["competition_gaps"]["eligible_rivals"])
+            if budget==0:
+                self.assertIsNone(wire)
+            elif budget==1:
+                self.assertEqual(wire["arguments"]["name"],"node-b")
+                self.assertIsNone(plan["partial_lead_material_read"])
+            else:
+                self.assertIsNotNone(wire)
+        plan,wire=snapshot_read_plan([(lead,self.lead_info),good],lead.identity,self.ledger,self.registry,
+            (),1,"cdea",investigate_competitors=True,include_material_rivals=True,
+            multi_candidate=True,material_only=True)
+        retry,wire=snapshot_read_plan([(lead,self.lead_info),good],lead.identity,self.ledger,self.registry,
+            {plan["selected"]},1,"cdea",investigate_competitors=True,include_material_rivals=True,
+            multi_candidate=True,material_only=True)
+        self.assertIsNone(wire)
+        self.assertEqual(retry["competition_gaps"]["eligible_rivals"],[])
+
+    def test_partial_assessment_requires_bound_nonconflicting_lead(self):
+        from dataclasses import replace
+        for lead in (replace(self.lead,binding=self.unknown,mechanism=self.unknown),
+                     replace(self.lead,mechanism=self.negative),
+                     replace(self.lead,mechanism=Finding(source_conflicts=frozenset({1})))):
+            report=competition_gaps([(lead,self.lead_info),self.row(mechanism=self.positive)],
+                lead.identity,self.ledger,self.registry,(),2,include_material=True,material_only=True)
+            self.assertFalse(report["active"])
+            self.assertFalse(report.get("partial_lead_assessment",False))
+
+
 
 if __name__ == "__main__":
     unittest.main()
