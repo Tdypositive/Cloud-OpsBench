@@ -107,6 +107,24 @@ def competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining
     if (candidate.scope != "snapshot" or
             not all(candidate.conditions[k] == "supported" for k in "BML")
             or candidate.conditions["X"] != "unknown"):
+        # A partial but independently bound lead can already have a
+        # material competitor. Do not require a completed BML proof before
+        # assessing these actual positive indications. Keep full-X mode
+        # disabled: lead obligations remain in the ordinary planner.
+        if (include_material and material_only and candidate.scope == "snapshot"
+                and candidate.conditions["B"] == "supported"
+                and candidate.conditions["X"] == "unknown"
+                and all(candidate.conditions[k] in {"supported","unknown"} for k in "BML")
+                and any(candidate.conditions[k] == "unknown" for k in "ML")):
+            rows = material_rival_reads(evaluated,candidate,registry,ledger,
+                set(attempted),remaining,set(),lead_info=info,material_only=True)
+            report.update(partial_lead_assessment=True,
+                additional_material_candidates=rows,
+                eligible_rivals=sorted({r["candidate"] for r in rows
+                    if r["state"]=="unknown_current_read_available"}),
+                reason="partial_bound_lead_material_competition_assessed",
+                lead_local_bml_already_supported=False)
+            return report
         report["reason"] = "lead_not_local_bml_with_unknown_x"
         return report
     report["active"] = True
