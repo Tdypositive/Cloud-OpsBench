@@ -125,7 +125,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                         effect_read=acquisition.complete_effect_context(agent.remaining)
                         if acquired is None:
                             acquired=resource_read or effect_read
-                    view,_=project_state(state,ledger,aggregate_reuses=True) if cdea else (state,[])
+                    view,_=project_state(state,ledger,aggregate_reuses=True,compact_identical_thoughts=True) if cdea else (state,[])
                     prompt=base.build(view)
                     if held_feedback is not None:
                         prompt+=held_feedback.render(state,ledger,hooks.events,hooks.pending)
