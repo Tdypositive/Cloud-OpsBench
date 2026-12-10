@@ -121,9 +121,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                         if acquired is None and state.history:
                             acquired=acquisition.advance_reused_comparison(state.history[-1],agent.remaining)
                         acquisition.complete_comparison_batch(acquired,agent.remaining)
+                        resource_read=acquisition.complete_resource_comparison(acquired,agent.remaining)
                         effect_read=acquisition.complete_effect_context(agent.remaining)
                         if acquired is None:
-                            acquired=effect_read
+                            acquired=resource_read or effect_read
                     view,_=project_state(state,ledger,aggregate_reuses=True) if cdea else (state,[])
                     prompt=base.build(view)
                     if held_feedback is not None:
