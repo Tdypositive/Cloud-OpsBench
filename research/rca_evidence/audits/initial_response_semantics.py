@@ -99,15 +99,25 @@ def main(runs,out,round_no):
         raw=model["text"]
         assert isinstance(raw,str) and prompt==step["prompt"] and sha256(prompt.encode()).hexdigest()==model["prompt_sha256"]
         thought=step["thought"]
-        assert isinstance(thought,str)
+        assert thought is None or isinstance(thought,str)
+        # The native parser may intentionally omit malformed/multiline
+        # reasoning. Distinguish actual raw pre-action prose from the
+        # historical thought field, which is what enters later context.
+        action=re.search(r"(?im)^\s*(?:\*\*)?Action\s*:",raw)
+        prefix=raw[:action.start()].strip() if action else ""
+        prefix=re.sub(r"(?i)^\s*(?:\*\*)?Thought\s*:\s*(?:\*\*)?","",prefix)
         marker="## Recorded CDEA automatic observations\n"
         auto=json.loads(prompt.rsplit(marker,1)[1]) if marker in prompt else []
         row={"step":step["step_id"],"action":step["action_name"],"argument_keys":sorted(step["action_input"]),
              "empty_arguments":step["action_input"]=={},"response_chars":len(raw),
              "response_output_tokens":model["usage"]["completion_tokens"],
+             "parsed_thought_present":bool(thought),
              "parsed_thought":inspect(thought),
-             "thought_exact_substring_of_response":thought in raw,
-             "thought_exact_substring_of_next_prompt":thought in diag[i+1]["prompt"],
+             "raw_pre_action_text":inspect(prefix),
+             "raw_pre_action_present":bool(prefix),
+             "thought_exact_substring_of_response":bool(thought and thought in raw),
+             "thought_exact_substring_of_next_prompt":bool(thought and thought in diag[i+1]["prompt"]),
+             "raw_pre_action_in_next_prompt":bool(prefix and prefix in diag[i+1]["prompt"]),
              "automatic_receipts_in_request":len(auto)}
         rows.append(row)
     report={"round":round_no,"scope":"actual_archived_response_controlled_lexical_analysis",
