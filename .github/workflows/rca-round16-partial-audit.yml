@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/rca-round16-partial-audit.yml'
       - 'research/rca_evidence/audits/round16_partial_audit.py'
+      - 'research/rca_evidence/audits/round16_review_audit.py'
 permissions:
   contents: read
   actions: read
@@ -112,6 +113,7 @@ jobs:
         run: |
           base="$RUNNER_TEMP/round16-partial-audit"
           python audit-code/research/rca_evidence/audits/round16_partial_audit.py --root "$PWD/frozen" --runs "$base/runs" --aggregate "$base/aggregate" --out "$base/output/report.json"
+          python audit-code/research/rca_evidence/audits/round16_review_audit.py --runs "$base/runs" --out "$base/output/review-audit.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
