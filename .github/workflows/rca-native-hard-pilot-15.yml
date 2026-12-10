@@ -1,0 +1,248 @@
+name: RCA fifteenth Hard-only native Agent development pilot
+on:
+  push:
+    branches: [research/rca-joint-context-efficiency]
+    paths: ['research/rca_evidence/hard-native-pilot-15-authorization.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-native-hard-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.ref_name == 'research/rca-joint-context-efficiency' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
+      RCA_MODEL: qwen3.8-flash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require a new exact authorization marker
+        id: authorization
+        run: |
+          set -eu
+          marker=research/rca_evidence/hard-native-pilot-15-authorization.json
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$marker")"
+          python - <<'PY'
+          import json, re, os
+          from pathlib import Path
+          m=json.loads(Path("research/rca_evidence/hard-native-pilot-15-authorization.json").read_text())
+          assert set(m)=={"schema","authorize_paid_development","pilot","frozen_revision","plan_id","analysis_id","planned_runs","encrypted_trace_archive_required"}
+          assert m["schema"]==1 and m["authorize_paid_development"] is True and m["pilot"]==15
+          import subprocess
+          parent=subprocess.check_output(["git","rev-parse","HEAD^"],text=True).strip()
+          assert m["frozen_revision"]==parent and m["planned_runs"]==12
+          assert re.fullmatch(r"[0-9a-f]{64}",m["analysis_id"])
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("revision="+parent+"\n")
+          assert m["encrypted_trace_archive_required"] is True and re.fullmatch(r"[0-9a-f]{64}",m["plan_id"])
+          Path(os.environ["RUNNER_TEMP"],"native-hard-marker.json").write_text(json.dumps(m))
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.authorization.outputs.revision }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare private output directory
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/native-hard"
+          echo "PILOT_DIR=$RUNNER_TEMP/native-hard" >> "$GITHUB_ENV"
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Verify frozen efficiency runtime and unchanged protected sources
+        run: |
+          git fetch --no-tags --depth=1 origin 1e259aa9fbca32634f202b8917649415558587af
+          git diff --exit-code --name-only FETCH_HEAD HEAD -- agents/cloudops_skill_agent benchmark process-label
+          python - <<'PY'
+          import subprocess
+          prefix="research/rca_evidence/runtime/"
+          allowed={"native_cdea_acquisition.py","native_context_projection.py","native_treatment.py","test_cdea_dependency_plan.py","test_native_context_projection.py"}
+          changed=set(subprocess.check_output(["git","diff","--name-only","FETCH_HEAD","HEAD","--",prefix],text=True).splitlines())
+          assert changed=={prefix+x for x in allowed},sorted(changed)
+          PY
+          git fetch --no-tags --depth=1 origin 71cf2db3499640b06c0438d2b6c74bb621bbb36b
+          git diff --exit-code --name-only FETCH_HEAD HEAD -- research/rca_evidence/runtime agents/cloudops_skill_agent benchmark process-label
+      - name: Revalidate frozen code with zero provider calls
+        run: |
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+          export RCA_CAPTURE_MODEL_PROMPTS=1
+          python research/rca_evidence/runtime/native_semantic_recovery_smoke.py reconsider
+          python research/rca_evidence/runtime/native_code_discrimination_smoke.py positive
+          python research/rca_evidence/runtime/native_code_discrimination_smoke.py empty
+          export RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS=2048
+          python research/rca_evidence/runtime/native_baseline_smoke.py
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$PILOT_DIR/fixture"
+          export RCA_CAPTURE_MODEL_PROMPTS=1
+          for mode in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$mode"
+          done
+          python research/rca_evidence/runtime/native_main_archive_smoke.py "$PILOT_DIR/fixture"
+          rm -rf "$PILOT_DIR/fixture"
+      - uses: actions/download-artifact@v4
+        with:
+          name: hard-native-offline-plan
+          run-id: 48256506560
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-hard-plan
+      - name: Verify exactly authorized plan and request ceilings
+        run: |
+          python research/rca_evidence/runtime/expanded_native_cohort.py --targeted-three --repeat-cohort "$RUNNER_TEMP/prior-hard-plan/cohort.json" --out "$PILOT_DIR/cohort.json"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$PILOT_DIR/cohort.json" --model "$RCA_MODEL" --qwen --temperature 0.6 --ceiling 200 --diagnostic-tokens 2048 --review-tokens 2048 --seed 20261209 --plan "$PILOT_DIR/plan.json"
+          python research/rca_evidence/runtime/hard_pilot_analysis.py freeze --plan "$PILOT_DIR/plan.json" --cohort "$PILOT_DIR/cohort.json" --out "$PILOT_DIR/analysis-contract.json"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$PILOT_DIR/plan.json"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=json.loads(Path(os.environ["PILOT_DIR"],"plan.json").read_text())
+          m=json.loads(Path(os.environ["RUNNER_TEMP"],"native-hard-marker.json").read_text())
+          assert p["plan_id"]==m["plan_id"] and p["code_revision"]==m["frozen_revision"]
+          contract=json.loads(Path(os.environ["PILOT_DIR"],"analysis-contract.json").read_text())
+          assert contract["analysis_id"]==m["analysis_id"] and contract["plan_id"]==p["plan_id"]
+          assert len(p["assignments"])==3 and len(p["arms"])==4
+          assert p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":2048,"review_tokens":2048}
+          assert p["model"]=="qwen3.8-flash" and p["temperature"]==0.6 and p["qwen"] is True
+          PY
+      - name: Test independent encryption credential without contacting provider
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python - <<'PY'
+          import os,sys
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from private_trace_archive import pack
+          key=os.environ.pop("RCA_API_KEY","")
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          if not key.strip() or len(secret)<16 or key==secret:
+              sys.exit("Independent provider and archive credentials are required.")
+          with TemporaryDirectory() as t:
+              d=Path(t)
+              probe=d/"probe"
+              probe.mkdir()
+              (probe/"plan.json").write_bytes(Path(os.environ["PILOT_DIR"],"plan.json").read_bytes())
+              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==12
+          print("Encryption preflight passed; zero provider requests.")
+          PY
+      - name: Run explicitly authorized native four-arm development experiment
+        id: pilot
+        timeout-minutes: 300
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          umask 077
+          python research/rca_evidence/runtime/native_main_experiment.py run --plan "$PILOT_DIR/plan.json" --output "$PILOT_DIR/runs" --authorize-live > "$PILOT_DIR/private-console.log" 2>&1 &
+          experiment_pid=$!
+          trap 'kill "$experiment_pid" 2>/dev/null || true' EXIT
+          echo "Experiment started. Progress refreshes every 15 seconds."
+          show_progress() {
+            python -u research/rca_evidence/audits/live_progress.py --plan "$PILOT_DIR/plan.json" --runs "$PILOT_DIR/runs" --cursor "$PILOT_DIR/progress-cursor" || echo "Progress temporarily unavailable."
+          }
+          while kill -0 "$experiment_pid" 2>/dev/null; do
+            show_progress
+            sleep 15
+          done
+          status=0
+          wait "$experiment_pid" || status=$?
+          show_progress
+          trap - EXIT
+          echo "Experiment process exited with status $status."
+          exit "$status"
+      - name: Seal original replay traces before evaluation
+        id: archive
+        if: always() && steps.pilot.outcome != 'skipped' && steps.pilot.outcome != ''
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test -f "$PILOT_DIR/runs/plan.json"
+          python research/rca_evidence/runtime/private_trace_archive.py --runs "$PILOT_DIR/runs" --out "$PILOT_DIR/replay.gpg" > "$PILOT_DIR/archive-report.json"
+          cat "$PILOT_DIR/archive-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.archive.outcome == 'success'
+        with:
+          name: native-hard-private-replay-encrypted
+          path: |
+            ${{ runner.temp }}/native-hard/replay.gpg
+            ${{ runner.temp }}/native-hard/archive-report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Evaluate archived runs and expose incomplete paired matrix
+        id: evaluate
+        if: always() && steps.archive.outcome == 'success'
+        run: |
+          python research/rca_evidence/runtime/native_main_experiment.py report --output "$PILOT_DIR/runs" --out "$PILOT_DIR/report.json"
+          python research/rca_evidence/runtime/native_main_experiment.py score --output "$PILOT_DIR/runs" --out "$PILOT_DIR/score.json"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path(os.environ["PILOT_DIR"])
+          s=json.loads((p/"score.json").read_text())
+          a=json.loads((p/"archive-report.json").read_text())
+          print(json.dumps({"planned_runs":12,"completed":s["diagnostics"]["completed"],"common_scored_cases":s["common_scored_cases"],"complete_archived_arms":a["complete_arms"]}))
+          assert a["planned_arms"]==12 and a["encrypted"] is True
+          PY
+      - name: Calculate prespecified paired and full-receipt supplementary metrics
+        if: always() && steps.evaluate.outcome == 'success'
+        run: python research/rca_evidence/runtime/hard_pilot_analysis.py analyze --runs "$PILOT_DIR/runs" --score "$PILOT_DIR/score.json" --out "$PILOT_DIR/analysis.json"
+      - name: Export and encrypt blinded review inputs and private mapping
+        id: blind
+        if: always() && steps.evaluate.outcome == 'success'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python research/rca_evidence/runtime/native_independent_evidence.py export --runs "$PILOT_DIR/runs" --destination "$PILOT_DIR/blind-review"
+          python research/rca_evidence/runtime/hard_pilot_analysis.py seal-reviews --directory "$PILOT_DIR/blind-review" --out "$PILOT_DIR/sealed-review"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.blind.outcome == 'success'
+        with:
+          name: native-hard-blinded-review-encrypted
+          path: ${{ runner.temp }}/native-hard/sealed-review/blinded.json.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.blind.outcome == 'success'
+        with:
+          name: native-hard-review-mapping-encrypted
+          path: ${{ runner.temp }}/native-hard/sealed-review/mapping.json.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.archive.outcome == 'success'
+        with:
+          name: native-hard-development-results
+          path: |
+            ${{ runner.temp }}/native-hard/plan.json
+            ${{ runner.temp }}/native-hard/cohort.json
+            ${{ runner.temp }}/native-hard/analysis-contract.json
+            ${{ runner.temp }}/native-hard/analysis.json
+            ${{ runner.temp }}/native-hard/report.json
+            ${{ runner.temp }}/native-hard/score.json
+            ${{ runner.temp }}/native-hard/archive-report.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Require complete four-arm matrix for successful pilot status
+        if: always() && steps.evaluate.outcome == 'success'
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path(os.environ["PILOT_DIR"])
+          s=json.loads((p/"score.json").read_text())
+          a=json.loads((p/"archive-report.json").read_text())
+          assert s["diagnostics"]["completed"]==12 and s["common_scored_cases"]==3
+          assert a["complete_arms"]==12 and a["encrypted"] is True
+          assert (p/"analysis.json").is_file() and (p/"sealed-review/blinded.json.gpg").is_file()
+          PY
+      - name: Remove private plaintext files
+        if: always()
+        run: rm -rf "$PILOT_DIR"
