@@ -1,0 +1,62 @@
+name: ASRS structured review reliability (offline)
+on:
+  push:
+    branches: [research/rca-asrs-review-reliability]
+    paths:
+      - 'research/rca_evidence/runtime/**'
+      - '.github/workflows/rca-asrs-review-reliability.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify original Agent, data, scorer and acquisition remain unchanged
+        run: |
+          git fetch --no-tags --depth=1 origin 414c2d7b0828007a54031a78e3def81bd0a816a8
+          git diff --exit-code FETCH_HEAD HEAD -- agents benchmark process-label
+          python - <<'PY'
+          import subprocess
+          prefix="research/rca_evidence/runtime/"
+          changed=set(subprocess.check_output(["git","diff","--name-only","FETCH_HEAD","HEAD","--",prefix],text=True).splitlines())
+          allowed={"asrs.py","native_treatment.py","native_treatment_smoke.py","review_execution_policy.py","test_review_execution_policy.py"}
+          assert changed=={prefix+p for p in allowed},sorted(changed)
+          PY
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Run full unit tests
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Check actual four-arm fixture and archive compatibility
+        run: |
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/review-fixture"
+          for arm in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+          done
+          python research/rca_evidence/runtime/native_main_archive_smoke.py "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+          rm -rf "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+      - name: Verify Qwen request separation and invalid response handling
+        run: |
+          export RCA_NATIVE_FIXTURE_MODEL=qwen3.8-flash
+          for arm in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+          done
+          for arm in asrs combined; do
+            for failure in length invalid; do
+              RCA_NATIVE_REVIEW_FAILURE_FIXTURE="$failure" python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+            done
+          done
