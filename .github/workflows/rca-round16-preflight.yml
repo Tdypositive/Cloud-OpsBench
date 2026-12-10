@@ -1,0 +1,117 @@
+name: Round 16 expanded Hard offline preflight
+on:
+  push:
+    branches: [research/rca-asrs-observed-competition]
+    paths:
+      - '.github/workflows/rca-round16-preflight.yml'
+      - 'research/rca_evidence/audits/round16_design.py'
+      - 'research/rca_evidence/ROUND16_DEVELOPMENT_PROTOCOL.md'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify protected original code, data and scorer
+        run: |
+          git diff --exit-code 8dea08f79b1933eca2e89efda414fcec5285e4da HEAD -- agents benchmark process-label
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Full offline tests and four native paths
+        run: |
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/round16-fixture"
+          for arm in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+          done
+          python research/rca_evidence/runtime/native_main_archive_smoke.py "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+          rm -rf "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-development-pilot-results
+          run-id: 48113053980
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/7
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-eighth-development-results
+          run-id: 48159539096
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/8
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48258036185
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/9
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48277133714
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/10
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48296197727
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/11
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48320520490
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/12
+      - uses: actions/download-artifact@v4
+        with:
+          name: round13-complete-results
+          run-id: 48360886423
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/13
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48485667702
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/14
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48494911061
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round16-history/15
+      - name: Reconcile known historical case identities and freeze expanded plan
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/round16-plan"
+          mkdir "$out"
+          python research/rca_evidence/audits/round16_design.py cohort --history "$RUNNER_TEMP/round16-history" --out "$out/cohort.json"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$out/cohort.json" --seed 20261209 --plan "$out/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+          python research/rca_evidence/audits/round16_design.py freeze --cohort "$out/cohort.json" --plan "$out/plan.json" --out "$out/analysis-contract.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round16-expanded-offline-plan
+          path: ${{ runner.temp }}/round16-plan
+          if-no-files-found: error
+          retention-days: 30
+      - name: Clean temporary history and plan
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round16-history" "$RUNNER_TEMP/round16-plan" "$RUNNER_TEMP/round16-fixture"
