@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/rca-round16-review-budget-resume-preflight.yml'
       - 'research/rca_evidence/audits/round16_review_budget_resume.py'
+      - 'research/rca_evidence/audits/round16_review_budget_resume_execute.py'
+      - '.github/workflows/rca-round16-review-budget-resume-live.yml'
 permissions:
   contents: read
   actions: read
@@ -145,13 +147,14 @@ jobs:
       - name: Revalidate original replies and identify exactly four undispatched requests
         run: |
           base="$RUNNER_TEMP/round16-review-budget-resume"
+          python -m py_compile audit-code/research/rca_evidence/audits/round16_review_budget_resume_execute.py
           python audit-code/research/rca_evidence/audits/round16_review_budget_resume.py --root "$PWD/audit-code" --runs "$base/runs" --parent "$base/parent" --export "$base/parent-export" --out "$base/output/continuation.json" --revision "${{ github.sha }}"
       - uses: actions/upload-artifact@v4
         with:
           name: round16-review-budget-resume-plan
           path: ${{ runner.temp }}/round16-review-budget-resume/output
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
       - name: Remove restored private traces
         if: always()
         run: rm -rf "$RUNNER_TEMP/round16-review-budget-resume"
