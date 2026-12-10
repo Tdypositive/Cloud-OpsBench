@@ -93,6 +93,7 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
     from comparison_opportunities import comparison_opportunities
     alternatives=[]
     comparison_goals=[]
+    incident_goals=[]
     for opportunity in comparison_opportunities(ledger,evaluated,proposed):
         before=len(groups)
         if opportunity.get("ready"):
@@ -102,7 +103,8 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
         else:
             examine(opportunity["kind"],opportunity["offers"],True)
         if len(groups)>before and groups[-1]["state"]=="reachable":
-            comparison_goals.append(opportunity["goal"])
+            goals=incident_goals if opportunity["kind"]=="incident_dependency_input" else comparison_goals
+            goals.append(opportunity["goal"])
     blockers=set(gate.get("material_rivals") or [])
     blockers.update((gate.get("observable_competition") or {}).get("pending_discriminative_reads") or [])
     for rival,detail in evaluated:
@@ -119,7 +121,8 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
             "native_condition_limits":limits,"material_competition_pending":bool(blockers),
             "scope":"current_admitted_batches_not_causal_sufficiency",
             **({"observed_alternative_indications":alternatives} if alternatives else {}),
-            **({"comparison_goals":sorted(set(comparison_goals))} if comparison_goals else {})}
+            **({"comparison_goals":sorted(set(comparison_goals))} if comparison_goals else {}),
+            **({"incident_association_goals":sorted(set(incident_goals))} if incident_goals else {})}
 
 
 def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
@@ -157,6 +160,8 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
         obligations.append({"condition":"semantic_input","goal":"Complete the displayed source scope needed to compare the proposed mechanism with code alternatives."})
     if any(g["kind"]=="semantic_discrimination_context" and g["state"]=="reachable" for g in report["groups"]):
         obligations.append({"condition":"semantic_discrimination","goal":"The CPU/source comparison is undetermined. Obtain fresh scoped positive log, dependency or resource-configuration context that may distinguish resource pressure from code-driven or downstream mechanisms. Missing context and static topology alone do not refute alternatives."})
+    for goal in report.get("incident_association_goals",[]):
+        obligations.append({"condition":"incident_association","goal":goal})
     for goal in report.get("comparison_goals",[]):
         obligations.append({"condition":"competition","goal":goal})
     if report["material_competition_pending"]:
