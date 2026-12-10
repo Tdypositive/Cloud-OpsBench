@@ -114,5 +114,63 @@ class ProjectionTests(unittest.TestCase):
         self.assertFalse(refs)
 
 
+class ExactThoughtProjectionTests(unittest.TestCase):
+    def test_same_text_only_preserves_all_observations_and_original_state(self):
+        raw="identical model reasoning with detailed considerations. "*20
+        history=[Step(1,"first evidence",action_input={"app_name":"a"},thought=raw),
+                 Step(2,"second evidence",action_input={"app_name":"b"},thought=raw),
+                 Step(3,"third evidence",action_input={"app_name":"c"},thought=raw+" changed"),
+                 Step(4,"failed evidence",action_input={"app_name":"d"},thought=raw,error="failed")]
+        state=State(history)
+        view,refs=project_state(state,compact_identical_thoughts=True)
+        self.assertEqual(len(refs),1)
+        self.assertEqual(refs[0]["kind"],"identical_thought_reference")
+        self.assertEqual(refs[0]["source_step"],1)
+        self.assertEqual(view.history[0].thought,raw)
+        self.assertIn("Step 1",view.history[1].thought)
+        self.assertEqual(view.history[2].thought,raw+" changed")
+        self.assertEqual(view.history[3].thought,raw)
+        self.assertEqual([s.observation for s in view.history],[s.observation for s in history])
+        self.assertEqual([s.action_input for s in view.history],[s.action_input for s in history])
+        self.assertEqual([s.error for s in view.history],[s.error for s in history])
+        self.assertEqual(history[1].thought,raw)
+        self.assertEqual(refs[0]["removed_chars"],len(raw)-len(view.history[1].thought))
+
+    def test_short_different_and_failed_reference_not_used(self):
+        raw="long reasoning "*100
+        history=[Step(1,"failed",action_input={},thought=raw,error="failed"),
+                 Step(2,"observed",action_input={},thought=raw),
+                 Step(3,"short",action_input={},thought="brief"),
+                 Step(4,"another",action_input={},thought="brief"),
+                 Step(5,"different",action_input={},thought=raw+" ")]
+        state=State(history)
+        view,refs=project_state(state,compact_identical_thoughts=True)
+        self.assertIs(view,state)
+        self.assertEqual(refs,[])
+
+    def test_aggregation_never_references_an_omitted_thought(self):
+        from test_native_receipt_reuse import Ledger
+        ledger=Ledger()
+        ledger.add(-1,"complete source\n"*100)
+        e=ledger.entries[0]
+        args={"source_step":-1,"requested_tool":e["tool"],"requested_arguments":e["args"],
+              "observation_sha256":e["observation_sha256"]}
+        raw="repeated reasoning about the exact same receipt "*50
+        history=[Step(1,"reuse",action_type="internal",action_name="ReuseObservation",action_input=args,thought=raw),
+                 Step(2,"reuse",action_type="internal",action_name="ReuseObservation",action_input=args,thought=raw),
+                 Step(3,"new receipt",action_input={"app_name":"other"},thought=raw)]
+        state=State(history)
+        view,refs=project_state(state,ledger,aggregate_reuses=True,compact_identical_thoughts=True)
+        self.assertEqual([s.step_id for s in view.history],[2,3])
+        self.assertEqual(view.history[0].thought,raw)
+        thought_refs=[r for r in refs if r.get("kind")=="identical_thought_reference"]
+        self.assertEqual(len(thought_refs),1)
+        self.assertEqual(thought_refs[0]["source_step"],2)
+        self.assertIn("Step 2",view.history[1].thought)
+        self.assertEqual(history[0].thought,raw)
+        self.assertEqual(history[2].thought,raw)
+        self.assertEqual(ledger.raw(-1),"complete source\n"*100)
+
+
 if __name__=="__main__":
     unittest.main()
