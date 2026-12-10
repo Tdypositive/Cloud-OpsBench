@@ -81,6 +81,7 @@ class NativeCDEA:
         # prerequisite. Re-plan from the actual observation before selecting
         # source or any other action, including after an unavailable return.
         from native_semantic_acquisition import early_effect_input
+        resume_app=None
         if remaining_models>=1 and self.tools.remaining>=2 and not any(
                 e["tool"]=="GetAlerts" for e in self.ledger.entries):
             planned,_=self._plan()
@@ -89,10 +90,12 @@ class NativeCDEA:
                 context_record={"source_step":self.last_native_ref,
                     "trigger":"independent_effect_before_source","status":"no_admitted_read","read":None}
                 self.records.append(context_record)
-                self._acquire(context_record,remaining_models,recovery=False,early_effect=True)
+                read=self._acquire(context_record,remaining_models,recovery=False,early_effect=True)
+                if read and read.get("status")=="read":
+                    resume_app=planned[1][0].arguments["app_name"]
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
         self.records.append(record)
-        return self._acquire(record,remaining_models,recovery=False,proactive=True)
+        return self._acquire(record,remaining_models,recovery=False,proactive=True,resume_app=resume_app)
 
     def complete_comparison_batch(self,read,remaining_models):
         """Finish one selected same-app displayed-source batch, without a model reread.
@@ -440,12 +443,18 @@ class NativeCDEA:
                       acquisition_scope="conditional_scoped_comparison_input_not_causal_proof")
         return read
 
-    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False):
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None):
         if remaining_models<1 or self.tools.remaining<=0:
             record["status"]="budget"
             return None
         planned,deferred=self._plan()
         record["deferred_aggregate_discovery_count"]=deferred
+        if resume_app is not None:
+            from native_semantic_acquisition import resume_bound_source
+            resumed=resume_bound_source(planned,self.ledger,self.registry,self.tools.remaining,resume_app)
+            if resumed is not None:
+                planned=resumed
+                record["trigger"]="revalidated_bound_source_after_effect"
         if early_effect:
             from native_semantic_acquisition import early_effect_input
             planned=early_effect_input(planned,self.ledger,self.registry,self.tools.remaining)
