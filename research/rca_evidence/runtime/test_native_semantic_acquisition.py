@@ -139,7 +139,14 @@ class EffectChannelTest(unittest.TestCase):
         from asrs_code_defect import oom_source_inquiries
         from test_asrs_code_defect import add
         ledger=self.complete_oom_source(False)
-        registry={tool:SimpleNamespace(args_schema=None) for tool in ("GetSourceCode","ListCodeFiles","GetAlerts")}
+        from pydantic import BaseModel
+        class AppArgs(BaseModel):
+            app_name:str
+        class SourceArgs(AppArgs):
+            file_path:str
+        registry={"GetSourceCode":SimpleNamespace(args_schema=SourceArgs),
+                  "ListCodeFiles":SimpleNamespace(args_schema=AppArgs),
+                  "GetAlerts":SimpleNamespace(args_schema=None)}
         source=semantic_input_choices([],ledger,registry,2,scoped_source_offers=oom_source_inquiries(ledger))
         self.assertIsNotNone(source)
         self.assertEqual({c.tool for c in source[1]},{"GetSourceCode"})
@@ -160,7 +167,14 @@ class EffectChannelTest(unittest.TestCase):
         from asrs_code_defect import oom_source_inquiries
         from test_asrs_code_defect import add
         ledger=self.complete_oom_source(False)
-        registry={tool:SimpleNamespace(args_schema=None) for tool in ("GetSourceCode","ListCodeFiles","GetAlerts")}
+        from pydantic import BaseModel
+        class AppArgs(BaseModel):
+            app_name:str
+        class SourceArgs(AppArgs):
+            file_path:str
+        registry={"GetSourceCode":SimpleNamespace(args_schema=SourceArgs),
+                  "ListCodeFiles":SimpleNamespace(args_schema=AppArgs),
+                  "GetAlerts":SimpleNamespace(args_schema=None)}
         add(ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"demo"},
             json.dumps({"total_log_count":2,"total_errors":1,
                         "patterns":[{"count":1,"sample":"request failed"}]}))
