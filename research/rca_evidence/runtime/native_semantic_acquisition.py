@@ -214,3 +214,44 @@ def scoped_effect_inquiries(ledger):
             "A captured service metric anomaly may provide additional context for comparing the observed source and termination.",
             "The alert snapshot may provide no additional scoped effect; the mechanism remains unresolved.")])
     return batches
+
+
+def early_effect_input(planned,ledger,registry,remaining):
+    """Optional reordering of the existing independent effect inquiry.
+
+    Require a single scoped, complete and admitted source investigation
+    with a positive but nonspecific OOM effect. Preserve a current source
+    batch's budget plus one extra read. No alert prerequisite is imposed
+    on other investigations, and a failed alert does not block source reads.
+    No candidate labels, annotated milestones or causal promotion.
+    """
+    if not planned or remaining<2 or any(e["tool"]=="GetAlerts" for e in ledger.entries):
+        return None
+    checks=planned[1]
+    if not checks or any(c.role!="semantic_comparison_input"
+                         or c.tool not in {"ListCodeFiles","GetSourceCode"}
+                         or c.condition_groups or c.decision_groups or c.competition_groups
+                         for c in checks):
+        return None
+    apps={c.arguments.get("app_name") for c in checks}
+    if len(apps)!=1 or not all(isinstance(a,str) and a for a in apps):
+        return None
+    app=next(iter(apps))
+    available={c.signature for c in checks}
+    goals={goal for c in checks for _,goal in c.read_groups if goal and goal<=available}
+    if not goals or min(map(len,goals))+1>remaining:
+        return None
+    from asrs_code_defect import app_binding,oom_source_inquiries
+    from code_semantic_review import effect_context
+    if app_binding(ledger,app)[0].verdict!="supported" or not oom_source_inquiries(ledger,app):
+        return None
+    effect=effect_context(ledger,app)
+    positive=[e for e in effect["effects"] if e["effect_eligible"]]
+    if (effect["status"]!="positive_scoped_effect" or not positive
+            or any(e.get("effect_kind")!="scoped_container_oom" for e in positive)):
+        return None
+    from asrs_scheduling import check
+    offers=[[check("GetAlerts",{},min(e["ref"] for e in positive),
+        "An independent metric anomaly may contextualize the bound termination before inspecting source.",
+        "An unavailable or inconclusive snapshot does not block source investigation or refute a mechanism.")]]
+    return semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=offers)
