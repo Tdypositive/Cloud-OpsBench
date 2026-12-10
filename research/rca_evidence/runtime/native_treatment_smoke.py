@@ -18,6 +18,9 @@ def main():
     review_tokens=int(os.environ.get("RCA_NATIVE_FIXTURE_REVIEW_TOKENS","2048"))
     temperature=float(os.environ.get("RCA_NATIVE_FIXTURE_TEMPERATURE","0.6"))
     qwen=os.environ.get("RCA_NATIVE_FIXTURE_QWEN","1")=="1"
+    fixture_model=os.environ.get("RCA_NATIVE_FIXTURE_MODEL","fixture")
+    review_failure=os.environ.get("RCA_NATIVE_REVIEW_FAILURE_FIXTURE","")
+    assert review_failure in {"","length","invalid"}
     assert diagnostic_tokens>0 and review_tokens>0
     protocol_override=os.environ.get("RCA_TEST_SHARED_OUTPUT_PROTOCOL")
     shared_protocol=protocol_override!="0"
@@ -168,16 +171,20 @@ def main():
                     content="Thought: inspect evidence.\nAction: GetSourceCode\nAction Input: {"
                 kind="diagnostic"
             calls.append((kind,kw))
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason="stop")],
+            finish="stop"
+            if kind=="semantic" and review_failure:
+                content="" if review_failure=="length" else "{}"
+                finish="length" if review_failure=="length" else "stop"
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content),finish_reason=finish)],
                 usage=SimpleNamespace(prompt_tokens=10,completion_tokens=5,
                     model_dump=lambda **_:{"prompt_tokens":10,"completion_tokens":5}),
-                model="fixture",id="fixture")
+                model=fixture_model,id="fixture")
         return completion,calls
     with TemporaryDirectory(prefix="native-four-arm-") as tmp:
         root=Path(tmp)
         ref,ref_calls=scripted(reference_steps)
         with metadata_canary(ROOT/"benchmark"/case) as isolation:
-            baseline(ROOT,case,root/"reference",model="fixture",temperature=temperature,steps=20,
+            baseline(ROOT,case,root/"reference",model=fixture_model,temperature=temperature,steps=20,
                      diagnostic_tokens=diagnostic_tokens,qwen=qwen,endpoint="http://127.0.0.1:1",
                      secret="offline-fixture",fixture=guarded_completion(ref,isolation),**protocol_kwargs)
         verify_isolation(isolation)
@@ -185,7 +192,7 @@ def main():
         out=root/"arm"
         with metadata_canary(ROOT/"benchmark"/case) as isolation:
             if mode=="baseline":
-                result=baseline(ROOT,case,out,model="fixture",temperature=temperature,steps=20,
+                result=baseline(ROOT,case,out,model=fixture_model,temperature=temperature,steps=20,
                      diagnostic_tokens=diagnostic_tokens,qwen=qwen,endpoint="http://127.0.0.1:1",
                      secret="offline-fixture",fixture=guarded_completion(completion,isolation),**protocol_kwargs)
             else:
@@ -207,7 +214,7 @@ def main():
                             side_effect=AssertionError("ASRS-only acquisition selector invoked")))
                         guards.enter_context(patch("cdea.advice_decision",
                             side_effect=AssertionError("ASRS-only Advisor invoked")))
-                    result=treatment(ROOT,case,out,cdea=cdea,asrs=asrs,model="fixture",
+                    result=treatment(ROOT,case,out,cdea=cdea,asrs=asrs,model=fixture_model,
                         temperature=temperature,qwen=qwen,sdk=sdk,
                         settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},
                         **protocol_kwargs)
@@ -217,16 +224,40 @@ def main():
         assert len(reference)==len(reference_steps)
         assert all(kw.get("max_tokens")==diagnostic_tokens for kw in diagnostics+reference)
         assert all(kw.get("temperature")==temperature for _,kw in calls+ref_calls)
-        if qwen:
-            assert all(kw.get("extra_body",{}).get("enable_thinking") is False for _,kw in calls+ref_calls)
-        else:
-            assert all("enable_thinking" not in kw and "enable_thinking" not in (kw.get("extra_body") or {}) for _,kw in calls+ref_calls)
+        for kind,kw in calls+ref_calls:
+            explicit=qwen or (kind!="diagnostic" and fixture_model.lower().startswith("qwen"))
+            if explicit:
+                assert kw.get("extra_body",{}).get("enable_thinking") is False
+            else:
+                assert "enable_thinking" not in kw and "enable_thinking" not in (kw.get("extra_body") or {})
         review_caps=[kw.get("max_completion_tokens",kw.get("max_tokens")) for kind,kw in calls if kind!="diagnostic"]
         assert all(type(cap) is int and 0<cap<=review_tokens for cap in review_caps)
         print(json.dumps({"native_request_configuration":{"temperature":temperature,"thinking_parameter":"explicit_false" if qwen else "omitted",
-            "diagnostic_cap":diagnostic_tokens,"review_ceiling":review_tokens,"actual_review_caps":review_caps,
+            "diagnostic_cap":diagnostic_tokens,"review_ceiling":review_tokens,"actual_review_caps":review_caps,"review_thinking_parameter":"explicit_false" if qwen or fixture_model.lower().startswith("qwen") else "omitted",
             "arm":mode,"verified":True},"live_model_requests":0}))
         print(json.dumps({"native_diagnostic_token_cap_verified":diagnostic_tokens,"arm":mode,"diagnostic_requests":len(diagnostics),"live_model_requests":0}))
+        if review_failure:
+            assert asrs and result["status"]=="format_incomplete" and not result["predictions"],result
+            events=json.loads((out/"reviews.json").read_text())
+            assert events[-1]["review_execution_failure"]["outcome"]=="format_incomplete"
+            assert events[-1]["asrs_decision"]["terminal_status"]=="review_execution_failed"
+            assert sum(k=="semantic" for k,_ in calls)==1
+            assert not any(k=="numbered" for k,_ in calls)
+            assert diagnostics[0]==reference[0]
+            from native_main_experiment import make_plan,write_execution,arm_record
+            from asrs_draft_score import terminal_draft
+            plan=make_plan(ROOT,[case],cohort_digest=None,model=fixture_model,temperature=temperature,
+                qwen=qwen,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},
+                seed=20261209,shared_output_protocol=shared_protocol)
+            arm="native_cdea_asrs" if cdea else "native_asrs"
+            write_execution(out,arm,plan,0,fixture=True)
+            checked=arm_record(out,case,arm,plan,allow_fixture=True)
+            assert checked["status"]=="format_incomplete"
+            assert terminal_draft(result,events)==(None,"nonterminal_or_budget_status")
+            print(json.dumps({"review_failure_fixture":review_failure,"arm":mode,
+                "status":result["status"],"semantic_requests":1,"numbered_requests":0,
+                "first_diagnostic_equal":True,"no_acceptance":True,"live_model_requests":0}))
+            return
         assert len(diagnostics) in ({len(steps),len(steps)+1} if mode=="combined" else {len(steps)})
         assert diagnostics[0]==reference[0],"First native diagnostic request differs"
         from shared_output_protocol import REMINDER,AUTO_MARKER
@@ -238,7 +269,7 @@ def main():
                 assert prefix.endswith(REMINDER) and isinstance(json.loads(tail),list)
         assert all(REMINDER not in kw["messages"][0]["content"] for kind,kw in calls if kind!="diagnostic")
         print(json.dumps({"shared_output_protocol":shared_protocol,"arm":mode,
-            "all_diagnostic_requests_verified":True,"review_requests_unchanged":True,
+            "all_diagnostic_requests_verified":True,"review_request_format_reminder_absent":True,
             "first_request_equal":True,"live_model_requests":0}))
         if not cdea:
             if continuation_fixture:
@@ -404,7 +435,7 @@ def main():
         # experiment result guard; offline fixtures cannot be scored as live.
         from native_main_experiment import make_plan,arm_record,write_execution,ARMS
         arm=ARMS[("baseline","cdea","asrs","combined").index(mode)]
-        plan=make_plan(ROOT,[case],cohort_digest=None,model="fixture",temperature=temperature,
+        plan=make_plan(ROOT,[case],cohort_digest=None,model=fixture_model,temperature=temperature,
             qwen=qwen,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},seed=1,
             **protocol_kwargs)
         write_execution(out,arm,plan,0,fixture=True)
