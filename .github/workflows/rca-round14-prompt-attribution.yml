@@ -31,16 +31,22 @@ jobs:
           persist-credentials: false
       - name: Verify original benchmark and Agent tree identity
         run: |
-          for tree in benchmark agents/cloudops_skill_agent process-label research/rca_evidence/runtime; do
+          for tree in benchmark agents/cloudops_skill_agent process-label; do
             old=$(git -C frozen rev-parse "HEAD:$tree")
             new=$(git -C audit-code rev-parse "HEAD:$tree")
             test "$old" = "$new"
             printf '%s tree identity verified: %s\n' "$tree" "$old"
           done
+      - name: Verify exact archived runtime checkout independently of development branch
+        run: |
+          test "$(git -C frozen rev-parse HEAD)" = "1e259aa9fbca32634f202b8917649415558587af"
+          git -C frozen diff --exit-code HEAD -- research/rca_evidence/runtime
+          test -z "$(git -C frozen status --porcelain -- research/rca_evidence/runtime)"
+          echo "Frozen runtime checkout verified; audit imports frozen runtime, not current development code."
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r audit-code/research/rca_evidence/runtime/requirements.txt
+      - run: python -m pip install -r frozen/research/rca_evidence/runtime/requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: native-hard-private-replay-encrypted
