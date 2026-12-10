@@ -1,0 +1,52 @@
+name: Shared output protocol offline four-arm verification
+on:
+  push:
+    branches: [research/rca-shared-output-protocol]
+    paths:
+      - 'research/rca_evidence/runtime/**'
+      - '.github/workflows/rca-shared-output-protocol.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify original source, benchmark and evaluator unchanged
+        run: |
+          git fetch --no-tags --depth=1 origin 45b9b630f71b22c1e1652ba25548c395f45fec99
+          git diff --exit-code FETCH_HEAD HEAD -- agents benchmark process-label
+          git fetch --no-tags --depth=1 origin e38a2b9e2db005a85942b31905f7523def7855bc
+          git diff --exit-code FETCH_HEAD HEAD -- research/rca_evidence/runtime/native_context_projection.py research/rca_evidence/runtime/native_cdea_acquisition.py
+          python - <<'PY'
+          import subprocess
+          changed=set(subprocess.check_output(["git","diff","--name-only","FETCH_HEAD","HEAD","--","research/rca_evidence/runtime"],text=True).splitlines())
+          allowed={"shared_output_protocol.py","test_shared_output_protocol.py","native_baseline.py","native_treatment.py","native_main_experiment.py","native_treatment_smoke.py"}
+          assert changed=={"research/rca_evidence/runtime/"+name for name in allowed},sorted(changed)
+          PY
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Full offline regression
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Exercise actual four-arm paths with and without shared reminder
+        run: |
+          export RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS=2048
+          for flag in 0 1; do
+            export RCA_TEST_SHARED_OUTPUT_PROTOCOL="$flag"
+            export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/protocol-$flag"
+            for arm in baseline cdea asrs combined; do
+              python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+            done
+            python research/rca_evidence/runtime/native_main_archive_smoke.py "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+            rm -rf "$RCA_NATIVE_OFFLINE_FIXTURE_ROOT"
+          done
