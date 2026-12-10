@@ -45,7 +45,12 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                 and candidate.identity!=proposed
                 and candidate.identity not in competition["eligible_rivals"]):
             continue
-        relevant_conditions = (conditions[k] for k in "BML") if competition_mode else conditions.values()
+        early_rival = bool(competition and competition.get("partial_lead_assessment")
+                           and candidate.identity != proposed)
+        # Refuted X is not a refutation of the rival's own local mechanism.
+        # The early material report already rejects X conflicts and local
+        # refutations, so use the same BML read boundary as full competition.
+        relevant_conditions = (conditions[k] for k in "BML") if competition_mode or early_rival else conditions.values()
         if candidate.scope != "snapshot" or not unknown or any(
                 value in {"refuted", "conflict"} for value in relevant_conditions):
             continue
