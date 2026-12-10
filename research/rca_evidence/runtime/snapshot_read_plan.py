@@ -38,6 +38,13 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
         unknown = [k for k in "BML" if conditions[k] == "unknown"]
         if competition_mode and candidate.identity not in competition["eligible_rivals"]:
             continue
+        # Early competition assessment is not full-X mode. Preserve lead
+        # reads and their joint reservation; only admit non-lead material
+        # candidates with validated feasible current batches.
+        if (competition and competition.get("partial_lead_assessment")
+                and candidate.identity!=proposed
+                and candidate.identity not in competition["eligible_rivals"]):
+            continue
         relevant_conditions = (conditions[k] for k in "BML") if competition_mode else conditions.values()
         if candidate.scope != "snapshot" or not unknown or any(
                 value in {"refuted", "conflict"} for value in relevant_conditions):
@@ -178,6 +185,16 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                 required_together=any(g["required_together"] for g in groups))
     if competition is not None:
         plan["competition_gaps"] = competition
+        if competition.get("partial_lead_assessment"):
+            # Record whether the actual selected read tests a rival;
+            # assessment alone is not a discrimination action.
+            selected=plan.get("selected")
+            candidates_for_read=sorted({g["candidate"] for g in groups
+                if selected is not None and selected in g["read_signatures"]
+                and g["within_budget"] and g["candidate"] in competition["eligible_rivals"]})
+            plan["partial_lead_material_read"]={"selected":selected,
+                "rival_candidates":candidates_for_read,
+                "scope":"material_read_not_proof_or_global_exclusion"} if candidates_for_read else None
     if competition_mode:
         plan.update(read_goal_scope="known_rival_investigation_not_exclusion_proof",
                     lead_batch_within_budget=False, lead_batch_budget_reserved=False,
