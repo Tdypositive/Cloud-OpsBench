@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/rca-round16-review-gate-audit.yml'
       - 'research/rca_evidence/audits/round16_review_gate_audit.py'
+      - 'research/rca_evidence/audits/round16_indirect_effect_audit.py'
 permissions:
   contents: read
   actions: read
@@ -180,6 +181,7 @@ jobs:
         run: |
           base="$RUNNER_TEMP/round16-review-gate-audit"
           python audit-code/research/rca_evidence/audits/round16_review_gate_audit.py --root "$PWD/audit-code" --runs "$base/runs" --parent "$base/parent" --parent-export "$base/parent-export" --child "$base/child" --child-export "$base/child-export" --out "$base/output/gate-audit.json" --revision "${{ github.sha }}"
+          python audit-code/research/rca_evidence/audits/round16_indirect_effect_audit.py --root "$PWD/audit-code" --runs "$base/runs" --out "$base/output/indirect-effect-audit.json"
       - uses: actions/upload-artifact@v4
         with:
           name: round16-review-gate-audit-results
