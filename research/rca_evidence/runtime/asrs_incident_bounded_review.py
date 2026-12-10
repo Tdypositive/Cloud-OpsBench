@@ -52,9 +52,11 @@ def prepare(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict
         spans.append({"ref":s["ref"],"cause":s["cause"],"line_start":s["line_start"],
                       "line_end":s["line_end"],"source_span":text,
                       "source_span_sha256":s["source_span_sha256"]})
+    from incident_path_witness import witnesses
+    path_witnesses=witnesses(rows,candidate.identity.partition("@app/")[2])
     body={"schema":"bounded_incident_review_v1","candidate":candidate.identity,
           "symptom":symptom,"source_packet_id":grade["packet_id"],
-          "source_indications":spans,"observations":rows,
+          "source_indications":spans,"observations":rows,"incident_path_witnesses":path_witnesses,
           "conditions":grade["conditions"],
           "limits":["displayed_source_not_verified_execution","observed_association_not_causal_proof",
                     "unobserved_alternatives_not_excluded"]}
@@ -77,7 +79,7 @@ def review_prompt(packet):
         "citations (array of {ref,role,quote}; role incident or linkage; quote exact substring of "
         "observation, not a paraphrase, <=400 characters), material_alternative_present (boolean), "
         "rationale (<=600 characters). For positive verdict cite an actual abnormality. A dependency "
-        "path additionally needs a distinct linkage receipt. For undetermined use relation undetermined "
+        "path additionally needs the actual request error excerpt and exact candidate-bearing downstream tree line from a validated path witness. For undetermined use relation undetermined "
         "and an empty citations array. This is a bounded model judgment, not permission to submit.\n"
         +json.dumps(packet,ensure_ascii=False,sort_keys=True))
 
@@ -122,6 +124,10 @@ def validate_response(packet,response):
                 return None
         if not incident or (relation=="observed_dependency_path" and not linkage-incident):
             return None
+        if relation=="observed_dependency_path":
+            from incident_path_witness import cites_witness
+            if not cites_witness(packet["observations"],packet["candidate"].partition("@app/")[2],response["citations"]):
+                return None
         if relation=="direct_observation":
             # Exact target scope is a necessary structural guard, not proof.
             target=packet["candidate"].partition("@app/")[2]
