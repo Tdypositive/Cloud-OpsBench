@@ -35,7 +35,7 @@ def native_module(root):
     return module
 
 
-def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,endpoint,secret,fixture=None,shared_output_protocol=False):
+def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,endpoint,secret,fixture=None,shared_output_protocol=True):
     import re
     from openai import APIStatusError
     if type(shared_output_protocol) is not bool:
@@ -137,6 +137,7 @@ def main():
     p.add_argument("--diagnostic-tokens",type=int,required=True)
     p.add_argument("--qwen",action="store_true")
     p.add_argument("--api-base")
+    p.add_argument("--shared-output-protocol",action=argparse.BooleanOptionalAction,default=True)
     p.add_argument("--authorize-live",action="store_true")
     args=p.parse_args()
     if not args.authorize_live:
@@ -144,7 +145,7 @@ def main():
     endpoint,secret=model_configuration(args)
     result=execute(ROOT,args.case,args.output,model=args.model,temperature=args.temperature,
                    steps=args.steps,diagnostic_tokens=args.diagnostic_tokens,qwen=args.qwen,
-                   endpoint=endpoint,secret=secret)
+                   endpoint=endpoint,secret=secret,shared_output_protocol=args.shared_output_protocol)
     print(json.dumps({k:result[k] for k in ("case","status","tools","model_calls","native_entry","cdea","asrs")}))
 
 
