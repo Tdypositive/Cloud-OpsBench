@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "authorize_paid_development": true,
+  "pilot": 17,
+  "frozen_revision": "ed3b33cf444684fe8417047798c2a1cfbd5a8b3b",
+  "plan_id": "a4afa3c4e5ea14320e09bbd972e5c9ee2cbbf4455957d72505c24b74a796d330",
+  "analysis_id": "941a53364cf7218af72e2bfd8ca7f095f7a35ebf441d360b2b9aaf38ac0d5f6b",
+  "planned_runs": 16,
+  "encrypted_trace_archive_required": true,
+  "preflight_run_id": 48582983794
+}
