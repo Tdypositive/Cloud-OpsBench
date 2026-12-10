@@ -109,6 +109,7 @@ class NativeCDEA:
             return 0
         completed=0
         app=None
+        resume_bound=False
         for _ in range(MAX_FILES):
             latest=read.get("receipt",{})
             previous=next((r for r in reversed(self.records) if r.get("read") is read),None)
@@ -122,6 +123,7 @@ class NativeCDEA:
                 break
             if app is None:
                 app=args["app_name"]
+                resume_bound=bool(previous.get("resumed_bound_source"))
             if args["app_name"]!=app or latest["step"] in self.consumed_comparison_receipts:
                 break
             from performance_code_scope import ledger_source_scope
@@ -134,7 +136,8 @@ class NativeCDEA:
             record={"source_step":self.last_native_ref,"trigger":"selected_comparison_batch_continuation",
                     "comparison_source_ref":latest["step"],"status":"no_admitted_read","read":None}
             self.records.append(record)
-            read=self._acquire(record,remaining_models,recovery=False,comparison_app=app)
+            read=self._acquire(record,remaining_models,recovery=False,comparison_app=app,
+                               resume_app=app if resume_bound else None)
             if not read or read.get("status")!="read":
                 break
             completed+=1
@@ -454,7 +457,8 @@ class NativeCDEA:
             resumed=resume_bound_source(planned,self.ledger,self.registry,self.tools.remaining,resume_app)
             if resumed is not None:
                 planned=resumed
-                record["trigger"]="revalidated_bound_source_after_effect"
+                record["resumed_bound_source"]=True
+                record.setdefault("trigger","revalidated_bound_source_after_effect")
         if early_effect:
             from native_semantic_acquisition import early_effect_input
             planned=early_effect_input(planned,self.ledger,self.registry,self.tools.remaining)
