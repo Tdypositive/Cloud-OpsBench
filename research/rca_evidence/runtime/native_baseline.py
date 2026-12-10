@@ -135,8 +135,8 @@ def main():
     p.add_argument("--temperature",type=float,default=0.0)
     p.add_argument("--steps",type=int,required=True)
     p.add_argument("--diagnostic-tokens",type=int,default=4096)
-    p.add_argument("--qwen",action=argparse.BooleanOptionalAction,default=None,
-                   help="Use Qwen non-thinking requests (auto-detected from model name by default)")
+    p.add_argument("--qwen",action=argparse.BooleanOptionalAction,default=False,
+                   help="Legacy opt-in: explicitly disable Qwen thinking; default omits enable_thinking")
     p.add_argument("--api-base")
     p.add_argument("--shared-output-protocol",action=argparse.BooleanOptionalAction,default=True)
     p.add_argument("--authorize-live",action="store_true")
@@ -146,7 +146,7 @@ def main():
     endpoint,secret=model_configuration(args)
     result=execute(ROOT,args.case,args.output,model=args.model,temperature=args.temperature,
                    steps=args.steps,diagnostic_tokens=args.diagnostic_tokens,
-                   qwen=(args.model.casefold().startswith("qwen") if args.qwen is None else args.qwen),
+                   qwen=args.qwen,
                    endpoint=endpoint,secret=secret,shared_output_protocol=args.shared_output_protocol)
     print(json.dumps({k:result[k] for k in ("case","status","tools","model_calls","native_entry","cdea","asrs")}))
 
