@@ -1,7 +1,7 @@
 name: CDEA mechanism-oriented evidence offline regression
 on:
   push:
-    branches: [research/rca-cdea-discriminative-evidence]
+    branches: [research/rca-joint-context-efficiency]
     paths:
       - 'research/rca_evidence/runtime/**'
       - '.github/workflows/rca-cdea-mechanism-regression.yml'
