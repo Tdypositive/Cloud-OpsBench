@@ -1,0 +1,33 @@
+import unittest
+
+from review_execution_policy import failure_status,review_parameters
+
+
+class ReviewExecutionPolicyTest(unittest.TestCase):
+    def test_qwen_review_uses_visible_output_budget_without_mutation(self):
+        source={"model":"qwen3.8-flash","temperature":0,"max_completion_tokens":4096,
+                "extra_body":{"enable_thinking":True,"other":1},"response_format":{"type":"json_object"}}
+        actual=review_parameters(source,source["model"],False)
+        self.assertFalse(actual["extra_body"]["enable_thinking"])
+        self.assertTrue(source["extra_body"]["enable_thinking"])
+        self.assertEqual(actual["extra_body"]["other"],1)
+        self.assertEqual({k:v for k,v in actual.items() if k!="extra_body"},
+                         {k:v for k,v in source.items() if k!="extra_body"})
+
+    def test_no_override_for_other_provider_without_opt_in(self):
+        p={"extra_body":{"enable_thinking":False},"temperature":0}
+        self.assertEqual(review_parameters(p,"other-model",False),{"temperature":0})
+        self.assertIs(review_parameters(p,"other-model",True)["extra_body"]["enable_thinking"],False)
+
+    def test_execution_failure_is_distinct_from_valid_uncertainty(self):
+        for status in ("semantic_review_incomplete_response","semantic_review_invalid_response"):
+            self.assertEqual(failure_status({"status":status}),"format_incomplete")
+        for status in ("semantic_review_provider_failure","semantic_review_dispatch_unresolved"):
+            self.assertEqual(failure_status({"status":status}),"run_failure")
+        for status in ("structurally_valid_code_assessment","structurally_valid_semantic_assessment",
+                       "no_positive_scoped_effect","semantic_review_evidence_changed","displayed_source_scope_incomplete"):
+            self.assertIsNone(failure_status({"status":status}))
+        self.assertIsNone(failure_status(None))
+
+if __name__=="__main__":
+    unittest.main()
