@@ -143,6 +143,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk):
                                 progress.update(state,ledger,registry)
                             if reason!="repeated_invalid_diagnostic_output":
                                 prompt+=acquisition.recovery_frontier()
+                        elif state.history:
+                            prompt+=acquisition.reuse_investigation_context(state.history[-1])
                     if cdea:
                         from native_semantic_acquisition import evidence_index_prompt
                         prompt+=evidence_index_prompt(ledger)
