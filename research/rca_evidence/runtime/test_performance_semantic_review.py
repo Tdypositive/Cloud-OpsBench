@@ -362,7 +362,7 @@ class SemanticReviewTest(unittest.TestCase):
         packet=prepare_packet(ledger,c,info)["packet"]
         observations=packet["optional_context"]["observations"]
         self.assertNotEqual(base["packet_id"],packet["packet_id"])
-        self.assertEqual([x["source"] for x in observations],["GetRecentLogs","GetServiceDependencies"])
+        self.assertEqual([x["source"] for x in observations],["GetRecentLogs"])
         self.assertEqual(observations[0]["signals"],["rpc_cancelled"])
         self.assertNotIn("context canceled",json.dumps(packet))
         self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
@@ -371,7 +371,54 @@ class SemanticReviewTest(unittest.TestCase):
                                       observable=True)
         context=prepare_packet(ledger,c,info)["packet"]["optional_context"]
         self.assertEqual(context["conflicting_requests_withheld"],1)
-        self.assertEqual([x["source"] for x in context["observations"]],["GetServiceDependencies"])
+        self.assertEqual([x["source"] for x in context["observations"]],[])
+
+    def test_local_review_cache_reuses_only_identical_discriminating_inputs(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from model_runtime import BudgetModel
+        from semantic_shadow import semantic_shadow, assess_shadow
+        ledger,c,info=self.fixture()
+        p=prepare_packet(ledger,c,info)["packet"]
+        calls=[]
+        def complete(**kw):
+            calls.append(kw)
+            packet=json.loads(kw["messages"][0]["content"].rsplit("\\n",1)[-1])
+            answer=self.answer(packet)
+            answer["verdict"]="undetermined"
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+                content=json.dumps(answer)),finish_reason="stop")],usage=None,model="fixture",id="fixture")
+        sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=complete)))
+        state=SimpleNamespace(max_steps=4,finished=False,stop_reason=None)
+        def add(tool,args,raw):
+            ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name=tool,
+                action_input=args,observation=raw,error=None))
+        def current():
+            return performance_conditions(ledger,{"root_cause":"pod_cpu_overload","fault_object":"app/app"},observable=True)
+        def run():
+            cand,detail=current()
+            return assess_shadow(state,ledger,cand,detail,remaining_models=4-len(model.records),review_tokens=2048)
+        with TemporaryDirectory() as tmp, semantic_shadow():
+            model=BudgetModel(sdk,state,Path(tmp)/"model.jsonl")
+            self.assertEqual(run()["model_calls"],1)
+            add("GetServiceDependencies",{"service_name":"app"},
+                "[Service]: app\\n[Upstream (Called By)]: none\\n[Downstream (Calls)]:\\n(None - Leaf Service)")
+            self.assertEqual(prepare_packet(ledger,*current())["packet"],p)
+            r=run()
+            self.assertTrue(r["reused"])
+            self.assertEqual(r["model_calls"],0)
+            self.assertEqual(r["comparative_verdict"],"undetermined")
+            add("GetRecentLogs",{"namespace":"demo","service_name":"app","lines":50},
+                json.dumps([json.dumps({"level":"error","message":"rpc error: context canceled"})]))
+            self.assertNotEqual(prepare_packet(ledger,*current())["packet"]["packet_id"],p["packet_id"])
+            self.assertEqual(run()["model_calls"],1)
+            self.assertEqual(len(calls),2)
+            self.assertEqual(len(ledger.entries),7)
+        # Conflicting topology receipts remain visible as a conservative flag.
+        add("GetServiceDependencies",{"service_name":"app"},
+            "[Service]: app\\n[Upstream (Called By)]: none\\n[Downstream (Calls)]:\\napp\\n└── peer")
+        context=prepare_packet(ledger,*current())["packet"]["optional_context"]
+        self.assertEqual(context["conflicting_requests_withheld"],1)
 
     def test_optional_cpu_template_is_not_causal_credit(self):
         from performance_semantic_review import observed_context
