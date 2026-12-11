@@ -18,8 +18,9 @@ def semantic_recovery_checks(ledger,candidate,info,review):
 
     Do not retry the same review, add speculative tools, or credit a failed
     observation. Existing performance packet preparation and ordinary
-    admission remain authoritative. Static topology/positive logs/template
-    context do not independently establish mechanism or time alignment.
+    admission remain authoritative. Positive logs/template context do not independently establish mechanism
+    or time alignment. Ordinary static topology is no longer a local
+    comparison input, so do not offer it merely to reopen this review.
     """
     if (info.get("validator")!="snapshot_performance_context"
             or not candidate.identity.startswith("pod_cpu_overload@app/")
@@ -38,7 +39,7 @@ def semantic_recovery_checks(ledger,candidate,info,review):
     if context["conflicting_requests_withheld"] or context["additional_observations_omitted"]:
         return []
     app=packet["app"]
-    options=[("GetAppYAML",{"app_name":app}),("GetServiceDependencies",{"service_name":app})]
+    options=[("GetAppYAML",{"app_name":app})]
     if ledger.namespace:
         options.extend((tool,{"namespace":ledger.namespace,"service_name":app})
                        for tool in ("GetErrorLogs","GetRecentLogs"))
@@ -159,7 +160,7 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
     elif info.get("semantic_source_checks"):
         obligations.append({"condition":"semantic_input","goal":"Complete the displayed source scope needed to compare the proposed mechanism with code alternatives."})
     if any(g["kind"]=="semantic_discrimination_context" and g["state"]=="reachable" for g in report["groups"]):
-        obligations.append({"condition":"semantic_discrimination","goal":"The CPU/source comparison is undetermined. Obtain fresh scoped positive log, dependency or resource-configuration context that may distinguish resource pressure from code-driven or downstream mechanisms. Missing context and static topology alone do not refute alternatives."})
+        obligations.append({"condition":"semantic_discrimination","goal":"The CPU/source comparison is undetermined. Obtain fresh scoped positive log or resource-configuration context that may distinguish resource pressure from code-driven or downstream mechanisms. Missing context and static topology alone do not refute alternatives."})
     for goal in report.get("incident_association_goals",[]):
         obligations.append({"condition":"incident_association","goal":goal})
     for goal in report.get("comparison_goals",[]):
