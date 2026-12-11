@@ -61,6 +61,51 @@ def incident_log_offers(ledger):
     return [result[k] for k in sorted(result)]
 
 
+def request_entry_questions(ledger):
+    """A positive request failure opens an incident-level comparison.
+
+    The entry service is the observed impact location, not necessarily
+    the failing component. Read its error channel before speculative
+    downstream object discovery. No inferred service identity, cause,
+    dependency edge or request execution path.
+    """
+    from asrs_scheduling import same_read
+    from incident_path_witness import request_rows
+    ref,raw=same_read([(e["step"],raw) for e,raw in observed_rows(ledger)
+                      if e["tool"]=="GetAlerts" and not e["args"]])
+    if type(ref) is not int or not isinstance(raw,str):
+        return []
+    entries={}
+    for row in request_rows(raw):
+        entries.setdefault(row["entry_service"],set()).add(
+            (row["request_method"],row["business_action"],row["url"]))
+    return [{"kind":"Missing","goal":"request_entry_error_context","entry":entry,
+             "basis_refs":[ref],"distinct_request_operations":len(operations),
+             "scope":"observed_impact_entry_not_fault_object"}
+            for entry,operations in sorted(entries.items())]
+
+
+def early_request_log_offers(ledger):
+    """One novel entry-error channel, not a full speculative topology walk.
+
+    If a bound source investigation is already complete, use the existing
+    association path rather than displacing its material continuation.
+    """
+    apps={e["args"].get("app_name") for e,raw in observed_rows(ledger)
+          if e["tool"]=="ListCodeFiles" and listed_paths(raw,e["args"].get("app_name"))}
+    if any(app_binding(ledger,app)[0].verdict=="supported"
+           and ledger_source_scope(ledger,app)["status"]=="all_listed_sources_observed"
+           for app in apps):
+        return []
+    attempted={e["args"].get("service_name") for e in ledger.entries
+               if e["tool"]=="GetErrorLogs" and e["args"].get("namespace")==ledger.namespace}
+    return [check("GetErrorLogs",{"namespace":ledger.namespace,"service_name":q["entry"]},
+                  q["basis_refs"][0],
+                  "The affected request entry log may distinguish the failing operation or downstream error from infrastructure symptoms.",
+                  "An empty, failed or nonspecific return leaves the fault scope and mechanism unresolved.")
+            for q in request_entry_questions(ledger) if q["entry"] not in attempted]
+
+
 def network_questions(ledger):
     """Retain competing scope and mechanism questions for aggregate alerts.
 
@@ -224,7 +269,13 @@ def diagnostic_questions(ledger,registry=None,remaining=None):
         attempts=[e for e in ledger.entries if e["tool"]=="GetErrorLogs" and e["args"].get("namespace")==ledger.namespace and e["args"].get("service_name")==q["entry"]]
         q["log_input_status"]=("observed_for_comparison" if any(e["status"]=="observed" and not e.get("error") for e in attempts) else
                                "attempted_unavailable" if attempts else "missing")
-    return network+association+result
+    entry_questions=request_entry_questions(ledger)
+    for q in entry_questions:
+        attempts=[e for e in ledger.entries if e["tool"]=="GetErrorLogs"
+                  and e["args"].get("namespace")==ledger.namespace and e["args"].get("service_name")==q["entry"]]
+        q["log_input_status"]=("observed_for_comparison" if any(e["status"]=="observed" and not e.get("error") for e in attempts)
+                               else "attempted_unavailable" if attempts else "missing")
+    return network+association+entry_questions+result
 
 
 def diagnostic_question_prompt(ledger,registry=None,remaining=None):
@@ -379,6 +430,12 @@ def question_batches(ledger,registry,remaining):
         scopes={(q["entry"],q["target"]) for q in association if q["entry"]==entry}
         refs={r for q in association if q["entry"]==entry for r in q["basis_refs"]}
         batches.append(("request_effect_association",[[offer]],scopes,False,refs))
+    for offer in early_request_log_offers(ledger):
+        entry=offer["arguments"]["service_name"]
+        q=next(q for q in request_entry_questions(ledger) if q["entry"]==entry)
+        # The unit is the affected entry, not the number of repeated
+        # alert rows or request occurrences. Never count unknown targets.
+        batches.append(("request_entry_error_context",[[offer]],{(entry,)},2,set(q["basis_refs"])))
     result=[]
     for goal,offers,scopes,scope_question,refs in batches:
         plan=semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=offers)
@@ -396,7 +453,7 @@ def question_batches(ledger,registry,remaining):
         count=len(scopes)
         cost=len(plan[1])
         result.append({"goal":goal,"plan":plan,
-            "scope_question_count":count if scope_question else 0,
+            "scope_question_count":count if scope_question==True else 0,
             "comparison_opportunity_count":count,
             "nominal_reads":cost,
             "signature":tuple(sorted(c.signature for c in plan[1])),
@@ -407,8 +464,8 @@ def question_batches(ledger,registry,remaining):
 def rank_question_batches(batches):
     """Lexicographic structural priority, not estimated information gain.
 
-    Preserve an affordable scope-comparison goal before a missing local
-    association channel. Within that class prefer distinct comparisons,
+    Prefer a directly observed failed request entry before a scope-only
+    comparison and a missing local association channel. Within a class prefer distinct comparisons,
     then fewer reads. Ties are deterministic. Native typed obligations
     and independently grounded resource paths remain outside this pool.
     """
