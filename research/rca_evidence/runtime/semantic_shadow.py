@@ -149,3 +149,49 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
                   "request_round":result["request_round"],"native_acceptance_authorized":False}
     cache[key] = deepcopy(result)
     return result
+
+def assess_incident(state,packet,*,remaining_models,review_tokens,owner,review):
+    """One charged incident comparison, cached by immutable packet identity.
+
+    Reserve a model request for the existing numbered review. Transport and
+    format failures are never treated as negative evidence or retried.
+    """
+    from asrs_incident_bounded_review import review_prompt,validate_response
+    if not isinstance(packet,dict) or not packet.get("incident_path_witnesses"):
+        return None
+    session=_ACTIVE.get()
+    if session is None:
+        return None
+    key=packet["packet_id"]
+    result={"status":"shared_model_binding_unverified","packet_id":key,
+            "native_acceptance_authorized":False,"model_calls":0}
+    model=shared_model(session,state,remaining_models,owner=owner,review=review)
+    if model is None:
+        return result
+    cache=session["cache"]
+    if key in cache:
+        return dict(deepcopy(cache[key]),model_calls=0,reused=True)
+    if remaining_models<2 or model.state.max_steps-len(model.records)<2:
+        return dict(result,status="semantic_review_budget_exhausted")
+    if type(review_tokens) is not int or review_tokens<=0:
+        return dict(result,status="invalid_review_token_limit")
+    cache[key]=dict(result,status="semantic_review_dispatch_unresolved")
+    before=len(model.records)
+    row=model.request_semantic(review_prompt(packet),key,review_tokens)
+    result.update(model_calls=len(model.records)-before,request_round=row["round"])
+    if row.get("status")!="received":
+        result["status"]="semantic_review_provider_failure"
+    elif row.get("finish_reason")!="stop":
+        result["status"]="semantic_review_incomplete_response"
+    else:
+        try:
+            response=json.loads(row.get("text"))
+        except (TypeError,ValueError):
+            response=None
+        checked=validate_response(packet,response)
+        if checked is None:
+            result["status"]="semantic_review_invalid_response"
+        else:
+            result.update(checked,status="structurally_valid_incident_assessment")
+    cache[key]=deepcopy(result)
+    return result
