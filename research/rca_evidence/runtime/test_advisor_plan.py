@@ -326,6 +326,39 @@ class AdvisorPlanTest(unittest.TestCase):
                              "Replicas: 1 desired | 1 updated | 1 total | 1 available | 0 unavailable\n"),error=None))
             self.assertIsNone(current_choices(state,registry,1))
 
+    def test_proactive_performance_identity_requires_a_current_mechanism_path(self):
+        import json
+        from test_asrs_performance import PerformanceTest
+        from asrs_performance import performance_proposals,performance_conditions
+        from cdea_workload_discovery import aggregate_only_discovery_targets
+        class YAMLArgs(BaseModel):
+            app_name: str
+        registry={"GetAppYAML":SimpleNamespace(args_schema=YAMLArgs),
+                  "DescribeResource":SimpleNamespace(args_schema=Describe)}
+        for informative in (False,True):
+            ledger=EvidenceLedger("demo")
+            data=PerformanceTest().numeric_sample()
+            if not informative:
+                data["alerts"][0]["evidence"]=["THROUGHPUT_DROP [RPS] | observed",
+                    "LATENCY_DEGRADATION [Slow Response] | observed"]
+            ledger.append(SimpleNamespace(step_id=1,action_name="GetAlerts",action_input={},
+                observation=json.dumps(data),error=None))
+            candidates=performance_proposals(ledger,observable=True)
+            rows=[performance_conditions(ledger,p,observable=True) for p in candidates]
+            self.assertTrue(rows)
+            before=[dict(c.conditions) for c,_ in rows]
+            legacy=candidate_choices(rows,ledger,registry,3)
+            self.assertIsNotNone(legacy)
+            new=candidate_choices(rows,ledger,registry,3,defer_aggregate_only_discovery=True)
+            if informative:
+                self.assertEqual({c.tool for c in new[1]},{"GetAppYAML","DescribeResource"})
+                self.assertNotIn("app",aggregate_only_discovery_targets(rows))
+            else:
+                self.assertIsNone(new)
+                self.assertIn("app",aggregate_only_discovery_targets(rows))
+            self.assertEqual(before,[dict(c.conditions) for c,_ in rows])
+            self.assertTrue(all(v=="unknown" for c,_ in rows for v in c.conditions.values()))
+
     def test_observable_advisor_uses_native_alert_without_promoting_evidence(self):
         import json
         from test_asrs_performance import PerformanceTest
