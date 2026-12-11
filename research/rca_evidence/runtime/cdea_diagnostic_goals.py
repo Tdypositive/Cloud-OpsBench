@@ -254,7 +254,6 @@ def diagnostic_question_plan(ledger,registry,remaining,planned):
     observed resource comparisons. Prefer a scope comparison over a
     missing association input, then lower-priority discovery.
     """
-    from native_semantic_acquisition import semantic_input_choices
     if planned and any(c.condition_groups or c.decision_groups or c.competition_groups
                        for c in planned[1]):
         return None
@@ -264,12 +263,59 @@ def diagnostic_question_plan(ledger,registry,remaining,planned):
             c.role=="semantic_comparison_input" and c.tool in {"ListCodeFiles","GetSourceCode"}
             for c in planned[1]):
         return None
-    for goal,offers in (("network_scope_placement",[placement_offers(ledger)]),
-                        ("request_effect_association",[[o] for o in incident_log_offers(ledger)])):
-        batches=[b for b in offers if b]
-        if not batches:
+    ranked=rank_question_batches(question_batches(ledger,registry,remaining))
+    return (ranked[0]["goal"],ranked[0]["plan"]) if ranked else None
+
+
+def question_batches(ledger,registry,remaining):
+    """Enumerate complete admitted acquisition groups for question families.
+
+    Score only distinct, observation-grounded comparison opportunities.
+    More candidate labels, duplicate receipts or files do not create more
+    questions. A batch is not evidence that a mechanism will be resolved.
+    """
+    from native_semantic_acquisition import semantic_input_choices
+    from cdea import advice_decision
+    batches=[]
+    net=network_questions(ledger)
+    placement=placement_offers(ledger)
+    if placement:
+        # A complete placement join can contextualize each distinct
+        # affected application's scope, not establish the fault location.
+        scopes={(q["window"],app) for q in net for app in q["latency_scopes"]}
+        batches.append(("network_scope_placement",[placement],scopes,True))
+    association=incident_questions(ledger)
+    for offer in incident_log_offers(ledger):
+        entry=offer["arguments"]["service_name"]
+        scopes={(q["entry"],q["target"]) for q in association if q["entry"]==entry}
+        batches.append(("request_effect_association",[[offer]],scopes,False))
+    result=[]
+    for goal,offers,scopes,scope_question in batches:
+        plan=semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=offers)
+        if plan is None or not scopes:
             continue
-        admitted=semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=batches)
-        if admitted is not None:
-            return (goal,admitted)
-    return None
+        # Reuse the native planner to verify a feasible first action from
+        # this exact complete batch. No reads are executed by enumeration.
+        decision=advice_decision(plan[0],plan[1],remaining,"cdea")
+        if decision["selected"] is None:
+            continue
+        count=len(scopes)
+        cost=len(plan[1])
+        result.append({"goal":goal,"plan":plan,
+            "scope_question_count":count if scope_question else 0,
+            "comparison_opportunity_count":count,
+            "nominal_reads":cost,
+            "signature":tuple(sorted(c.signature for c in plan[1])),
+            "rank":(int(scope_question),count,-cost)})
+    return result
+
+
+def rank_question_batches(batches):
+    """Lexicographic structural priority, not estimated information gain.
+
+    Preserve an affordable scope-comparison goal before a missing local
+    association channel. Within that class prefer distinct comparisons,
+    then fewer reads. Ties are deterministic. Native typed obligations
+    and independently grounded resource paths remain outside this pool.
+    """
+    return sorted(batches,key=lambda b:(tuple(-n for n in b["rank"]),b["signature"]))
