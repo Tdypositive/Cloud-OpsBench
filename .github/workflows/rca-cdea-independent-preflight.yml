@@ -1,0 +1,94 @@
+name: Independent CDEA development comparison (offline preflight)
+on:
+  push:
+    branches: [research/rca-asrs-review-reliability]
+    paths:
+      - '.github/workflows/rca-cdea-independent-preflight.yml'
+      - 'research/rca_evidence/audits/cdea_independent_design.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '16384'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a3e5d2e8e7d245f1131d05ecf5019231a1a4345f
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3d2155a515c5f90fbff79e0860982742932ed647
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r candidate/research/rca_evidence/runtime/requirements.txt
+      - name: Verify immutable original Agent, Benchmark, scorer and ASRS
+        run: |
+          git diff --exit-code a3e5d2e8e7d245f1131d05ecf5019231a1a4345f 3d2155a515c5f90fbff79e0860982742932ed647 -- agents benchmark process-label
+          python - <<'PY'
+          import subprocess
+          prefix="research/rca_evidence/runtime/"
+          changes=set(subprocess.check_output(["git","diff","--name-only",
+            "a3e5d2e8e7d245f1131d05ecf5019231a1a4345f","3d2155a515c5f90fbff79e0860982742932ed647","--",prefix],text=True).splitlines())
+          expected={prefix+p for p in ("native_cdea_acquisition.py","cdea_diagnostic_goals.py","test_cdea_diagnostic_goals.py")}
+          assert changes==expected,sorted(changes)
+          print("Only reviewed CDEA runtime and tests differ; originals and ASRS unchanged.")
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48792719080
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cdea-independent-parent
+      - name: Validate native plans and freeze twelve selected workers
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/cdea-independent-plan"
+          mkdir "$out"
+          cp "$RUNNER_TEMP/cdea-independent-parent/plan.json" "$out/old-plan.json"
+          python previous/research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/old-plan.json"
+          python research/rca_evidence/audits/cdea_independent_design.py cohort --old "$out/old-plan.json" --out "$out/cohort.json"
+          python candidate/research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$out/cohort.json" --seed 20261210 --review-tokens 16384 --provider-timeout-seconds 300 --plan "$out/new-plan.json"
+          python candidate/research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/new-plan.json"
+          python research/rca_evidence/audits/cdea_independent_design.py freeze --old "$out/old-plan.json" --new "$out/new-plan.json" --cohort "$out/cohort.json" --out "$out/contract.json"
+      - name: Verify old and new CDEA-only runtime fixtures
+        run: |
+          for rev in previous candidate; do
+            (
+              cd "$rev"
+              export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/cdea-independent-fixture-$rev"
+              for arm in baseline cdea; do
+                python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+              done
+            )
+          done
+      - name: Run new complete offline regression suite
+        working-directory: candidate
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdea-independent-offline-contract
+          path: ${{ runner.temp }}/cdea-independent-plan/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Clean temporary records
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/cdea-independent-parent" "$RUNNER_TEMP/cdea-independent-plan" "$RUNNER_TEMP/cdea-independent-fixture-previous" "$RUNNER_TEMP/cdea-independent-fixture-candidate"
