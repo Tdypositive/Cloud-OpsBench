@@ -146,3 +146,29 @@ def validate_response(packet,response):
             "eligible_for_bounded_decision_study":qualified,
             "scope":"model_judgment_not_independent_causal_proof",
             "native_acceptance_authorized":False}
+
+def acceptance_input(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict_followups=()):
+    """Restrict the live experiment to typed indirect incident witnesses.
+
+    The broader direct-observation shadow study is not an acceptance route.
+    No action selection, causal-condition promotion, or label access.
+    """
+    from incident_dependency_inputs import incident_dependency_inquiries
+    if incident_dependency_inquiries(ledger,candidate.identity.partition("@app/")[2]):
+        return {"status":"incident_dependency_input_pending","packet":None}
+    prepared=prepare(ledger,candidate,info,gate,plan,review,reachability,
+                     symptom=symptom,strict_followups=strict_followups)
+    packet=prepared["packet"]
+    if packet is not None and not packet["incident_path_witnesses"]:
+        return {"status":"no_validated_directed_incident_witness","packet":None}
+    return prepared
+
+
+def acceptance_qualified(packet,assessment):
+    return (isinstance(packet,dict) and bool(packet.get("incident_path_witnesses"))
+            and isinstance(assessment,dict) and assessment.get("packet_id")==packet.get("packet_id")
+            and assessment.get("status")=="structurally_valid_incident_assessment"
+            and assessment.get("relation")=="observed_dependency_path"
+            and assessment.get("eligible_for_bounded_decision_study") is True
+            and assessment.get("native_acceptance_authorized") is False
+            and assessment.get("qualification")==QUALIFICATION)
