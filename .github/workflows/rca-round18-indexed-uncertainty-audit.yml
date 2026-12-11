@@ -258,6 +258,74 @@ jobs:
                               "total_errors":d.get("total_errors"),"patterns":patterns[:10]}},ensure_ascii=False,sort_keys=True))
                   print(json.dumps({"context_audit_complete":{"arm":p.parent.name,"new_model_requests":0,"label_reads":0,"historical_results_modified":False}}),flush=True)
           PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: corrected
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate revised source context and unchanged original Benchmark
+        working-directory: corrected
+        env:
+          RCA_CAPTURE_MODEL_PROMPTS: '1'
+        run: |
+          git diff --exit-code 918f1579ced300ec98ca1b46fb87e3761f585ec4 HEAD -- agents benchmark process-label
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+          python - <<'PY'
+          import os,json,sys,hashlib
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from asrs_incident_bounded_review import contextualize_packet,index_packet,validate_response,review_prompt
+          from performance_semantic_review import digest
+          root=Path(os.environ["RUNNER_TEMP"])/"round18-audit/runs"
+          count=0
+          for p in sorted(root.glob("boutique/*/*/native_*/reviews.json")):
+              events=json.loads(p.read_text())
+              journal=[json.loads(l) for l in (p.parent/"model.jsonl").read_text().splitlines() if l.strip()]
+              for event in events:
+                  old=event.get("bounded_incident_review")
+                  if not isinstance(old,dict) or old.get("status")!="semantic_review_invalid_response":
+                      continue
+                  j=next(r for r in journal if r["round"]==old["request_round"])
+                  original=json.loads(j["prompt"].rsplit("\n",1)[-1])
+                  s=next(r for r in journal if r.get("packet_id")==original["source_packet_id"] and r.get("request_kind")=="performance_semantic_shadow")
+                  source=json.loads(s["prompt"].rsplit("\n",1)[-1])
+                  assert hashlib.sha256(s["prompt"].encode()).hexdigest()==s["prompt_sha256"]
+                  v2=index_packet(original)
+                  v3=contextualize_packet(original,source)
+                  assert v3 is not None and v3["source_context"]==source
+                  assert v3["observations"]==v2["observations"] and v3["incident_path_witnesses"]==v2["incident_path_witnesses"]
+                  assert v3["source_indications"]==original["source_indications"]
+                  assert v3["conditions"]==v2["conditions"]
+                  assert v3["packet_id"]!=v2["packet_id"]
+                  response={"packet_id":v3["packet_id"],"verdict":"incident_association_supported",
+                      "witness_ids":[1],"material_alternative_present":False,"rationale":"Controlled protocol fixture, not real model verdict."}
+                  assert validate_response(v3,response)["eligible_for_bounded_decision_study"]
+                  assert validate_response(v3,response|{"material_alternative_present":True}) is None
+                  assert not validate_response(v3,response|{"verdict":"undetermined","witness_ids":[]})["eligible_for_bounded_decision_study"]
+                  broken=dict(v3)
+                  broken.pop("source_context")
+                  broken["packet_id"]=digest({k:v for k,v in broken.items() if k!="packet_id"})
+                  assert validate_response(broken,response|{"packet_id":broken["packet_id"]}) is None
+                  print(json.dumps({"contextual_incident_replay":{"arm":p.parent.name,
+                      "source_files":len(source["sources"]),"source_lines":sum(len(f["lines"]) for f in source["sources"]),
+                      "old_span_lines":sum(r["line_end"]-r["line_start"]+1 for r in original["source_indications"]),
+                      "observations_and_independent_conditions_unchanged":True,
+                      "witnesses":len(v3["incident_path_witnesses"]),"old_prompt_chars":len(review_prompt(v2)),
+                      "new_prompt_chars":len(review_prompt(v3)),"material_rival_blocks_acceptance":True,
+                      "uncertain_stays_uncertain":True,"new_model_requests":0,"official_result_changed":False}},sort_keys=True))
+                  count+=1
+          assert count==2
+          PY
+      - name: Exercise revised context-aware native acceptance and rejection paths
+        working-directory: corrected
+        env:
+          RCA_CAPTURE_MODEL_PROMPTS: '1'
+        run: |
+          source="$RUNNER_TEMP/round18-audit/runs/boutique/codedefect/79/native_asrs"
+          for mode in supported undetermined final_rejected final_invalid; do
+            python research/rca_evidence/runtime/native_incident_acceptance_smoke.py "$source" "$mode"
+          done
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round18-audit" "$RUNNER_TEMP/indexed-review-sealed" "$RUNNER_TEMP/indexed-review-summary"
