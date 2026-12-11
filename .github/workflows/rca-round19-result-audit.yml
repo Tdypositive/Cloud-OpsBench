@@ -454,6 +454,40 @@ jobs:
                       if isinstance(node,ast.FunctionDef) and node.name in {"request_review","prompt","review_prompt","validate","validate_response","from_draft","parse_review"}:
                           print("NUMBERED_FUNCTION "+p.name+" "+node.name+"\n"+ast.get_source_segment(source,node))
           PY
+      - name: Measure focused final review input reduction without changing any observed span
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import os,json,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from focused_numbered_review import compact_context,expand_observations,focused_prompt
+          root=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
+          totals={"old":0,"new":0,"references":0}
+          count=0
+          for p in sorted(root.glob("boutique/*/*/native_*/reviews.json")):
+              journal={r["round"]:r for r in (json.loads(l) for l in (p.parent/"model.jsonl").read_text().splitlines() if l.strip())}
+              for e in json.loads(p.read_text()):
+                  if "native_gate_before_semantic" not in e: continue
+                  for a in e.get("review_attempts",[]):
+                      j=journal[a["model_call"]]
+                      old=json.loads(j["prompt"].rsplit("\n",1)[-1])
+                      new=compact_context(old)
+                      assert expand_observations(new)==old["observations"]
+                      assert all(new[k]==old[k] for k in ("question","lead","candidates"))
+                      refs=sum("same_text_as" in s for r in new["observations"] for s in r["spans"])
+                      chars=len(focused_prompt(old))
+                      totals["old"]+=len(j["prompt"])
+                      totals["new"]+=chars
+                      totals["references"]+=refs
+                      count+=1
+                      print(json.dumps({"focused_final_replay":{"case":p.parent.parent.parent.name+"/"+p.parent.parent.name,
+                          "arm":p.parent.name,"old_prompt_chars":len(j["prompt"]),"focused_prompt_chars":chars,
+                          "duplicate_spans_referenced":refs,"all_observations_and_candidates_preserved":True,
+                          "new_model_requests":0}},sort_keys=True))
+          assert count==4 and totals["new"]<totals["old"]
+          print(json.dumps({"focused_final_totals":totals,"historical_output_not_changed":True,"new_model_requests":0}))
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
