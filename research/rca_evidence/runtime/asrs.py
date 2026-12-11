@@ -42,7 +42,16 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     self.ledger.append(step)
                 return step
 
-            request_review = NumberedReviewHooks.request_review
+            def request_review(self,state,packet,event,repair=None):
+                # Only already semantically qualified terminal drafts use
+                # the focused protocol. Independent native gates and repair
+                # routes retain their historical review behavior.
+                if (repair is None and event.get("native_gate_before_semantic") is not None
+                        and (event.get("asrs_decision") or {}).get("decision")=="accept"):
+                    from focused_numbered_review import FocusedPacket,SCHEMA
+                    event["final_review_protocol"]=SCHEMA
+                    packet=FocusedPacket(packet)
+                return NumberedReviewHooks.request_review(self,state,packet,event,repair)
 
         base = NativeEvidenceHooks
         options = {}
