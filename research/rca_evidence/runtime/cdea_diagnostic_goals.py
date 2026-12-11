@@ -90,6 +90,91 @@ def network_questions(ledger):
     return result
 
 
+# Verified native tool channels describe *what can be requested*, not
+# what a future observation will contain. Unknown registered tools are not
+# asserted incapable. This table makes no claims about missing ground truth.
+NETWORK_CONTEXT_CHANNELS={
+    "GetResources":"inventory_and_placement",
+    "DescribeResource":"object_configuration_and_status",
+    "GetAppYAML":"workload_configuration",
+    "GetAlerts":"captured_aggregate_alerts",
+    "GetErrorLogs":"application_error_summary",
+    "GetRecentLogs":"application_logs",
+    "GetServiceDependencies":"static_dependency_topology",
+    "CheckServiceConnectivity":"service_endpoint_reachability",
+    "GetClusterConfiguration":"cluster_configuration",
+    "CheckNodeServiceStatus":"node_component_status",
+    "ListCodeFiles":"source_inventory",
+    "GetSourceCode":"source_text",
+}
+
+
+def independently_grounded_comparison(ledger,app):
+    """A resource contrast or explicitly typed local code effect is a
+    separate acquisition reason. Generic latency/traffic/errors are not.
+    Never infer a mechanism from the presence of a log or source listing.
+    """
+    if app in resource_comparison_goals(ledger):
+        return True
+    effect=effect_context(ledger,app)
+    return any(e.get("effect_eligible") and e.get("compatible_code_causes")
+               for e in effect["effects"])
+
+
+def network_only_scopes(ledger):
+    """Scopes observed in the same aggregate network-anomaly windows.
+
+    Defer broad automatic recovery only where its sole anchor is an
+    aggregate symptom within this question, not independent local evidence.
+    Include all affected service rows in that window, not only latency rows.
+    """
+    questions=network_questions(ledger)
+    if not questions:
+        return set()
+    windows={q["window"] for q in questions}
+    return {r["target"][4:] for r in performance_context(ledger,observable=True)["rows"]
+            if r["window"] in windows and r["target"].startswith("app/")
+            and not independently_grounded_comparison(ledger,r["target"][4:])}
+
+
+def network_observability(ledger,question,registry,remaining):
+    """Separate direct discriminators from indirect comparison inputs.
+
+    Current validated acquisition model has no network-path RTT, measured
+    loss rate or executed request-path provider. Do not assert those facts
+    are absent from the world, future tools, or unparsed raw observations.
+    A new registry capability needs a validated contract before it can
+    establish a direct measurement path. No inference of either mechanism,
+    no acceptance/stop advice, no restriction on native model actions.
+    """
+    from native_semantic_acquisition import semantic_input_choices
+    channels={tool:NETWORK_CONTEXT_CHANNELS[tool] for tool in sorted(registry)
+              if tool in NETWORK_CONTEXT_CHANNELS}
+    unknown=sorted(set(registry)-NETWORK_CONTEXT_CHANNELS.keys())
+    placement=placement_context(ledger)
+    offers=placement_offers(ledger)
+    if placement["conflicting_pod_count"]:
+        placement_state="conflicting_input"
+    elif all(placement["app_nodes"].get(a) for a in question["latency_scopes"]):
+        placement_state="observed_context_not_fault_localization"
+    elif offers and semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=[offers]):
+        placement_state="admissible_missing_context"
+    elif offers and semantic_input_choices([],ledger,registry,len(offers),scoped_source_offers=[offers]):
+        placement_state="insufficient_budget"
+    elif offers:
+        placement_state="no_admissible_registered_context_path"
+    else:
+        placement_state="no_current_novel_context_path"
+    direct=["path_scoped_network_delay","path_scoped_packet_loss_rate","executed_request_path"]
+    return {"direct_discriminators":{k:"no_validated_acquisition_path" for k in direct},
+            "context_channels":channels,"unmodeled_registered_tools":unknown,
+            "placement_acquisition":placement_state,
+            "mechanism_resolution":"not_identified_by_current_validated_channels",
+            "scope_resolution":"placement_and_retransmission_do_not_localize_fault",
+            "automatic_policy":"no_generic_channel_expansion_for_network_only_scope",
+            "scope":"validated_planner_capability_not_proof_of_absence"}
+
+
 def relevant_listed_sources(ledger,batches):
     """Do not automatically expand a listing-only inquiry during a network
     scope comparison without separate resource or typed local code evidence.
@@ -100,7 +185,6 @@ def relevant_listed_sources(ledger,batches):
     """
     if not network_questions(ledger):
         return batches
-    resource=resource_comparison_goals(ledger)
     kept=[]
     for batch in batches:
         apps={o.get("arguments",{}).get("app_name") for o in batch}
@@ -108,15 +192,12 @@ def relevant_listed_sources(ledger,batches):
             kept.append(batch)
             continue
         app=next(iter(apps))
-        effect=effect_context(ledger,app)
-        typed=any(e.get("effect_eligible") and e.get("compatible_code_causes")
-                  for e in effect["effects"])
-        if app in resource or typed:
+        if independently_grounded_comparison(ledger,app):
             kept.append(batch)
     return kept
 
 
-def diagnostic_questions(ledger):
+def diagnostic_questions(ledger,registry=None,remaining=None):
     result=[{"kind":"Coverage","goal":"resource_supply_vs_demand",
              "target":"app/"+app,"dimension":dimension,"basis_refs":refs,
              "scope":"comparison_opportunity_not_verified_mechanism"}
@@ -132,6 +213,8 @@ def diagnostic_questions(ledger):
             q["placement_status"]=("conflicting_displayed_placement" if placement["conflicting_pod_count"] else
                 "displayed_placement_available" if set(q["latency_scopes"])<=placement["app_nodes"].keys() else
                 "missing_placement_input" if placement_offers(ledger) else "no_current_placement_offer")
+            if registry is not None and remaining is not None:
+                q["observability"]=network_observability(ledger,q,registry,remaining)
     for q in result:
         scope=ledger_source_scope(ledger,q["target"][4:])
         q["source_input_status"]=scope["status"]
@@ -144,8 +227,8 @@ def diagnostic_questions(ledger):
     return network+association+result
 
 
-def diagnostic_question_prompt(ledger):
-    questions=diagnostic_questions(ledger)
+def diagnostic_question_prompt(ledger,registry=None,remaining=None):
+    questions=diagnostic_questions(ledger,registry,remaining)
     if not questions:
         return ""
     return ("\n\n## CDEA unresolved diagnostic questions\n"
@@ -153,7 +236,11 @@ def diagnostic_question_prompt(ledger):
             "These questions are not root causes, acceptance criteria or instructions to submit. "
             "Co-observed symptoms may have several causes. Do not infer that a missing direct "
             "measurement confirms or excludes an explanation. Investigate independently grounded "
-            "contrasts when the registered tools can supply them; otherwise keep the limitation explicit.\n"
+            "contrasts when the registered tools can supply them; otherwise keep the limitation explicit. "
+            "A no_validated_acquisition_path entry describes the planner capability, not evidence against a hypothesis. "
+            "Do not replace a missing direct measurement with reachability, a healthy component, static topology, "
+            "or timeout observations. Compare alternative locations and mechanisms on the same observation basis; "
+            "neither the most conspicuous metric nor the location of the affected caller alone establishes the fault origin.\n"
             +json.dumps(questions,ensure_ascii=False,sort_keys=True,separators=(",",":")))
 
 def placement_context(ledger):
