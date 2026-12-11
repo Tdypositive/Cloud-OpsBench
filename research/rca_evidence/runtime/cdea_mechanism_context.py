@@ -54,7 +54,7 @@ def acquisition_basis(check):
             "role": check.role}
 
 
-def comparison_context(ledger, records):
+def comparison_context(ledger, records,*,compact=False):
     """Bounded pointer-only view; full raw observations remain available.
 
     Use recorded action provenance, not candidate labels or inferred causal
@@ -84,6 +84,9 @@ def comparison_context(ledger, records):
                       "competition_test_declared": basis.get("declared_competition_test", False)})
         if len(links) == 4:
             break
+    if compact:
+        return ("\n\n## CDEA mechanism-oriented evidence use\n"
+                +json.dumps(links,ensure_ascii=False,separators=(",",":"))) if links else ""
     return ("\n\n## CDEA mechanism-oriented evidence use\n"
             "Separate the observed abnormal effect from its possible generating mechanisms. "
             "Compare plausible explanations only where the recorded observations support the same incident scope. "
@@ -140,7 +143,7 @@ def local_evidence_view(evaluated, ledger):
             "additional_hypotheses_not_indexed": max(0, len(rows)-MAX_COMPARISON_ROWS)}
 
 
-def local_evidence_prompt(view):
+def local_evidence_prompt(view,*,compact=False):
     # Identity alone cannot distinguish mechanisms for the same object.
     # Suppress the entire redundant hypothesis enumeration only when every
     # indexed row has the same positive identity receipts, no local test
@@ -160,6 +163,8 @@ def local_evidence_prompt(view):
         targets=[r["hypothesis"].partition("@")[2] for r in rows]
         if targets[0] and all(target==targets[0] for target in targets):
             return ""
+    if compact:
+        return "\n\n## CDEA local mechanism evidence comparison\n"+json.dumps(view,ensure_ascii=False,separators=(",",":"))
     return ("\n\n## CDEA local mechanism evidence comparison\n"
             "The following is a bounded index of existing observation-derived test inputs. "
             "Hypotheses are not recommendations or exhaustive alternatives. "
