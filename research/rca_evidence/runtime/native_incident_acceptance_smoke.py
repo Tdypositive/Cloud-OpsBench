@@ -92,6 +92,7 @@ def main():
                 kinds.append("incident")
             else:
                 assert "packet_id" not in p, "Unexpected comparison schema"
+                assert p.get("schema")=="focused_numbered_review_v1"
                 ids=[s["id"] for r in p["observations"] if r["status"]=="observed" for s in r["spans"]]
                 answer={"candidate_id":"C2" if mode=="final_rejected" else "C1",
                         "verdict":"insufficient" if mode=="final_invalid" else "supported",
@@ -125,8 +126,8 @@ def main():
             "automatic_reads":sum(e["step"]<0 for e in json.loads((out/"ledger.json").read_text())),
             "new_model_requests":0}},sort_keys=True),flush=True)
         assert result["status"]==expected
-        assert kinds.count("merged")==1
-        assert kinds.count("source")==kinds.count("incident")==0
+        assert kinds.count("merged")==0
+        assert kinds.count("source")==kinds.count("incident")==1
         assert kinds.count("numbered")==int(mode!="undetermined")
         assert not any(e.get("strict_followups") for e in events)
         if mode=="final_rejected":
