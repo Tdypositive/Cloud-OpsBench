@@ -18,6 +18,7 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False, target_app=
     from performance_code_scope import listed_paths
     from code_semantic_review import effect_context
     from cdea_observation_goals import resource_comparison_goals
+    from cdea_diagnostic_goals import network_only_scopes
 
     empty={"scope":"conditional_observation_channel_plan_not_causal_proof",
            "decision":None,"wire":None,"basis_refs":[],"deferred_actions":0,"comparison_goal":None}
@@ -28,15 +29,18 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False, target_app=
     # metadata, fault labels or guessed future resource identifiers.
     goals=resource_comparison_goals(ledger)
     anchors={app:set().union(*map(set,dimensions.values())) for app,dimensions in goals.items()}
+    network_limited=network_only_scopes(ledger)
+    empty["deferred_network_only_scopes"]=sorted(network_limited)
     broad_scope=set()
     if not proactive and not context["source_conflicts"] and context["source_ref"] is not None:
         for row in context["rows"]:
-            if row["target"].startswith("app/") and set(row["categories"])-{"unclassified"}:
+            if (row["target"].startswith("app/") and row["target"][4:] not in network_limited
+                    and set(row["categories"])-{"unclassified"}):
                 anchors.setdefault(row["target"][4:],set()).add(context["source_ref"])
                 broad_scope.add(row["target"][4:])
     for e,raw in observed_rows(ledger):
         app=e["args"].get("app_name")
-        if not proactive and e["tool"]=="ListCodeFiles" and listed_paths(raw,app):
+        if not proactive and e["tool"]=="ListCodeFiles" and app not in network_limited and listed_paths(raw,app):
             if effect_context(ledger,app)["status"]=="positive_scoped_effect":
                 anchors.setdefault(app,set()).add(e["step"])
                 broad_scope.add(app)
