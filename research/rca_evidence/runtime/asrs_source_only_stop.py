@@ -6,7 +6,8 @@ competitors, or reopen an exhausted comparison.
 """
 from hashlib import sha256
 
-def terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachability,*,strict_followups=()):
+def terminal_source_inputs(ledger,candidate,info,gate,plan,reachability,*,strict_followups=()):
+    """Check only deterministic terminal input obligations, before model review."""
     # A successful same-submit acquisition is not a reason to suppress an
     # explicitly non-accepting classification. Bind every follow-up to an
     # actual receipt, then revalidate the current packet below. Stale drafts
@@ -21,8 +22,7 @@ def terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachabili
                 or receipt.get("error") or receipt.get("status")=="error"):
             return None
     from code_semantic_review import prepare_packet
-    if (not isinstance(review,dict) or review.get("status")!="structurally_valid_source_hypothesis"
-            or info.get("validator")!="snapshot_code_defect_context"
+    if (info.get("validator")!="snapshot_code_defect_context"
             or gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
             or gate.get("acceptance_policy")!="observable_sufficient"
             or gate.get("proposed")!=candidate.identity
@@ -43,6 +43,12 @@ def terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachabili
             or reachability.get("groups")!=[]):
         return None
     packet=prepare_packet(ledger,candidate,info,source_only=True)["packet"]
+    return packet
+
+def terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachability,*,strict_followups=()):
+    if not isinstance(review,dict) or review.get("status")!="structurally_valid_source_hypothesis":
+        return None
+    packet=terminal_source_inputs(ledger,candidate,info,gate,plan,reachability,strict_followups=strict_followups)
     if (packet is None or packet["packet_id"]!=review.get("packet_id")
             or review.get("comparative_verdict")!="undetermined"
             or review.get("selected_cause") is not None or review.get("effect_ref") is not None
