@@ -388,6 +388,72 @@ jobs:
           for mode in supported undetermined final_rejected final_invalid; do
             python research/rca_evidence/runtime/native_incident_acceptance_smoke.py "$source" "$mode"
           done
+      - name: Audit actual final review costs and determine remaining semantic obligations
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import json,os,sys,hashlib,ast
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from ledger import restore
+          from collections import Counter
+          root=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
+          read=lambda p:json.loads(p.read_text())
+          totals=Counter()
+          for p in sorted(root.glob("boutique/*/*/native_*/reviews.json")):
+              events=read(p)
+              if not events: continue
+              journal={r["round"]:r for r in (json.loads(l) for l in (p.parent/"model.jsonl").read_text().splitlines() if l.strip())}
+              for event in events:
+                  for attempt in event.get("review_attempts",[]):
+                      idx=attempt["model_call"]
+                      j=journal[idx]
+                      assert hashlib.sha256(j["prompt"].encode()).hexdigest()==j["prompt_sha256"]
+                      packet=json.loads(j["prompt"].rsplit("\n",1)[-1])
+                      usage=j.get("usage") or {}
+                      completion=usage.get("completion_tokens",0)
+                      thinking=(usage.get("completion_tokens_details") or {}).get("reasoning_tokens",0)
+                      rows=packet.get("observations",[])
+                      spans=[s for r in rows for s in r.get("spans",[])]
+                      try: response=json.loads(j.get("text") or "")
+                      except (ValueError,TypeError): response=None
+                      report={"case":p.parent.parent.parent.name+"/"+p.parent.parent.name,
+                          "arm":p.parent.name,"request_round":idx,"prompt_chars":len(j["prompt"]),
+                          "observation_count":len(rows),"span_count":len(spans),
+                          "observation_keys":sorted(set(k for r in rows for k in r)),
+                          "span_keys":sorted(set(k for s in spans for k in s)),
+                          "packet_keys":sorted(packet),"candidate_count":len(packet.get("candidates",[])),
+                          "prior_semantic_status":(event.get("performance_semantic_shadow") or {}).get("status"),
+                          "prior_incident_status":(event.get("bounded_incident_review") or {}).get("status"),
+                          "response_valid_json":isinstance(response,dict),"finish_reason":j["finish_reason"],
+                          "response_verdict":response.get("verdict") if isinstance(response,dict) else None,
+                          "selected_evidence_count":len(response.get("evidence_ids",[])) if isinstance(response,dict) and isinstance(response.get("evidence_ids"),list) else 0,
+                          "input_tokens":usage.get("prompt_tokens"),"reasoning_tokens":thinking,
+                          "answer_tokens":completion-thinking,"total_tokens":usage.get("total_tokens"),
+                          "final_event_decision":event.get("decision")}
+                      print(json.dumps({"numbered_review_cost":report},sort_keys=True))
+                      totals["requests"]+=1
+                      totals["input_tokens"]+=usage.get("prompt_tokens",0)
+                      totals["reasoning_tokens"]+=thinking
+                      totals["answer_tokens"]+=completion-thinking
+                      totals["total_tokens"]+=usage.get("total_tokens",0)
+          assert totals["requests"]>0
+          print(json.dumps({"numbered_review_totals":dict(totals),"new_model_requests":0}))
+          # Inspect frozen program code only. Never print archived prompts,
+          # observations, labels or raw model responses.
+          with TemporaryDirectory() as tmp:
+              count=restore(tmp,include=lambda p:p.name in {"numbered_review.py","numbered_integration.py"})
+              assert count>=2
+              for p in sorted(Path(tmp).rglob("numbered_*.py")):
+                  source=p.read_text()
+                  tree=ast.parse(source)
+                  print(json.dumps({"numbered_source":p.name,"sha256":hashlib.sha256(source.encode()).hexdigest(),
+                      "definitions":[n.name for n in ast.walk(tree) if isinstance(n,(ast.FunctionDef,ast.ClassDef))]},sort_keys=True))
+                  for node in ast.walk(tree):
+                      if isinstance(node,ast.FunctionDef) and node.name in {"request_review","prompt","review_prompt","validate","validate_response","from_draft","parse_review"}:
+                          print("NUMBERED_FUNCTION "+p.name+" "+node.name+"\n"+ast.get_source_segment(source,node))
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
