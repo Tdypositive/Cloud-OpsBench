@@ -142,11 +142,13 @@ def observed_signal_index(ledger):
             "additional_rows":max(0,len(context["rows"])-len(rows))}
 
 
-def observed_signal_prompt(ledger):
+def observed_signal_prompt(ledger,*,compact=False):
     import json
     index=observed_signal_index(ledger)
     if index is None:
         return ""
+    if compact:
+        return "\n\n## CDEA observed signal comparison inputs\n"+json.dumps(index,ensure_ascii=False,separators=(",",":"))
     return ("\n\n## CDEA observed signal comparison inputs\n"
             "These are measured alert features from the referenced original observation, "
             "not verified causes or candidate rankings. Compare their measured direction, "
@@ -162,12 +164,14 @@ def observed_signal_prompt(ledger):
             +json.dumps(index,ensure_ascii=False,separators=(",",":")))
 
 
-def evidence_index_prompt(ledger):
+def evidence_index_prompt(ledger,*,compact=False):
     import json
     index=evidence_index(ledger)
-    signal_prompt=observed_signal_prompt(ledger)
+    signal_prompt=observed_signal_prompt(ledger,compact=compact)
     if index is None:
         return signal_prompt
+    if compact:
+        return signal_prompt+"\n\n## CDEA evidence receipt index\n"+json.dumps(index,ensure_ascii=False,sort_keys=True,separators=(",",":"))
     return (signal_prompt+"\n\n## CDEA evidence receipt index\n"
             "This is a deterministic index of the observations already acquired, not a proposed root cause. "
             "Positive effects refer to complete original receipts in the history or automatic observations. "
