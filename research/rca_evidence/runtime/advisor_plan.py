@@ -205,6 +205,10 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                         if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
                             pairs.add((candidate.identity,rival.identity))
         targets={k for k in declared if k in "BML" and candidate.conditions.get(k)=="unknown"}
+        if defer_aggregate_only_discovery and targets=={"B"} and not pairs and not certificate_test:
+            from cdea_workload_discovery import defer_performance_identity
+            if defer_performance_identity(candidate,info):
+                continue
         # An explicitly declared OR of complete AND batches is not a flat
         # list of checks. Only current validator output may declare it.
         # Every alternative tests the SAME declared local obligation(s).
