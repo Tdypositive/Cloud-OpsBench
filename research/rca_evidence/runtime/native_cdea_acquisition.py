@@ -297,7 +297,7 @@ class NativeCDEA:
         from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
         from cdea_diagnostic_goals import diagnostic_question_prompt
         return (local_evidence_prompt(local_evidence_view(self._evaluated_local(),self.ledger))
-                +diagnostic_question_prompt(self.ledger))
+                +diagnostic_question_prompt(self.ledger,self.registry,self.tools.remaining))
 
     def _plan(self):
         evaluated=self._evaluated_local()
