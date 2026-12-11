@@ -278,6 +278,19 @@ class ObservedSignalIndexTest(unittest.TestCase):
         self.assertEqual(second["target"],"node/node-x")
         self.assertNotIn("quantitative_observation",first)
 
+    def test_all_validated_scopes_preserved_beyond_previous_index_limit(self):
+        from native_semantic_acquisition import observed_signal_index,observed_signal_prompt
+        ledger=self.ledger()
+        rows=[self.row("svc-"+str(i),["THROUGHPUT_DROP [RPS] | observed"]) for i in range(12)]
+        rows.append(self.row("node-x",["NETWORK_QUALITY_DEGRADED [TCP Retransmission] | observed"],"Node"))
+        self.alert(ledger,rows)
+        index=observed_signal_index(ledger)
+        self.assertEqual(len(index["rows"]),13)
+        self.assertEqual(index["additional_rows"],0)
+        self.assertEqual(index["rows"][-1]["target"],"node/node-x")
+        self.assertIn("Traffic volume/rate decline is not measured packet loss",observed_signal_prompt(ledger))
+        self.assertIn("TCP retransmission is not a direct packet-loss",observed_signal_prompt(ledger))
+
     def test_conflicting_receipts_withhold_positive_values(self):
         from native_semantic_acquisition import observed_signal_index
         ledger=self.ledger()
