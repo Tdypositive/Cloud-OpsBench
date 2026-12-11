@@ -1,0 +1,190 @@
+name: CDEA lossless derived context audit (offline)
+on:
+  push:
+    branches: [research/rca-asrs-review-reliability]
+    paths: ['.github/workflows/rca-cdea-prompt-context-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a3e5d2e8e7d245f1131d05ecf5019231a1a4345f
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a5704a6111d1961ab4e00038ad46549a2c94eabf
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r candidate/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: cdea-independent-encrypted-replay
+          run-id: 48826729232
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cdea-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: cdea-independent-development-results
+          run-id: 48826729232
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cdea-audit/original
+      - name: Restore exact private replay files and validate authorized assignments
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"cdea-audit"
+          read=lambda p:json.loads(p.read_text())
+          contract=read(base/"sealed/contract.json")
+          assert contract==read(base/"original/contract.json")
+          assert contract["contract_id"]=="77a46c7ac1492224f9d19de71061d977f9033255e58c411b8a5eeb59765976ef"
+          assert contract["planned_runs"]==12 and contract["all_asrs_disabled"] is True
+          events=[json.loads(l) for l in (base/"sealed/events.jsonl").read_text().splitlines()]
+          assert events==[json.loads(l) for l in (base/"original/events.jsonl").read_text().splitlines()]
+          assert len(events)==24 and [e["event"] for e in events]==["started","completed"]*12
+          for assignment,first,last in zip(contract["assignments"],events[::2],events[1::2]):
+              for k in ("case","arm","revision","native_arm"):
+                  assert assignment[k]==first[k]==last[k]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          (runs/"contract.json").write_bytes((base/"sealed/contract.json").read_bytes())
+          for rev,plan,sha,count in (
+              ("previous","old-plan.json","22970085cc4f6f9f9feda2396c8a4e4ba0bbd13afa64fc1f9916bc83d5ae1321",4),
+              ("candidate","new-plan.json","356a5d542d56b187a4643850ef18df16cb9efb81256334f73351ce3b00915192",8)):
+              sealed=base/"sealed"/(rev+".gpg")
+              report=read(base/"sealed"/(rev+"-archive.json"))
+              assert report==read(base/"original"/(rev+"-archive.json"))
+              assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==sha
+              assert report["encrypted"] and report["byte_exact_roundtrip"] and report["selected_complete"]==report["selected_planned"]==count
+              target=runs/rev
+              target.mkdir(mode=0o700)
+              with TemporaryDirectory(dir=base) as tmp:
+                  plain=Path(tmp)/"replay.tar.gz"
+                  subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                      input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+                  with tarfile.open(plain,"r:gz") as tar:
+                      members=tar.getmembers()
+                      assert len({m.name for m in members})==len(members)
+                      assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                      assert sum(m.size for m in members)<500_000_000
+                      for m in members:
+                          dest=target/m.name
+                          assert dest.resolve().is_relative_to(target.resolve())
+                          dest.parent.mkdir(parents=True,exist_ok=True)
+                          with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+              manifest=read(target/"archive-manifest.json")
+              actual={p.relative_to(target).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                      for p in target.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert actual==manifest["sha256"]
+              assert manifest["complete_arms"]==count and (target/"plan.json").read_bytes()==(base/"original"/plan).read_bytes()
+              print(json.dumps({"restored_cdea_archive":rev,"files":len(actual),"complete_arms":count,"hash_verified":True}))
+          PY
+      - name: Replay same-state compact and legacy context on all original CDEA receipts and matched requests
+        working-directory: candidate
+        run: |
+          python - <<'PY'
+          import hashlib,io,json,os,sys
+          from pathlib import Path
+          from types import SimpleNamespace
+          from contextlib import redirect_stdout,redirect_stderr
+          from collections import Counter
+          root=Path.cwd()
+          sys.path.insert(0,str(root/"research/rca_evidence/runtime"))
+          from adapters import engine
+          from native_baseline import native_module
+          from native_cdea_acquisition import NativeCDEA
+          from evidence_ledger import EvidenceLedger
+          from cdea_prompt_context import render_cdea_context
+          from test_cdea_prompt_context import structured_sections
+          read=lambda p:json.loads(p.read_text())
+          base=Path(os.environ["RUNNER_TEMP"])/"cdea-audit"
+          marker="## Recorded CDEA automatic observations\n"
+          totals=Counter()
+          with engine(root) as rt:
+              native=native_module(root)
+              rules=rt.component.load_rules()
+              for p in sorted((base/"runs").glob("*/boutique/*/*/native_cdea/observations.json")):
+                  case=read(p.parent/"result.json")["case"]
+                  system,category,_=case.split("/")
+                  namespace=read(p.parent/"trace.json")["metadata"]["namespace"]
+                  with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),system=native.TOOL_SYSTEM[system],fault_category=category))
+                  receipts=read(p)
+                  advice=read(p.parent/"advice.json")
+                  stats=Counter()
+                  def compare(prefix,kind):
+                      ledger=EvidenceLedger(namespace)
+                      for r in prefix:
+                          assert hashlib.sha256(r["observation"].encode()).hexdigest()==r["observation_sha256"]
+                          ledger.append(SimpleNamespace(step_id=r["step"],action_name=r["tool"],action_input=r["arguments"],observation=r["observation"],error=r["error"]))
+                      acq=NativeCDEA(ledger,SimpleNamespace(remaining=max(0,200-len(prefix))),registry,rt.component,rules)
+                      refs={r["step"] for r in prefix}
+                      acq.records=[a for a in advice if (a.get("read") or {}).get("receipt",{}).get("step") in refs]
+                      before=[(e["step"],e["observation_sha256"],ledger.raw(e["step"])) for e in ledger.entries]
+                      old=render_cdea_context(ledger,acq,compact=False)
+                      new=render_cdea_context(ledger,acq)
+                      assert structured_sections(old)==structured_sections(new)
+                      assert before==[(e["step"],e["observation_sha256"],ledger.raw(e["step"])) for e in ledger.entries]
+                      a,b=len(old.encode()),len(new.encode())
+                      assert b<=a
+                      stats[kind+"_states"]+=1
+                      stats[kind+"_legacy_bytes"]+=a
+                      stats[kind+"_selected_bytes"]+=b
+                      stats[kind+"_saved_bytes"]+=a-b
+                      stats[kind+"_smaller_states"]+=int(b<a)
+                  for i in range(1,len(receipts)+1):
+                      compare(receipts[:i],"prefix")
+                  trace=read(p.parent/"trace.json")
+                  journal=[json.loads(l) for l in (p.parent/"model.jsonl").read_text().splitlines() if l.strip()]
+                  by_ref={r["step"]:r for r in receipts}
+                  for j in journal:
+                      prompt=j["prompt"]
+                      assert hashlib.sha256(prompt.encode()).hexdigest()==j["prompt_sha256"]
+                      stats["original_requests"]+=1
+                      stats["original_prompt_bytes"]+=len(prompt.encode())
+                      auto=json.loads(prompt.rsplit(marker,1)[1]) if marker in prompt else []
+                      for row in auto:
+                          assert row["ref"] in by_ref and row["observation"]==by_ref[row["ref"]]["observation"]
+                          assert row["ref"]<0 and row["tool"]==by_ref[row["ref"]]["tool"] and row["arguments"]==by_ref[row["ref"]]["arguments"]
+                      stats["original_auto_raw_bytes_repeated"]+=sum(len(row["observation"].encode()) for row in auto)
+                      matches=[s for s in trace["steps"] if s.get("prompt")==prompt]
+                      if len(matches)!=1:
+                          stats["unmatched_or_nonunique_requests"]+=1
+                          continue
+                      ref=matches[0]["step_id"]
+                      auto_refs={row["ref"] for row in auto}
+                      prefix=[r for r in receipts if r["step"] in auto_refs or 0<r["step"]<ref]
+                      assert prefix==receipts[:len(prefix)],"Request receipt set is not a chronological prefix"
+                      compare(prefix,"matched_request")
+                  print(json.dumps({"prompt_context_case":{"case":case,"archive_revision":p.relative_to(base/"runs").parts[0],**stats}},sort_keys=True))
+                  totals.update(stats)
+          assert totals["prefix_states"]==74
+          assert totals["original_requests"]==60
+          print(json.dumps({"prompt_context_audit":dict(totals),"structured_data_preserved":True,"raw_receipts_unchanged":True,
+              "measurement":"utf8_bytes_not_provider_tokens","not_live_counterfactual":True,"new_model_requests":0},sort_keys=True))
+          PY
+      - name: Clean private plaintext
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/cdea-audit"
