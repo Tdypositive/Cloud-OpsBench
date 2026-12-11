@@ -82,7 +82,8 @@ class IncidentAcceptanceTests(unittest.TestCase):
     def test_indexed_protocol_rejects_fabricated_duplicate_and_stale_ids(self):
         from asrs_incident_bounded_review import validate_response
         p=self.prepare()["packet"]
-        self.assertEqual(p["schema"],"bounded_incident_review_v2")
+        self.assertEqual(p["schema"],"bounded_incident_review_v3")
+        self.assertEqual(p["source_context"],self.source_packet)
         r=self.response(p)
         checked=validate_response(p,r)
         self.assertEqual(checked["selected_witnesses"],[p["incident_path_witnesses"][0]])
@@ -100,6 +101,29 @@ class IncidentAcceptanceTests(unittest.TestCase):
         p["incident_path_witnesses"][0]["path"]=["fabricated","demo"]
         p["packet_id"]=digest({k:v for k,v in p.items() if k!="packet_id"})
         self.assertIsNone(validate_response(p,self.response(p)))
+
+    def test_source_context_is_required_and_bound_to_original_review(self):
+        from asrs_incident_bounded_review import validate_response
+        from performance_semantic_review import digest
+        p=self.prepare()["packet"]
+        self.assertEqual(p["source_context"],self.source_packet)
+        self.assertEqual(p["source_context"]["packet_id"],self.source["packet_id"])
+        for mode in ("missing","modified_line","rehashed_source","wrong_span"):
+            q=deepcopy(p)
+            if mode=="missing":
+                q.pop("source_context")
+            elif mode=="modified_line":
+                q["source_context"]["sources"][0]["lines"][0][1]+=" changed"
+            elif mode=="rehashed_source":
+                s=q["source_context"]
+                s["sources"][0]["lines"][0][1]+=" changed"
+                s["packet_id"]=digest({k:v for k,v in s.items() if k!="packet_id"})
+            else:
+                q["source_indications"][0]["source_span"]="fabricated"
+            q["packet_id"]=digest({k:v for k,v in q.items() if k!="packet_id"})
+            self.assertIsNone(validate_response(q,self.response(q)),mode)
+        self.assertIn("complete already observed",review_prompt(p))
+        self.assertIn("Do not require unavailable direct execution proof",review_prompt(p))
 
     def test_guard_reconstructs_both_review_packets(self):
         from asrs_incident_bounded_review import validate_response
