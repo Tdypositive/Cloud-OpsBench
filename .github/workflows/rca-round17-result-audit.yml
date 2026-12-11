@@ -349,6 +349,32 @@ jobs:
                                   path_receipts.append({"ref":-10000-len(path_receipts),"tool":"GetServiceDependencies",
                                       "arguments":valid,"observation":raw,"observation_sha256":sha256(raw.encode()).hexdigest()})
                           records.append(result)
+                  # Separate isolated counterfactual input only. Append actual tool
+                  # receipts to a disposable ledger; do not rewrite any original run.
+                  from copy import deepcopy
+                  from asrs_incident_bounded_review import acceptance_input
+                  from native_stop_recovery import reachability
+                  augmented=deepcopy(ledger)
+                  for r in path_receipts:
+                      if r["ref"] not in {e["step"] for e in augmented.entries}:
+                          augmented.append(SimpleNamespace(step_id=r["ref"],action_type="tool",
+                              action_name=r["tool"],action_input=r["arguments"],observation=r["observation"],error=None))
+                  fresh,detail=code_conditions(augmented,lead,observable=True)
+                  with metadata_canary(root/"benchmark"/case) as guard,redirect_stdout(StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
+                          system=native.TOOL_SYSTEM[system],fault_category=category))
+                      reach=reachability([(fresh,detail)],fresh.identity,augmented,registry,event["asrs_decision"],remaining_tools=10)
+                  assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
+                  prepared=acceptance_input(augmented,fresh,detail,event["asrs_decision"],event["runtime_plan"],
+                      shadow,reach,symptom=read(arm_dir/"trace.json")["metadata"]["query"],
+                      strict_followups=event["strict_followups"])
+                  packet=prepared["packet"]
+                  print(json.dumps({"incident_acceptance_input_replay":{"arm":arm_dir.name,"status":prepared["status"],
+                      "packet_id":packet["packet_id"] if packet else None,
+                      "path_witnesses":len(packet["incident_path_witnesses"]) if packet else 0,
+                      "reachability":reach["state"],"new_model_requests":0,
+                      "official_status_unchanged":True,"actual_acceptance_tested":False}},sort_keys=True),flush=True)
+                  assert packet is not None and packet["incident_path_witnesses"], "Actual receipt-based association input not ready"
                   # Exercise the new shared provider and the actual CDEA acquisition controller.
                   from incident_dependency_inputs import incident_dependency_inquiries
                   from native_stop_recovery import reachability,continuation
