@@ -426,7 +426,7 @@ jobs:
           set -euo pipefail
           # Only original observed action history, no evaluation labels or live API.
           source="$RUNNER_TEMP/round17-audit/runs/boutique/codedefect/79/native_asrs"
-          for mode in supported undetermined final_rejected; do
+          for mode in supported undetermined final_rejected final_invalid; do
             python research/rca_evidence/runtime/native_incident_acceptance_smoke.py "$source" "$mode"
           done
       - name: Remove private temporary data
