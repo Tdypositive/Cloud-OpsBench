@@ -120,6 +120,109 @@ jobs:
               totals.update(counts)
           print(json.dumps({"question_replay_total":dict(totals),"not_live_counterfactual":True,"new_model_requests":0},sort_keys=True))
           PY
+      - name: Check actual native planner selection on historical prefixes and all performance alert snapshots
+        run: |
+          python - <<'PY'
+          import json,os,sys,io
+          from collections import Counter
+          from contextlib import redirect_stdout,redirect_stderr
+          from pathlib import Path
+          from types import SimpleNamespace
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from adapters import engine
+          from native_baseline import native_module
+          from native_cdea_acquisition import NativeCDEA
+          from evidence_ledger import EvidenceLedger
+          from cdea_diagnostic_goals import diagnostic_questions,network_questions,placement_context,placement_offers
+          from cdea_actions import validated_arguments
+          from observation_helpers import action_key
+          from cdea import advice_decision
+          from cdea_mechanism_context import mechanism_pool
+          root=Path.cwd()
+          read=lambda p:json.loads(p.read_text())
+          archive=Path(os.environ["RUNNER_TEMP"])/"round20-audit/runs"
+          def append(ledger,step,tool,args,raw,error):
+              ledger.append(SimpleNamespace(step_id=step,action_name=tool,action_input=args,observation=raw,error=error))
+          with engine(root) as rt:
+              native=native_module(root)
+              rules=rt.component.load_rules()
+              for p in sorted(archive.glob("boutique/*/*/native_cdea*/observations.json")):
+                  case=read(p.parent/"result.json")["case"]
+                  system,category,_=case.split("/")
+                  with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
+                          system=native.TOOL_SYSTEM[system],fault_category=category))
+                  ledger=EvidenceLedger(read(p.parent/"trace.json")["metadata"]["namespace"])
+                  counts=Counter()
+                  selections=[]
+                  advice=read(p.parent/"advice.json")
+                  old_auto={(a.get("read") or {}).get("receipt",{}).get("step"):a
+                            for a in advice if a.get("status")=="read"}
+                  for r in read(p):
+                      planner=NativeCDEA(ledger,SimpleNamespace(remaining=max(0,200-len(ledger.entries))),registry,rt.component,rules)
+                      if ledger.entries:
+                          plan,_=planner._plan()
+                          if plan:
+                              checks,priority=mechanism_pool(plan[1],planner.tools.remaining)
+                              decision=advice_decision(plan[0],checks,planner.tools.remaining,"cdea")
+                              chosen=next((c for c in checks if c.signature==decision["selected"]),None)
+                              if chosen and plan[0].startswith("CDEA diagnostic question:"):
+                                  counts["diagnostic_question_selected_prefixes"]+=1
+                                  assert not chosen.condition_groups and not chosen.decision_groups and not chosen.competition_groups
+                                  selections.append({"before_step":r["step"],"goal":plan[0],"tool":chosen.tool,"args":chosen.arguments})
+                              if r["step"] in old_auto:
+                                  args=validated_arguments(r["tool"],r["arguments"],registry,ledger.namespace)
+                                  key=action_key(r["tool"],args) if args is not None else None
+                                  offered={action_key(c.tool,c.arguments) for c in checks}
+                                  counts["old_automatic_steps"]+=1
+                                  counts["old_action_still_admitted" if key in offered else "old_action_not_admitted"]+=1
+                          elif r["step"] in old_auto:
+                              counts["old_automatic_steps"]+=1
+                              counts["old_action_not_admitted"]+=1
+                      append(ledger,r["step"],r["tool"],r["arguments"],r["observation"],r["error"])
+                  print(json.dumps({"native_question_frontier":{"case":case,"arm":p.parent.name,**counts,
+                      "selections":selections},"prefix_only":True,"new_model_requests":0},sort_keys=True))
+              # Survey the complete performance subset. Only actual observed
+              # returns enter the planner. No answer label or scoring call.
+              totals=Counter()
+              paths=sorted((root/"benchmark/boutique/performance").glob("*/tool_cache.json"))
+              assert len(paths)==29
+              for path in paths:
+                  with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(path.parent),
+                          system=native.TOOL_SYSTEM["boutique"],fault_category="performance"))
+                      executor=native.ToolExecutor(registry)
+                      a=executor.execute("GetAlerts",{})
+                  assert not a["error"] and isinstance(a["observation"],str)
+                  ledger=EvidenceLedger(native.DEFAULT_NAMESPACE["boutique"])
+                  append(ledger,1,"GetAlerts",{},a["observation"],None)
+                  totals["snapshots"]+=1
+                  questions=network_questions(ledger)
+                  if not questions:
+                      continue
+                  totals["network_question_snapshots"]+=1
+                  from cdea_diagnostic_goals import diagnostic_question_plan
+                  plan=diagnostic_question_plan(ledger,registry,2,None)
+                  if plan is None:
+                      totals["no_admitted_complete_placement_batch"]+=1
+                      continue
+                  assert plan[0]=="network_scope_placement"
+                  totals["admitted_complete_placement_batches"]+=1
+                  for index,check in enumerate(plan[1][1],2):
+                      with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                          obs=executor.execute(check.tool,check.arguments)
+                      append(ledger,index,check.tool,check.arguments,obs["observation"],obs["error"])
+                      totals["snapshot_placement_reads"]+=1
+                  after=placement_context(ledger)
+                  totals["snapshots_with_joined_placement"]+=bool(after["app_nodes"])
+                  q=[q for q in diagnostic_questions(ledger) if q["goal"]=="explain_network_scope_and_mechanism"]
+                  totals["snapshots_with_disjoint_displayed_scope"]+=any("disjoint_displayed_scopes" in x.get("distinct_scope_comparison",{}).values() for x in q)
+                  print(json.dumps({"placement_snapshot":{"snapshot":path.parent.name,
+                      "mapped_apps":len(after["app_nodes"]),"conflicting_pods":after["conflicting_pod_count"],
+                      "questions":q},"snapshot_only":True,"new_model_requests":0},sort_keys=True))
+              print(json.dumps({"placement_survey":dict(totals),"new_model_requests":0,
+                  "no_label_access":True,"not_live_counterfactual":True},sort_keys=True))
+          PY
       - name: Clean private records
         if: always()
         run: rm -rf "$RUNNER_TEMP/round20-audit"
