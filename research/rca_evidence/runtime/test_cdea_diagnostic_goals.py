@@ -258,3 +258,69 @@ class QuestionRankingTests(unittest.TestCase):
         add(ledger,"GetServiceDependencies",{"service_name":"entry"},tree("entry","└── demo"))
         duplicate,=question_batches(ledger,registry,1)
         self.assertEqual(duplicate["rank"],batch["rank"])
+
+class NetworkObservabilityTests(unittest.TestCase):
+    setUp=PlacementQuestionTests.setUp
+
+    def assessment(self,registry=None,budget=2):
+        from cdea_diagnostic_goals import diagnostic_questions
+        return diagnostic_questions(self.ledger,self.registry if registry is None else registry,budget)[0]["observability"]
+
+    def test_registry_budget_and_missing_context_are_distinct(self):
+        from cdea_diagnostic_goals import diagnostic_question_prompt
+        full=self.assessment()
+        self.assertEqual(full["placement_acquisition"],"admissible_missing_context")
+        self.assertEqual(self.assessment(budget=1)["placement_acquisition"],"insufficient_budget")
+        self.assertEqual(self.assessment({})["placement_acquisition"],"no_admissible_registered_context_path")
+        self.assertEqual(set(full["direct_discriminators"].values()),{"no_validated_acquisition_path"})
+        unknown=self.assessment({**self.registry,"UnmodeledNetworkProbe":SimpleNamespace(args_schema=None)})
+        self.assertEqual(unknown["unmodeled_registered_tools"],["UnmodeledNetworkProbe"])
+        self.assertEqual(unknown["scope"],"validated_planner_capability_not_proof_of_absence")
+        self.assertIn("not evidence against a hypothesis",diagnostic_question_prompt(self.ledger,self.registry,2))
+
+    def test_completed_placement_does_not_resolve_mechanism_or_localize_fault(self):
+        add(self.ledger,"GetResources",self.wide,self.wide_raw)
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        state=self.assessment(budget=0)
+        self.assertEqual(state["placement_acquisition"],"observed_context_not_fault_localization")
+        self.assertEqual(state["mechanism_resolution"],"not_identified_by_current_validated_channels")
+        self.assertEqual(state["scope_resolution"],"placement_and_retransmission_do_not_localize_fault")
+        self.assertEqual(set(state["direct_discriminators"].values()),{"no_validated_acquisition_path"})
+
+    def test_failed_context_is_not_missing_retry_or_exclusion(self):
+        add(self.ledger,"GetResources",self.labels,"unavailable",error="failed")
+        state=self.assessment()
+        self.assertEqual(state["placement_acquisition"],"no_current_novel_context_path")
+        self.assertEqual(set(state["direct_discriminators"].values()),{"no_validated_acquisition_path"})
+
+    def test_stall_recovery_rejects_generic_channel_expansion_but_keeps_independent_oom(self):
+        from cdea_dependency_plan import dependency_plan
+        from cdea_diagnostic_goals import network_only_scopes
+        from test_cdea_dependency_plan import registry
+        reg=registry("GetAlerts","GetAppYAML","DescribeResource","GetServiceDependencies","GetErrorLogs","GetRecentLogs")
+        self.assertEqual(network_only_scopes(self.ledger),{"demo"})
+        self.assertIsNone(dependency_plan(self.ledger,reg,5)["wire"])
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        self.assertIsNone(dependency_plan(self.ledger,reg,5)["wire"])
+        self.assertEqual(dependency_plan(self.ledger,reg,5)["deferred_network_only_scopes"],["demo"])
+        pod=("Name: demo-123\nNamespace: boutique\nLabels: app=demo\n"
+             "Status: Running\nControlled By: ReplicaSet/demo-123\n"
+             "Containers:\n  main:\n    Last State: Terminated\n      Reason: OOMKilled\n")
+        add(self.ledger,"DescribeResource",{"resource_type":"pods","namespace":"boutique","name":"demo-123"},pod)
+        self.assertEqual(network_only_scopes(self.ledger),set())
+        self.assertEqual(dependency_plan(self.ledger,reg,5)["wire"],
+                         {"tool":"GetAppYAML","arguments":{"app_name":"demo"}})
+
+    def test_independent_cpu_signal_remains_admitted_under_network_coobservation(self):
+        from cdea_dependency_plan import dependency_plan
+        from cdea_diagnostic_goals import network_only_scopes
+        from test_cdea_dependency_plan import registry
+        raw=json.loads(self.ledger.raw(1))
+        raw["alerts"][1]["evidence"]+=["RESOURCE_SATURATION [cpu_cfs] | Val: 0.923s (Throttled)",
+            "RESOURCE_SATURATION [cpu core] | Normal=0.03 cores -> Current=0.15 cores (+400.0%)"]
+        ledger=EvidenceLedger("boutique")
+        add(ledger,"GetAlerts",{},json.dumps(raw))
+        self.assertEqual(network_only_scopes(ledger),set())
+        plan=dependency_plan(ledger,registry("GetAppYAML"),5,proactive=True)
+        self.assertEqual(plan["wire"],{"tool":"GetAppYAML","arguments":{"app_name":"demo"}})
+        self.assertEqual(plan["comparison_goal"]["observed_resource_dimensions"],{"cpu":[1]})
