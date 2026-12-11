@@ -488,6 +488,108 @@ jobs:
           assert count==4 and totals["new"]<totals["old"]
           print(json.dumps({"focused_final_totals":totals,"historical_output_not_changed":True,"new_model_requests":0}))
           PY
+      - name: Trace performance candidate discovery and acquisition scope across all four archived arms
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import os,json,sys,hashlib,re
+          from pathlib import Path
+          from types import SimpleNamespace
+          from collections import Counter
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from evidence_ledger import EvidenceLedger
+          from observation_helpers import decode_log
+          from asrs_performance import performance_context,performance_proposals,KINDS
+          from native_semantic_acquisition import observed_signal_index
+          root=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs/boutique/performance/24"
+          def read(p):return json.loads(p.read_text())
+          def token(s):return hashlib.sha256(str(s).encode()).hexdigest()[:12]
+          def candidate(row):
+              return {"cause":row.get("root_cause"),"object_id":token(row.get("fault_object"))}
+          def metric(line):
+              # Only fixed category strings and numerical displayed fields.
+              if not isinstance(line,str): return {"kind":"invalid"}
+              prefix=line.partition(" | ")[0]
+              return {"kind":KINDS.get(prefix,"unclassified"),
+                  "metric_header":prefix if prefix in KINDS else "unclassified",
+                  "numbers":re.findall(r"(?<![\w.])\d+(?:\.\d+)?",line.partition(" | ")[2])[:12] if prefix in KINDS else []}
+          count=0
+          for p in sorted(root.glob("native_*/result.json")):
+              arm=p.parent.name
+              result=read(p)
+              trace=read(p.parent/"trace.json")
+              ledger=EvidenceLedger(trace["metadata"]["namespace"])
+              path=p.parent/"observations.json"
+              if path.exists():
+                  rows=read(path)
+                  for r in rows:
+                      assert hashlib.sha256(r["observation"].encode()).hexdigest()==r["observation_sha256"]
+              else:
+                  rows=[]
+                  for r in trace["steps"]:
+                      if r.get("action_type")!="tool":continue
+                      args=r.get("action_input")
+                      if isinstance(args,str):args=json.loads(args)
+                      raw=r.get("observation")
+                      if not isinstance(raw,str):raw=str(raw)
+                      rows.append({"step":r["step_id"],"tool":r["action_name"],"arguments":args,
+                          "observation":raw,"error":r.get("error")})
+              for r in rows:
+                  ledger.append(SimpleNamespace(step_id=r["step"],action_name=r["tool"],
+                      action_input=r["arguments"],observation=r["observation"],error=r["error"]))
+              alert_rows=[]
+              for r in rows:
+                  if r["tool"]!="GetAlerts" or r["error"]:continue
+                  data=decode_log(r["observation"])
+                  if isinstance(data,dict) and isinstance(data.get("alerts"),list):
+                      for row in data["alerts"]:
+                          if not isinstance(row,dict):continue
+                          kind=row.get("type")
+                          target=("app/" if kind=="Service" else "node/" if kind=="Node" else "other/")+str(row.get("name"))
+                          alert_rows.append({"type":kind,"object_id":token(target),
+                              "evidence": [metric(v) for v in row.get("evidence",[]) if isinstance(v,str)]})
+              context=performance_context(ledger,observable=True)
+              index=observed_signal_index(ledger)
+              proposals=performance_proposals(ledger,observable=True)
+              events=read(p.parent/"reviews.json") if (p.parent/"reviews.json").exists() else []
+              gate=events[-1].get("asrs_decision",{}) if events else {}
+              lead=events[-1].get("lead_candidate",{}) if events else {}
+              journal=[json.loads(l) for l in (p.parent/"model.jsonl").read_text().splitlines() if l.strip()]
+              actions=[]
+              for r in rows:
+                  args=r["arguments"]
+                  scope=args.get("app_name") or args.get("service_name") or args.get("name") or args.get("node_name")
+                  actions.append({"step":r["step"],"tool":r["tool"],"resource_type":args.get("resource_type"),
+                      "scope_id":token(scope) if scope else None,"error":bool(r["error"])})
+              advice=read(p.parent/"advice.json") if (p.parent/"advice.json").exists() else []
+              selected=[]
+              for a in advice:
+                  if a.get("status")!="read":continue
+                  basis=a.get("selected_basis") or {}
+                  receipt=(a.get("read") or {}).get("receipt") or {}
+                  selected.append({"step":receipt.get("step"),"tool":receipt.get("tool"),
+                      "basis_keys":sorted(basis),"role":basis.get("role"),
+                      "condition_groups_count":len(basis.get("condition_groups") or []),
+                      "decision_groups_count":len(basis.get("decision_groups") or []),
+                      "competition_groups_count":len(basis.get("competition_groups") or []),
+                      "scope":a.get("acquisition_scope"),"trigger":a.get("trigger")})
+              print(json.dumps({"performance24_diagnosis_audit":{"arm":arm,"status":result["status"],
+                  "predictions":[candidate(r) for r in result["predictions"]],
+                  "terminal_draft":candidate(lead) if lead else None,
+                  "alert_rows":alert_rows,"alert_parse_status":context["status"],
+                  "alert_parse_reason":context["source_reason"],
+                  "parsed_rows":[{"object_id":token(r["target"]),"categories":r["categories"],
+                      "cpu_signal_present":"cpu_signal" in r} for r in context["rows"]],
+                  "signal_index_rows":len((index or {}).get("rows",[])),
+                  "observed_proposals":[candidate(r) for r in proposals],
+                  "model_requests_with_signal_index":sum("## CDEA observed signal comparison inputs" in j.get("prompt","") for j in journal),
+                  "actions":actions,"automatic_selection":selected,
+                  "gate_reason":gate.get("reason"),"condition_values":list((gate.get("conditions") or {}).values()),
+                  "new_model_requests":0}},sort_keys=True))
+              count+=1
+          assert count==4
+          print(json.dumps({"performance24_audit_complete":True,"arms":count,"new_model_requests":0,"no_label_access":True}))
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
