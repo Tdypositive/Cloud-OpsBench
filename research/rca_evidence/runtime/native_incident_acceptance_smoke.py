@@ -61,19 +61,14 @@ def main():
                 answer={"packet_id":p["packet_id"],"verdict":"undetermined","selected_cause":None,
                         "effect_id":None,"effect_quote":None,"files":files,"rationale":"Controlled fixture."}
                 kinds.append("source")
-            elif schema=="bounded_incident_review_v1":
+            elif schema=="bounded_incident_review_v2":
                 w=p["incident_path_witnesses"][0]
-                row=next(r for r in p["observations"] if r["ref"]==w["dependency_ref"])
-                from incident_path_witness import _BRANCH
-                line=next(l for l in row["observation"].splitlines()
-                          if (m:=_BRANCH.fullmatch(l)) and m[3]==target and m[4] is None)
+                assert w["target"]==target
                 answer={"packet_id":p["packet_id"],"verdict":"incident_association_supported",
-                    "relation":"observed_dependency_path","material_alternative_present":False,
-                    "citations":[{"ref":w["incident_ref"],"role":"incident","quote":w["request_error"][:400]},
-                                 {"ref":w["dependency_ref"],"role":"linkage","quote":line}],
+                    "witness_ids":[w["witness_id"]],"material_alternative_present":False,
                     "rationale":"Controlled fixture, not a causal assessment."}
                 if mode=="undetermined":
-                    answer.update(verdict="undetermined",relation="undetermined",citations=[])
+                    answer.update(verdict="undetermined",witness_ids=[])
                 kinds.append("incident")
             else:
                 assert "packet_id" not in p, "Unexpected comparison schema"
