@@ -294,20 +294,14 @@ class NativeCDEA:
                                   defer_aggregate_only_discovery=True)
         from native_semantic_acquisition import prefer_semantic_inputs
         from asrs_code_defect import listed_source_inquiries,oom_source_inquiries
-        from cdea_diagnostic_goals import relevant_listed_sources,incident_log_offers
-        from native_semantic_acquisition import semantic_input_choices
+        from cdea_diagnostic_goals import relevant_listed_sources,diagnostic_question_plan
         listed=relevant_listed_sources(self.ledger,listed_source_inquiries(self.ledger))
-        # A complete native test or local resource comparison retains priority.
-        # Otherwise a grounded cross-service request log has a more explicit
-        # association objective than speculative coverage/discovery.
-        if not (planned and any(c.condition_groups or c.decision_groups or c.competition_groups
-                                for c in planned[1])):
-            association=semantic_input_choices([],self.ledger,self.registry,self.tools.remaining,
-                                               scoped_source_offers=[[o] for o in incident_log_offers(self.ledger)])
-            if association is not None:
-                return association,len(deferred)
         planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining,
                                        scoped_source_offers=listed+oom_source_inquiries(self.ledger))
+        question=diagnostic_question_plan(self.ledger,self.registry,self.tools.remaining,planned)
+        if question is not None:
+            goal,plan=question
+            return ("CDEA diagnostic question: "+goal,plan[1],plan[2]),len(deferred)
         return planned,len(deferred)
 
     def _material_recovery_checks(self,checks):
