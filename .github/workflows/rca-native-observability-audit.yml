@@ -1,0 +1,38 @@
+name: Native benchmark observability audit
+on:
+  push:
+    branches: [research/rca-asrs-review-reliability]
+    paths:
+      - '.github/workflows/rca-native-observability-audit.yml'
+      - 'research/rca_evidence/audits/native_observability_audit.py'
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify original agents, benchmark and scorer are unchanged
+        run: git diff --exit-code 8dea08f79b1933eca2e89efda414fcec5285e4da HEAD -- agents benchmark process-label
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Survey actual registered native tool returns by system and category
+        run: |
+          umask 077
+          python research/rca_evidence/audits/native_observability_audit.py --out "$RUNNER_TEMP/native-observability.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-observability-availability-report
+          path: ${{ runner.temp }}/native-observability.json
+          if-no-files-found: error
+          retention-days: 90
