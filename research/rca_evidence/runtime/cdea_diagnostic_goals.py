@@ -5,11 +5,11 @@ probability, or a stopping rule. Never read metadata, labels or future
 observations. A listed file is a feasible input, not evidence of relevance.
 """
 import json
-from asrs_scheduling import observed_rows, check, same_read
+from asrs_scheduling import observed_rows, check
 from asrs_performance import performance_context
 from cdea_observation_goals import resource_comparison_goals
 from code_semantic_review import effect_context
-from incident_path_witness import request_rows, witnesses
+from incident_path_witness import witnesses
 from performance_code_scope import listed_paths, ledger_source_scope
 from asrs_code_defect import app_binding
 
@@ -122,7 +122,24 @@ def diagnostic_questions(ledger):
              "scope":"comparison_opportunity_not_verified_mechanism"}
             for app,dims in resource_comparison_goals(ledger).items()
             for dimension,refs in dims.items()]
-    return network_questions(ledger)+incident_questions(ledger)+result
+    network=network_questions(ledger)
+    if network:
+        placement=placement_context(ledger)
+        for q in network:
+            q["placement"]=placement
+            q["placement_status"]=("conflicting_displayed_placement" if placement["conflicting_pod_count"] else
+                "displayed_placement_available" if placement["labels_observed"] and placement["nodes_observed"] else
+                "missing_placement_input" if placement_offers(ledger) else "no_current_placement_offer")
+    for q in result:
+        scope=ledger_source_scope(ledger,q["target"][4:])
+        q["source_input_status"]=scope["status"]
+        q["configuration_observed"]=any(e["tool"]=="GetAppYAML" and e["args"].get("app_name")==q["target"][4:] for e,_ in observed_rows(ledger))
+    association=incident_questions(ledger)
+    for q in association:
+        attempts=[e for e in ledger.entries if e["tool"]=="GetErrorLogs" and e["args"].get("namespace")==ledger.namespace and e["args"].get("service_name")==q["entry"]]
+        q["log_input_status"]=("observed_for_comparison" if any(e["status"]=="observed" and not e.get("error") for e in attempts) else
+                               "attempted_unavailable" if attempts else "missing")
+    return network+association+result
 
 
 def diagnostic_question_prompt(ledger):
@@ -136,3 +153,121 @@ def diagnostic_question_prompt(ledger):
             "measurement confirms or excludes an explanation. Investigate independently grounded "
             "contrasts when the registered tools can supply them; otherwise keep the limitation explicit.\n"
             +json.dumps(questions,ensure_ascii=False,sort_keys=True,separators=(",",":")))
+
+def placement_context(ledger):
+    """Join exact Pod identities from displayed labels and placement tables.
+
+    This is snapshot scope context, not service routing, traffic attribution
+    or time-aligned request evidence. Reject conflicting values; never infer
+    app identity from a Pod name prefix.
+    """
+    import re
+    from observation_helpers import resource_type, label_map, RESOURCE_NAME
+    labels, nodes, refs, conflicts = {}, {}, set(), set()
+    for e,raw in observed_rows(ledger):
+        a=e["args"]
+        if (e["tool"]!="GetResources" or resource_type(a)!="pods"
+                or a.get("namespace")!=ledger.namespace or a.get("name")
+                or a.get("label_selector") or a.get("field_selector")):
+            continue
+        lines=raw.strip().splitlines()
+        if not lines:
+            continue
+        header=lines[0].split()
+        if header[:5]!=["NAME","READY","STATUS","RESTARTS","AGE"]:
+            continue
+        # Native wide header contains multi-word trailing fields. NODE is
+        # before those fields. LABELS, when displayed, is the last column.
+        node_col=header.index("NODE") if header[:7]==["NAME","READY","STATUS","RESTARTS","AGE","IP","NODE"] else None
+        has_labels=header[-1]=="LABELS"
+        if node_col is None and not has_labels:
+            continue
+        seen=set()
+        table=[]
+        valid=True
+        for line in lines[1:]:
+            parts=line.split()
+            if (len(parts)<(8 if node_col is not None and has_labels else 7 if node_col is not None else 6) or not re.fullmatch(RESOURCE_NAME,parts[0])
+                    or parts[0] in seen):
+                valid=False
+                break
+            seen.add(parts[0])
+            if parts[2]!="Running":
+                continue
+            app=(label_map(parts[-1]) or {}).get("app") if has_labels else None
+            node=parts[node_col] if node_col is not None and len(parts)>node_col else None
+            table.append((parts[0],app,node))
+        if not valid or not table:
+            continue
+        refs.add(e["step"])
+        for pod,app,node in table:
+            for store,value in ((labels,app),(nodes,node)):
+                if not isinstance(value,str) or not re.fullmatch(RESOURCE_NAME,value):
+                    continue
+                if pod in store and store[pod]!=value:
+                    conflicts.add(pod)
+                store[pod]=value
+    mapped={}
+    for pod in sorted(labels.keys() & nodes.keys() - conflicts):
+        mapped.setdefault("app/"+labels[pod],set()).add("node/"+nodes[pod])
+    return {"app_nodes":{app:sorted(ns) for app,ns in sorted(mapped.items())},
+            "basis_refs":sorted(refs),"conflicting_pod_count":len(conflicts),
+            "labels_observed":bool(labels),"nodes_observed":bool(nodes),
+            "scope":"joined_displayed_pod_label_and_node_not_service_routing"}
+
+
+def placement_offers(ledger):
+    """Acquire only the missing global placement channel(s) for an open
+    aggregate scope question. Both inputs are required for a nominal join.
+    A failed attempt exhausts the corresponding automatic read; no retries.
+    """
+    from observation_helpers import resource_type
+    questions=network_questions(ledger)
+    if not questions:
+        return []
+    placement=placement_context(ledger)
+    if placement["conflicting_pod_count"]:
+        return []
+    missing=[flag for flag,key in (("output_wide","nodes_observed"),("show_labels","labels_observed"))
+             if not placement[key]]
+    if not missing:
+        return []
+    prior={flag for e in ledger.entries for flag in ("output_wide","show_labels")
+           if e["tool"]=="GetResources" and resource_type(e["args"])=="pods"
+           and e["args"].get("namespace")==ledger.namespace and not e["args"].get("name")
+           and not e["args"].get("label_selector") and not e["args"].get("field_selector")
+           and e["args"].get(flag) is True}
+    if prior.intersection(missing):
+        return []
+    ref=questions[0]["basis_refs"][0]
+    return [check("GetResources",{"namespace":ledger.namespace,"resource_type":"pods",flag:True},ref,
+                  "The displayed Pod identity or placement channel may support a scope comparison.",
+                  "A missing, conflicting or incomplete return leaves placement unverified.")
+            for flag in missing]
+
+
+def diagnostic_question_plan(ledger,registry,remaining,planned):
+    """Choose among complete admitted diagnostic read groups, not guessed
+    causal outcomes. Preserve existing typed local/competition tests and
+    observed resource comparisons. Prefer a scope comparison over a
+    missing association input, then lower-priority discovery.
+    """
+    from native_semantic_acquisition import semantic_input_choices
+    if planned and any(c.condition_groups or c.decision_groups or c.competition_groups
+                       for c in planned[1]):
+        return None
+    # Independently grounded resource mechanisms should not be displaced
+    # merely because an unrelated aggregate network anomaly also exists.
+    if planned and resource_comparison_goals(ledger) and any(
+            c.role=="semantic_comparison_input" and c.tool in {"ListCodeFiles","GetSourceCode"}
+            for c in planned[1]):
+        return None
+    for goal,offers in (("network_scope_placement",[placement_offers(ledger)]),
+                        ("request_effect_association",[[o] for o in incident_log_offers(ledger)])):
+        batches=[b for b in offers if b]
+        if not batches:
+            continue
+        admitted=semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=batches)
+        if admitted is not None:
+            return (goal,admitted)
+    return None
