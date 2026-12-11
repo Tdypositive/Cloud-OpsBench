@@ -61,7 +61,8 @@ def main():
                 answer={"packet_id":p["packet_id"],"verdict":"undetermined","selected_cause":None,
                         "effect_id":None,"effect_quote":None,"files":files,"rationale":"Controlled fixture."}
                 kinds.append("source")
-            elif schema=="bounded_incident_review_v2":
+            elif schema=="bounded_incident_review_v3":
+                assert p["source_context"]["packet_id"]==p["source_packet_id"]
                 w=p["incident_path_witnesses"][0]
                 assert w["target"]==target
                 answer={"packet_id":p["packet_id"],"verdict":"incident_association_supported",
