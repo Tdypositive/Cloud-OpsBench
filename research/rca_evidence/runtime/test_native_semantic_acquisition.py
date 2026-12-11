@@ -312,14 +312,14 @@ class ObservedSignalIndexTest(unittest.TestCase):
         add(ledger,"GetAlerts",{},"unparseable")
         self.assertIsNone(observed_signal_index(ledger))
 
-    def test_bounded_rows_report_omissions(self):
+    def test_validated_rows_are_complete_even_above_former_limit(self):
         from native_semantic_acquisition import observed_signal_index,MAX_SIGNAL_ROWS
         ledger=self.ledger()
         self.alert(ledger,[self.row("app-"+str(i),["LATENCY_DEGRADATION [Slow Response] | observed"])
                            for i in range(MAX_SIGNAL_ROWS+2)])
         index=observed_signal_index(ledger)
-        self.assertEqual(len(index["rows"]),MAX_SIGNAL_ROWS)
-        self.assertEqual(index["additional_rows"],2)
+        self.assertEqual(len(index["rows"]),MAX_SIGNAL_ROWS+2)
+        self.assertEqual(index["additional_rows"],0)
 
 
 if __name__=="__main__":
