@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/rca-cdea-independent-preflight.yml'
       - 'research/rca_evidence/audits/cdea_independent_design.py'
+      - 'research/rca_evidence/audits/cdea_independent_run.py'
+      - '.github/workflows/rca-cdea-independent-live.yml'
 permissions:
   contents: read
   actions: read
@@ -83,6 +85,56 @@ jobs:
       - name: Run new complete offline regression suite
         working-directory: candidate
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Verify exact twelve-worker dispatch and three-arm encrypted fixture scoring
+        run: |
+          umask 077
+          driver="$PWD/research/rca_evidence/audits/cdea_independent_run.py"
+          python "$driver" dry-run --workspace "$PWD" --plans "$RUNNER_TEMP/cdea-independent-plan"
+          fixture="$RUNNER_TEMP/cdea-independent-three-arm-fixture"
+          mkdir "$fixture"
+          mv "$RUNNER_TEMP/cdea-independent-fixture-previous" "$fixture/previous"
+          mv "$RUNNER_TEMP/cdea-independent-fixture-candidate" "$fixture/candidate"
+          export FIXTURE="$fixture"
+          python - <<'PY'
+          import json,os,shutil
+          from pathlib import Path
+          root=Path(os.environ["FIXTURE"])
+          old=json.loads((root/"previous/plan.json").read_text())
+          new=json.loads((root/"candidate/plan.json").read_text())
+          case=old["assignments"][0]["case"]
+          assert new["assignments"][0]["case"]==case
+          shutil.rmtree(root/"previous"/case/"native_baseline")
+          contract={"contract_id":"offline_fixture_only","seed":1,
+                    "assignments":[{"case":case,"arm":a,"native_arm":b,"plan":c} for a,b,c in
+                    [("baseline","native_baseline","new-plan.json"),
+                     ("previous_cdea","native_cdea","old-plan.json"),
+                     ("question_cdea","native_cdea","new-plan.json")]],
+                    "paired_contrasts":[["baseline","previous_cdea"],["baseline","question_cdea"],
+                                        ["previous_cdea","question_cdea"]]}
+          (root/"contract.json").write_text(json.dumps(contract))
+          PY
+          export RCA_TRACE_ARCHIVE_PASSPHRASE="$(python -c 'import secrets;print(secrets.token_hex(24))')"
+          mkdir "$fixture/aggregate"
+          for rev in previous candidate; do
+            python "$driver" archive-one --root "$PWD/$rev" --runs "$fixture/$rev" --out "$fixture/$rev.gpg" --fixture > "$fixture/$rev-archive.json"
+            cat "$fixture/$rev-archive.json"
+            python "$driver" evaluate-one --root "$PWD/$rev" --runs "$fixture/$rev" --out "$fixture/$rev-analysis.json" --fixture
+          done
+          python "$driver" aggregate --runs "$fixture" --out "$fixture/aggregate" --parts "$fixture/"{previous,candidate}-analysis.json
+          python candidate/research/rca_evidence/runtime/hard_pilot_analysis.py seal-reviews --directory "$fixture/aggregate/blind-review" --out "$fixture/aggregate/sealed-review"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path(os.environ["FIXTURE"])
+          score=json.loads((p/"aggregate/score.json").read_text())
+          assert score["completed"]==score["planned"]==3 and score["common_scored_cases"]==1
+          assert sum(json.loads((p/(r+"-archive.json")).read_text())["selected_complete"] for r in ("previous","candidate"))==3
+          assert all(json.loads((p/(r+"-archive.json")).read_text())["byte_exact_roundtrip"] for r in ("previous","candidate"))
+          assert (p/"aggregate/sealed-review/blinded.json.gpg").is_file()
+          assert (p/"aggregate/sealed-review/mapping.json.gpg").is_file()
+          print(json.dumps({"three_arm_fixture_complete":3,"byte_exact_archive":True,"paired_score_verified":True,
+                           "independent_review_packets_sealed":True,"new_model_requests":0}))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: cdea-independent-offline-contract
@@ -91,4 +143,4 @@ jobs:
           retention-days: 90
       - name: Clean temporary records
         if: always()
-        run: rm -rf "$RUNNER_TEMP/cdea-independent-parent" "$RUNNER_TEMP/cdea-independent-plan" "$RUNNER_TEMP/cdea-independent-fixture-previous" "$RUNNER_TEMP/cdea-independent-fixture-candidate"
+        run: rm -rf "$RUNNER_TEMP/cdea-independent-parent" "$RUNNER_TEMP/cdea-independent-plan" "$RUNNER_TEMP/cdea-independent-fixture-previous" "$RUNNER_TEMP/cdea-independent-fixture-candidate" "$RUNNER_TEMP/cdea-independent-three-arm-fixture"
