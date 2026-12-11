@@ -8,7 +8,7 @@ from cdea_actions import Check
 
 
 def row(**overrides):
-    info={"native_condition_limits":{"M":"no_validated_native_path","L":"no_validated_native_path"},
+    info={"validator":"snapshot_performance_context","native_condition_limits":{"M":"no_validated_native_path","L":"no_validated_native_path"},
           "mechanism_indication":{"status":"aggregate_mechanism_observed_not_candidate_verified"}}
     candidate=SimpleNamespace(identity="generic_cause@app/example",scope="snapshot",
                              conditions={"B":"supported","M":"unknown","L":"unknown","X":"unknown"})
@@ -17,9 +17,13 @@ def row(**overrides):
 
 
 class DiscoveryScope(unittest.TestCase):
-    def test_only_already_bound_aggregate_without_native_paths(self):
+    def test_defer_aggregate_without_native_paths_or_actionable_comparison(self):
         self.assertEqual(aggregate_only_discovery_targets([row()]),{"example"})
-        for change in ({"B":"unknown"},{"M":"supported"},{"X":"conflict"},{"L":"refuted"}):
+        self.assertEqual(aggregate_only_discovery_targets([row(B="unknown")]),{"example"})
+        candidate,info=row(B="unknown")
+        info["mechanism_indication"]["latency_increases"]=[{"quantile":"p99"}]
+        self.assertFalse(aggregate_only_discovery_targets([(candidate,info)]))
+        for change in ({"M":"supported"},{"X":"conflict"},{"L":"refuted"}):
             self.assertFalse(aggregate_only_discovery_targets([row(**change)]))
         candidate,info=row()
         del info["native_condition_limits"]["M"]
