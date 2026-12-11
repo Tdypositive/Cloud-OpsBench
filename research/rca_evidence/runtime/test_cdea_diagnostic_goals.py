@@ -324,3 +324,88 @@ class NetworkObservabilityTests(unittest.TestCase):
         plan=dependency_plan(ledger,registry("GetAppYAML"),5,proactive=True)
         self.assertEqual(plan["wire"],{"tool":"GetAppYAML","arguments":{"app_name":"demo"}})
         self.assertEqual(plan["comparison_goal"]["observed_resource_dimensions"],{"cpu":[1]})
+
+class RequestEntryPriorityTests(unittest.TestCase):
+    def setUp(self):
+        self.ledger=EvidenceLedger("boutique")
+        add(self.ledger,"GetAlerts",{},alert("gateway-x"))
+        class LogArgs(BaseModel):
+            namespace:str
+            service_name:str
+        self.registry={"GetErrorLogs":SimpleNamespace(args_schema=LogArgs),
+                       "GetAlerts":SimpleNamespace(args_schema=None)}
+
+    def test_positive_request_entry_opens_log_without_source_or_topology(self):
+        from cdea_diagnostic_goals import diagnostic_question_plan,diagnostic_questions
+        from cdea_actions import Check
+        discovery=("ordinary discovery",[Check("service_workload_discovery","DescribeResource",{})],[1])
+        goal,plan=diagnostic_question_plan(self.ledger,self.registry,1,discovery)
+        self.assertEqual(goal,"request_entry_error_context")
+        c,=plan[1]
+        self.assertEqual(c.tool,"GetErrorLogs")
+        self.assertEqual(c.arguments,{"namespace":"boutique","service_name":"gateway-x"})
+        self.assertEqual(c.evidence_refs,(1,))
+        self.assertFalse(c.condition_groups or c.decision_groups or c.competition_groups)
+        q,=diagnostic_questions(self.ledger)
+        self.assertEqual(q["scope"],"observed_impact_entry_not_fault_object")
+        self.assertEqual(q["log_input_status"],"missing")
+
+    def test_no_retry_after_error_or_observed_return(self):
+        from cdea_diagnostic_goals import diagnostic_question_plan,diagnostic_questions
+        self.assertIsNone(diagnostic_question_plan(self.ledger,{},10,None))
+        self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,0,None))
+        add(self.ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"gateway-x"},"unavailable",error="failed")
+        self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,10,None))
+        self.assertEqual(diagnostic_questions(self.ledger)[0]["log_input_status"],"attempted_unavailable")
+
+    def test_conflicting_envelope_and_non_request_symptoms_do_not_open_entry(self):
+        from cdea_diagnostic_goals import early_request_log_offers
+        add(self.ledger,"GetAlerts",{},alert("different"))
+        self.assertEqual(early_request_log_offers(self.ledger),[])
+        self.assertEqual(early_request_log_offers(network_ledger()),[])
+
+    def test_material_declared_obligation_preserved(self):
+        from cdea_diagnostic_goals import diagnostic_question_plan
+        from cdea_actions import Check
+        g=frozenset({"g"})
+        material=("typed test",[Check("validator_read","DescribeResource",{},
+                   condition_groups=((g,g,"M"),))],[1])
+        self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,2,material))
+
+    def test_duplicate_rows_do_not_inflate_priority(self):
+        from cdea_diagnostic_goals import question_batches,request_entry_questions
+        data=json.loads(alert("gateway-x"))
+        data["alerts"]*=3
+        data["alert_count"]=3
+        ledger=EvidenceLedger("boutique")
+        add(ledger,"GetAlerts",{},json.dumps(data))
+        q,=request_entry_questions(ledger)
+        self.assertEqual(q["distinct_request_operations"],1)
+        b,=question_batches(ledger,self.registry,1)
+        self.assertEqual(b["rank"],(2,1,-1))
+
+    def test_native_acquire_executes_entry_log_before_next_model(self):
+        import sys
+        from unittest.mock import patch
+        from native_cdea_acquisition import NativeCDEA
+        calls=[]
+        tools=SimpleNamespace(remaining=2,calls=0,reused={},rejected={})
+        def execute(tool,args):
+            calls.append((tool,args))
+            tools.calls+=1
+            tools.remaining-=1
+            return {"observation":"Observed entry request error","error":None}
+        def append(ledger,tool,args,raw,error):
+            ledger.append(SimpleNamespace(step_id=-len(ledger.entries),action_name=tool,
+                          action_input=args,observation=raw,error=error))
+        tools.execute=execute
+        acq=NativeCDEA(self.ledger,tools,self.registry,None,{})
+        with patch("native_cdea_acquisition.evaluate_snapshot_candidates",return_value=[]), \
+             patch("native_cdea_acquisition.candidate_choices",return_value=None), \
+             patch.dict(sys.modules,{"shared_gap_loop":SimpleNamespace(append_observation=append)}):
+            result=acq.advance(1)
+        self.assertEqual(result["status"],"read")
+        self.assertEqual(calls,[("GetErrorLogs",{"namespace":"boutique","service_name":"gateway-x"})])
+        self.assertEqual(acq.records[-1]["selected_basis"]["diagnostic_question"],
+                         "CDEA diagnostic question: request_entry_error_context")
+        self.assertEqual(acq.records[-1]["selected_basis"]["declared_tests"],[])
