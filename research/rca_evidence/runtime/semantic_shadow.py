@@ -151,12 +151,36 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
     return result
 
 def assess_incident(state,packet,*,remaining_models,review_tokens,owner,review):
+    from asrs_incident_bounded_review import review_prompt,validate_response
+    return _assess_incident_packet(state,packet,remaining_models=remaining_models,
+        review_tokens=review_tokens,owner=owner,review=review,prompt=review_prompt,
+        validate=validate_response,success_status="structurally_valid_incident_assessment")
+
+
+def merged_available(packet):
+    """Do not merge if the exact source was already separately reviewed."""
+    session=_ACTIVE.get()
+    if session is None or not isinstance(packet,dict):
+        return False
+    return (packet.get("packet_id") in session["cache"]
+            or packet["source_context"]["packet_id"] not in session["cache"])
+
+
+def assess_merged_incident(state,packet,*,remaining_models,review_tokens,owner,review):
+    from merged_incident_review import review_prompt,validate_response
+    if not merged_available(packet):
+        return None
+    return _assess_incident_packet(state,packet,remaining_models=remaining_models,
+        review_tokens=review_tokens,owner=owner,review=review,prompt=review_prompt,
+        validate=validate_response,success_status="structurally_valid_merged_assessment")
+
+
+def _assess_incident_packet(state,packet,*,remaining_models,review_tokens,owner,review,prompt,validate,success_status):
     """One charged incident comparison, cached by immutable packet identity.
 
     Reserve a model request for the existing numbered review. Transport and
     format failures are never treated as negative evidence or retried.
     """
-    from asrs_incident_bounded_review import review_prompt,validate_response
     if not isinstance(packet,dict) or not packet.get("incident_path_witnesses"):
         return None
     session=_ACTIVE.get()
@@ -177,7 +201,7 @@ def assess_incident(state,packet,*,remaining_models,review_tokens,owner,review):
         return dict(result,status="invalid_review_token_limit")
     cache[key]=dict(result,status="semantic_review_dispatch_unresolved")
     before=len(model.records)
-    row=model.request_semantic(review_prompt(packet),key,review_tokens)
+    row=model.request_semantic(prompt(packet),key,review_tokens)
     result.update(model_calls=len(model.records)-before,request_round=row["round"])
     if row.get("status")!="received":
         result["status"]="semantic_review_provider_failure"
@@ -188,10 +212,10 @@ def assess_incident(state,packet,*,remaining_models,review_tokens,owner,review):
             response=json.loads(row.get("text"))
         except (TypeError,ValueError):
             response=None
-        checked=validate_response(packet,response)
+        checked=validate(packet,response)
         if checked is None:
             result["status"]="semantic_review_invalid_response"
         else:
-            result.update(checked,status="structurally_valid_incident_assessment")
+            result.update(checked,status=success_status)
     cache[key]=deepcopy(result)
     return result
