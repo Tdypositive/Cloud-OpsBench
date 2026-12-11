@@ -282,7 +282,9 @@ class NativeCDEA:
 
     def local_evidence_context(self):
         from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
-        return local_evidence_prompt(local_evidence_view(self._evaluated_local(),self.ledger))
+        from cdea_diagnostic_goals import diagnostic_question_prompt
+        return (local_evidence_prompt(local_evidence_view(self._evaluated_local(),self.ledger))
+                +diagnostic_question_prompt(self.ledger))
 
     def _plan(self):
         evaluated=self._evaluated_local()
@@ -292,8 +294,20 @@ class NativeCDEA:
                                   defer_aggregate_only_discovery=True)
         from native_semantic_acquisition import prefer_semantic_inputs
         from asrs_code_defect import listed_source_inquiries,oom_source_inquiries
+        from cdea_diagnostic_goals import relevant_listed_sources,incident_log_offers
+        from native_semantic_acquisition import semantic_input_choices
+        listed=relevant_listed_sources(self.ledger,listed_source_inquiries(self.ledger))
+        # A complete native test or local resource comparison retains priority.
+        # Otherwise a grounded cross-service request log has a more explicit
+        # association objective than speculative coverage/discovery.
+        if not (planned and any(c.condition_groups or c.decision_groups or c.competition_groups
+                                for c in planned[1])):
+            association=semantic_input_choices([],self.ledger,self.registry,self.tools.remaining,
+                                               scoped_source_offers=[[o] for o in incident_log_offers(self.ledger)])
+            if association is not None:
+                return association,len(deferred)
         planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining,
-                                       scoped_source_offers=listed_source_inquiries(self.ledger)+oom_source_inquiries(self.ledger))
+                                       scoped_source_offers=listed+oom_source_inquiries(self.ledger))
         return planned,len(deferred)
 
     def _material_recovery_checks(self,checks):
