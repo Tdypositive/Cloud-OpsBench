@@ -276,6 +276,7 @@ def question_batches(ledger,registry,remaining):
     """
     from native_semantic_acquisition import semantic_input_choices
     from cdea import advice_decision
+    from dataclasses import replace
     batches=[]
     net=network_questions(ledger)
     placement=placement_offers(ledger)
@@ -283,17 +284,23 @@ def question_batches(ledger,registry,remaining):
         # A complete placement join can contextualize each distinct
         # affected application's scope, not establish the fault location.
         scopes={(q["window"],app) for q in net for app in q["latency_scopes"]}
-        batches.append(("network_scope_placement",[placement],scopes,True))
+        refs={r for q in net for r in q["basis_refs"]}|set(placement_context(ledger)["basis_refs"])
+        batches.append(("network_scope_placement",[placement],scopes,True,refs))
     association=incident_questions(ledger)
     for offer in incident_log_offers(ledger):
         entry=offer["arguments"]["service_name"]
         scopes={(q["entry"],q["target"]) for q in association if q["entry"]==entry}
-        batches.append(("request_effect_association",[[offer]],scopes,False))
+        refs={r for q in association if q["entry"]==entry for r in q["basis_refs"]}
+        batches.append(("request_effect_association",[[offer]],scopes,False,refs))
     result=[]
-    for goal,offers,scopes,scope_question in batches:
+    for goal,offers,scopes,scope_question,refs in batches:
         plan=semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=offers)
         if plan is None or not scopes:
             continue
+        # The independently admitted wire stays unchanged; retain every
+        # validated observation supporting the comparison objective.
+        plan=(plan[0],[replace(c,evidence_refs=tuple(sorted(set(c.evidence_refs)|refs))) for c in plan[1]],
+              sorted(set(plan[2])|refs))
         # Reuse the native planner to verify a feasible first action from
         # this exact complete batch. No reads are executed by enumeration.
         decision=advice_decision(plan[0],plan[1],remaining,"cdea")
