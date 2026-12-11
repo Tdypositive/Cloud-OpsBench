@@ -222,7 +222,20 @@ class NativeCDEA:
         record={"source_step":self.last_native_ref,"trigger":"missing_independent_effect_channel",
                 "status":"no_admitted_read","read":None}
         self.records.append(record)
-        return self._acquire(record,remaining_models,recovery=False,effect_context_offers=offers)
+        read=self._acquire(record,remaining_models,recovery=False,effect_context_offers=offers)
+        # An actual topology receipt can open an association question before
+        # the model sees the next prompt. Replan once, on that exact receipt.
+        # No extra LLM invocation or mandatory stopping condition.
+        if (read and read.get("status")=="read" and read.get("receipt")==self.ledger.entries[-1]
+                and read["receipt"].get("tool")=="GetServiceDependencies"
+                and read["receipt"].get("status")=="observed" and not read["receipt"].get("error")):
+            planned,_=self._plan()
+            if planned and planned[0]=="CDEA diagnostic question: request_effect_association":
+                follow={"source_step":self.last_native_ref,"trigger":"observed_dependency_opens_association",
+                        "question_source_ref":read["receipt"]["step"],"status":"no_admitted_read","read":None}
+                self.records.append(follow)
+                self._acquire(follow,remaining_models,recovery=False)
+        return read
 
     def advance_reused_comparison(self,step,remaining_models):
         """One fresh scoped comparison read after actual reuse of our latest receipt.
@@ -454,7 +467,7 @@ class NativeCDEA:
                       acquisition_scope="conditional_scoped_comparison_input_not_causal_proof")
         return read
 
-    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None):
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None):
         if remaining_models<1 or self.tools.remaining<=0:
             record["status"]="budget"
             return None
@@ -490,6 +503,13 @@ class NativeCDEA:
                 record["trigger"]="typed_observation_dependency_acquisition"
                 record["preempted_pure_discovery"]=self.pure_discovery_plan(planned)
                 return self._dependency_recovery(record,plan=plan)
+        if question_continuation is not None:
+            # Continue only the same freshly re-admitted complete question.
+            # Never override a newly appeared native test or broaden a batch.
+            if (not planned or planned[0]!=question_continuation["question"]
+                    or not {c.signature for c in planned[1]}<=set(question_continuation["remaining"])):
+                record["status"]="question_batch_replanned"
+                return None
         if planned is None:
             return self._dependency_recovery(record) if recovery else None
         question,checks,refs=planned
@@ -539,8 +559,33 @@ class NativeCDEA:
             record["status"]="selected_action_not_currently_admissible"
             return None
         record["selected_basis"] = acquisition_basis(chosen)
+        question_group=None
+        if question.startswith("CDEA diagnostic question: "):
+            available={c.signature for c in checks}
+            groups=[goal for _,goal in chosen.read_groups if chosen.signature in goal
+                    and goal<=available and len(goal)<=self.tools.remaining
+                    and all(goal in {g for _,g in c.read_groups} for c in checks if c.signature in goal)]
+            if not groups:
+                record["status"]="question_batch_not_reachable"
+                return None
+            question_group=min(groups,key=lambda g:(len(g),sorted(g)))
+            record["diagnostic_question"]=question
+            record["question_batch"]=sorted(question_group)
+            record["selected_basis"]["diagnostic_question"]=question
         from shared_gap_loop import append_observation
         read=execute_planned_read(self.ledger,self.tools,{"tool":chosen.tool,"arguments":args},
                                   append=append_observation)
         record.update(status=read["status"],read=read)
+        if (question_group and len(question_group)>1 and question_continuation is None
+                and read.get("status")=="read" and read.get("receipt")==self.ledger.entries[-1]
+                and read["receipt"].get("status")=="observed" and not read["receipt"].get("error")):
+            # One bounded follow-up for the current two-input scope group.
+            # The actual receipt may invalidate the remaining plan; no
+            # assumed success, retry, recursion, or ASRS stopping credit.
+            pending=sorted(question_group-{chosen.signature})
+            follow={"source_step":self.last_native_ref,"trigger":"diagnostic_question_batch_continuation",
+                    "question_source_ref":read["receipt"]["step"],"status":"no_admitted_read","read":None}
+            self.records.append(follow)
+            self._acquire(follow,remaining_models,recovery=False,
+                          question_continuation={"question":question,"remaining":pending})
         return read
