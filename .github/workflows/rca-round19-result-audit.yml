@@ -324,6 +324,61 @@ jobs:
           print(json.dumps({"avoidable_historical_requests":count,"historical_tokens_on_redundant_request":tokens,
               "not_a_measured_live_saving":True,"new_model_requests":0},sort_keys=True))
           PY
+      - name: Reconstruct merged review inputs from actual accepted source and incident records
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import os,json,sys,hashlib
+          from pathlib import Path
+          from types import SimpleNamespace
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from merged_incident_review import prepare,review_prompt,validate_response
+          from evidence_ledger import EvidenceLedger
+          from asrs_code_defect import code_conditions
+          from asrs_incident_bounded_review import validate_response as validate_old
+          root=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
+          read=lambda p:json.loads(p.read_text())
+          count=0
+          for p in sorted(root.glob("boutique/*/*/native_*/reviews.json")):
+              events=read(p)
+              if not events or events[-1].get("verification")!="bounded_incident_association_not_causal_proof": continue
+              e=events[-1]
+              trace=read(p.parent/"trace.json")
+              ledger=EvidenceLedger(trace["metadata"]["namespace"])
+              for r in read(p.parent/"observations.json"):
+                  assert hashlib.sha256(r["observation"].encode()).hexdigest()==r["observation_sha256"]
+                  ledger.append(SimpleNamespace(step_id=r["step"],action_name=r["tool"],
+                    action_input=r["arguments"],observation=r["observation"],error=r["error"]))
+              cand,info=code_conditions(ledger,e["lead_candidate"],observable=True)
+              reach=e.get("post_discrimination_reachability") or e["native_gap_reachability"]
+              packet=prepare(ledger,cand,info,e["native_gate_before_semantic"],e["runtime_plan"],reach,
+                  symptom=trace["metadata"]["query"],strict_followups=e["strict_followups"])["packet"]
+              assert packet is not None
+              journal={r["round"]:r for r in (json.loads(l) for l in (p.parent/"model.jsonl").read_text().splitlines())}
+              s=journal[e["performance_semantic_shadow"]["request_round"]]
+              i=journal[e["bounded_incident_review"]["request_round"]]
+              source=json.loads(s["prompt"].rsplit("\n",1)[-1])
+              old=json.loads(i["prompt"].rsplit("\n",1)[-1])
+              assert packet["source_context"]==source==old["source_context"]
+              for k in ("candidate","symptom","conditions","observations","incident_path_witnesses","limits"):
+                  assert packet[k]==old[k]
+              prior=json.loads(i["text"])
+              combined=dict(prior,packet_id=packet["packet_id"],source=json.loads(s["text"]))
+              # Composition of two actual archived outputs tests only
+              # compatibility of the validator, not a new model judgment.
+              checked=validate_response(packet,combined)
+              assert checked is not None and checked["incident_assessment"]==validate_old(old,prior)
+              assert checked["native_acceptance_authorized"] is False
+              old_chars=len(s["prompt"])+len(i["prompt"])
+              new_chars=len(review_prompt(packet))
+              assert new_chars<old_chars
+              print(json.dumps({"merged_protocol_replay":{"arm":p.parent.name,
+                  "original_two_request_prompt_characters":old_chars,"merged_prompt_characters":new_chars,
+                  "full_sources_and_observations_preserved":True,"both_validators_reproduced":True,
+                  "historical_output_composition_only":True,"new_model_requests":0}},sort_keys=True))
+              count+=1
+          assert count==2
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
