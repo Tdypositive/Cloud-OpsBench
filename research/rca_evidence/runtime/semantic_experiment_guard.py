@@ -31,6 +31,9 @@ def verify_semantic_result(path, mode, result, events):
     event=events[-1]
     gate=event.get("asrs_decision",{})
     from code_semantic_review import QUALIFICATION as CODE_QUALIFICATION
+    from asrs_incident_bounded_review import QUALIFICATION as INCIDENT_QUALIFICATION
+    if gate.get("qualification")==INCIDENT_QUALIFICATION:
+        return verify_incident_result(path,mode,event)
     if gate.get("qualification")==CODE_QUALIFICATION:
         return verify_code_result(path,mode,event)
     if gate.get("qualification")!=QUALIFICATION:
@@ -141,3 +144,72 @@ def verify_code_result(path,mode,event):
     if (checked is None or any(review.get(k)!=v for k,v in checked.items())
             or packet_qualification(packet,checked,candidate).get("qualified") is not True):
         raise ValueError("Code semantic response is not a valid matched comparison")
+
+def verify_incident_result(path,mode,event):
+    """Replay charged source and incident comparisons from original receipts.
+
+    The additional qualification is an observed association, not independent
+    runtime execution or global exclusion. Original scorer remains unchanged.
+    """
+    from hashlib import sha256
+    from types import SimpleNamespace
+    from evidence_ledger import EvidenceLedger
+    from asrs_code_defect import code_conditions
+    from code_semantic_review import prepare_packet,review_prompt as source_prompt
+    from semantic_response_normalization import normalize_code_response
+    from asrs_incident_bounded_review import (acceptance_input,acceptance_qualified,
+        review_prompt,validate_response,QUALIFICATION)
+    gate=event.get("asrs_decision",{})
+    before=event.get("native_gate_before_semantic",{})
+    proposed=gate.get("proposed")
+    source=event.get("performance_semantic_shadow") or {}
+    incident=event.get("bounded_incident_review") or {}
+    lead=event.get("lead_candidate") or {}
+    attempts=event.get("review_attempts") or []
+    if (mode!="assisted" or gate.get("decision")!="accept"
+            or gate.get("terminal_status")!="resolved_observable_incident"
+            or gate.get("reason")!="observable_incident_assisted"
+            or gate.get("eligible")!=[proposed] or event.get("decision")!="accept"
+            or event.get("verification")!=QUALIFICATION or event.get("strict_followups")!=[]
+            or before.get("proposed")!=proposed or before.get("conditions")!=gate.get("conditions")
+            or proposed!=str(lead.get("root_cause"))+"@"+str(lead.get("fault_object"))
+            or event.get("verdict")!="supported" or not event.get("evidence")
+            or lead!=event.get("reviewed_candidate") or not attempts
+            or [t.get("action") for t in event.get("stop_transitions",[])][-2:]!=["review","accept"]):
+        raise ValueError("Incident acceptance lacks matching fresh-draft final review")
+    trace=json.loads((path/"trace.json").read_text(encoding="utf-8"))
+    ledger=EvidenceLedger(trace["metadata"]["namespace"])
+    for row in json.loads((path/"observations.json").read_text(encoding="utf-8")):
+        if sha256(row["observation"].encode()).hexdigest()!=row["observation_sha256"]:
+            raise ValueError("Incident observation changed")
+        ledger.append(SimpleNamespace(step_id=row["step"],action_name=row["tool"],
+            action_input=row["arguments"],observation=row["observation"],error=row["error"]))
+    candidate,info=code_conditions(ledger,lead,observable=True)
+    if dict(candidate.conditions)!=gate.get("conditions",{}).get(proposed):
+        raise ValueError("Incident acceptance changed independent conditions")
+    source_packet=prepare_packet(ledger,candidate,info,source_only=True)["packet"]
+    journal=[json.loads(line) for line in (path/"model.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    def charged(packet,assessment,prompt):
+        if packet is None or assessment.get("packet_id")!=packet["packet_id"] or type(assessment.get("request_round")) is not int:
+            raise ValueError("Missing incident comparison packet")
+        matches=[r for r in journal if r.get("round")==assessment["request_round"]]
+        if (len(matches)!=1 or matches[0].get("request_kind")!="performance_semantic_shadow"
+                or matches[0].get("packet_id")!=packet["packet_id"]
+                or matches[0].get("status")!="received" or matches[0].get("finish_reason")!="stop"
+                or sha256(prompt(packet).encode()).hexdigest()!=matches[0].get("prompt_sha256")):
+            raise ValueError("Missing charged incident comparison response")
+        return json.loads(matches[0]["text"])
+    checked_source=normalize_code_response(source_packet,charged(source_packet,source,source_prompt))
+    if checked_source is None or any(source.get(k)!=v for k,v in checked_source.items()):
+        raise ValueError("Source mechanism comparison was not replayed")
+    reach=event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
+    packet=acceptance_input(ledger,candidate,info,before,event.get("runtime_plan"),source,reach,
+        symptom=trace["metadata"].get("query"),strict_followups=[])["packet"]
+    checked=validate_response(packet,charged(packet,incident,review_prompt))
+    if (checked is None or any(incident.get(k)!=v for k,v in checked.items())
+            or not acceptance_qualified(packet,incident)):
+        raise ValueError("Incident association comparison was not replayed")
+    rounds=[a.get("model_call") for a in attempts]
+    if (not all(type(r) is int for r in rounds)
+            or not source["request_round"]<incident["request_round"]<min(rounds)):
+        raise ValueError("Incident comparison and final review request order invalid")
