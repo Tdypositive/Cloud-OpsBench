@@ -383,7 +383,7 @@ class SemanticReviewTest(unittest.TestCase):
         calls=[]
         def complete(**kw):
             calls.append(kw)
-            packet=json.loads(kw["messages"][0]["content"].rsplit("\\n",1)[-1])
+            packet=json.loads(kw["messages"][0]["content"].rsplit("\n",1)[-1])
             answer=self.answer(packet)
             answer["verdict"]="undetermined"
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
@@ -402,7 +402,7 @@ class SemanticReviewTest(unittest.TestCase):
             model=BudgetModel(sdk,state,Path(tmp)/"model.jsonl")
             self.assertEqual(run()["model_calls"],1)
             add("GetServiceDependencies",{"service_name":"app"},
-                "[Service]: app\\n[Upstream (Called By)]: none\\n[Downstream (Calls)]:\\n(None - Leaf Service)")
+                "[Service]: app\n[Upstream (Called By)]: none\n[Downstream (Calls)]:\n(None - Leaf Service)")
             self.assertEqual(prepare_packet(ledger,*current())["packet"],p)
             r=run()
             self.assertTrue(r["reused"])
@@ -416,7 +416,7 @@ class SemanticReviewTest(unittest.TestCase):
             self.assertEqual(len(ledger.entries),7)
         # Conflicting topology receipts remain visible as a conservative flag.
         add("GetServiceDependencies",{"service_name":"app"},
-            "[Service]: app\\n[Upstream (Called By)]: none\\n[Downstream (Calls)]:\\napp\\n└── peer")
+            "[Service]: app\n[Upstream (Called By)]: none\n[Downstream (Calls)]:\napp\n└── peer")
         context=prepare_packet(ledger,*current())["packet"]["optional_context"]
         self.assertEqual(context["conflicting_requests_withheld"],1)
 
