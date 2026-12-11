@@ -182,6 +182,80 @@ jobs:
                   print(json.dumps({"invalid_incident_response_audit":report},sort_keys=True),flush=True)
           print(json.dumps({"historical_results_modified":False,"new_model_requests":0}))
           PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: corrected
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify indexed incident protocol on actual rejected evidence packets
+        working-directory: corrected
+        env:
+          RCA_CAPTURE_MODEL_PROMPTS: '1'
+        run: |
+          git diff --exit-code 918f1579ced300ec98ca1b46fb87e3761f585ec4 HEAD -- agents benchmark process-label
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from asrs_incident_bounded_review import index_packet,validate_response,review_prompt
+          from incident_path_witness import cites_witness
+          root=Path(os.environ["RUNNER_TEMP"])/"round18-audit/runs"
+          for path in sorted(root.glob("boutique/*/*/native_*/reviews.json")):
+              events=json.loads(path.read_text())
+              journal=[json.loads(l) for l in (path.parent/"model.jsonl").read_text().splitlines() if l.strip()]
+              for e in events:
+                  old=e.get("bounded_incident_review")
+                  if not isinstance(old,dict) or old.get("status")!="semantic_review_invalid_response":
+                      continue
+                  j=next(r for r in journal if r["round"]==old["request_round"])
+                  original=json.loads(j["prompt"].rsplit("\n",1)[-1])
+                  response=json.loads(j["text"])
+                  assert validate_response(original,response) is None
+                  indexed=index_packet(original)
+                  assert indexed is not None
+                  assert indexed["observations"]==original["observations"]
+                  assert indexed["source_indications"]==original["source_indications"]
+                  assert [{k:v for k,v in w.items() if k!="witness_id"} for w in indexed["incident_path_witnesses"]]==original["incident_path_witnesses"]
+                  assert indexed["packet_id"]!=original["packet_id"]
+                  # Audit only: infer tool-role compatibility from actual original
+                  # quotes to determine whether a witness was available. Do not
+                  # rewrite the model response or change the historical outcome.
+                  rows={r["ref"]:r for r in original["observations"]}
+                  typed=[]
+                  for c in response["citations"]:
+                      row=rows[c["ref"]]
+                      assert c["quote"] in row["observation"]
+                      if row["tool"]=="GetAlerts":
+                          typed.append(dict(c,role="incident"))
+                      elif row["tool"]=="GetServiceDependencies":
+                          typed.append(dict(c,role="linkage"))
+                  compatible=cites_witness(original["observations"],original["candidate"].partition("@app/")[2],typed)
+                  # Synthetic selection is deliberately not a model judgment.
+                  fixture={"packet_id":indexed["packet_id"],"verdict":"incident_association_supported",
+                      "witness_ids":[1],"material_alternative_present":False,"rationale":"Controlled offline protocol fixture."}
+                  accepted=validate_response(indexed,fixture)
+                  assert accepted is not None and accepted["eligible_for_bounded_decision_study"]
+                  assert validate_response(indexed,fixture|{"witness_ids":[999999]}) is None
+                  assert validate_response(indexed,fixture|{"material_alternative_present":True}) is None
+                  assert not validate_response(indexed,fixture|{"verdict":"undetermined","witness_ids":[]})["eligible_for_bounded_decision_study"]
+                  print(json.dumps({"indexed_incident_replay":{"arm":path.parent.name,
+                      "old_response_still_invalid":True,"original_quotes_include_compatible_witness":compatible,
+                      "validated_choices":len(indexed["incident_path_witnesses"]),"original_receipts_unchanged":True,
+                      "synthetic_id_selection_valid":True,"fake_id_blocked":True,
+                      "new_prompt_chars":len(review_prompt(indexed)),"old_prompt_chars":len(j["prompt"]),
+                      "new_model_requests":0,"official_result_changed":False}},sort_keys=True),flush=True)
+          PY
+      - name: Exercise corrected native incident submission paths
+        working-directory: corrected
+        env:
+          RCA_CAPTURE_MODEL_PROMPTS: '1'
+        run: |
+          source="$RUNNER_TEMP/round18-audit/runs/boutique/codedefect/79/native_asrs"
+          for mode in supported undetermined final_rejected final_invalid; do
+            python research/rca_evidence/runtime/native_incident_acceptance_smoke.py "$source" "$mode"
+          done
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round18-audit"
