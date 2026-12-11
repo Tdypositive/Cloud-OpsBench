@@ -19,22 +19,58 @@ PERFORMANCE_CONTEXT_KINDS=frozenset({
 })
 
 
-def aggregate_only_discovery_targets(evaluated):
-    """Already bound aggregate scopes without a validated local native test.
+def defer_performance_identity(candidate,info):
+    """A B-only read is not automatically useful for mechanism comparison.
 
-    Defer *speculative performance workload discovery only*. Explicit
-    validator tests, service discovery, and node-operation discovery stay
-    available. This is not a claim that a competing mechanism is absent.
+    Keep all diagnostic hypotheses; defer only autonomous identity reads
+    where the current validator declares no M/L path and has no positive
+    local comparison input that binding would unlock.
     """
-    return {c.identity.split("@app/",1)[1] for c,info in evaluated
-            if c.scope=="snapshot" and "@app/" in c.identity
-            and c.conditions["B"]=="supported"
-            and not any(v in {"conflict","refuted"} for v in c.conditions.values())
-            and all(c.conditions[k]=="unknown" and
+    return (candidate.scope=="snapshot"
+            and info.get("validator")=="snapshot_performance_context"
+            and candidate.identity.partition("@")[2].startswith("app/")
+            and candidate.conditions["B"]=="unknown"
+            and not any(v in {"conflict","refuted"} for v in candidate.conditions.values())
+            and all(candidate.conditions[k]=="unknown" and
                     info.get("native_condition_limits",{}).get(k)=="no_validated_native_path"
                     for k in "ML")
-            and info.get("mechanism_indication",{}).get("status")==
-                "aggregate_mechanism_observed_not_candidate_verified"}
+            and set(info.get("next_check_obligations",()))<={"B"}
+            and not info.get("semantic_source_checks")
+            and not info.get("mechanism_indication",{}).get("latency_increases"))
+
+
+def aggregate_only_discovery_targets(evaluated):
+    """Defer speculative performance workload discovery only.
+
+    Do not expand every anomalous service into a workload investigation
+    without a current mechanism-specific evidence path. An actionable
+    same-app performance hypothesis takes precedence over deferred ones.
+    Explicit service discovery and independent validator tests remain.
+    """
+    groups={}
+    for c,info in evaluated:
+        if (c.scope=="snapshot" and info.get("validator")=="snapshot_performance_context"
+                and "@app/" in c.identity):
+            groups.setdefault(c.identity.split("@app/",1)[1],[]).append((c,info))
+    deferred=set()
+    for app,rows in groups.items():
+        if any(c.conditions["B"]=="supported"
+               and info.get("mechanism_indication",{}).get("status")==
+                    "aggregate_mechanism_observed_not_candidate_verified"
+               and all(c.conditions[k]=="unknown" and
+                       info.get("native_condition_limits",{}).get(k)=="no_validated_native_path"
+                       for k in "ML")
+               and not any(v in {"conflict","refuted"} for v in c.conditions.values())
+               for c,info in rows):
+            deferred.add(app)
+        elif all(defer_performance_identity(c,info) or
+                 (c.conditions["B"]=="supported" and
+                  all(c.conditions[k]=="unknown" and
+                      info.get("native_condition_limits",{}).get(k)=="no_validated_native_path"
+                      for k in "ML") and not info.get("semantic_source_checks"))
+                 for c,info in rows):
+            deferred.add(app)
+    return deferred
 
 
 def workload_discovery(ledger,registry,remaining,*,deferred_performance_targets=()):
