@@ -236,6 +236,56 @@ jobs:
                       "obstacle_keys":sorted(info) if isinstance(info,dict) else [],
                       "review_execution_failure":bool(final.get("review_execution_failure"))}},sort_keys=True))
           PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: corrected
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify new performance comparator with exact archived evidence
+        working-directory: corrected
+        run: |
+          git diff --exit-code 94dbb6b7757766ea0119b46a6e9677abae280d56 HEAD -- agents benchmark process-label
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+          python - <<'PY'
+          import os,json,sys,hashlib
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from performance_semantic_review import digest,review_prompt,validate_response
+          from semantic_response_normalization import normalize_response
+          root=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
+          count=0
+          for p in sorted(root.glob("boutique/*/*/native_*/model.jsonl")):
+              for j in (json.loads(l) for l in p.read_text().splitlines() if l.strip()):
+                  if j.get("request_kind")!="performance_semantic_shadow":
+                      continue
+                  old=json.loads(j["prompt"].rsplit("\n",1)[-1])
+                  if old.get("schema")!=2: continue
+                  assert review_prompt(old)==j["prompt"]
+                  assert hashlib.sha256(j["prompt"].encode()).hexdigest()==j["prompt_sha256"]
+                  assert normalize_response(old,json.loads(j["text"])) is not None
+                  body={k:v for k,v in old.items() if k!="packet_id"}
+                  body["schema"]=3
+                  revised=dict(body,packet_id=digest(body))
+                  assert revised["packet_id"]!=old["packet_id"]
+                  assert {k:v for k,v in revised.items() if k not in {"schema","packet_id"}}=={k:v for k,v in old.items() if k not in {"schema","packet_id"}}
+                  historical=json.loads(j["text"])
+                  assert validate_response(revised,historical) is None
+                  fixture={**historical,"packet_id":revised["packet_id"],"verdict":"undetermined"}
+                  # The verdict remains model-owned. This is only a synthetic
+                  # structural check of abstention and source completeness.
+                  assert normalize_response(revised,fixture) is not None
+                  unknown=json.loads(json.dumps(fixture))
+                  unknown["verdict"]="resource_pressure_more_supported"
+                  unknown["files"][0].update(status="unknown",line_start=None,line_end=None,quote=None)
+                  assert validate_response(revised,unknown) is None
+                  print(json.dumps({"performance_protocol_replay":{"arm":p.parent.name,
+                      "round":j["round"],"old_prompt_verified":True,"evidence_unchanged":True,
+                      "old_response_not_reused":True,"unknown_blocks_resource_acceptance":True,
+                      "old_verdict":historical["verdict"],"new_model_requests":0}},sort_keys=True))
+                  count+=1
+          assert count==3
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
