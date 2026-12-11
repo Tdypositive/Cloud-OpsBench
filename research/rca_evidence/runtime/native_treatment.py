@@ -151,13 +151,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         elif state.history:
                             prompt+=acquisition.reuse_investigation_context(state.history[-1])
                     if cdea:
-                        from native_semantic_acquisition import evidence_index_prompt
-                        prompt+=evidence_index_prompt(ledger)
-                        from cdea_comparison_inputs import comparison_inputs_prompt
-                        prompt+=comparison_inputs_prompt(ledger)
-                        from cdea_mechanism_context import comparison_context
-                        prompt+=comparison_context(ledger,acquisition.records)
-                        prompt+=acquisition.local_evidence_context()
+                        from cdea_prompt_context import render_cdea_context
+                        prompt+=render_cdea_context(ledger,acquisition)
                     # A combined-arm automatic read is not a native history
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
