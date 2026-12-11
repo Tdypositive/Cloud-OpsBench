@@ -67,7 +67,8 @@ def aggregate_only_discovery_targets(evaluated):
                  (c.conditions["B"]=="supported" and
                   all(c.conditions[k]=="unknown" and
                       info.get("native_condition_limits",{}).get(k)=="no_validated_native_path"
-                      for k in "ML") and not info.get("semantic_source_checks"))
+                      for k in "ML") and not any(v in {"conflict","refuted"} for v in c.conditions.values())
+                  and not info.get("semantic_source_checks"))
                  for c,info in rows):
             deferred.add(app)
     return deferred
