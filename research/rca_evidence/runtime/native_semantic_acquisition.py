@@ -127,7 +127,7 @@ def observed_signal_index(ledger):
     if ref not in observed or not context["rows"]:
         return None
     rows=[]
-    for row in context["rows"][:MAX_SIGNAL_ROWS]:
+    for row in context["rows"]:
         item={k:row[k] for k in ("target","window","timezone","categories")}
         item["ref"]=ref
         # Values come from the existing strict metric parser. A quantitative
@@ -153,6 +153,9 @@ def observed_signal_prompt(ledger):
             "scope and window with the proposed generating mechanisms and the actual source, "
             "configuration or log evidence. A shared abnormal effect is not a discriminator. "
             "A metric category is not a causal explanation; omitted categories are not negative evidence. "
+            "Traffic volume/rate decline is not measured packet loss. TCP retransmission is not a direct packet-loss "
+            "or network-delay measurement. Application latency is not network round-trip time. "
+            "Inspect incident scope and competing mechanisms before inferring a fault type or object. "
             "Do not infer a deployed execution path, cross-source time alignment or per-object "
             "measurement from aggregate values. Preserve uncertainty where the observations "
             "cannot distinguish explanations. Use the original action/output protocol.\n"
