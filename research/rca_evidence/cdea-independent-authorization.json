@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "authorize_paid_cdea_independent": true,
+  "frozen_driver_revision": "8b047d1a9ef8df6720ae4f7175cd1c5ecc315398",
+  "contract_id": "77a46c7ac1492224f9d19de71061d977f9033255e58c411b8a5eeb59765976ef",
+  "old_revision": "a3e5d2e8e7d245f1131d05ecf5019231a1a4345f",
+  "new_revision": "3d2155a515c5f90fbff79e0860982742932ed647",
+  "planned_runs": 12,
+  "preflight_run_id": 48825847604,
+  "encrypted_trace_archive_required": true
+}
