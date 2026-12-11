@@ -126,9 +126,11 @@ def diagnostic_questions(ledger):
     if network:
         placement=placement_context(ledger)
         for q in network:
-            q["placement"]=placement
+            q["placement"]={**placement,"app_nodes":{app:placement["app_nodes"].get(app,[]) for app in q["latency_scopes"]}}
+            q["distinct_scope_comparison"]={app:("disjoint_displayed_scopes" if not set(nodes)&set(q["retransmission_scopes"]) else "overlapping_displayed_scopes")
+                for app,nodes in placement["app_nodes"].items() if app in q["latency_scopes"] and nodes}
             q["placement_status"]=("conflicting_displayed_placement" if placement["conflicting_pod_count"] else
-                "displayed_placement_available" if placement["labels_observed"] and placement["nodes_observed"] else
+                "displayed_placement_available" if set(q["latency_scopes"])<=placement["app_nodes"].keys() else
                 "missing_placement_input" if placement_offers(ledger) else "no_current_placement_offer")
     for q in result:
         scope=ledger_source_scope(ledger,q["target"][4:])
@@ -208,7 +210,7 @@ def placement_context(ledger):
                     conflicts.add(pod)
                 store[pod]=value
     mapped={}
-    for pod in sorted(labels.keys() & nodes.keys() - conflicts):
+    for pod in sorted((labels.keys() & nodes.keys()) - conflicts):
         mapped.setdefault("app/"+labels[pod],set()).add("node/"+nodes[pod])
     return {"app_nodes":{app:sorted(ns) for app,ns in sorted(mapped.items())},
             "basis_refs":sorted(refs),"conflicting_pod_count":len(conflicts),
