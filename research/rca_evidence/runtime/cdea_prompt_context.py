@@ -43,4 +43,11 @@ def render_cdea_context(ledger,acquisition,*,compact=True):
     # The original guidance was present for any successful observed receipt,
     # even if its pointer list was empty. Retain shared instructions then too.
     observed=any(e["status"]=="observed" and not e.get("error") for e in ledger.entries)
-    return GUIDANCE+result if compact and (observed or result) else result
+    if not compact or not (observed or result):
+        return result
+    candidate=GUIDANCE+result
+    # On sparse evidence states the original single short instruction may
+    # be smaller. Select the shorter UTF-8 rendering on the same state;
+    # this is a character/byte optimization, not a provider token estimate.
+    original=render_cdea_context(ledger,acquisition,compact=False)
+    return candidate if len(candidate.encode())<len(original.encode()) else original
