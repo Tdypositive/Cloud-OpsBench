@@ -659,6 +659,116 @@ jobs:
                   cases+=1
           assert cases==4
           PY
+      - name: Audit acquisition admissibility across every Boutique performance snapshot and submission prefix
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import os,json,sys,hashlib,io
+          from contextlib import redirect_stdout,redirect_stderr
+          from collections import Counter
+          from pathlib import Path
+          from types import SimpleNamespace
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from adapters import engine
+          from native_baseline import native_module
+          from evidence_ledger import EvidenceLedger
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from asrs_performance import performance_context
+          from native_semantic_acquisition import observed_signal_index
+          from advisor_plan import candidate_choices
+          from cdea_workload_discovery import defer_performance_identity
+          from cdea_actions import validated_arguments
+          from snapshot_read_plan import snapshot_read_plan
+          root=Path.cwd()
+          read=lambda p:json.loads(p.read_text())
+          def append(ledger,step,tool,args,raw,error):
+              ledger.append(SimpleNamespace(step_id=step,action_name=tool,action_input=args,observation=raw,error=error))
+          def signatures(plan):
+              return {c.signature for c in plan[1]} if plan else set()
+          totals=Counter()
+          with engine(root) as rt:
+              native=native_module(root)
+              rules=rt.component.load_rules()
+              paths=sorted((root/"benchmark/boutique/performance").glob("*/tool_cache.json"))
+              assert len(paths)==29
+              for path in paths:
+                  with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(path.parent),
+                          system=native.TOOL_SYSTEM["boutique"],fault_category="performance"))
+                      response=native.ToolExecutor(registry).execute("GetAlerts",{})
+                  assert not response["error"] and isinstance(response["observation"],str)
+                  # Only observed alert receipts and registered schemas reach the planner.
+                  # The offline survey never reads answer labels, case metadata or scorer outputs.
+                  ledger=EvidenceLedger(native.DEFAULT_NAMESPACE["boutique"])
+                  append(ledger,1,"GetAlerts",{},response["observation"],None)
+                  context=performance_context(ledger,observable=True)
+                  index=observed_signal_index(ledger)
+                  assert len((index or {}).get("rows",[]))==len(context["rows"])
+                  rows=evaluate_snapshot_candidates(ledger,[],rt.component,rules,observable=True)
+                  before=[(c.identity,dict(c.conditions)) for c,_ in rows]
+                  unfiltered=candidate_choices(rows,ledger,registry,200,defer_aggregate_only_discovery=False)
+                  filtered=candidate_choices(rows,ledger,registry,200,defer_aggregate_only_discovery=True)
+                  a,b=signatures(unfiltered),signatures(filtered)
+                  assert b<=a
+                  preserved=0
+                  for c,d in rows:
+                      if (c.identity.startswith("pod_cpu_overload@app/") and
+                              d.get("mechanism_indication",{}).get("latency_increases") and
+                              c.conditions["B"]=="unknown"):
+                          # A validated comparison path is not to be deferred merely
+                          # because M/L require semantic input rather than a native test.
+                          x=candidate_choices([(c,d)],ledger,registry,200,defer_aggregate_only_discovery=False)
+                          y=candidate_choices([(c,d)],ledger,registry,200,defer_aggregate_only_discovery=True)
+                          required={q.signature for q in (x[1] if x else []) if q.condition_groups}
+                          assert required<=signatures(y)
+                          preserved+=len(required)
+                  assert before==[(c.identity,dict(c.conditions)) for c,_ in rows] and len(ledger.entries)==1
+                  row={"cases":1,"alert_rows":len(context["rows"]),"indexed_rows":len((index or {}).get("rows",[])),
+                      "candidate_count":len(rows),"deferred_identity_hypotheses":sum(defer_performance_identity(c,d) for c,d in rows),
+                      "actions_without_deferral":len(a),"actions_with_deferral":len(b),"deferred_actions":len(a-b),
+                      "cpu_prerequisite_actions_preserved":preserved,"cases_with_deferred_actions":int(a!=b),
+                      "cases_with_parsed_rows":int(bool(context["rows"]))}
+                  totals.update(row)
+                  print(json.dumps({"performance_scope_audit":{"snapshot":path.parent.name,**row}},sort_keys=True))
+              print(json.dumps({"all_performance_scope_audit":dict(totals),"new_model_requests":0,
+                  "read_only_snapshot_calls":len(paths),"no_label_access":True,
+                  "not_measured_live_savings":True},sort_keys=True))
+              from numbered_review import ReviewPacket
+              archive=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
+              for p in sorted(archive.glob("boutique/performance/*/native_cdea_asrs/observations.json")):
+                  case=read(p.parent/"result.json")["case"]
+                  system,category,_=case.split("/")
+                  registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
+                      system=native.TOOL_SYSTEM[system],fault_category=category))
+                  trace=read(p.parent/"trace.json")
+                  ledger=EvidenceLedger(trace["metadata"]["namespace"])
+                  events=read(p.parent/"reviews.json")
+                  followups={r["receipt"]["step"]:e for e in events for r in e.get("strict_followups",[])
+                      if r.get("status")=="read" and isinstance(r.get("receipt"),dict)}
+                  counts=Counter()
+                  for r in read(p):
+                      assert hashlib.sha256(r["observation"].encode()).hexdigest()==r["observation_sha256"]
+                      if r["step"] in followups:
+                          e=followups[r["step"]]
+                          packet=ReviewPacket.from_draft(ledger,e["draft"])
+                          lead=packet.candidates[packet.lead]
+                          proposed=lead["root_cause"]+"@"+lead["fault_object"]
+                          evaluated=evaluate_snapshot_candidates(ledger,packet.candidates.values(),rt.component,rules,observable=True)
+                          plan,action=snapshot_read_plan(evaluated,proposed,ledger,registry,set(),200,"cdea",
+                              investigate_competitors=True,include_material_rivals=True,multi_candidate=True,
+                              include_semantic_sources=True,material_only=True)
+                          args=validated_arguments(r["tool"],r["arguments"],registry,ledger.namespace)
+                          assert args is not None
+                          key=json.dumps([r["tool"],args],sort_keys=True)
+                          offered={k for b in plan["distinct_read_batches"] for k in b["jointly_admitted_reads"]}
+                          if plan.get("selected"):offered.add(plan["selected"])
+                          counts["historical_followups"]+=1
+                          counts["still_admitted" if key in offered else "not_admitted"]+=1
+                      append(ledger,r["step"],r["tool"],r["arguments"],r["observation"],r["error"])
+                  assert counts["historical_followups"]==len(followups)
+                  print(json.dumps({"submission_frontier_replay":{"case":case,**counts},
+                      "new_model_requests":0,"not_measured_live_tool_savings":True},sort_keys=True))
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
