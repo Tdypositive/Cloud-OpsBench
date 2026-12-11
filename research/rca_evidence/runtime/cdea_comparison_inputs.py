@@ -89,10 +89,12 @@ def comparison_inputs(ledger):
             "applications":result,"unexamined_apps":max(0,len(apps)-MAX_APPS)}
 
 
-def comparison_inputs_prompt(ledger):
+def comparison_inputs_prompt(ledger,*,compact=False):
     data=comparison_inputs(ledger)
     if data is None:
         return ""
+    if compact:
+        return "\n\n## CDEA scoped cross-channel inputs\n"+json.dumps(data,ensure_ascii=False,separators=(",",":"))
     return ("\n\n## CDEA scoped cross-channel inputs\n"
             "Compare the actual observed configuration, source operations, logs and "
             "aggregate signals for the same application. Configuration values are not "
