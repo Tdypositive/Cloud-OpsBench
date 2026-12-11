@@ -278,10 +278,12 @@ def diagnostic_questions(ledger,registry=None,remaining=None):
     return network+association+entry_questions+result
 
 
-def diagnostic_question_prompt(ledger,registry=None,remaining=None):
+def diagnostic_question_prompt(ledger,registry=None,remaining=None,*,compact=False):
     questions=diagnostic_questions(ledger,registry,remaining)
     if not questions:
         return ""
+    if compact:
+        return "\n\n## CDEA unresolved diagnostic questions\n"+json.dumps(questions,ensure_ascii=False,sort_keys=True,separators=(",",":"))
     return ("\n\n## CDEA unresolved diagnostic questions\n"
             "Compare mechanisms and incident scopes using the referenced observations. "
             "These questions are not root causes, acceptance criteria or instructions to submit. "
