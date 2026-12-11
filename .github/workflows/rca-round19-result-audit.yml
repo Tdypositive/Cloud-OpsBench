@@ -161,6 +161,81 @@ jobs:
                           "qualified":checked["eligible_for_bounded_decision_study"]}},sort_keys=True))
           print(json.dumps({"audit_complete":True,"historical_results_modified":False,"new_model_requests":0}))
           PY
+      - name: Compare actual semantic requests and observation coverage of all terminal failures
+        run: |
+          python - <<'PY'
+          import os,json,sys,hashlib,re
+          from pathlib import Path
+          from collections import Counter
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from performance_semantic_review import review_prompt as perf_prompt
+          from code_semantic_review import review_prompt as code_prompt
+          from semantic_response_normalization import normalize_response,normalize_code_response
+          root=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
+          read=lambda p:json.loads(p.read_text())
+          for p in sorted(root.glob("boutique/*/*/native_*/reviews.json")):
+              journal=[json.loads(l) for l in (p.parent/"model.jsonl").read_text().splitlines() if l.strip()]
+              result=read(p.parent/"result.json")
+              rows=read(p.parent/"observations.json")
+              events=read(p)
+              if not events:
+                  continue
+              for j in journal:
+                  if j.get("request_kind")!="performance_semantic_shadow":
+                      continue
+                  packet=json.loads(j["prompt"].rsplit("\n",1)[-1])
+                  if packet.get("schema")=="bounded_incident_review_v3":
+                      continue
+                  perf=packet.get("schema")==2
+                  prompt=perf_prompt if perf else code_prompt
+                  validate=normalize_response if perf else normalize_code_response
+                  assert prompt(packet)==j["prompt"]
+                  assert hashlib.sha256(j["prompt"].encode()).hexdigest()==j["prompt_sha256"]
+                  assert packet["packet_id"]==j["packet_id"]
+                  names={packet.get("app")}
+                  names.update(v for o in rows for v in (o["arguments"].get("app_name"),o["arguments"].get("service_name"),o["arguments"].get("namespace")) if isinstance(v,str))
+                  def redact(s):
+                      if not isinstance(s,str): return None
+                      s=re.sub(r"(?i)(?:https?://|grpc://)\S+","[url]",s[:600])
+                      s=re.sub(r"(?i)\b(?:sk-|bearer\s+|api[_-]?key[=:]\s*)[A-Za-z0-9_.-]+","[credential]",s)
+                      s=re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b","[address]",s)
+                      s=re.sub(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}","[email]",s)
+                      for n in sorted((n for n in names if isinstance(n,str) and n),key=len,reverse=True):
+                          s=re.sub(r"(?<![\w.-])"+re.escape(n)+r"(?![\w.-])","[service]",s,flags=re.I)
+                      return s
+                  sources=[]
+                  for s in packet["sources"]:
+                      text=s.get("text")
+                      if text is None: text="\n".join(l[1] for l in s["lines"])
+                      sources.append({"path_sha256":hashlib.sha256(s["path"].encode()).hexdigest(),"source_sha256":hashlib.sha256(text.encode()).hexdigest(),"ref":s["ref"],"lines":len(text.splitlines()),"characters":len(text)})
+                  try: response=json.loads(j.get("text") or "")
+                  except (TypeError,ValueError): response=None
+                  checked=validate(packet,response) if j["finish_reason"]=="stop" else None
+                  report={"case":result["case"],"arm":p.parent.name,"round":j["round"],"schema":packet["schema"],
+                      "finish_reason":j["finish_reason"],"usage":j.get("usage"),"prompt_chars":len(j["prompt"]),
+                      "response_chars":len(j.get("text") or ""),"json_object":isinstance(response,dict),
+                      "validated":checked is not None,"source_scope":sources,
+                      "binding_refs":packet.get("binding_refs"),"verdict":response.get("verdict") if isinstance(response,dict) else None,
+                      "rationale_redacted":redact(response.get("rationale")) if isinstance(response,dict) else None,
+                      "file_assessments":[{"ref":r.get("ref"),"status":r.get("status"),"reason_redacted":redact(r.get("reason"))}
+                          for r in response.get("files",[]) if isinstance(r,dict)] if isinstance(response,dict) and isinstance(response.get("files"),list) else []}
+                  if perf:
+                      signal=packet["signal"]
+                      report["signal"]={k:signal.get(k) for k in ("ref","window","throttled_seconds_displayed","normal_cores","current_cores","latency_increases")}
+                      report["optional_context_types"]=[{"ref":o["ref"],"source":o["source"],"status":o.get("status"),"positive_cpu_limits_cores":o.get("positive_cpu_limits_cores"),"signal_count":len(o.get("signals",[]))} for o in packet.get("optional_context",{}).get("observations",[])]
+                  print(json.dumps({"semantic_input_comparison":report},sort_keys=True))
+              if result["status"]!="accept":
+                  final=events[-1]
+                  lead=final.get("lead_candidate") or {}
+                  info=final.get("diagnostic_obstacle") or {}
+                  print(json.dumps({"failed_trace_inventory":{"case":result["case"],"arm":p.parent.name,
+                      "status":result["status"],"candidate_cause":lead.get("root_cause"),
+                      "candidate_object_sha256":hashlib.sha256(str(lead.get("fault_object")).encode()).hexdigest(),
+                      "receipt_tools":dict(Counter(o["tool"] for o in rows)),
+                      "receipts":[{"step":o["step"],"tool":o["tool"],"arguments_sha256":hashlib.sha256(json.dumps(o["arguments"],sort_keys=True).encode()).hexdigest(),"observation_sha256":o["observation_sha256"],"error":bool(o["error"])} for o in rows],
+                      "obstacle_keys":sorted(info) if isinstance(info,dict) else [],
+                      "review_execution_failure":bool(final.get("review_execution_failure"))}},sort_keys=True))
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
