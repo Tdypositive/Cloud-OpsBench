@@ -20,7 +20,7 @@ from asrs_incident_bounded_review import QUALIFICATION
 def main():
     path=Path(sys.argv[1])
     mode=sys.argv[2]
-    assert mode in {"supported","undetermined","final_rejected"}
+    assert mode in {"supported","undetermined","final_rejected","final_invalid"}
     read=lambda name:json.loads((path/name).read_text())
     case=read("result.json")["case"]
     old=read("reviews.json")[-1]
@@ -78,7 +78,8 @@ def main():
             else:
                 assert "packet_id" not in p, "Unexpected comparison schema"
                 ids=[s["id"] for r in p["observations"] if r["status"]=="observed" for s in r["spans"]]
-                answer={"candidate_id":"C1","verdict":"supported" if mode!="final_rejected" else "insufficient",
+                answer={"candidate_id":"C2" if mode=="final_rejected" else "C1",
+                        "verdict":"insufficient" if mode=="final_invalid" else "supported",
                         "evidence_ids":ids[:3]}
                 kinds.append("numbered")
             content=json.dumps(answer)
@@ -98,7 +99,7 @@ def main():
         verify_isolation(isolation)
         events=json.loads((out/"reviews.json").read_text())
         terminal=events[-1]
-        expected="accept" if mode=="supported" else "abstain"
+        expected="accept" if mode=="supported" else "format_incomplete" if mode=="final_invalid" else "abstain"
         print(json.dumps({"incident_submit_smoke":{"mode":mode,"actual_status":result["status"],
             "expected_status":expected,"source_requests":kinds.count("source"),
             "incident_requests":kinds.count("incident"),"numbered_requests":kinds.count("numbered"),
@@ -112,6 +113,10 @@ def main():
         assert kinds.count("source")==kinds.count("incident")==1
         assert kinds.count("numbered")==int(mode!="undetermined")
         assert not any(e.get("strict_followups") for e in events)
+        if mode=="final_rejected":
+            assert terminal.get("asrs_decision",{}).get("reason")=="review_guard"
+        if mode=="final_invalid":
+            assert terminal.get("asrs_decision",{}).get("reason")=="numbered_review_unvalidated"
         if expected=="accept":
             assert terminal.get("verification")==QUALIFICATION
         plan=make_plan(ROOT,[case],cohort_digest=None,model="fixture",temperature=0,qwen=False,
