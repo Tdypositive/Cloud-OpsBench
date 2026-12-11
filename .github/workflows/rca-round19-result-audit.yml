@@ -590,6 +590,72 @@ jobs:
           assert count==4
           print(json.dumps({"performance24_audit_complete":True,"arms":count,"new_model_requests":0,"no_label_access":True}))
           PY
+      - name: Rebuild CDEA evidence frontier from actual historical performance receipts
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import os,json,sys,hashlib
+          from pathlib import Path
+          from types import SimpleNamespace
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from adapters import engine
+          from native_baseline import native_module
+          from evidence_ledger import EvidenceLedger
+          from native_cdea_acquisition import NativeCDEA
+          from native_semantic_acquisition import observed_signal_index
+          from cdea_workload_discovery import defer_performance_identity
+          from observation_helpers import action_key
+          root=Path.cwd()
+          archive=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
+          read=lambda p:json.loads(p.read_text())
+          cases=0
+          with engine(root) as rt:
+              native=native_module(root)
+              for p in sorted(archive.glob("boutique/performance/*/native_*/observations.json")):
+                  if p.parent.name not in {"native_cdea","native_cdea_asrs"}:continue
+                  case=read(p.parent/"result.json")["case"]
+                  system,category,name=case.split("/")
+                  trace=read(p.parent/"trace.json")
+                  registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
+                      system=native.TOOL_SYSTEM[system],fault_category=category))
+                  ledger=EvidenceLedger(trace["metadata"]["namespace"])
+                  acq=NativeCDEA(ledger,SimpleNamespace(remaining=200),registry,rt.component,rt.component.load_rules())
+                  advice=read(p.parent/"advice.json")
+                  historical={a["read"]["receipt"]["step"] for a in advice
+                      if a.get("status")=="read" and isinstance(a.get("read"),dict)
+                      and isinstance(a["read"].get("receipt"),dict)}
+                  report={"case":case,"arm":p.parent.name,"automatic_historical_reads":len(historical),
+                      "historical_actions_still_in_current_frontier":0,"historical_actions_not_in_current_frontier":0,
+                      "observed_alert_rows":None,"indexed_alert_rows":None,"initial_candidate_count":None}
+                  for r in read(p):
+                      assert hashlib.sha256(r["observation"].encode()).hexdigest()==r["observation_sha256"]
+                      if r["step"] in historical:
+                          evaluated=acq._evaluated_local()
+                          original_states=[(c.identity,dict(c.conditions)) for c,_ in evaluated]
+                          plan,deferred=acq._plan()
+                          assert [(c.identity,dict(c.conditions)) for c,_ in acq._evaluated_local()]==original_states
+                          checks=plan[1] if plan else []
+                          available={action_key(c.tool,c.arguments) for c in checks}
+                          key=action_key(r["tool"],r["arguments"])
+                          report["historical_actions_still_in_current_frontier" if key in available else
+                              "historical_actions_not_in_current_frontier"]+=1
+                      ledger.append(SimpleNamespace(step_id=r["step"],action_name=r["tool"],
+                          action_input=r["arguments"],observation=r["observation"],error=r["error"]))
+                      if r["tool"]=="GetAlerts" and not r["error"] and report["observed_alert_rows"] is None:
+                          from asrs_performance import performance_context
+                          ctx=performance_context(ledger,observable=True)
+                          index=observed_signal_index(ledger)
+                          report["observed_alert_rows"]=len(ctx["rows"])
+                          report["indexed_alert_rows"]=len((index or {}).get("rows",[]))
+                          assert report["observed_alert_rows"]==report["indexed_alert_rows"]
+                          rows=acq._evaluated_local()
+                          report["initial_candidate_count"]=len(rows)
+                          report["deferred_initial_identity_hypotheses"]=sum(defer_performance_identity(c,d) for c,d in rows)
+                  print(json.dumps({"cdea_frontier_replay":report,"no_model_requests":True,
+                      "not_measured_live_tool_savings":True},sort_keys=True))
+                  cases+=1
+          assert cases==4
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
