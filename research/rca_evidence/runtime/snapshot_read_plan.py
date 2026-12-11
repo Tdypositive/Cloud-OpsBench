@@ -72,6 +72,18 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             declared = (info.get("graded_binding_obligations", ()) if read_scope == "identity_discovery"
                         else info.get("next_check_obligations", ()) if read_scope == "local_condition" else ())
             targets = [k for k in "BML" if k in declared and k in unknown]
+            # A submitted lead can still request its own identity proof;
+            # do not automatically sweep unrelated aggregate-only scopes
+            # while recovering a different lead. Preserve material rivals.
+            if (material_only and candidate.identity!=proposed
+                    and not competition_mode and not early_rival
+                    and set(targets)=={"B"}):
+                from asrs_relations import assess_relation, Obligation
+                from cdea_workload_discovery import defer_performance_identity
+                blocking=(lead_row is not None and
+                    assess_relation(*lead_row,candidate,info).obligation==Obligation.BLOCKING)
+                if not blocking and defer_performance_identity(candidate,info):
+                    continue
         current, rejected = {}, 0
         for row in checks:
             # Validate each offer independently. Global deduplication before
