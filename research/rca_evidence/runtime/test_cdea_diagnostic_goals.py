@@ -233,3 +233,28 @@ class NativeQuestionExecutionTests(unittest.TestCase):
         self.assertEqual(calls,["GetServiceDependencies","GetErrorLogs"])
         self.assertEqual(acq.records[-1]["trigger"],"observed_dependency_opens_association")
         self.assertEqual(acq.records[-1]["selected_basis"]["declared_tests"],[])
+
+class QuestionRankingTests(unittest.TestCase):
+    def test_scope_priority_distinct_coverage_cost_and_tie(self):
+        from cdea_diagnostic_goals import rank_question_batches
+        rows=[{"rank":rank,"signature":(key,)} for key,rank in
+              [("z",(0,5,-1)),("b",(1,2,-2)),("a",(1,2,-2)),
+               ("c",(1,2,-1)),("d",(1,1,-1))]]
+        self.assertEqual([r["signature"][0] for r in rank_question_batches(rows)],["c","a","b","d","z"])
+
+    def test_association_plan_retains_alert_and_actual_path_references(self):
+        from cdea_diagnostic_goals import question_batches,rank_question_batches
+        ledger=DiagnosticGoalsTests().incident()
+        class LogArgs(BaseModel):
+            namespace:str
+            service_name:str
+        registry={"GetErrorLogs":SimpleNamespace(args_schema=LogArgs)}
+        batch,=rank_question_batches(question_batches(ledger,registry,1))
+        self.assertEqual(batch["rank"],(0,1,-1))
+        self.assertEqual(batch["plan"][1][0].evidence_refs,(5,6))
+        self.assertEqual(batch["plan"][2],[5,6])
+        # Duplicate path receipts do not increase the number of distinct
+        # question comparisons or the required tool reads.
+        add(ledger,"GetServiceDependencies",{"service_name":"entry"},tree("entry","└── demo"))
+        duplicate,=question_batches(ledger,registry,1)
+        self.assertEqual(duplicate["rank"],batch["rank"])
