@@ -189,6 +189,74 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 event["asrs_error"] = type(exc).__name__
                 return hold(state, step, event, "abstain", "Strict snapshot evidence validation failed.")
             if graded_bounded:
+                # When the full local source and incident inputs are already
+                # available, answer the two semantic questions once. Do not
+                # preempt any reachable evidence or candidate-revision path.
+                if (native_isolation and semantic_assisted and observable
+                        and choice.action==Action.ABSTAIN and result.get("terminal_status")=="stalled"
+                        and action is None and not event["strict_followups"]
+                        and self.agent.remaining>=2 and state.stop_reason!="run_failure"):
+                    from native_stop_recovery import reachability
+                    from merged_incident_review import prepare as prepare_merged
+                    from semantic_shadow import merged_available,assess_merged_incident
+                    from review_execution_policy import failure_status
+                    from asrs_incident_bounded_review import QUALIFICATION
+                    lead_row=next(((c,i) for c,i in evaluated if c.identity==proposed),None)
+                    if lead_row is not None:
+                        reach=reachability(evaluated,proposed,self.ledger,self.registry,result,
+                            remaining_tools=max(0,self.tools.remaining))
+                        args=dict(symptom=state.metadata.get("query"),strict_followups=event["strict_followups"])
+                        merged=prepare_merged(self.ledger,*lead_row,result,plan,reach,**args)["packet"]
+                        if merged is not None and merged_available(merged):
+                            event["native_gap_reachability"]=reach
+                            assessment=assess_merged_incident(state,merged,
+                                remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
+                                owner=getattr(self.agent,"model",None),review=self._semantic_review_view)
+                            event["merged_incident_review"]=assessment
+                            failed=failure_status(assessment)
+                            if failed is not None:
+                                event["review_execution_failure"]={"status":assessment["status"],"outcome":failed,
+                                    "request_round":assessment.get("request_round"),"native_acceptance_authorized":False}
+                                event["review_phase"]="merged_review_execution_failed"
+                                event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
+                                    terminal_status="review_execution_failed",reason=assessment["status"])
+                                return hold(state,step,event,failed,"ASRS merged review execution failed.")
+                            current=prepare_merged(self.ledger,*lead_row,result,plan,reach,**args)["packet"]
+                            if (current==merged and isinstance(assessment,dict)
+                                    and assessment.get("status")=="structurally_valid_merged_assessment"
+                                    and assessment.get("packet_id")==merged["packet_id"]
+                                    and assessment.get("eligible_for_bounded_decision_study") is True
+                                    and assessment.get("native_acceptance_authorized") is False):
+                                event["native_gate_before_semantic"]=result
+                                result=dict(result,decision="accept",eligible=[proposed],next_action=None,
+                                    reason="observable_incident_assisted",terminal_status="resolved_observable_incident",
+                                    qualification=QUALIFICATION)
+                                event["asrs_decision"]=result
+                                choice=transition(result,draft_fresh=True)
+                                if choice.action==Action.REVIEW:
+                                    event["review_phase"]="qualified_merged_incident_association"
+                                    before=len(self.ledger.entries)
+                                    review,_=self.request_review(state,packet,event)
+                                    review_state="invalid" if review is None else "changed" if len(self.ledger.entries)!=before else "rejected"
+                                    if review is not None and review_state!="changed":
+                                        event.update(verdict=review["verdict"],evidence=review["evidence"],
+                                            reviewed_candidate=packet.candidates[review["candidate_id"]])
+                                        if review["verdict"]=="supported" and review["candidate_id"]==lead["id"]:
+                                            review_state="matched"
+                                    choice=transition(result,draft_fresh=review_state!="changed",review_state=review_state)
+                                    if choice.action==Action.ACCEPT:
+                                        event.update(decision="accept",verification=QUALIFICATION,reason=result["reason"])
+                                        return step
+                                event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
+                                    terminal_status="stalled",reason=choice.reason)
+                                status="run_failure" if state.stop_reason=="run_failure" else "format_incomplete" if choice.reason=="numbered_review_unvalidated" else "abstain"
+                                return hold(state,step,event,status,"ASRS merged final review: "+choice.reason)
+                            # No resampling a completed undetermined comparison.
+                            # Preserve the actual assessment without promoting M/L/X.
+                            event["review_phase"]="merged_incident_undetermined"
+                            event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
+                                terminal_status="stalled",reason="merged_incident_association_unverified")
+                            return hold(state,step,event,"abstain","Snapshot ASRS: merged_incident_association_unverified")
                 if (choice.action == Action.ABSTAIN and observable and result.get("terminal_status") == "stalled"
                         and action is None):
                     from semantic_shadow import assess_shadow
