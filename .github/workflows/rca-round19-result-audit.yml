@@ -605,6 +605,7 @@ jobs:
           from native_semantic_acquisition import observed_signal_index
           from cdea_workload_discovery import defer_performance_identity
           from observation_helpers import action_key
+          from cdea_actions import validated_arguments
           root=Path.cwd()
           archive=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
           read=lambda p:json.loads(p.read_text())
@@ -636,7 +637,9 @@ jobs:
                           assert [(c.identity,dict(c.conditions)) for c,_ in acq._evaluated_local()]==original_states
                           checks=plan[1] if plan else []
                           available={action_key(c.tool,c.arguments) for c in checks}
-                          key=action_key(r["tool"],r["arguments"])
+                          args=validated_arguments(r["tool"],r["arguments"],registry,ledger.namespace)
+                          assert args is not None
+                          key=action_key(r["tool"],args)
                           report["historical_actions_still_in_current_frontier" if key in available else
                               "historical_actions_not_in_current_frontier"]+=1
                       ledger.append(SimpleNamespace(step_id=r["step"],action_name=r["tool"],
