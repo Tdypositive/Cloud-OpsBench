@@ -47,11 +47,8 @@ class IncidentAcceptanceTests(unittest.TestCase):
             reach or self.reach,symptom=self.symptom)
 
     def response(self,p):
-        w=p["incident_path_witnesses"][0]
         return {"packet_id":p["packet_id"],"verdict":"incident_association_supported",
-            "relation":"observed_dependency_path","material_alternative_present":False,
-            "citations":[{"ref":w["incident_ref"],"role":"incident","quote":w["request_error"]},
-                         {"ref":w["dependency_ref"],"role":"linkage","quote":"└── demo"}],
+            "witness_ids":[1],"material_alternative_present":False,
             "rationale":"Synthetic positive comparison, not a real incident judgment."}
 
     def test_input_requires_exhaustion_and_no_conflict(self):
@@ -82,6 +79,28 @@ class IncidentAcceptanceTests(unittest.TestCase):
             self.assertTrue(second["reused"])
             self.assertEqual(len(model.records),1)
 
+    def test_indexed_protocol_rejects_fabricated_duplicate_and_stale_ids(self):
+        from asrs_incident_bounded_review import validate_response
+        p=self.prepare()["packet"]
+        self.assertEqual(p["schema"],"bounded_incident_review_v2")
+        r=self.response(p)
+        checked=validate_response(p,r)
+        self.assertEqual(checked["selected_witnesses"],[p["incident_path_witnesses"][0]])
+        for change in ({"witness_ids":[]},{"witness_ids":[99999]},{"witness_ids":[1,1]},
+                       {"witness_ids":[True]},{"witness_ids":["1"]},{"packet_id":"stale"},
+                       {"material_alternative_present":True},{"relation":"observed_dependency_path"}):
+            self.assertIsNone(validate_response(p,r|change))
+        self.assertFalse(validate_response(p,r|{"verdict":"undetermined","witness_ids":[]})["eligible_for_bounded_decision_study"])
+        self.assertIsNone(validate_response(p,r|{"verdict":"undetermined"}))
+
+    def test_indexed_catalogue_must_reconstruct_even_if_digest_matches(self):
+        from asrs_incident_bounded_review import validate_response
+        from performance_semantic_review import digest
+        p=deepcopy(self.prepare()["packet"])
+        p["incident_path_witnesses"][0]["path"]=["fabricated","demo"]
+        p["packet_id"]=digest({k:v for k,v in p.items() if k!="packet_id"})
+        self.assertIsNone(validate_response(p,self.response(p)))
+
     def test_guard_reconstructs_both_review_packets(self):
         from asrs_incident_bounded_review import validate_response
         p=self.prepare()["packet"]
@@ -109,7 +128,7 @@ class IncidentAcceptanceTests(unittest.TestCase):
             (path/"model.jsonl").write_text("\n".join(json.dumps(r) for r in journal))
             verify_incident_result(path,"assisted",event)
             invalid=deepcopy(event)
-            invalid["bounded_incident_review"]["citations"][0]["quote"]="fabricated"
+            invalid["bounded_incident_review"]["selected_witnesses"][0]["path"]=["fabricated"]
             with self.assertRaises(ValueError):
                 verify_incident_result(path,"assisted",invalid)
             with self.assertRaises(ValueError):
