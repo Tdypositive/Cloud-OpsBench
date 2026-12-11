@@ -187,6 +187,32 @@ def verify_incident_result(path,mode,event):
     candidate,info=code_conditions(ledger,lead,observable=True)
     if dict(candidate.conditions)!=gate.get("conditions",{}).get(proposed):
         raise ValueError("Incident acceptance changed independent conditions")
+    merged=event.get("merged_incident_review")
+    if merged is not None:
+        from merged_incident_review import prepare as prepare_merged,review_prompt as merged_prompt,validate_response as validate_merged
+        reach=event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
+        packet=prepare_merged(ledger,candidate,info,before,event.get("runtime_plan"),reach,
+            symptom=trace["metadata"].get("query"),strict_followups=[])["packet"]
+        if (packet is None or merged.get("packet_id")!=packet["packet_id"]
+                or type(merged.get("request_round")) is not int
+                or event.get("performance_semantic_shadow") is not None
+                or event.get("bounded_incident_review") is not None):
+            raise ValueError("Missing or ambiguous merged comparison identity")
+        journal=[json.loads(line) for line in (path/"model.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        matches=[r for r in journal if r.get("round")==merged["request_round"]]
+        if (len(matches)!=1 or matches[0].get("request_kind")!="performance_semantic_shadow"
+                or matches[0].get("packet_id")!=packet["packet_id"]
+                or matches[0].get("status")!="received" or matches[0].get("finish_reason")!="stop"
+                or sha256(merged_prompt(packet).encode()).hexdigest()!=matches[0].get("prompt_sha256")):
+            raise ValueError("Missing charged merged review")
+        checked=validate_merged(packet,json.loads(matches[0]["text"]))
+        if (checked is None or not checked["eligible_for_bounded_decision_study"]
+                or any(merged.get(k)!=v for k,v in checked.items())):
+            raise ValueError("Merged source and incident assessments could not be replayed")
+        rounds=[a.get("model_call") for a in attempts]
+        if not all(type(r) is int for r in rounds) or not merged["request_round"]<min(rounds):
+            raise ValueError("Merged and final review request order invalid")
+        return
     source_packet=prepare_packet(ledger,candidate,info,source_only=True)["packet"]
     journal=[json.loads(line) for line in (path/"model.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     def charged(packet,assessment,prompt):
