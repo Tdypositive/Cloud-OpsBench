@@ -18,13 +18,10 @@ MAX_CONTEXT_CHARS=96000
 MAX_RECEIPTS=64
 QUALIFICATION="bounded_incident_association_not_causal_proof"
 
-def prepare(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict_followups=()):
-    grade=terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachability,
-                                     strict_followups=strict_followups)
-    if grade is None or grade["grade"]!="source_consistent_effect_unverified":
-        return {"status":"source_agreement_not_verified","packet":None}
+def incident_observations(ledger,symptom):
+    """Verify raw receipt identity, availability and bounded context."""
     if not isinstance(symptom,str) or not symptom.strip() or len(symptom)>4096:
-        return {"status":"incident_symptom_unavailable","packet":None}
+        return {"status":"incident_symptom_unavailable","observations":None}
     rows=[]
     refs=set()
     for e,step in zip(ledger.entries,ledger.steps,strict=True):
@@ -34,14 +31,25 @@ def prepare(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict
         ref=e["step"]
         if (type(ref) is not int or ref in refs or not isinstance(raw,str) or not raw.strip()
                 or sha256(raw.encode()).hexdigest()!=e["observation_sha256"]):
-            return {"status":"invalid_incident_receipt","packet":None}
+            return {"status":"invalid_incident_receipt","observations":None}
         refs.add(ref)
         rows.append({"ref":ref,"tool":e["tool"],"arguments":e["args"],
                      "observation":raw,"observation_sha256":e["observation_sha256"]})
     if not any(r["tool"] in INCIDENT_TOOLS for r in rows):
-        return {"status":"no_observed_incident_channel","packet":None}
+        return {"status":"no_observed_incident_channel","observations":None}
     if len(rows)>MAX_RECEIPTS or sum(len(r["observation"]) for r in rows)>MAX_CONTEXT_CHARS:
-        return {"status":"incident_context_limit","packet":None}
+        return {"status":"incident_context_limit","observations":None}
+    return {"status":"ready","observations":rows}
+
+def prepare(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict_followups=()):
+    grade=terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachability,
+                                     strict_followups=strict_followups)
+    if grade is None or grade["grade"]!="source_consistent_effect_unverified":
+        return {"status":"source_agreement_not_verified","packet":None}
+    context=incident_observations(ledger,symptom)
+    rows=context["observations"]
+    if rows is None:
+        return {"status":context["status"],"packet":None}
     # Keep original source spans, not model-authored descriptions or invented evidence.
     spans=[]
     for s in grade["source_indications"]:
