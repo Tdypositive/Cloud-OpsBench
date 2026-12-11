@@ -1,0 +1,196 @@
+name: Audit actual round 19 efficiency responses
+on:
+  push:
+    branches: [research/rca-asrs-review-reliability]
+    paths: ['.github/workflows/rca-round19-efficiency-response-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      EXPECTED_ARMS: '16'
+      EXPECTED_SHA: b323858d7ae78c7f30c47b58da3c183bded47c624383ea9649f70c418a466a1e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0e5952618f4d83a678c1324a08e8aff436d88d19
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48764168057
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round19-efficiency/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48764168057
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round19-efficiency/aggregate
+      - name: Verify encrypted archive and restore private original records
+        id: restore
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round19-efficiency"
+          expected=int(os.environ["EXPECTED_ARMS"])
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==expected and report["planned_arms"]==16
+          assert report["missing_arms"]==0 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==expected and manifest["planned_arms"]==16 and len(manifest["missing"])==0
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          assert json.loads((runs/"plan.json").read_text())==json.loads((base/"aggregate/plan.json").read_text())
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":expected,"new_model_requests":0}))
+          PY
+      - name: Verify protected original and run offline regressions
+        run: |
+          git diff --exit-code 94dbb6b7757766ea0119b46a6e9677abae280d56 HEAD -- agents benchmark process-label
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - uses: actions/download-artifact@v4
+        with:
+          name: round19-efficiency-review-plan
+          run-id: 48783661263
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round19-efficiency/frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: round19-efficiency-review-private-encrypted
+          run-id: 48784624067
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round19-efficiency/probe
+      - uses: actions/download-artifact@v4
+        with:
+          name: round19-efficiency-review-summary
+          run-id: 48784624067
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round19-efficiency/summary
+      - name: Verify actual eight responses and analyze merged review uncertainty
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,sys,hashlib,tarfile,subprocess,re
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from collections import Counter
+          sys.path.insert(0,"research/rca_evidence/audits")
+          from round19_efficiency_review_probe import prepare,engine,ROOT,sha
+          base=Path(os.environ["RUNNER_TEMP"])/"round19-efficiency"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          read=lambda p:json.loads(p.read_text())
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              sealed=base/"probe/efficiency-review-private.gpg"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  expected={"plan.json","summary.json"}|{f"{kind}-{i}.json" for i in range(1,9) for kind in ("attempt","response")}
+                  assert len(members)==len(expected) and {m.name for m in members}==expected and all(m.isfile() for m in members)
+                  assert sum(m.size for m in members)<100_000_000
+                  records={m.name:json.load(tar.extractfile(m)) for m in members}
+          with engine(ROOT):
+              plan,requests=prepare(base/"runs")
+              assert plan==records["plan.json"]==read(base/"frozen/efficiency-review-plan.json")
+              assert plan["plan_id"]=="615a84509e2ad3040dfcaac636fed5cb3a09a8a25846aea440bcd97844108c2d"
+              summary=records["summary.json"]
+              assert summary==read(base/"summary/summary.json") and summary["planned"]==summary["attempted"]==8
+              totals=Counter()
+              for i,(assignment,(prompt,validate)) in enumerate(zip(plan["requests"],requests,strict=True),1):
+                  r=records[f"response-{i}.json"]
+                  assert r["assignment"]==assignment==records[f"attempt-{i}.json"]["assignment"]
+                  assert r["prompt"]==prompt and sha(prompt)==assignment["prompt_sha256"]
+                  assert r["status"]=="received" and r["finish_reason"]=="stop"
+                  raw=json.loads(r["text"])
+                  checked=validate(raw)
+                  assert checked is not None and checked==r["validation"]
+                  assert r["usage"]==summary["records"][i-1]["usage"]
+                  totals["old"]+=assignment["old_total_tokens"]
+                  totals["new"]+=r["usage"]["total_tokens"]
+                  if assignment["kind"]=="merged":
+                      packet=json.loads(prompt.rsplit("\n",1)[-1])
+                      source=checked["source_assessment"]
+                      names={packet["candidate"].partition("@app/")[2]}
+                      names.update(v for row in packet["observations"] for v in row["arguments"].values() if isinstance(v,str) and len(v)>=2)
+                      for w in packet["incident_path_witnesses"]:
+                          names.update(v for v in w.get("path",[]) if isinstance(v,str))
+                      def redact(s):
+                          s=re.sub(r"(?i)(?:https?://|grpc://)\S+","[url]",s[:600])
+                          s=re.sub(r"(?i)\b(?:sk-|bearer\s+|api[_-]?key[=:]\s*)[A-Za-z0-9_.-]+","[credential]",s)
+                          s=re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b","[address]",s)
+                          s=re.sub(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}","[email]",s)
+                          for n in sorted((n for n in names if n),key=len,reverse=True):
+                              s=re.sub(r"(?<![\w.-])"+re.escape(n)+r"(?![\w.-])","[scope]",s,flags=re.I)
+                          return s
+                      print(json.dumps({"merged_uncertainty":{"arm":assignment["arm"],
+                          "source_consistent":checked["source_consistent"],
+                          "source_unknown_count":source["unknown_source_count"],
+                          "source_indicated_causes":sorted({v["cause"] for v in source["code_indications"]}),
+                          "material_alternative_present":raw["material_alternative_present"],
+                          "rationale_redacted":redact(raw["rationale"]),
+                          "source_rationale_redacted":redact(raw["source"]["rationale"]),
+                          "files":[{"ref":x["ref"],"status":x["status"],"cause":x["cause"],
+                              "reason_redacted":redact(x["reason"])} for x in raw["source"]["files"]],
+                          "witness_count":len(packet["incident_path_witnesses"]),
+                          "verdict":checked["verdict"],"old_verdict":assignment["old_verdict"]}},sort_keys=True))
+                  elif assignment["kind"]=="cpu":
+                      print(json.dumps({"cpu_replay":{"arm":assignment["arm"],"old_verdict":assignment["old_verdict"],
+                          "verdict":checked["verdict"],"unknown_sources":checked["unknown_source_count"],
+                          "code_indication_count":len(checked["code_indication_refs"])}},sort_keys=True))
+                  else:
+                      print(json.dumps({"final_replay":{"case":assignment["case"],"arm":assignment["arm"],
+                          "lead_supported":checked["lead_supported"],"evidence_count":checked["evidence_count"],
+                          "verdict":checked["verdict"]}},sort_keys=True))
+              assert totals=={"old":168106,"new":143130}
+              print(json.dumps({"efficiency_audit_complete":True,"verified_requests":8,"tokens":dict(totals),
+                  "sealed_sha256":hashlib.sha256(sealed.read_bytes()).hexdigest(),"historical_results_modified":False,
+                  "new_model_requests":0},sort_keys=True))
+          PY
+      - name: Remove private temporary data
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round19-efficiency"
