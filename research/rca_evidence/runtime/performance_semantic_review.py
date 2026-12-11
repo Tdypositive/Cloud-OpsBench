@@ -89,6 +89,21 @@ def observed_context(rows, app, namespace):
             "scope":"optional_context_not_causal_or_negative_evidence"}
 
 
+def local_comparison_context(context):
+    """Project inputs relevant to the local CPU-versus-code comparison.
+
+    A static leaf/downstream marker contains neither an abnormality nor an
+    observed request path. Keep it in the raw ledger for diagnostic planning,
+    but do not pay for a new local comparison solely because it was read.
+    Preserve conflicts and omission flags conservatively; a changed positive
+    log or configuration observation still changes the review identity.
+    """
+    return dict(context,observations=[r for r in context["observations"]
+        if not (r.get("source")=="GetServiceDependencies"
+                and r.get("scope")=="displayed_topology_not_request_trace"
+                and r.get("status") in {"displayed_leaf","displayed_downstream"})])
+
+
 def prepare_packet(ledger,candidate,info,*,protocol_version=3):
     if protocol_version not in (2,3):
         raise ValueError("Unknown performance comparison protocol")
@@ -151,6 +166,8 @@ def prepare_packet(ledger,candidate,info,*,protocol_version=3):
                       "displayed_source_listing_not_complete_deployed_code",
                       "same_window_coobservation_not_causal_order",
                       "optional_context_not_time_aligned_or_complete"]}
+    if protocol_version==3:
+        packet["optional_context"]=local_comparison_context(packet["optional_context"])
     if signal.get("scoped_alert_limits"):
         packet["signal"]["scoped_alert_limits"]=signal["scoped_alert_limits"]
     packet["packet_id"]=digest(packet)
@@ -227,8 +244,9 @@ def finite_observation_prompt(packet):
         "is indicated, report it rather than forcing a resource-pressure conclusion. "
         "If the signal has scoped_alert_limits, its validated row is local context only; "
         "omitted or unattributed rows cannot exclude other causes. Optional context contains "
-        "already observed positive logs, template limits or static topology; missing context "
-        "is not negative evidence. Do not claim log or topology time alignment. "
+        "already observed positive logs or template limits; ordinary static topology is handled "
+        "by the surrounding diagnostic process, not as a local causal discriminator. "
+        "Missing context is not negative evidence. Do not claim log time alignment. "
         "Return exactly one JSON object with packet_id, verdict "
         "(resource_pressure_more_supported, code_mechanism_indicated, or undetermined), "
         "signal_ref, files (one object per source: ref, status "
