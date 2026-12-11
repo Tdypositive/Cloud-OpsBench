@@ -460,6 +460,67 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             strict_followups=event["strict_followups"])
                         if grade is not None:
                             event["terminal_evidence_assessment"]=grade
+                            from asrs_incident_bounded_review import acceptance_input,acceptance_qualified,QUALIFICATION
+                            from semantic_shadow import assess_incident
+                            from review_execution_policy import failure_status
+                            reach=event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
+                            args=dict(symptom=state.metadata.get("query"),strict_followups=event["strict_followups"])
+                            bounded=acceptance_input(self.ledger,*lead_row,result,plan,
+                                event.get("performance_semantic_shadow"),reach,**args)
+                            incident_packet=bounded["packet"]
+                            event["incident_review_input_status"]=bounded["status"]
+                            if incident_packet is not None:
+                                # The existing native Submit must be fresh after all tool reads.
+                                # Never consume the review budget on a known stale draft.
+                                if event["strict_followups"] and self.agent.remaining>=3:
+                                    event["review_phase"]="deferred_incident_redraft"
+                                    event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                        terminal_status="need_more_evidence",reason="fresh_incident_draft_required")
+                                    self.pending={"reason":"New incident association observations require a fresh diagnosis. Inspect the recorded observations and submit only if justified."}
+                                    return hold(state,step,event,"continue",self.pending["reason"])
+                                if not event["strict_followups"] and self.agent.remaining>=2:
+                                    assessment=assess_incident(state,incident_packet,
+                                        remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
+                                        owner=getattr(self.agent,"model",None),review=self._semantic_review_view)
+                                    event["bounded_incident_review"]=assessment
+                                    failed=failure_status(assessment)
+                                    if failed is not None:
+                                        event["review_execution_failure"]={"status":assessment["status"],
+                                            "outcome":failed,"request_round":assessment.get("request_round"),
+                                            "native_acceptance_authorized":False}
+                                        event["review_phase"]="incident_review_execution_failed"
+                                        event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
+                                            terminal_status="review_execution_failed",reason=assessment["status"])
+                                        return hold(state,step,event,failed,"ASRS incident review execution failed.")
+                                    current=acceptance_input(self.ledger,*lead_row,result,plan,
+                                        event.get("performance_semantic_shadow"),reach,**args)["packet"]
+                                    if current==incident_packet and acceptance_qualified(current,assessment):
+                                        # This is a separate observable qualification, NOT a promotion
+                                        # of the native M/L/X conditions. Apply the ordinary final review.
+                                        event["native_gate_before_semantic"]=result
+                                        result=dict(result,decision="accept",eligible=[proposed],next_action=None,
+                                            reason="observable_incident_assisted",terminal_status="resolved_observable_incident",
+                                            qualification=QUALIFICATION)
+                                        event["asrs_decision"]=result
+                                        choice=transition(result,draft_fresh=True)
+                                        if choice.action==Action.REVIEW:
+                                            event["review_phase"]="qualified_incident_association"
+                                            before=len(self.ledger.entries)
+                                            review,_=self.request_review(state,packet,event)
+                                            review_state="invalid" if review is None else "changed" if len(self.ledger.entries)!=before else "rejected"
+                                            if review is not None and review_state!="changed":
+                                                event.update(verdict=review["verdict"],evidence=review["evidence"],
+                                                    reviewed_candidate=packet.candidates[review["candidate_id"]])
+                                                if review["verdict"]=="supported" and review["candidate_id"]==lead["id"]:
+                                                    review_state="matched"
+                                            choice=transition(result,draft_fresh=review_state!="changed",review_state=review_state)
+                                            if choice.action==Action.ACCEPT:
+                                                event.update(decision="accept",verification=QUALIFICATION,reason=result["reason"])
+                                                return step
+                                        event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
+                                            terminal_status="stalled",reason=choice.reason)
+                                        status="run_failure" if state.stop_reason=="run_failure" else "format_incomplete" if choice.reason=="numbered_review_unvalidated" else "abstain"
+                                        return hold(state,step,event,status,"ASRS incident final review: "+choice.reason)
                             event["review_phase"]="source_only_terminal"
                             event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
                                 terminal_status="stalled",reason=grade["grade"])
