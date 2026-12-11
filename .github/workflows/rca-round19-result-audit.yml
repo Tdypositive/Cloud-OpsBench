@@ -286,6 +286,44 @@ jobs:
                   count+=1
           assert count==3
           PY
+      - name: Measure exact reuse opportunities on historical CPU comparison inputs
+        working-directory: corrected
+        run: |
+          python - <<'PY'
+          import os,json,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from performance_semantic_review import digest,local_comparison_context
+          root=Path(os.environ["RUNNER_TEMP"])/"round19-audit/runs"
+          count=0
+          tokens=0
+          for p in sorted(root.glob("boutique/*/*/native_*/model.jsonl")):
+              seen=set()
+              for j in (json.loads(l) for l in p.read_text().splitlines() if l.strip()):
+                  if j.get("request_kind")!="performance_semantic_shadow":
+                      continue
+                  packet=json.loads(j["prompt"].rsplit("\n",1)[-1])
+                  if packet.get("schema")!=2: continue
+                  body={k:v for k,v in packet.items() if k!="packet_id"}
+                  body["schema"]=3
+                  body["optional_context"]=local_comparison_context(body["optional_context"])
+                  assert body["signal"]==packet["signal"] and body["sources"]==packet["sources"]
+                  assert body["binding_refs"]==packet["binding_refs"]
+                  assert body["optional_context"]["conflicting_requests_withheld"]==packet["optional_context"]["conflicting_requests_withheld"]
+                  key=digest(body)
+                  reusable=key in seen
+                  seen.add(key)
+                  if reusable:
+                      count+=1
+                      tokens+=j["usage"]["total_tokens"]
+                  print(json.dumps({"local_review_reuse_audit":{"arm":p.parent.name,
+                      "round":j["round"],"same_local_input_as_earlier_request":reusable,
+                      "original_tokens":j["usage"]["total_tokens"],
+                      "source_and_signal_preserved":True,"historical_outcome_modified":False}},sort_keys=True))
+          assert count==1 and tokens==5741
+          print(json.dumps({"avoidable_historical_requests":count,"historical_tokens_on_redundant_request":tokens,
+              "not_a_measured_live_saving":True,"new_model_requests":0},sort_keys=True))
+          PY
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
