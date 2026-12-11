@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "authorize_paid_efficiency_review_probe": true,
+  "revision": "0e5952618f4d83a678c1324a08e8aff436d88d19",
+  "plan_id": "615a84509e2ad3040dfcaac636fed5cb3a09a8a25846aea440bcd97844108c2d",
+  "maximum_requests": 8,
+  "preflight_run_id": 48783661263
+}
