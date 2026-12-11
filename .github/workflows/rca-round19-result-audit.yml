@@ -2,7 +2,7 @@ name: Round 19 complete paired result and stopping audit
 on:
   push:
     branches: [research/rca-asrs-review-reliability]
-    paths: ['.github/workflows/rca-round19-result-audit.yml']
+    paths: ['.github/workflows/rca-round19-result-audit.yml', 'research/rca_evidence/runtime/**']
 permissions:
   contents: read
   actions: read
