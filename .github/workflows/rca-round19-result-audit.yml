@@ -379,6 +379,15 @@ jobs:
               count+=1
           assert count==2
           PY
+      - name: Exercise native merged review submission and independent final gate
+        working-directory: corrected
+        env:
+          RCA_CAPTURE_MODEL_PROMPTS: '1'
+        run: |
+          source="$RUNNER_TEMP/round19-audit/runs/boutique/codedefect/79/native_asrs"
+          for mode in supported undetermined final_rejected final_invalid; do
+            python research/rca_evidence/runtime/native_incident_acceptance_smoke.py "$source" "$mode"
+          done
       - name: Remove private temporary data
         if: always()
         run: rm -rf "$RUNNER_TEMP/round19-audit"
