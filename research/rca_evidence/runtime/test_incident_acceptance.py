@@ -125,6 +125,37 @@ class IncidentAcceptanceTests(unittest.TestCase):
         self.assertIn("complete already observed",review_prompt(p))
         self.assertIn("Do not require unavailable direct execution proof",review_prompt(p))
 
+    def test_merged_review_preserves_original_evidence_and_both_validations(self):
+        from merged_incident_review import prepare,validate_response,review_prompt
+        from asrs_incident_bounded_review import validate_response as validate_legacy
+        p=prepare(self.ledger,self.c,self.i,self.gate,self.plan,self.reach,symptom=self.symptom)["packet"]
+        old=self.prepare()["packet"]
+        self.assertEqual(p["source_context"],old["source_context"])
+        self.assertEqual(p["observations"],old["observations"])
+        self.assertEqual(p["incident_path_witnesses"],old["incident_path_witnesses"])
+        self.assertEqual(p["conditions"],old["conditions"])
+        raw=self.response(old)
+        raw.update(packet_id=p["packet_id"],source=self.source_response)
+        checked=validate_response(p,raw)
+        self.assertEqual(checked["incident_assessment"],validate_legacy(old,self.response(old)))
+        self.assertTrue(checked["eligible_for_bounded_decision_study"])
+        self.assertFalse(checked["native_acceptance_authorized"])
+        self.assertIn("two semantic questions",review_prompt(p))
+        self.assertEqual(self.c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        for change in ({"witness_ids":[999]},{"witness_ids":[1,1]},{"material_alternative_present":True},
+                       {"packet_id":"stale"},{"source":dict(self.source_response,files=[])}):
+            self.assertIsNone(validate_response(p,raw|change))
+        missing=deepcopy(raw)
+        missing["source"]["files"][0].update(status="unknown",cause=None,line_start=None,line_end=None)
+        self.assertIsNone(validate_response(p,missing))
+        missing.update(verdict="undetermined",witness_ids=[])
+        self.assertFalse(validate_response(p,missing)["eligible_for_bounded_decision_study"])
+        for gate,reach,reads in ((self.gate|{"material_rivals":["other"]},self.reach,[]),
+                                 (self.gate,self.reach|{"state":"reachable"},[]),
+                                 (self.gate,self.reach,[{"status":"read"}])):
+            self.assertIsNone(prepare(self.ledger,self.c,self.i,gate,self.plan,reach,
+                symptom=self.symptom,strict_followups=reads)["packet"])
+
     def test_guard_reconstructs_both_review_packets(self):
         from asrs_incident_bounded_review import validate_response
         p=self.prepare()["packet"]
