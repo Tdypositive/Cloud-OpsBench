@@ -85,3 +85,64 @@ class DiagnosticGoalsTests(unittest.TestCase):
         ledger=self.incident()
         add(ledger,"GetServiceDependencies",{"service_name":"entry"},tree("entry","└── unrelated"))
         self.assertEqual(incident_log_offers(ledger),[])
+
+class PlacementQuestionTests(unittest.TestCase):
+    def setUp(self):
+        self.ledger=network_ledger()
+        class ResourceArgs(BaseModel):
+            namespace:str
+            resource_type:str
+            output_wide:bool=False
+            show_labels:bool=False
+            name:str=""
+        self.registry={"GetResources":SimpleNamespace(args_schema=ResourceArgs)}
+        self.wide={"namespace":"boutique","resource_type":"pods","output_wide":True}
+        self.labels={"namespace":"boutique","resource_type":"pods","show_labels":True}
+        self.wide_raw=("NAME READY STATUS RESTARTS AGE IP NODE NOMINATED NODE READINESS GATES\n"
+                      "arbitrary-pod 1/1 Running 0 5m 10.0.0.1 host-y <none> <none>\n")
+        self.label_raw=("NAME READY STATUS RESTARTS AGE LABELS\n"
+                       "arbitrary-pod 1/1 Running 0 5m app=demo,other=x\n")
+
+    def test_missing_two_input_batch_budget_and_dynamic_update(self):
+        from cdea_diagnostic_goals import placement_offers,placement_context,diagnostic_question_plan,diagnostic_questions
+        self.assertEqual(len(placement_offers(self.ledger)),2)
+        self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,1,None))
+        goal,plan=diagnostic_question_plan(self.ledger,self.registry,2,None)
+        self.assertEqual(goal,"network_scope_placement")
+        group=frozenset(c.signature for c in plan[1])
+        self.assertEqual(len(group),2)
+        self.assertTrue(all(c.read_groups==((group,group),) for c in plan[1]))
+        add(self.ledger,"GetResources",self.wide,self.wide_raw)
+        offer,=placement_offers(self.ledger)
+        self.assertEqual(offer["arguments"],self.labels)
+        self.assertEqual(placement_context(self.ledger)["app_nodes"],{})
+        self.assertIsNotNone(diagnostic_question_plan(self.ledger,self.registry,1,None))
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        self.assertEqual(placement_context(self.ledger)["app_nodes"],{"app/demo":["node/host-y"]})
+        self.assertEqual(placement_offers(self.ledger),[])
+        self.assertEqual(diagnostic_questions(self.ledger)[0]["placement_status"],"displayed_placement_available")
+        self.assertIn("not_service_routing",placement_context(self.ledger)["scope"])
+
+    def test_no_guess_from_pod_name_or_retry_failed_channel(self):
+        from cdea_diagnostic_goals import placement_offers,placement_context
+        add(self.ledger,"GetResources",self.wide,self.wide_raw.replace("arbitrary-pod","demo-abc"))
+        self.assertEqual(placement_context(self.ledger)["app_nodes"],{})
+        add(self.ledger,"GetResources",self.labels,"unavailable",error="failed")
+        self.assertEqual(placement_offers(self.ledger),[])
+
+    def test_conflicting_pod_placement_not_credited(self):
+        from cdea_diagnostic_goals import placement_context,placement_offers
+        add(self.ledger,"GetResources",self.wide,self.wide_raw)
+        add(self.ledger,"GetResources",self.wide,self.wide_raw.replace("host-y","host-z"))
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        self.assertEqual(placement_context(self.ledger)["conflicting_pod_count"],1)
+        self.assertEqual(placement_context(self.ledger)["app_nodes"],{})
+        self.assertEqual(placement_offers(self.ledger),[])
+
+    def test_preserve_explicit_mechanism_or_competition_obligations(self):
+        from cdea_actions import Check
+        from cdea_diagnostic_goals import diagnostic_question_plan
+        key=frozenset({"test"})
+        for checks in ([Check("validator_read","DescribeResource",{},condition_groups=((key,key,"M"),))],
+                       [Check("validator_read","DescribeResource",{},competition_groups=((key,key,("a","b")),))]):
+            self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,2,("existing",checks,[1])))
