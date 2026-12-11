@@ -1,0 +1,197 @@
+name: CDEA independent three-arm paid development
+on:
+  push:
+    branches: [research/rca-asrs-review-reliability]
+    paths: ['research/rca_evidence/cdea-independent-authorization.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-native-hard-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.ref_name == 'research/rca-asrs-review-reliability' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require exact newly added authorization marker
+        id: authorization
+        run: |
+          set -eu
+          marker=research/rca_evidence/cdea-independent-authorization.json
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$marker")"
+          python - <<'PY'
+          import json,os,re,subprocess,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/audits")
+          from cdea_independent_run import EXPECTED_MARKER_KEYS,OLD,NEW
+          m=json.loads(Path("research/rca_evidence/cdea-independent-authorization.json").read_text())
+          assert set(m)==EXPECTED_MARKER_KEYS and m["schema"]==1
+          assert m["authorize_paid_cdea_independent"] is True and m["encrypted_trace_archive_required"] is True
+          assert m["planned_runs"]==12 and m["old_revision"]==OLD and m["new_revision"]==NEW
+          assert re.fullmatch(r"[0-9a-f]{64}",m["contract_id"])
+          parent=subprocess.check_output(["git","rev-parse","HEAD^"],text=True).strip()
+          assert m["frozen_driver_revision"]==parent
+          assert type(m["preflight_run_id"]) is int and m["preflight_run_id"]>0
+          Path(os.environ["RUNNER_TEMP"],"cdea-marker.json").write_text(json.dumps(m))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("driver_revision="+parent+"\n")
+              f.write("preflight_run_id="+str(m["preflight_run_id"])+"\n")
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.authorization.outputs.driver_revision }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a3e5d2e8e7d245f1131d05ecf5019231a1a4345f
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3d2155a515c5f90fbff79e0860982742932ed647
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r candidate/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: cdea-independent-offline-contract
+          run-id: ${{ steps.authorization.outputs.preflight_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cdea-independent-plan
+      - name: Revalidate frozen plans, protected originals and exact authorization
+        run: |
+          python research/rca_evidence/audits/cdea_independent_run.py validate --workspace "$PWD" --plans "$RUNNER_TEMP/cdea-independent-plan"
+          python - <<'PY'
+          import os,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/audits")
+          from cdea_independent_run import read,authorize
+          tmp=Path(os.environ["RUNNER_TEMP"])
+          authorize(read(tmp/"cdea-independent-plan/contract.json"),tmp/"cdea-marker.json")
+          PY
+      - name: Verify separate provider and archive credentials and encrypt empty probe
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/audits")
+          from cdea_independent_run import read,prepare_run_dirs
+          p=Path(os.environ["RUNNER_TEMP"])
+          key=os.environ.pop("RCA_API_KEY","")
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert key.strip() and len(secret)>=16 and key!=secret and "\n" not in secret and "\r" not in secret
+          plans=p/"cdea-independent-plan"
+          prepare_run_dirs(plans,p/"cdea-encryption-probe",read(plans/"contract.json"))
+          PY
+          for rev in previous candidate; do
+            RCA_API_KEY='' python research/rca_evidence/audits/cdea_independent_run.py archive-one --root "$PWD/$rev" --runs "$RUNNER_TEMP/cdea-encryption-probe/$rev" --out "$RUNNER_TEMP/cdea-encryption-probe/$rev.gpg"
+          done
+          rm -rf "$RUNNER_TEMP/cdea-encryption-probe"
+      - name: Execute exactly twelve authorized native workers
+        id: pilot
+        timeout-minutes: 300
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          umask 077
+          python -u research/rca_evidence/audits/cdea_independent_run.py run --workspace "$PWD" --plans "$RUNNER_TEMP/cdea-independent-plan" --out "$RUNNER_TEMP/cdea-independent-runs" --marker "$RUNNER_TEMP/cdea-marker.json"
+      - name: Encrypt and verify original replay archives before scoring
+        id: archive
+        if: always() && steps.pilot.outcome != 'skipped' && steps.pilot.outcome != ''
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/cdea-independent-results"
+          mkdir "$out"
+          for rev in previous candidate; do
+            python research/rca_evidence/audits/cdea_independent_run.py archive-one --root "$PWD/$rev" --runs "$RUNNER_TEMP/cdea-independent-runs/$rev" --out "$out/$rev.gpg" > "$out/$rev-archive.json"
+            cat "$out/$rev-archive.json"
+          done
+          cp "$RUNNER_TEMP/cdea-independent-runs/contract.json" "$out/contract.json"
+          cp "$RUNNER_TEMP/cdea-independent-runs/events.jsonl" "$out/events.jsonl"
+          cp "$RUNNER_TEMP/cdea-independent-plan/"{old-plan,new-plan,cohort}.json "$out/"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.archive.outcome == 'success'
+        with:
+          name: cdea-independent-encrypted-replay
+          path: |
+            ${{ runner.temp }}/cdea-independent-results/previous.gpg
+            ${{ runner.temp }}/cdea-independent-results/candidate.gpg
+            ${{ runner.temp }}/cdea-independent-results/*-archive.json
+            ${{ runner.temp }}/cdea-independent-results/contract.json
+            ${{ runner.temp }}/cdea-independent-results/events.jsonl
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score only selected native arms and build paired analysis
+        id: evaluate
+        if: always() && steps.archive.outcome == 'success'
+        run: |
+          umask 077
+          for rev in previous candidate; do
+            python research/rca_evidence/audits/cdea_independent_run.py evaluate-one --root "$PWD/$rev" --runs "$RUNNER_TEMP/cdea-independent-runs/$rev" --out "$RUNNER_TEMP/cdea-independent-runs/$rev-private-analysis.json"
+          done
+          python research/rca_evidence/audits/cdea_independent_run.py aggregate --runs "$RUNNER_TEMP/cdea-independent-runs" --out "$RUNNER_TEMP/cdea-independent-results" --parts "$RUNNER_TEMP/cdea-independent-runs/"{previous,candidate}-private-analysis.json
+      - name: Encrypt independent review inputs and identity mapping separately
+        id: blind
+        if: always() && steps.evaluate.outcome == 'success'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python candidate/research/rca_evidence/runtime/hard_pilot_analysis.py seal-reviews --directory "$RUNNER_TEMP/cdea-independent-results/blind-review" --out "$RUNNER_TEMP/cdea-independent-results/sealed-review"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.blind.outcome == 'success'
+        with:
+          name: cdea-independent-blinded-encrypted
+          path: ${{ runner.temp }}/cdea-independent-results/sealed-review/blinded.json.gpg
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.blind.outcome == 'success'
+        with:
+          name: cdea-independent-mapping-encrypted
+          path: ${{ runner.temp }}/cdea-independent-results/sealed-review/mapping.json.gpg
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.evaluate.outcome == 'success'
+        with:
+          name: cdea-independent-development-results
+          path: |
+            ${{ runner.temp }}/cdea-independent-results/score.json
+            ${{ runner.temp }}/cdea-independent-results/*-archive.json
+            ${{ runner.temp }}/cdea-independent-results/events.jsonl
+            ${{ runner.temp }}/cdea-independent-results/contract.json
+            ${{ runner.temp }}/cdea-independent-results/*-plan.json
+            ${{ runner.temp }}/cdea-independent-results/cohort.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Require complete authorized matrix
+        if: always() && steps.evaluate.outcome == 'success'
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"],"cdea-independent-results")
+          s=json.loads((p/"score.json").read_text())
+          a=[json.loads((p/(r+"-archive.json")).read_text()) for r in ("previous","candidate")]
+          assert s["completed"]==s["planned"]==12 and s["common_scored_cases"]==4
+          assert sum(r["selected_complete"] for r in a)==12 and all(r["byte_exact_roundtrip"] and r["encrypted"] for r in a)
+          assert (p/"sealed-review/blinded.json.gpg").is_file() and (p/"sealed-review/mapping.json.gpg").is_file()
+          PY
+      - name: Clean private plaintext
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/cdea-independent-plan" "$RUNNER_TEMP/cdea-independent-runs" "$RUNNER_TEMP/cdea-independent-results" "$RUNNER_TEMP/cdea-encryption-probe" "$RUNNER_TEMP/cdea-marker.json"
