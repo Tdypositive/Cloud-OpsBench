@@ -49,7 +49,26 @@ def main():
         if kw.get("response_format"):
             p=json.loads(prompt.rsplit("\n",1)[-1])
             schema=p.get("schema")
-            if schema=="code_source_hypothesis_v1":
+            if schema=="merged_source_incident_v1":
+                sctx=p["source_context"]
+                files=[]
+                for s in sctx["sources"]:
+                    i=indications.get(s["path"])
+                    if i:
+                        assert sha256("\n".join(line for _,line in s["lines"][i["line_start"]-1:i["line_end"]]).encode()).hexdigest()==i["source_span_sha256"]
+                    files.append({"ref":s["ref"],"status":"mechanism_indicated" if i else "no_specific_mechanism",
+                        "cause":i["cause"] if i else None,"line_start":i["line_start"] if i else None,
+                        "line_end":i["line_end"] if i else None,"reason":"Controlled fixture."})
+                w=p["incident_path_witnesses"][0]
+                assert w["target"]==target
+                answer={"packet_id":p["packet_id"],"source":{"packet_id":sctx["packet_id"],"verdict":"undetermined",
+                    "selected_cause":None,"effect_id":None,"effect_quote":None,"files":files,"rationale":"Controlled fixture."},
+                    "verdict":"incident_association_supported","witness_ids":[w["witness_id"]],
+                    "material_alternative_present":False,"rationale":"Controlled fixture."}
+                if mode=="undetermined":
+                    answer.update(verdict="undetermined",witness_ids=[])
+                kinds.append("merged")
+            elif schema=="code_source_hypothesis_v1":
                 files=[]
                 for s in p["sources"]:
                     i=indications.get(s["path"])
@@ -98,7 +117,7 @@ def main():
         expected="accept" if mode=="supported" else "format_incomplete" if mode=="final_invalid" else "abstain"
         print(json.dumps({"incident_submit_smoke":{"mode":mode,"actual_status":result["status"],
             "expected_status":expected,"source_requests":kinds.count("source"),
-            "incident_requests":kinds.count("incident"),"numbered_requests":kinds.count("numbered"),
+            "incident_requests":kinds.count("incident"),"merged_requests":kinds.count("merged"),"numbered_requests":kinds.count("numbered"),
             "phase":terminal.get("review_phase"),"reason":terminal.get("reason"),
             "gate_reason":terminal.get("asrs_decision",{}).get("reason"),
             "native_conditions":terminal.get("asrs_decision",{}).get("conditions",{}).get(
@@ -106,7 +125,8 @@ def main():
             "automatic_reads":sum(e["step"]<0 for e in json.loads((out/"ledger.json").read_text())),
             "new_model_requests":0}},sort_keys=True),flush=True)
         assert result["status"]==expected
-        assert kinds.count("source")==kinds.count("incident")==1
+        assert kinds.count("merged")==1
+        assert kinds.count("source")==kinds.count("incident")==0
         assert kinds.count("numbered")==int(mode!="undetermined")
         assert not any(e.get("strict_followups") for e in events)
         if mode=="final_rejected":
