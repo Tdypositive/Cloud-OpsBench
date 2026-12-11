@@ -71,6 +71,26 @@ class SemanticReviewTest(unittest.TestCase):
                             i.get("semantic_review_readiness",{}).get("status")=="ready_for_semantic_review"
                             for c,i in evaluated))
 
+    def test_finite_observation_protocol_preserves_evidence_and_legacy_prompt(self):
+        ledger,c,info=self.fixture()
+        legacy=prepare_packet(ledger,c,info,protocol_version=2)["packet"]
+        current=prepare_packet(ledger,c,info)["packet"]
+        self.assertEqual(current["schema"],3)
+        self.assertNotEqual(current["packet_id"],legacy["packet_id"])
+        self.assertEqual({k:v for k,v in current.items() if k not in {"schema","packet_id"}},
+                         {k:v for k,v in legacy.items() if k not in {"schema","packet_id"}})
+        self.assertIn("If competing explanations remain plausible",review_prompt(legacy))
+        self.assertIn("Unobserved hypothetical rivals",review_prompt(current))
+        self.assertIn("material",review_prompt(current))
+        self.assertIsNone(validate_response(current,self.answer(legacy)))
+        self.assertIsNotNone(validate_response(legacy,self.answer(legacy)))
+        a=self.answer(current)
+        a["files"][0]["status"]="unknown"
+        self.assertIsNone(validate_response(current,a))
+        a["verdict"]="undetermined"
+        self.assertIsNotNone(validate_response(current,a))
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+
     def test_response_requires_complete_unique_scope_and_packet_binding(self):
         p=self.packet()
         answer=self.answer(p)
