@@ -223,6 +223,114 @@ jobs:
               print(json.dumps({"placement_survey":dict(totals),"new_model_requests":0,
                   "no_label_access":True,"not_live_counterfactual":True},sort_keys=True))
           PY
+      - name: Execute admitted diagnostic question batches through actual CDEA runtime using snapshot tools
+        run: |
+          python - <<'PY'
+          import json,os,sys,io
+          from pathlib import Path
+          from types import SimpleNamespace
+          from collections import Counter
+          from contextlib import redirect_stdout,redirect_stderr
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from adapters import engine
+          from native_baseline import native_module
+          from native_cdea_acquisition import NativeCDEA
+          from evidence_ledger import EvidenceLedger
+          from cdea_diagnostic_goals import network_questions,placement_context,question_batches,rank_question_batches
+          from cdea import advice_decision
+          root=Path.cwd()
+          archive=Path(os.environ["RUNNER_TEMP"])/"round20-audit/runs"
+          read=lambda p:json.loads(p.read_text())
+          class SnapshotTools:
+              def __init__(self,executor,budget):
+                  self.executor=executor
+                  self.remaining=budget
+                  self.calls=0
+                  self.reused={}
+                  self.rejected={}
+              def execute(self,tool,args):
+                  assert self.remaining>0
+                  self.calls+=1
+                  self.remaining-=1
+                  with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                      return self.executor.execute(tool,args)
+          def append(ledger,step,tool,args,raw,error):
+              ledger.append(SimpleNamespace(step_id=step,action_name=tool,action_input=args,observation=raw,error=error))
+          totals=Counter()
+          with engine(root) as rt:
+              native=native_module(root)
+              rules=rt.component.load_rules()
+              for path in sorted((root/"benchmark/boutique/performance").glob("*/tool_cache.json")):
+                  with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(path.parent),
+                          system=native.TOOL_SYSTEM["boutique"],fault_category="performance"))
+                      executor=native.ToolExecutor(registry)
+                      obs=executor.execute("GetAlerts",{})
+                  assert not obs["error"]
+                  ledger=EvidenceLedger(native.DEFAULT_NAMESPACE["boutique"])
+                  append(ledger,1,"GetAlerts",{},obs["observation"],None)
+                  if not network_questions(ledger):continue
+                  tools=SnapshotTools(executor,2)
+                  planner=NativeCDEA(ledger,tools,registry,rt.component,rules)
+                  plan,_=planner._plan()
+                  totals["network_snapshots"]+=1
+                  if not plan or plan[0]!="CDEA diagnostic question: network_scope_placement":
+                      totals["higher_priority_or_no_plan"]+=1
+                      continue
+                  result=planner.advance(1)
+                  assert result and result["status"]=="read"
+                  assert tools.calls==len(ledger.entries)-1
+                  assert tools.calls<=2
+                  assert all(not (r.get("selected_basis") or {}).get("declared_tests")
+                             for r in planner.records if r.get("diagnostic_question"))
+                  after=placement_context(ledger)
+                  totals["runtime_scope_batches_started"]+=1
+                  totals["runtime_scope_batches_completed"]+=int(tools.calls==2 and bool(after["app_nodes"]))
+                  totals["charged_snapshot_reads"]+=tools.calls
+                  print(json.dumps({"runtime_scope_batch":{"snapshot":path.parent.name,"reads":tools.calls,
+                      "mapped_apps":len(after["app_nodes"]),"statuses":[e["status"] for e in ledger.entries[1:]],
+                      "continuations":sum(r.get("trigger")=="diagnostic_question_batch_continuation" for r in planner.records)}},sort_keys=True))
+              # Replay actual history without future receipts. Once the new
+              # planner selects a request association goal, execute that
+              # exact selection against the read-only archived snapshot.
+              for p in sorted(archive.glob("boutique/*/*/native_cdea*/observations.json")):
+                  case=read(p.parent/"result.json")["case"]
+                  system,category,_=case.split("/")
+                  with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(root/"benchmark"/case),
+                          system=native.TOOL_SYSTEM[system],fault_category=category))
+                      executor=native.ToolExecutor(registry)
+                  ledger=EvidenceLedger(read(p.parent/"trace.json")["metadata"]["namespace"])
+                  for r in read(p):
+                      batches=rank_question_batches(question_batches(ledger,registry,200))
+                      if len(batches)>1:
+                          pool={c.signature:c for b in batches for c in b["plan"][1]}
+                          assert len(pool)==sum(len(b["plan"][1]) for b in batches)
+                          direct=advice_decision("same admitted diagnostic question pool",list(pool.values()),200,"direct_fill")
+                          selected=advice_decision(batches[0]["plan"][0],batches[0]["plan"][1],200,"cdea")
+                          totals["multi_question_prefixes"]+=1
+                          totals["question_ranking_differs_from_direct_fill"]+=int(direct["selected"]!=selected["selected"])
+                      if ledger.entries:
+                          tools=SnapshotTools(executor,1)
+                          planner=NativeCDEA(ledger,tools,registry,rt.component,rules)
+                          plan,_=planner._plan()
+                          if plan and plan[0]=="CDEA diagnostic question: request_effect_association":
+                              record={"status":"no_admitted_read","read":None}
+                              planner.records.append(record)
+                              result=planner._acquire(record,1,recovery=False)
+                              assert result and result["status"]=="read" and tools.calls==1
+                              assert result["receipt"]["tool"]=="GetErrorLogs"
+                              assert len(record["selected_basis"]["basis_refs"])>=2
+                              totals["runtime_association_reads"]+=1
+                              totals["runtime_association_observed"]+=int(result["receipt"]["status"]=="observed")
+                              print(json.dumps({"runtime_association_read":{"case":case,"arm":p.parent.name,
+                                  "before_step":r["step"],"basis_refs":record["selected_basis"]["basis_refs"],
+                                  "status":result["receipt"]["status"]}},sort_keys=True))
+                              break
+                      append(ledger,r["step"],r["tool"],r["arguments"],r["observation"],r["error"])
+          print(json.dumps({"runtime_question_execution_audit":dict(totals),"snapshot_only":True,
+              "new_model_requests":0,"not_live_counterfactual":True},sort_keys=True))
+          PY
       - name: Clean private records
         if: always()
         run: rm -rf "$RUNNER_TEMP/round20-audit"
