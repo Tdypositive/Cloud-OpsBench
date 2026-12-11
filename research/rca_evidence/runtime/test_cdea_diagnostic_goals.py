@@ -146,3 +146,90 @@ class PlacementQuestionTests(unittest.TestCase):
         for checks in ([Check("validator_read","DescribeResource",{},condition_groups=((key,key,"M"),))],
                        [Check("validator_read","DescribeResource",{},competition_groups=((key,key,("a","b")),))]):
             self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,2,("existing",checks,[1])))
+
+class NativeQuestionExecutionTests(unittest.TestCase):
+    """Run actual _acquire and execute_planned_read with charged fake returns."""
+    setUp=PlacementQuestionTests.setUp
+
+    def executor(self,fail_first=False):
+        from native_cdea_acquisition import NativeCDEA
+        class Tools:
+            calls=0
+            reused={}
+            rejected={}
+            remaining=2
+        tools=Tools()
+        calls=[]
+        def execute(tool,args):
+            calls.append((tool,args))
+            tools.calls+=1
+            tools.remaining-=1
+            if fail_first and tools.calls==1:
+                return {"observation":"Error: unavailable","error":"failed"}
+            return {"observation":self.label_raw if args.get("show_labels") else self.wide_raw,"error":None}
+        tools.execute=execute
+        self.registry["GetAlerts"]=SimpleNamespace(args_schema=None)
+        return NativeCDEA(self.ledger,tools,self.registry,None,{}),calls
+
+    def run_acquisition(self,acq):
+        import sys
+        from unittest.mock import patch
+        def append(ledger,tool,args,raw,error):
+            ledger.append(SimpleNamespace(step_id=-len(ledger.entries),action_name=tool,
+                                          action_input=args,observation=raw,error=error))
+        with patch("native_cdea_acquisition.evaluate_snapshot_candidates",return_value=[]), \
+             patch("native_cdea_acquisition.candidate_choices",return_value=None), \
+             patch.dict(sys.modules,{"shared_gap_loop":SimpleNamespace(append_observation=append)}):
+            return acq.advance(1)
+
+    def test_actual_two_input_group_completed_before_next_model(self):
+        from cdea_diagnostic_goals import placement_context
+        acq,calls=self.executor()
+        read=self.run_acquisition(acq)
+        self.assertEqual(read["status"],"read")
+        self.assertEqual(acq.tools.calls,2)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(placement_context(self.ledger)["app_nodes"],{"app/demo":["node/host-y"]})
+        self.assertEqual(acq.records[-1]["trigger"],"diagnostic_question_batch_continuation")
+        self.assertEqual(acq.records[-1]["selected_basis"]["declared_tests"],[])
+        self.assertEqual(len(self.ledger.entries),3)
+
+    def test_failed_first_read_does_not_continue_or_retry(self):
+        acq,calls=self.executor(fail_first=True)
+        self.assertEqual(self.run_acquisition(acq)["status"],"read")
+        self.assertEqual(len(calls),1)
+        self.assertEqual(self.ledger.entries[-1]["status"],"error")
+        self.assertIsNone(self.run_acquisition(acq))
+
+    def test_actual_topology_opens_association_before_next_model(self):
+        from native_cdea_acquisition import NativeCDEA
+        import sys
+        from unittest.mock import patch
+        ledger=DiagnosticGoalsTests().incident(False)
+        class DependencyArgs(BaseModel):
+            service_name:str
+        class LogArgs(DependencyArgs):
+            namespace:str
+        registry={"GetServiceDependencies":SimpleNamespace(args_schema=DependencyArgs),
+                  "GetErrorLogs":SimpleNamespace(args_schema=LogArgs),
+                  "GetAlerts":SimpleNamespace(args_schema=None)}
+        calls=[]
+        tools=SimpleNamespace(remaining=2,calls=0,reused={},rejected={})
+        def execute(tool,args):
+            calls.append(tool)
+            tools.calls+=1
+            tools.remaining-=1
+            return {"observation":tree("entry","└── demo") if tool=="GetServiceDependencies" else "Request error: downstream operation failed","error":None}
+        def append(ledger,tool,args,raw,error):
+            ledger.append(SimpleNamespace(step_id=-len(ledger.entries),action_name=tool,
+                                          action_input=args,observation=raw,error=error))
+        tools.execute=execute
+        acq=NativeCDEA(ledger,tools,registry,None,{})
+        with patch("native_cdea_acquisition.evaluate_snapshot_candidates",return_value=[]), \
+             patch("native_cdea_acquisition.candidate_choices",return_value=None), \
+             patch.dict(sys.modules,{"shared_gap_loop":SimpleNamespace(append_observation=append)}):
+            read=acq.complete_effect_context(1)
+        self.assertEqual(read["status"],"read")
+        self.assertEqual(calls,["GetServiceDependencies","GetErrorLogs"])
+        self.assertEqual(acq.records[-1]["trigger"],"observed_dependency_opens_association")
+        self.assertEqual(acq.records[-1]["selected_basis"]["declared_tests"],[])
