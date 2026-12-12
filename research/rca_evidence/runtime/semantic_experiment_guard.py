@@ -17,10 +17,17 @@ def verify_semantic_result(path, mode, result, events):
     execution=json.loads((path/"execution.json").read_text(encoding="utf-8"))
     if execution.get("semantic_mode")!=mode:
         raise ValueError("Missing or mismatched semantic mode marker")
+    policy=execution.get("asrs_policy_version","observable_semantic_assisted_v1")
+    if policy not in {"observable_semantic_assisted_v1","ranked_observable_v1"}:
+        raise ValueError("Unknown frozen ASRS policy marker")
+    if policy=="ranked_observable_v1" and (mode!="assisted" or result.get("asrs_policy_version")!=policy):
+        raise ValueError("Ranked ASRS execution marker mismatch")
+    if policy!="ranked_observable_v1" and result.get("asrs_policy_version")=="ranked_observable_v1":
+        raise ValueError("Unexpected ranked ASRS result")
     for event in events:
         active=event.get("experimental_stop_policy")
         if event.get("asrs_policy")=="observable_sufficient":
-            if (active=="observable_semantic_assisted_v1") != (mode=="assisted"):
+            if active != (policy if mode=="assisted" else None):
                 raise ValueError("Semantic policy marker does not match assigned mode")
         if mode!="assisted" and "native_gate_before_semantic" in event:
             raise ValueError("Shadow arm activated semantic stopping")
@@ -32,6 +39,11 @@ def verify_semantic_result(path, mode, result, events):
     gate=event.get("asrs_decision",{})
     from code_semantic_review import QUALIFICATION as CODE_QUALIFICATION
     from asrs_incident_bounded_review import QUALIFICATION as INCIDENT_QUALIFICATION
+    from asrs_ranked_stop import QUALIFICATION as RANKED_QUALIFICATION
+    if gate.get("qualification")==RANKED_QUALIFICATION:
+        if policy!="ranked_observable_v1":
+            raise ValueError("Ranked submission outside its frozen policy")
+        return verify_incident_result(path,mode,event,ranked_mode=True)
     if gate.get("qualification")==INCIDENT_QUALIFICATION:
         return verify_incident_result(path,mode,event)
     if gate.get("qualification")==CODE_QUALIFICATION:
@@ -145,7 +157,7 @@ def verify_code_result(path,mode,event):
             or packet_qualification(packet,checked,candidate).get("qualified") is not True):
         raise ValueError("Code semantic response is not a valid matched comparison")
 
-def verify_incident_result(path,mode,event):
+def verify_incident_result(path,mode,event,*,ranked_mode=False):
     """Replay charged source and incident comparisons from original receipts.
 
     The additional qualification is an observed association, not independent
@@ -166,11 +178,16 @@ def verify_incident_result(path,mode,event):
     incident=event.get("bounded_incident_review") or {}
     lead=event.get("lead_candidate") or {}
     attempts=event.get("review_attempts") or []
+    import asrs_ranked_stop as ranked
+    qualification=ranked.QUALIFICATION if ranked_mode else QUALIFICATION
+    terminal="best_supported_draft" if ranked_mode else "resolved_observable_incident"
+    reason="ranked_incident_draft" if ranked_mode else "observable_incident_assisted"
     if (mode!="assisted" or gate.get("decision")!="accept"
-            or gate.get("terminal_status")!="resolved_observable_incident"
-            or gate.get("reason")!="observable_incident_assisted"
+            or gate.get("qualification")!=qualification
+            or gate.get("terminal_status")!=terminal
+            or gate.get("reason")!=reason
             or gate.get("eligible")!=[proposed] or event.get("decision")!="accept"
-            or event.get("verification")!=QUALIFICATION or event.get("strict_followups")!=[]
+            or event.get("verification")!=qualification or event.get("strict_followups")!=[]
             or before.get("proposed")!=proposed or before.get("conditions")!=gate.get("conditions")
             or proposed!=str(lead.get("root_cause"))+"@"+str(lead.get("fault_object"))
             or event.get("verdict")!="supported" or not event.get("evidence")
@@ -189,6 +206,8 @@ def verify_incident_result(path,mode,event):
         raise ValueError("Incident acceptance changed independent conditions")
     merged=event.get("merged_incident_review")
     if merged is not None:
+        if ranked_mode:
+            raise ValueError("Ranked submission requires its own charged comparison")
         from merged_incident_review import prepare as prepare_merged,review_prompt as merged_prompt,validate_response as validate_merged
         reach=event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
         packet=prepare_merged(ledger,candidate,info,before,event.get("runtime_plan"),reach,
@@ -230,11 +249,20 @@ def verify_incident_result(path,mode,event):
         raise ValueError("Source mechanism comparison was not replayed")
     reach=event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
     packet=acceptance_input(ledger,candidate,info,before,event.get("runtime_plan"),source,reach,
-        symptom=trace["metadata"].get("query"),strict_followups=[])["packet"]
+        symptom=trace["metadata"].get("query"),strict_followups=[],best_effort=ranked_mode)["packet"]
     checked=validate_response(packet,charged(packet,incident,review_prompt))
-    if (checked is None or any(incident.get(k)!=v for k,v in checked.items())
-            or not acceptance_qualified(packet,incident)):
+    qualified=(ranked.qualified(packet,incident) if ranked_mode else acceptance_qualified(packet,incident))
+    if (checked is None or any(incident.get(k)!=v for k,v in checked.items()) or not qualified):
         raise ValueError("Incident association comparison was not replayed")
+    if ranked_mode:
+        expected={"candidate":proposed,"conditions":dict(candidate.conditions),
+                  "confirmed":False,"packet_id":packet["packet_id"]}
+        grade=event.get("terminal_evidence_assessment") or {}
+        if (event.get("ranked_submission")!=expected
+                or event.get("ranking_verdict")!="best_supported"
+                or grade.get("official_outcome")!="ranked_submission"
+                or grade.get("native_acceptance_authorized") is not False):
+            raise ValueError("Ranked submission qualification or uncertainty marker missing")
     rounds=[a.get("model_call") for a in attempts]
     if (not all(type(r) is int for r in rounds)
             or not source["request_round"]<incident["request_round"]<min(rounds)):
