@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pilot:
-    if: github.run_attempt == 1 && github.event.before == '4bed31fa245ce2f590f5526fe8e5c7887e76b979'
+    if: github.run_attempt == 1 && github.event.before == 'b4cac534747024f6923e5db0bf396ac82e17cf41'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
@@ -69,7 +69,7 @@ jobs:
           PY
       - name: Verify independent encryption credential without contacting provider
         env:
-          RCA_API_KEY: ${{ secrets.RCA_API_KEY || secrets.DASHSCOPE_API_KEY || secrets.BAILIAN_API_KEY }}
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
           RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
         run: |
           python - <<'PY'
@@ -80,8 +80,10 @@ jobs:
           from private_trace_archive import pack
           key=os.environ.pop("RCA_API_KEY","")
           secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
-          if not key.strip() or len(secret)<16 or key==secret:
-              sys.exit("Independent provider and archive credentials are required.")
+          if not key.strip():
+              sys.exit("RCA_QWEN38_PILOT_KEY unavailable; no provider requests made.")
+          if len(secret)<16 or key==secret or "\n" in secret or "\r" in secret:
+              sys.exit("Independent archive passphrase invalid; no provider requests made.")
           with TemporaryDirectory() as t:
               d=Path(t)
               probe=d/"probe"
@@ -93,7 +95,7 @@ jobs:
       - name: Run explicitly authorized sixteen diagnoses on frozen revision
         id: experiment
         env:
-          RCA_API_KEY: ${{ secrets.RCA_API_KEY || secrets.DASHSCOPE_API_KEY || secrets.BAILIAN_API_KEY }}
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
         run: |
           umask 077
           python research/rca_evidence/runtime/native_main_experiment.py run --plan "$PILOT_DIR/plan.json" --output "$PILOT_DIR/runs" --authorize-live > "$PILOT_DIR/private-console.log" 2>&1 &
