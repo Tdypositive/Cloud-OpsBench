@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ba7dbe09d594df7526754b247acdf8691791f6f3
+          ref: cd60d13b703977d0be8c577afa368203e9202ad4
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -209,6 +209,80 @@ jobs:
           assert total["trajectories"]==8
           print(json.dumps({"prompt_delivery_audit":dict(total),"provider_requests":0,
               "scope":"actual_charged_prompt_and_parsed_action_not_causal_effect_of_guidance"}))
+          PY
+      - name: Reconstruct concrete frontier at each historical comparison-stall request
+        run: |
+          python - <<'PY'
+          import sys,json,os
+          from pathlib import Path
+          from types import SimpleNamespace
+          from collections import Counter
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT,ARMS,FLAGS,arm_path
+          from native_cdea_acquisition import NativeCDEA
+          from evidence_ledger import EvidenceLedger
+          from cdea_focused_progress import render,verify_delivery,STALL_MARKER,FRONTIER_MARKER,MARKER
+          from shared_output_protocol import AUTO_MARKER,REMINDER
+          root=Path(os.environ["RUNNER_TEMP"])/"round21-audit/runs"
+          plan=json.loads((root/"plan.json").read_text())
+          totals=Counter()
+          with engine(ROOT) as runtime:
+              native=native_module(ROOT)
+              rules=runtime.component.load_rules()
+              for assignment in plan["assignments"]:
+                  case=assignment["case"]
+                  system,category,_=case.split("/")
+                  registry=native.build_tool_registry(native.create_k8s_tools(str(ROOT/"benchmark"/case),
+                      system=native.TOOL_SYSTEM[system],fault_category=category))
+                  for arm in ARMS:
+                      if not FLAGS[arm][0]:continue
+                      path=arm_path(root,case,arm)
+                      trace=json.loads((path/"trace.json").read_text())
+                      rows=json.loads((path/"observations.json").read_text())
+                      events=json.loads((path/"reviews.json").read_text())
+                      numbered={a["model_call"] for e in events for a in e.get("review_attempts",[]) if type(a.get("model_call")) is int}
+                      journal=[json.loads(x) for x in (path/"model.jsonl").read_text().splitlines() if x.strip()]
+                      requests=[r for r in journal if r["round"] not in numbered and r.get("request_kind")!="performance_semantic_shadow"]
+                      assert len(requests)==len(trace["steps"])
+                      for native_step,request in zip(trace["steps"],requests,strict=True):
+                          prompt=request["prompt"]
+                          if STALL_MARKER not in prompt:continue
+                          assert prompt==native_step["prompt"]
+                          step=native_step["step_id"]
+                          auto=json.loads(prompt.rsplit(AUTO_MARKER,1)[1]) if AUTO_MARKER in prompt else []
+                          refs={e["ref"] for e in auto}
+                          selected=[row for row in rows if (row["step"]>0 and row["step"]<step) or row["step"] in refs]
+                          assert selected==rows[:len(selected)]
+                          ledger=EvidenceLedger(trace["metadata"]["namespace"])
+                          for row in selected:
+                              ledger.append(SimpleNamespace(step_id=row["step"],action_name=row["tool"],
+                                  action_input=row["arguments"],observation=row["observation"],error=row["error"]))
+                          assert {e["step"] for e in ledger.entries if e["step"]<0}==refs
+                          acquisition=NativeCDEA(ledger,SimpleNamespace(remaining=max(0,plan["settings"]["tools"]-len(selected))),registry,runtime.component,rules)
+                          frontier=acquisition.recovery_frontier()
+                          data=json.loads(frontier.rsplit("\n",1)[1])
+                          start=prompt.index(STALL_MARKER)
+                          end=prompt.find("\n\n## ",start+len(STALL_MARKER))
+                          stall=prompt[start:] if end==-1 else prompt[start:end]
+                          extra=render(stall,acquisition,frontier_already_visible=FRONTIER_MARKER in prompt)
+                          assert prompt.count(REMINDER)==1
+                          projected=prompt.replace(REMINDER,extra+REMINDER,1)
+                          assert projected.replace(extra+REMINDER,REMINDER,1)==prompt
+                          verify_delivery({"steps":[{"prompt":projected}]},[{"round":1,"prompt":projected}],[],True)
+                          n=len(data["admitted_options"])
+                          conditional=data["conditional_comparison_option"] is not None
+                          totals["stall_requests"]+=1
+                          totals["with_current_options"]+=bool(n or conditional)
+                          totals["without_current_options"]+=not (n or conditional)
+                          totals["added_chars"]+=len(extra)
+                          print(json.dumps({"focused_prefix":{"case":case,"arm":arm,"round":request["round"],
+                              "prefix_receipts":len(selected),"admitted_options":n,"conditional_option":conditional,
+                              "added_chars":len(extra),"old_prompt_preserved":True,"provider_requests":0}}))
+          assert totals["stall_requests"]==12
+          print(json.dumps({"focused_prefix_audit":dict(totals),"provider_requests":0,
+              "scope":"reconstructed_current_frontier_not_new_model_response"}))
           PY
       - name: Remove restored private traces
         if: always()
