@@ -20,7 +20,8 @@ def run(root):
     native_effects=Counter()
     automatic_effects=Counter()
     yield_prefixes=0
-    from adaptive_intervention import decide
+    from adaptive_intervention import decide, layered_decide
+    layered_prefixes=Counter()
     with engine(ROOT) as rt:
         rules=rt.component.load_rules()
         for a in plan["assignments"]:
@@ -44,6 +45,9 @@ def run(root):
                     if e["step"]>0:
                         step=SimpleNamespace(step_id=e["step"],action_type="tool",error=o["error"])
                         yield_prefixes+=int(decide(ledger,[step])["mode"]=="yield")
+                        layer=layered_decide(ledger,[step])
+                        if layer["mode"]=="yield":
+                            layered_prefixes[layer["tier"]]+=1
                     assert ledger.state["E"]==[r["step"] for r in ledger.entries]
                     for row in ledger.state["Q"].values():
                         for finding in row["conditions"].values():
@@ -61,6 +65,8 @@ def run(root):
     print(json.dumps(dict(verified_receipts=sum(total.values()),observed_deltas=total,model_requests=0)))
     print(json.dumps(dict(receipt_effect_audit=True,native_effects=native_effects,automatic_effects=automatic_effects,
         hypothetical_immediate_native_yield_prefixes=yield_prefixes,changed_trajectory_estimated=False,model_requests=0)))
+    print(json.dumps(dict(layered_prefix_audit=True,eligible_native_prefixes=layered_prefixes,
+        assumes_no_prior_yield=True,semantic_proposals_available=False,changed_trajectory_estimated=False)))
 
 
 if __name__=="__main__":

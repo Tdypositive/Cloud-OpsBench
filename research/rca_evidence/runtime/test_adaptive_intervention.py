@@ -70,3 +70,70 @@ class InterventionTests(unittest.TestCase):
         self.assertEqual(use["cited_cdea_refs"],[-1])
         self.assertEqual(use["cited_native_refs"],[3])
         self.assertEqual(use["scope"],"citation_use_not_entailment_or_causal_benefit")
+
+
+class LayeredTests(unittest.TestCase):
+    def setUp(self):
+        from adaptive_intervention import layered_decide
+        self.decide=layered_decide
+        self.step=NS(step_id=3,action_type="tool",error=None)
+        self.effect=dict(outcome="comparison_input_change",attributed=[],conflicts=[],lost=[],lost_local_contrasts=[])
+        self.conditions=dict(B=finding("supported",[1]),M=finding(),L=finding(),X=finding())
+        self.ledger=NS(actions=[dict(ref=3,effect=self.effect,delta={"changed_goals":["comparison"]})],
+            state={"Q":{"h":{"conditions":self.conditions}},
+                   "V":{"h":{k:f["verdict"] for k,f in self.conditions.items()}}})
+        self.p=dict(candidate="hash",condition="M",direction="supports",interpretation="tentative",
+                    citations=[{"ref":1}],source_hashes=["hash1"])
+        self.frame=dict(step=3,parsed=True,proposals=[self.p])
+        edge={k:self.p[k] for k in ("condition","direction","interpretation","citations","source_hashes")}
+        self.ledger.state["semantic"]={"H_proposed":{"hash":dict(canonical_status="mapped",
+            canonical_identity="h",edges=[dict(edge,independent_candidate_check="unknown")])}}
+
+    def test_observation_progress_and_nonconsecutive_courtesy(self):
+        d=self.decide(self.ledger,[self.step])
+        self.assertEqual((d["mode"],d["tier"]),("yield","observation"))
+        self.assertEqual(self.decide(self.ledger,[self.step],previous_intervention=d)["mode"],"ordinary")
+        self.ledger.actions[-1]["delta"]["changed_goals"]=[]
+        self.assertEqual(self.decide(self.ledger,[self.step])["mode"],"ordinary")
+
+    def test_current_object_binding_is_weak_progress(self):
+        self.effect.update(outcome="receipt_bound_object_verdict",
+                           attributed=[dict(candidate="h",condition="B",after="supported")])
+        self.conditions["B"]=finding("supported",[3])
+        self.assertEqual(self.decide(self.ledger,[self.step])["tier"],"observation")
+        self.conditions["B"]=finding("supported",[1])
+        self.assertEqual(self.decide(self.ledger,[self.step])["mode"],"ordinary")
+
+    def test_novel_semantic_edge_not_verification(self):
+        self.effect["outcome"]="no_tracked_diagnostic_effect"
+        d=self.decide(self.ledger,[self.step],frame=self.frame)
+        self.assertEqual(d["tier"],"semantic")
+        self.assertEqual(d["witnesses"][0]["semantic_entailment"],"unverified")
+        self.assertEqual(self.ledger.state["V"]["h"]["M"],"unknown")
+
+    def test_paraphrase_and_repeat_not_new_progress(self):
+        self.effect["outcome"]="no_tracked_diagnostic_effect"
+        prior=[dict(proposals=[dict(self.p,interpretation="earlier wording")])]
+        self.assertEqual(self.decide(self.ledger,[self.step],frame=self.frame,previous_frames=prior)["mode"],"ordinary")
+
+    def test_inactive_or_conflicting_semantic_edge_not_progress(self):
+        self.effect["outcome"]="no_tracked_diagnostic_effect"
+        h=self.ledger.state["semantic"]["H_proposed"]["hash"]
+        edge=h["edges"][0]
+        h["edges"].append(dict(edge,direction="refutes"))
+        self.assertEqual(self.decide(self.ledger,[self.step],frame=self.frame)["mode"],"ordinary")
+        h["edges"]=[]
+        self.assertEqual(self.decide(self.ledger,[self.step],frame=self.frame)["mode"],"ordinary")
+
+    def test_conflict_and_repeat_override_weak_progress(self):
+        self.ledger.state["conflicts"]=[1,3]
+        self.assertEqual(self.decide(self.ledger,[self.step],frame=self.frame)["mode"],"ordinary")
+        self.ledger.state["conflicts"]=[]
+        self.effect["outcome"]="repeat"
+        self.assertEqual(self.decide(self.ledger,[self.step],frame=self.frame)["mode"],"ordinary")
+
+    def test_verified_yield_unchanged(self):
+        self.effect.update(outcome="receipt_bound_key_verdict",
+                           attributed=[dict(candidate="h",condition="M",after="supported")])
+        self.conditions["M"]=finding("supported",[3])
+        self.assertEqual(self.decide(self.ledger,[self.step],previous_intervention={"mode":"yield"})["tier"],"verified")

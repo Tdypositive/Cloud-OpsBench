@@ -143,10 +143,11 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             from semantic_fact_shadow import SemanticShadow, visible_receipts
             from semantic_fact_state import extraction_prompt
             semantic_audit=SemanticShadow(native.OutputParser()) if stateful_cdea else None
-            from adaptive_intervention import decide as intervention_decision, run_ordinary_acquisition, record_semantic_use
+            from adaptive_intervention import layered_decide as intervention_decision, run_ordinary_acquisition, record_semantic_use
             interventions, semantic_use = [], []
             class Context:
                 def build(self,state):
+                    frame=None
                     if semantic_audit is not None and state.history:
                         frame=semantic_audit.consume(state.history[-1])
                         ledger.update_semantics(frame["proposals"])
@@ -154,7 +155,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     acquired=None
                     intervention={"mode":"ordinary"}
                     if acquisition is not None:
-                        intervention=intervention_decision(ledger,state.history) if stateful_cdea else intervention
+                        intervention=intervention_decision(ledger,state.history,frame=frame,
+                            previous_frames=semantic_audit.frames[:-1] if frame is not None else (),
+                            previous_intervention=interventions[-1] if interventions else None) if stateful_cdea else intervention
                         if stateful_cdea:
                             interventions.append(dict(intervention,request_step=state.current_step+1,
                                                       tool_calls_before=tools.calls))
