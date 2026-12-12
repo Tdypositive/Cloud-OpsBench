@@ -183,8 +183,13 @@ def worker(root,plan,case,arm,path,api_base):
     else:
         from native_treatment import execute
         with OpenAI(base_url=endpoint,api_key=secret,max_retries=0,timeout=plan["provider_timeout_seconds"]) as sdk:
+            from overnight_budget import guard
+            def create(**payload):
+                return guard(sdk.chat.completions.create, endpoint=endpoint,
+                             timeout=plan["provider_timeout_seconds"], payload=payload)
+            guarded=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
             execute(root,case,path,cdea=cdea,asrs=asrs,settings=settings,model=plan["model"],
-                    temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                    temperature=plan["temperature"],qwen=plan["qwen"],sdk=guarded,
                     shared_output_protocol=plan.get("shared_output_protocol",False),
                     best_effort=asrs and plan.get("ranked_asrs",False),
                     adaptive_review=asrs and plan.get("adaptive_asrs",False),

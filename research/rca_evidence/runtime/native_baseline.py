@@ -75,7 +75,12 @@ def execute(root,case,output,*,model,temperature,steps,diagnostic_tokens,qwen,en
         if os.environ.get("RCA_CAPTURE_MODEL_PROMPTS")=="1":
             row["prompt"]=kwargs["messages"][0]["content"]
         try:
-            response=actual(**kwargs)
+            if fixture is None:
+                from overnight_budget import guard
+                response=guard(actual, endpoint=endpoint, timeout=provider_timeout_seconds,
+                               payload=kwargs)
+            else:
+                response=actual(**kwargs)
             choice=response.choices[0] if response.choices else None
             usage=getattr(response,"usage",None)
             row.update(status="received",text=choice.message.content if choice else None,
