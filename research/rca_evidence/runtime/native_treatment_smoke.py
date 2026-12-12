@@ -25,6 +25,7 @@ def main():
     protocol_override=os.environ.get("RCA_TEST_SHARED_OUTPUT_PROTOCOL")
     shared_protocol=protocol_override!="0"
     protocol_kwargs={} if protocol_override is None else {"shared_output_protocol":shared_protocol}
+    ranked_plan=os.environ.get("RCA_NATIVE_RANKED_ASRS_FIXTURE")=="1"
     mode=sys.argv[1]
     assert mode in {"baseline","cdea","asrs","combined"}
     cdea=mode in {"cdea","combined"}
@@ -217,7 +218,7 @@ def main():
                     result=treatment(ROOT,case,out,cdea=cdea,asrs=asrs,model=fixture_model,
                         temperature=temperature,qwen=qwen,sdk=sdk,
                         settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},
-                        **protocol_kwargs)
+                        best_effort=ranked_plan and asrs,**protocol_kwargs)
         verify_isolation(isolation)
         diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
         reference=[kw for kind,kw in ref_calls if kind=="diagnostic"]
@@ -248,7 +249,7 @@ def main():
             from asrs_draft_score import terminal_draft
             plan=make_plan(ROOT,[case],cohort_digest=None,model=fixture_model,temperature=temperature,
                 qwen=qwen,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},
-                seed=20261209,shared_output_protocol=shared_protocol)
+                seed=20261209,shared_output_protocol=shared_protocol,ranked_asrs=ranked_plan)
             arm="native_cdea_asrs" if cdea else "native_asrs"
             write_execution(out,arm,plan,0,fixture=True)
             checked=arm_record(out,case,arm,plan,allow_fixture=True)
@@ -437,10 +438,13 @@ def main():
         arm=ARMS[("baseline","cdea","asrs","combined").index(mode)]
         plan=make_plan(ROOT,[case],cohort_digest=None,model=fixture_model,temperature=temperature,
             qwen=qwen,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},seed=1,
-            **protocol_kwargs)
+            ranked_asrs=ranked_plan,**protocol_kwargs)
         write_execution(out,arm,plan,0,fixture=True)
         checked=arm_record(out,case,arm,plan,allow_fixture=True)
         assert checked["model_calls"]==result["model_calls"]
+        policy="ranked_observable_v1" if ranked_plan and asrs else None
+        assert checked.get("asrs_policy_version")==policy
+        assert result.get("asrs_policy_version")==policy
         try:
             arm_record(out,case,arm,plan)
         except ValueError:
@@ -494,7 +498,7 @@ def main():
             else:
                 write(target/"plan.json",plan)
             shutil.copytree(out,arm_path(target,case,arm))
-        print(json.dumps({"native_main_arm":mode,"cdea":cdea,"asrs":asrs,"status":result["status"],
+        print(json.dumps({"native_main_arm":mode,"cdea":cdea,"asrs":asrs,"ranked_plan":ranked_plan,"policy":policy,"status":result["status"],
             "first_prompt_equal":True,"all_diagnostic_requests_equal":diagnostics==reference,
             "diagnostic_calls":len(diagnostics),"semantic_calls":sum(k=="semantic" for k,_ in calls),
             "numbered_calls":sum(k=="numbered" for k,_ in calls),"charged_tools":result["tools"],
