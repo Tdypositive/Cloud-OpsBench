@@ -1,0 +1,83 @@
+name: Stateful CDEA four-case single-arm development plan (offline only)
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-stateful-cdea-single-arm-offline.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_NATIVE_STATE_FIXTURE: '1'
+      RCA_NATIVE_SEMANTIC_PROPOSAL_FIXTURE: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '16384'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+      RCA_TEST_SHARED_OUTPUT_PROTOCOL: '1'
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cb988da6d8e4429e0e615b2af551295d39cae8bf
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify protected original and full regression
+        run: |
+          git diff --exit-code 264b447a24f4b710aa04dbea94ee8b471f70392a HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Verify independent native CDEA path without provider
+        run: python research/rca_evidence/runtime/native_treatment_smoke.py cdea
+      - uses: actions/download-artifact@v4
+        with:
+          name: round22-two-arm-offline-plan
+          run-id: '48980949513'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round22-frozen
+      - name: Freeze only the updated independent algorithm on the same cases
+        run: |
+          out="$RUNNER_TEMP/stateful-cdea-single"
+          mkdir "$out"
+          cp "$RUNNER_TEMP/round22-frozen/cohort.json" "$out/cohort.json"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$out/cohort.json" --seed 20261210 --model qwen3.8-flash --temperature 0 --ceiling 200 --diagnostic-tokens 4096 --review-tokens 16384 --provider-timeout-seconds 300 --stateful-cdea --arms native_cdea --plan "$out/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from native_main_experiment import ROOT,verify_plan,digest,envelope
+          root=Path(os.environ["RUNNER_TEMP"])
+          old=json.loads((root/"round22-frozen/plan.json").read_text())
+          assert old["plan_id"]=="9b393aa59cbe2080e07b266ae1c732010be783d76c6d75dee53e2bd837d43c36"==digest({k:v for k,v in old.items() if k!="plan_id"})
+          p=verify_plan(ROOT,json.loads((root/"stateful-cdea-single/plan.json").read_text()))
+          for key in ("cohort_sha256","native_source_fingerprint","settings","seed","model","temperature","qwen","provider_timeout_seconds","automatic_retries","shared_output_protocol"):
+              assert p[key]==old[key],key
+          assert {a["case"]:a["files"] for a in p["assignments"]}=={a["case"]:a["files"] for a in old["assignments"]}
+          assert p["arms"]==["native_cdea"] and envelope(p)["planned_runs"]==4
+          assert p["arm_flags"]=={"native_cdea":{"cdea":True,"asrs":False}}
+          assert p["stateful_cdea"] and not p.get("focused_cdea")
+          assert not any(p.get(k) for k in ("ranked_asrs","adaptive_asrs","joint_asrs","bounded_asrs","selective_asrs"))
+          body={"schema":1,"purpose":"single_updated_cdea_development_only","parent_plan_id":old["plan_id"],
+              "plan_id":p["plan_id"],"revision":p["code_revision"],"historical_baseline_reference_only":True,
+              "factorial_interaction_available":False,"confirmatory_comparison":False,
+              "analysis":["official JRA CA FA","semantic proposal admission and use","intervention tiers and tool counts","receipt effects and candidate obligation matches","charged tokens and tools","actual execution traces"],**envelope(p)}
+          body["analysis_id"]=digest(body)
+          (root/"stateful-cdea-single/analysis-contract.json").write_text(json.dumps(body,indent=2,sort_keys=True))
+          print(json.dumps(body,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stateful-cdea-single-arm-offline-plan
+          path: ${{ runner.temp }}/stateful-cdea-single/
+          retention-days: 90
