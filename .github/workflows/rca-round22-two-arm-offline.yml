@@ -1,0 +1,120 @@
+name: Round 22 two-arm development plan (offline only)
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-round22-two-arm-offline.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      RCA_NATIVE_TWO_ARM_FIXTURE: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '16384'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+      RCA_TEST_SHARED_OUTPUT_PROTOCOL: '1'
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 264b447a24f4b710aa04dbea94ee8b471f70392a
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify unchanged original and run full regression
+        run: |
+          git diff --exit-code 94dbb6b7757766ea0119b46a6e9677abae280d56 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Verify real native harness, selected-arm scoring and archive without provider
+        run: |
+          export RCA_NATIVE_OFFLINE_FIXTURE_ROOT="$RUNNER_TEMP/two-arm-fixtures"
+          for arm in cdea combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+          done
+          python - <<'PY'
+          import sys,json,os,secrets
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from native_main_experiment import ROOT,score,read,report,arm_path,make_plan,verify_plan,envelope,write
+          from private_trace_archive import collect,pack
+          runs=Path(os.environ["RCA_NATIVE_OFFLINE_FIXTURE_ROOT"])
+          plan=read(runs/"plan.json")
+          arms=["native_cdea","native_cdea_asrs"]
+          assert plan["arms"]==arms
+          result=score(ROOT,runs,allow_fixture=True)
+          assert result["diagnostics"]["completed"]==result["diagnostics"]["planned_runs"]==2
+          assert result["common_scored_cases"]==1
+          assert set(result["metrics_on_common_cases"])==set(arms)
+          assert list(result["paired_contrasts"])==["native_cdea->native_cdea_asrs"]
+          assert result["paired_interaction"] is None
+          assert len(result["per_case_metrics"])==2
+          assert collect(runs)[1]["complete_arms"]==2
+          receipt=pack(runs,runs.parent/"two-arm-fixture.gpg",secrets.token_hex(24))
+          assert receipt["planned_arms"]==receipt["complete_arms"]==2 and receipt["encrypted"]
+          case=plan["assignments"][0]["case"]
+          arm_path(runs,case,arms[1]).rename(runs.parent/"withheld-fixture")
+          missing=score(ROOT,runs,allow_fixture=True)
+          assert missing["diagnostics"]["completed"]==1 and missing["diagnostics"]["planned_runs"]==2
+          assert missing["planned_outcomes"]["arms"][arms[1]]["outcome_counts"]=={"missing_run":1}
+          assert collect(runs)[1]["complete_arms"]==1
+          one=make_plan(ROOT,[case],cohort_digest=None,model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],selected_arms=[arms[0]])
+          assert verify_plan(ROOT,one)==one and envelope(one)["planned_runs"]==1
+          dest=runs.parent/"single-arm-empty"
+          dest.mkdir()
+          write(dest/"plan.json",one)
+          assert report(ROOT,dest)["planned_runs"]==1 and collect(dest)[1]["planned_arms"]==1
+          print(json.dumps({"two_arm_native_fixtures":2,"single_arm_plan":True,"unchanged_official_scoring":True,
+              "missing_selected_arm_preserved":True,"unplanned_arms_not_scored":True,"factorial_interaction_omitted":True,"archive_encrypted":True,"provider_requests":0}))
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: ranked-asrs-offline-plan
+          run-id: '48959759985'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round21-plan
+      - name: Freeze eight diagnoses with identical prior cases and settings
+        run: |
+          mkdir "$RUNNER_TEMP/round22-plan"
+          cp "$RUNNER_TEMP/round21-plan/cohort.json" "$RUNNER_TEMP/round22-plan/cohort.json"
+          out="$RUNNER_TEMP/round22-plan"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$out/cohort.json" --seed 20261210 --model qwen3.8-flash --temperature 0 --ceiling 200 --diagnostic-tokens 4096 --review-tokens 16384 --provider-timeout-seconds 300 --ranked-asrs --adaptive-asrs --joint-asrs --bounded-asrs --focused-cdea --arms native_cdea native_cdea_asrs --plan "$out/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from native_main_experiment import ROOT,verify_plan,digest,envelope
+          root=Path(os.environ["RUNNER_TEMP"])
+          old=json.loads((root/"round21-plan/plan.json").read_text())
+          assert old["plan_id"]=="34f4796ef4ae1e273a63b8d3a596e5e1f200525a503ba6238e5f78ef9dc2370e"==digest({k:v for k,v in old.items() if k!="plan_id"})
+          p=verify_plan(ROOT,json.loads((root/"round22-plan/plan.json").read_text()))
+          for key in ("cohort_sha256","native_source_fingerprint","settings","seed","model","temperature","qwen","provider_timeout_seconds","automatic_retries","shared_output_protocol"):
+              assert p[key]==old[key],key
+          assert {a["case"]:a["files"] for a in p["assignments"]}=={a["case"]:a["files"] for a in old["assignments"]}
+          assert p["arms"]==["native_cdea","native_cdea_asrs"] and envelope(p)["planned_runs"]==8
+          assert all(p[k] is True for k in ("ranked_asrs","adaptive_asrs","joint_asrs","bounded_asrs","focused_cdea"))
+          body={"schema":1,"purpose":"development_only_selected_arms","parent_plan_id":old["plan_id"],
+              "plan_id":p["plan_id"],"revision":p["code_revision"],"historical_baseline_reference_only":True,
+              "factorial_interaction_available":False,"analysis":["official JRA CA FA","correct draft rejection","charged tokens and tools","actual execution traces"],**envelope(p)}
+          body["analysis_id"]=digest(body)
+          (root/"round22-plan/analysis-contract.json").write_text(json.dumps(body,indent=2,sort_keys=True))
+          print(json.dumps(body,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round22-two-arm-offline-plan
+          path: ${{ runner.temp }}/round22-plan/
+          retention-days: 90
+      - name: Remove offline fixtures
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/two-arm-fixtures" "$RUNNER_TEMP/withheld-fixture" "$RUNNER_TEMP/single-arm-empty" "$RUNNER_TEMP/two-arm-fixture.gpg"
