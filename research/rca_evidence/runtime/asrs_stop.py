@@ -32,13 +32,15 @@ class Transition:
 
 def choose(gate, *, remaining_tools, remaining_models, draft_fresh,
            alternative=None, repair_used=False, review_state="pending",
-           read_available=False):
+           read_available=False, adaptive_review=False):
     """Choose one action; do not mutate a draft or execute tools.
 
     review_state is pending, matched, rejected, invalid or changed.
     Only the runtime can establish a matched validated review of the
     exact current draft and unchanged evidence.
     """
+    if type(adaptive_review) is not bool:
+        raise ValueError("Expected boolean adaptive review option")
     if min(remaining_tools,remaining_models)<0:
         raise ValueError("negative remaining budget")
     if review_state not in {"pending","matched","rejected","invalid","changed"}:
@@ -63,6 +65,10 @@ def choose(gate, *, remaining_tools, remaining_models, draft_fresh,
             return Transition(Action.REDRAFT,"fresh_review_required",0,2)
         return Transition(Action.ABSTAIN,"review_budget_exhausted")
     if review_state=="pending":
+        if adaptive_review and not read_available:
+            from asrs_adaptive_review import review_requirement
+            if review_requirement(gate,draft_fresh=draft_fresh)=="program_verified_no_review":
+                return Transition(Action.ACCEPT,"program_verified_no_review")
         # A provisional result still counts as abstention. Do not spend
         # an extra model call on an already rejected, fresh draft just
         # to populate supplementary telemetry. No accepted path is waived.
