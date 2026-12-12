@@ -81,6 +81,21 @@ jobs:
         run: |
           git diff --exit-code 97b500a51b830364ef403858c95a5f4bb8d0bddd HEAD -- agents benchmark process-label
           python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Inspect original archived numbered parser contract
+        run: |
+          python - <<'PY'
+          import sys,inspect
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from adapters import engine
+          from native_main_experiment import ROOT
+          with engine(ROOT):
+              from numbered_review import ReviewPacket
+              from numbered_integration import NumberedReviewHooks
+              print("Original parser source:")
+              print(inspect.getsource(ReviewPacket.parse))
+              print("Original caller source:")
+              print(inspect.getsource(NumberedReviewHooks.request_review))
+          PY
       - name: Exercise joint native Submit with real archived observations and controlled replies
         run: |
           python - <<'PY'
