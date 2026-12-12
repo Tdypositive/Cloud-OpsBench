@@ -1,0 +1,161 @@
+name: Overnight combined CDEA and selective-ASRS development probe
+on:
+  push:
+    branches: [research/rca-overnight-2026-12-13]
+    paths: ['.github/workflows/rca-overnight-combined-probe.yml']
+permissions:
+  contents: write
+concurrency:
+  group: cloud-opsbench-research-overnight-2026-12-13-live
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.run_attempt == 1 && github.event.before == 'f9772802358e38c1908ba7a49fdb296a6edabf54'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
+      RCA_MODEL: qwen3.8-flash
+      WORKER: research/rca_evidence/runtime/native_main_experiment.py
+      PYTHONPATH: research/rca_evidence/runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 097578919eb9f365d4e7418905eff865d98ce5bd
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Freeze two cases in a single combined group and verify protected files
+        run: |
+          test "$(git rev-parse HEAD)" = 097578919eb9f365d4e7418905eff865d98ce5bd
+          git diff --exit-code 1092d6353d33ec7523723d914caee2f4452fcbf8 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          umask 077
+          PILOT_DIR="$RUNNER_TEMP/overnight-combined-probe"
+          printf 'PILOT_DIR=%s\n' "$PILOT_DIR" >> "$GITHUB_ENV"
+          mkdir "$PILOT_DIR"
+          printf '%s\n' '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/codedefect/79","boutique/performance/24"]}' > "$PILOT_DIR/cohort.json"
+          python "$WORKER" prepare --cohort "$PILOT_DIR/cohort.json" --plan "$PILOT_DIR/plan.json" --stateful-cdea --selective-asrs --arms native_cdea_asrs --provider-timeout-seconds 300
+          python "$WORKER" preflight --plan "$PILOT_DIR/plan.json"
+          python -m unittest discover -s research/rca_evidence/runtime -p test_overnight_budget.py
+      - name: Verify real GitHub compare-and-swap without provider access
+        env:
+          RCA_NIGHT_LEDGER_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import base64, json, os
+          from overnight_budget import BRANCH, ENDPOINT, MODEL, GitHubLedger, validate
+          assert os.environ["RCA_API_BASE"] == ENDPOINT and os.environ["RCA_MODEL"] == MODEL
+          store = GitHubLedger(os.environ["RCA_NIGHT_LEDGER_TOKEN"])
+          try:
+              _, ledger = store.read()
+              assert validate(ledger) == 773018 and len(ledger["requests"]) == 29 and all(row["settled"] for row in ledger["requests"]), "Require the exact settled prior two-batch journal before continuing"
+              url = store.url.removesuffix(".json") + "-cas-probe-" + str(int(os.environ["GITHUB_RUN_ID"])) + ".json"
+              def change(contents, **kw):
+                  return store.client.put(url, json=dict(branch=BRANCH, message="Verify overnight budget compare-and-swap",
+                      content=base64.b64encode(contents).decode(), **kw))
+              initial = change(b"one")
+              assert initial.status_code == 201, "Cannot create a branch-scoped ledger probe"
+              sha = initial.json()["content"]["sha"]
+              updated = change(b"two", sha=sha)
+              assert updated.status_code == 200, "Cannot reserve capacity on the branch"
+              new_sha = updated.json()["content"]["sha"]
+              assert new_sha != sha
+              try:
+                  assert change(b"three", sha=sha).status_code in {409, 422}, "Stale reservation was not rejected"
+              finally:
+                  removed = store.client.request("DELETE", url, json=dict(branch=BRANCH, sha=new_sha,
+                      message="Remove completed overnight ledger probe"))
+                  assert removed.status_code == 200, "Could not clean up ledger probe"
+              print("Verified live GitHub ledger semantics; zero model calls.")
+          finally:
+              store.close()
+          PY
+      - name: Verify existing API binding and test independent archive encryption
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from private_trace_archive import pack
+          key = os.environ.pop("RCA_API_KEY", "")
+          secret = os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE", "")
+          if not key.strip() or len(secret) < 16 or key == secret or "\n" in secret or "\r" in secret:
+              raise SystemExit("Independent model and archive credentials required; no provider requests.")
+          with TemporaryDirectory() as temp:
+              d = Path(temp)
+              sample = d / "sample"
+              sample.mkdir()
+              shutil.copyfile(Path(os.environ["PILOT_DIR"]) / "plan.json", sample / "plan.json")
+              result = pack(sample, d / "sample.gpg", secret)
+              assert result["planned_arms"] == 2 and result["encrypted"]
+          PY
+      - name: Run one budget-guarded combined group
+        id: experiment
+        env:
+          RCA_OVERNIGHT_BUDGET: '1'
+          RCA_NIGHT_LEDGER_TOKEN: ${{ github.token }}
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          umask 077
+          deadline=$(date -u -d '2026-12-13 00:00:00 UTC' +%s)
+          remaining=$((deadline - $(date +%s) - 30))
+          test "$remaining" -gt 330
+          if [ "$remaining" -gt 2700 ]; then remaining=2700; fi
+          status=0
+          timeout --kill-after=5s "${remaining}s" python -u "$WORKER" run --plan "$PILOT_DIR/plan.json" --output "$PILOT_DIR/runs" --authorize-live > "$PILOT_DIR/private-console.log" 2>&1 || status=$?
+          printf 'Guarded worker exit: %s\n' "$status"
+          exit "$status"
+      - name: Encrypt raw records before producing a score
+        if: always() && steps.experiment.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test -f "$PILOT_DIR/runs/plan.json"
+          umask 077
+          python research/rca_evidence/runtime/private_trace_archive.py --runs "$PILOT_DIR/runs" --out "$PILOT_DIR/replay.gpg" > "$PILOT_DIR/archive-report.json"
+          cat "$PILOT_DIR/archive-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.experiment.outcome != 'skipped'
+        with:
+          name: overnight-combined-private-replay-encrypted
+          path: |
+            ${{ env.PILOT_DIR }}/replay.gpg
+            ${{ env.PILOT_DIR }}/archive-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score with the original evaluator
+        run: |
+          umask 077
+          python "$WORKER" report --output "$PILOT_DIR/runs" --out "$PILOT_DIR/report.json"
+          python "$WORKER" score --output "$PILOT_DIR/runs" --out "$PILOT_DIR/score.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["PILOT_DIR"])
+          s=json.loads((p/"score.json").read_text())
+          a=json.loads((p/"archive-report.json").read_text())
+          assert s["diagnostics"]["completed"] == s["common_scored_cases"] == 2
+          assert a["complete_arms"] == 2 and a["encrypted"] is True
+          assert set(s["metrics_on_common_cases"]) == {"native_cdea_asrs"}
+          assert s["paired_interaction"] is None and s["paired_contrasts"] == {}
+          print(json.dumps({"completed": 2, "common_scored_cases": 2, "metrics": s["metrics_on_common_cases"], "ranked_submission_outcomes": s.get("ranked_submission_outcomes")}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overnight-combined-development-results
+          path: |
+            ${{ env.PILOT_DIR }}/plan.json
+            ${{ env.PILOT_DIR }}/archive-report.json
+            ${{ env.PILOT_DIR }}/report.json
+            ${{ env.PILOT_DIR }}/score.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Remove private plaintext files
+        if: always()
+        run: if [ -n "$PILOT_DIR" ]; then rm -rf "$PILOT_DIR"; fi
