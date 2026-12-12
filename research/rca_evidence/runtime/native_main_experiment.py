@@ -44,7 +44,9 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False):
+    if type(adaptive_asrs) is not bool or (adaptive_asrs and not ranked_asrs):
+        raise ValueError("Adaptive ASRS requires explicit ranked ASRS opt-in")
     if type(ranked_asrs) is not bool:
         raise ValueError("Expected boolean ranked ASRS option")
     if type(shared_output_protocol) is not bool:
@@ -78,6 +80,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
         plan["shared_output_protocol"]=True
     if ranked_asrs:
         plan["ranked_asrs"]=True
+    if adaptive_asrs:
+        plan["adaptive_asrs"]=True
     return dict(plan,plan_id=digest(plan))
 
 
@@ -89,7 +93,7 @@ def verify_plan(root,plan):
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
-        ranked_asrs=plan.get("ranked_asrs",False))
+        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False))
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -103,12 +107,18 @@ def envelope(plan):
             "live_model_requests":0}
 
 
+def frozen_asrs_policy(plan,asrs):
+    if not asrs or not plan.get("ranked_asrs",False):
+        return None
+    return "adaptive_observable_v1" if plan.get("adaptive_asrs",False) else "ranked_observable_v1"
+
+
 def write_execution(path,arm,plan,elapsed,*,fixture=False):
     cdea,asrs=FLAGS[arm]
     write(path/"execution.json",{"plan_id":plan["plan_id"],"arm":arm,"cdea":cdea,"asrs":asrs,
         "semantic_mode":"assisted" if asrs else "off","elapsed_seconds":elapsed,
-        "fixture":fixture,**({"asrs_policy_version":"ranked_observable_v1"}
-            if asrs and plan.get("ranked_asrs",False) else {})})
+        "fixture":fixture,**({"asrs_policy_version":frozen_asrs_policy(plan,asrs)}
+            if frozen_asrs_policy(plan,asrs) is not None else {})})
 
 
 def worker(root,plan,case,arm,path,api_base):
@@ -134,7 +144,8 @@ def worker(root,plan,case,arm,path,api_base):
             execute(root,case,path,cdea=cdea,asrs=asrs,settings=settings,model=plan["model"],
                     temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
                     shared_output_protocol=plan.get("shared_output_protocol",False),
-                    best_effort=asrs and plan.get("ranked_asrs",False))
+                    best_effort=asrs and plan.get("ranked_asrs",False),
+                    adaptive_review=asrs and plan.get("adaptive_asrs",False))
     write_execution(path,arm,plan,time.perf_counter()-start)
 
 
@@ -207,7 +218,7 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
             or result.get("case")!=case or (result.get("cdea"),result.get("asrs"))!=(cdea,asrs)
             or (result.get("fixture") is True and not allow_fixture)):
         raise ValueError("Native arm provenance mismatch")
-    policy="ranked_observable_v1" if asrs and plan.get("ranked_asrs",False) else None
+    policy=frozen_asrs_policy(plan,asrs)
     if execution.get("asrs_policy_version")!=policy or result.get("asrs_policy_version")!=policy:
         raise ValueError("Native ASRS stopping policy differs from frozen assignment")
     settings=plan["settings"]
@@ -415,6 +426,8 @@ def main():
     prepare.add_argument("--shared-output-protocol",action=argparse.BooleanOptionalAction,default=True)
     prepare.add_argument("--ranked-asrs",action="store_true",
                          help="Freeze opt-in ranked ASRS for the two ASRS-enabled arms only")
+    prepare.add_argument("--adaptive-asrs",action="store_true",
+                         help="Opt into adaptive review; requires --ranked-asrs")
     check=commands.add_parser("preflight")
     check.add_argument("--plan",type=Path,required=True)
     for name in ("run","worker"):
@@ -438,7 +451,7 @@ def main():
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
-            ranked_asrs=args.ranked_asrs)
+            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":
