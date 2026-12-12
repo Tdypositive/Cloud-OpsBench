@@ -19,6 +19,13 @@ jobs:
         with:
           ref: 97b500a51b830364ef403858c95a5f4bb8d0bddd
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: bf7109ce3a5509dcbc053d943f13f5660087854b
+          path: adaptive-candidate
+          persist-credentials: false
+          sparse-checkout: research/rca_evidence/runtime/asrs_adaptive_review.py
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -172,6 +179,8 @@ jobs:
           sys.path.insert(0,"research/rca_evidence/runtime")
           from native_main_experiment import ARMS,FLAGS,arm_path
           from asrs_incident_bounded_review import other_indications,comparisons_valid,source_context_valid,validate_indexed_response
+          sys.path.insert(0,"adaptive-candidate/research/rca_evidence/runtime")
+          from asrs_adaptive_review import normalize_incident_response
           from performance_semantic_review import digest
           from incident_path_witness import witnesses
           base=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
@@ -243,7 +252,10 @@ jobs:
                               if isinstance(raw_id,str) and re.fullmatch(r"[1-9][0-9]{0,5}",raw_id):
                                   check["span_id"]=int(raw_id)
                                   changed+=1
-                      d={"span_id_forms":[id_form(x.get("span_id")) if isinstance(x,dict) else {"type":type(x).__name__} for x in checks] if isinstance(checks,list) else [],
+                      normalized,edits=normalize_incident_response(p,v)
+                      d={"adaptive_normalization_passes":normalized is not None,"adaptive_normalization_edits":edits,
+                         "normalized_verdict_preserved":normalized is not None and normalized.get("verdict")==v.get("verdict"),
+                         "span_id_forms":[id_form(x.get("span_id")) if isinstance(x,dict) else {"type":type(x).__name__} for x in checks] if isinstance(checks,list) else [],
                          "decimal_string_conversion_count":changed,"decimal_string_projection_passes":bool(changed and validate_indexed_response(p,projection) is not None),
                          "case":a["case"],"arm":arm,"round":row["round"],"json_parse":True,"object":True,
                          "packet_id_match":v.get("packet_id")==p["packet_id"],"packet_digest_valid":p["packet_id"]==digest({k:z for k,z in p.items() if k!="packet_id"}),
