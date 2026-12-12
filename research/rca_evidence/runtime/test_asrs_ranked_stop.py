@@ -197,3 +197,35 @@ class NodeScope(unittest.TestCase):
             c,i = self.row(target)
             self.assertEqual(set(c.conditions.values()), {"unknown"})
             self.assertFalse(i["next_checks"])
+
+
+    def test_network_comparison_preserves_indirect_scope(self):
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        add(self.ledger,"GetResources",self.wide,self.wide_raw)
+        c,i = self.row("node/host-y")
+        report = i["node_scope_assessment"]["mechanism_context"]
+        self.assertEqual(report["status"], "indirect_observations_mechanism_undetermined")
+        window, = report["windows"]
+        self.assertEqual(window["node_signals"], [])
+        self.assertEqual(window["other_candidate_nodes"], ["node/host-x"])
+        self.assertEqual(window["services"][0]["scope"], "single_displayed_node")
+        self.assertFalse(report["direct_delay_measurement"])
+        self.assertFalse(report["direct_loss_measurement"])
+        self.assertFalse(report["mechanism_distinguished"])
+        self.assertEqual(set(c.conditions.values()), {"unknown"})
+
+    def test_shared_placement_does_not_become_mechanism_proof(self):
+        from asrs_node_scope import network_mechanism_context
+        from asrs_performance import performance_context
+        context = performance_context(self.ledger, observable=True)
+        placement = dict(app_nodes={"app/demo":["node/host-x","node/host-y"]},
+                         basis_refs=[2,3], conflicting_pod_count=0)
+        report = network_mechanism_context(context, placement, "node/host-x")
+        self.assertEqual(report["windows"][0]["services"][0]["scope"], "shared_displayed_nodes")
+        self.assertFalse(report["mechanism_distinguished"])
+        self.assertEqual(network_mechanism_context(context,
+            dict(placement, conflicting_pod_count=1),"node/host-x")["windows"], [])
+        report = network_mechanism_context(dict(context, source_conflicts=[1,2]),
+                                           placement,"node/host-x")
+        self.assertEqual(report["status"], "unverified_alert_scope")
+        self.assertEqual(report["windows"], [])
