@@ -4,7 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from pydantic import BaseModel
 from test_asrs_code_defect import add,listing,manifest
-from test_cdea_diagnostic_goals import PlacementQuestionTests
+import test_cdea_diagnostic_goals as fixtures
 from native_semantic_acquisition import semantic_input_choices
 from asrs_code_defect import listed_source_inquiries
 from cdea_question_frontier import compare,source_batches
@@ -17,7 +17,7 @@ class SourceArgs(BaseModel):
 
 class QuestionFrontierTest(unittest.TestCase):
     def setUp(self):
-        fixture=PlacementQuestionTests()
+        fixture=fixtures.PlacementQuestionTests()
         fixture.setUp()
         self.ledger=fixture.ledger
         self.registry={**fixture.registry,"GetSourceCode":SimpleNamespace(args_schema=SourceArgs)}
