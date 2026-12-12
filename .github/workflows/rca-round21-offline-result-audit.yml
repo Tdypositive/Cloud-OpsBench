@@ -21,12 +21,13 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 6b0d6bc97af1da3ebf303c7745b2ef00c095fa26
+          ref: d289fa481c451dcb9c979fba1fcd664dd35977a5
           path: adaptive-candidate
           persist-credentials: false
           sparse-checkout: |
             research/rca_evidence/runtime/asrs_adaptive_review.py
             research/rca_evidence/runtime/joint_terminal_review.py
+            research/rca_evidence/runtime/joint_terminal_shared.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
@@ -287,6 +288,7 @@ jobs:
           from focused_numbered_review import focused_prompt,expand_observations
           from asrs_incident_bounded_review import review_prompt
           from joint_terminal_review import prepare,prompt
+          import joint_terminal_shared as shared
           base=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
           plan=json.loads((base/"runs/plan.json").read_text())
           count=0
@@ -317,6 +319,10 @@ jobs:
                           packet=prepare(incident,ctx)
                           assert packet is not None
                           assert packet["incident"]==incident
+                          projected=shared.prepare(incident,ctx)
+                          assert projected is not None and shared.decode(projected)==packet
+                          shared_chars=len(shared.prompt(projected))
+                          print(json.dumps({"shared_joint_real_packet":{"case":a["case"],"arm":arm,"original_joint_chars":len(prompt(packet)),"shared_joint_chars":shared_chars,"shared_span_count":projected["shared_span_count"],"exact_round_trip":True,"provider_requests":0}}))
                           assert expand_observations(packet["final_context"])==ctx["observations"]
                           assert packet["final_context"]["candidates"]==ctx["candidates"]
                           print(json.dumps({"joint_real_packet":{"case":a["case"],"arm":arm,"candidate_count":len(ctx["candidates"]),
