@@ -478,6 +478,10 @@ def main():
                 receipt=(rec.get("read") or {}).get("receipt")
                 if receipt:
                     assert rec["actual_diagnostic_effect"]["effect"]==effects[receipt["step"]]
+            interventions=audit["interventions"]
+            assert len(interventions)==len(diagnostics)==len(audit["semantic_use"])
+            assert all(i["tool_calls_before"]==i["tool_calls_after"] for i in interventions if i["mode"]=="yield")
+            assert all(i["request_step"]==k for k,i in enumerate(interventions,1))
             shadow=audit["semantic_shadow"]
             assert len(shadow["frames"])==len(diagnostics)
             assert not shadow["decision_authority"] and not shadow["frames"][0]["visible_refs"]

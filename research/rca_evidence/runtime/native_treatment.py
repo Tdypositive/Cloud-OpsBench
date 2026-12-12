@@ -143,21 +143,22 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             from semantic_fact_shadow import SemanticShadow, visible_receipts
             from semantic_fact_state import extraction_prompt
             semantic_audit=SemanticShadow(native.OutputParser()) if stateful_cdea else None
+            from adaptive_intervention import decide as intervention_decision, run_ordinary_acquisition, record_semantic_use
+            interventions, semantic_use = [], []
             class Context:
                 def build(self,state):
                     if semantic_audit is not None and state.history:
                         frame=semantic_audit.consume(state.history[-1])
                         ledger.update_semantics(frame["proposals"])
+                        semantic_use.append(record_semantic_use(frame,ledger,acquisition.records))
                     acquired=None
+                    intervention={"mode":"ordinary"}
                     if acquisition is not None:
-                        acquired=acquisition.advance(agent.remaining)
-                        if acquired is None and state.history:
-                            acquired=acquisition.advance_reused_comparison(state.history[-1],agent.remaining)
-                        acquisition.complete_comparison_batch(acquired,agent.remaining)
-                        resource_read=acquisition.complete_resource_comparison(acquired,agent.remaining)
-                        effect_read=acquisition.complete_effect_context(agent.remaining)
-                        if acquired is None:
-                            acquired=resource_read or effect_read
+                        intervention=intervention_decision(ledger,state.history) if stateful_cdea else intervention
+                        if stateful_cdea:
+                            interventions.append(dict(intervention,request_step=state.current_step+1,
+                                                      tool_calls_before=tools.calls))
+                        acquired=run_ordinary_acquisition(acquisition,state.history,agent.remaining,intervention)
                     view,_=project_state(state,ledger,aggregate_reuses=True,compact_identical_thoughts=True) if cdea else (state,[])
                     prompt=base.build(view)
                     if held_feedback is not None:
@@ -166,7 +167,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     if progress is not None:
                         reason=progress.update(state,ledger,registry)
                         if reason:
-                            recovery=acquisition.recover(reason,agent.remaining) if acquired is None else None
+                            recovery=acquisition.recover(reason,agent.remaining) if acquired is None and intervention["mode"]!="yield" else None
                             prompt+=guidance(reason)
                             if recovery is not None:
                                 prompt+="\nA scoped CDEA recovery read was attempted; inspect its actual recorded return below before choosing the next action."
@@ -182,6 +183,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         question_guidance=progress.question_guidance(len(state.history),acquisition)
                         if stateful_cdea:
                             stalled={key[0] for key, clock in progress.question_clocks.items() if clock[2]}
+                            if intervention["mode"]=="yield":
+                                stalled=set()
                             prompt+=ledger.project(acquisition,agent.remaining,stalled)
                         else:
                             prompt+=question_guidance
@@ -203,6 +206,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     prompt=add_reminder(prompt,shared_output_protocol)
                     if semantic_audit is not None:
                         semantic_audit.capture(state.current_step+1,prompt,ledger,view.history,automatic)
+                        interventions[-1]["tool_calls_after"]=tools.calls
                     return prompt
             # Reuse is CDEA acquisition control, not ASRS stopping control.
             # Only native model-directed reads use this wrapper. CDEA's own
@@ -214,6 +218,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             if semantic_audit is not None and final.history:
                 frame=semantic_audit.consume(final.history[-1])
                 ledger.update_semantics(frame["proposals"])
+                semantic_use.append(record_semantic_use(frame,ledger,acquisition.records))
         trace_path=output/"native"/(name+".json")
         (output/"trace.json").write_bytes(trace_path.read_bytes())
         account=model_accounting(output/"model.jsonl")
@@ -240,6 +245,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             result["cdea_policy_version"]=POLICY
             result["online_evidence"]=ledger.export(acquisition.records)
             result["online_evidence"]["semantic_shadow"]=semantic_audit.export()
+            result["online_evidence"]["interventions"]=interventions
+            result["online_evidence"]["semantic_use"]=semantic_use
         if focused_cdea:
             from cdea_focused_progress import POLICY
             result["cdea_policy_version"]=POLICY
