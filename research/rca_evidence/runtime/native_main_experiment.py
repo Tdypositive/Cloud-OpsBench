@@ -44,7 +44,9 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False):
+    if type(bounded_asrs) is not bool or (bounded_asrs and not joint_asrs):
+        raise ValueError("Bounded ASRS requires joint ASRS opt-in")
     if type(joint_asrs) is not bool or (joint_asrs and not adaptive_asrs):
         raise ValueError("Joint ASRS requires adaptive ASRS opt-in")
     if type(adaptive_asrs) is not bool or (adaptive_asrs and not ranked_asrs):
@@ -86,6 +88,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
         plan["adaptive_asrs"]=True
     if joint_asrs:
         plan["joint_asrs"]=True
+    if bounded_asrs:
+        plan["bounded_asrs"]=True
     return dict(plan,plan_id=digest(plan))
 
 
@@ -97,7 +101,7 @@ def verify_plan(root,plan):
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
-        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False))
+        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False))
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -114,7 +118,8 @@ def envelope(plan):
 def frozen_asrs_policy(plan,asrs):
     if not asrs or not plan.get("ranked_asrs",False):
         return None
-    return ("joint_observable_v1" if plan.get("joint_asrs",False) else
+    return ("bounded_observable_v1" if plan.get("bounded_asrs",False) else
+            "joint_observable_v1" if plan.get("joint_asrs",False) else
             "adaptive_observable_v1" if plan.get("adaptive_asrs",False) else "ranked_observable_v1")
 
 
@@ -151,7 +156,8 @@ def worker(root,plan,case,arm,path,api_base):
                     shared_output_protocol=plan.get("shared_output_protocol",False),
                     best_effort=asrs and plan.get("ranked_asrs",False),
                     adaptive_review=asrs and plan.get("adaptive_asrs",False),
-                    joint_review=asrs and plan.get("joint_asrs",False))
+                    joint_review=asrs and plan.get("joint_asrs",False),
+                    bounded_code_review=asrs and plan.get("bounded_asrs",False))
     write_execution(path,arm,plan,time.perf_counter()-start)
 
 
@@ -435,6 +441,7 @@ def main():
     prepare.add_argument("--adaptive-asrs",action="store_true",
                          help="Opt into adaptive review; requires --ranked-asrs")
     prepare.add_argument("--joint-asrs",action="store_true",help="Joint review requires --adaptive-asrs")
+    prepare.add_argument("--bounded-asrs",action="store_true",help="Bounded code review requires --joint-asrs")
     check=commands.add_parser("preflight")
     check.add_argument("--plan",type=Path,required=True)
     for name in ("run","worker"):
@@ -458,7 +465,7 @@ def main():
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
-            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs)
+            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":

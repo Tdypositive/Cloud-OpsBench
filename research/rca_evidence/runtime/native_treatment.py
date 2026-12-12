@@ -38,7 +38,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False):
+    if type(bounded_code_review) is not bool or (bounded_code_review and not joint_review):
+        raise ValueError("Bounded code review requires joint ASRS")
     if type(joint_review) is not bool or (joint_review and not adaptive_review):
         raise ValueError("Joint review requires adaptive ASRS")
     """No network creation here: caller supplies the approved/mocked SDK."""
@@ -107,7 +109,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             agent=runtime.kernel.core.CaseBudgetModel(model_owner,state)
             if asrs:
                 hooks=snapshot_hooks(runtime,observable=True,semantic_assisted=True,
-                    automatic_acquisition=cdea,native_isolation=True,best_effort=best_effort,adaptive_review=adaptive_review,joint_review=joint_review)(
+                    automatic_acquisition=cdea,native_isolation=True,best_effort=best_effort,adaptive_review=adaptive_review,joint_review=joint_review,bounded_code_review=bounded_code_review)(
                         ledger,tools,agent,registry,description,settings=options,
                         review_model=r.ReviewView(model_owner,review_sdk,options))
             else:
@@ -192,7 +194,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "reused_native_attempts":len(reuse.records) if reuse else 0,
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
         if best_effort:
-            result["asrs_policy_version"]=("joint_observable_v1" if joint_review else
+            result["asrs_policy_version"]=("bounded_observable_v1" if bounded_code_review else
+                "joint_observable_v1" if joint_review else
                 "adaptive_observable_v1" if adaptive_review else "ranked_observable_v1")
         if cdea:
             result["comparison_progress"]=progress.question_events

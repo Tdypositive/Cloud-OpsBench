@@ -11,7 +11,9 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False, adaptive_review=False, joint_review=False):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False, adaptive_review=False, joint_review=False, bounded_code_review=False):
+    if type(bounded_code_review) is not bool or (bounded_code_review and not joint_review):
+        raise ValueError("Bounded code review requires joint ASRS")
     if type(joint_review) is not bool or (joint_review and not adaptive_review):
         raise ValueError("Joint review requires adaptive ASRS")
     if type(adaptive_review) is not bool or (adaptive_review and not best_effort):
@@ -102,7 +104,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             if not automatic_acquisition:
                 event["acquisition_control"] = "native_agent_only"
             if semantic_assisted:
-                event["experimental_stop_policy"] = ("joint_observable_v1" if joint_review else
+                event["experimental_stop_policy"] = ("bounded_observable_v1" if bounded_code_review else
+                    "joint_observable_v1" if joint_review else
                     "adaptive_observable_v1" if adaptive_review else
                     "ranked_observable_v1" if best_effort else "observable_semantic_assisted_v1")
             self.events.append(event)
@@ -220,7 +223,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                 review_tokens=self.settings.review_tokens,
                                 owner=getattr(self.agent, "model", None),
                                 review=self._semantic_review_view,
-                                source_hypothesis=bool(semantic_assisted and native_isolation))
+                                source_hypothesis=bool(semantic_assisted and native_isolation),
+                                **({"bounded_code_review":True} if bounded_code_review else {}))
                             if shadow is not None:
                                 event["performance_semantic_shadow"] = shadow
                                 if shadow.get("status")=="structurally_valid_source_hypothesis":
@@ -311,7 +315,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         from semantic_shadow import assess_shadow
                         rival_review=assess_shadow(state,self.ledger,rival,rival_info,
                             remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
-                            owner=getattr(self.agent,"model",None),review=self._semantic_review_view)
+                            owner=getattr(self.agent,"model",None),review=self._semantic_review_view,
+                            **({"bounded_code_review":True} if bounded_code_review else {}))
                         event["competitive_comparison"]={"candidate":rival.identity,
                             "packet_id":rival_packet["packet_id"],"assessment":rival_review,
                             "native_acceptance_authorized":False}

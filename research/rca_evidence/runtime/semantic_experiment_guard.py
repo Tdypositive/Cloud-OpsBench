@@ -18,9 +18,10 @@ def verify_semantic_result(path, mode, result, events):
     if execution.get("semantic_mode")!=mode:
         raise ValueError("Missing or mismatched semantic mode marker")
     policy=execution.get("asrs_policy_version","observable_semantic_assisted_v1")
-    ranked_policies={"ranked_observable_v1","adaptive_observable_v1","joint_observable_v1"}
-    joint_mode=policy=="joint_observable_v1"
-    adaptive=policy in {"adaptive_observable_v1","joint_observable_v1"}
+    ranked_policies={"ranked_observable_v1","adaptive_observable_v1","joint_observable_v1","bounded_observable_v1"}
+    bounded=policy=="bounded_observable_v1"
+    joint_mode=policy in {"joint_observable_v1","bounded_observable_v1"}
+    adaptive=policy in {"adaptive_observable_v1","joint_observable_v1","bounded_observable_v1"}
     if policy not in {"observable_semantic_assisted_v1",*ranked_policies}:
         raise ValueError("Unknown frozen ASRS policy marker")
     if policy in ranked_policies and (mode!="assisted" or result.get("asrs_policy_version")!=policy):
@@ -28,6 +29,9 @@ def verify_semantic_result(path, mode, result, events):
     if policy not in ranked_policies and result.get("asrs_policy_version") in ranked_policies:
         raise ValueError("Unexpected ranked ASRS result")
     for event in events:
+        assessments=[event.get("performance_semantic_shadow"),(event.get("competitive_comparison") or {}).get("assessment")]
+        if not bounded and any(isinstance(a,dict) and a.get("prompt_policy") is not None for a in assessments):
+            raise ValueError("Bounded prompt outside frozen policy")
         if not joint_mode and "joint_terminal_review" in event:
             raise ValueError("Joint review outside frozen policy")
         if not adaptive and (event.get("review_waiver") is not None or
@@ -64,7 +68,7 @@ def verify_semantic_result(path, mode, result, events):
     if gate.get("qualification")==INCIDENT_QUALIFICATION:
         return verify_incident_result(path,mode,event,adaptive=adaptive,joint_mode=joint_mode)
     if gate.get("qualification")==CODE_QUALIFICATION:
-        return verify_code_result(path,mode,event)
+        return verify_code_result(path,mode,event,bounded=bounded)
     if gate.get("qualification")!=QUALIFICATION:
         if "native_gate_before_semantic" in event:
             raise ValueError("Unrecognized semantic acceptance qualification")
@@ -109,7 +113,7 @@ def verify_semantic_result(path, mode, result, events):
         raise ValueError("Missing charged semantic response")
 
 
-def verify_code_result(path,mode,event):
+def verify_code_result(path,mode,event,*,bounded=False):
     """Reconstruct exact packet and response before admitting code-qualified results."""
     from hashlib import sha256
     from types import SimpleNamespace
@@ -167,6 +171,10 @@ def verify_code_result(path,mode,event):
             or matches[0].get("finish_reason")!="stop"):
         raise ValueError("Missing charged code semantic review")
     row=matches[0]
+    if bounded:
+        from bounded_code_review import review_prompt, POLICY
+        if review.get("prompt_policy")!=POLICY:
+            raise ValueError("Missing bounded code prompt identity")
     if sha256(review_prompt(packet).encode()).hexdigest()!=row.get("prompt_sha256"):
         raise ValueError("Code semantic request is not the frozen evidence packet")
     checked=validate_response(packet,json.loads(row["text"]))

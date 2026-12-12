@@ -78,7 +78,9 @@ def shared_model(session, state, remaining_models, *, owner=None, review=None):
     return first
 
 
-def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_tokens, owner=None, review=None, source_hypothesis=False):
+def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_tokens, owner=None, review=None, source_hypothesis=False,bounded_code_review=False):
+    if type(bounded_code_review) is not bool:
+        raise ValueError("Expected boolean bounded code review option")
     session = _ACTIVE.get()
     if session is None:
         return None
@@ -103,6 +105,9 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
               "model_calls": 0}
     if packet is None:
         return result
+    if bounded_code_review and packet.get("schema")=="code_comparison_v2":
+        from bounded_code_review import review_prompt as prompt, POLICY
+        result["prompt_policy"]=POLICY
     key = packet["packet_id"]
     result["packet_id"] = key
     model = shared_model(session, state, remaining_models, owner=owner, review=review)
