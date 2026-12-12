@@ -335,8 +335,9 @@ class NativeCDEA:
         No new tool call, candidate verdict or stopping decision.
         """
         import json
+        from semantic_candidate_frontier import frontier_key, candidate_frontier
         key=(self.tools.remaining,tuple((e["step"],e["status"],e["observation_sha256"])
-                                       for e in self.ledger.entries))
+                                       for e in self.ledger.entries),frontier_key(self.ledger))
         if self._frontier_cache is not None and self._frontier_cache[0]==key:
             return self._frontier_cache[1]
         planned,_=self._plan() if self.tools.remaining>0 else (None,0)
@@ -357,10 +358,18 @@ class NativeCDEA:
                 conditional={"tool":plan["wire"]["tool"],"arguments":plan["wire"]["arguments"],
                              "basis_refs":plan["basis_refs"],"comparison_goal":plan["comparison_goal"],
                              "scope":"conditional_comparison_input_not_causal_proof"}
+        total=len(checks)
+        if not checks and conditional is None:
+            # Do not override any existing admitted material or conditional
+            # path. This fallback is advice only, never an automatic plan.
+            suggestions=candidate_frontier(self.ledger,self.registry,self.tools.remaining)
+            if suggestions:
+                rows=suggestions[:4]
+                total=len(suggestions)
         data={"scope":"current_material_cdea_plan_not_exhaustive_native_action_space",
               "remaining_tools":self.tools.remaining,"admitted_options":rows,
               "conditional_comparison_option":conditional,
-              "additional_options_not_listed":len(checks)-len(rows)}
+              "additional_options_not_listed":total-len(rows)}
         self._frontier_cache=(key,data)
         return data
 

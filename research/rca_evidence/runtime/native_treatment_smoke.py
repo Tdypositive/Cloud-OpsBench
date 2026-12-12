@@ -492,6 +492,7 @@ def main():
                     assert audit["state"]["V"][identity]=={k:v["verdict"] for k,v in h["independent_conditions"].items()}
                     assert all(e["semantic_entailment"]=="unverified" for e in h["edges"])
                 assert len(audit["semantic_updates"])==len(diagnostics)
+                assert any("semantic_candidate_updates" in k["messages"][0]["content"] for k in diagnostics[2:])
                 print(json.dumps({"semantic_shadow_native":mode,"bound_proposals":1,"rejected_future_refs":1,"extra_model_requests":0}))
             print(json.dumps({"online_native":mode,"frames":len(audit["frames"]),"receipts":len(audit["state"]["A"])}))
         if selective and asrs:

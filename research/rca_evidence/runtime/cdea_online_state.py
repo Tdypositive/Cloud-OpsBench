@@ -80,11 +80,14 @@ class OnlineLedger(EvidenceLedger):
         self.tentative = TentativeState()
         self.candidate_catalog = candidate_catalog
         self.semantic_updates = []
+        self.semantic_evaluated = []
+        self.previous_semantic_feedback = {}
 
     def semantic_view(self):
         from semantic_candidate_check import evaluate_semantic
         semantic = self.tentative.project(self.entries)
         extra = evaluate_semantic(self, semantic, self.evaluated, self.candidate_catalog, self.component, self.rules)
+        self.semantic_evaluated = extra
         return semantic, evaluate(self.evaluated + extra)
 
     def update_semantics(self, proposals):
@@ -220,6 +223,18 @@ class OnlineLedger(EvidenceLedger):
             if signals:
                 summary["tcp_retransmission_not_loss_rate"] = signals[:8]
                 summary["omitted_signals"] = max(0,len(signals)-8)
+            mapped={h["canonical_identity"]:self.state["V"][h["canonical_identity"]]
+                    for h in self.state.get("semantic",{}).get("H_proposed",{}).values()
+                    if h.get("canonical_status")=="mapped"}
+            changed=[dict(candidate=h,verdicts=mapped[h],scope="independent_validator_only")
+                     for h in sorted(mapped) if mapped[h]!=self.previous_semantic_feedback.get(h)]
+            removed=sorted(set(self.previous_semantic_feedback)-set(mapped))
+            self.previous_semantic_feedback=mapped
+            if changed or removed:
+                summary["semantic_candidate_updates"]=changed[:4]
+                summary["semantic_candidates_no_longer_proposed"]=removed[:4]
+                summary["semantic_updates_omitted"]=max(0,len(changed)-4)+max(0,len(removed)-4)
+                summary["semantic_update_limit"]="Candidate verdicts are not proof of a model interpretation or a stopping instruction."
             body = MARKER + json.dumps(summary, separators=(",",":"))
             if mode == "pause_unchanged":
                 body += "\n" + PAUSE
