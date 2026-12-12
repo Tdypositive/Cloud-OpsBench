@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pilot:
-    if: github.run_attempt == 1 && github.event.before == 'a176ed3bad596846282f7365df1ddae61c48082d'
+    if: github.run_attempt == 1 && github.event.before == '52d66c7ace3494313b04f8490d26d7f2fbfdd8c6'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
@@ -60,7 +60,7 @@ jobs:
           assert c["plan_id"]==p["plan_id"] and c["revision"]==p["code_revision"]
           assert c["planned_runs"]==8 and c["live_model_requests"]==0
           assert p["arms"]==["native_cdea","native_cdea_asrs"] and len(p["assignments"])==4
-          assert all(a["arms"]==p["arms"] for a in p["assignments"])
+          assert all(len(a["arms"])==len(p["arms"]) and set(a["arms"])==set(p["arms"]) for a in p["assignments"]), "Each case must contain exactly the two authorized arms"
           assert c["historical_baseline_reference_only"] is True and c["factorial_interaction_available"] is False
           assert {a["case"] for a in p["assignments"]}=={"boutique/codedefect/79","boutique/codedefect/92","boutique/performance/9","boutique/performance/24"}
           assert all(p[k] is True for k in ("ranked_asrs","adaptive_asrs","joint_asrs","bounded_asrs","focused_cdea")) and p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":4096,"review_tokens":16384}
