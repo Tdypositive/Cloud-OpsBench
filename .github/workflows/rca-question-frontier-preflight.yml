@@ -150,6 +150,66 @@ jobs:
               "scope":"same_observation_prefix_nominal_plan_not_actual_policy_or_JRA",
               "new_tool_reads":0,"provider_requests":0,"historical_predictions_modified":0}))
           PY
+      - name: Audit actual diagnostic prompt delivery and subsequent model-selected actions
+        run: |
+          python - <<'PY'
+          import json,os,re,sys
+          from pathlib import Path
+          from collections import Counter
+          from hashlib import sha256
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from native_main_experiment import ARMS,FLAGS,arm_path
+          root=Path(os.environ["RUNNER_TEMP"])/"round21-audit/runs"
+          plan=json.loads((root/"plan.json").read_text())
+          total=Counter()
+          for assignment in plan["assignments"]:
+              for arm in ARMS:
+                  if not FLAGS[arm][0]:continue
+                  path=arm_path(root,assignment["case"],arm)
+                  result=json.loads((path/"result.json").read_text())
+                  trace=json.loads((path/"trace.json").read_text())
+                  native_tools={s.get("action_name") for s in trace["steps"] if s.get("action_type")=="tool"}
+                  rows=[json.loads(l) for l in (path/"model.jsonl").read_text().splitlines() if l.strip()]
+                  counts=Counter()
+                  for row in rows:
+                      if row.get("request_kind") in {"performance_semantic_shadow","numbered_review"}:continue
+                      p=row.get("prompt")
+                      assert isinstance(p,str) and sha256(p.encode()).hexdigest()==row["prompt_sha256"]
+                      if not all(x in p for x in ("## Previous Steps","## Current Case","## Output Protocol")):continue
+                      counts["diagnostic_requests"]+=1
+                      q="## CDEA unresolved diagnostic questions" in p
+                      limited=q and '"no_validated_acquisition_path"' in p
+                      stalled="## CDEA unresolved comparison progress" in p
+                      generic="## CDEA investigation progress" in p
+                      frontier="## CDEA current investigation options" in p
+                      counts["questions_delivered"]+=q
+                      counts["observability_limits_delivered"]+=limited
+                      counts["comparison_stall_delivered"]+=stalled
+                      counts["generic_stall_delivered"]+=generic
+                      counts["frontier_delivered"]+=frontier
+                      action=re.findall(r"(?m)^Action:[ \t]*([A-Za-z][A-Za-z0-9_]*)[ \t]*$",row.get("text") or "")
+                      action=action[0] if len(action)==1 else None
+                      source=action in {"ListCodeFiles","GetSourceCode"}
+                      counts["source_action_requests"]+=source
+                      counts["source_after_limits"]+=bool(source and limited)
+                      counts["source_after_stall"]+=bool(source and stalled)
+                      counts["source_after_limits_and_stall"]+=bool(source and limited and stalled)
+                      if limited:
+                          counts["model_calls_after_limits"]+=1
+                      if source or limited or stalled:
+                          print(json.dumps({"prompt_delivery_row":{"case":assignment["case"],"arm":arm,
+                              "round":row["round"],"action":action if action in native_tools|{"Submit","SelectSymptom"} else None,
+                              "questions":q,"limits":limited,"comparison_stall":stalled,"generic_stall":generic,
+                              "frontier":frontier,"input_tokens":(row.get("usage") or {}).get("prompt_tokens")}}))
+                  assert counts["diagnostic_requests"]>0
+                  print(json.dumps({"prompt_delivery_trajectory":{"case":assignment["case"],"arm":arm,
+                      **counts,"comparison_progress_events":len(result.get("comparison_progress",[]))}}))
+                  total.update(counts)
+                  total["trajectories"]+=1
+          assert total["trajectories"]==8
+          print(json.dumps({"prompt_delivery_audit":dict(total),"provider_requests":0,
+              "scope":"actual_charged_prompt_and_parsed_action_not_causal_effect_of_guidance"}))
+          PY
       - name: Remove restored private traces
         if: always()
         run: rm -rf "$RUNNER_TEMP/round21-audit"
