@@ -222,11 +222,30 @@ jobs:
                       # Print only fixed schema field names and numeric/boolean metadata.
                       display_keys=fields|{"alternative_checks"}
                       scalar_ids=lambda x:[i if type(i) is int else type(i).__name__ for i in x] if isinstance(x,list) else type(x).__name__
+                      import re,copy
+                      def id_form(value):
+                          if type(value) is int:return {"type":"int","id":value}
+                          if isinstance(value,str):
+                              if re.fullmatch(r"[0-9]{1,6}",value):return {"type":"decimal_string","id":int(value)}
+                              if re.fullmatch(r"(?:span[_ -]?|source_indication[_ -]?|source_indications\[)[0-9]{1,6}\]?",value):return {"type":"explicit_span_reference","form":value}
+                              return {"type":"other_string","length":len(value)}
+                          return {"type":type(value).__name__}
                       comparison_details=[]
                       if isinstance(checks,list):
                           for x in checks:
                               comparison_details.append({"object":isinstance(x,dict),"span_id":x.get("span_id") if isinstance(x,dict) and type(x.get("span_id")) is int else None,"witness_id":x.get("witness_id") if isinstance(x,dict) and type(x.get("witness_id")) is int else None,"fields_exact":isinstance(x,dict) and set(x)=={"span_id","witness_id","reason"},"reason_chars":len(x["reason"].strip()) if isinstance(x,dict) and isinstance(x.get("reason"),str) else None})
-                      d={"case":a["case"],"arm":arm,"round":row["round"],"json_parse":True,"object":True,
+                      # Test only exact decimal-string conversion; never infer an ID by order, content or expected set.
+                      projection=copy.deepcopy(v)
+                      changed=0
+                      for check in projection.get("alternative_checks",[]) if isinstance(projection.get("alternative_checks"),list) else []:
+                          if isinstance(check,dict):
+                              raw_id=check.get("span_id")
+                              if isinstance(raw_id,str) and re.fullmatch(r"[1-9][0-9]{0,5}",raw_id):
+                                  check["span_id"]=int(raw_id)
+                                  changed+=1
+                      d={"span_id_forms":[id_form(x.get("span_id")) if isinstance(x,dict) else {"type":type(x).__name__} for x in checks] if isinstance(checks,list) else [],
+                         "decimal_string_conversion_count":changed,"decimal_string_projection_passes":bool(changed and validate_indexed_response(p,projection) is not None),
+                         "case":a["case"],"arm":arm,"round":row["round"],"json_parse":True,"object":True,
                          "packet_id_match":v.get("packet_id")==p["packet_id"],"packet_digest_valid":p["packet_id"]==digest({k:z for k,z in p.items() if k!="packet_id"}),
                          "source_context_valid":source_context_valid(p),"missing_fields":sorted(fields-set(v)),"unknown_field_count":len(set(v)-display_keys),"exact_fields":set(v)==fields,
                          "verdict":verdict if verdict in ("incident_association_supported","undetermined") else "unknown_enum",
