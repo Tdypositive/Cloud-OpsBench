@@ -1,5 +1,8 @@
 """Node identity in observable ASRS. No network mechanism attribution."""
 from dataclasses import replace
+import re
+
+from asrs_scheduling import observed_rows, check
 
 from asrs_decision import Finding
 from asrs_performance import NODE_CAUSES, performance_context
@@ -58,12 +61,38 @@ def network_mechanism_context(context, placement, target):
     return result
 
 
+def node_description_binding(ledger, target):
+    """An exact named node description binds identity, not network health."""
+    name = target.removeprefix("node/")
+    def matches(entry):
+        args = entry["args"]
+        return (entry["tool"] == "DescribeResource"
+                and args.get("resource_type") in {"node", "nodes"}
+                and args.get("name") == name
+                and args.get("namespace") in (None, "", ledger.namespace))
+    attempts = any(matches(e) for e in ledger.entries)
+    positive, mismatched = set(), set()
+    for e, raw in observed_rows(ledger):
+        if not matches(e) or e.get("error") or type(e["step"]) is not int or not e["step"]:
+            continue
+        names = re.findall(r"(?m)^Name:[ \t]*([^\r\n]+)$", raw)
+        required = ("Roles", "Conditions", "Addresses", "Capacity", "Allocatable")
+        if len(names) != 1 or not all(len(re.findall(r"(?m)^" + key + r":[^\r\n]*$", raw)) == 1
+                                      for key in required):
+            continue
+        (positive if names[0].strip() == name else mismatched).add(e["step"])
+    # Variation in other fields is not a disagreement about node identity.
+    if positive and mismatched:
+        return Finding(source_conflicts=frozenset(positive | mismatched)), attempts
+    return Finding(positive=frozenset(positive)), attempts
+
+
 def assess_nodes(ledger, evaluated, proposed):
-    """Require direct node scope and independent placement of a slow service.
+    """Bind an observation-anchored node independently of its fault mechanism.
 
     B binds a named node in a snapshot only. Even two agreeing channels do
     not measure packet loss or path latency. Keep M, L and X untouched.
-    Only the submitted node may request an outstanding placement batch.
+    Only the submitted node may request an outstanding scoped identity read.
     """
     def node_row(candidate, info):
         cause, _, target = candidate.identity.partition("@")
@@ -96,14 +125,24 @@ def assess_nodes(ledger, evaluated, proposed):
         report = dict(windows=windows, placement_refs=sorted(refs),
                       scope="snapshot_node_identity_only", mechanism_verified=False,
                       mechanism_context=network_mechanism_context(context, placement, target))
-        if placement["conflicting_pod_count"]:
+        description, attempted_description = node_description_binding(ledger, target)
+        if windows:
+            info = dict(info, native_condition_limits={
+                **info.get("native_condition_limits", {}),
+                "M": "no_validated_native_network_mechanism_path",
+                "L": "no_validated_native_network_effect_path"})
+        binding = Finding()
+        if description.source_conflicts and windows:
+            report["status"] = "conflicting_node_description"
+            binding = description
+        elif placement["conflicting_pod_count"]:
             report["status"] = "conflicting_placement"
+        elif windows and description.positive:
+            report["status"] = "independently_described_node_identity"
+            binding = description
         elif joined and refs and all(type(r) is int and r for r in refs | set(joined[0]["alert_refs"])):
             report["status"] = "corroborated_node_identity"
             binding = Finding(positive=frozenset(refs | set(joined[0]["alert_refs"])))
-            candidate = replace(candidate, binding=binding)
-            info = dict(info, conditions={**info["conditions"], "B":dict(
-                verdict="supported", positive=sorted(binding.positive), negative=[], source_conflicts=[])})
         else:
             report["status"] = "uncorroborated_node_scope"
             if direct and candidate.identity == proposed and not info.get("next_checks"):
@@ -113,5 +152,26 @@ def assess_nodes(ledger, evaluated, proposed):
                     info = dict(info, next_checks=offers, next_check_obligations=["B"],
                                 all_next_checks_required=True)
                     report["status"] = "placement_inputs_pending"
+            if (windows and candidate.identity == proposed and not attempted_description
+                    and not info.get("next_checks")):
+                name = target.removeprefix("node/")
+                # Indirect candidates must cite a placement return containing
+                # the exact node name, not an alert on a different node.
+                anchors = set(refs) | {r for w in windows for r in w["alert_refs"]}
+                anchor = next((e["step"] for e, raw in observed_rows(ledger)
+                               if e["step"] in anchors and re.search(
+                                   r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", raw)), None)
+                if anchor is not None:
+                    info = dict(info, next_checks=[check("DescribeResource",
+                        {"resource_type": "nodes", "name": name},
+                        anchor, "An exact named node description confirms object identity only.",
+                        "An unavailable or malformed description does not refute a network mechanism.")],
+                        next_check_obligations=["B"])
+                    report["status"] = "node_identity_read_pending"
+        if binding.positive or binding.source_conflicts:
+            candidate = replace(candidate, binding=binding)
+            info = dict(info, conditions={**info["conditions"], "B":dict(
+                verdict=binding.verdict.value, positive=sorted(binding.positive),
+                negative=[], source_conflicts=sorted(binding.source_conflicts))})
         updated.append((candidate, dict(info, node_scope_assessment=report)))
     return updated
