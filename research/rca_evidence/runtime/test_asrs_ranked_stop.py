@@ -196,7 +196,10 @@ class NodeScope(unittest.TestCase):
         for target in ("node/host-x","node/host-y"):
             c,i = self.row(target)
             self.assertEqual(set(c.conditions.values()), {"unknown"})
-            self.assertFalse(i["next_checks"])
+            offer, = i["next_checks"]
+            self.assertEqual(offer["tool"], "DescribeResource")
+            self.assertEqual(offer["arguments"]["name"], target.split("/")[1])
+            self.assertEqual(offer["basis"], 1 if target.endswith("host-x") else 3)
 
 
     def test_network_comparison_preserves_indirect_scope(self):
@@ -229,3 +232,43 @@ class NodeScope(unittest.TestCase):
                                            placement,"node/host-x")
         self.assertEqual(report["status"], "unverified_alert_scope")
         self.assertEqual(report["windows"], [])
+
+
+    @staticmethod
+    def node_description(name, roles="worker"):
+        return (f"Name: {name}\nRoles: {roles}\nConditions:\n"
+                "Addresses:\nCapacity:\nAllocatable:\n")
+
+    def test_indirect_candidate_description_binds_identity_only(self):
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        add(self.ledger,"GetResources",self.wide,self.wide_raw)
+        args = {"resource_type":"nodes","name":"host-y"}
+        add(self.ledger,"DescribeResource",args,self.node_description("host-y"))
+        c,i = self.row("node/host-y")
+        self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertEqual(i["conditions"]["B"]["positive"],[4])
+        self.assertEqual(i["node_scope_assessment"]["status"],"independently_described_node_identity")
+        self.assertFalse(i["node_scope_assessment"]["mechanism_verified"])
+        self.assertIn("M",i["native_condition_limits"])
+        self.assertEqual(self.row("node/host-x")[0].conditions["B"],"unknown")
+
+    def test_node_identity_ignores_unrelated_change_but_not_mismatch(self):
+        args = {"resource_type":"nodes","name":"host-x"}
+        add(self.ledger,"DescribeResource",args,self.node_description("host-x"))
+        add(self.ledger,"DescribeResource",args,self.node_description("host-x","other"))
+        self.assertEqual(self.row()[0].conditions["B"],"supported")
+        add(self.ledger,"DescribeResource",args,self.node_description("host-y"))
+        c,i = self.row()
+        self.assertEqual(c.conditions,dict(B="conflict",M="unknown",L="unknown",X="unknown"))
+        self.assertEqual(i["node_scope_assessment"]["status"],"conflicting_node_description")
+
+    def test_unanchored_or_malformed_description_does_not_bind(self):
+        add(self.ledger,"DescribeResource",{"resource_type":"nodes","name":"host-z"},
+            self.node_description("host-z"))
+        self.assertEqual(self.row("node/host-z")[0].conditions["B"],"unknown")
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        add(self.ledger,"GetResources",self.wide,self.wide_raw)
+        add(self.ledger,"DescribeResource",{"resource_type":"nodes","name":"host-y"},"Name: host-y")
+        c,i = self.row("node/host-y")
+        self.assertEqual(c.conditions["B"],"unknown")
+        self.assertFalse(i["next_checks"])
