@@ -284,9 +284,32 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
         if accepted or policy is not None:
             from semantic_experiment_guard import verify_semantic_result
             verify_semantic_result(path,"assisted",result,events)
-    return {"case":case,"arm":arm,"status":result["status"],"tools":result["tools"],
+    row={"case":case,"arm":arm,"status":result["status"],"tools":result["tools"],
             "model_calls":result["model_calls"],"model_accounting":account,
             "automatic_reads":len(automatic),"elapsed_seconds":execution["elapsed_seconds"]}
+    if policy is not None:
+        row["asrs_policy_version"]=policy
+        row["stopping_qualification"]=events[-1].get("verification") if accepted else None
+        row["ranked_submission"]=bool(accepted and events[-1].get("ranked_submission"))
+    return row
+
+
+def ranked_outcomes(rows, metrics):
+    """Supplementary stratification of official scores; no label access here."""
+    groups={}
+    for arm in ARMS:
+        if not FLAGS[arm][1]:
+            continue
+        counts=Counter()
+        for row in rows:
+            if row["arm"]!=arm or row["status"]!="accept":
+                continue
+            group="ranked" if row.get("ranked_submission") else "other_acceptance"
+            m=metrics.get((row["case"],arm))
+            outcome="unscored" if m is None else "correct" if m["JRA"]==1 else "incorrect"
+            counts[group+"_"+outcome]+=1
+        groups[arm]=dict(counts)
+    return groups
 
 
 def report(root,output,*,allow_fixture=False):
@@ -369,7 +392,9 @@ def score(root,output,*,allow_fixture=False):
                 if v["accept_correct"]+v["abstain_correct"] else None for a,v in rejected.items()},
             "per_case_metrics":[{"case":c,"arm":a,"metrics":m} for (c,a),m in sorted(metrics.items())],
             "official_process_metric_scope":"native_trace_only_automatic_reads_reported_separately",
-            "diagnostics":diagnostics}
+            "diagnostics":diagnostics,
+            **({"ranked_submission_outcomes":ranked_outcomes(diagnostics["runs"],metrics)}
+               if plan.get("ranked_asrs",False) else {})}
 
 
 def main():
