@@ -116,6 +116,12 @@ def engine(data_root):
         from quota_request_adapter import prefix
         from run_quota_incident_pilot import QUESTION
         raw_component = component.component
+        # Re-entering engine() after a native run reuses the cached module.
+        # Its previous temporary rule directory has already been deleted.
+        # Reload from this restoration before binding the shared rule file.
+        if not Path(raw_component.__file__).is_file():
+            importlib.invalidate_caches()
+            raw_component = importlib.reload(raw_component)
         raw_component.KNOWLEDGE = RESEARCH / "evidence_rules.json"
         kernel = component.r6.kernel
         import evidence_ledger

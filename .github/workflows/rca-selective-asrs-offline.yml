@@ -2,7 +2,13 @@ name: Selective ASRS offline acceptance
 on:
   push:
     branches: [research/rca-evidence-progress]
-    paths: ['.github/workflows/rca-selective-asrs-offline.yml','research/rca_evidence/runtime/asrs_selective.py','research/rca_evidence/audits/selective_review_replay.py']
+    paths:
+      - '.github/workflows/rca-selective-asrs-offline.yml'
+      - 'research/rca_evidence/runtime/asrs_selective.py'
+      - 'research/rca_evidence/runtime/test_asrs_selective.py'
+      - 'research/rca_evidence/runtime/semantic_experiment_guard.py'
+      - 'research/rca_evidence/runtime/adapters.py'
+      - 'research/rca_evidence/audits/selective_review_replay.py'
 permissions:
   contents: read
   actions: read
