@@ -38,7 +38,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False):
+    if type(stateful_cdea) is not bool or (stateful_cdea and (not cdea or focused_cdea)):
+        raise ValueError("Stateful and legacy focused guidance are separate CDEA policies")
     if type(selective_review) is not bool or (selective_review and not bounded_code_review):
         raise ValueError("Selective review requires bounded ASRS")
     if type(focused_cdea) is not bool or (focused_cdea and not cdea):
@@ -89,7 +91,11 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                       f"A high-level symptom has been reported: '{query}'. Diagnose the root cause of this incident."),
             case_path=str(root/"benchmark"/case),max_steps=settings["models"],
             metadata={"namespace":namespace,"query":query,"fault_category":category,"model_name":model})
-        ledger=EvidenceLedger(namespace)
+        if stateful_cdea:
+            from cdea_online_state import OnlineLedger
+            ledger=OnlineLedger(namespace,runtime.component,runtime.component.load_rules())
+        else:
+            ledger=EvidenceLedger(namespace)
         tools=ChargedNativeTools(native.ToolExecutor(registry),settings["tools"])
         r=runtime.kernel.r
         options=r.Settings(acquisition="cdea" if cdea else "native",**settings)
@@ -158,13 +164,17 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                                 acquisition.complete_dependency_path(recovery,agent.remaining)
                                 acquisition.complete_effect_context(agent.remaining)
                                 progress.update(state,ledger,registry)
-                            if reason!="repeated_invalid_diagnostic_output":
+                            if reason!="repeated_invalid_diagnostic_output" and not stateful_cdea:
                                 prompt+=acquisition.recovery_frontier()
-                        elif state.history:
+                        elif state.history and not stateful_cdea:
                             prompt+=acquisition.reuse_investigation_context(state.history[-1])
                     if cdea:
                         question_guidance=progress.question_guidance(len(state.history),acquisition)
-                        prompt+=question_guidance
+                        if stateful_cdea:
+                            stalled={key[0] for key, clock in progress.question_clocks.items() if clock[2]}
+                            prompt+=ledger.project(acquisition,agent.remaining,stalled)
+                        else:
+                            prompt+=question_guidance
                         from cdea_prompt_context import render_cdea_context
                         prompt+=render_cdea_context(ledger,acquisition)
                         if focused_cdea and question_guidance:
@@ -207,6 +217,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "bounded_observable_v1" if bounded_code_review else
                 "joint_observable_v1" if joint_review else
                 "adaptive_observable_v1" if adaptive_review else "ranked_observable_v1")
+        if stateful_cdea:
+            from cdea_online_state import POLICY
+            result["cdea_policy_version"]=POLICY
+            result["online_evidence"]=ledger.export(acquisition.records)
         if focused_cdea:
             from cdea_focused_progress import POLICY
             result["cdea_policy_version"]=POLICY

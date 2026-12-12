@@ -44,7 +44,7 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False):
     selected_arms=ARMS if selected_arms is None else selected_arms
     if (not isinstance(selected_arms,(list,tuple)) or not selected_arms
             or any(not isinstance(a,str) or a not in FLAGS for a in selected_arms)
@@ -55,6 +55,9 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
         raise ValueError("Selective review requires an ASRS arm")
     if selective_asrs:
         ranked_asrs=adaptive_asrs=joint_asrs=bounded_asrs=True
+    if type(stateful_cdea) is not bool or (stateful_cdea and (
+            focused_cdea or not any(FLAGS[a][0] for a in selected_arms))):
+        raise ValueError("Choose stateful guidance only for a plan with CDEA, without focused guidance")
     if type(focused_cdea) is not bool:
         raise ValueError("Expected boolean focused CDEA opt-in")
     if type(bounded_asrs) is not bool or (bounded_asrs and not joint_asrs):
@@ -104,6 +107,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
         plan["selective_asrs"]=True
     if bounded_asrs:
         plan["bounded_asrs"]=True
+    if stateful_cdea:
+        plan["stateful_cdea"]=True
     if focused_cdea:
         plan["focused_cdea"]=True
     return dict(plan,plan_id=digest(plan))
@@ -117,7 +122,7 @@ def verify_plan(root,plan):
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
-        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"],selective_asrs=plan.get("selective_asrs",False))
+        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"],selective_asrs=plan.get("selective_asrs",False),stateful_cdea=plan.get("stateful_cdea",False))
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -141,6 +146,9 @@ def frozen_asrs_policy(plan,asrs):
 
 
 def frozen_cdea_policy(plan,cdea):
+    if cdea and plan.get("stateful_cdea"):
+        from cdea_online_state import POLICY
+        return POLICY
     from cdea_focused_progress import POLICY
     return POLICY if cdea and plan.get("focused_cdea",False) else None
 
@@ -183,7 +191,8 @@ def worker(root,plan,case,arm,path,api_base):
                     joint_review=asrs and plan.get("joint_asrs",False),
                     bounded_code_review=asrs and plan.get("bounded_asrs",False),
                     selective_review=asrs and plan.get("selective_asrs",False),
-                    focused_cdea=cdea and plan.get("focused_cdea",False))
+                    focused_cdea=cdea and plan.get("focused_cdea",False),
+                    stateful_cdea=cdea and plan.get("stateful_cdea",False))
     write_execution(path,arm,plan,time.perf_counter()-start)
 
 
@@ -309,7 +318,9 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     from shared_output_protocol import verify_delivery
     verify_delivery(trace,journal,events,plan.get("shared_output_protocol",False),allow_missing=allow_fixture)
     from cdea_focused_progress import verify_delivery as verify_focused_delivery
-    verify_focused_delivery(trace,journal,events,cdea_policy is not None,allow_missing=allow_fixture)
+    verify_focused_delivery(trace,journal,events,cdea and plan.get("focused_cdea",False),allow_missing=allow_fixture)
+    from cdea_online_state import verify_delivery as verify_online
+    verify_online(trace,ledger,result,cdea and plan.get("stateful_cdea",False))
     if any(r.get("status")=="received" and r.get("model")!=plan["model"] for r in journal):
         raise ValueError("Provider returned an unexpected model identifier")
     if not asrs and (events or any(r.get("request_kind")=="performance_semantic_shadow" for r in journal)):
@@ -490,6 +501,7 @@ def main():
     prepare.add_argument("--joint-asrs",action="store_true",help="Joint review requires --adaptive-asrs")
     prepare.add_argument("--bounded-asrs",action="store_true",help="Bounded code review requires --joint-asrs")
     prepare.add_argument("--selective-asrs",action="store_true",help="Use selective review including ranked, adaptive, joint and bounded policies")
+    prepare.add_argument("--stateful-cdea",action="store_true",help="Freeze online evidence change tracking and adaptive investigation guidance")
     prepare.add_argument("--focused-cdea",action="store_true",help="Freeze focused comparison progress for CDEA arms only")
     prepare.add_argument("--arms",nargs="+",choices=ARMS,default=list(ARMS),help="Run only explicitly selected development arms; default preserves four-arm design")
     check=commands.add_parser("preflight")
@@ -515,7 +527,7 @@ def main():
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
-            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms,selective_asrs=args.selective_asrs)
+            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms,selective_asrs=args.selective_asrs,stateful_cdea=args.stateful_cdea)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":

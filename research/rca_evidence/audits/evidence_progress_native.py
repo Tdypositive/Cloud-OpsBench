@@ -1,5 +1,6 @@
 """Offline native integration check. Scripted SDK, no submit or scoring."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -15,6 +16,7 @@ def exercise(case, services):
     from native_treatment import execute
     count = NO_PROGRESS_INTERVAL + 2
     prompts = []
+    online = os.environ.get("RCA_NATIVE_STATE_FIXTURE")=="1"
 
     def create(**request):
         turn = len(prompts)
@@ -33,7 +35,7 @@ def exercise(case, services):
         output = Path(tmp) / "probe"
         result = execute(ROOT, case, output, cdea=True, asrs=False,
                          settings=dict(models=count, tools=40, diagnostic_tokens=4096, review_tokens=16384),
-                         model="offline", temperature=0, qwen=False, sdk=sdk)
+                         model="offline", temperature=0, qwen=False, sdk=sdk,stateful_cdea=online)
         ledger = json.loads((output / "ledger.json").read_text())
         reads = [e for e in ledger if e["step"] < 0 and e["tool"] == "GetResources"
                  and e["status"] == "observed"]
@@ -43,6 +45,12 @@ def exercise(case, services):
         assert json.loads((output / "reviews.json").read_text()) == []
         assert "placement_of:app/" in prompts[1] and "node_comparison" in prompts[1]
         marker = "## CDEA unresolved comparison progress"
+        if online:
+            from cdea_online_state import PAUSE,verify_delivery
+            marker=PAUSE
+            verify_delivery(json.loads((output/"trace.json").read_text()),ledger,result,True)
+            assert result["online_evidence"]["frames"][-1]["mode"]=="pause_unchanged"
+            assert "## CDEA current investigation options" not in prompts[-1]
         assert all(marker not in p for p in prompts[:-1])
         assert marker in prompts[-1], (case, result["comparison_progress"])
         assert any(r["state"] == "unchanged_interval" and r["step"] == count-1

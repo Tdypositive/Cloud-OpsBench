@@ -287,6 +287,9 @@ class NativeCDEA:
         return self._acquire(record,remaining_models,recovery=True)
 
     def _evaluated_local(self):
+        from cdea_online_state import OnlineLedger
+        if isinstance(self.ledger,OnlineLedger):
+            return self.ledger.evaluated
         key=tuple((e['step'],e['status'],e['observation_sha256']) for e in self.ledger.entries)
         if self._local_evidence_cache is None or self._local_evidence_cache[0]!=key:
             evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component,self.rules,observable=True)
@@ -324,7 +327,7 @@ class NativeCDEA:
         return [c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
                                         for _,goal in c.read_groups)]
 
-    def recovery_frontier(self):
+    def material_frontier(self):
         """Current admitted material reads, for model-directed reconsideration only.
 
         This is a bounded view of the existing acquisition planner, not a
@@ -358,6 +361,12 @@ class NativeCDEA:
               "remaining_tools":self.tools.remaining,"admitted_options":rows,
               "conditional_comparison_option":conditional,
               "additional_options_not_listed":len(checks)-len(rows)}
+        self._frontier_cache=(key,data)
+        return data
+
+    def recovery_frontier(self):
+        import json
+        data=self.material_frontier()
         message=("\n\n## CDEA current investigation options\n"
                  "These are current admitted material evidence actions, not required actions or causal findings. "
                  "Choose a new action only if relevant to the unresolved diagnosis. "
@@ -366,7 +375,6 @@ class NativeCDEA:
                  "this does not establish sufficiency, exclude other native investigations or authorize Submit. "
                  "Reconsider the evidence already present and use the ordinary diagnostic protocol.\n"
                  +json.dumps(data,ensure_ascii=False,sort_keys=True))
-        self._frontier_cache=(key,message)
         return message
 
     def reuse_investigation_context(self,step):

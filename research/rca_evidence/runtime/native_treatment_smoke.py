@@ -27,6 +27,7 @@ def main():
     protocol_kwargs={} if protocol_override is None else {"shared_output_protocol":shared_protocol}
     mode=sys.argv[1]
     selective=os.environ.get("RCA_NATIVE_SELECTIVE_FIXTURE")=="1"
+    online=os.environ.get("RCA_NATIVE_STATE_FIXTURE")=="1"
     subset_plan=os.environ.get("RCA_NATIVE_TWO_ARM_FIXTURE")=="1"
     if subset_plan and mode not in ("cdea","combined"):
         raise ValueError("Two-arm fixture requires CDEA or combined mode")
@@ -229,7 +230,7 @@ def main():
                         settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},
                         best_effort=ranked_plan and asrs,adaptive_review=adaptive_plan and asrs,
                         joint_review=(selective or subset_plan) and asrs,bounded_code_review=(selective or subset_plan) and asrs,selective_review=selective and asrs,
-                        focused_cdea=subset_plan and cdea,**protocol_kwargs)
+                        focused_cdea=subset_plan and cdea,stateful_cdea=online,**protocol_kwargs)
         verify_isolation(isolation)
         diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
         reference=[kw for kind,kw in ref_calls if kind=="diagnostic"]
@@ -450,10 +451,17 @@ def main():
         plan=make_plan(ROOT,[case],cohort_digest=None,model=fixture_model,temperature=temperature,
             qwen=qwen,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},seed=1,
             ranked_asrs=ranked_plan,adaptive_asrs=adaptive_plan,joint_asrs=subset_plan,bounded_asrs=subset_plan,
-            selective_asrs=selective,focused_cdea=subset_plan,selected_arms=(ARMS[1],ARMS[3]) if subset_plan else None,**protocol_kwargs)
+            selective_asrs=selective,stateful_cdea=online,focused_cdea=subset_plan,selected_arms=(ARMS[1],ARMS[3]) if subset_plan else None,**protocol_kwargs)
         write_execution(out,arm,plan,0,fixture=True)
         checked=arm_record(out,case,arm,plan,allow_fixture=True)
         assert checked["model_calls"]==result["model_calls"]
+        if online:
+            assert checked["cdea_policy_version"]=="online_evidence_v1"
+            audit=result["online_evidence"]
+            assert audit["frames"][0]["projection"]==""
+            assert any(f["projection"] for f in audit["frames"])
+            assert any(a["origin"]=="cdea" for a in audit["state"]["A"])
+            print(json.dumps({"online_native":mode,"frames":len(audit["frames"]),"receipts":len(audit["state"]["A"])}))
         if selective and asrs:
             assert events[-1]["selective_stop"]["reason"]=="reuse_validated_comparison"
             assert not events[-1]["review_attempts"]

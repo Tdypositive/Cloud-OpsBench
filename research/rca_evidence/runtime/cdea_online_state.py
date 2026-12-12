@@ -1,0 +1,213 @@
+"""Versioned online view over actual tool receipts. No scores or stopping authority."""
+from hashlib import sha256
+import json
+import re
+
+from asrs_performance import performance_context
+from asrs_snapshot import evaluate_snapshot_candidates
+from cdea_diagnostic_goals import diagnostic_questions
+from evidence_ledger import EvidenceLedger
+from network_scope import placement_context
+from observation_helpers import action_key, decode_log
+
+POLICY = "online_evidence_v1"
+MARKER = "\n\n## CDEA evidence update\n"
+PAUSE = ("The tracked comparison is unchanged and the planner offers no material read. "
+         "Set that line of inquiry aside until a distinguishing observation or path appears. "
+         "Investigate other explanations only on independent evidence. Keep unresolved alternatives explicit. "
+         "This does not establish truth or authorize submission.")
+METRIC = re.compile(r"NETWORK_QUALITY_DEGRADED \[TCP Retransmission\] \| Normal=([0-9]{1,12}(?:\.[0-9]{1,12})?)retrans -> Current=([0-9]{1,12}(?:\.[0-9]{1,12})?)retrans(?: \([^()]*\))?")
+
+
+def digest(value):
+    return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def alert_facts(ledger):
+    ctx = performance_context(ledger, observable=True)
+    ref = ctx["source_ref"]
+    facts = [dict(row, ref=ref) for row in ctx["rows"]]
+    if ctx["status"] == "observed_aggregate":
+        # Only match rows in the original fully validated, ordered envelope.
+        data = decode_log(ledger.raw(ref))
+        for item, source in zip(facts, data["alerts"], strict=True):
+            if not item["target"].startswith("node/"):
+                continue
+            lines = [s for s in source["evidence"] if s.startswith("NETWORK_QUALITY_DEGRADED [TCP Retransmission]")]
+            if len(lines) == 1 and (m := METRIC.fullmatch(lines[0])):
+                item["retransmission"] = dict(normal=m[1], current=m[2], unit="retrans")
+    return facts, ctx["source_conflicts"]
+
+
+def evaluate(rows):
+    """Keep the four verdicts distinct. No numeric confidence or implicit exclusion."""
+    questions, values, gaps = {}, {}, []
+    for c, info in rows:
+        questions[c.identity] = dict(validator=info["validator"], conditions=info["conditions"],
+                                     scope=info.get("competition_scope_key"))
+        values[c.identity] = {k:v.value for k,v in c.conditions.items()}
+        for key, status in values[c.identity].items():
+            if status in ("unknown", "conflict"):
+                kind = "Conflict" if status == "conflict" else "Coverage" if key == "X" else "Missing"
+                gaps.append([c.identity, key, kind])
+    return questions, values, gaps
+
+
+def transitions(before, after):
+    changes = []
+    for h in sorted(set(before) | set(after)):
+        for k in "BMLX":
+            old, new = before.get(h, {}).get(k), after.get(h, {}).get(k)
+            if old != new and (old or "unknown") != (new or "unknown"):
+                changes.append([h, k, old, new])
+    return changes
+
+
+class OnlineLedger(EvidenceLedger):
+    """Update after each real read, including intermediate automatic batch members."""
+    def __init__(self, namespace, component=None, rules=None):
+        super().__init__(namespace)
+        self.component, self.rules = component, rules or {}
+        self.evaluated = []
+        self.actions, self.frames = [], []
+        self.seen = set()
+        self.state = dict(E=[], F=[], R=[], H=[], Q={}, A=self.actions, C={},
+                          G=[], V={}, P=None, comparisons=[], conflicts=[])
+        self.previous_request = 0
+
+    def append(self, step):
+        super().append(step)
+        entry = self.entries[-1]
+        ref = entry["step"]
+        identity = (action_key(entry["tool"], entry["args"]), entry["observation_sha256"])
+        fresh = entry["status"] == "observed" and identity not in self.seen
+        if fresh:
+            self.seen.add(identity)
+        previous = self.state
+        self.evaluated = evaluate_snapshot_candidates(self, [], self.component, self.rules, observable=True)
+        questions, values, gaps = evaluate(self.evaluated)
+        facts, conflicts = alert_facts(self)
+        place = placement_context(self)
+        relations = [dict(app=app, node=node, refs=place["basis_refs"], kind="displayed_placement")
+                     for app, nodes in sorted(place["app_nodes"].items()) for node in nodes]
+        for e in self.entries:
+            if e["status"] != "observed" or not e["facts"]:
+                continue
+            facts.append(dict(ref=e["step"], fields=e["facts"]))
+            for kind in ("pod", "deployments", "replicasets"):
+                obj = e["facts"].get(kind)
+                if obj and obj.get("owner"):
+                    relations.append(dict(kind="displayed_owner", resource=kind, name=obj["name"],
+                                          owner=obj["owner"], refs=[e["step"]]))
+        changes = transitions(previous["V"], values)
+        def edges(records):
+            return {digest({k:v for k,v in r.items() if k != "refs"}) for r in records}
+        relation_change = edges(previous["R"]) != edges(relations)
+        comparisons = diagnostic_questions(self)
+        from native_progress import question_signature
+        def compare_inputs(records, candidates):
+            # Keep unavailability distinct from the diagnostic verdict.
+            return {tuple(q.get(k) for k in ("goal","window","entry","target","dimension")):
+                    question_signature(q,candidates) for q in records}
+        current = compare_inputs(comparisons, self.evaluated)
+        prior = getattr(self, "_inputs", {})
+        changed_goals = sorted({key[0] for key in set(prior) | set(current)
+                                if current.get(key) != prior.get(key)})
+        self._inputs = current
+        # Ref-only differences, unavailable data and new unknown candidates never
+        # count as evidence supporting a mechanism.
+        if not fresh:
+            outcome = "repeat" if entry["status"] == "observed" else "unavailable"
+        elif conflicts or place["conflicting_pod_count"] or any(v[3]=="conflict" for v in changes):
+            outcome = "conflict_present"
+        elif any(v[1] in "MLX" and v[3] in ("supported","refuted") for v in changes):
+            outcome = "mechanism_link_or_exclusion_changed"
+        elif changes or relation_change or set(values) != set(previous["V"]):
+            outcome = "scope_or_candidate_changed"
+        elif changed_goals:
+            outcome = "comparison_input_changed"
+        else:
+            outcome = "no_tracked_verdict_or_scope_change"
+        progress = dict(kind=outcome, changed_goals=changed_goals, changes=changes, relation_change=relation_change,
+                        added=sorted(set(values)-set(previous["V"])),
+                        removed=sorted(set(previous["V"])-set(values)))
+        self.actions.append(dict(ref=ref, tool=entry["tool"], status=entry["status"],
+                                 sha256=entry["observation_sha256"], delta=progress))
+        self.state = dict(E=previous["E"]+[ref], F=facts, R=relations, H=sorted(values),
+                          Q=questions, A=self.actions, C={"mode":"pending_reassessment"}, G=gaps, V=values, P=progress,
+                          comparisons=comparisons, conflicts=conflicts,
+                          conflicting_pods=place["conflicting_pod_count"])
+
+    def project(self, acquisition, remaining_models, stalled):
+        """Recheck capability on each request. Never freeze a tool or a candidate."""
+        tools = acquisition.tools.remaining
+        view = acquisition.material_frontier() if stalled and tools > 0 else None
+        if not self.entries:
+            mode = "initial"
+        elif min(tools, remaining_models) <= 0:
+            mode = "budget_blocked"
+        elif not stalled:
+            mode = "monitor"
+        elif view["admitted_options"]:
+            mode = "material_offer"
+        elif view["conditional_comparison_option"]:
+            mode = "conditional_offer"
+        else:
+            mode = "pause_unchanged"
+        self.state["C"] = dict(tools=tools, models=remaining_models, mode=mode, frontier=view,
+                               registered=sorted(acquisition.registry))
+        self.state["comparisons"] = diagnostic_questions(self, acquisition.registry, tools)
+        recent = self.actions[self.previous_request:]
+        self.previous_request = len(self.actions)
+        body = ""
+        if self.entries:
+            summary = dict(recent=[[a["ref"],a["delta"]["kind"]] for a in recent[-6:]],
+                           omitted=max(0,len(recent)-6), mode=mode, unchanged_goals=sorted(stalled))
+            signals = [dict(target=f["target"],window=f["window"],ref=f["ref"],**f["retransmission"])
+                       for f in self.state["F"] if "retransmission" in f]
+            if signals:
+                summary["tcp_retransmission_not_loss_rate"] = signals[:8]
+                summary["omitted_signals"] = max(0,len(signals)-8)
+            body = MARKER + json.dumps(summary, separators=(",",":"))
+            if mode == "pause_unchanged":
+                body += "\n" + PAUSE
+            elif mode in ("material_offer","conditional_offer"):
+                body += acquisition.recovery_frontier()
+            elif mode == "budget_blocked":
+                body += "\nBudget limits are not evidence against any hypothesis."
+        self.frames.append(dict(prefix=len(self.entries), mode=mode, projection=body,
+                                state_hash=digest(self.state)))
+        return body
+
+    def export(self, advice):
+        origins = {r["read"]["receipt"]["step"]:r for r in advice
+                   if (r.get("read") or {}).get("receipt")}
+        actions = []
+        for a in self.actions:
+            record = origins.get(a["ref"])
+            origin = "native" if a["ref"]>0 else "cdea" if record else "other_automatic"
+            actions.append(dict(a, origin=origin, goal=(record or {}).get("diagnostic_question")))
+        return dict(policy=POLICY, frames=self.frames, state=dict(self.state, A=actions))
+
+
+def verify_delivery(trace, ledger, result, enabled):
+    audit = result.get("online_evidence")
+    if not enabled:
+        if audit is not None:
+            raise ValueError("Unexpected online state")
+        return
+    if not audit or audit.get("policy") != POLICY:
+        raise ValueError("Missing online state")
+    state = audit["state"]
+    if (state["E"] != [e["step"] for e in ledger]
+            or [(a["ref"],a["tool"],a["status"],a["sha256"]) for a in state["A"]]
+            != [(e["step"],e["tool"],e["status"],e["observation_sha256"]) for e in ledger]):
+        raise ValueError("Unbound online receipt")
+    last = 0
+    for step, frame in zip(trace["steps"],audit["frames"],strict=True):
+        block, count = frame["projection"], frame["prefix"]
+        if (not last <= count <= len(ledger) or bool(count) != bool(block)
+                or (block and (not block.startswith(MARKER) or block not in step["prompt"]))
+                or (frame["mode"]=="pause_unchanged") != (PAUSE in block)):
+            raise ValueError("Online state projection mismatch")
+        last = count

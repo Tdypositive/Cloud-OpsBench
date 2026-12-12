@@ -1,0 +1,112 @@
+import json
+import unittest
+from types import SimpleNamespace as NS
+from unittest.mock import patch
+
+from cdea_online_state import OnlineLedger, PAUSE, MARKER, POLICY, verify_delivery, transitions
+from test_asrs_code_defect import add
+import test_cdea_diagnostic_goals as goal
+
+
+class OnlineStateTests(unittest.TestCase):
+    def setUp(self):
+        self.fx=goal.PlacementQuestionTests()
+        self.fx.setUp()
+        self.ledger=OnlineLedger("boutique")
+        self.view={"admitted_options":[], "conditional_comparison_option":None}
+        self.acq=NS(registry=self.fx.registry,tools=NS(remaining=10),
+                    material_frontier=lambda:self.view,recovery_frontier=lambda:"admitted")
+        self.stalled={"explain_network_scope_and_mechanism"}
+
+    def alerts(self, value="0.70"):
+        source=self.fx.ledger.steps[0]
+        raw=source.observation.replace("| observed","| Normal=0.00retrans -> Current="+value+"retrans (New Spike)")
+        add(self.ledger,"GetAlerts",{},raw)
+
+    def test_placement_adds_scope_without_causal_credit(self):
+        self.alerts()
+        add(self.ledger,"GetResources",self.fx.labels,self.fx.label_raw)
+        self.assertEqual(self.ledger.state["R"],[])
+        add(self.ledger,"GetResources",self.fx.wide,self.fx.wide_raw)
+        s=self.ledger.state
+        self.assertEqual(s["R"][0]["refs"],[2,3])
+        self.assertEqual(s["R"][0]["node"],"node/host-y")
+        self.assertTrue(s["P"]["relation_change"])
+        self.assertEqual(len(s["P"]["added"]),2)
+        self.assertTrue(all(set(s["V"][h].values())=={"unknown"} for h in s["P"]["added"]))
+        self.assertTrue(any(g[2]=="Coverage" for g in s["G"]))
+        add(self.ledger,"GetResources",self.fx.wide,self.fx.wide_raw.replace("host-y","host-z"))
+        self.assertEqual(self.ledger.state["R"],[])
+        self.assertEqual(self.ledger.state["P"]["kind"],"conflict_present")
+        self.assertEqual(len(self.ledger.state["P"]["removed"]),2)
+
+    def test_signal_has_no_threshold_or_mechanism_credit(self):
+        self.alerts("8.49")
+        self.assertIn("8.49",self.ledger.project(self.acq,4,set()))
+        self.assertTrue(all(v["M"]=="unknown" for v in self.ledger.state["V"].values()))
+        self.alerts("0.70")
+        self.assertNotIn("8.49",self.ledger.project(self.acq,4,set()))
+        self.assertTrue(self.ledger.state["conflicts"])
+
+    def test_failed_and_duplicate_not_credited(self):
+        self.alerts()
+        self.alerts()
+        self.assertEqual(self.ledger.state["P"]["kind"],"repeat")
+        add(self.ledger,"GetErrorLogs",{},"",error="unavailable")
+        self.assertEqual(self.ledger.state["P"]["kind"],"unavailable")
+        self.assertEqual(self.ledger.state["E"],[1,2,3])
+        self.assertFalse(self.ledger.state["P"]["changes"])
+
+    def test_pause_is_advisory_and_reversible(self):
+        self.assertEqual(self.ledger.project(self.acq,8,set()),"")
+        self.alerts()
+        self.assertIn(PAUSE,self.ledger.project(self.acq,7,self.stalled))
+        original=self.ledger.state["V"]
+        self.view["conditional_comparison_option"]={"tool":"read"}
+        self.assertIn("conditional_offer",self.ledger.project(self.acq,6,self.stalled))
+        self.view["admitted_options"]=[{}]
+        self.assertIn("material_offer",self.ledger.project(self.acq,5,self.stalled))
+        self.acq.tools.remaining=0
+        self.assertIn("budget_blocked",self.ledger.project(self.acq,4,self.stalled))
+        self.assertEqual(original,self.ledger.state["V"])
+        self.assertEqual(len(self.ledger.entries),1)
+
+    def test_verdict_transition_preserves_withdrawal(self):
+        before={"h":{"M":"supported"}}
+        self.assertEqual(transitions(before,{}),[["h","M","supported",None]])
+        self.assertEqual(transitions({},{"h":{"B":"unknown"}}),[])
+        self.assertEqual(transitions(before,{"h":{"M":"refuted"}}),[["h","M","supported","refuted"]])
+
+    def test_projection_and_receipt_validation(self):
+        self.alerts()
+        message=self.ledger.project(self.acq,6,set())
+        self.assertIn(MARKER,message)
+        audit=json.loads(json.dumps(self.ledger.export([])))
+        trace={"steps":[{"prompt":"original"+message}]}
+        result={"online_evidence":audit}
+        verify_delivery(trace,self.ledger.entries,result,True)
+        with self.assertRaises(ValueError):
+            verify_delivery(trace,self.ledger.entries,result,False)
+        with self.assertRaises(ValueError):
+            verify_delivery({"steps":[{"prompt":"original"}]},self.ledger.entries,result,True)
+        audit["state"]["A"][0]["sha256"]="changed"
+        with self.assertRaises(ValueError):
+            verify_delivery(trace,self.ledger.entries,result,True)
+
+    def test_frozen_policy_and_arm_isolation(self):
+        import native_main_experiment as exp
+        with patch.multiple(exp,revision=lambda root:"r",native_source_fingerprint=lambda root:"n",
+                research_source_fingerprint=lambda:"f",case_fingerprint=lambda root,case:{"case":case}):
+            args=dict(cohort_digest=None,model="fixture",temperature=0,qwen=False,seed=7,
+                      settings=dict(tools=20,models=20,diagnostic_tokens=4096,review_tokens=16384))
+            def make(**kw):
+                return exp.make_plan(exp.ROOT,["boutique/performance/1"],**args,**kw)
+            self.assertNotIn("stateful_cdea",make())
+            plan=make(stateful_cdea=True,selected_arms=["native_cdea"])
+            self.assertEqual(plan,exp.verify_plan(exp.ROOT,plan))
+            self.assertEqual(exp.frozen_cdea_policy(plan,True),POLICY)
+            self.assertIsNone(exp.frozen_cdea_policy(plan,False))
+            self.assertIsNone(exp.frozen_asrs_policy(plan,False))
+            for kw in (dict(focused_cdea=True),dict(selected_arms=["native_asrs"])):
+                with self.assertRaises(ValueError):
+                    make(stateful_cdea=True,**kw)
