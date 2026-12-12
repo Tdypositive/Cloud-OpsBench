@@ -18,10 +18,12 @@ def verify_semantic_result(path, mode, result, events):
     if execution.get("semantic_mode")!=mode:
         raise ValueError("Missing or mismatched semantic mode marker")
     policy=execution.get("asrs_policy_version","observable_semantic_assisted_v1")
-    ranked_policies={"ranked_observable_v1","adaptive_observable_v1","joint_observable_v1","bounded_observable_v1"}
-    bounded=policy=="bounded_observable_v1"
-    joint_mode=policy in {"joint_observable_v1","bounded_observable_v1"}
-    adaptive=policy in {"adaptive_observable_v1","joint_observable_v1","bounded_observable_v1"}
+    from asrs_selective import POLICY, verify as verify_selective
+    selective=policy==POLICY
+    ranked_policies={POLICY,"ranked_observable_v1","adaptive_observable_v1","joint_observable_v1","bounded_observable_v1"}
+    bounded=selective or policy=="bounded_observable_v1"
+    joint_mode=selective or policy in {"joint_observable_v1","bounded_observable_v1"}
+    adaptive=selective or policy in {"adaptive_observable_v1","joint_observable_v1","bounded_observable_v1"}
     if policy not in {"observable_semantic_assisted_v1",*ranked_policies}:
         raise ValueError("Unknown frozen ASRS policy marker")
     if policy in ranked_policies and (mode!="assisted" or result.get("asrs_policy_version")!=policy):
@@ -29,6 +31,8 @@ def verify_semantic_result(path, mode, result, events):
     if policy not in ranked_policies and result.get("asrs_policy_version") in ranked_policies:
         raise ValueError("Unexpected ranked ASRS result")
     for event in events:
+        if "selective_stop" in event and (not selective or event is not events[-1] or result.get("status")!="accept"):
+            raise ValueError("Selective stop outside assigned terminal policy")
         assessments=[event.get("performance_semantic_shadow"),(event.get("competitive_comparison") or {}).get("assessment")]
         if not bounded and any(isinstance(a,dict) and a.get("prompt_policy") is not None for a in assessments):
             raise ValueError("Bounded prompt outside frozen policy")
@@ -50,6 +54,10 @@ def verify_semantic_result(path, mode, result, events):
         raise ValueError("Accepted semantic experiment lacks stopping event")
     event=events[-1]
     gate=event.get("asrs_decision",{})
+    if "selective_stop" in event:
+        return verify_selective(path,event,result)
+    if selective and not event.get("review_attempts") and not event.get("review_waiver") and not event.get("joint_terminal_review"):
+        raise ValueError("Missing selective stop receipt")
     if event.get("review_waiver") is not None:
         if not adaptive:
             raise ValueError("Review waiver outside its frozen policy")
@@ -64,11 +72,11 @@ def verify_semantic_result(path, mode, result, events):
     if gate.get("qualification")==RANKED_QUALIFICATION:
         if policy not in ranked_policies:
             raise ValueError("Ranked submission outside its frozen policy")
-        return verify_incident_result(path,mode,event,ranked_mode=True,adaptive=adaptive)
+        return verify_incident_result(path,mode,event,ranked_mode=True,adaptive=adaptive,selective=selective)
     if gate.get("qualification")==INCIDENT_QUALIFICATION:
-        return verify_incident_result(path,mode,event,adaptive=adaptive,joint_mode=joint_mode)
+        return verify_incident_result(path,mode,event,adaptive=adaptive,joint_mode=joint_mode,selective=selective)
     if gate.get("qualification")==CODE_QUALIFICATION:
-        return verify_code_result(path,mode,event,bounded=bounded)
+        return verify_code_result(path,mode,event,bounded=bounded,selective=selective)
     if gate.get("qualification")!=QUALIFICATION:
         if "native_gate_before_semantic" in event:
             raise ValueError("Unrecognized semantic acceptance qualification")
@@ -113,7 +121,7 @@ def verify_semantic_result(path, mode, result, events):
         raise ValueError("Missing charged semantic response")
 
 
-def verify_code_result(path,mode,event,*,bounded=False):
+def verify_code_result(path,mode,event,*,bounded=False,selective=False):
     """Reconstruct exact packet and response before admitting code-qualified results."""
     from hashlib import sha256
     from types import SimpleNamespace
@@ -171,7 +179,11 @@ def verify_code_result(path,mode,event,*,bounded=False):
             or matches[0].get("finish_reason")!="stop"):
         raise ValueError("Missing charged code semantic review")
     row=matches[0]
-    if bounded:
+    if selective:
+        from asrs_selective import code_prompt as review_prompt, code_response as validate_response, PROMPT
+        if review.get("prompt_policy")!=PROMPT:
+            raise ValueError("Selective prompt identity mismatch")
+    elif bounded:
         from bounded_code_review import review_prompt, POLICY
         if review.get("prompt_policy")!=POLICY:
             raise ValueError("Missing bounded code prompt identity")
@@ -182,7 +194,7 @@ def verify_code_result(path,mode,event,*,bounded=False):
             or packet_qualification(packet,checked,candidate).get("qualified") is not True):
         raise ValueError("Code semantic response is not a valid matched comparison")
 
-def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False,joint_mode=False):
+def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False,joint_mode=False,selective=False):
     """Replay charged source and incident comparisons from original receipts.
 
     The additional qualification is an observed association, not independent
@@ -277,6 +289,10 @@ def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False,jo
                 or sha256(prompt(packet).encode()).hexdigest()!=matches[0].get("prompt_sha256")):
             raise ValueError("Missing charged incident comparison response")
         return json.loads(matches[0]["text"])
+    if selective:
+        from asrs_selective import code_prompt as source_prompt, code_response as normalize_code_response, PROMPT
+        if source.get("prompt_policy")!=PROMPT:
+            raise ValueError("Selective source prompt identity mismatch")
     checked_source=normalize_code_response(source_packet,charged(source_packet,source,source_prompt))
     if checked_source is None or any(source.get(k)!=v for k,v in checked_source.items()):
         raise ValueError("Source mechanism comparison was not replayed")

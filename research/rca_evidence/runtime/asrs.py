@@ -11,7 +11,9 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False, adaptive_review=False, joint_review=False, bounded_code_review=False):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False, adaptive_review=False, joint_review=False, bounded_code_review=False, selective_review=False):
+    if type(selective_review) is not bool or (selective_review and not bounded_code_review):
+        raise ValueError("Selective review requires bounded ASRS")
     if type(bounded_code_review) is not bool or (bounded_code_review and not joint_review):
         raise ValueError("Bounded code review requires joint ASRS")
     if type(joint_review) is not bool or (joint_review and not adaptive_review):
@@ -104,7 +106,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             if not automatic_acquisition:
                 event["acquisition_control"] = "native_agent_only"
             if semantic_assisted:
-                event["experimental_stop_policy"] = ("bounded_observable_v1" if bounded_code_review else
+                event["experimental_stop_policy"] = ("selective_observable_v1" if selective_review else
+                    "bounded_observable_v1" if bounded_code_review else
                     "joint_observable_v1" if joint_review else
                     "adaptive_observable_v1" if adaptive_review else
                     "ranked_observable_v1" if best_effort else "observable_semantic_assisted_v1")
@@ -123,6 +126,21 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 event.update(verdict=review["verdict"], evidence=review["evidence"],
                              reviewed_candidate=packet.candidates[review["candidate_id"]])
             proposed = f"{lead['root_cause']}@{lead['fault_object']}"
+            if selective_review:
+                import asrs_selective as selective
+                from performance_semantic_review import digest
+                draft_id = digest(step.action_input)
+                def fresh():
+                    return (not event["strict_followups"] and not event["review_attempts"]
+                            and draft_id == digest(step.action_input)
+                            and selective.current_identity(step.action_input,lead) == proposed)
+                def finish_selected(reason):
+                    event.update(decision="accept",verification=result["qualification"],
+                                 reason=result["reason"],review_phase=reason)
+                    event["selective_stop"]=selective.receipt(event,reason)
+                    event["stop_transitions"].append(dict(action="accept",reason=reason,
+                                                          minimum_tools=0,minimum_models=0))
+                    return step
             attempted = set()
             if graded_bounded:
                 from asrs_stop import choose, Action
@@ -182,6 +200,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             observable=observable)
                     event["asrs_decision"] = result
                     if graded_bounded:
+                        if (selective_review and fresh() and action is None and plan.get("selected") is None
+                                and selective.direct(result) and selective.direct(graded_decide(evaluated,
+                                    proposed=proposed,format_valid=True,remaining_tools=0,remaining_models=0,
+                                    observable=True))):
+                            return finish_selected(selective.DIRECT)
                         from asrs_bounded import qualified_alternative
                         version = len(self.ledger.entries)
                         repaired = getattr(self,"_graded_repair_versions",set())
@@ -218,13 +241,33 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     from semantic_shadow import assess_shadow
                     for candidate, info in evaluated:
                         if candidate.identity == proposed:
+                            if (selective_review and event["strict_followups"] and self.agent.remaining>=2
+                                    and info.get("validator") in {"snapshot_code_defect_context","snapshot_performance_context"}
+                                    and all(r.get("status")=="read" for r in event["strict_followups"])
+                                    and selective.clear(result) and candidate.conditions["B"]=="supported"
+                                    and not any(v in {"conflict","refuted"} for v in candidate.conditions.values())):
+                                from asrs_selective import comparison_ready
+                                if comparison_ready(self.ledger,candidate,info):
+                                    event["review_phase"]="deferred_before_stale_comparison"
+                                    event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                        terminal_status="need_more_evidence",reason="fresh_comparison_draft_required")
+                                    event["stop_transitions"].append(dict(action="redraft",reason="fresh_comparison_draft_required",
+                                        minimum_tools=0,minimum_models=2))
+                                    self.pending={"reason":"New observations require a fresh draft before comparison. Inspect the new evidence and revise if warranted."}
+                                    return hold(state,step,event,"continue",self.pending["reason"])
+                            source_enabled=bool(semantic_assisted and native_isolation)
+                            if selective_review:
+                                source_enabled=selective.source_review_needed(self.ledger,candidate,info,
+                                    result,plan,state.metadata.get("query"),self.agent.remaining)
+                                if not source_enabled and info.get("validator")=="snapshot_code_defect_context":
+                                    event["source_only_review"]="no_current_incident_review_path"
                             shadow = assess_shadow(state, self.ledger, candidate, info,
                                 remaining_models=max(0, self.agent.remaining),
                                 review_tokens=self.settings.review_tokens,
                                 owner=getattr(self.agent, "model", None),
                                 review=self._semantic_review_view,
-                                source_hypothesis=bool(semantic_assisted and native_isolation),
-                                **({"bounded_code_review":True} if bounded_code_review else {}))
+                                source_hypothesis=source_enabled,
+                                **({"selective":True} if selective_review else {}), **({"bounded_code_review":True} if bounded_code_review else {}))
                             if shadow is not None:
                                 event["performance_semantic_shadow"] = shadow
                                 if shadow.get("status")=="structurally_valid_source_hypothesis":
@@ -240,7 +283,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                 qualification = assess_semantic_stop(
                                     self.ledger,candidate,info,result,plan,shadow,
                                     draft_fresh=not event["strict_followups"],
-                                    remaining_models=max(0,self.agent.remaining))
+                                    remaining_models=max(0,self.agent.remaining),
+                                    **({"selective":True} if selective_review and fresh() else {}))
                                 event["semantic_stop_shadow"] = qualification
                                 if native_isolation and semantic_assisted:
                                     from review_execution_policy import failure_status
@@ -265,6 +309,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         reason="observable_semantic_assisted",terminal_status="resolved_observable_semantic",
                                         qualification=qualification["qualification"])
                                     event["asrs_decision"] = result
+                                    if selective_review and qualification["required_next_action"]==selective.REUSE and fresh():
+                                        return finish_selected(selective.REUSE)
                                     choice = transition(result,draft_fresh=not event["strict_followups"])
                                 elif semantic_assisted and native_isolation:
                                     from asrs_semantic_stop import code_redraft_offer
@@ -316,7 +362,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         rival_review=assess_shadow(state,self.ledger,rival,rival_info,
                             remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
                             owner=getattr(self.agent,"model",None),review=self._semantic_review_view,
-                            **({"bounded_code_review":True} if bounded_code_review else {}))
+                            **({"selective":True} if selective_review else {}), **({"bounded_code_review":True} if bounded_code_review else {}))
                         event["competitive_comparison"]={"candidate":rival.identity,
                             "packet_id":rival_packet["packet_id"],"assessment":rival_review,
                             "native_acceptance_authorized":False}

@@ -26,10 +26,11 @@ def main():
     shared_protocol=protocol_override!="0"
     protocol_kwargs={} if protocol_override is None else {"shared_output_protocol":shared_protocol}
     mode=sys.argv[1]
+    selective=os.environ.get("RCA_NATIVE_SELECTIVE_FIXTURE")=="1"
     subset_plan=os.environ.get("RCA_NATIVE_TWO_ARM_FIXTURE")=="1"
     if subset_plan and mode not in ("cdea","combined"):
         raise ValueError("Two-arm fixture requires CDEA or combined mode")
-    adaptive_plan=os.environ.get("RCA_NATIVE_ADAPTIVE_ASRS_FIXTURE")=="1" or subset_plan
+    adaptive_plan=os.environ.get("RCA_NATIVE_ADAPTIVE_ASRS_FIXTURE")=="1" or subset_plan or selective
     ranked_plan=os.environ.get("RCA_NATIVE_RANKED_ASRS_FIXTURE")=="1" or adaptive_plan
     assert mode in {"baseline","cdea","asrs","combined"}
     cdea=mode in {"cdea","combined"}
@@ -135,6 +136,10 @@ def main():
                                       "line_start":index if s["ref"]==source["ref"] else None,
                                       "line_end":index if s["ref"]==source["ref"] else None,
                                       "reason":"Controlled wiring fixture only."} for s in packet["sources"]]}
+                    if selective:
+                        for f in answer["files"]:
+                            if f["status"]=="no_specific_mechanism":
+                                f["reason"]=""
                     kind="semantic"
                 elif "packet_id" in packet:
                     answer={"packet_id":packet["packet_id"],"signal_ref":packet["signal"]["ref"],
@@ -223,7 +228,7 @@ def main():
                         temperature=temperature,qwen=qwen,sdk=sdk,
                         settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},
                         best_effort=ranked_plan and asrs,adaptive_review=adaptive_plan and asrs,
-                        joint_review=subset_plan and asrs,bounded_code_review=subset_plan and asrs,
+                        joint_review=(selective or subset_plan) and asrs,bounded_code_review=(selective or subset_plan) and asrs,selective_review=selective and asrs,
                         focused_cdea=subset_plan and cdea,**protocol_kwargs)
         verify_isolation(isolation)
         diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
@@ -255,7 +260,7 @@ def main():
             from asrs_draft_score import terminal_draft
             plan=make_plan(ROOT,[case],cohort_digest=None,model=fixture_model,temperature=temperature,
                 qwen=qwen,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},
-                seed=20261209,shared_output_protocol=shared_protocol,ranked_asrs=ranked_plan,adaptive_asrs=adaptive_plan)
+                seed=20261209,shared_output_protocol=shared_protocol,ranked_asrs=ranked_plan,adaptive_asrs=adaptive_plan,selective_asrs=selective)
             arm="native_cdea_asrs" if cdea else "native_asrs"
             write_execution(out,arm,plan,0,fixture=True)
             checked=arm_record(out,case,arm,plan,allow_fixture=True)
@@ -379,7 +384,7 @@ def main():
         assert result["model_calls"]==len(calls)
         assert result["cdea"]==cdea and result["asrs"]==asrs
         assert sum(k=="semantic" for k,_ in calls)==int(asrs and expected_status=="accept")+int(cross_fixture)
-        assert sum(k=="numbered" for k,_ in calls)==int(asrs and expected_status=="accept")
+        assert sum(k=="numbered" for k,_ in calls)==int(asrs and expected_status=="accept" and not selective)
         if mode!="baseline":
             ledger=json.loads((out/"ledger.json").read_text())
             events=json.loads((out/"reviews.json").read_text())
@@ -445,11 +450,26 @@ def main():
         plan=make_plan(ROOT,[case],cohort_digest=None,model=fixture_model,temperature=temperature,
             qwen=qwen,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},seed=1,
             ranked_asrs=ranked_plan,adaptive_asrs=adaptive_plan,joint_asrs=subset_plan,bounded_asrs=subset_plan,
-            focused_cdea=subset_plan,selected_arms=(ARMS[1],ARMS[3]) if subset_plan else None,**protocol_kwargs)
+            selective_asrs=selective,focused_cdea=subset_plan,selected_arms=(ARMS[1],ARMS[3]) if subset_plan else None,**protocol_kwargs)
         write_execution(out,arm,plan,0,fixture=True)
         checked=arm_record(out,case,arm,plan,allow_fixture=True)
         assert checked["model_calls"]==result["model_calls"]
-        policy=("bounded_observable_v1" if subset_plan else "adaptive_observable_v1" if adaptive_plan else "ranked_observable_v1") if ranked_plan and asrs else None
+        if selective and asrs:
+            assert events[-1]["selective_stop"]["reason"]=="reuse_validated_comparison"
+            assert not events[-1]["review_attempts"]
+            before=(out/"reviews.json").read_bytes()
+            broken=json.loads(before)
+            broken[-1]["selective_stop"]["packet_id"]="stale"
+            (out/"reviews.json").write_text(json.dumps(broken))
+            try:
+                arm_record(out,case,arm,plan,allow_fixture=True)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Changed comparison admitted")
+            finally:
+                (out/"reviews.json").write_bytes(before)
+        policy=("selective_observable_v1" if selective else "bounded_observable_v1" if subset_plan else "adaptive_observable_v1" if adaptive_plan else "ranked_observable_v1") if ranked_plan and asrs else None
         if subset_plan:
             assert checked["cdea_policy_version"]==result["cdea_policy_version"]=="focused_progress_v1"
         assert checked.get("asrs_policy_version")==policy

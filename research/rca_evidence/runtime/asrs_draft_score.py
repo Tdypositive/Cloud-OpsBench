@@ -80,3 +80,38 @@ def draft_scores(root,output,plan,*,prediction_scores,load_ground_truth):
             "rejected_draft_correctness":counts["abstain_correct"]/rejected if rejected else None}
     return {"scope":"post_run_terminal_draft_correctness_not_evidence_sufficiency_or_official_score",
             "arms":arms,"rows":rows}
+
+
+def review_loss_bucket(result, events, correct):
+    """Offline only. Count a lost lead even if the review protocol failed.
+
+    A pre-followup draft can be scored descriptively, never submitted here.
+    Never use an earlier draft to fill in a later failed diagnosis.
+    """
+    from asrs_selective import current_identity
+    if not events:
+        return "no_draft"
+    e = events[-1]
+    proposed = current_identity(e.get("draft"), e.get("lead_candidate"))
+    gate = e.get("asrs_decision") or {}
+    if not proposed or gate.get("proposed") != proposed:
+        return "unbound_draft"
+    status = result["status"]
+    if status in ("accept","abstain"):
+        lead, _ = terminal_draft(result,events)
+        if lead is None:
+            return "unbound_draft"
+    elif (status in ("format_incomplete","run_failure") and not result.get("predictions")
+          and (e.get("review_execution_failure") or e.get("review_attempts"))):
+        status = "review_failed"
+    else:
+        return "other_nonterminal"
+    return status + ("_correct" if correct(e["lead_candidate"]) else "_incorrect")
+
+
+def review_loss_summary(counts):
+    total = sum(counts.get(k+"_correct",0) for k in ("accept","abstain","review_failed"))
+    retained = counts.get("accept_correct",0)
+    return dict(counts=dict(counts), scorable_correct_leads=total,
+                lost_correct_leads=total-retained, correct_lead_loss_rate=(total-retained)/total if total else None,
+                scope="last_bound_lead_including_failed_reviews_not_official_JRA")

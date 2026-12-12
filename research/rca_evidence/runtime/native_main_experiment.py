@@ -44,13 +44,17 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False):
     selected_arms=ARMS if selected_arms is None else selected_arms
     if (not isinstance(selected_arms,(list,tuple)) or not selected_arms
             or any(not isinstance(a,str) or a not in FLAGS for a in selected_arms)
             or len(set(selected_arms))!=len(selected_arms)):
         raise ValueError("Select distinct known development arms")
     selected_arms=tuple(a for a in ARMS if a in selected_arms)
+    if type(selective_asrs) is not bool or (selective_asrs and not any(FLAGS[a][1] for a in selected_arms)):
+        raise ValueError("Selective review requires an ASRS arm")
+    if selective_asrs:
+        ranked_asrs=adaptive_asrs=joint_asrs=bounded_asrs=True
     if type(focused_cdea) is not bool:
         raise ValueError("Expected boolean focused CDEA opt-in")
     if type(bounded_asrs) is not bool or (bounded_asrs and not joint_asrs):
@@ -96,6 +100,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
         plan["adaptive_asrs"]=True
     if joint_asrs:
         plan["joint_asrs"]=True
+    if selective_asrs:
+        plan["selective_asrs"]=True
     if bounded_asrs:
         plan["bounded_asrs"]=True
     if focused_cdea:
@@ -111,7 +117,7 @@ def verify_plan(root,plan):
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
-        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"])
+        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"],selective_asrs=plan.get("selective_asrs",False))
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -128,7 +134,8 @@ def envelope(plan):
 def frozen_asrs_policy(plan,asrs):
     if not asrs or not plan.get("ranked_asrs",False):
         return None
-    return ("bounded_observable_v1" if plan.get("bounded_asrs",False) else
+    return ("selective_observable_v1" if plan.get("selective_asrs",False) else
+            "bounded_observable_v1" if plan.get("bounded_asrs",False) else
             "joint_observable_v1" if plan.get("joint_asrs",False) else
             "adaptive_observable_v1" if plan.get("adaptive_asrs",False) else "ranked_observable_v1")
 
@@ -175,6 +182,7 @@ def worker(root,plan,case,arm,path,api_base):
                     adaptive_review=asrs and plan.get("adaptive_asrs",False),
                     joint_review=asrs and plan.get("joint_asrs",False),
                     bounded_code_review=asrs and plan.get("bounded_asrs",False),
+                    selective_review=asrs and plan.get("selective_asrs",False),
                     focused_cdea=cdea and plan.get("focused_cdea",False))
     write_execution(path,arm,plan,time.perf_counter()-start)
 
@@ -398,6 +406,8 @@ def score(root,output,*,allow_fixture=False):
     # process metrics. Preserve its output exactly and report charged tools
     # independently, never claim native steps equals total acquisition cost.
     rejected={arm:Counter() for arm in arms if FLAGS[arm][1]}
+    losses={arm:Counter() for arm in rejected}
+    from asrs_draft_score import review_loss_bucket,review_loss_summary
     with TemporaryDirectory(prefix="main-official-") as tmp:
         for (case,arm),status in statuses.items():
             _,category,name=case.split("/")
@@ -411,7 +421,12 @@ def score(root,output,*,allow_fixture=False):
             shutil.copyfile(path/"trace.json",dest)
             metrics[(case,arm)]=evaluate_case(name,labels,agent_root)["metrics"]
             if FLAGS[arm][1]:
-                draft,reason=terminal_draft(read(path/"result.json"),read(path/"reviews.json"))
+                result,events=read(path/"result.json"),read(path/"reviews.json")
+                draft,reason=terminal_draft(result,events)
+                if plan.get("selective_asrs"):
+                    bucket=review_loss_bucket(result,events,
+                        lambda lead: prediction_scores([lead],load_ground_truth(labels,name))["JRA"]==1)
+                    losses[arm][bucket]+=1
                 if draft is not None:
                     correct=prediction_scores([draft],load_ground_truth(labels,name))["JRA"]==1
                     rejected[arm][status+("_correct" if correct else "_incorrect")]+=1
@@ -440,6 +455,8 @@ def score(root,output,*,allow_fixture=False):
                    metrics[(c,ARMS[1])][m]-metrics[(c,ARMS[2])][m]+metrics[(c,ARMS[0])][m] for c in common]) for m in METRICS}
                    if arms==ARMS else None),
             "planned_outcomes":outcomes,
+            **({"review_loss_audit":{arm:review_loss_summary(v) for arm,v in losses.items()}}
+                if plan.get("selective_asrs") else {}),
             "terminal_draft_counts":{a:dict(v) for a,v in rejected.items()},
             "correct_terminal_draft_rejection_rate":{a:v["abstain_correct"]/(v["accept_correct"]+v["abstain_correct"])
                 if v["accept_correct"]+v["abstain_correct"] else None for a,v in rejected.items()},
@@ -472,6 +489,7 @@ def main():
                          help="Opt into adaptive review; requires --ranked-asrs")
     prepare.add_argument("--joint-asrs",action="store_true",help="Joint review requires --adaptive-asrs")
     prepare.add_argument("--bounded-asrs",action="store_true",help="Bounded code review requires --joint-asrs")
+    prepare.add_argument("--selective-asrs",action="store_true",help="Use selective review including ranked, adaptive, joint and bounded policies")
     prepare.add_argument("--focused-cdea",action="store_true",help="Freeze focused comparison progress for CDEA arms only")
     prepare.add_argument("--arms",nargs="+",choices=ARMS,default=list(ARMS),help="Run only explicitly selected development arms; default preserves four-arm design")
     check=commands.add_parser("preflight")
@@ -497,7 +515,7 @@ def main():
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
-            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms)
+            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms,selective_asrs=args.selective_asrs)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":

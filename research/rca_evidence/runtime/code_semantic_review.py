@@ -266,7 +266,7 @@ def review_prompt(packet):
             +json.dumps(packet,ensure_ascii=False,sort_keys=True))
 
 
-def validate_response(packet,response):
+def validate_response(packet,response,*,optional_negative_reason=False):
     if not isinstance(packet,dict) or not isinstance(response,dict):
         return None
     source_only=packet.get("schema")=="code_source_hypothesis_v1"
@@ -289,7 +289,9 @@ def validate_response(packet,response):
         if (not isinstance(row,dict) or set(row)!={"ref","status","cause","line_start","line_end","reason"}
                 or type(row["ref"]) is not int or row["ref"] not in sources
                 or row["status"] not in ("mechanism_indicated","no_specific_mechanism","unknown")
-                or not isinstance(row["reason"],str) or not 1<=len(row["reason"].strip())<=200):
+                or not ((optional_negative_reason is True and row["status"]=="no_specific_mechanism"
+                         and row["reason"] in ("",None)) or
+                        (isinstance(row["reason"],str) and 1<=len(row["reason"].strip())<=200))):
             return None
         reported = seen.setdefault(row["ref"], set())
         if reported and (None in reported or row["status"] != "mechanism_indicated"):

@@ -45,7 +45,7 @@ def packet_qualification(packet, review):
             "scope":"observed_comparative_support_not_causal_proof"}
 
 
-def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_fresh, remaining_models):
+def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_fresh, remaining_models, selective=False):
     """Report a counterfactual review offer only after native checks stall."""
     result={"policy":"observable_semantic_assisted_shadow_v1","candidate":candidate.identity,
             "native_acceptance_authorized":False,"decision":"retain_native_abstention",
@@ -79,6 +79,11 @@ def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_f
     if (not isinstance(plan,dict) or plan.get("selected") is not None
             or gate.get("next_action") is not None or gate.get("blocked_by")=="budget"):
         reasons.append("native_read_or_budget_obligation")
+    if selective and draft_fresh and not reasons:
+        from asrs_selective import can_reuse
+        offer=dict(result,decision="eligible_for_experimental_review",qualification=qualification)
+        if can_reuse(gate,offer,review):
+            return dict(offer,required_next_action="reuse_validated_comparison",minimum_model_calls=0)
     required=1 if draft_fresh else 2
     if type(remaining_models) is not int or remaining_models<required:
         reasons.append("fresh_review_budget_unavailable")
