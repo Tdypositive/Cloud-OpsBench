@@ -67,3 +67,15 @@ class TentativeTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class ProtocolPromptTests(unittest.TestCase):
+    def test_explicit_empty_and_enum_example(self):
+        p=extraction_prompt({2:None,-1:None})
+        self.assertIn("Evidence-Proposals: []",p)
+        self.assertIn('"condition":"M"',p)
+        self.assertIn("condition must be ONE letter",p)
+        self.assertIn("Put reasoning in interpretation",p)
+        self.assertIn("[-1,2]",p)
+        self.assertIn("replace ALL example values",p)
+        self.assertIn("do not add a tool or retry",p)

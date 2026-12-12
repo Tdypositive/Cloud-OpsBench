@@ -90,3 +90,23 @@ class SemanticFactTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SemanticProtocolTests(unittest.TestCase):
+    def test_distinguishes_omission_and_empty(self):
+        from semantic_fact_proposals import parse_protocol
+        self.assertEqual(parse_protocol("ordinary reasoning"),("omitted",[]))
+        self.assertEqual(parse_protocol(MARKER+"[]"),("explicit_empty",[]))
+
+    def test_distinguishes_malformed_blocks(self):
+        from semantic_fact_proposals import parse_protocol
+        self.assertEqual(parse_protocol(MARKER+"{"),("invalid_json",[]))
+        self.assertEqual(parse_protocol(MARKER+"{}"),("invalid_container",[]))
+        self.assertEqual(parse_protocol(MARKER+"[]\n"+MARKER+"[]"),("duplicate_blocks",[]))
+
+    def test_no_repair_of_free_text_condition(self):
+        row=proposal()
+        row["condition"]="This mechanism may explain the observed abnormal behavior."
+        result=evaluate_thought(MARKER+json.dumps([row]),{2:source(2,"timeout = 100")})
+        self.assertEqual(result["proposals"],[])
+        self.assertEqual(result["rejected"],["invalid_relation"])

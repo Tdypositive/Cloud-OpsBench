@@ -18,20 +18,20 @@ def key(value):
 def extraction_prompt(visible):
     if not visible:
         return ""
-    # No additional observations or generated claims are introduced here.
+    # An example makes the enum fields explicit. The placeholder data is
+    # syntax only, not an offered diagnosis or a permitted citation.
     refs = sorted(visible)
     return (PROMPT_MARKER
-        + "If you identified a material new or contradictory evidence-based interpretation, optionally include "
-          "one single-line Evidence-Proposals: JSON array inside Thought, before Action. "
-          "Each item has object, mechanism, interpretation, condition (B=object, M=mechanism, "
-          "L=symptom link, X=competitor), direction (supports/refutes), citations "
-          "([{\"ref\": integer, \"quote\": \"exact unique verbatim text from that observation\"}]). "
-          "Use only actual Step numbers or automatic receipt refs listed here: "
+        + 'At the end of Thought, before Action, write exactly one line Evidence-Proposals: followed by a JSON array.\n'
+          'If there is no new evidence-based interpretation, write Evidence-Proposals: []\n'
+          'Otherwise report one new or changed interpretation (at most two). Example syntax only; replace ALL example values with actual observations:\n'
+          'Evidence-Proposals: [{"object":"<fault_object>","mechanism":"<root_cause>","condition":"M","direction":"supports","interpretation":"<short explanation>","citations":[{"ref":0,"quote":"<verbatim unique excerpt>"}]}]\n'
+          'condition must be ONE letter: B=object, M=mechanism, L=symptom link, X=competitor. '
+          'direction must be supports or refutes. Put reasoning in interpretation, NEVER in condition. '
+          'Use public fault_object and root_cause values when known. Allowed actual receipt refs: '
         + json.dumps(refs,separators=(",",":"))
-        + ". Use the exact public fault_object and root_cause values from the existing diagnosis contract when applicable; "
-          "otherwise keep the interpretation tentative. Prefer at most two material items; omit if none. "
-          "Interpretations are tentative, not verified facts. "
-          "Never invent quotes, claim an absent observation excludes a cause, or change the Action/Action Input format.")
+        + '. Copy exact unique excerpts from those observations. Do not invent evidence or infer exclusion from absence. '
+          'These are tentative claims, not verified findings. Keep normal Thought, Action and Action Input; do not add a tool or retry for this line.')
 
 
 class TentativeState:

@@ -20,23 +20,27 @@ def _stable(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def parse_thought(thought):
-    """Optional single-line proposal block inside native Thought. Fail closed.
-
-    Old free-text thoughts remain valid but are not automatically promoted.
-    The caller must pass the parsed Thought, not the tool result or prompt.
-    """
+def parse_protocol(thought):
+    """Distinguish omission, explicit empty, and malformed JSON without repair."""
     if not isinstance(thought, str):
-        return []
+        return "omitted", []
     lines = [line[len(MARKER):] for line in thought.splitlines() if line.startswith(MARKER)]
+    if not lines:
+        return "omitted", []
     if len(lines) != 1:
-        return []
+        return "duplicate_blocks", []
     try:
         rows = json.loads(lines[0])
     except (ValueError, RecursionError):
-        return []
-    return rows if isinstance(rows, list) else []
+        return "invalid_json", []
+    if not isinstance(rows,list):
+        return "invalid_container", []
+    return ("submitted" if rows else "explicit_empty"), rows
 
+
+def parse_thought(thought):
+    """Legacy-compatible strict parser; never infer a condition from prose."""
+    return parse_protocol(thought)[1]
 
 def _text(value):
     return isinstance(value, str) and bool(value.strip())

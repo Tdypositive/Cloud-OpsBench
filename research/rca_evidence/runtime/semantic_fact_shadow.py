@@ -4,7 +4,8 @@ No prompt edits, no additional model calls, no admission into verified F/Q/V.
 """
 from copy import deepcopy
 from hashlib import sha256
-from semantic_fact_proposals import MARKER, evaluate_thought, candidate_view
+from semantic_fact_proposals import MARKER, evaluate_thought, candidate_view, parse_protocol
+from semantic_fact_state import PROMPT_MARKER
 
 
 def visible_receipts(ledger, projected_history, automatic):
@@ -56,9 +57,13 @@ class SemanticShadow:
         thought = parsed.get("thought") if parsed.get("type") == "tool" else None
         marker = isinstance(thought,str) and any(line.startswith(MARKER) for line in thought.splitlines())
         result = evaluate_thought(thought, visible)
+        protocol,_ = parse_protocol(thought)
+        if parsed.get("type") != "tool":
+            protocol = "native_unparsed"
         self.frames.append(dict(step=step_id, prompt_sha256=sha256(prompt.encode()).hexdigest(),
             visible_refs=sorted(visible), parsed=parsed.get("type")=="tool",
-            proposal_block_present=marker, **result))
+            proposal_block_present=marker, protocol_status=protocol,
+            protocol_requested=PROMPT_MARKER in prompt, **result))
         return self.frames[-1]
 
     def export(self):
