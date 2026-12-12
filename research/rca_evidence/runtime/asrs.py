@@ -11,7 +11,9 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False, adaptive_review=False):
+    if type(adaptive_review) is not bool or (adaptive_review and not best_effort):
+        raise ValueError("Adaptive review requires ranked native ASRS")
     if type(best_effort) is not bool or (best_effort and not native_isolation):
         raise ValueError("Ranked stopping requires native observable ASRS")
     if sum((strict, bml_ablation, autonomous, graded_bounded, observable)) > 1:
@@ -98,7 +100,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             if not automatic_acquisition:
                 event["acquisition_control"] = "native_agent_only"
             if semantic_assisted:
-                event["experimental_stop_policy"] = "ranked_observable_v1" if best_effort else "observable_semantic_assisted_v1"
+                event["experimental_stop_policy"] = ("adaptive_observable_v1" if adaptive_review else
+                    "ranked_observable_v1" if best_effort else "observable_semantic_assisted_v1")
             self.events.append(event)
             review = None
             # Preserve strict/BML historical sequencing. For graded stopping,
@@ -120,7 +123,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 event["stop_transitions"] = []
                 def transition(gate, **kwargs):
                     choice = choose(gate, remaining_tools=max(0,self.tools.remaining),
-                                    remaining_models=max(0,self.agent.remaining), **kwargs)
+                                    remaining_models=max(0,self.agent.remaining),
+                                    adaptive_review=adaptive_review, **kwargs)
                     event["stop_transitions"].append(choice.report())
                     return choice
             try:
@@ -355,6 +359,10 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         "qualified_stable_evidence" if choice.reason=="review_budget_exhausted" else
                         "skipped_independent_gate_stalled")
                 if choice.action == Action.ACCEPT:
+                    if choice.reason=="program_verified_no_review":
+                        event["review_phase"]="program_verified_no_review"
+                        event["review_waiver"]={"policy":"adaptive_observable_v1","scope":"strict_program_gate_only",
+                            "candidate":proposed,"native_acceptance_authorized":True}
                     event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
                     return step
                 # A stalled independent gate does not mean the Agent has
@@ -498,7 +506,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                 if not event["strict_followups"] and self.agent.remaining>=2:
                                     assessment=assess_incident(state,incident_packet,
                                         remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
-                                        owner=getattr(self.agent,"model",None),review=self._semantic_review_view)
+                                        owner=getattr(self.agent,"model",None),review=self._semantic_review_view,
+                                        **({"adaptive_review":True} if adaptive_review else {}))
                                     event["bounded_incident_review"]=assessment
                                     failed=failure_status(assessment)
                                     if failed is not None:
