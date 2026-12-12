@@ -21,10 +21,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: bf7109ce3a5509dcbc053d943f13f5660087854b
+          ref: 6b0d6bc97af1da3ebf303c7745b2ef00c095fa26
           path: adaptive-candidate
           persist-credentials: false
-          sparse-checkout: research/rca_evidence/runtime/asrs_adaptive_review.py
+          sparse-checkout: |
+            research/rca_evidence/runtime/asrs_adaptive_review.py
+            research/rca_evidence/runtime/joint_terminal_review.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
@@ -270,6 +272,60 @@ jobs:
                       print(json.dumps({"invalid_review":d},sort_keys=True))
           assert failures==2
           print(json.dumps({"exact_invalid_responses_audited":failures,"new_model_requests":0}))
+          PY
+      - name: Construct joint review on real archived receipts without inventing model outcomes
+        run: |
+          python - <<'PY'
+          import os,sys,json,inspect
+          from pathlib import Path
+          from types import SimpleNamespace
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          sys.path.insert(0,"adaptive-candidate/research/rca_evidence/runtime")
+          from adapters import engine
+          from evidence_ledger import EvidenceLedger
+          from native_main_experiment import ROOT,ARMS,FLAGS,arm_path
+          from focused_numbered_review import focused_prompt,expand_observations
+          from asrs_incident_bounded_review import review_prompt
+          from joint_terminal_review import prepare,prompt
+          base=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
+          plan=json.loads((base/"runs/plan.json").read_text())
+          count=0
+          with engine(ROOT):
+              from numbered_review import ReviewPacket
+              print(json.dumps({"original_numbered_parser_signature":str(inspect.signature(ReviewPacket.parse))}))
+              for a in plan["assignments"]:
+                  for arm in ARMS:
+                      if not FLAGS[arm][1]:continue
+                      path=arm_path(base/"runs",a["case"],arm)
+                      events=json.loads((path/"reviews.json").read_text())
+                      journal=[json.loads(l) for l in (path/"model.jsonl").read_text().splitlines() if l.strip()]
+                      for e in events:
+                          failure=e.get("review_execution_failure") or {}
+                          if failure.get("status")!="semantic_review_invalid_response":continue
+                          row=next(r for r in journal if r["round"]==failure["request_round"])
+                          incident=json.loads(row["prompt"].rsplit("\n",1)[-1])
+                          if incident.get("schema")!="bounded_incident_review_v3":continue
+                          trace=json.loads((path/"trace.json").read_text())
+                          ledger=EvidenceLedger(trace["metadata"]["namespace"])
+                          for o in json.loads((path/"observations.json").read_text()):
+                              ledger.append(SimpleNamespace(step_id=o["step"],action_name=o["tool"],
+                                  action_input=o["arguments"],observation=o["observation"],error=o["error"]))
+                          numbered=ReviewPacket.from_draft(ledger,e["draft"])
+                          q="The Kubernetes environment in namespace `"+trace["metadata"]["namespace"]+"` is experiencing a fault. A high-level symptom has been reported: '"+trace["metadata"]["query"]+"'. Diagnose the root cause of this incident."
+                          ctx={"question":q,"lead":numbered.lead,"candidates":list(numbered.candidates.values()),
+                               "observations":numbered.observations,"tools":""}
+                          packet=prepare(incident,ctx)
+                          assert packet is not None
+                          assert packet["incident"]==incident
+                          assert expand_observations(packet["final_context"])==ctx["observations"]
+                          assert packet["final_context"]["candidates"]==ctx["candidates"]
+                          print(json.dumps({"joint_real_packet":{"case":a["case"],"arm":arm,"candidate_count":len(ctx["candidates"]),
+                              "final_observation_count":len(ctx["observations"]),"incident_chars":len(review_prompt(incident)),
+                              "focused_chars":len(focused_prompt(ctx)),"joint_chars":len(prompt(packet)),
+                              "both_packets_preserved":True,"actual_joint_response_available":False,"provider_requests":0}}))
+                          count+=1
+          assert count==2
+          print(json.dumps({"joint_packet_real_replay_count":count,"native_predictions_modified":0,"provider_requests":0}))
           PY
       - name: Remove private replay plaintext
         if: always()
