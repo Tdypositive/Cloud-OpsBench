@@ -131,6 +131,28 @@ jobs:
                       result["incident_valid"]=checked is not None
                       if isinstance(ir,dict):
                           result["incident_id_matches"]=ir.get("packet_id")==packet["incident"]["packet_id"]
+                          from asrs_incident_bounded_review import other_indications, comparisons_valid
+                          others=other_indications(packet["incident"])
+                          ids=ir.get("witness_ids")
+                          selected=ids if isinstance(ids,list) and all(type(v) is int for v in ids) else None
+                          expected={"packet_id","verdict","witness_ids","material_alternative_present","rationale"}|({"alternative_checks"} if others else set())
+                          result.update(incident_keys_expected=set(ir)==expected,
+                              incident_extra_alternative_checks="alternative_checks" in ir and not others,
+                              incident_alternative_count=len(others),
+                              incident_verdict=ir.get("verdict") if ir.get("verdict") in ("incident_association_supported","undetermined") else "other",
+                              incident_material_value=ir.get("material_alternative_present") if type(ir.get("material_alternative_present")) is bool else None,
+                              incident_rationale_len=len(ir.get("rationale","").strip()) if isinstance(ir.get("rationale"),str) else None,
+                              witness_fields_valid=selected is not None,
+                              witness_count=len(ids) if isinstance(ids,list) else None,
+                              eligible_witness_count=len(packet["incident"]["incident_path_witnesses"]),
+                              witness_ids_in_range=selected is not None and all(1<=i<=len(packet["incident"]["incident_path_witnesses"]) for i in selected),
+                              witness_ids_distinct=selected is not None and len(set(selected))==len(selected),
+                              alternative_checks_valid=(comparisons_valid(ir.get("alternative_checks"),others,selected)
+                                                        if others and selected is not None else None))
+                          if "alternative_checks" in ir and not others and ir["alternative_checks"]==[]:
+                              # Assess whether removing only a redundant empty optional field changes validation.
+                              copy=dict(response,incident={k:v for k,v in ir.items() if k!="alternative_checks"})
+                              result["joint_valid_after_drop_empty_unused_alternatives"]=validate(packet,copy) is not None
                       result["final_object"]=isinstance(ff,dict)
                       if isinstance(ff,dict):
                           ids=ff.get("evidence_ids")
