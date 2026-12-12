@@ -10,13 +10,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   probe:
-    if: github.run_attempt == 1 && github.event.before == '0a44bec6371ff6bbf84a1af7e88e5f2ef2e0a5c2'
+    if: github.run_attempt == 1 && github.event.before == '4923f397ab625fa8263833da049e28cc3cdac56b'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
       RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
       RCA_MODEL: qwen3.8-flash
-      PILOT_DIR: ${{ runner.temp }}/overnight-cdea-probe
       WORKER: research/rca_evidence/runtime/native_main_experiment.py
       PYTHONPATH: research/rca_evidence/runtime
     steps:
@@ -34,6 +33,8 @@ jobs:
           git diff --exit-code 1092d6353d33ec7523723d914caee2f4452fcbf8 HEAD -- agents benchmark process-label
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
           umask 077
+          PILOT_DIR="$RUNNER_TEMP/overnight-cdea-probe"
+          printf 'PILOT_DIR=%s\n' "$PILOT_DIR" >> "$GITHUB_ENV"
           mkdir "$PILOT_DIR"
           printf '%s\n' '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/performance/24"]}' > "$PILOT_DIR/cohort.json"
           python "$WORKER" prepare --cohort "$PILOT_DIR/cohort.json" --plan "$PILOT_DIR/plan.json" --stateful-cdea --arms native_cdea --provider-timeout-seconds 300
@@ -157,4 +158,4 @@ jobs:
           retention-days: 90
       - name: Remove private plaintext files
         if: always()
-        run: rm -rf "$PILOT_DIR"
+        run: if [ -n "$PILOT_DIR" ]; then rm -rf "$PILOT_DIR"; fi
