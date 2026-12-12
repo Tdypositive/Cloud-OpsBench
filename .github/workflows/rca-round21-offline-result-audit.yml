@@ -21,13 +21,14 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: d289fa481c451dcb9c979fba1fcd664dd35977a5
+          ref: b227b0043fb1918efcb76bd49200f4b59b8a147c
           path: adaptive-candidate
           persist-credentials: false
           sparse-checkout: |
             research/rca_evidence/runtime/asrs_adaptive_review.py
             research/rca_evidence/runtime/joint_terminal_review.py
             research/rca_evidence/runtime/joint_terminal_shared.py
+            research/rca_evidence/runtime/bounded_code_review.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
@@ -332,6 +333,45 @@ jobs:
                           count+=1
           assert count==2
           print(json.dumps({"joint_packet_real_replay_count":count,"native_predictions_modified":0,"provider_requests":0}))
+          PY
+      - name: Audit the exact reasoning-exhaustion packet and concise prompt projection
+        run: |
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          from hashlib import sha256
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          sys.path.insert(0,"adaptive-candidate/research/rca_evidence/runtime")
+          from native_main_experiment import ARMS,FLAGS,arm_path
+          from code_semantic_review import review_prompt as original_prompt
+          from bounded_code_review import compare
+          base=Path(os.environ["RUNNER_TEMP"])/"round21-audit/runs"
+          plan=json.loads((base/"plan.json").read_text())
+          count=0
+          for assignment in plan["assignments"]:
+              for arm in ARMS:
+                  if not FLAGS[arm][1]:continue
+                  path=arm_path(base,assignment["case"],arm)
+                  for line in (path/"model.jsonl").read_text().splitlines():
+                      row=json.loads(line)
+                      if row.get("request_kind")!="performance_semantic_shadow" or row.get("finish_reason")!="length":continue
+                      usage=row.get("usage") or {}
+                      detail=usage.get("completion_tokens_details") or {}
+                      if row.get("text") or detail.get("reasoning_tokens")!=usage.get("completion_tokens"):continue
+                      packet=json.loads(row["prompt"].rsplit("\n",1)[-1])
+                      if packet.get("schema")!="code_comparison_v2":continue
+                      assert row["prompt"]==original_prompt(packet)
+                      assert sha256(row["prompt"].encode()).hexdigest()==row["prompt_sha256"]
+                      result=compare(packet)
+                      print(json.dumps({"bounded_code_packet_audit":{"case":assignment["case"],"arm":arm,
+                          "request_round":row["round"],"source_files":len(packet["sources"]),
+                          "source_lines":sum(len(s["lines"]) for s in packet["sources"]),
+                          "effects":len(packet["effects"]),"input_tokens":usage["prompt_tokens"],
+                          "reasoning_tokens":detail["reasoning_tokens"],"final_response_chars":0,
+                          **result,"new_model_requests":0,"bounded_response_available":False}}))
+                      count+=1
+          assert count==1
+          print(json.dumps({"reasoning_exhaustion_packets_audited":count,"historical_predictions_modified":0}))
           PY
       - name: Remove private replay plaintext
         if: always()
