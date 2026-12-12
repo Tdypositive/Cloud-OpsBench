@@ -161,6 +161,63 @@ class RankedStop(unittest.TestCase):
         self.assertEqual((event["decision"],calls), ("abstain",0))
 
 
+    def test_ranked_acceptance_replays_charged_receipts_and_comparison(self):
+        import json
+        from hashlib import sha256
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from code_semantic_review import review_prompt as source_prompt
+        from semantic_response_normalization import normalize_code_response
+        from semantic_experiment_guard import verify_semantic_result
+        event, _ = self.submit()
+        f = self.fx
+        source_response = dict(packet_id=f.packet["packet_id"], files=self.test.rows[1:],
+            verdict="undetermined", selected_cause=None, effect_id=None, effect_quote=None,
+            rationale="Source only.")
+        source = normalize_code_response(f.packet, source_response)
+        event["performance_semantic_shadow"] = dict(source, request_round=2)
+        reach = event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
+        packet = incident.acceptance_input(f.ledger,f.c,f.i,event["native_gate_before_semantic"],
+            event["runtime_plan"],source,reach,symptom="Timeout",strict_followups=[],best_effort=True)["packet"]
+        self.assertIsNotNone(packet)
+        response = dict(self.response,packet_id=packet["packet_id"])
+        event["bounded_incident_review"] = dict(incident.validate_response(packet,response),
+            request_round=3,status="structurally_valid_incident_assessment")
+        event["review_attempts"] = [{"model_call":4}]
+        def journal_row(packet, raw, prompt, index):
+            return dict(round=index,packet_id=packet["packet_id"],request_kind="performance_semantic_shadow",
+                status="received",finish_reason="stop",text=json.dumps(raw),
+                prompt_sha256=sha256(prompt(packet).encode()).hexdigest())
+        journal=[journal_row(f.packet,source_response,source_prompt,2),
+                 journal_row(packet,response,incident.review_prompt,3)]
+        result=dict(status="accept",asrs_policy_version="ranked_observable_v1")
+        execution=dict(semantic_mode="assisted",asrs_policy_version="ranked_observable_v1")
+        with TemporaryDirectory() as folder:
+            path=Path(folder)
+            def write(name,value):
+                (path/name).write_text(json.dumps(value),encoding="utf-8")
+            write("execution.json",execution)
+            write("trace.json",dict(metadata=dict(namespace=f.ledger.namespace,query="Timeout")))
+            write("observations.json",[dict(step=e["step"],tool=e["tool"],arguments=e["args"],
+                observation=step.observation,observation_sha256=e["observation_sha256"],error=e.get("error"))
+                for e,step in zip(f.ledger.entries,f.ledger.steps,strict=True)])
+            def write_journal(rows):
+                (path/"model.jsonl").write_text("\n".join(map(json.dumps,rows)),encoding="utf-8")
+            write_journal(journal)
+            verify_semantic_result(path,"assisted",result,[event])
+            for tampered in (dict(event,ranked_submission=dict(event["ranked_submission"],confirmed=True)),
+                             dict(event,review_attempts=[{"model_call":2}])):
+                with self.assertRaises(ValueError):
+                    verify_semantic_result(path,"assisted",result,[tampered])
+            write_journal([journal[0],dict(journal[1],text=json.dumps(dict(response,verdict="refuted")))])
+            with self.assertRaises(ValueError):
+                verify_semantic_result(path,"assisted",result,[event])
+            write_journal(journal)
+            write("execution.json",dict(semantic_mode="assisted"))
+            with self.assertRaises(ValueError):
+                verify_semantic_result(path,"assisted",result,[event])
+
+
 class NodeScope(unittest.TestCase):
     setUp = goals.PlacementQuestionTests.setUp
 
@@ -272,3 +329,35 @@ class NodeScope(unittest.TestCase):
         c,i = self.row("node/host-y")
         self.assertEqual(c.conditions["B"],"unknown")
         self.assertFalse(i["next_checks"])
+
+
+
+class RankedPlan(unittest.TestCase):
+    def test_frozen_policy_and_arm_isolation(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import native_main_experiment as exp
+        with patch.multiple(exp,revision=lambda root:"revision",
+                native_source_fingerprint=lambda root:"native",
+                research_source_fingerprint=lambda:"research",
+                case_fingerprint=lambda root,case:{"case":case}):
+            args=dict(cohort_digest=None,model="fixture",temperature=0,qwen=False,
+                      settings=dict(tools=20,models=20,diagnostic_tokens=4096,review_tokens=16384),seed=1)
+            case="boutique/performance/1"
+            old=exp.make_plan(exp.ROOT,[case],**args)
+            new=exp.make_plan(exp.ROOT,[case],**args,ranked_asrs=True)
+            self.assertNotIn("ranked_asrs",old)
+            self.assertNotEqual(old["plan_id"],new["plan_id"])
+            self.assertEqual(old["assignments"],new["assignments"])
+            self.assertEqual(exp.verify_plan(exp.ROOT,new),new)
+            with self.assertRaises(ValueError):
+                exp.verify_plan(exp.ROOT,dict(new,ranked_asrs=False))
+            with self.assertRaises(ValueError):
+                exp.make_plan(exp.ROOT,[case],**args,ranked_asrs="true")
+            with TemporaryDirectory() as folder:
+                path=Path(folder)
+                for arm in exp.ARMS:
+                    exp.write_execution(path,arm,new,0,fixture=True)
+                    marker=json.loads((path/"execution.json").read_text()).get("asrs_policy_version")
+                    self.assertEqual(marker,"ranked_observable_v1" if exp.FLAGS[arm][1] else None)
