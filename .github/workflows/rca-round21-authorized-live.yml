@@ -1,0 +1,167 @@
+name: Round 21 authorized ranked ASRS native experiment
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-round21-authorized-live.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: round21-frozen-97b500a-single-authorization
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.run_attempt == 1 && github.event.before == '97b500a51b830364ef403858c95a5f4bb8d0bddd'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
+      RCA_MODEL: qwen3.8-flash
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+      PILOT_DIR: ${{ runner.temp }}/round21
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 97b500a51b830364ef403858c95a5f4bb8d0bddd
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify frozen code and protected original files
+        run: |
+          test "$(git rev-parse HEAD)" = 97b500a51b830364ef403858c95a5f4bb8d0bddd
+          git diff --exit-code 94dbb6b7757766ea0119b46a6e9677abae280d56 HEAD -- agents benchmark process-label
+          umask 077
+          mkdir "$PILOT_DIR"
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: ranked-asrs-offline-plan
+          run-id: '48959759985'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round21-frozen-plan
+      - name: Verify exact authorized immutable plan and analysis contract
+        run: |
+          umask 077
+          cp "$RUNNER_TEMP/round21-frozen-plan/"{plan,cohort,analysis-contract}.json "$PILOT_DIR/"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$PILOT_DIR/plan.json"
+          python - <<'PY'
+          import os,json,sys,hashlib
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from native_main_experiment import ARMS,digest
+          root=Path(os.environ["PILOT_DIR"])
+          p=json.loads((root/"plan.json").read_text())
+          c=json.loads((root/"analysis-contract.json").read_text())
+          assert p["plan_id"]=="34f4796ef4ae1e273a63b8d3a596e5e1f200525a503ba6238e5f78ef9dc2370e"
+          assert p["code_revision"]=="97b500a51b830364ef403858c95a5f4bb8d0bddd"
+          assert c["analysis_id"]=="11f3ccb5cb671dff9465ef8466da0d2ec49dfe1dcb0a31469f98d1628dddd235"==digest({k:v for k,v in c.items() if k!="analysis_id"})
+          assert c["plan_id"]==p["plan_id"] and c["revision"]==p["code_revision"]
+          assert c["planned_runs"]==16 and c["live_model_requests"]==0
+          assert tuple(p["arms"])==ARMS and len(p["assignments"])==4
+          assert {a["case"] for a in p["assignments"]}=={"boutique/codedefect/79","boutique/codedefect/92","boutique/performance/9","boutique/performance/24"}
+          assert p["ranked_asrs"] is True and p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":4096,"review_tokens":16384}
+          assert p["model"]=="qwen3.8-flash" and p["temperature"]==0 and p["qwen"] is False
+          assert p["provider_timeout_seconds"]==300 and p["automatic_retries"]==0 and p["shared_output_protocol"] is True
+          assert hashlib.sha256((root/"cohort.json").read_bytes()).hexdigest()==p["cohort_sha256"]
+          print("Exact authorized plan verified: 16 diagnoses, zero provider calls so far.")
+          PY
+      - name: Verify independent encryption credential without contacting provider
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_API_KEY || secrets.DASHSCOPE_API_KEY || secrets.BAILIAN_API_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python - <<'PY'
+          import os,sys
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from private_trace_archive import pack
+          key=os.environ.pop("RCA_API_KEY","")
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          if not key.strip() or len(secret)<16 or key==secret:
+              sys.exit("Independent provider and archive credentials are required.")
+          with TemporaryDirectory() as t:
+              d=Path(t)
+              probe=d/"probe"
+              probe.mkdir()
+              (probe/"plan.json").write_bytes(Path(os.environ["PILOT_DIR"],"plan.json").read_bytes())
+              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==16
+          print("Encryption preflight passed; zero provider requests.")
+          PY
+      - name: Run explicitly authorized sixteen diagnoses on frozen revision
+        id: experiment
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_API_KEY || secrets.DASHSCOPE_API_KEY || secrets.BAILIAN_API_KEY }}
+        run: |
+          umask 077
+          python research/rca_evidence/runtime/native_main_experiment.py run --plan "$PILOT_DIR/plan.json" --output "$PILOT_DIR/runs" --authorize-live > "$PILOT_DIR/private-console.log" 2>&1 &
+          experiment_pid=$!
+          trap 'kill "$experiment_pid" 2>/dev/null || true' EXIT
+          echo "Round 21 started. Progress refreshes every 15 seconds."
+          show_progress() {
+            python -u research/rca_evidence/audits/live_progress.py --plan "$PILOT_DIR/plan.json" --runs "$PILOT_DIR/runs" --cursor "$PILOT_DIR/progress-cursor" || echo "Progress temporarily unavailable."
+          }
+          while kill -0 "$experiment_pid" 2>/dev/null; do
+            show_progress
+            sleep 15
+          done
+          status=0
+          wait "$experiment_pid" || status=$?
+          show_progress
+          trap - EXIT
+          echo "Experiment process exited with status $status."
+          exit "$status"
+      - name: Encrypt original replay traces before evaluation
+        if: always() && steps.experiment.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test -f "$PILOT_DIR/runs/plan.json"
+          umask 077
+          python research/rca_evidence/runtime/private_trace_archive.py --runs "$PILOT_DIR/runs" --out "$PILOT_DIR/replay.gpg" > "$PILOT_DIR/archive-report.json"
+          cat "$PILOT_DIR/archive-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.experiment.outcome != 'skipped'
+        with:
+          name: round21-private-replay-encrypted
+          path: |
+            ${{ env.PILOT_DIR }}/replay.gpg
+            ${{ env.PILOT_DIR }}/archive-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score original traces and report ranked acceptance outcomes
+        run: |
+          umask 077
+          python research/rca_evidence/runtime/native_main_experiment.py report --output "$PILOT_DIR/runs" --out "$PILOT_DIR/report.json"
+          python research/rca_evidence/runtime/native_main_experiment.py score --output "$PILOT_DIR/runs" --out "$PILOT_DIR/score.json"
+          python research/rca_evidence/runtime/hard_pilot_analysis.py analyze --runs "$PILOT_DIR/runs" --score "$PILOT_DIR/score.json" --out "$PILOT_DIR/analysis.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round21-development-results
+          path: |
+            ${{ env.PILOT_DIR }}/plan.json
+            ${{ env.PILOT_DIR }}/cohort.json
+            ${{ env.PILOT_DIR }}/analysis-contract.json
+            ${{ env.PILOT_DIR }}/archive-report.json
+            ${{ env.PILOT_DIR }}/report.json
+            ${{ env.PILOT_DIR }}/score.json
+            ${{ env.PILOT_DIR }}/analysis.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Require complete paired matrix and encrypted archive
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path(os.environ["PILOT_DIR"])
+          s=json.loads((p/"score.json").read_text())
+          a=json.loads((p/"archive-report.json").read_text())
+          assert s["diagnostics"]["completed"]==16 and s["common_scored_cases"]==4
+          assert a["complete_arms"]==16 and a["encrypted"] is True
+          print(json.dumps({"complete_arms":16,"common_scored_cases":4,"ranked_submission_outcomes":s.get("ranked_submission_outcomes")}))
+          PY
+      - name: Remove private plaintext files
+        if: always()
+        run: rm -rf "$PILOT_DIR" "$RUNNER_TEMP/round21-frozen-plan"
