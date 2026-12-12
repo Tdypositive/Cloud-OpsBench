@@ -1,0 +1,79 @@
+"""Offline native integration check. Scripted SDK, no submit or scoring."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "research/rca_evidence/runtime"))
+from native_progress import NO_PROGRESS_INTERVAL
+
+
+def exercise(case, services):
+    from native_treatment import execute
+    count = NO_PROGRESS_INTERVAL + 2
+    prompts = []
+
+    def create(**request):
+        turn = len(prompts)
+        prompts.append(request["messages"][-1]["content"])
+        if not turn:
+            name, args = "GetAlerts", {}
+        else:
+            name = "GetServiceDependencies"
+            args = {"service_name": services[(turn - 1) % len(services)]}
+        text = f"Thought: Inspect available context.\nAction: {name}\nAction Input: {json.dumps(args)}"
+        choice = SimpleNamespace(message=SimpleNamespace(content=text), finish_reason="stop")
+        return SimpleNamespace(id=str(turn), model="offline", choices=[choice], usage=None)
+
+    sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    with TemporaryDirectory() as tmp:
+        output = Path(tmp) / "probe"
+        result = execute(ROOT, case, output, cdea=True, asrs=False,
+                         settings=dict(models=count, tools=40, diagnostic_tokens=4096, review_tokens=16384),
+                         model="offline", temperature=0, qwen=False, sdk=sdk)
+        ledger = json.loads((output / "ledger.json").read_text())
+        reads = [e for e in ledger if e["step"] < 0 and e["tool"] == "GetResources"
+                 and e["status"] == "observed"]
+        assert len(reads) == 2 and {k for e in reads for k in ("show_labels", "output_wide")
+                                   if e["args"].get(k)} == {"show_labels", "output_wide"}, case
+        assert len(prompts) == count and result["status"] == "max_steps", case
+        assert json.loads((output / "reviews.json").read_text()) == []
+        assert "placement_of:app/" in prompts[1] and "node_comparison" in prompts[1]
+        marker = "## CDEA unresolved comparison progress"
+        assert all(marker not in p for p in prompts[:-1])
+        assert marker in prompts[-1], (case, result["comparison_progress"])
+        assert any(r["state"] == "unchanged_interval" and r["step"] == count-1
+                   for r in result["comparison_progress"])
+        fresh = {e["args"]["service_name"] for e in ledger if e["step"] > 0
+                 and e["tool"] == "GetServiceDependencies" and e["status"] == "observed"}
+        return len(fresh)
+
+
+def main():
+    if len(sys.argv) > 1:
+        case, names = sys.argv[1:]
+        n = exercise(case, json.loads(names))
+        print(json.dumps({"fresh_dependency_scopes":n}))
+        return
+    from evidence_progress_replay import project
+    cohort = Path("boutique/performance")
+    checked = []
+    for path in sorted((ROOT / "benchmark" / cohort).iterdir()):
+        if not (path / "tool_cache.json").is_file() or not project(path)[2]:
+            continue
+        # Scope fixture requests only to service names displayed by GetAlerts.
+        data = json.loads((path / "tool_cache.json").read_text())["GetAlerts:{}"]
+        names = sorted({row["name"] for row in data["alerts"] if row["type"] == "Service"})
+        # The archived runtime owns process-global imports. Isolate each case.
+        out = subprocess.run([sys.executable, __file__, str(cohort / path.name), json.dumps(names)],
+                             check=True, stdout=subprocess.PIPE, text=True)
+        checked.append(json.loads(out.stdout.strip().splitlines()[-1])["fresh_dependency_scopes"])
+    print("Native scripted CDEA checks:", len(checked), "distinct successful reads per run:", checked)
+    assert checked and max(checked) >= NO_PROGRESS_INTERVAL
+
+
+if __name__ == "__main__":
+    main()

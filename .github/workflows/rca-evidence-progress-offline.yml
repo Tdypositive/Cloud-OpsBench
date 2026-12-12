@@ -4,7 +4,7 @@ on:
     branches: [research/rca-evidence-progress]
     paths:
       - research/rca_evidence/runtime/**
-      - research/rca_evidence/audits/evidence_progress_replay.py
+      - research/rca_evidence/audits/evidence_progress*.py
       - .github/workflows/rca-evidence-progress-offline.yml
 permissions:
   contents: read
@@ -24,3 +24,5 @@ jobs:
         run: python research/rca_evidence/audits/evidence_progress_replay.py
       - name: Runtime offline regression
         run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Exercise actual harness with scripted SDK and ASRS disabled
+        run: python research/rca_evidence/audits/evidence_progress_native.py
