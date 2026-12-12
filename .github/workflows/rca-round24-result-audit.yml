@@ -1,0 +1,92 @@
+name: Round 24 protocol, invalid action and localization audit (offline)
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-round24-result-audit.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - n: 24
+            run: '49004751103'
+            arms: 4
+            digest: '12b1cbc9d76023c46d3268d625d23e923972f1262dfd6e4b3a15647d4a0eb6e4'
+            prefix: round24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-private-replay-encrypted
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-development-results
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/original
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round${{ matrix.n }}-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report==read(base/"original/archive-report.json")
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="${{ matrix.digest }}"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==${{ matrix.arms }} and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==${{ matrix.arms }} and not manifest["missing"]
+          assert (runs/"plan.json").read_bytes()==(base/"original/plan.json").read_bytes()
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":${{ matrix.arms }},"provider_requests":0}))
+          PY
+      - name: Inspect original scores and runtime decisions
+        run: python research/rca_evidence/audits/stateful_cdea_result_audit.py "$RUNNER_TEMP/round${{ matrix.n }}-audit" "${{ matrix.n }}"
+      - name: Inspect actual protocol delivery, invalid actions and localization after scoring
+        run: python research/rca_evidence/audits/round24_protocol_audit.py "$RUNNER_TEMP/round${{ matrix.n }}-audit"
+      - name: Remove private scratch files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round${{ matrix.n }}-audit"
