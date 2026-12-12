@@ -25,12 +25,12 @@ def main():
     protocol_override=os.environ.get("RCA_TEST_SHARED_OUTPUT_PROTOCOL")
     shared_protocol=protocol_override!="0"
     protocol_kwargs={} if protocol_override is None else {"shared_output_protocol":shared_protocol}
+    mode=sys.argv[1]
     subset_plan=os.environ.get("RCA_NATIVE_TWO_ARM_FIXTURE")=="1"
     if subset_plan and mode not in ("cdea","combined"):
         raise ValueError("Two-arm fixture requires CDEA or combined mode")
     adaptive_plan=os.environ.get("RCA_NATIVE_ADAPTIVE_ASRS_FIXTURE")=="1" or subset_plan
     ranked_plan=os.environ.get("RCA_NATIVE_RANKED_ASRS_FIXTURE")=="1" or adaptive_plan
-    mode=sys.argv[1]
     assert mode in {"baseline","cdea","asrs","combined"}
     cdea=mode in {"cdea","combined"}
     asrs=mode in {"asrs","combined"}
