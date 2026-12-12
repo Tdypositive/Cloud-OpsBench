@@ -6,7 +6,8 @@ observations. A listed file is a feasible input, not evidence of relevance.
 """
 import json
 from asrs_scheduling import observed_rows, check
-from asrs_performance import performance_context
+from asrs_performance import performance_context, NODE_CAUSES
+from network_scope import placement_context, scope_questions, node_origins
 from cdea_observation_goals import resource_comparison_goals
 from code_semantic_review import effect_context
 from incident_path_witness import witnesses
@@ -107,32 +108,7 @@ def early_request_log_offers(ledger):
 
 
 def network_questions(ledger):
-    """Retain competing scope and mechanism questions for aggregate alerts.
-
-    Only an intact validated alert envelope can establish cross-scope
-    co-observation. Different scopes are not a logical contradiction.
-    No inference of packet loss, network RTT, or service-to-node binding.
-    """
-    context=performance_context(ledger,observable=True)
-    if context["status"]!="observed_aggregate" or context["source_conflicts"]:
-        return []
-    rows=context["rows"]
-    result=[]
-    for window in sorted({r["window"] for r in rows}):
-        local=[r for r in rows if r["window"]==window]
-        nodes=sorted({r["target"] for r in local if r["target"].startswith("node/")
-                      and "tcp_retransmission" in r["categories"]})
-        apps=sorted({r["target"] for r in local if r["target"].startswith("app/")
-                     and "service_latency" in r["categories"]})
-        if nodes and apps:
-            result.append({"kind":"Conflict","goal":"explain_network_scope_and_mechanism",
-                           "basis_refs":[context["source_ref"]],"window":window,
-                           "retransmission_scopes":nodes,"latency_scopes":apps,
-                           "scope":"co_observed_distinct_aggregates_not_logical_conflict",
-                           "limits":["retransmission_not_packet_loss_rate",
-                                     "application_latency_not_network_rtt",
-                                     "topology_not_executed_request_path"]})
-    return result
+    return scope_questions(performance_context(ledger,observable=True))
 
 
 # Verified native tool channels describe *what can be requested*, not
@@ -176,7 +152,7 @@ def network_only_scopes(ledger):
     questions=network_questions(ledger)
     if not questions:
         return set()
-    windows={q["window"] for q in questions}
+    windows={q["window"] for q in questions if q["retransmission_scopes"]}
     return {r["target"][4:] for r in performance_context(ledger,observable=True)["rows"]
             if r["window"] in windows and r["target"].startswith("app/")
             and not independently_grounded_comparison(ledger,r["target"][4:])}
@@ -228,7 +204,7 @@ def relevant_listed_sources(ledger,batches):
     independent validator paths, OOM paths and every native model action.
     Generic latency alone cannot distinguish code from network mechanisms.
     """
-    if not network_questions(ledger):
+    if not any(q["retransmission_scopes"] for q in network_questions(ledger)):
         return batches
     kept=[]
     for batch in batches:
@@ -252,8 +228,13 @@ def diagnostic_questions(ledger,registry=None,remaining=None):
     if network:
         placement=placement_context(ledger)
         for q in network:
+            q["node_comparison"]={
+                "origins":node_origins(q,placement),
+                "mechanisms_to_compare":sorted(NODE_CAUSES),
+                "scope":"unranked_possibilities_not_evidence_of_fault"}
             q["placement"]={**placement,"app_nodes":{app:placement["app_nodes"].get(app,[]) for app in q["latency_scopes"]}}
-            q["distinct_scope_comparison"]={app:("disjoint_displayed_scopes" if not set(nodes)&set(q["retransmission_scopes"]) else "overlapping_displayed_scopes")
+            q["distinct_scope_comparison"]={app:("no_retransmission_scope" if not q["retransmission_scopes"] else
+                "disjoint_displayed_scopes" if not set(nodes)&set(q["retransmission_scopes"]) else "overlapping_displayed_scopes")
                 for app,nodes in placement["app_nodes"].items() if app in q["latency_scopes"] and nodes}
             q["placement_status"]=("conflicting_displayed_placement" if placement["conflicting_pod_count"] else
                 "displayed_placement_available" if set(q["latency_scopes"])<=placement["app_nodes"].keys() else
@@ -295,68 +276,6 @@ def diagnostic_question_prompt(ledger,registry=None,remaining=None,*,compact=Fal
             "or timeout observations. Compare alternative locations and mechanisms on the same observation basis; "
             "neither the most conspicuous metric nor the location of the affected caller alone establishes the fault origin.\n"
             +json.dumps(questions,ensure_ascii=False,sort_keys=True,separators=(",",":")))
-
-def placement_context(ledger):
-    """Join exact Pod identities from displayed labels and placement tables.
-
-    This is snapshot scope context, not service routing, traffic attribution
-    or time-aligned request evidence. Reject conflicting values; never infer
-    app identity from a Pod name prefix.
-    """
-    import re
-    from observation_helpers import resource_type, label_map, RESOURCE_NAME
-    labels, nodes, refs, conflicts = {}, {}, set(), set()
-    for e,raw in observed_rows(ledger):
-        a=e["args"]
-        if (e["tool"]!="GetResources" or resource_type(a)!="pods"
-                or a.get("namespace")!=ledger.namespace or a.get("name")
-                or a.get("label_selector") or a.get("field_selector")):
-            continue
-        lines=raw.strip().splitlines()
-        if not lines:
-            continue
-        header=lines[0].split()
-        if header[:5]!=["NAME","READY","STATUS","RESTARTS","AGE"]:
-            continue
-        # Native wide header contains multi-word trailing fields. NODE is
-        # before those fields. LABELS, when displayed, is the last column.
-        node_col=header.index("NODE") if header[:7]==["NAME","READY","STATUS","RESTARTS","AGE","IP","NODE"] else None
-        has_labels=header[-1]=="LABELS"
-        if node_col is None and not has_labels:
-            continue
-        seen=set()
-        table=[]
-        valid=True
-        for line in lines[1:]:
-            parts=line.split()
-            if (len(parts)<(8 if node_col is not None and has_labels else 7 if node_col is not None else 6) or not re.fullmatch(RESOURCE_NAME,parts[0])
-                    or parts[0] in seen):
-                valid=False
-                break
-            seen.add(parts[0])
-            if parts[2]!="Running":
-                continue
-            app=(label_map(parts[-1]) or {}).get("app") if has_labels else None
-            node=parts[node_col] if node_col is not None and len(parts)>node_col else None
-            table.append((parts[0],app,node))
-        if not valid or not table:
-            continue
-        refs.add(e["step"])
-        for pod,app,node in table:
-            for store,value in ((labels,app),(nodes,node)):
-                if not isinstance(value,str) or not re.fullmatch(RESOURCE_NAME,value):
-                    continue
-                if pod in store and store[pod]!=value:
-                    conflicts.add(pod)
-                store[pod]=value
-    mapped={}
-    for pod in sorted((labels.keys() & nodes.keys()) - conflicts):
-        mapped.setdefault("app/"+labels[pod],set()).add("node/"+nodes[pod])
-    return {"app_nodes":{app:sorted(ns) for app,ns in sorted(mapped.items())},
-            "basis_refs":sorted(refs),"conflicting_pod_count":len(conflicts),
-            "labels_observed":bool(labels),"nodes_observed":bool(nodes),
-            "scope":"joined_displayed_pod_label_and_node_not_service_routing"}
-
 
 def placement_offers(ledger):
     """Acquire only the missing global placement channel(s) for an open

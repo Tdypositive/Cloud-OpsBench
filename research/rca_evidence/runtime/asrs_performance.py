@@ -173,8 +173,15 @@ def performance_context(ledger, *, observable=False):
 
 
 def performance_proposals(ledger, *, observable=False):
-    rows = performance_context(ledger,observable=observable)["rows"]
-    targets = {row["target"] for row in rows}
+    context = performance_context(ledger, observable=observable)
+    targets = {row["target"] for row in context["rows"]}
+    if observable:
+        from network_scope import scope_questions, placement_context, node_origins
+        questions = scope_questions(context)
+        if questions:
+            placement = placement_context(ledger)
+            for question in questions:
+                targets.update(node_origins(question, placement))
     return [{"root_cause": cause, "fault_object": target}
             for target in sorted(targets) for cause in sorted(APP_CAUSES if target.startswith("app/") else NODE_CAUSES)]
 

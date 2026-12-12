@@ -1,0 +1,26 @@
+name: RCA evidence progress offline regression
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths:
+      - research/rca_evidence/runtime/**
+      - research/rca_evidence/audits/evidence_progress_replay.py
+      - .github/workflows/rca-evidence-progress-offline.yml
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Compare snapshot candidate coverage
+        run: python research/rca_evidence/audits/evidence_progress_replay.py
+      - name: Runtime offline regression
+        run: python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'

@@ -68,19 +68,22 @@ def terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachabili
         if not isinstance(row,dict):
             return None
         ref,start,end=(row.get(k) for k in ("ref","line_start","line_end"))
-        if (type(ref) is not int or ref not in sources or ref in seen
+        if (type(ref) is not int or ref not in sources
                 or type(start) is not int or type(end) is not int
                 or not 1<=start<=end<=len(sources[ref]["lines"])
-                or not isinstance(row.get("cause"),str) or row["cause"] not in CAUSES):
+                or not isinstance(row.get("cause"),str) or row["cause"] not in CAUSES
+                or (ref, row["cause"]) in seen):
             return None
         quote="\n".join(line[1] for line in sources[ref]["lines"][start-1:end])
         if not quote.strip() or sha256(quote.encode()).hexdigest()!=row.get("source_span_sha256"):
             return None
-        seen.add(ref)
+        seen.add((ref, row["cause"]))
     cause=candidate.identity.partition("@")[0]
     causes=sorted({r["cause"] for r in indications})
     if causes==[cause]:
         grade="source_consistent_effect_unverified"
+    elif cause in causes:
+        grade="source_multiple_mechanisms_effect_unverified"
     elif causes:
         grade="source_disagreement_effect_unverified"
     else:

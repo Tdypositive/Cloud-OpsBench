@@ -5,7 +5,7 @@ candidate, or credits a skill selection as diagnostic evidence. Trigger
 on repeated failed/invalid actions, repeated symptom selection, or a
 bounded interval without a novel observed receipt. Novel receipts reset
 the local detector, including automatic reads. Identical receipt reuse
-does not reset it.
+does not reset it. A separate question clock survives receipt changes.
 """
 import json
 from native_stop_recovery import evidence_version
@@ -16,6 +16,8 @@ NO_PROGRESS_INTERVAL=6
 
 class NativeProgress:
     def __init__(self):
+        self.question_clocks = {}
+        self.question_events = []
         self.version=None
         self.seen_skills=set()
         self.attempts={}
@@ -24,6 +26,44 @@ class NativeProgress:
         self.steps_without_evidence=0
         self.reuses_without_evidence=0
         self.warning=None
+
+    def question_guidance(self, step, acquisition):
+        """Track unresolved comparisons independently, after automatic reads.
+
+        Distinct receipt IDs, additional files and elapsed budget do not by
+        themselves establish a new diagnostic state. Never initiate recovery,
+        suppress a native action, or change stopping on this signal.
+        """
+        from cdea_diagnostic_goals import diagnostic_questions
+        questions = diagnostic_questions(acquisition.ledger, acquisition.registry,
+                                         acquisition.tools.remaining)
+        current = {}
+        stalled = set()
+        evaluated = acquisition._evaluated_local() if questions else ()
+        for q in questions:
+            if q.get("log_input_status") in ("observed_for_comparison", "attempted_unavailable"):
+                continue  # This particular acquisition question has closed.
+            key = tuple(q.get(k) for k in ("goal", "window", "entry", "target", "dimension"))
+            signature = question_signature(q, evaluated)
+            prior = self.question_clocks.get(key)
+            changed = prior is None or prior[0] != signature or step < prior[1]
+            since = step if changed else prior[1]
+            if changed or (step - since >= NO_PROGRESS_INTERVAL and not prior[2]):
+                self.question_events.append({"step":step, "question":key, "since":since,
+                    "state":"changed" if changed else "unchanged_interval"})
+            if step - since >= NO_PROGRESS_INTERVAL:
+                stalled.add(q["goal"])
+            current[key] = (signature, since, step - since >= NO_PROGRESS_INTERVAL)
+        self.question_clocks = current
+        if not stalled:
+            return ""
+        return ("\n\n## CDEA unresolved comparison progress\n"
+                + ", ".join(sorted(stalled))
+                + ": the tracked comparison has not changed across several actions. "
+                  "Identify what result would actually distinguish the remaining explanations. "
+                  "Avoid unrelated file or service expansion without an independent signal. "
+                  "If that contrast is unobservable, preserve uncertainty and focus on other "
+                  "grounded questions. This reminder neither requires nor blocks submission.")
 
     def update(self,state,ledger,registry=None):
         if registry is None:
@@ -82,6 +122,26 @@ class NativeProgress:
                 self.warning="extended_investigation_without_new_evidence"
         self.last_step=len(state.history)
         return self.warning
+
+
+def question_signature(q, evaluated):
+    """Only scope changes, input availability and relevant local test outcomes."""
+    origins = q.get("node_comparison", {}).get("origins", {})
+    scopes = set(q.get("latency_scopes", ())) | set(origins)
+    for name in (q.get("entry"), q.get("target")):
+        if name:
+            scopes.add(name if "/" in name else "app/" + name)
+    tests = sorted((c.identity, c.binding.verdict, c.mechanism.verdict, c.linkage.verdict)
+                   for c, info in evaluated if info.get("candidate_source") == "observed"
+                   and c.identity.partition("@")[2] in scopes)
+    placement = q.get("placement", {})
+    state = {k:q.get(k) for k in ("node_comparison", "placement_status", "latency_scopes",
+             "log_input_status", "source_input_status", "configuration_observed",
+             "distinct_request_operations")}
+    inputs = {k:placement.get(k) for k in ("labels_observed", "nodes_observed")}
+    observation = q.get("observability", {})
+    return json.dumps([state, inputs, tests, observation.get("direct_discriminators"),
+                       observation.get("placement_acquisition")], sort_keys=True)
 
 
 def guidance(reason):

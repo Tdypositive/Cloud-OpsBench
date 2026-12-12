@@ -151,6 +151,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         elif state.history:
                             prompt+=acquisition.reuse_investigation_context(state.history[-1])
                     if cdea:
+                        prompt+=progress.question_guidance(len(state.history),acquisition)
                         from cdea_prompt_context import render_cdea_context
                         prompt+=render_cdea_context(ledger,acquisition)
                     # A combined-arm automatic read is not a native history
@@ -184,6 +185,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "budget_blocked_native_attempts":tools.budget_blocked,
                 "reused_native_attempts":len(reuse.records) if reuse else 0,
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
+        if cdea:
+            result["comparison_progress"]=progress.question_events
         from independent_evidence import observation_rows
         for filename,value in (("result.json",result),("ledger.json",ledger.entries),
                                ("observations.json",observation_rows(ledger)),("reviews.json",hooks.events),
