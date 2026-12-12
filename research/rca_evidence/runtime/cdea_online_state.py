@@ -76,6 +76,12 @@ class OnlineLedger(EvidenceLedger):
         self.state = dict(E=[], F=[], R=[], H=[], Q={}, A=self.actions, C={},
                           G=[], V={}, P=None, comparisons=[], conflicts=[])
         self.previous_request = 0
+        from semantic_fact_state import TentativeState
+        self.tentative = TentativeState()
+
+    def update_semantics(self, proposals):
+        self.tentative.update(proposals)
+        self.state["semantic"] = self.tentative.project(self.entries)
 
     def append(self, step):
         super().append(step)
@@ -169,6 +175,8 @@ class OnlineLedger(EvidenceLedger):
                           Q=questions, A=self.actions, C={"mode":"pending_reassessment"}, G=gaps, V=values, P=progress,
                           comparisons=comparisons, conflicts=conflicts, sources=coverage,
                           conflicting_pods=place["conflicting_pod_count"])
+        if self.tentative.proposals:
+            self.state["semantic"] = self.tentative.project(self.entries)
 
     def project(self, acquisition, remaining_models, stalled):
         """Recheck capability on each request. Never freeze a tool or a candidate."""

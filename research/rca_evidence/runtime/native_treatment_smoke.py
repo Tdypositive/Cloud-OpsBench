@@ -474,11 +474,18 @@ def main():
             shadow=audit["semantic_shadow"]
             assert len(shadow["frames"])==len(diagnostics)
             assert not shadow["decision_authority"] and not shadow["frames"][0]["visible_refs"]
+            from semantic_fact_state import PROMPT_MARKER
+            assert PROMPT_MARKER not in diagnostics[0]["messages"][0]["content"]
+            assert any(PROMPT_MARKER in k["messages"][0]["content"] for k in diagnostics[1:])
             assert all(f["prompt_sha256"]==__import__("hashlib").sha256(k["messages"][0]["content"].encode()).hexdigest() for f,k in zip(shadow["frames"],diagnostics,strict=True))
             if semantic_fixture:
                 f=shadow["frames"][1]
                 assert f["proposal_block_present"] and len(f["proposals"])==1 and f["rejected"]==["unbound_citation"]
                 assert next(iter(shadow["candidates"].values()))["verdicts"]["M"]=="unknown"
+                sem=audit["state"]["semantic"]
+                assert sem["historical_proposals"]==1 and not sem["decision_authority"]
+                assert sem["active_proposals"]+len(sem["quarantined"])==1
+                assert all(h["verdicts"]["M"]=="unknown" for h in sem["H_proposed"].values())
                 print(json.dumps({"semantic_shadow_native":mode,"bound_proposals":1,"rejected_future_refs":1,"extra_model_requests":0}))
             print(json.dumps({"online_native":mode,"frames":len(audit["frames"]),"receipts":len(audit["state"]["A"])}))
         if selective and asrs:

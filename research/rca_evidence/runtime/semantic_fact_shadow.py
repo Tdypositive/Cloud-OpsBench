@@ -59,6 +59,7 @@ class SemanticShadow:
         self.frames.append(dict(step=step_id, prompt_sha256=sha256(prompt.encode()).hexdigest(),
             visible_refs=sorted(visible), parsed=parsed.get("type")=="tool",
             proposal_block_present=marker, **result))
+        return self.frames[-1]
 
     def export(self):
         if self.pending is not None:

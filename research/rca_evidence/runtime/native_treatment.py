@@ -136,12 +136,14 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             progress=NativeProgress() if cdea else None
             from native_feedback import HeldFeedback
             held_feedback=HeldFeedback() if asrs else None
-            from semantic_fact_shadow import SemanticShadow
+            from semantic_fact_shadow import SemanticShadow, visible_receipts
+            from semantic_fact_state import extraction_prompt
             semantic_audit=SemanticShadow(native.OutputParser()) if stateful_cdea else None
             class Context:
                 def build(self,state):
                     if semantic_audit is not None and state.history:
-                        semantic_audit.consume(state.history[-1])
+                        frame=semantic_audit.consume(state.history[-1])
+                        ledger.update_semantics(frame["proposals"])
                     acquired=None
                     if acquisition is not None:
                         acquired=acquisition.advance(agent.remaining)
@@ -189,6 +191,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
                                 "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
+                    if semantic_audit is not None:
+                        prompt+=extraction_prompt(visible_receipts(ledger,view.history,automatic))
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))
@@ -204,7 +208,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             final=native.CloudOpsHarness(Context(),agent,native.OutputParser(),reuse or tools,logger,skills,
                                          hooks=reuse or hooks).run_case(state)
             if semantic_audit is not None and final.history:
-                semantic_audit.consume(final.history[-1])
+                frame=semantic_audit.consume(final.history[-1])
+                ledger.update_semantics(frame["proposals"])
         trace_path=output/"native"/(name+".json")
         (output/"trace.json").write_bytes(trace_path.read_bytes())
         account=model_accounting(output/"model.jsonl")
