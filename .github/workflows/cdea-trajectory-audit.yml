@@ -91,3 +91,52 @@ jobs:
       - name: Remove private scratch files
         if: always()
         run: rm -rf "$RUNNER_TEMP/round${{ matrix.n }}-audit"
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Compare observed candidate sets before consulting labels
+        run: |
+          PYTHONPATH=research/rca_evidence/runtime:agents/cloudops_skill_agent python - <<'PY'
+          from pathlib import Path
+          from types import SimpleNamespace as NS
+          from contextlib import redirect_stdout
+          from io import StringIO
+          import json,re
+          from evidence_ledger import EvidenceLedger
+          from asrs_performance import performance_proposals
+          from cdea_diagnostic_goals import network_questions, diagnostic_questions
+          from tools.snapshot import KubernetesTools
+          facts={}
+          for folder in sorted(Path("benchmark/boutique/performance").iterdir()):
+              if not folder.is_dir() or not folder.name.isdigit():continue
+              tool=KubernetesTools(str(folder))
+              ledger=EvidenceLedger("boutique")
+              def nodes():
+                  return sorted({r["fault_object"] for r in performance_proposals(ledger,observable=True) if r["fault_object"].startswith("node/")})
+              facts[folder.name]={}
+              for step,method,args in [(1,"GetAlerts",{}),(-1,"GetResources",dict(namespace="boutique",resource_type="pods",show_labels=True)),(-2,"GetResources",dict(namespace="boutique",resource_type="pods",output_wide=True))]:
+                  with redirect_stdout(StringIO()):
+                      raw=getattr(tool,method)(**args)
+                  ledger.append(NS(step_id=step,action_name=method,action_input=args,error=None,observation=str(raw)))
+                  if step==1:
+                      if not network_questions(ledger):break
+                      before=nodes()
+                      tcp=[float(m) for m in re.findall(r"Current=([0-9.]+)retrans",str(raw))]
+              else:
+                  q=diagnostic_questions(ledger)[0]
+                  facts[folder.name]=dict(before=before,after=nodes(),tcp=tcp,refs=[e["observation_sha256"][:7] for e in ledger.entries],
+                      origins=q["node_comparison"]["origins"])
+          print("sample_count",len(facts))
+          for name,x in facts.items():
+              if x:
+                  label=json.loads((Path("process-label/boutique/performance")/name/"milestone.json").read_text())["result"]
+                  print("SCOPES "+json.dumps(dict(case=name,object=label["fault_object"],cause=label["root_cause"],**x)))
+          PY

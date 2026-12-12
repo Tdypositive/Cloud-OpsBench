@@ -36,14 +36,25 @@ for a in read(root/'plan.json')['assignments']:
             if x.get('step') is not None:receipts[x['step']]=[r.get('source_step'),tag(r.get('trigger') or 'advance'),tag((r.get('diagnostic_question') or 'none').split()[-1])]
         obs=[[o['step'],action(o['tool'],o['arguments']),len(o['observation']),o['observation_sha256'][:7],bool(o.get('error')),receipts.get(o['step'])] for o in observations]
         chars=Counter()
+        checked={}
+        for o in observations:
+            if o["step"]<0:checked[o["step"]]=o
+        over=[]
+        actual=[]
         for step,row in zip(trace['steps'],rows):
             p=row['prompt']
             assert hashlib.sha256(p.encode()).hexdigest()==row['prompt_sha256']
             u=row['usage']
+            if u["completion_tokens"]>4096:
+                over.append([row["round"],u["completion_tokens"],(u.get("completion_tokens_details") or {}).get("reasoning_tokens"),tag(row.get("finish_reason"))])
+            actual.append([tag(step.get('action_type')),int(bool(step.get('error')))])
             flags.update({f:1 for f in ('path_scoped_network_delay','path_scoped_packet_loss_rate','direct_discriminators','no_validated_acquisition_path','explain_network_scope_and_mechanism','## CDEA investigation progress','## CDEA unresolved comparison progress','## CDEA next-action comparison checkpoint','## CDEA local mechanism evidence comparison','node_comparison','placement_of:','tcp_retransmission','## CDEA scoped cross-channel inputs','## CDEA evidence comparison guidance') if f in p})
             auto=json.JSONDecoder().raw_decode(p.rsplit(AUTO,1)[1])[0] if AUTO in p else []
             new=[]
             for o in auto:
+                original=checked[o['ref']]
+                assert o['tool']==original['tool'] and o['arguments']==original['arguments']
+                assert hashlib.sha256(o['observation'].encode()).hexdigest()==original['observation_sha256']
                 if o['ref'] not in seen:
                     new.append(o['ref'])
                     seen.add(o['ref'])
@@ -61,6 +72,6 @@ for a in read(root/'plan.json')['assignments']:
             steps.append([step['step_id'],name,u['prompt_tokens'],u['completion_tokens'],new,opts,bool(step.get('error')),len(str(step.get('observation') or '')),row['prompt_sha256'][:9]])
         events_q=[[e['step'],tag(e['question'][0]),tag(e['state']),e['since']] for e in result.get('comparison_progress',[])]
         pred=result.get('predictions') or ((events[-1].get('draft') or {}).get('top_3_predictions') if events else []) or []
-        print('TRACE '+json.dumps(dict(case=a['case'].split('/')[-1],arm=arm,steps=steps,obs=obs,flags=flags,chars=chars,events=events_q,
+        print('TRACE '+json.dumps(dict(case=a['case'].split('/')[-1],arm=arm,over=over,actual=actual,steps=steps,obs=obs,flags=flags,chars=chars,events=events_q,
              unseen=[o[0] for o in obs if o[0]<0 and o[0] not in seen],pred=[kinds(r) for r in pred],
              advice=Counter(tag(r.get('status')) for r in advice)),separators=(',',':')))
