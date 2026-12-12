@@ -82,13 +82,17 @@ class OnlineLedger(EvidenceLedger):
         self.semantic_updates = []
         self.semantic_evaluated = []
         self.previous_semantic_feedback = {}
+        self.previous_claim_comparisons = {}
 
     def semantic_view(self):
         from semantic_candidate_check import evaluate_semantic
         semantic = self.tentative.project(self.entries)
         extra = evaluate_semantic(self, semantic, self.evaluated, self.candidate_catalog, self.component, self.rules)
         self.semantic_evaluated = extra
-        return semantic, evaluate(self.evaluated + extra)
+        evaluated=evaluate(self.evaluated + extra)
+        from candidate_claim_comparison import claim_comparisons
+        semantic["claim_comparisons"]=claim_comparisons(semantic,evaluated[1])
+        return semantic,evaluated
 
     def update_semantics(self, proposals):
         previous = self.state["V"]
@@ -234,12 +238,22 @@ class OnlineLedger(EvidenceLedger):
             changed=[dict(candidate=h,verdicts=mapped[h],scope="independent_validator_only")
                      for h in sorted(mapped) if mapped[h]!=self.previous_semantic_feedback.get(h)]
             removed=sorted(set(self.previous_semantic_feedback)-set(mapped))
-            self.previous_semantic_feedback=mapped
+            # Advance the delivery cursor only for rows actually emitted.
+            for row in changed[:4]:
+                self.previous_semantic_feedback[row["candidate"]]=row["verdicts"]
+            for h in removed[:4]:
+                self.previous_semantic_feedback.pop(h,None)
             if changed or removed:
                 summary["semantic_candidate_updates"]=changed[:4]
                 summary["semantic_candidates_no_longer_proposed"]=removed[:4]
                 summary["semantic_updates_omitted"]=max(0,len(changed)-4)+max(0,len(removed)-4)
                 summary["semantic_update_limit"]="Candidate verdicts are not proof of a model interpretation or a stopping instruction."
+            from candidate_claim_comparison import comparison_delta
+            comparison,self.previous_claim_comparisons=comparison_delta(
+                self.state.get("semantic",{}).get("claim_comparisons",[]),self.previous_claim_comparisons)
+            if comparison["changed"] or comparison["withdrawn"]:
+                summary["candidate_claim_comparison"]=comparison
+                summary["comparison_limit"]="Shared citation sources do not distinguish candidates by themselves; separately cited sources are not verified independent support. Compare actual source details and execution conditions."
             effects=[dict(ref=a["ref"],outcome=a["effect"]["outcome"]) for a in recent
                      if a["effect"]["outcome"] in ("receipt_bound_conflict","receipt_bound_local_contrast","receipt_bound_key_verdict")]
             if effects:

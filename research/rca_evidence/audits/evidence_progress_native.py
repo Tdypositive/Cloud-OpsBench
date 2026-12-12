@@ -43,7 +43,16 @@ def exercise(case, services):
                                    if e["args"].get(k)} == {"show_labels", "output_wide"}, case
         assert len(prompts) == count and result["status"] == "max_steps", case
         assert json.loads((output / "reviews.json").read_text()) == []
-        assert "placement_of:app/" in prompts[1] and "node_comparison" in prompts[1]
+        if online:
+            questions=next(json.loads(line) for line in prompts[1].splitlines()
+                           if line.startswith("[{") and '"location_comparison"' in line)
+            network=[q for q in questions if q["goal"]=="explain_network_scope_and_mechanism"]
+            refs={e["step"] for e in reads}
+            assert network and any(set(r["placement_refs"])==refs
+                for q in network for row in q["location_comparison"]["rows"]
+                for r in row["related_affected_objects"]), case
+        else:
+            assert "placement_of:app/" in prompts[1] and "node_comparison" in prompts[1]
         marker = "## CDEA unresolved comparison progress"
         if online:
             from cdea_online_state import PAUSE,verify_delivery
