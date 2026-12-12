@@ -38,7 +38,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False):
+    if type(focused_cdea) is not bool or (focused_cdea and not cdea):
+        raise ValueError("Focused progress requires CDEA")
     if type(bounded_code_review) is not bool or (bounded_code_review and not joint_review):
         raise ValueError("Bounded code review requires joint ASRS")
     if type(joint_review) is not bool or (joint_review and not adaptive_review):
@@ -159,9 +161,14 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         elif state.history:
                             prompt+=acquisition.reuse_investigation_context(state.history[-1])
                     if cdea:
-                        prompt+=progress.question_guidance(len(state.history),acquisition)
+                        question_guidance=progress.question_guidance(len(state.history),acquisition)
+                        prompt+=question_guidance
                         from cdea_prompt_context import render_cdea_context
                         prompt+=render_cdea_context(ledger,acquisition)
+                        if focused_cdea and question_guidance:
+                            from cdea_focused_progress import render,FRONTIER_MARKER
+                            prompt+=render(question_guidance,acquisition,
+                                frontier_already_visible=FRONTIER_MARKER in prompt)
                     # A combined-arm automatic read is not a native history
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
@@ -197,6 +204,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             result["asrs_policy_version"]=("bounded_observable_v1" if bounded_code_review else
                 "joint_observable_v1" if joint_review else
                 "adaptive_observable_v1" if adaptive_review else "ranked_observable_v1")
+        if focused_cdea:
+            from cdea_focused_progress import POLICY
+            result["cdea_policy_version"]=POLICY
         if cdea:
             result["comparison_progress"]=progress.question_events
         from independent_evidence import observation_rows
