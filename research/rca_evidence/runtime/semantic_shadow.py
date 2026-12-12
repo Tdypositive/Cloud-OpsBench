@@ -150,8 +150,15 @@ def assess_shadow(state, ledger, candidate, info, *, remaining_models, review_to
     cache[key] = deepcopy(result)
     return result
 
-def assess_incident(state,packet,*,remaining_models,review_tokens,owner,review):
+def assess_incident(state,packet,*,remaining_models,review_tokens,owner,review,adaptive_review=False):
     from asrs_incident_bounded_review import review_prompt,validate_response
+    if type(adaptive_review) is not bool:
+        raise ValueError("Expected boolean adaptive review option")
+    if adaptive_review:
+        from asrs_adaptive_review import normalize_incident_response
+        def validate_response(packet,response):
+            checked,edits=normalize_incident_response(packet,response)
+            return None if checked is None else dict(checked,adaptive_normalization_edits=edits)
     return _assess_incident_packet(state,packet,remaining_models=remaining_models,
         review_tokens=review_tokens,owner=owner,review=review,prompt=review_prompt,
         validate=validate_response,success_status="structurally_valid_incident_assessment")
