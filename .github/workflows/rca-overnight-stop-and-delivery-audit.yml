@@ -1,0 +1,174 @@
+name: Overnight comparison delivery and ASRS stop audit (offline)
+on:
+  push:
+    branches: [research/rca-overnight-2026-12-13]
+    paths: ['.github/workflows/rca-overnight-stop-and-delivery-audit.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - n: 25
+            run: '49011826982'
+            arms: 1
+            digest: '17e285b208db79ed535b1fd71d846d13b639e2030c74688a3ec510f6e680fb8b'
+            prefix: overnight-cdea
+          - n: 26
+            run: '49017248186'
+            arms: 1
+            digest: '547781f9bb61f2bae2b551e1558837f74f5983a78086772db228a127228bde59'
+            prefix: overnight-cdea-dedup
+          - n: 27
+            run: '49023040405'
+            arms: 2
+            digest: '072d26e0c6fb148c069660df0a86aa4becd3111a90a55c74cbc14982421928f9'
+            prefix: overnight-combined
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-private-replay-encrypted
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-development-results
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/original
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round${{ matrix.n }}-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report==read(base/"original/archive-report.json")
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="${{ matrix.digest }}"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==${{ matrix.arms }} and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==${{ matrix.arms }} and not manifest["missing"]
+          assert (runs/"plan.json").read_bytes()==(base/"original/plan.json").read_bytes()
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":${{ matrix.arms }},"provider_requests":0}))
+          PY
+      - name: Reconcile billed usage, ASRS outcomes, and comparison delivery
+        run: |
+          PYTHONPATH=research/rca_evidence/runtime python - <<'PY'
+          import collections, json, os, re
+          from hashlib import sha256
+          from pathlib import Path
+          from cdea_scope_comparison import scope_comparison
+          d=Path(os.environ["RUNNER_TEMP"])/"round${{ matrix.n }}-audit"
+          read=lambda p:json.loads(p.read_text())
+          plan=read(d/"runs/plan.json")
+          sym=lambda x:x if isinstance(x,str) and re.fullmatch(r"[A-Za-z0-9_./@-]{1,140}",x) else None
+          def pred(x):
+              return {k:sym(x.get(k)) for k in ("root_cause","fault_object","cause","identity") if k in x} if isinstance(x,dict) else sym(x)
+          for assignment in plan["assignments"]:
+              for arm in assignment["arms"]:
+                  p=d/"runs"/assignment["case"]/arm
+                  r=read(p/"result.json")
+                  trace=read(p/"trace.json")
+                  reviews=read(p/"reviews.json")
+                  online=r.get("online_evidence") or {}
+                  terminal=reviews[-1] if isinstance(reviews,list) and reviews else {}
+                  final_gate=terminal.get("asrs_decision") or {}
+                  reviewed=terminal.get("performance_semantic_shadow") or {}
+                  incident=terminal.get("bounded_incident_review") or {}
+                  selection=terminal.get("lead_candidate")
+                  attempts=terminal.get("review_attempts") or []
+                  journal=[json.loads(l) for l in (p/"model.jsonl").read_text().splitlines() if l]
+                  hashes=collections.Counter(sha256(s["prompt"].encode()).hexdigest() for s in trace["steps"] if isinstance(s.get("prompt"),str))
+                  usage=collections.Counter()
+                  for m in journal:
+                      if isinstance(m.get("prompt"),str):
+                          assert sha256(m["prompt"].encode()).hexdigest()==m["prompt_sha256"]
+                      key=m.get("prompt_sha256")
+                      category="diagnosis_hash_matched" if hashes[key]>0 else "review_or_other"
+                      if hashes[key]>0: hashes[key]-=1
+                      usage["requests"]+=1
+                      usage[category]+=1
+                      u=m.get("usage") or {}
+                      if type(u.get("total_tokens")) is int: usage["requests_with_usage"]+=1
+                      for k in ("prompt_tokens","completion_tokens","total_tokens"):
+                          if type(u.get(k)) is int: usage[k]+=u[k]
+                      thought=(u.get("completion_tokens_details") or {}).get("reasoning_tokens")
+                      if type(thought) is int: usage["reasoning_tokens"]+=thought
+                  state=online.get("state") or {}
+                  windows=[]
+                  for original in state.get("comparisons") or []:
+                      if original.get("goal")!="explain_network_scope_and_mechanism":
+                          continue
+                      q=scope_comparison(original,state.get("V",{}))
+                      v=q["location_comparison"]
+                      windows.append({"basis_refs":q.get("basis_refs"),"missing_channels":q.get("observability",{}).get("direct_discriminators",{}),
+                          "rows":[{"location":sym(row["location"]),"signal_here":bool(row["observed_here"]),
+                                   "related_apps":[sym(x["app"]) for x in row["related_affected_objects"]]}
+                                  for row in v["rows"]],"unresolved_app_count":len(v["unresolved_affected_objects"])})
+                  prompt_steps=[]
+                  for i,s in enumerate(trace["steps"],1):
+                      prompt=s.get("prompt") or ""
+                      prompt_steps.append({"step":i,"type":sym(s.get("action_type")),"tool":sym(s.get("action_name")),
+                                           "location_comparison_in_prompt":bool(re.search(r'"location_comparison"\s*:',prompt))})
+                  safe=lambda fields,record:{k:sym(record[k]) for k in fields if k in record}
+                  draft=terminal.get("draft")
+                  draft_predictions=[]
+                  if isinstance(draft,dict):
+                      draft_predictions=draft.get("top_3_predictions",draft.get("predictions",[]))
+                  print(json.dumps({"case":assignment["case"],"arm":arm,"status":r["status"],
+                      "model_calls":r["model_calls"],"tools":r["tools"],"predictions":[pred(row) for row in r.get("predictions",[])],
+                      "asrs_events":len(reviews) if isinstance(reviews,list) else None,
+                      "terminal_event":safe(("decision","reason","scope","review_phase","incident_review_input_status"),terminal),
+                      "terminal_gate":safe(("decision","reason","terminal_status","blocked_by","qualification"),final_gate),
+                      "semantic_review":safe(("status","comparative_verdict","selected_cause"),reviewed),
+                      "incident_review":safe(("status","verdict"),incident),
+                      "review_attempt_count":len(attempts),"draft_predictions":[pred(row) for row in draft_predictions],
+                      "lead_candidate":pred(selection),"usage":usage,"final_bound_comparisons":windows,
+                      "projection_modes":collections.Counter(f["mode"] for f in online.get("frames",[])),
+                      "prompt_steps":prompt_steps,"new_provider_requests":0}))
+          PY
+      - name: Remove private scratch files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round${{ matrix.n }}-audit"
