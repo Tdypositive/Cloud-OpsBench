@@ -71,6 +71,21 @@ class OnlineStateTests(unittest.TestCase):
         self.assertEqual(original,self.ledger.state["V"])
         self.assertEqual(len(self.ledger.entries),1)
 
+    def test_displayed_sources_and_static_edges_are_only_inputs(self):
+        from test_asrs_code_defect import listing
+        from test_incident_path_witness import tree
+        add(self.ledger,"ListCodeFiles",{"app_name":"demo"},listing())
+        args={"file_path":"main.go","app_name":"demo"}
+        add(self.ledger,"GetSourceCode",args,"package demo")
+        self.assertEqual(self.ledger.state["sources"]["demo"]["observed_count"],1)
+        self.assertEqual(self.ledger.state["P"]["kind"],"displayed_source_coverage_changed")
+        add(self.ledger,"GetServiceDependencies",{"service_name":"entry"},tree("entry","└── demo"))
+        self.assertEqual(self.ledger.state["R"][0]["kind"],"static_dependency")
+        self.assertFalse(self.ledger.state["P"]["changes"])
+        add(self.ledger,"GetServiceDependencies",{"service_name":"entry"},tree("entry","└── other"))
+        self.assertFalse(self.ledger.state["R"])
+        self.assertEqual(self.ledger.state["P"]["kind"],"conflict_present")
+
     def test_verdict_transition_preserves_withdrawal(self):
         before={"h":{"M":"supported"}}
         self.assertEqual(transitions(before,{}),[["h","M","supported",None]])
@@ -78,11 +93,12 @@ class OnlineStateTests(unittest.TestCase):
         self.assertEqual(transitions(before,{"h":{"M":"refuted"}}),[["h","M","supported","refuted"]])
 
     def test_projection_and_receipt_validation(self):
+        self.ledger.project(self.acq,7,set())
         self.alerts()
         message=self.ledger.project(self.acq,6,set())
         self.assertIn(MARKER,message)
         audit=json.loads(json.dumps(self.ledger.export([])))
-        trace={"steps":[{"prompt":"original"+message}]}
+        trace={"steps":[{"prompt":"original"},{"prompt":"original"+message}]}
         result={"online_evidence":audit}
         verify_delivery(trace,self.ledger.entries,result,True)
         with self.assertRaises(ValueError):

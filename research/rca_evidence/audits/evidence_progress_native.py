@@ -49,26 +49,38 @@ def exercise(case, services):
             from cdea_online_state import PAUSE,verify_delivery
             marker=PAUSE
             verify_delivery(json.loads((output/"trace.json").read_text()),ledger,result,True)
-            assert result["online_evidence"]["frames"][-1]["mode"]=="pause_unchanged"
-            assert "## CDEA current investigation options" not in prompts[-1]
+            frame=result["online_evidence"]["frames"][-1]
+            assert frame["options"] is not None, frame
+            assert frame["remaining_tools"]>0 and frame["remaining_models"]>0, frame
+            if frame["options"] or frame["conditional"]:
+                marker="## CDEA current investigation options"
+                assert PAUSE not in prompts[-1]
+                options=next(json.loads(line) for line in prompts[-1].splitlines()
+                             if line.startswith("{") and '"admitted_options"' in line)
+                assert len(options["admitted_options"])==frame["options"]
+                assert bool(options["conditional_comparison_option"])==frame["conditional"]
+            else:
+                assert frame["mode"]=="pause_unchanged"
+                assert "## CDEA current investigation options" not in prompts[-1]
         assert all(marker not in p for p in prompts[:-1])
         assert marker in prompts[-1], (case, result["comparison_progress"])
         assert any(r["state"] == "unchanged_interval" and r["step"] == count-1
                    for r in result["comparison_progress"])
         fresh = {e["args"]["service_name"] for e in ledger if e["step"] > 0
                  and e["tool"] == "GetServiceDependencies" and e["status"] == "observed"}
-        return len(fresh)
+        return len(fresh),frame["mode"] if online else "legacy"
 
 
 def main():
     if len(sys.argv) > 1:
         case, names = sys.argv[1:]
-        n = exercise(case, json.loads(names))
-        print(json.dumps({"fresh_dependency_scopes":n}))
+        n,mode = exercise(case, json.loads(names))
+        print(json.dumps({"fresh_dependency_scopes":n,"mode":mode}))
         return
     from evidence_progress_replay import project
     cohort = Path("boutique/performance")
     checked = []
+    modes = []
     for path in sorted((ROOT / "benchmark" / cohort).iterdir()):
         if not (path / "tool_cache.json").is_file() or not project(path)[2]:
             continue
@@ -78,7 +90,10 @@ def main():
         # The archived runtime owns process-global imports. Isolate each case.
         out = subprocess.run([sys.executable, __file__, str(cohort / path.name), json.dumps(names)],
                              check=True, stdout=subprocess.PIPE, text=True)
-        checked.append(json.loads(out.stdout.strip().splitlines()[-1])["fresh_dependency_scopes"])
+        audit=json.loads(out.stdout.strip().splitlines()[-1])
+        checked.append(audit["fresh_dependency_scopes"])
+        modes.append(audit["mode"])
+    print("Native scripted modes:",modes)
     print("Native scripted CDEA checks:", len(checked), "distinct successful reads per run:", checked)
     assert checked and max(checked) >= NO_PROGRESS_INTERVAL
 

@@ -7,6 +7,8 @@ from asrs_performance import performance_context
 from asrs_snapshot import evaluate_snapshot_candidates
 from cdea_diagnostic_goals import diagnostic_questions
 from evidence_ledger import EvidenceLedger
+from incident_path_witness import directed_paths
+from performance_code_scope import ledger_source_scope
 from network_scope import placement_context
 from observation_helpers import action_key, decode_log
 
@@ -99,6 +101,34 @@ class OnlineLedger(EvidenceLedger):
                 if obj and obj.get("owner"):
                     relations.append(dict(kind="displayed_owner", resource=kind, name=obj["name"],
                                           owner=obj["owner"], refs=[e["step"]]))
+        # A static edge or a displayed file never certifies execution.
+        dependencies = {}
+        for e in self.entries:
+            root = e["args"].get("service_name")
+            if e["tool"]=="GetServiceDependencies" and e["status"]=="observed" and isinstance(root,str):
+                dependencies.setdefault(root, {}).setdefault(e["observation_sha256"], []).append(e["step"])
+        for root, groups in dependencies.items():
+            if len(groups) != 1:
+                conflicts = sorted(set(conflicts).union(*groups.values()))
+                continue
+            refs = next(iter(groups.values()))
+            for path in directed_paths(self.raw(refs[0]),root):
+                relations.append(dict(kind="static_dependency", caller=path[-2], callee=path[-1], refs=refs))
+        apps = sorted({e["args"]["app_name"] for e in self.entries if e["tool"]=="ListCodeFiles"
+                       and isinstance(e["args"].get("app_name"),str)})
+        coverage = {}
+        for app in apps:
+            scope = ledger_source_scope(self,app)
+            coverage[app] = scope
+            if scope["status"] in ("conflicting_listing","conflicting_source"):
+                conflicts = sorted(set(conflicts) | {e["step"] for e in self.entries
+                    if e["tool"] in ("ListCodeFiles","GetSourceCode") and e["status"]=="observed"
+                    and e["args"].get("app_name")==app})
+            if scope["listed_count"] is not None:
+                facts.append(dict(app=app, displayed_source=scope))
+        source_delta = sorted(app for app in apps if any(
+            coverage[app].get(k)!=previous.get("sources",{}).get(app,{}).get(k)
+            for k in ("listed_count","observed_count","status")))
         changes = transitions(previous["V"], values)
         def edges(records):
             return {digest({k:v for k,v in r.items() if k != "refs"}) for r in records}
@@ -124,18 +154,20 @@ class OnlineLedger(EvidenceLedger):
             outcome = "mechanism_link_or_exclusion_changed"
         elif changes or relation_change or set(values) != set(previous["V"]):
             outcome = "scope_or_candidate_changed"
+        elif source_delta:
+            outcome = "displayed_source_coverage_changed"
         elif changed_goals:
             outcome = "comparison_input_changed"
         else:
             outcome = "no_tracked_verdict_or_scope_change"
-        progress = dict(kind=outcome, changed_goals=changed_goals, changes=changes, relation_change=relation_change,
+        progress = dict(kind=outcome, source_delta=source_delta, changed_goals=changed_goals, changes=changes, relation_change=relation_change,
                         added=sorted(set(values)-set(previous["V"])),
                         removed=sorted(set(previous["V"])-set(values)))
         self.actions.append(dict(ref=ref, tool=entry["tool"], status=entry["status"],
                                  sha256=entry["observation_sha256"], delta=progress))
         self.state = dict(E=previous["E"]+[ref], F=facts, R=relations, H=sorted(values),
                           Q=questions, A=self.actions, C={"mode":"pending_reassessment"}, G=gaps, V=values, P=progress,
-                          comparisons=comparisons, conflicts=conflicts,
+                          comparisons=comparisons, conflicts=conflicts, sources=coverage,
                           conflicting_pods=place["conflicting_pod_count"])
 
     def project(self, acquisition, remaining_models, stalled):
@@ -176,6 +208,9 @@ class OnlineLedger(EvidenceLedger):
             elif mode == "budget_blocked":
                 body += "\nBudget limits are not evidence against any hypothesis."
         self.frames.append(dict(prefix=len(self.entries), mode=mode, projection=body,
+                                remaining_tools=tools, remaining_models=remaining_models,
+                                options=len(view["admitted_options"]) if view else None,
+                                conditional=view["conditional_comparison_option"] is not None if view else None,
                                 state_hash=digest(self.state)))
         return body
 
@@ -204,8 +239,15 @@ def verify_delivery(trace, ledger, result, enabled):
             != [(e["step"],e["tool"],e["status"],e["observation_sha256"]) for e in ledger]):
         raise ValueError("Unbound online receipt")
     last = 0
+    if audit["frames"] and audit["frames"][0]["prefix"] != 0:
+        raise ValueError("Evidence before any diagnostic call")
     for step, frame in zip(trace["steps"],audit["frames"],strict=True):
         block, count = frame["projection"], frame["prefix"]
+        if frame["options"] is not None and min(frame["remaining_tools"],frame["remaining_models"])>0:
+            expected = ("material_offer" if frame["options"] else
+                        "conditional_offer" if frame["conditional"] else "pause_unchanged")
+            if frame["mode"] != expected:
+                raise ValueError("Capability mismatch")
         if (not last <= count <= len(ledger) or bool(count) != bool(block)
                 or (block and (not block.startswith(MARKER) or block not in step["prompt"]))
                 or (frame["mode"]=="pause_unchanged") != (PAUSE in block)):
