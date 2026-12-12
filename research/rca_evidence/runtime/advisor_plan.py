@@ -258,7 +258,9 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                 if certificate_test or (not identity_discovery and info.get("read_goal_kind") == "local_link_test"):
                     decision_groups.setdefault(key, set()).update(admitted_groups)
                 condition_groups.setdefault(key,set()).update((g,goal,k) for g,goal in admitted_groups for k in targets)
-                candidate_groups.setdefault(key,set()).update((g,goal,candidate.identity,k) for g,goal in admitted_groups for k in targets)
+                identity_for_audit=getattr(candidate,"identity",None)
+                if isinstance(identity_for_audit,str) and identity_for_audit:
+                    candidate_groups.setdefault(key,set()).update((g,goal,identity_for_audit,k) for g,goal in admitted_groups for k in targets)
                 if (targets or certificate_test) and not identity_discovery:
                     competition_groups.setdefault(key,set()).update((g,goal,p) for g,goal in admitted_groups for p in pairs)
                 refs.setdefault(key, set()).update(basis)

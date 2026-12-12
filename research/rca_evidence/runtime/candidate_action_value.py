@@ -3,10 +3,10 @@
 def obligations(check,pool,remaining):
     by_sig={c.signature:c for c in pool}
     result=set()
-    for label,goal,h,k in check.candidate_groups:
+    for label,goal,h,k in getattr(check,"candidate_groups",()):
         item=(label,goal,h,k)
         if (check.signature in goal and 0<len(goal)<=remaining and goal<=by_sig.keys()
-                and all(item in by_sig[s].candidate_groups
+                and all(item in getattr(by_sig[s],"candidate_groups",())
                     and (label,goal) in by_sig[s].read_groups
                     and (label,goal,k) in by_sig[s].condition_groups for s in goal)):
             result.add((h,k))
