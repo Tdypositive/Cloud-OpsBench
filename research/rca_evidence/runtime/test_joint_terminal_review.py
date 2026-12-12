@@ -78,3 +78,24 @@ class JointTerminalReviewTest(unittest.TestCase):
         c["observations"][1]["spans"][1]["text"]="x"*180001
         self.assertIsNone(prepare(self.incident,c))
         self.assertEqual(len(c["observations"][1]["spans"][1]["text"]),180001)
+
+
+    def test_original_parser_tuple_contract(self):
+        from types import SimpleNamespace
+        from joint_terminal_review import parse_final
+        checked=validate(self.packet,self.response)
+        parsed={"verdict":"supported","candidate_id":"C1","evidence":[{"step":1}]}
+        seen=[]
+        def parse(text):
+            import json
+            seen.append(json.loads(text))
+            return parsed,None
+        numbered=SimpleNamespace(lead="C1",parse=parse)
+        self.assertEqual(parse_final(numbered,checked),parsed)
+        self.assertEqual(seen,[self.response["final"]])
+        for returned in ((None,"invalid_evidence_ids"),(parsed,"invalid_json"),
+                         (dict(parsed,candidate_id="C2"),None),(dict(parsed,evidence=[]),None)):
+            numbered.parse=lambda text:returned
+            self.assertIsNone(parse_final(numbered,checked))
+        numbered.parse=lambda text:(_ for _ in ()).throw(AssertionError("must not parse negative"))
+        self.assertIsNone(parse_final(numbered,dict(checked,both_checks_positive=False)))
