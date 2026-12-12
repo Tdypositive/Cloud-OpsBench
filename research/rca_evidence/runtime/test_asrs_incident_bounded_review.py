@@ -90,3 +90,23 @@ class BoundedIncidentReviewTests(unittest.TestCase):
         self.assertIsNone(validate_response(p,direct))
         unknown=r|{"verdict":"undetermined","relation":"undetermined","citations":[]}
         self.assertFalse(validate_response(p,unknown)["eligible_for_bounded_decision_study"])
+
+
+class ContextualOutputContractTests(unittest.TestCase):
+    def test_prompt_declares_exact_alternative_rows_and_selected_witness_subset(self):
+        from asrs_incident_bounded_review import contextual_review_prompt
+        p={"candidate":"code_wrong_return@app/demo","source_indications":[
+            {"cause":"code_artificial_delay"},{"cause":"code_wrong_return"},{"cause":"code_busy_loop"}]}
+        instructions=contextual_review_prompt(p).rsplit("\n",1)[0]
+        self.assertIn("rationale (nonempty, <=600 characters), alternative_checks",instructions)
+        self.assertIn("exactly one row for each integer span_id in [1, 3]",instructions)
+        self.assertIn("unquoted JSON number",instructions)
+        self.assertIn("span_id=1: code_artificial_delay; span_id=3: code_busy_loop",instructions)
+        self.assertIn("must appear in your own witness_ids array",instructions)
+        self.assertIn("undetermined and alternative_checks: []",instructions)
+
+    def test_prompt_does_not_request_optional_field_without_alternatives(self):
+        from asrs_incident_bounded_review import contextual_review_prompt
+        p={"candidate":"code_wrong_return@app/demo","source_indications":[{"cause":"code_wrong_return"}]}
+        instructions=contextual_review_prompt(p).rsplit("\n",1)[0]
+        self.assertNotIn("alternative_checks",instructions)
