@@ -162,3 +162,55 @@ def observe(ledger, check, read, preference):
             result["projected_dimensions"] = [d for d in row["dimensions"] if any(
                 key.startswith(("limits_"+d+"_", "requests_"+d+"_")) for c in config for key in c)]
     return result
+
+
+def entry_comparison(ledger, ranked):
+    """Prefer a log channel that can contrast independently observed targets.
+
+    Keep the leading question family fixed. A path is eligible only for a
+    failed entry and a bound endpoint with an actual scoped anomaly. Distinct
+    endpoints, not repeated paths or volume, determine whether a pair exists.
+    """
+    if not enabled() or len(ranked) < 2:
+        return None
+    group = [b for b in ranked if b["goal"] == ranked[0]["goal"]]
+    if len(group) < 2 or any(len(b["plan"][1]) != 1 or
+                             b["plan"][1][0].tool != "GetErrorLogs" for b in group):
+        return None
+    from asrs_scheduling import observed_rows
+    from incident_path_witness import witnesses, directed_paths
+    observations = []
+    targets = set()
+    for e, raw in observed_rows(ledger):
+        if e.get("error") or e["tool"] not in ("GetAlerts", "GetServiceDependencies"):
+            continue
+        observations.append(dict(ref=e["step"], tool=e["tool"], arguments=e["args"],
+                                 observation=raw, observation_sha256=e["observation_sha256"]))
+        root = e["args"].get("service_name")
+        if e["tool"] == "GetServiceDependencies" and isinstance(root, str):
+            targets.update(p[-1] for p in directed_paths(raw, root))
+    by_entry = {}
+    for target in sorted(targets):
+        paths = witnesses(observations, target)
+        if not paths:
+            continue
+        binding = app_binding(ledger, target)[0]
+        if binding.verdict != "supported":
+            continue
+        effects = effect_context(ledger, target)
+        refs = {e["ref"] for e in effects["effects"] if e["effect_eligible"]}
+        if not refs:
+            continue
+        for w in paths:
+            basis = refs | binding.positive | {w["dependency_ref"], w["incident_ref"]}
+            by_entry.setdefault(w["entry"], {})[target] = sorted(basis)
+    rows = []
+    for b in group:
+        entry = b["plan"][1][0].arguments["service_name"]
+        rows.append(dict(entry=entry, targets=by_entry.get(entry, {})))
+    # A binary preference avoids rewarding a large generic fan-out.
+    for batch, row in zip(group, rows):
+        if len(row["targets"]) >= 2:
+            return batch, dict(previous=rows[0]["entry"], selected=row["entry"],
+                               alternatives=rows, scope="possible_paths_not_request_execution")
+    return None

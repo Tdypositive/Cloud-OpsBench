@@ -299,7 +299,7 @@ class NativeCDEA:
         return (local_evidence_prompt(local_evidence_view(self._evaluated_local(),self.ledger),compact=compact)
                 +diagnostic_question_prompt(self.ledger,self.registry,self.tools.remaining,compact=compact))
 
-    def _plan(self):
+    def _plan(self, *, audit=None):
         evaluated=self._evaluated_local()
         from cdea_workload_discovery import aggregate_only_discovery_targets
         deferred=aggregate_only_discovery_targets(evaluated)
@@ -311,7 +311,7 @@ class NativeCDEA:
         listed=relevant_listed_sources(self.ledger,listed_source_inquiries(self.ledger))
         planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining,
                                        scoped_source_offers=listed+oom_source_inquiries(self.ledger))
-        question=diagnostic_question_plan(self.ledger,self.registry,self.tools.remaining,planned)
+        question=diagnostic_question_plan(self.ledger,self.registry,self.tools.remaining,planned,audit=audit)
         if question is not None:
             goal,plan=question
             return ("CDEA diagnostic question: "+goal,plan[1],plan[2]),len(deferred)
@@ -471,7 +471,8 @@ class NativeCDEA:
         if remaining_models<1 or self.tools.remaining<=0:
             record["status"]="budget"
             return None
-        planned,deferred=self._plan()
+        plan_audit={}
+        planned,deferred=self._plan(audit=plan_audit)
         record["deferred_aggregate_discovery_count"]=deferred
         if resume_app is not None:
             from native_semantic_acquisition import resume_bound_source
@@ -569,6 +570,8 @@ class NativeCDEA:
                 record["status"]="question_batch_not_reachable"
                 return None
             question_group=min(groups,key=lambda g:(len(g),sorted(g)))
+            if "entry_comparison" in plan_audit and chosen.tool == "GetErrorLogs":
+                record.update(plan_audit)
             record["diagnostic_question"]=question
             record["question_batch"]=sorted(question_group)
             record["selected_basis"]["diagnostic_question"]=question

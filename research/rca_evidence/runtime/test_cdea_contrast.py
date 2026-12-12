@@ -121,3 +121,46 @@ class ContrastTest(unittest.TestCase):
         self.assertEqual(*self.compare(checks[:-1]))
         add(self.ledger, "GetSourceCode", {"app_name":"zeta","file_path":"main.go"}, "", error="failed")
         self.assertTrue(all(c.arguments["app_name"]=="alpha" for c in self.available()))
+
+
+class EntryContrastTest(unittest.TestCase):
+    def setUp(self):
+        from test_incident_path_witness import tree, alert
+        self.ledger = EvidenceLedger("example")
+        self.reg = registry("GetErrorLogs", "GetAlerts", "GetServiceDependencies")
+        rows = [json.loads(alert(name))["alerts"][0] for name in ("first", "second")]
+        add(self.ledger, "GetAlerts", {}, json.dumps(dict(status="has_anomalies", alert_count=2, alerts=rows)))
+        self.tree = tree("second", "├── left\n└── right")
+        add(self.ledger, "GetServiceDependencies", {"service_name":"second"}, self.tree)
+        for target in ("left", "right"):
+            add(self.ledger, "GetAppYAML", {"app_name":target}, manifest(target,"example"))
+
+    def positive(self, target):
+        add(self.ledger, "GetErrorLogs", {"service_name":target,"namespace":"example"},
+            json.dumps(dict(total_log_count=1, total_errors=1, patterns=[dict(count=1,sample="failed")])))
+
+    def plan(self, enabled=True):
+        from cdea_diagnostic_goals import diagnostic_question_plan
+        audit = {}
+        with contrast_mode(enabled):
+            _, (_, checks, _) = diagnostic_question_plan(self.ledger, self.reg, 1, None, audit=audit)
+        return checks[0].arguments["service_name"], audit
+
+    def test_two_independent_targets_can_redirect_entry_log(self):
+        self.positive("left")
+        self.positive("right")
+        self.assertEqual(self.plan(False), ("first", {}))
+        entry, audit = self.plan()
+        self.assertEqual(entry, "second")
+        self.assertEqual(set(audit["entry_comparison"]["alternatives"][1]["targets"]), {"left","right"})
+        add(self.ledger, "GetErrorLogs", {"service_name":"second","namespace":"example"}, "", error="failed")
+        self.assertEqual(self.plan(), ("first", {}))
+
+    def test_topology_alone_duplicate_effect_and_conflict_do_not_create_pair(self):
+        self.assertEqual(self.plan(), ("first", {}))
+        self.positive("left")
+        self.positive("left")
+        self.assertEqual(self.plan(), ("first", {}))
+        self.positive("right")
+        add(self.ledger, "GetServiceDependencies", {"service_name":"second"}, "conflicting")
+        self.assertEqual(self.plan(), ("first", {}))

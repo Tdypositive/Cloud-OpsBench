@@ -307,7 +307,7 @@ def placement_offers(ledger):
             for flag in missing]
 
 
-def diagnostic_question_plan(ledger,registry,remaining,planned):
+def diagnostic_question_plan(ledger,registry,remaining,planned,*,audit=None):
     """Choose among complete admitted diagnostic read groups, not guessed
     causal outcomes. Preserve existing typed local/competition tests and
     observed resource comparisons. Prefer a scope comparison over a
@@ -323,7 +323,16 @@ def diagnostic_question_plan(ledger,registry,remaining,planned):
             for c in planned[1]):
         return None
     ranked=rank_question_batches(question_batches(ledger,registry,remaining))
-    return (ranked[0]["goal"],ranked[0]["plan"]) if ranked else None
+    if not ranked:
+        return None
+    from cdea_contrast import entry_comparison
+    comparison = entry_comparison(ledger, ranked)
+    if comparison is None:
+        return ranked[0]["goal"], ranked[0]["plan"]
+    batch, detail = comparison
+    if audit is not None:
+        audit["entry_comparison"] = detail
+    return batch["goal"], batch["plan"]
 
 
 def question_batches(ledger,registry,remaining):
