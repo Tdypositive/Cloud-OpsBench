@@ -95,3 +95,60 @@ class AdaptiveReviewTest(unittest.TestCase):
         self.assertFalse(strictly_qualified(g))
         self.assertEqual(review_requirement(g|{"decision":"continue"},draft_fresh=True),"investigate")
         self.assertEqual(review_requirement(g|{"decision":"abstain"},draft_fresh=True),"hold")
+
+
+    def test_controller_only_waives_fresh_strict_gate_with_no_pending_read(self):
+        from asrs_stop import choose, Action
+        gate=self.gate()
+        def select(g=gate, **kwargs):
+            return choose(g, **(dict(remaining_tools=2,remaining_models=0,draft_fresh=True,
+                                      adaptive_review=True)|kwargs))
+        self.assertEqual(select().action,Action.ACCEPT)
+        self.assertEqual(select().models,0)
+        self.assertEqual(select(adaptive_review=False).action,Action.ABSTAIN)
+        self.assertEqual(select(read_available=True).action,Action.ABSTAIN)
+        self.assertEqual(select(draft_fresh=False,remaining_models=2).action,Action.REDRAFT)
+        for state in ("rejected","invalid","changed"):
+            self.assertEqual(select(review_state=state).action,Action.ABSTAIN)
+        self.assertEqual(select(gate|{"qualification":"observable_local_attribution_not_global_exclusion"},
+                                remaining_models=1).action,Action.REVIEW)
+
+    def test_runtime_incident_validator_switch_is_exactly_opt_in(self):
+        from semantic_shadow import assess_incident
+        from unittest.mock import patch
+        raw=deepcopy(self.response)
+        raw["alternative_checks"][0]["span_id"]="1"
+        def assess(*args,**kwargs):
+            return kwargs["validate"](self.packet,raw)
+        with patch("semantic_shadow._assess_incident_packet",side_effect=assess):
+            args=dict(remaining_models=2,review_tokens=16384,owner=None,review=None)
+            self.assertIsNone(assess_incident(None,self.packet,**args))
+            accepted=assess_incident(None,self.packet,adaptive_review=True,**args)
+            self.assertEqual(accepted["adaptive_normalization_edits"],
+                             [{"check_index":0,"form":"decimal_string","span_id":1}])
+            self.assertEqual(accepted["verdict"],raw["verdict"])
+            raw["alternative_checks"][0]["span_id"]="not-an-id"
+            self.assertIsNone(assess_incident(None,self.packet,adaptive_review=True,**args))
+
+    def test_adaptive_plan_separate_and_only_asrs_arms(self):
+        from unittest.mock import patch
+        import native_main_experiment as exp
+        with patch.multiple(exp,revision=lambda root:"revision",
+                native_source_fingerprint=lambda root:"native",
+                research_source_fingerprint=lambda:"research",
+                case_fingerprint=lambda root,case:{"case":case}):
+            args=dict(cohort_digest=None,model="fixture",temperature=0,qwen=False,
+                settings=dict(tools=20,models=20,diagnostic_tokens=4096,review_tokens=16384),seed=1)
+            old=exp.make_plan(exp.ROOT,["boutique/performance/1"],ranked_asrs=True,**args)
+            new=exp.make_plan(exp.ROOT,["boutique/performance/1"],ranked_asrs=True,adaptive_asrs=True,**args)
+            self.assertNotIn("adaptive_asrs",old)
+            self.assertNotEqual(old["plan_id"],new["plan_id"])
+            self.assertEqual(old["assignments"],new["assignments"])
+            self.assertEqual(exp.verify_plan(exp.ROOT,new),new)
+            with self.assertRaises(ValueError):
+                exp.make_plan(exp.ROOT,["boutique/performance/1"],adaptive_asrs=True,**args)
+            with self.assertRaises(ValueError):
+                exp.verify_plan(exp.ROOT,new|{"adaptive_asrs":False})
+            for arm in exp.ARMS:
+                self.assertEqual(exp.frozen_asrs_policy(new,exp.FLAGS[arm][1]),
+                    "adaptive_observable_v1" if exp.FLAGS[arm][1] else None)
