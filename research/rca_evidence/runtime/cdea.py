@@ -59,7 +59,7 @@ class Question:
     branches: tuple
 
 
-def advice_decision(question, checks, remaining, strategy="cdea"):
+def advice_decision(question, checks, remaining, strategy="cdea", *, contrast_ledger=None):
     """Plan current admitted read obligations, or preserve flat legacy advice."""
     signatures = tuple(dict.fromkeys(check.signature for check in checks))
     actions = [Action(signature, frozenset({signature})) for signature in signatures]
@@ -75,7 +75,12 @@ def advice_decision(question, checks, remaining, strategy="cdea"):
                          for batch, goal in sorted(groups, key=lambda g: (sorted(g[0]), sorted(g[1]))))
     else:
         branches = tuple(Branch("supports", action.outputs, question) for action in actions)
-    decision = select(Question(question, branches), set(), actions, set(), remaining, strategy, quality_first=bool(groups))
+    def contrast(feasible, original):
+        from cdea_contrast import choose
+        return choose(contrast_ledger, checks, feasible, original, remaining)
+
+    decision = select(Question(question, branches), set(), actions, set(), remaining, strategy,
+                      quality_first=bool(groups), contrast=contrast if contrast_ledger is not None else None)
     if groups:
         decision["read_goal_scope"] = "current_observed_validator_batch_not_verified_condition"
         decision["conditional_on_future_observation"] = True
@@ -131,7 +136,7 @@ def choose(slots, branches, actions, attempted, remaining, policy):
     return select(question, slots, actions, attempted, remaining, policy)["selected"]
 
 
-def select(question, known, actions, attempted, remaining, strategy, *, quality_first=False):
+def select(question, known, actions, attempted, remaining, strategy, *, quality_first=False, contrast=None):
     quality_first = quality_first and current_ranking()=="quality"
     if strategy not in ("cdea", "direct_fill"):
         raise ValueError("Unknown selection strategy")
@@ -244,6 +249,16 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
                 changed_selection=cdea_action.signature!=previous.signature)
         else:
             limited=True
+    # Optional native CDEA tie-break on the SAME reachable pool. Do not
+    # override typed mechanism, linkage, joint or incomplete-search decisions.
+    if quality_first and strategy == "cdea" and contrast and not limited:
+        scores = details.get("quality_priority", {}).get("scores", {})
+        eligible = {a.signature for a in feasible
+                    if scores.get(a.signature) == scores.get(cdea_action.signature)}
+        pref = contrast(eligible, cdea_action.signature)
+        if pref and pref["selected"] in eligible:
+            details["contrast_priority"] = pref
+            cdea_action = next(a for a in feasible if a.signature == pref["selected"])
     dependencies = closure - missing
     targets = [a for a in feasible if a.outputs & missing]
     used = missing
@@ -261,7 +276,8 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     }
     if strategy == "cdea":
         action = cdea_action
-        details["reason"] = ("prioritize_joint_competition_obligations" if details.get("joint_priority",{}).get("status")=="evaluated"
+        details["reason"] = ("prefer_scoped_comparison_input" if details.get("contrast_priority", {}).get("changed")
+                             else "prioritize_joint_competition_obligations" if details.get("joint_priority",{}).get("status")=="evaluated"
                              else "prioritize_declared_evidence_tests" if details.get("quality_priority",{}).get("status")=="evaluated"
                              else "prioritize_feasible_local_link_test" if decision_costs else
                              "prioritize_branch_readiness_or_shortest_nominal_plan")

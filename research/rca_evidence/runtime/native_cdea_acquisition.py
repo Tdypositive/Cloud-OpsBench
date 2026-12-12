@@ -542,7 +542,7 @@ class NativeCDEA:
         record["acquisition_scope"]=("semantic_comparison_input_not_causal_proof"
             if all(c.role=="semantic_comparison_input" for c in checks)
             else "declared_native_tests_or_scoped_discovery")
-        decision=advice_decision(question,checks,self.tools.remaining,"cdea")
+        decision=advice_decision(question,checks,self.tools.remaining,"cdea",contrast_ledger=self.ledger)
         record["decision"]=decision
         chosen=next((check for check in checks if check.signature==decision.get("selected")),None)
         if chosen is None:
@@ -576,6 +576,9 @@ class NativeCDEA:
         read=execute_planned_read(self.ledger,self.tools,{"tool":chosen.tool,"arguments":args},
                                   append=append_observation)
         record.update(status=read["status"],read=read)
+        if decision.get("contrast_priority"):
+            from cdea_contrast import observe
+            record["contrast_return"] = observe(self.ledger, chosen, read, decision["contrast_priority"])
         if (question_group and len(question_group)>1 and question_continuation is None
                 and read.get("status")=="read" and read.get("receipt")==self.ledger.entries[-1]
                 and read["receipt"].get("status")=="observed" and not read["receipt"].get("error")):
