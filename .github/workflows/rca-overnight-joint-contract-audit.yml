@@ -149,6 +149,28 @@ jobs:
                               witness_ids_distinct=selected is not None and len(set(selected))==len(selected),
                               alternative_checks_valid=(comparisons_valid(ir.get("alternative_checks"),others,selected)
                                                         if others and selected is not None else None))
+                          rows=ir.get("alternative_checks")
+                          if isinstance(rows,list):
+                              result["comparison_row_count"]=len(rows)
+                              result["comparison_checks"]=[]
+                              for entry in rows:
+                                  if not isinstance(entry,dict):
+                                      result["comparison_checks"].append({"object":False})
+                                      continue
+                                  sid=entry.get("span_id")
+                                  wid=entry.get("witness_id")
+                                  reason=entry.get("reason")
+                                  result["comparison_checks"].append({
+                                      "exact_fields":set(entry)=={"span_id","witness_id","reason"},
+                                      "span_index":sid if type(sid) is int else None,
+                                      "span_decimal_string":isinstance(sid,str) and sid.isdecimal(),
+                                      "span_expected":type(sid) is int and sid in others,
+                                      "witness_index":wid if type(wid) is int else None,
+                                      "witness_decimal_string":isinstance(wid,str) and wid.isdecimal(),
+                                      "witness_is_selected":type(wid) is int and selected is not None and wid in selected,
+                                      "reason_chars":len(reason.strip()) if isinstance(reason,str) else None})
+                              result["expected_positions"]=others
+                              result["selected_witnesses"]=selected
                           if "alternative_checks" in ir and not others and ir["alternative_checks"]==[]:
                               # Assess whether removing only a redundant empty optional field changes validation.
                               copy=dict(response,incident={k:v for k,v in ir.items() if k!="alternative_checks"})
