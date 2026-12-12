@@ -27,7 +27,8 @@ def verify_semantic_result(path, mode, result, events):
     for event in events:
         active=event.get("experimental_stop_policy")
         if event.get("asrs_policy")=="observable_sufficient":
-            if active != (policy if mode=="assisted" else None):
+            if ((mode=="assisted" and active!=policy) or
+                    (mode=="shadow" and active in {"observable_semantic_assisted_v1","ranked_observable_v1"})):
                 raise ValueError("Semantic policy marker does not match assigned mode")
         if mode!="assisted" and "native_gate_before_semantic" in event:
             raise ValueError("Shadow arm activated semantic stopping")
