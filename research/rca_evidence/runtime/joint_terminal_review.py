@@ -6,7 +6,6 @@ until the runtime and archived charged-response verifier are wired to it.
 """
 import json
 from copy import deepcopy
-from hashlib import sha256
 
 from asrs_incident_bounded_review import review_prompt, acceptance_qualified
 from asrs_adaptive_review import normalize_incident_response
@@ -35,13 +34,18 @@ def prepare(incident, context):
         lead=next(c for c in candidates if c["id"]==body["lead"])
         if (len(ids)!=len(set(ids)) or not ids
                 or incident["candidate"]!=lead["root_cause"]+"@"+lead["fault_object"]
-                or body["question"]!=incident["symptom"]):
+                or not isinstance(body["question"],str) or not isinstance(incident["symptom"],str)
+                or not incident["symptom"] or incident["symptom"] not in body["question"]):
             return None
     except (KeyError,TypeError,ValueError,StopIteration):
         return None
-    evidence_ids=[s["id"] for r in body["observations"] if r.get("status")=="observed"
-                  for s in r["spans"]]
-    if not evidence_ids or len(evidence_ids)!=len(set(evidence_ids)):
+    try:
+        evidence_ids=[s["id"] for r in body["observations"] if r.get("status")=="observed"
+                      for s in r["spans"]]
+        if (not evidence_ids or any(not isinstance(e,str) for e in evidence_ids)
+                or len(evidence_ids)!=len(set(evidence_ids))):
+            return None
+    except (KeyError,TypeError,ValueError):
         return None
     body={"schema":SCHEMA,"incident":deepcopy(incident),"final_context":body}
     # Bound the entire request; do not omit observations to make it fit.
@@ -97,6 +101,7 @@ def validate(packet,response):
     final=response["final"]
     if (not isinstance(final,dict) or set(final)!={"verdict","candidate_id","evidence_ids"}
             or final["verdict"] not in ("supported","conflict","unknown")
+            or not isinstance(final["candidate_id"],str)
             or final["candidate_id"] not in {c["id"] for c in body["candidates"]}
             or (final["verdict"]!="supported" and final["candidate_id"]!=body["lead"])
             or not isinstance(final["evidence_ids"],list)
