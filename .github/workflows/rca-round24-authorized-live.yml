@@ -1,0 +1,173 @@
+name: Round 24 revised CDEA frozen single-arm development experiment
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-round24-authorized-live.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: round24-frozen-b97813a-single-authorization
+  cancel-in-progress: false
+jobs:
+  pilot:
+    # Disabled until separate explicit user authorization.
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
+      RCA_MODEL: qwen3.8-flash
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b97813a47d3dcfcc6498f7420460c95f3fe9ab74
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify frozen code and protected original files
+        run: |
+          test "$(git rev-parse HEAD)" = b97813a47d3dcfcc6498f7420460c95f3fe9ab74
+          git diff --exit-code 94dbb6b7757766ea0119b46a6e9677abae280d56 HEAD -- agents benchmark process-label
+          umask 077
+          mkdir "$RUNNER_TEMP/round24"
+          echo "PILOT_DIR=$RUNNER_TEMP/round24" >> "$GITHUB_ENV"
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: round24-single-arm-offline-plan
+          run-id: '49004017779'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round24-frozen-plan
+      - name: Verify exact authorized immutable plan and analysis contract
+        run: |
+          umask 077
+          cp "$RUNNER_TEMP/round24-frozen-plan/"{plan,cohort,analysis-contract}.json "$PILOT_DIR/"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$PILOT_DIR/plan.json"
+          python - <<'PY'
+          import os,json,sys,hashlib
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from native_main_experiment import ARMS,digest
+          root=Path(os.environ["PILOT_DIR"])
+          p=json.loads((root/"plan.json").read_text())
+          c=json.loads((root/"analysis-contract.json").read_text())
+          assert p["plan_id"]=="d8f6890969f576a2f4a1327ad5bb70c7756b8fcd8575a866d6ebac1a12c585c9"
+          assert p["code_revision"]=="b97813a47d3dcfcc6498f7420460c95f3fe9ab74"
+          assert c["analysis_id"]=="4b9cccb42faf9f31ff40d3af112b849cca3f0295caada9161293657a7f50f777"==digest({k:v for k,v in c.items() if k!="analysis_id"})
+          assert c["plan_id"]==p["plan_id"] and c["revision"]==p["code_revision"]
+          assert c["planned_runs"]==4 and c["live_model_requests"]==0
+          assert p["arms"]==["native_cdea"] and len(p["assignments"])==4
+          assert all(len(a["arms"])==len(p["arms"]) and set(a["arms"])==set(p["arms"]) for a in p["assignments"]), "Each case must contain exactly the single authorized arm"
+          assert c["historical_baseline_reference_only"] is True and c["factorial_interaction_available"] is False
+          assert {a["case"] for a in p["assignments"]}=={"boutique/codedefect/79","boutique/codedefect/92","boutique/performance/9","boutique/performance/24"}
+          assert p["stateful_cdea"] is True and not any(p.get(k) for k in ("ranked_asrs","adaptive_asrs","joint_asrs","bounded_asrs","selective_asrs","focused_cdea"))
+          assert p["arm_flags"]=={"native_cdea":{"cdea":True,"asrs":False}}
+          assert c["confirmatory_comparison"] is False and p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":4096,"review_tokens":16384}
+          assert p["model"]=="qwen3.8-flash" and p["temperature"]==0 and p["qwen"] is False
+          assert p["provider_timeout_seconds"]==300 and p["automatic_retries"]==0 and p["shared_output_protocol"] is True
+          assert hashlib.sha256((root/"cohort.json").read_bytes()).hexdigest()==p["cohort_sha256"]
+          print("Exact authorized plan verified: 4 diagnoses, zero provider calls so far.")
+          PY
+      - name: Verify independent encryption credential without contacting provider
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python - <<'PY'
+          import os,sys
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from private_trace_archive import pack
+          key=os.environ.pop("RCA_API_KEY","")
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          if not key.strip():
+              sys.exit("RCA_QWEN38_PILOT_KEY unavailable; no provider requests made.")
+          if len(secret)<16 or key==secret or "\n" in secret or "\r" in secret:
+              sys.exit("Independent archive passphrase invalid; no provider requests made.")
+          with TemporaryDirectory() as t:
+              d=Path(t)
+              probe=d/"probe"
+              probe.mkdir()
+              (probe/"plan.json").write_bytes(Path(os.environ["PILOT_DIR"],"plan.json").read_bytes())
+              assert pack(probe,d/"probe.gpg",secret)["planned_arms"]==4
+          print("Encryption preflight passed; zero provider requests.")
+          PY
+      - name: Run explicitly authorized four diagnoses on frozen revision
+        id: experiment
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          umask 077
+          python research/rca_evidence/runtime/native_main_experiment.py run --plan "$PILOT_DIR/plan.json" --output "$PILOT_DIR/runs" --authorize-live > "$PILOT_DIR/private-console.log" 2>&1 &
+          experiment_pid=$!
+          trap 'kill "$experiment_pid" 2>/dev/null || true' EXIT
+          echo "Round 24 CDEA single-arm experiment started. Progress refreshes every 15 seconds."
+          show_progress() {
+            python -u research/rca_evidence/audits/live_progress.py --plan "$PILOT_DIR/plan.json" --runs "$PILOT_DIR/runs" --cursor "$PILOT_DIR/progress-cursor" || echo "Progress temporarily unavailable."
+          }
+          while kill -0 "$experiment_pid" 2>/dev/null; do
+            show_progress
+            sleep 15
+          done
+          status=0
+          wait "$experiment_pid" || status=$?
+          show_progress
+          trap - EXIT
+          echo "Experiment process exited with status $status."
+          exit "$status"
+      - name: Encrypt original replay traces before evaluation
+        if: always() && steps.experiment.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test -f "$PILOT_DIR/runs/plan.json"
+          umask 077
+          python research/rca_evidence/runtime/private_trace_archive.py --runs "$PILOT_DIR/runs" --out "$PILOT_DIR/replay.gpg" > "$PILOT_DIR/archive-report.json"
+          cat "$PILOT_DIR/archive-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.experiment.outcome != 'skipped'
+        with:
+          name: round24-private-replay-encrypted
+          path: |
+            ${{ env.PILOT_DIR }}/replay.gpg
+            ${{ env.PILOT_DIR }}/archive-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score original traces with unchanged official evaluator
+        run: |
+          umask 077
+          python research/rca_evidence/runtime/native_main_experiment.py report --output "$PILOT_DIR/runs" --out "$PILOT_DIR/report.json"
+          python research/rca_evidence/runtime/native_main_experiment.py score --output "$PILOT_DIR/runs" --out "$PILOT_DIR/score.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round24-development-results
+          path: |
+            ${{ env.PILOT_DIR }}/plan.json
+            ${{ env.PILOT_DIR }}/cohort.json
+            ${{ env.PILOT_DIR }}/analysis-contract.json
+            ${{ env.PILOT_DIR }}/archive-report.json
+            ${{ env.PILOT_DIR }}/report.json
+            ${{ env.PILOT_DIR }}/score.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Require complete single-arm matrix and encrypted archive
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path(os.environ["PILOT_DIR"])
+          s=json.loads((p/"score.json").read_text())
+          a=json.loads((p/"archive-report.json").read_text())
+          assert s["diagnostics"]["completed"]==4 and s["common_scored_cases"]==4
+          assert a["complete_arms"]==4 and a["encrypted"] is True
+          assert set(s["metrics_on_common_cases"])=={"native_cdea"} and s["paired_interaction"] is None and s["paired_contrasts"]=={}
+          print(json.dumps({"complete_arms":4,"common_scored_cases":4,"metrics":s["metrics_on_common_cases"]}))
+          PY
+      - name: Remove private plaintext files
+        if: always()
+        run: rm -rf "$PILOT_DIR" "$RUNNER_TEMP/round24-frozen-plan"
