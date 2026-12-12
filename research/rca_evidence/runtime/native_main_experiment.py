@@ -44,7 +44,9 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False):
+    if type(ranked_asrs) is not bool:
+        raise ValueError("Expected boolean ranked ASRS option")
     if type(shared_output_protocol) is not bool:
         raise ValueError("Expected boolean shared output protocol")
     validate_configuration(model,temperature,qwen,settings)
@@ -74,6 +76,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
           "assignments":assignments,"automatic_retries":0,"provider_timeout_seconds":provider_timeout_seconds}
     if shared_output_protocol:
         plan["shared_output_protocol"]=True
+    if ranked_asrs:
+        plan["ranked_asrs"]=True
     return dict(plan,plan_id=digest(plan))
 
 
@@ -84,7 +88,8 @@ def verify_plan(root,plan):
     regenerated=make_plan(root,cases,cohort_digest=plan["cohort_sha256"],model=plan["model"],
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
         shared_output_protocol=plan.get("shared_output_protocol",False),
-        provider_timeout_seconds=plan["provider_timeout_seconds"])
+        provider_timeout_seconds=plan["provider_timeout_seconds"],
+        ranked_asrs=plan.get("ranked_asrs",False))
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -102,7 +107,8 @@ def write_execution(path,arm,plan,elapsed,*,fixture=False):
     cdea,asrs=FLAGS[arm]
     write(path/"execution.json",{"plan_id":plan["plan_id"],"arm":arm,"cdea":cdea,"asrs":asrs,
         "semantic_mode":"assisted" if asrs else "off","elapsed_seconds":elapsed,
-        "fixture":fixture})
+        "fixture":fixture,**({"asrs_policy_version":"ranked_observable_v1"}
+            if asrs and plan.get("ranked_asrs",False) else {})})
 
 
 def worker(root,plan,case,arm,path,api_base):
@@ -127,7 +133,8 @@ def worker(root,plan,case,arm,path,api_base):
         with OpenAI(base_url=endpoint,api_key=secret,max_retries=0,timeout=plan["provider_timeout_seconds"]) as sdk:
             execute(root,case,path,cdea=cdea,asrs=asrs,settings=settings,model=plan["model"],
                     temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
-                    shared_output_protocol=plan.get("shared_output_protocol",False))
+                    shared_output_protocol=plan.get("shared_output_protocol",False),
+                    best_effort=asrs and plan.get("ranked_asrs",False))
     write_execution(path,arm,plan,time.perf_counter()-start)
 
 
@@ -200,6 +207,9 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
             or result.get("case")!=case or (result.get("cdea"),result.get("asrs"))!=(cdea,asrs)
             or (result.get("fixture") is True and not allow_fixture)):
         raise ValueError("Native arm provenance mismatch")
+    policy="ranked_observable_v1" if asrs and plan.get("ranked_asrs",False) else None
+    if execution.get("asrs_policy_version")!=policy or result.get("asrs_policy_version")!=policy:
+        raise ValueError("Native ASRS stopping policy differs from frozen assignment")
     settings=plan["settings"]
     expected=settings if arm!="native_baseline" else {k:settings[k] for k in ("tools","models","diagnostic_tokens")}
     if result.get("settings")!=expected:
@@ -271,6 +281,7 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
         if accepted:
             if not events or events[-1].get("decision")!="accept":
                 raise ValueError("ASRS acceptance missing matched stopping event")
+        if accepted or policy is not None:
             from semantic_experiment_guard import verify_semantic_result
             verify_semantic_result(path,"assisted",result,events)
     return {"case":case,"arm":arm,"status":result["status"],"tools":result["tools"],
@@ -377,6 +388,8 @@ def main():
     prepare.add_argument("--provider-timeout-seconds",type=int,default=180)
     prepare.add_argument("--seed",type=int,default=20261208)
     prepare.add_argument("--shared-output-protocol",action=argparse.BooleanOptionalAction,default=True)
+    prepare.add_argument("--ranked-asrs",action="store_true",
+                         help="Freeze opt-in ranked ASRS for the two ASRS-enabled arms only")
     check=commands.add_parser("preflight")
     check.add_argument("--plan",type=Path,required=True)
     for name in ("run","worker"):
@@ -399,7 +412,8 @@ def main():
             qwen=args.qwen,
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
-            shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds)
+            shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
+            ranked_asrs=args.ranked_asrs)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":
