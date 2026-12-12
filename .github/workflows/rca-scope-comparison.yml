@@ -1,0 +1,42 @@
+name: Symmetric localization scope native offline gate
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-scope-comparison.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_NATIVE_STATE_FIXTURE: '1'
+      RCA_NATIVE_SEMANTIC_PROPOSAL_FIXTURE: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '16384'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+      RCA_TEST_SHARED_OUTPUT_PROTOCOL: '1'
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code 264b447a24f4b710aa04dbea94ee8b471f70392a HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Exercise independent and combined policies with the scripted SDK
+        run: |
+          runner=research/rca_evidence/runtime/native_treatment_smoke.py
+          python "$runner" cdea
+          RCA_NATIVE_SELECTIVE_FIXTURE=1 python "$runner" combined
