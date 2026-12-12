@@ -1,0 +1,161 @@
+name: Revised stateful CDEA four-case protocol and scope plan (offline only)
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-stateful-cdea-round24-offline.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_NATIVE_STATE_FIXTURE: '1'
+      RCA_NATIVE_SEMANTIC_PROPOSAL_FIXTURE: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '16384'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+      RCA_TEST_SHARED_OUTPUT_PROTOCOL: '1'
+      RCA_CAPTURE_MODEL_PROMPTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b97813a47d3dcfcc6498f7420460c95f3fe9ab74
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify protected original and full regression
+        run: |
+          git diff --exit-code 264b447a24f4b710aa04dbea94ee8b471f70392a HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Verify independent native CDEA path without provider
+        run: python research/rca_evidence/runtime/native_treatment_smoke.py cdea
+      - uses: actions/download-artifact@v4
+        with:
+          name: stateful-cdea-single-arm-offline-plan
+          run-id: '48999383563'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round23-frozen
+      - name: Freeze only the updated independent algorithm on the same cases
+        run: |
+          out="$RUNNER_TEMP/round24-single"
+          mkdir "$out"
+          cp "$RUNNER_TEMP/round23-frozen/cohort.json" "$out/cohort.json"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$out/cohort.json" --seed 20261210 --model qwen3.8-flash --temperature 0 --ceiling 200 --diagnostic-tokens 4096 --review-tokens 16384 --provider-timeout-seconds 300 --stateful-cdea --arms native_cdea --plan "$out/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from native_main_experiment import ROOT,verify_plan,digest,envelope
+          root=Path(os.environ["RUNNER_TEMP"])
+          old=json.loads((root/"round23-frozen/plan.json").read_text())
+          assert old["plan_id"]=="dda76ebb7955b64a9336c1f04cf37329a1a96dba032a995846b0c7c5bf918515"==digest({k:v for k,v in old.items() if k!="plan_id"})
+          p=verify_plan(ROOT,json.loads((root/"round24-single/plan.json").read_text()))
+          for key in ("cohort_sha256","native_source_fingerprint","settings","seed","model","temperature","qwen","provider_timeout_seconds","automatic_retries","shared_output_protocol"):
+              assert p[key]==old[key],key
+          assert {a["case"]:a["files"] for a in p["assignments"]}=={a["case"]:a["files"] for a in old["assignments"]}
+          assert p["arms"]==["native_cdea"] and envelope(p)["planned_runs"]==4
+          assert p["arm_flags"]=={"native_cdea":{"cdea":True,"asrs":False}}
+          assert p["stateful_cdea"] and not p.get("focused_cdea")
+          assert not any(p.get(k) for k in ("ranked_asrs","adaptive_asrs","joint_asrs","bounded_asrs","selective_asrs"))
+          body={"schema":1,"purpose":"single_updated_cdea_development_only","parent_plan_id":old["plan_id"],
+              "plan_id":p["plan_id"],"revision":p["code_revision"],"historical_baseline_reference_only":True,
+              "factorial_interaction_available":False,"confirmatory_comparison":False,
+              "analysis":["official JRA CA FA","semantic protocol adherence and valid proposal admission","symmetric scope comparison and actual localization","intervention tiers and tool counts","receipt effects and candidate obligation matches","charged tokens and tools","actual execution traces"],**envelope(p)}
+          body["analysis_id"]=digest(body)
+          (root/"round24-single/analysis-contract.json").write_text(json.dumps(body,indent=2,sort_keys=True))
+          print(json.dumps(body,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round24-single-arm-offline-plan
+          path: ${{ runner.temp }}/round24-single/
+          retention-days: 90
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - n: 23
+            run: '49000237273'
+            arms: 4
+            digest: 'cfc8e84ebea719d8e7904c2673aa98b7271b261873be62683eb543971bb86698'
+            prefix: stateful-cdea
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b97813a47d3dcfcc6498f7420460c95f3fe9ab74
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-private-replay-encrypted
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-development-results
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/original
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round${{ matrix.n }}-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report==read(base/"original/archive-report.json")
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="${{ matrix.digest }}"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==${{ matrix.arms }} and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==${{ matrix.arms }} and not manifest["missing"]
+          assert (runs/"plan.json").read_bytes()==(base/"original/plan.json").read_bytes()
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":${{ matrix.arms }},"provider_requests":0}))
+          PY
+      - name: Check symmetric projection against every original receipt prefix
+        run: python research/rca_evidence/audits/scope_projection_replay.py "$RUNNER_TEMP/round${{ matrix.n }}-audit/runs"
+      - name: Remove private scratch files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round${{ matrix.n }}-audit"
