@@ -1,0 +1,168 @@
+name: Round 21 immutable replay and failure audit (offline)
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-round21-offline-result-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 97b500a51b830364ef403858c95a5f4bb8d0bddd
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: round21-private-replay-encrypted
+          run-id: '48960558161'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round21-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: round21-development-results
+          run-id: '48960558161'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round21-audit/original
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report==read(base/"original/archive-report.json")
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="f43e092ef85a379aa7cb39a69b344cfd978fbe4af1d1dbb71ab9cfccf861bdbe"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==16 and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==16 and not manifest["missing"]
+          assert (runs/"plan.json").read_bytes()==(base/"original/plan.json").read_bytes()
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":16,"provider_requests":0}))
+          PY
+      - name: Reproduce unchanged official scores and supplementary analysis
+        run: |
+          umask 077
+          base="$RUNNER_TEMP/round21-audit"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$base/runs/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py score --output "$base/runs" --out "$base/recomputed.json"
+          python research/rca_evidence/runtime/hard_pilot_analysis.py analyze --runs "$base/runs" --score "$base/recomputed.json" --out "$base/recomputed-analysis.json"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
+          read=lambda f:json.loads((p/f).read_text())
+          s=read("recomputed.json")
+          assert s==read("original/score.json")
+          assert read("recomputed-analysis.json")==read("original/analysis.json")
+          summary={k:s[k] for k in ("metrics_on_common_cases","paired_contrasts","planned_outcomes","terminal_draft_counts","correct_terminal_draft_rejection_rate","ranked_submission_outcomes")}
+          summary["costs"]=s["diagnostics"]["arms"]
+          summary["per_case"]=[{"case":r["case"],"arm":r["arm"],**{k:r["metrics"].get(k) for k in ("JRA","CA","FA")}} for r in s["per_case_metrics"]]
+          print(json.dumps({"round21_verified_scores":summary},sort_keys=True))
+          PY
+      - name: Audit terminal gates, review transport, and model-directed versus automatic acquisition
+        run: |
+          python - <<'PY'
+          import os,json,sys
+          from pathlib import Path
+          from collections import Counter
+          from hashlib import sha256
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          sys.path.insert(0,"agents/cloudops_skill_agent")
+          from native_main_experiment import ROOT,ARMS,FLAGS,arm_path
+          from evaluation import load_ground_truth,prediction_scores
+          base=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
+          read=lambda p:json.loads(p.read_text())
+          plan=read(base/"runs/plan.json")
+          for assignment in plan["assignments"]:
+              case=assignment["case"]
+              _,category,name=case.split("/")
+              truth=load_ground_truth(ROOT/"process-label/boutique"/category,name)
+              for arm in ARMS:
+                  path=arm_path(base/"runs",case,arm)
+                  result=read(path/"result.json")
+                  trace=read(path/"trace.json")
+                  journal=[json.loads(l) for l in (path/"model.jsonl").read_text().splitlines() if l.strip()]
+                  events=read(path/"reviews.json") if FLAGS[arm][1] else []
+                  advice=read(path/"advice.json") if FLAGS[arm][0] else []
+                  numbered={a["model_call"] for e in events for a in e.get("review_attempts",[]) if isinstance(a,dict) and type(a.get("model_call")) is int}
+                  requests=[]
+                  for row in journal:
+                      assert sha256(row["prompt"].encode()).hexdigest()==row["prompt_sha256"]
+                      kind="numbered" if row["round"] in numbered else "semantic" if row.get("request_kind")=="performance_semantic_shadow" else "diagnostic"
+                      usage=row.get("usage") or {}
+                      tokens=usage.get("completion_tokens_details") or {}
+                      text=row.get("text")
+                      schema=None
+                      if kind!="diagnostic":
+                          try:schema=json.loads(row["prompt"].rsplit("\n",1)[-1]).get("schema")
+                          except (ValueError,AttributeError):pass
+                      requests.append({"round":row["round"],"kind":kind,"schema":schema,"status":row.get("status"),"finish_reason":row.get("finish_reason"),
+                          "input":usage.get("prompt_tokens"),"output":usage.get("completion_tokens"),"reasoning_tokens":tokens.get("reasoning_tokens") if isinstance(tokens,dict) else None,"text_chars":len(text) if isinstance(text,str) else None})
+                  def pred(p):
+                      if not isinstance(p,dict):return None
+                      q={k:p.get(k) for k in ("root_cause","fault_object")}
+                      if not all(isinstance(v,str) and v for v in q.values()):return None
+                      return q
+                  terminal=[]
+                  for e in events:
+                      gate=e.get("asrs_decision") or {}
+                      lead=pred(e.get("lead_candidate"))
+                      shadow=e.get("performance_semantic_shadow") or {}
+                      incident=e.get("bounded_incident_review") or {}
+                      reach=e.get("post_discrimination_reachability") or e.get("native_gap_reachability") or {}
+                      terminal.append({"round":e.get("round"),"lead":lead,"lead_JRA_posthoc":prediction_scores([lead],truth)["JRA"] if lead else None,
+                          "decision":e.get("decision"),"reason":gate.get("reason"),"phase":e.get("review_phase"),"qualification":e.get("verification"),
+                          "conditions":gate.get("conditions",{}).get(gate.get("proposed")),"terminal_status":gate.get("terminal_status"),
+                          "review_failure":e.get("review_execution_failure"),"semantic_status":shadow.get("status"),"semantic_verdict":shadow.get("comparative_verdict") or shadow.get("verdict"),
+                          "semantic_round":shadow.get("request_round"),"source_indications":[{k:i.get(k) for k in ("cause","ref","line_start","line_end")} for i in shadow.get("code_indications",[])],
+                          "incident_status":incident.get("status"),"incident_round":incident.get("request_round"),"ranking_verdict":e.get("ranking_verdict"),
+                          "incident_input_status":e.get("incident_review_input_status"),"terminal_grade":(e.get("terminal_evidence_assessment") or {}).get("grade"),
+                          "reachability_groups":[{"kind":g.get("kind"),"state":g.get("state")} for g in reach.get("groups",[])],
+                          "review_attempts":[{k:a.get(k) for k in ("model_call","status","verdict","error","finish_reason")} for a in e.get("review_attempts",[]) if isinstance(a,dict)]})
+                  autos=[{"tool":((a.get("read") or {}).get("receipt") or {}).get("tool"),
+                      "role":(a.get("selected_basis") or {}).get("role"),"trigger":a.get("trigger"),
+                      "basis_refs":(a.get("selected_basis") or {}).get("basis_refs")} for a in advice if a.get("status")=="read"]
+                  native=[{"tool":s.get("action_name"),"step":s.get("step_id"),"args":{k:v for k,v in (s.get("action_input") or {}).items() if k in {"app_name","service_name","name","node_name","namespace","resource_type","file_path"}}, "error":bool(s.get("error"))} for s in trace["steps"] if s.get("action_type")=="tool" and isinstance(s.get("action_input"),dict)]
+                  print(json.dumps({"round21_trace":{"case":case,"arm":arm,"status":result["status"],"prediction":pred((result.get("predictions") or [{}])[0]),
+                    "terminal_events":terminal,"requests":requests,"native_reads":native,"auto_reads":autos}},sort_keys=True))
+          print(json.dumps({"audited_runs":16,"provider_requests":0,"posthoc_draft_JRA_is_not_official_score":True}))
+          PY
+      - name: Remove private replay plaintext
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round21-audit"
