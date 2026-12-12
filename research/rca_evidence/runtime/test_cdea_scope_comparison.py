@@ -2,13 +2,13 @@ import unittest
 from cdea_scope_comparison import scope_comparison
 from cdea_online_state import OnlineLedger
 from cdea_diagnostic_goals import diagnostic_questions,diagnostic_question_prompt
-from test_cdea_diagnostic_goals import PlacementQuestionTests
+import test_cdea_diagnostic_goals as goal
 from test_asrs_code_defect import add
 
 
 class ScopeComparisonTests(unittest.TestCase):
     def setUp(self):
-        fx=PlacementQuestionTests()
+        fx=goal.PlacementQuestionTests()
         fx.setUp()
         self.ledger=OnlineLedger("boutique")
         self.fx=fx

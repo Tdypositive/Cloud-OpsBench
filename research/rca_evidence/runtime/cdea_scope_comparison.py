@@ -34,7 +34,8 @@ def scope_comparison(question, verdicts):
     q["location_comparison"]={
         "rows":rows,
         "same_observation_basis":True,
-        "unresolved_affected_objects":sorted(set(q.get("latency_scopes",[]))-set(placement.get("app_nodes",{}))),
+        "unresolved_affected_objects":sorted(app for app in set(q.get("latency_scopes",[]))
+                                             if not placement.get("app_nodes",{}).get(app)),
         "interpretation":"observed_here is a signal, related_affected_objects is placement, neither is fault attribution; empty means no such observed input, not refutation",
         "comparison_task":"Compare each location using both signal origin and affected-object relations. Identify evidence distinguishing fault origin from symptom location. Do not rank by signal presence, counts, magnitude or placement alone."
     }
