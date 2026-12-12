@@ -11,14 +11,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pilot:
-    if: github.run_attempt == 1 && github.event.before == '97b500a51b830364ef403858c95a5f4bb8d0bddd'
+    if: github.run_attempt == 1 && github.event.before == '4bed31fa245ce2f590f5526fe8e5c7887e76b979'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
       RCA_API_BASE: https://dashscope.aliyuncs.com/compatible-mode/v1
       RCA_MODEL: qwen3.8-flash
       RCA_CAPTURE_MODEL_PROMPTS: '1'
-      PILOT_DIR: ${{ runner.temp }}/round21
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +32,8 @@ jobs:
           test "$(git rev-parse HEAD)" = 97b500a51b830364ef403858c95a5f4bb8d0bddd
           git diff --exit-code 94dbb6b7757766ea0119b46a6e9677abae280d56 HEAD -- agents benchmark process-label
           umask 077
-          mkdir "$PILOT_DIR"
+          mkdir "$RUNNER_TEMP/round21"
+          echo "PILOT_DIR=$RUNNER_TEMP/round21" >> "$GITHUB_ENV"
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - uses: actions/download-artifact@v4
         with:
