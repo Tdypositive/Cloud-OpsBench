@@ -1,0 +1,377 @@
+name: Offline diagnosis of rounds 21 and 22
+on:
+  push:
+    branches: [research/rca-offline-audit-21-22]
+    paths: ['.github/workflows/rca-offline-21-22.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit22:
+    if: github.event.before == '1e5250e10392f61283716426aa29c4df17efd857' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 264b447a24f4b710aa04dbea94ee8b471f70392a
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: round22-private-replay-encrypted
+          run-id: '48981509344'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round22-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: round22-development-results
+          run-id: '48981509344'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round22-audit/original
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round22-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report==read(base/"original/archive-report.json")
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="71748ee6fbdcd4d8088a990b73e27a08a636be6b62fc020b4c21b746c5c21b48"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==8 and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==8 and not manifest["missing"]
+          assert (runs/"plan.json").read_bytes()==(base/"original/plan.json").read_bytes()
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":8,"provider_requests":0}))
+          PY
+      - name: Reproduce unchanged official scores and supplementary analysis
+        run: |
+          umask 077
+          base="$RUNNER_TEMP/round22-audit"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$base/runs/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py score --output "$base/runs" --out "$base/recomputed.json"
+          python - <<'PY'
+          import json,os,sys,hashlib,re
+          from pathlib import Path
+          from collections import Counter
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          sys.path.insert(0,"agents/cloudops_skill_agent")
+          from native_main_experiment import ROOT,arm_path
+          from evaluation import load_ground_truth,prediction_scores
+          base=Path(os.environ["RUNNER_TEMP"])/"round22-audit"
+          read=lambda p:json.loads(p.read_text())
+          plan=read(base/"runs/plan.json")
+          assert read(base/"recomputed.json")==read(base/"original/score.json")
+          print("Reproduced official metrics exactly, no new requests")
+          def tag(x):
+              return x if isinstance(x,str) and re.fullmatch(r"[A-Za-z_][A-Za-z_0-9./-]{0,78}",x) else None
+          def projection(p):
+              if isinstance(p,dict):return [tag(p.get(k)) for k in ("root_cause","fault_object")]
+          def inspect_review(row):
+              try:p=json.loads(row["prompt"].rsplit("\n",1)[-1])
+              except Exception:return dict(packet=False)
+              schema=tag(p.get("schema"))
+              d=dict(schema=schema)
+              try:r=json.loads(row["text"])
+              except Exception:return dict(d,json_parse=False)
+              if not isinstance(r,dict):return dict(d,obj=False)
+              d.update(json_parse=True,packet_match=p.get("packet_id")==r.get("packet_id"),fields=len(r))
+              if schema in ("code_comparison_v2","code_source_hypothesis_v1"):
+                  from code_semantic_review import validate_response as fn,compatible_effect,CAUSES
+                  z={e["id"]:e for e in p["effects"]}
+                  ef=z.get(r.get("effect_id"),{})
+                  q=r.get("effect_quote")
+                  d.update(eligible=bool(ef.get("effect_eligible")),effect_id_ok=bool(ef),
+                      quote_exact=isinstance(q,str) and q in ef.get("text",""),
+                      compatible=bool(ef and compatible_effect(ef,r.get("selected_cause"))),
+                      nfiles=len(p["sources"]),nrows=len(r.get("files") or []),
+                      rationale_chars=len(r.get("rationale") or ""),verdict=tag(r.get("verdict")),
+                      same_cause=[v.get("cause")==r.get("selected_cause") for v in r.get("files",[]) if v.get("cause")],
+                      reason_lengths=[len(v.get("reason") or "") for v in r.get("files",[])],
+                      allowed=[v.get("cause") in CAUSES for v in r.get("files",[]) if v.get("cause")])
+              elif schema in ("joint_incident_final_review_v1","bounded_incident_review_v3","ranked_incident_review_v1"):
+                  from asrs_incident_bounded_review import validate_response as fn,other_indications
+                  a,b=p,r
+                  if schema=="joint_incident_final_review_v1":
+                      from joint_terminal_review import validate as fn
+                      a,b=p["incident"],r.get("incident") or {}
+                      f=r.get("final") or {}
+                      ids=f.get("evidence_ids") or []
+                      ctx=p["final_context"]
+                      from focused_numbered_review import expand_observations
+                      known={s["id"] for v in expand_observations(ctx) if v["status"]=="observed" for s in v["spans"]}
+                      d.update(final_count=len(ids),valid_refs=all(e in known for e in ids),final_verdict=tag(f.get("verdict")),
+                               final_matches=f.get("candidate_id")==ctx["lead"],final_fields=len(f))
+                  checks=b.get("alternative_checks") or []
+                  d.update(inner_packet_match=b.get("packet_id")==a.get("packet_id"),inner_count=len(b),
+                      verdict=tag(b.get("verdict")),material=b.get("material_alternative_present") is True,
+                      witness_count=len(b.get("witness_ids") or []),num_alternatives=len(other_indications(a)),
+                      positions=other_indications(a),check_count=len(checks),
+                      check_types=[type(v.get("span_id")).__name__ for v in checks],
+                      check_span_in_range=[v.get("span_id") in other_indications(a) for v in checks],
+                      witness_in_selected=[v.get("witness_id") in (b.get("witness_ids") or []) for v in checks],
+                      check_lengths=[len(v.get("reason") or "") for v in checks],rationale_chars=len(b.get("rationale") or ""))
+              else:return d
+              stops=[]
+              def trace(frame,event,value):
+                  if event=="return" and value is None and frame.f_code.co_name in ("validate_response","validate_indexed_response","validate","normalize_incident_response"):
+                      stops.append([Path(frame.f_code.co_filename).name,frame.f_lineno])
+                  return trace
+              sys.settrace(trace)
+              try: d["valid"]=fn(p,r) is not None
+              finally:sys.settrace(None)
+              d["stops"]=stops
+              return d
+          for a in plan["assignments"]:
+              case=a["case"]
+              _,category,name=case.split("/")
+              truth=load_ground_truth(ROOT/"process-label/boutique"/category,name)
+              for arm in a["arms"]:
+                  folder=arm_path(base/"runs",case,arm)
+                  result=read(folder/"result.json")
+                  events=read(folder/"reviews.json") if "asrs" in arm else []
+                  rows=[json.loads(l) for l in (folder/"model.jsonl").read_text().splitlines() if l.strip()]
+                  number={v.get("model_call") for e in events for v in e.get("review_attempts",[]) if isinstance(v,dict)}
+                  costs=Counter()
+                  reviews=[]
+                  for row in rows:
+                      u=row.get("usage") or {}
+                      kind="numbered" if row["round"] in number else "semantic" if row.get("request_kind")=="performance_semantic_shadow" else "diag"
+                      costs[kind]+=(u.get("prompt_tokens") or 0)+(u.get("completion_tokens") or 0)
+                      if kind=="diag":continue
+                      try:d=inspect_review(row)
+                      except Exception as exc:d=dict(validation_error=type(exc).__name__)
+                      reviews.append(dict(d,kind=kind,step=row["round"],finish=tag(row.get("finish_reason")),out=u.get("completion_tokens"),
+                          reasoning=(u.get("completion_tokens_details") or {}).get("reasoning_tokens"),chars=len(row.get("text") or "")))
+                  terms=[]
+                  for e in events:
+                      lead=e.get("lead_candidate") or {}
+                      gate=e.get("asrs_decision") or {}
+                      fault=e.get("review_execution_failure") or {}
+                      terms.append(dict(lead=projection(lead),jra=prediction_scores([lead],truth)["JRA"] if lead else None,
+                          gate=tag(gate.get("reason")),phase=tag(e.get("review_phase")),failure=tag(fault.get("status")),
+                          followups=len(e.get("strict_followups",[])),step=e.get("round"),semantic=tag((e.get("performance_semantic_shadow") or {}).get("status"))))
+                  tools=[tag(v.get("action_name")) for v in read(folder/"trace.json")["steps"] if v.get("action_type")=="tool"]
+                  auto=Counter(tag(((x.get("read") or {}).get("receipt") or {}).get("tool")) for x in (read(folder/"advice.json") if "cdea" in arm else []) if x.get("status")=="read")
+                  print(json.dumps(dict(audit=case,arm=arm,status=result["status"],pred=projection((result.get("predictions") or [{}])[0]),
+                        costs=dict(costs),reviews=reviews,term=terms,tools=tools,auto=dict(auto))))
+          PY
+      - name: Remove temporary replay files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round22-audit"
+  audit21:
+    if: github.event.before == '1e5250e10392f61283716426aa29c4df17efd857' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 97b500a51b830364ef403858c95a5f4bb8d0bddd
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: round21-private-replay-encrypted
+          run-id: '48960558161'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round21-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: round21-development-results
+          run-id: '48960558161'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round21-audit/original
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report==read(base/"original/archive-report.json")
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="f43e092ef85a379aa7cb39a69b344cfd978fbe4af1d1dbb71ab9cfccf861bdbe"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==16 and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==16 and not manifest["missing"]
+          assert (runs/"plan.json").read_bytes()==(base/"original/plan.json").read_bytes()
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":16,"provider_requests":0}))
+          PY
+      - name: Reproduce unchanged official scores and supplementary analysis
+        run: |
+          umask 077
+          base="$RUNNER_TEMP/round21-audit"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$base/runs/plan.json"
+          python research/rca_evidence/runtime/native_main_experiment.py score --output "$base/runs" --out "$base/recomputed.json"
+          python - <<'PY'
+          import json,os,sys,hashlib,re
+          from pathlib import Path
+          from collections import Counter
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          sys.path.insert(0,"agents/cloudops_skill_agent")
+          from native_main_experiment import ROOT,arm_path
+          from evaluation import load_ground_truth,prediction_scores
+          base=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
+          read=lambda p:json.loads(p.read_text())
+          plan=read(base/"runs/plan.json")
+          assert read(base/"recomputed.json")==read(base/"original/score.json")
+          print("Reproduced official metrics exactly, no new requests")
+          def tag(x):
+              return x if isinstance(x,str) and re.fullmatch(r"[A-Za-z_][A-Za-z_0-9./-]{0,78}",x) else None
+          def projection(p):
+              if isinstance(p,dict):return [tag(p.get(k)) for k in ("root_cause","fault_object")]
+          def inspect_review(row):
+              try:p=json.loads(row["prompt"].rsplit("\n",1)[-1])
+              except Exception:return dict(packet=False)
+              schema=tag(p.get("schema"))
+              d=dict(schema=schema)
+              try:r=json.loads(row["text"])
+              except Exception:return dict(d,json_parse=False)
+              if not isinstance(r,dict):return dict(d,obj=False)
+              d.update(json_parse=True,packet_match=p.get("packet_id")==r.get("packet_id"),fields=len(r))
+              if schema in ("code_comparison_v2","code_source_hypothesis_v1"):
+                  from code_semantic_review import validate_response as fn,compatible_effect,CAUSES
+                  z={e["id"]:e for e in p["effects"]}
+                  ef=z.get(r.get("effect_id"),{})
+                  q=r.get("effect_quote")
+                  d.update(eligible=bool(ef.get("effect_eligible")),effect_id_ok=bool(ef),
+                      quote_exact=isinstance(q,str) and q in ef.get("text",""),
+                      compatible=bool(ef and compatible_effect(ef,r.get("selected_cause"))),
+                      nfiles=len(p["sources"]),nrows=len(r.get("files") or []),
+                      rationale_chars=len(r.get("rationale") or ""),verdict=tag(r.get("verdict")),
+                      same_cause=[v.get("cause")==r.get("selected_cause") for v in r.get("files",[]) if v.get("cause")],
+                      reason_lengths=[len(v.get("reason") or "") for v in r.get("files",[])],
+                      allowed=[v.get("cause") in CAUSES for v in r.get("files",[]) if v.get("cause")])
+              elif schema in ("joint_incident_final_review_v1","bounded_incident_review_v3","ranked_incident_review_v1"):
+                  from asrs_incident_bounded_review import validate_response as fn,other_indications
+                  a,b=p,r
+                  if schema=="joint_incident_final_review_v1":
+                      from joint_terminal_review import validate as fn
+                      a,b=p["incident"],r.get("incident") or {}
+                      f=r.get("final") or {}
+                      ids=f.get("evidence_ids") or []
+                      ctx=p["final_context"]
+                      from focused_numbered_review import expand_observations
+                      known={s["id"] for v in expand_observations(ctx) if v["status"]=="observed" for s in v["spans"]}
+                      d.update(final_count=len(ids),valid_refs=all(e in known for e in ids),final_verdict=tag(f.get("verdict")),
+                               final_matches=f.get("candidate_id")==ctx["lead"],final_fields=len(f))
+                  checks=b.get("alternative_checks") or []
+                  d.update(inner_packet_match=b.get("packet_id")==a.get("packet_id"),inner_count=len(b),
+                      verdict=tag(b.get("verdict")),material=b.get("material_alternative_present") is True,
+                      witness_count=len(b.get("witness_ids") or []),num_alternatives=len(other_indications(a)),
+                      positions=other_indications(a),check_count=len(checks),
+                      check_types=[type(v.get("span_id")).__name__ for v in checks],
+                      check_span_in_range=[v.get("span_id") in other_indications(a) for v in checks],
+                      witness_in_selected=[v.get("witness_id") in (b.get("witness_ids") or []) for v in checks],
+                      check_lengths=[len(v.get("reason") or "") for v in checks],rationale_chars=len(b.get("rationale") or ""))
+              else:return d
+              stops=[]
+              def trace(frame,event,value):
+                  if event=="return" and value is None and frame.f_code.co_name in ("validate_response","validate_indexed_response","validate","normalize_incident_response"):
+                      stops.append([Path(frame.f_code.co_filename).name,frame.f_lineno])
+                  return trace
+              sys.settrace(trace)
+              try: d["valid"]=fn(p,r) is not None
+              finally:sys.settrace(None)
+              d["stops"]=stops
+              return d
+          for a in plan["assignments"]:
+              case=a["case"]
+              _,category,name=case.split("/")
+              truth=load_ground_truth(ROOT/"process-label/boutique"/category,name)
+              for arm in a["arms"]:
+                  folder=arm_path(base/"runs",case,arm)
+                  result=read(folder/"result.json")
+                  events=read(folder/"reviews.json") if "asrs" in arm else []
+                  rows=[json.loads(l) for l in (folder/"model.jsonl").read_text().splitlines() if l.strip()]
+                  number={v.get("model_call") for e in events for v in e.get("review_attempts",[]) if isinstance(v,dict)}
+                  costs=Counter()
+                  reviews=[]
+                  for row in rows:
+                      u=row.get("usage") or {}
+                      kind="numbered" if row["round"] in number else "semantic" if row.get("request_kind")=="performance_semantic_shadow" else "diag"
+                      costs[kind]+=(u.get("prompt_tokens") or 0)+(u.get("completion_tokens") or 0)
+                      if kind=="diag":continue
+                      try:d=inspect_review(row)
+                      except Exception as exc:d=dict(validation_error=type(exc).__name__)
+                      reviews.append(dict(d,kind=kind,step=row["round"],finish=tag(row.get("finish_reason")),out=u.get("completion_tokens"),
+                          reasoning=(u.get("completion_tokens_details") or {}).get("reasoning_tokens"),chars=len(row.get("text") or "")))
+                  terms=[]
+                  for e in events:
+                      lead=e.get("lead_candidate") or {}
+                      gate=e.get("asrs_decision") or {}
+                      fault=e.get("review_execution_failure") or {}
+                      terms.append(dict(lead=projection(lead),jra=prediction_scores([lead],truth)["JRA"] if lead else None,
+                          gate=tag(gate.get("reason")),phase=tag(e.get("review_phase")),failure=tag(fault.get("status")),
+                          followups=len(e.get("strict_followups",[])),step=e.get("round"),semantic=tag((e.get("performance_semantic_shadow") or {}).get("status"))))
+                  tools=[tag(v.get("action_name")) for v in read(folder/"trace.json")["steps"] if v.get("action_type")=="tool"]
+                  auto=Counter(tag(((x.get("read") or {}).get("receipt") or {}).get("tool")) for x in (read(folder/"advice.json") if "cdea" in arm else []) if x.get("status")=="read")
+                  print(json.dumps(dict(audit=case,arm=arm,status=result["status"],pred=projection((result.get("predictions") or [{}])[0]),
+                        costs=dict(costs),reviews=reviews,term=terms,tools=tools,auto=dict(auto))))
+          PY
+      - name: Remove temporary replay files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round21-audit"
