@@ -356,8 +356,9 @@ class RankedPlan(unittest.TestCase):
             with self.assertRaises(ValueError):
                 exp.make_plan(exp.ROOT,[case],**args,ranked_asrs="true")
             with TemporaryDirectory() as folder:
-                path=Path(folder)
                 for arm in exp.ARMS:
+                    path=Path(folder)/arm
+                    path.mkdir()
                     exp.write_execution(path,arm,new,0,fixture=True)
                     marker=json.loads((path/"execution.json").read_text()).get("asrs_policy_version")
                     self.assertEqual(marker,"ranked_observable_v1" if exp.FLAGS[arm][1] else None)
