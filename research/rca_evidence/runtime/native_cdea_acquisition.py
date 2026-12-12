@@ -563,6 +563,9 @@ class NativeCDEA:
             if all(c.role=="semantic_comparison_input" for c in checks)
             else "declared_native_tests_or_scoped_discovery")
         decision=advice_decision(question,checks,self.tools.remaining,"cdea",contrast_ledger=self.ledger)
+        if hasattr(self.ledger,"semantic_evaluated") and question_continuation is None and comparison_app is None and resume_app is None and not early_effect:
+            from candidate_action_value import apply
+            decision=apply(checks,decision,self.tools.remaining,self.ledger.state["V"])
         record["decision"]=decision
         chosen=next((check for check in checks if check.signature==decision.get("selected")),None)
         if chosen is None:
@@ -579,6 +582,10 @@ class NativeCDEA:
             record["status"]="selected_action_not_currently_admissible"
             return None
         record["selected_basis"] = acquisition_basis(chosen)
+        if hasattr(self.ledger,"semantic_evaluated"):
+            from candidate_action_value import obligations
+            record["selected_basis"]["candidate_obligations"]=[dict(candidate=h,condition=k)
+                for h,k in obligations(chosen,checks,self.tools.remaining)]
         question_group=None
         if question.startswith("CDEA diagnostic question: "):
             available={c.signature for c in checks}

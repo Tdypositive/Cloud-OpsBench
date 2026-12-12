@@ -105,7 +105,10 @@ def attach_action_feedback(record, ledger):
     effect=matches[0]["effect"]
     declared=set(record.get("selected_basis",{}).get("declared_tests",[]))
     matched=sorted(declared & {x["condition"] for x in effect["attributed"]})
+    intended={(x["candidate"],x["condition"]) for x in record.get("selected_basis",{}).get("candidate_obligations",[])}
+    actual={(x["candidate"],x["condition"]) for x in effect["attributed"] if "candidate" in x}
     record["actual_diagnostic_effect"]=dict(effect=effect,
+        declared_candidate_matches=[dict(candidate=h,condition=k) for h,k in sorted(intended & actual)],
         declared_condition_type_matches=matched,
         declaration_scope="condition_type_only_not_candidate_resolution",
         comparison_is_not_exclusion=True)

@@ -41,6 +41,7 @@ def mechanism_pool(checks, remaining):
                 read_groups=tuple(g for g in c.read_groups if g in local),
                 decision_groups=tuple(g for g in c.decision_groups if g in local),
                 condition_groups=tuple(x for x in c.condition_groups if x[:2] in local),
+                candidate_groups=tuple(x for x in c.candidate_groups if x[:2] in local),
                 competition_groups=tuple(x for x in c.competition_groups if x[:2] in local)))
     return result, "complete_declared_mechanism_or_linkage_tests"
 

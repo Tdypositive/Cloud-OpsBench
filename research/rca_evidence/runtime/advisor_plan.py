@@ -132,6 +132,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
     """
     from asrs_relations import assess_relation, Obligation, historical_creation_pattern
     pool, groups, refs, decision_groups, condition_groups, competition_groups = {}, {}, {}, {}, {}, {}
+    candidate_groups = {}
     # Before submission there is no proposed lead. A fully locally
     # supported anchor may have X refuted by another live explanation;
     # that does not invalidate its own local evidence.
@@ -257,6 +258,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                 if certificate_test or (not identity_discovery and info.get("read_goal_kind") == "local_link_test"):
                     decision_groups.setdefault(key, set()).update(admitted_groups)
                 condition_groups.setdefault(key,set()).update((g,goal,k) for g,goal in admitted_groups for k in targets)
+                candidate_groups.setdefault(key,set()).update((g,goal,candidate.identity,k) for g,goal in admitted_groups for k in targets)
                 if (targets or certificate_test) and not identity_discovery:
                     competition_groups.setdefault(key,set()).update((g,goal,p) for g,goal in admitted_groups for p in pairs)
                 refs.setdefault(key, set()).update(basis)
@@ -283,6 +285,8 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                                                    key=lambda g: (sorted(g[0]), sorted(g[1])))),
                       condition_groups=tuple(sorted(condition_groups.get(key, ()),
                                                    key=lambda g: (sorted(g[0]), sorted(g[1]), g[2]))),
+                      candidate_groups=tuple(sorted(candidate_groups.get(key, ()),
+                                                   key=lambda g: (sorted(g[0]), sorted(g[1]), g[2], g[3]))),
                       competition_groups=tuple(sorted(competition_groups.get(key, ()),
                                                    key=lambda g: (sorted(g[0]), sorted(g[1]), g[2]))))
               for key in sorted(pool)]

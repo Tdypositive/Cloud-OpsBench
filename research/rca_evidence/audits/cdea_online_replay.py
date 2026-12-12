@@ -16,6 +16,11 @@ from asrs_snapshot import evaluate_snapshot_candidates
 def run(root):
     plan=json.loads((root/"plan.json").read_text())
     total=Counter()
+    effects=Counter()
+    native_effects=Counter()
+    automatic_effects=Counter()
+    yield_prefixes=0
+    from adaptive_intervention import decide
     with engine(ROOT) as rt:
         rules=rt.component.load_rules()
         for a in plan["assignments"]:
@@ -32,6 +37,13 @@ def run(root):
                     ledger.append(SimpleNamespace(step_id=o["step"],action_name=o["tool"],
                         action_input=o["arguments"],observation=o["observation"],error=o["error"]))
                     assert ledger.entries[-1]==e
+                    action=ledger.actions[-1]
+                    outcome=action["effect"]["outcome"]
+                    effects[outcome]+=1
+                    (native_effects if e["step"]>0 else automatic_effects)[outcome]+=1
+                    if e["step"]>0:
+                        step=SimpleNamespace(step_id=e["step"],action_type="tool",error=o["error"])
+                        yield_prefixes+=int(decide(ledger,[step])["mode"]=="yield")
                     assert ledger.state["E"]==[r["step"] for r in ledger.entries]
                     for row in ledger.state["Q"].values():
                         for finding in row["conditions"].values():
@@ -45,7 +57,10 @@ def run(root):
                 print(json.dumps({"arm":arm,"case":a["case"],"reads":len(records),"outcomes":counts,
                     "candidates":len(s["H"]),"relations":len(s["R"]),"gaps":len(s["G"]),
                     "signal_count":sum("retransmission" in f for f in s["F"])}))
+    assert sum(effects.values())==sum(total.values())==sum(native_effects.values())+sum(automatic_effects.values())
     print(json.dumps(dict(verified_receipts=sum(total.values()),observed_deltas=total,model_requests=0)))
+    print(json.dumps(dict(receipt_effect_audit=True,native_effects=native_effects,automatic_effects=automatic_effects,
+        hypothetical_immediate_native_yield_prefixes=yield_prefixes,changed_trajectory_estimated=False,model_requests=0)))
 
 
 if __name__=="__main__":

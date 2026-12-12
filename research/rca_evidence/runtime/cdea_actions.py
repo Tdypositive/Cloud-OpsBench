@@ -22,6 +22,7 @@ class Check:
     decision_groups: tuple = ()
     condition_groups: tuple = ()
     competition_groups: tuple = ()
+    candidate_groups: tuple = ()
 
     @property
     def signature(self):
