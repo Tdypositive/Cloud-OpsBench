@@ -28,7 +28,9 @@ def extraction_prompt(visible):
           "([{\"ref\": integer, \"quote\": \"exact unique verbatim text from that observation\"}]). "
           "Use only actual Step numbers or automatic receipt refs listed here: "
         + json.dumps(refs,separators=(",",":"))
-        + ". Prefer at most two material items; omit if none. Interpretations are tentative, not verified facts. "
+        + ". Use the exact public fault_object and root_cause values from the existing diagnosis contract when applicable; "
+          "otherwise keep the interpretation tentative. Prefer at most two material items; omit if none. "
+          "Interpretations are tentative, not verified facts. "
           "Never invent quotes, claim an absent observation excludes a cause, or change the Action/Action Input format.")
 
 

@@ -184,7 +184,7 @@ def main():
                     from semantic_fact_proposals import MARKER
                     quote=next(line for line in alert_raw.splitlines() if line.strip() and alert_raw.count(line)==1)
                     assert quote in prompt
-                    rows=[dict(object=target,mechanism="fixture mechanism",interpretation="fixture only",condition="M",direction="supports",citations=[dict(ref=ref,quote=quote)]) for ref in (1,999)]
+                    rows=[dict(object=target,mechanism=causes[0],interpretation="fixture only",condition="M",direction="supports",citations=[dict(ref=ref,quote=quote)]) for ref in (1,999)]
                     content=content.replace("\nAction:","\n"+MARKER+json.dumps(rows)+"\nAction:",1)
                 if action=="__invalid_missing__":
                     content="I need further source inspection."
@@ -486,6 +486,12 @@ def main():
                 assert sem["historical_proposals"]==1 and not sem["decision_authority"]
                 assert sem["active_proposals"]+len(sem["quarantined"])==1
                 assert all(h["verdicts"]["M"]=="unknown" for h in sem["H_proposed"].values())
+                for h in sem["H_proposed"].values():
+                    assert h["canonical_status"]=="mapped"
+                    identity=h["canonical_identity"]
+                    assert audit["state"]["V"][identity]=={k:v["verdict"] for k,v in h["independent_conditions"].items()}
+                    assert all(e["semantic_entailment"]=="unverified" for e in h["edges"])
+                assert len(audit["semantic_updates"])==len(diagnostics)
                 print(json.dumps({"semantic_shadow_native":mode,"bound_proposals":1,"rejected_future_refs":1,"extra_model_requests":0}))
             print(json.dumps({"online_native":mode,"frames":len(audit["frames"]),"receipts":len(audit["state"]["A"])}))
         if selective and asrs:

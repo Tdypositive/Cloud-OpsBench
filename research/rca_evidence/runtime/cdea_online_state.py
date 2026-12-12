@@ -67,7 +67,7 @@ def transitions(before, after):
 
 class OnlineLedger(EvidenceLedger):
     """Update after each real read, including intermediate automatic batch members."""
-    def __init__(self, namespace, component=None, rules=None):
+    def __init__(self, namespace, component=None, rules=None, candidate_catalog=None):
         super().__init__(namespace)
         self.component, self.rules = component, rules or {}
         self.evaluated = []
@@ -78,10 +78,22 @@ class OnlineLedger(EvidenceLedger):
         self.previous_request = 0
         from semantic_fact_state import TentativeState
         self.tentative = TentativeState()
+        self.candidate_catalog = candidate_catalog
+        self.semantic_updates = []
+
+    def semantic_view(self):
+        from semantic_candidate_check import evaluate_semantic
+        semantic = self.tentative.project(self.entries)
+        extra = evaluate_semantic(self, semantic, self.evaluated, self.candidate_catalog, self.component, self.rules)
+        return semantic, evaluate(self.evaluated + extra)
 
     def update_semantics(self, proposals):
+        previous = self.state["V"]
         self.tentative.update(proposals)
-        self.state["semantic"] = self.tentative.project(self.entries)
+        semantic, (questions, values, gaps) = self.semantic_view()
+        self.state.update(semantic=semantic, H=sorted(values), Q=questions, V=values, G=gaps)
+        self.semantic_updates.append(dict(prefix=len(self.entries), changes=transitions(previous, values),
+            added=sorted(set(values)-set(previous)), removed=sorted(set(previous)-set(values))))
 
     def append(self, step):
         super().append(step)
@@ -93,7 +105,7 @@ class OnlineLedger(EvidenceLedger):
             self.seen.add(identity)
         previous = self.state
         self.evaluated = evaluate_snapshot_candidates(self, [], self.component, self.rules, observable=True)
-        questions, values, gaps = evaluate(self.evaluated)
+        semantic, (questions, values, gaps) = self.semantic_view()
         facts, conflicts = alert_facts(self)
         place = placement_context(self)
         relations = [dict(app=app, node=node, refs=place["basis_refs"], kind="displayed_placement")
@@ -176,7 +188,7 @@ class OnlineLedger(EvidenceLedger):
                           comparisons=comparisons, conflicts=conflicts, sources=coverage,
                           conflicting_pods=place["conflicting_pod_count"])
         if self.tentative.proposals:
-            self.state["semantic"] = self.tentative.project(self.entries)
+            self.state["semantic"] = semantic
 
     def project(self, acquisition, remaining_models, stalled):
         """Recheck capability on each request. Never freeze a tool or a candidate."""
@@ -230,7 +242,8 @@ class OnlineLedger(EvidenceLedger):
             record = origins.get(a["ref"])
             origin = "native" if a["ref"]>0 else "cdea" if record else "other_automatic"
             actions.append(dict(a, origin=origin, goal=(record or {}).get("diagnostic_question")))
-        return dict(policy=POLICY, frames=self.frames, state=dict(self.state, A=actions))
+        return dict(policy=POLICY, frames=self.frames, state=dict(self.state, A=actions),
+                    semantic_updates=self.semantic_updates)
 
 
 def verify_delivery(trace, ledger, result, enabled):

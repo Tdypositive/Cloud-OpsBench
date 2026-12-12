@@ -93,7 +93,11 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             metadata={"namespace":namespace,"query":query,"fault_category":category,"model_name":model})
         if stateful_cdea:
             from cdea_online_state import OnlineLedger
-            ledger=OnlineLedger(namespace,runtime.component,runtime.component.load_rules())
+            from runtime.contracts import root_cause_list_str, VALID_NODES, SYSTEM_VALID_SERVICES, SYSTEM_VALID_NAMESPACES
+            from semantic_candidate_check import public_catalog
+            system_key=native.TOOL_SYSTEM[system]
+            catalog=public_catalog(root_cause_list_str,VALID_NODES,SYSTEM_VALID_SERVICES[system_key],SYSTEM_VALID_NAMESPACES[system_key])
+            ledger=OnlineLedger(namespace,runtime.component,runtime.component.load_rules(),candidate_catalog=catalog)
         else:
             ledger=EvidenceLedger(namespace)
         tools=ChargedNativeTools(native.ToolExecutor(registry),settings["tools"])
