@@ -44,3 +44,54 @@ def scope_comparison(question, verdicts):
     if "observability" in q:
         q["observability"].pop("context_channels",None)
     return q
+
+
+def reconsideration(ledger,recent,questions):
+    """Advisory checkpoint on a new source read while a scope question is unresolved.
+
+    Reuse the existing network-scope admission and independent-anchor
+    predicates; do not claim a native investigation is irrelevant, block
+    it, or infer that a missing measurement refutes a candidate. This
+    adapter applies only to questions with validated capability metadata.
+    """
+    observed={e["step"]:e for e in ledger.entries
+              if e["status"]=="observed" and not e.get("error")}
+    source_refs=[a["ref"] for a in recent if a["ref"]>0
+                 and a["ref"] in observed
+                 and a["tool"] in ("ListCodeFiles","GetSourceCode")
+                 and a["effect"]["outcome"] not in ("repeat","unavailable")]
+    if not source_refs:
+        return []
+    from cdea_diagnostic_goals import network_only_scopes
+    context_only=network_only_scopes(ledger)
+    if not context_only:
+        return []
+    rows=[]
+    for q in questions:
+        capabilities=q.get("observability",{})
+        direct=capabilities.get("direct_discriminators",{})
+        if (q.get("goal")!="explain_network_scope_and_mechanism" or not direct
+                or any(s!="no_validated_acquisition_path" for s in direct.values())
+                or capabilities.get("placement_acquisition") not in
+                    ("observed_context_not_fault_localization","no_current_novel_context_path")):
+            continue
+        basis=q.get("basis_refs",[])
+        if not basis or not set(basis)<=observed.keys():
+            continue
+        targets={f["target"][4:] for f in ledger.state["F"]
+                 if f.get("window")==q.get("window")
+                 and f.get("target","").startswith("app/")}
+        for ref in source_refs:
+            app=observed[ref]["args"].get("app_name")
+            if app not in context_only or app not in targets:
+                continue
+            # Independently supported local mechanisms or linkage may make
+            # source investigation material even without a typed effect.
+            if any(h.partition("@")[2]=="app/"+app and
+                   v.get("B")=="supported" and any(v.get(k)=="supported" for k in "ML")
+                   for h,v in ledger.state["V"].items()):
+                continue
+            rows.append(dict(goal=q["goal"],basis_refs=basis,source_ref=ref,target="app/"+app,
+                             missing_validated_discriminators=sorted(direct),
+                             scope="no_independent_local_anchor_recognized_by_current_planner"))
+    return rows

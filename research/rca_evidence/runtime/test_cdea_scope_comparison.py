@@ -63,3 +63,64 @@ class ScopeComparisonTests(unittest.TestCase):
         self.compare()
         diagnostic_question_prompt(self.ledger,self.fx.registry,10)
         self.assertEqual(before,self.ledger.state)
+
+
+class ReconsiderationTests(unittest.TestCase):
+    setUp=ScopeComparisonTests.setUp
+
+    def placed(self):
+        add(self.ledger,"GetResources",self.fx.labels,self.fx.label_raw)
+        add(self.ledger,"GetResources",self.fx.wide,self.fx.wide_raw)
+
+    def read_source(self):
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo\n")
+
+    def inspect(self):
+        from cdea_scope_comparison import reconsideration
+        return reconsideration(self.ledger,self.ledger.actions[-1:],
+            diagnostic_questions(self.ledger,self.fx.registry,10))
+
+    def test_source_expansion_has_a_scoped_advisory(self):
+        self.placed()
+        self.read_source()
+        rows=self.inspect()
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["source_ref"],4)
+        self.assertEqual(rows[0]["basis_refs"],[1])
+        self.assertEqual(rows[0]["target"],"app/demo")
+        self.assertTrue(rows[0]["missing_validated_discriminators"])
+        from types import SimpleNamespace
+        acquisition=SimpleNamespace(registry=self.fx.registry,tools=SimpleNamespace(remaining=10))
+        before=dict(self.ledger.state["V"])
+        prompt=self.ledger.project(acquisition,5,set())
+        self.assertIn("scope_reconsideration",prompt)
+        self.assertEqual(before,self.ledger.state["V"])
+        self.assertEqual(len(self.ledger.entries),4)
+        self.assertNotIn("scope_reconsideration",self.ledger.project(acquisition,4,set()))
+
+    def test_missing_placement_and_unrelated_scope_not_flagged(self):
+        self.read_source()
+        self.assertEqual(self.inspect(),[])
+        self.placed()
+        add(self.ledger,"GetSourceCode",{"app_name":"unrelated","file_path":"main.go"},"package other\n")
+        self.assertEqual(self.inspect(),[])
+
+    def test_independent_local_anchor_and_actual_discriminator_preserve_exploration(self):
+        from unittest.mock import patch
+        from cdea_scope_comparison import reconsideration
+        self.placed()
+        self.read_source()
+        with patch("cdea_diagnostic_goals.independently_grounded_comparison",return_value=True):
+            self.assertEqual(self.inspect(),[])
+        questions=diagnostic_questions(self.ledger,self.fx.registry,10)
+        q=next(q for q in questions if q["goal"]=="explain_network_scope_and_mechanism")
+        q["observability"]["direct_discriminators"]["path_scoped_network_delay"]="admitted"
+        self.assertEqual(reconsideration(self.ledger,self.ledger.actions[-1:],questions),[])
+
+    def test_repeat_or_unavailable_not_new_direction(self):
+        self.placed()
+        self.read_source()
+        self.read_source()
+        self.assertEqual(self.inspect(),[])
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"other.go"},"",error="unavailable")
+        self.assertEqual(self.inspect(),[])

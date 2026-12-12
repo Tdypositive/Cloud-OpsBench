@@ -56,6 +56,7 @@ def case_replay(root,case,arm):
         acquisition=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules())
         adapter=SemanticSidecarParser(native.OutputParser())
         pos=0
+        last_prompt_prefix=0
 
         def advance(target):
             nonlocal pos
@@ -110,6 +111,14 @@ def case_replay(root,case,arm):
                 print(json.dumps(dict(case=case,request=step["step_id"],pairs=len(pairs),
                                       bound_pairs=len(bound),planning_status=status)))
             advance(intervention["tool_calls_after"])
+            from cdea_diagnostic_goals import diagnostic_questions
+            from cdea_scope_comparison import reconsideration
+            events=reconsideration(ledger,ledger.actions[last_prompt_prefix:],
+                diagnostic_questions(ledger,registry,tools.remaining))
+            last_prompt_prefix=len(ledger.actions)
+            counts["scope_reconsideration_prefixes"]+=bool(events)
+            if events:
+                print(json.dumps(dict(case=case,request=step["step_id"],reconsideration=events)))
             if step.get("action_type")=="invalid":
                 raw=step.get("raw_model_output") or ""
                 original=native.OutputParser().parse(raw)
