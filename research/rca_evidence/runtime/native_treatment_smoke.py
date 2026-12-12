@@ -25,7 +25,10 @@ def main():
     protocol_override=os.environ.get("RCA_TEST_SHARED_OUTPUT_PROTOCOL")
     shared_protocol=protocol_override!="0"
     protocol_kwargs={} if protocol_override is None else {"shared_output_protocol":shared_protocol}
-    adaptive_plan=os.environ.get("RCA_NATIVE_ADAPTIVE_ASRS_FIXTURE")=="1"
+    subset_plan=os.environ.get("RCA_NATIVE_TWO_ARM_FIXTURE")=="1"
+    if subset_plan and mode not in ("cdea","combined"):
+        raise ValueError("Two-arm fixture requires CDEA or combined mode")
+    adaptive_plan=os.environ.get("RCA_NATIVE_ADAPTIVE_ASRS_FIXTURE")=="1" or subset_plan
     ranked_plan=os.environ.get("RCA_NATIVE_RANKED_ASRS_FIXTURE")=="1" or adaptive_plan
     mode=sys.argv[1]
     assert mode in {"baseline","cdea","asrs","combined"}
@@ -219,7 +222,9 @@ def main():
                     result=treatment(ROOT,case,out,cdea=cdea,asrs=asrs,model=fixture_model,
                         temperature=temperature,qwen=qwen,sdk=sdk,
                         settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},
-                        best_effort=ranked_plan and asrs,adaptive_review=adaptive_plan and asrs,**protocol_kwargs)
+                        best_effort=ranked_plan and asrs,adaptive_review=adaptive_plan and asrs,
+                        joint_review=subset_plan and asrs,bounded_code_review=subset_plan and asrs,
+                        focused_cdea=subset_plan and cdea,**protocol_kwargs)
         verify_isolation(isolation)
         diagnostics=[kw for kind,kw in calls if kind=="diagnostic"]
         reference=[kw for kind,kw in ref_calls if kind=="diagnostic"]
@@ -439,11 +444,14 @@ def main():
         arm=ARMS[("baseline","cdea","asrs","combined").index(mode)]
         plan=make_plan(ROOT,[case],cohort_digest=None,model=fixture_model,temperature=temperature,
             qwen=qwen,settings={"tools":20,"models":20,"diagnostic_tokens":diagnostic_tokens,"review_tokens":review_tokens},seed=1,
-            ranked_asrs=ranked_plan,adaptive_asrs=adaptive_plan,**protocol_kwargs)
+            ranked_asrs=ranked_plan,adaptive_asrs=adaptive_plan,joint_asrs=subset_plan,bounded_asrs=subset_plan,
+            focused_cdea=subset_plan,selected_arms=(ARMS[1],ARMS[3]) if subset_plan else None,**protocol_kwargs)
         write_execution(out,arm,plan,0,fixture=True)
         checked=arm_record(out,case,arm,plan,allow_fixture=True)
         assert checked["model_calls"]==result["model_calls"]
-        policy=("adaptive_observable_v1" if adaptive_plan else "ranked_observable_v1") if ranked_plan and asrs else None
+        policy=("bounded_observable_v1" if subset_plan else "adaptive_observable_v1" if adaptive_plan else "ranked_observable_v1") if ranked_plan and asrs else None
+        if subset_plan:
+            assert checked["cdea_policy_version"]==result["cdea_policy_version"]=="focused_progress_v1"
         assert checked.get("asrs_policy_version")==policy
         assert result.get("asrs_policy_version")==policy
         try:
