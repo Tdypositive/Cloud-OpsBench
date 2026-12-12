@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pilot:
-    # Disabled until a separate explicit user authorization commit.
-    if: ${{ false }}
+    # Explicitly authorized once for the frozen four-case single-arm plan.
+    if: github.run_attempt == 1 && github.event.before == 'c109634daf5bd502661414ce8880fa8f9590d847'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
