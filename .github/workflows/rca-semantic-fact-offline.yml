@@ -1,0 +1,29 @@
+name: Semantic proposal admission offline gate
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-semantic-fact-offline.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify protected originals and offline semantic admission
+        run: |
+          git diff --exit-code 94dbb6b7757766ea0119b46a6e9677abae280d56 HEAD -- agents benchmark process-label
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_semantic_fact_proposals.py' -v
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'

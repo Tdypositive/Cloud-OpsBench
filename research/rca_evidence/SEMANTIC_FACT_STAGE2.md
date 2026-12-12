@@ -1,0 +1,25 @@
+# Stage 2: Semantic fact admission (offline prototype)
+
+This stage adds a source-bound proposal contract, not a new stopping policy.
+The existing seven-tuple and live runtime remain unchanged until the actual
+native delivery, history-prefix replay and structured output compatibility
+tests pass. No extra model calls are needed by the prototype.
+
+- S04/S12: optional one-line JSON within parsed Thought, containing object,
+  mechanism, interpretation, condition, direction and exact quote citations.
+  A citation must bind uniquely to an observed receipt that was visible before
+  the model produced the proposal; hash and offsets are recorded.
+- H02/H03: candidate and claimed evidence edges remain tentative. Duplicate
+  content cannot be treated as independent evidence.
+- S07/H08: four-valued combination is limited to independently validated active
+  evidence; citation matching alone does not establish semantic entailment.
+  A cited source configuration does not by itself establish actual execution,
+  incident causality, or exclusion of competitors.
+
+Next gate: verify the actual native parser and prompt-prefix boundary, capture
+explicit proposals without changing native Action/Action Input, then replay
+actual historical model responses separately from structured fixtures. Historic
+free-text responses without structured citations must not be counted as
+rejected or fabricated evidence. Measure coverage, citation correctness, and
+semantic correctness separately. Integrate into online state only after that
+gate. Keep original agent, benchmark, scoring and ASRS unchanged.
