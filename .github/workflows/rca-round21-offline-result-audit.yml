@@ -163,6 +163,83 @@ jobs:
                     "terminal_events":terminal,"requests":requests,"native_reads":native,"auto_reads":autos}},sort_keys=True))
           print(json.dumps({"audited_runs":16,"provider_requests":0,"posthoc_draft_JRA_is_not_official_score":True}))
           PY
+      - name: Explain exact failed structured response checks without printing private content
+        run: |
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          from collections import Counter
+          sys.path.insert(0,"research/rca_evidence/runtime")
+          from native_main_experiment import ARMS,FLAGS,arm_path
+          from asrs_incident_bounded_review import other_indications,comparisons_valid,source_context_valid,validate_indexed_response
+          from performance_semantic_review import digest
+          from incident_path_witness import witnesses
+          base=Path(os.environ["RUNNER_TEMP"])/"round21-audit"
+          plan=json.loads((base/"runs/plan.json").read_text())
+          failures=0
+          for a in plan["assignments"]:
+              for arm in ARMS:
+                  path=arm_path(base/"runs",a["case"],arm)
+                  journal=[json.loads(l) for l in (path/"model.jsonl").read_text().splitlines() if l.strip()]
+                  events=json.loads((path/"reviews.json").read_text()) if FLAGS[arm][1] else []
+                  numbered={r["model_call"] for e in events for r in e.get("review_attempts",[]) if isinstance(r,dict) and type(r.get("model_call")) is int}
+                  totals={}
+                  for r in journal:
+                      kind="semantic" if r.get("request_kind")=="performance_semantic_shadow" else "numbered" if r["round"] in numbered else "diagnostic"
+                      g=totals.setdefault(kind,{"requests":0,"prompt":0,"completion":0,"reasoning":0,"reasoning_usage_missing":0})
+                      u=r.get("usage") or {}
+                      g["requests"]+=1
+                      g["prompt"]+=u.get("prompt_tokens") or 0
+                      g["completion"]+=u.get("completion_tokens") or 0
+                      detail=u.get("completion_tokens_details") or {}
+                      rt=detail.get("reasoning_tokens") if isinstance(detail,dict) else None
+                      if type(rt) is int:g["reasoning"]+=rt
+                      else:g["reasoning_usage_missing"]+=1
+                  print(json.dumps({"round21_token_breakdown":{"case":a["case"],"arm":arm,"by_kind":totals}},sort_keys=True))
+                  for e in events:
+                      fail=e.get("review_execution_failure") or {}
+                      if fail.get("status")!="semantic_review_invalid_response":continue
+                      failures+=1
+                      row=next(r for r in journal if r["round"]==fail["request_round"])
+                      p=json.loads(row["prompt"].rsplit("\n",1)[-1])
+                      assert p["schema"]=="bounded_incident_review_v3"
+                      raw=row.get("text")
+                      try:v=json.loads(raw)
+                      except (TypeError,ValueError):
+                          print(json.dumps({"invalid_review":{"case":a["case"],"arm":arm,"round":row["round"],"json_parse":False,"text_chars":len(raw or "")}}))
+                          continue
+                      if not isinstance(v,dict):
+                          print(json.dumps({"invalid_review":{"case":a["case"],"arm":arm,"round":row["round"],"json_parse":True,"object":False}}))
+                          continue
+                      others=other_indications(p)
+                      fields={"packet_id","verdict","witness_ids","material_alternative_present","rationale"}|({"alternative_checks"} if others else set())
+                      ws=p["incident_path_witnesses"]
+                      ids=v.get("witness_ids")
+                      checks=v.get("alternative_checks")
+                      valid_ids=isinstance(ids,list) and all(type(i) is int and 1<=i<=len(ws) for i in ids) and len(set(ids))==len(ids)
+                      projected=[dict(w,witness_id=i+1) for i,w in enumerate(witnesses(p["observations"],p["candidate"].partition("@app/")[2]))]
+                      verdict=v.get("verdict")
+                      # Print only fixed schema field names and numeric/boolean metadata.
+                      display_keys=fields|{"alternative_checks"}
+                      scalar_ids=lambda x:[i if type(i) is int else type(i).__name__ for i in x] if isinstance(x,list) else type(x).__name__
+                      comparison_details=[]
+                      if isinstance(checks,list):
+                          for x in checks:
+                              comparison_details.append({"object":isinstance(x,dict),"span_id":x.get("span_id") if isinstance(x,dict) and type(x.get("span_id")) is int else None,"witness_id":x.get("witness_id") if isinstance(x,dict) and type(x.get("witness_id")) is int else None,"fields_exact":isinstance(x,dict) and set(x)=={"span_id","witness_id","reason"},"reason_chars":len(x["reason"].strip()) if isinstance(x,dict) and isinstance(x.get("reason"),str) else None})
+                      d={"case":a["case"],"arm":arm,"round":row["round"],"json_parse":True,"object":True,
+                         "packet_id_match":v.get("packet_id")==p["packet_id"],"packet_digest_valid":p["packet_id"]==digest({k:z for k,z in p.items() if k!="packet_id"}),
+                         "source_context_valid":source_context_valid(p),"missing_fields":sorted(fields-set(v)),"unknown_field_count":len(set(v)-display_keys),"exact_fields":set(v)==fields,
+                         "verdict":verdict if verdict in ("incident_association_supported","undetermined") else "unknown_enum",
+                         "material_alternative_present":v.get("material_alternative_present") if type(v.get("material_alternative_present")) is bool else "not_boolean",
+                         "rationale_chars":len(v["rationale"].strip()) if isinstance(v.get("rationale"),str) else None,
+                         "witness_count":len(ws),"witness_catalogue_valid":ws==projected,"witness_ids":scalar_ids(ids),"witness_ids_valid":valid_ids,
+                         "required_alternative_span_ids":others,"comparison_details":comparison_details,"alternative_checks_is_empty":checks==[],
+                         "comparisons_valid":comparisons_valid(checks,others,ids) if others and valid_ids else None,
+                         "validator_accepts":validate_indexed_response(p,v) is not None}
+                      print(json.dumps({"invalid_review":d},sort_keys=True))
+          assert failures==2
+          print(json.dumps({"exact_invalid_responses_audited":failures,"new_model_requests":0}))
+          PY
       - name: Remove private replay plaintext
         if: always()
         run: rm -rf "$RUNNER_TEMP/round21-audit"
