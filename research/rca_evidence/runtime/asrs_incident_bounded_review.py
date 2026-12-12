@@ -9,6 +9,7 @@ from hashlib import sha256
 import re
 
 from performance_semantic_review import digest
+import asrs_ranked_stop as ranked
 from asrs_source_only_stop import terminal_source_assessment
 
 INCIDENT_TOOLS=frozenset({"GetAlerts","GetErrorLogs","GetRecentLogs","DescribeResource"})
@@ -41,11 +42,13 @@ def incident_observations(ledger,symptom):
         return {"status":"incident_context_limit","observations":None}
     return {"status":"ready","observations":rows}
 
-def prepare(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict_followups=()):
+def prepare(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict_followups=(),best_effort=False):
     grade=terminal_source_assessment(ledger,candidate,info,gate,plan,review,reachability,
                                      strict_followups=strict_followups)
-    if grade is None or grade["grade"] not in {
-            "source_consistent_effect_unverified", "source_multiple_mechanisms_effect_unverified"}:
+    allowed={"source_consistent_effect_unverified", "source_multiple_mechanisms_effect_unverified"}
+    if best_effort is True:
+        allowed.add("source_disagreement_effect_unverified")
+    if grade is None or grade["grade"] not in allowed:
         return {"status":"source_agreement_not_verified","packet":None}
     context=incident_observations(ledger,symptom)
     rows=context["observations"]
@@ -93,6 +96,8 @@ def comparisons_valid(checks, expected, selected):
 
 
 def review_prompt(packet):
+    if packet.get("schema")==ranked.SCHEMA:
+        return ranked.prompt(packet)
     if packet.get("schema")=="bounded_incident_review_v3":
         return contextual_review_prompt(packet)
     if packet.get("schema")=="bounded_incident_review_v2":
@@ -118,6 +123,8 @@ def review_prompt(packet):
         +json.dumps(packet,ensure_ascii=False,sort_keys=True))
 
 def validate_response(packet,response):
+    if isinstance(packet,dict) and packet.get("schema")==ranked.SCHEMA:
+        return ranked.validate(packet,response)
     if isinstance(packet,dict) and packet.get("schema") in {"bounded_incident_review_v2","bounded_incident_review_v3"}:
         return validate_indexed_response(packet,response)
     if (not isinstance(packet,dict) or not isinstance(response,dict)
@@ -277,7 +284,7 @@ def validate_indexed_response(packet,response):
             "native_acceptance_authorized":False}
 
 
-def contextualize_packet(packet,source_packet):
+def contextualize_packet(packet,source_packet,*,best_effort=False):
     """Restore already observed full source, not new or hidden evidence."""
     if not isinstance(source_packet,dict) or source_packet.get("schema")!="code_source_hypothesis_v1":
         return None
@@ -290,6 +297,8 @@ def contextualize_packet(packet,source_packet):
         return None
     body={k:v for k,v in indexed.items() if k!="packet_id"}
     body["schema"]="bounded_incident_review_v3"
+    if best_effort is True and body["source_indications"] and len(other_indications(body)) == len(body["source_indications"]):
+        body["schema"]=ranked.SCHEMA
     body["source_context"]=source_packet
     if not source_context_valid(body):
         return None
@@ -337,6 +346,8 @@ def source_context_valid(packet):
         text="\n".join(l[1] for l in lines[start-1:end])
         if text!=span.get("source_span") or sha256(text.encode()).hexdigest()!=span.get("source_span_sha256"):
             return False
+    if packet.get("schema")==ranked.SCHEMA:
+        return lead in CAUSES and all(cause != lead for ref, cause in seen)
     return any(cause == lead for ref, cause in seen)
 
 
@@ -379,7 +390,7 @@ def contextual_review_prompt(packet):
         +json.dumps(packet,ensure_ascii=False,sort_keys=True))
 
 
-def acceptance_input(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict_followups=()):
+def acceptance_input(ledger,candidate,info,gate,plan,review,reachability,*,symptom,strict_followups=(),best_effort=False):
     """Restrict the live experiment to typed indirect incident witnesses.
 
     The broader direct-observation shadow study is not an acceptance route.
@@ -389,14 +400,14 @@ def acceptance_input(ledger,candidate,info,gate,plan,review,reachability,*,sympt
     if incident_dependency_inquiries(ledger,candidate.identity.partition("@app/")[2]):
         return {"status":"incident_dependency_input_pending","packet":None}
     prepared=prepare(ledger,candidate,info,gate,plan,review,reachability,
-                     symptom=symptom,strict_followups=strict_followups)
+                     symptom=symptom,strict_followups=strict_followups,best_effort=best_effort)
     packet=prepared["packet"]
     if packet is not None and not packet["incident_path_witnesses"]:
         return {"status":"no_validated_directed_incident_witness","packet":None}
     if packet is not None:
         from code_semantic_review import prepare_packet
         source_packet=prepare_packet(ledger,candidate,info,source_only=True)["packet"]
-        packet=contextualize_packet(packet,source_packet)
+        packet=contextualize_packet(packet,source_packet,best_effort=best_effort)
         if packet is None:
             return {"status":"invalid_contextual_incident_packet","packet":None}
         return dict(prepared,packet=packet)

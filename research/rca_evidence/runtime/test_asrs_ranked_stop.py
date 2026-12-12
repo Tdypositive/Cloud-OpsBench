@@ -1,0 +1,199 @@
+"""Provider-free tests for the optional ASRS policy and the actual submit hook."""
+from copy import deepcopy
+from dataclasses import replace
+import sys
+from types import SimpleNamespace as NS
+import unittest
+from unittest.mock import patch
+
+import asrs_incident_bounded_review as incident
+import asrs_ranked_stop as ranked
+import test_evidence_progress as fixtures
+import test_cdea_diagnostic_goals as goals
+from asrs_decision import Finding
+from asrs_node_scope import assess_nodes
+from asrs_snapshot import evaluate_snapshot
+from snapshot_read_plan import snapshot_read_plan
+from test_asrs_code_defect import add
+
+
+class RankedStop(unittest.TestCase):
+    def setUp(self):
+        self.test = fixtures.MultiMechanism()
+        self.test.setUp()
+        self.fx = self.test.fx
+        self.source = self.test.review(self.test.rows[1:])
+        self.packet = self.prepare()["packet"]
+        self.response = dict(packet_id=self.packet["packet_id"], verdict="best_supported",
+            material_alternative_present=False, rationale="The loop can block completion.",
+            lead_span=dict(ref=3, line_start=2, line_end=2, quote="for {}"), witness_ids=[1],
+            alternative_checks=[dict(span_id=1, witness_id=1, reason="Bounded wait vs no exit.")])
+
+    def prepare(self, **kwargs):
+        f = self.fx
+        return incident.acceptance_input(f.ledger, kwargs.get("candidate", f.c), f.i,
+            kwargs.get("gate", f.gate), f.plan, kwargs.get("source", self.source), f.reach,
+            symptom="Timeout", best_effort=kwargs.get("enabled", True))
+
+    def test_opt_in_and_prior_disagreement_only(self):
+        self.assertIsNone(self.prepare(enabled=False)["packet"])
+        self.assertEqual(self.packet["schema"], ranked.SCHEMA)
+        self.assertIn("lead_span", incident.review_prompt(self.packet))
+        mixed = self.prepare(source=self.test.review(self.test.rows))["packet"]
+        self.assertEqual(mixed["schema"], "bounded_incident_review_v3")
+        self.assertIsNone(incident.validate_response(mixed, self.response))
+        self.assertIsNone(self.prepare(source=self.fx.review(None))["packet"])
+
+    def test_rank_never_establishes_causal_conditions(self):
+        result = incident.validate_response(self.packet, self.response)
+        self.assertFalse(result["native_acceptance_authorized"])
+        self.assertFalse(incident.acceptance_qualified(self.packet, result))
+        self.assertFalse(ranked.qualified(self.packet, result))
+        result["status"] = "structurally_valid_incident_assessment"
+        self.assertTrue(ranked.qualified(self.packet, result))
+        self.assertFalse(ranked.qualified(self.packet, dict(result, source_span_sha256="changed")))
+        self.assertEqual([self.fx.c.conditions[k] for k in "MLX"], ["unknown"]*3)
+
+    def test_uncertainty_is_distinct_from_refutation(self):
+        for verdict in ("undetermined","refuted"):
+            response = dict(self.response, verdict=verdict, witness_ids=[], alternative_checks=[], lead_span=None)
+            result = incident.validate_response(self.packet, response)
+            self.assertEqual(result["verdict"], verdict)
+            self.assertIsNone(result["qualification"])
+
+    def test_forged_span_stale_packet_and_incomplete_comparisons(self):
+        span = self.response["lead_span"]
+        for edit in (dict(ref=True),dict(line_start=3),dict(line_end=12),dict(quote="fiction"),
+                     dict(ref=4),dict(quote=" "),dict(line_start=False)):
+            self.assertIsNone(incident.validate_response(self.packet, dict(self.response, lead_span=span|edit)))
+        for edit in (dict(packet_id="old"),dict(witness_ids=[True]),dict(witness_ids=[2]),
+                     dict(alternative_checks=[]),dict(material_alternative_present=True),
+                     dict(witness_ids=[1,1]),dict(extra=True)):
+            self.assertIsNone(incident.validate_response(self.packet, self.response|edit))
+        forged = deepcopy(self.packet)
+        forged["source_context"]["sources"][0]["lines"][0][1] = "changed"
+        self.assertIsNone(incident.validate_response(forged, self.response))
+
+    def test_conflicts_refutations_budget_and_live_reads_block(self):
+        for edit in (dict(material_rivals=["other"]),dict(conflicting_candidates=["other"]),
+                     dict(blocked_by="budget"),dict(next_action="read")):
+            self.assertIsNone(self.prepare(gate=self.fx.gate|edit)["packet"])
+        for finding in (Finding(negative=frozenset({2})), Finding(source_conflicts=frozenset({1,2}))):
+            self.assertIsNone(self.prepare(candidate=replace(self.fx.c, mechanism=finding))["packet"])
+
+    def submit(self, *, enabled=True, final="supported", verdict="best_supported", budget=5, cdea=False):
+        from asrs import snapshot_hooks
+        f = self.fx
+        lead = dict(id=1, root_cause="code_busy_loop", fault_object="app/demo")
+        packet = NS(lead=1, candidates={1:lead})
+        step = NS(step_id=12, action_type="submit", action_input=lead, error=None)
+        state = NS(metadata={"query":"Timeout"}, stop_reason=None)
+        engine = NS(component=NS(load_rules=lambda:{}, ComponentASRS=object))
+        def hold(state, step, event, status, reason):
+            event.update(decision=status, reason=reason)
+        def review(state, packet, event):
+            event["review_attempts"].append(final)
+            if final == "mutated":
+                f.ledger.steps[-1].observation = "changed during review"
+                return dict(verdict="supported",candidate_id=1,evidence=[3]),None
+            return (dict(verdict=final,candidate_id=1,evidence=[3]) if final else None, None)
+        def assess(state, packet, **kwargs):
+            response = dict(self.response, packet_id=packet["packet_id"], verdict=verdict)
+            if verdict != "best_supported":
+                response.update(witness_ids=[], alternative_checks=[], lead_span=None)
+            if verdict == "invalid":
+                return dict(status="semantic_review_invalid_response")
+            return dict(incident.validate_response(packet, response),status="structurally_valid_incident_assessment")
+        # Replace archived harness classes and the two language model responses.
+        # Keep the real ASRS evaluation, packet builder, transition and acceptance.
+        modules = {"harness.hooks":NS(HarnessHooks=object), "numbered_integration":NS(NumberedReviewHooks=object),
+            "claim_integration":NS(ClaimHooks=NS(hold=hold)), "shared_gap_loop":NS(append_observation=None),
+            "numbered_review":NS(ReviewPacket=NS(from_draft=lambda *args:packet)),
+            "diagnostic_progress":NS(bind_recovery_hook=lambda cls:cls)}
+        with patch.dict(sys.modules, modules), patch("semantic_shadow.assess_shadow", return_value=self.source), \
+                patch("semantic_shadow.assess_incident", side_effect=assess) as compare:
+            cls = snapshot_hooks(engine,observable=True,semantic_assisted=True,native_isolation=True,
+                                 automatic_acquisition=cdea,best_effort=enabled)
+            hook = cls(f.ledger, NS(remaining=10), NS(remaining=budget), {}, "", review_model=None,
+                       settings=NS(goal="snapshot", review_tokens=16384, acquisition="cdea" if cdea else "native"))
+            hook.request_review = review
+            outcome = hook.after_action(state, step)
+            event, = hook.events
+            self.assertEqual(outcome is step, event["decision"]=="accept")
+            return event, compare.call_count
+
+    def test_joint_arm_routes_through_the_same_review(self):
+        event, calls = self.submit(cdea=True)
+        self.assertEqual((event["decision"], calls), ("accept",1))
+        self.assertFalse(event["strict_followups"])
+        self.assertEqual(event["ranked_submission"]["candidate"], self.fx.c.identity)
+
+    def test_submit_keeps_original_draft_and_requires_final_review(self):
+        old, calls = self.submit(enabled=False)
+        self.assertEqual((old["decision"], calls), ("abstain",0))
+        new, calls = self.submit()
+        self.assertEqual((new["decision"], calls), ("accept",1))
+        self.assertFalse(new["ranked_submission"]["confirmed"])
+        self.assertEqual(new["verification"], ranked.QUALIFICATION)
+        self.assertEqual(new["review_attempts"], ["supported"])
+        for final in ("rejected",None):
+            event, _ = self.submit(final=final)
+            self.assertNotIn("ranked_submission",event)
+            self.assertNotEqual(event["decision"],"accept")
+
+    def test_changed_observation_during_final_review_is_blocked(self):
+        event, calls = self.submit(final="mutated")
+        self.assertEqual((event["decision"], calls), ("abstain",1))
+        self.assertEqual(event["asrs_decision"]["reason"], "review_evidence_changed")
+        self.assertNotIn("ranked_submission",event)
+
+    def test_invalid_response_cannot_reach_final_review(self):
+        event, calls = self.submit(verdict="invalid")
+        self.assertEqual((event["decision"], calls), ("format_incomplete", 1))
+        self.assertFalse(event["review_attempts"])
+
+    def test_submit_nonpositive_or_unfunded(self):
+        for verdict in ("refuted","undetermined"):
+            event, calls = self.submit(verdict=verdict)
+            self.assertEqual((event["decision"], event["ranking_verdict"], calls), ("abstain",verdict,1))
+            self.assertFalse(event["review_attempts"])
+        event, calls = self.submit(budget=1)
+        self.assertEqual((event["decision"],calls), ("abstain",0))
+
+
+class NodeScope(unittest.TestCase):
+    setUp = goals.PlacementQuestionTests.setUp
+
+    def row(self, target="node/host-x"):
+        row = evaluate_snapshot(self.ledger, dict(root_cause="node_network_delay", fault_object=target),
+                                None, {}, observable=True)
+        return assess_nodes(self.ledger,[row],row[0].identity)[0]
+
+    def test_plan_requires_full_missing_batch(self):
+        c, i = self.row()
+        self.assertEqual(len(i["next_checks"]), 2)
+        for budget in (1,2):
+            plan, action = snapshot_read_plan([(c,i)], c.identity, self.ledger,self.registry, set(), budget,
+                "cdea", investigate_competitors=True, include_material_rivals=True, multi_candidate=True,
+                material_only=True)
+            self.assertEqual(action is not None, budget == 2)
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        self.assertEqual(len(self.row()[1]["next_checks"]),1)
+
+    def test_only_independent_same_object_binding(self):
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        add(self.ledger,"GetResources",self.wide,self.wide_raw.replace("host-y","host-x"))
+        c, i = self.row()
+        self.assertEqual(c.conditions, dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertEqual(i["conditions"]["B"]["positive"], [1,2,3])
+        self.assertFalse(i["node_scope_assessment"]["mechanism_verified"])
+        add(self.ledger,"GetResources",self.wide,self.wide_raw)
+        self.assertEqual(self.row()[0].conditions["B"],"unknown")
+
+    def test_disjoint_nodes_do_not_verify_each_other(self):
+        add(self.ledger,"GetResources",self.labels,self.label_raw)
+        add(self.ledger,"GetResources",self.wide,self.wide_raw)
+        for target in ("node/host-x","node/host-y"):
+            c,i = self.row(target)
+            self.assertEqual(set(c.conditions.values()), {"unknown"})
+            self.assertFalse(i["next_checks"])

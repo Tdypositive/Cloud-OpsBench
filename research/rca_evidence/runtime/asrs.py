@@ -11,7 +11,9 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False):
+    if type(best_effort) is not bool or (best_effort and not native_isolation):
+        raise ValueError("Ranked stopping requires native observable ASRS")
     if sum((strict, bml_ablation, autonomous, graded_bounded, observable)) > 1:
         raise ValueError("Snapshot acceptance policies are mutually exclusive")
     if semantic_assisted and not observable:
@@ -96,7 +98,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             if not automatic_acquisition:
                 event["acquisition_control"] = "native_agent_only"
             if semantic_assisted:
-                event["experimental_stop_policy"] = "observable_semantic_assisted_v1"
+                event["experimental_stop_policy"] = "ranked_observable_v1" if best_effort else "observable_semantic_assisted_v1"
             self.events.append(event)
             review = None
             # Preserve strict/BML historical sequencing. For graded stopping,
@@ -125,6 +127,9 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 while True:
                     evaluated = (evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules, observable=True)
                                  if observable else evaluate_snapshot_candidates(self.ledger, packet.candidates.values(), engine.component, rules))
+                    if best_effort:
+                        from asrs_node_scope import assess_nodes
+                        evaluated = assess_nodes(self.ledger, evaluated, proposed)
                     candidates = [candidate for candidate, _ in evaluated]
                     event["asrs_conditions"] = [details for _, details in evaluated]
                     event["candidate_universe"] = "draft_plus_observed_supported_validator_families_not_exhaustive"
@@ -473,7 +478,10 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             from semantic_shadow import assess_incident
                             from review_execution_policy import failure_status
                             reach=event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
+                            import asrs_ranked_stop as ranked
                             args=dict(symptom=state.metadata.get("query"),strict_followups=event["strict_followups"])
+                            if best_effort:
+                                args["best_effort"]=True
                             bounded=acceptance_input(self.ledger,*lead_row,result,plan,
                                 event.get("performance_semantic_shadow"),reach,**args)
                             incident_packet=bounded["packet"]
@@ -503,20 +511,30 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         return hold(state,step,event,failed,"ASRS incident review execution failed.")
                                     current=acceptance_input(self.ledger,*lead_row,result,plan,
                                         event.get("performance_semantic_shadow"),reach,**args)["packet"]
-                                    if current==incident_packet and acceptance_qualified(current,assessment):
+                                    ranking=best_effort and incident_packet.get("schema")==ranked.SCHEMA
+                                    if ranking and isinstance(assessment,dict):
+                                        event["ranking_verdict"]=assessment.get("verdict")
+                                    if current==incident_packet and (ranked.qualified(current,assessment)
+                                            if ranking else acceptance_qualified(current,assessment)):
                                         # This is a separate observable qualification, NOT a promotion
                                         # of the native M/L/X conditions. Apply the ordinary final review.
                                         event["native_gate_before_semantic"]=result
                                         result=dict(result,decision="accept",eligible=[proposed],next_action=None,
-                                            reason="observable_incident_assisted",terminal_status="resolved_observable_incident",
-                                            qualification=QUALIFICATION)
+                                            reason="ranked_incident_draft" if ranking else "observable_incident_assisted",
+                                            terminal_status="best_supported_draft" if ranking else "resolved_observable_incident",
+                                            qualification=ranked.QUALIFICATION if ranking else QUALIFICATION)
                                         event["asrs_decision"]=result
                                         choice=transition(result,draft_fresh=True)
                                         if choice.action==Action.REVIEW:
-                                            event["review_phase"]="qualified_incident_association"
+                                            event["review_phase"]="ranked_draft_review" if ranking else "qualified_incident_association"
                                             before=len(self.ledger.entries)
                                             review,_=self.request_review(state,packet,event)
                                             review_state="invalid" if review is None else "changed" if len(self.ledger.entries)!=before else "rejected"
+                                            if ranking and review is not None and review_state!="changed":
+                                                final_packet=acceptance_input(self.ledger,*lead_row,event["native_gate_before_semantic"],
+                                                    plan,event.get("performance_semantic_shadow"),reach,**args)["packet"]
+                                                if final_packet!=incident_packet:
+                                                    review_state="changed"
                                             if review is not None and review_state!="changed":
                                                 event.update(verdict=review["verdict"],evidence=review["evidence"],
                                                     reviewed_candidate=packet.candidates[review["candidate_id"]])
@@ -524,16 +542,25 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                                     review_state="matched"
                                             choice=transition(result,draft_fresh=review_state!="changed",review_state=review_state)
                                             if choice.action==Action.ACCEPT:
-                                                event.update(decision="accept",verification=QUALIFICATION,reason=result["reason"])
+                                                event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
+                                                if ranking:
+                                                    event["terminal_evidence_assessment"]=dict(grade,
+                                                        official_outcome="ranked_submission",native_acceptance_authorized=False)
+                                                    event["ranked_submission"]={"candidate":proposed,
+                                                        "conditions":grade["conditions"],"confirmed":False,
+                                                        "packet_id":incident_packet["packet_id"]}
                                                 return step
                                         event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
                                             terminal_status="stalled",reason=choice.reason)
                                         status="run_failure" if state.stop_reason=="run_failure" else "format_incomplete" if choice.reason=="numbered_review_unvalidated" else "abstain"
                                         return hold(state,step,event,status,"ASRS incident final review: "+choice.reason)
+                            terminal_reason={"refuted":"ranked_review_refuted_draft",
+                                             "undetermined":"ranked_review_inconclusive"}.get(
+                                                 event.get("ranking_verdict"), grade["grade"])
                             event["review_phase"]="source_only_terminal"
                             event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
-                                terminal_status="stalled",reason=grade["grade"])
-                            return hold(state,step,event,"abstain","Snapshot ASRS: "+grade["grade"])
+                                terminal_status="stalled",reason=terminal_reason)
+                            return hold(state,step,event,"abstain","Snapshot ASRS: "+terminal_reason)
                 if choice.action == Action.PROVISIONAL:
                     if choice.reason == "unreviewed_provisional_not_native_accept":
                         event["review_phase"] = "skipped_provisional_not_native_accept"
