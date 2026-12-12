@@ -59,7 +59,7 @@ class Question:
     branches: tuple
 
 
-def advice_decision(question, checks, remaining, strategy="cdea", *, contrast_ledger=None):
+def advice_decision(question, checks, remaining, strategy="cdea", *, contrast_ledger=None, candidate_state=None):
     """Plan current admitted read obligations, or preserve flat legacy advice."""
     signatures = tuple(dict.fromkeys(check.signature for check in checks))
     actions = [Action(signature, frozenset({signature})) for signature in signatures]
@@ -79,8 +79,13 @@ def advice_decision(question, checks, remaining, strategy="cdea", *, contrast_le
         from cdea_contrast import choose
         return choose(contrast_ledger, checks, feasible, original, remaining)
 
+    def candidate_rank(eligible, original, quality, distances):
+        from candidate_action_value import rank_in_planner
+        return rank_in_planner(checks,candidate_state,remaining,eligible,original,quality,distances)
+
     decision = select(Question(question, branches), set(), actions, set(), remaining, strategy,
-                      quality_first=bool(groups), contrast=contrast if contrast_ledger is not None else None)
+                      quality_first=bool(groups), contrast=contrast if contrast_ledger is not None else None,
+                      candidate_rank=candidate_rank if candidate_state is not None else None)
     if groups:
         decision["read_goal_scope"] = "current_observed_validator_batch_not_verified_condition"
         decision["conditional_on_future_observation"] = True
@@ -136,7 +141,7 @@ def choose(slots, branches, actions, attempted, remaining, policy):
     return select(question, slots, actions, attempted, remaining, policy)["selected"]
 
 
-def select(question, known, actions, attempted, remaining, strategy, *, quality_first=False, contrast=None):
+def select(question, known, actions, attempted, remaining, strategy, *, quality_first=False, contrast=None, candidate_rank=None):
     quality_first = quality_first and current_ranking()=="quality"
     if strategy not in ("cdea", "direct_fill"):
         raise ValueError("Unknown selection strategy")
@@ -259,6 +264,30 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
         if pref and pref["selected"] in eligible:
             details["contrast_priority"] = pref
             cdea_action = next(a for a in feasible if a.signature == pref["selected"])
+    # Candidate-aware ranking stays INSIDE the planner. Preserve explicit
+    # joint/certificate/linkage obligations and do not override a scoped
+    # contrast that already chose a different admitted source.
+    if (quality_first and strategy=="cdea" and candidate_rank and not limited
+            and not details.get("contrast_priority",{}).get("changed")):
+        scores=details.get("quality_priority",{}).get("scores",{})
+        joint_scores=details.get("joint_priority",{}).get("scores",{})
+        old=cdea_action.signature
+        if old in scores:
+            eligible={a.signature for a in feasible if a.signature in scores
+                      and scores[a.signature][0]==scores[old][0]
+                      and (not joint_scores or joint_scores.get(a.signature)==joint_scores.get(old))
+                      and (old not in decision_costs or a.signature in decision_costs)}
+            pref=candidate_rank(eligible,old,scores,distances)
+            if pref["selected"] not in eligible:
+                raise ValueError("Candidate rank selected outside protected feasible pool")
+            details["candidate_value_priority"]=pref
+            cdea_action=next(a for a in feasible if a.signature==pref["selected"])
+            # Score and selection audit must describe the same action.
+            details["quality_priority"]["selected_score"]=scores[cdea_action.signature]
+            details["quality_priority"]["changed_selection"]=(
+                cdea_action.signature!=details["quality_priority"]["legacy_selection"])
+            if joint_scores:
+                details["joint_priority"]["selected_score"]=joint_scores[cdea_action.signature]
     dependencies = closure - missing
     targets = [a for a in feasible if a.outputs & missing]
     used = missing
@@ -276,7 +305,8 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     }
     if strategy == "cdea":
         action = cdea_action
-        details["reason"] = ("prefer_scoped_comparison_input" if details.get("contrast_priority", {}).get("changed")
+        details["reason"] = ("prefer_bound_candidate_comparison_test" if details.get("candidate_value_priority",{}).get("changed")
+                             else "prefer_scoped_comparison_input" if details.get("contrast_priority", {}).get("changed")
                              else "prioritize_joint_competition_obligations" if details.get("joint_priority",{}).get("status")=="evaluated"
                              else "prioritize_declared_evidence_tests" if details.get("quality_priority",{}).get("status")=="evaluated"
                              else "prioritize_feasible_local_link_test" if decision_costs else

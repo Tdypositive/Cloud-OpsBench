@@ -65,3 +65,64 @@ class CandidateValueTests(unittest.TestCase):
         attach_action_feedback(record,ledger)
         self.assertEqual(record["actual_diagnostic_effect"]["declared_candidate_matches"],
                          [dict(candidate="b",condition="L")])
+
+
+class PlannerCandidateIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        from cdea import advice_decision
+        self.plan=advice_decision
+        # Two generic obligations make the legacy quality rank of A higher
+        # than B, even though B addresses a currently bound comparison.
+        from dataclasses import replace
+        self.a=action("A","unrelated","M")
+        g=frozenset({self.a.signature})
+        label=frozenset({"other-test"})
+        self.a=replace(self.a,read_groups=self.a.read_groups+((label,g),),
+            condition_groups=self.a.condition_groups+((label,g,"L"),),
+            candidate_groups=self.a.candidate_groups+((label,g,"unrelated","L"),))
+        self.b=action("B","h1","M")
+        self.state={"V":{h:dict(B="supported",M="unknown",L="unknown",X="unknown")
+                         for h in ("h1","h2","unrelated")},
+            "semantic":{"claim_comparisons":[{"candidates":["h1","h2"],"axis":"mechanism"}]}}
+        self.pool=[self.a,self.b]
+
+    def test_real_planner_prefers_pair_test_over_ordinary_coverage(self):
+        old=self.plan("question",self.pool,2)
+        new=self.plan("question",self.pool,2,candidate_state=self.state)
+        self.assertEqual(old["selected"],self.a.signature)
+        self.assertEqual(new["selected"],self.b.signature)
+        self.assertEqual(new["nominal_completion"],[repr(sorted(self.b.read_groups[0][0]))])
+        self.assertEqual(new["novel_nominal_slots"],[self.b.signature])
+        self.assertEqual(new["nominal_calls_to_branch"],1)
+        self.assertEqual(new["policy_comparison"]["cdea"],self.b.signature)
+        self.assertEqual(new["quality_priority"]["selected_score"],new["quality_priority"]["scores"][self.b.signature])
+        self.assertTrue(new["candidate_value_priority"]["changed"])
+        self.assertEqual(new["candidate_value_priority"]["selected_pair_tests"][0]["obligations"],
+                         [{"candidate":"h1","condition":"M"}])
+
+    def test_no_pair_or_unbound_pair_cannot_override(self):
+        self.state["V"]["h2"]["B"]="unknown"
+        new=self.plan("question",self.pool,2,candidate_state=self.state)
+        self.assertEqual(new["selected"],self.a.signature)
+        self.assertEqual(new["candidate_value_priority"]["status"],"no_bound_shared_source_pair")
+        self.state["V"]["h2"]["B"]="supported"
+        self.state["V"]["h1"]["M"]="refuted"
+        self.assertEqual(self.plan("question",self.pool,2,candidate_state=self.state)["selected"],self.a.signature)
+
+    def test_explicit_link_test_preserved(self):
+        from dataclasses import replace
+        a=replace(self.a,decision_groups=self.a.read_groups)
+        new=self.plan("question",[a,self.b],2,candidate_state=self.state)
+        self.assertEqual(new["selected"],a.signature)
+        self.assertEqual(new["candidate_value_priority"]["status"],"no_admitted_pair_test")
+
+    def test_complete_batch_not_assumed_reachable(self):
+        from candidate_action_value import pair_targets
+        b=action("B","h1","M",[self.b.signature,"missing"])
+        self.assertEqual(pair_targets(b,[self.a,b],2,self.state),[])
+        self.assertEqual(pair_targets(self.b,self.pool,0,self.state),[])
+
+    def test_direct_fill_remains_unchanged(self):
+        before=self.plan("question",self.pool,2,"direct_fill")
+        after=self.plan("question",self.pool,2,"direct_fill",candidate_state=self.state)
+        self.assertEqual(before,after)

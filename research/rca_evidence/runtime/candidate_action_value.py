@@ -62,3 +62,61 @@ def apply(checks,decision,remaining,values):
     return dict(decision,selected=selected,nominal_completion=direct,novel_nominal_slots=[selected],
                 candidate_value_priority=pref,policy_comparison=comparison,
                 reason="prefer_current_bound_candidate_key_gap_on_equal_nominal_rank")
+
+
+def live_pairs(state):
+    """Comparison axes are not claims of mutual exclusion."""
+    values=state["V"]
+    pairs=set()
+    for row in state.get("semantic",{}).get("claim_comparisons",[]):
+        a,b=row["candidates"]
+        if all(values.get(h,{}).get("B")=="supported"
+               and not any(values[h].get(k) in ("refuted","conflict") for k in "BML")
+               for h in (a,b)):
+            pairs.add(tuple(sorted((a,b))))
+    return sorted(pairs)
+
+
+def pair_targets(check,pool,remaining,state):
+    """Only independently declared, complete M/L tests for a live pair.
+
+    A targeted read is a possible comparison input, not a forecast that
+    the returned observation distinguishes the candidates.
+    """
+    targets={(h,k) for h,k in obligations(check,pool,remaining)
+             if k in "ML" and state["V"].get(h,{}).get(k)=="unknown"}
+    return [dict(candidates=list(pair),obligations=[dict(candidate=h,condition=k)
+                     for h,k in sorted(targets) if h in pair])
+            for pair in live_pairs(state) if any(h in pair for h,k in targets)]
+
+
+def rank_in_planner(checks,state,remaining,eligible,original,quality,distances):
+    """Prefer a feasible candidate-specific test over non-comparative coverage.
+
+    The caller preserves joint ranks, explicit linkage/certificate priorities
+    and complete search. Within that protected pool, a bound M/L comparison
+    opportunity can outrank greater ordinary coverage. Do not multiply value
+    by the number of model-proposed pairs or claim expected probabilities.
+    """
+    pool=[c for c in checks if c.signature in eligible]
+    pairs=live_pairs(state)
+    targets={c.signature:pair_targets(c,checks,remaining,state) for c in pool}
+    ranked={s for s,rows in targets.items() if rows}
+    selected=original
+    if ranked and original not in ranked:
+        selected=min(ranked,key=lambda s:(distances[s],-profile(
+            next(c for c in pool if c.signature==s),checks,remaining,state["V"]),s))
+    elif not ranked:
+        # Preserve the previous bound-local-gap tie-break, but only on the
+        # actual eligible pool and before final selection fields are built.
+        equal=[c for c in pool if quality.get(c.signature)==quality.get(original)
+               and distances[c.signature]==distances[original]]
+        scores={c.signature:profile(c,checks,remaining,state["V"]) for c in equal}
+        if original in scores and max(scores.values(),default=0)>scores[original]:
+            selected=min(s for s,v in scores.items() if v==max(scores.values()))
+    return dict(previous=original,selected=selected,changed=selected!=original,
+                bound_pairs=[list(p) for p in pairs],eligible_actions=len(pool),
+                pair_test_opportunities=targets,selected_pair_tests=targets.get(selected,[]),
+                status=("targeted_pair_test_available" if ranked else
+                        "no_admitted_pair_test" if pairs else "no_bound_shared_source_pair"),
+                scope="nominal_candidate_test_not_verified_discrimination")
