@@ -44,7 +44,9 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False):
+    if type(focused_cdea) is not bool:
+        raise ValueError("Expected boolean focused CDEA opt-in")
     if type(bounded_asrs) is not bool or (bounded_asrs and not joint_asrs):
         raise ValueError("Bounded ASRS requires joint ASRS opt-in")
     if type(joint_asrs) is not bool or (joint_asrs and not adaptive_asrs):
@@ -90,6 +92,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
         plan["joint_asrs"]=True
     if bounded_asrs:
         plan["bounded_asrs"]=True
+    if focused_cdea:
+        plan["focused_cdea"]=True
     return dict(plan,plan_id=digest(plan))
 
 
@@ -101,7 +105,7 @@ def verify_plan(root,plan):
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
-        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False))
+        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False))
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -123,12 +127,19 @@ def frozen_asrs_policy(plan,asrs):
             "adaptive_observable_v1" if plan.get("adaptive_asrs",False) else "ranked_observable_v1")
 
 
+def frozen_cdea_policy(plan,cdea):
+    from cdea_focused_progress import POLICY
+    return POLICY if cdea and plan.get("focused_cdea",False) else None
+
+
 def write_execution(path,arm,plan,elapsed,*,fixture=False):
     cdea,asrs=FLAGS[arm]
     write(path/"execution.json",{"plan_id":plan["plan_id"],"arm":arm,"cdea":cdea,"asrs":asrs,
         "semantic_mode":"assisted" if asrs else "off","elapsed_seconds":elapsed,
         "fixture":fixture,**({"asrs_policy_version":frozen_asrs_policy(plan,asrs)}
-            if frozen_asrs_policy(plan,asrs) is not None else {})})
+            if frozen_asrs_policy(plan,asrs) is not None else {}),
+        **({"cdea_policy_version":frozen_cdea_policy(plan,cdea)}
+            if frozen_cdea_policy(plan,cdea) is not None else {})})
 
 
 def worker(root,plan,case,arm,path,api_base):
@@ -157,7 +168,8 @@ def worker(root,plan,case,arm,path,api_base):
                     best_effort=asrs and plan.get("ranked_asrs",False),
                     adaptive_review=asrs and plan.get("adaptive_asrs",False),
                     joint_review=asrs and plan.get("joint_asrs",False),
-                    bounded_code_review=asrs and plan.get("bounded_asrs",False))
+                    bounded_code_review=asrs and plan.get("bounded_asrs",False),
+                    focused_cdea=cdea and plan.get("focused_cdea",False))
     write_execution(path,arm,plan,time.perf_counter()-start)
 
 
@@ -233,6 +245,9 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     policy=frozen_asrs_policy(plan,asrs)
     if execution.get("asrs_policy_version")!=policy or result.get("asrs_policy_version")!=policy:
         raise ValueError("Native ASRS stopping policy differs from frozen assignment")
+    cdea_policy=frozen_cdea_policy(plan,cdea)
+    if execution.get("cdea_policy_version")!=cdea_policy or result.get("cdea_policy_version")!=cdea_policy:
+        raise ValueError("Native CDEA policy differs from frozen assignment")
     settings=plan["settings"]
     expected=settings if arm!="native_baseline" else {k:settings[k] for k in ("tools","models","diagnostic_tokens")}
     if result.get("settings")!=expected:
@@ -277,6 +292,8 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
         raise ValueError("Missing or altered private model prompt")
     from shared_output_protocol import verify_delivery
     verify_delivery(trace,journal,events,plan.get("shared_output_protocol",False),allow_missing=allow_fixture)
+    from cdea_focused_progress import verify_delivery as verify_focused_delivery
+    verify_focused_delivery(trace,journal,events,cdea_policy is not None,allow_missing=allow_fixture)
     if any(r.get("status")=="received" and r.get("model")!=plan["model"] for r in journal):
         raise ValueError("Provider returned an unexpected model identifier")
     if not asrs and (events or any(r.get("request_kind")=="performance_semantic_shadow" for r in journal)):
@@ -310,6 +327,8 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     row={"case":case,"arm":arm,"status":result["status"],"tools":result["tools"],
             "model_calls":result["model_calls"],"model_accounting":account,
             "automatic_reads":len(automatic),"elapsed_seconds":execution["elapsed_seconds"]}
+    if cdea_policy is not None:
+        row["cdea_policy_version"]=cdea_policy
     if policy is not None:
         row["asrs_policy_version"]=policy
         row["stopping_qualification"]=events[-1].get("verification") if accepted else None
@@ -442,6 +461,7 @@ def main():
                          help="Opt into adaptive review; requires --ranked-asrs")
     prepare.add_argument("--joint-asrs",action="store_true",help="Joint review requires --adaptive-asrs")
     prepare.add_argument("--bounded-asrs",action="store_true",help="Bounded code review requires --joint-asrs")
+    prepare.add_argument("--focused-cdea",action="store_true",help="Freeze focused comparison progress for CDEA arms only")
     check=commands.add_parser("preflight")
     check.add_argument("--plan",type=Path,required=True)
     for name in ("run","worker"):
@@ -465,7 +485,7 @@ def main():
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
-            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs)
+            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":
