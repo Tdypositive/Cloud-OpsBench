@@ -18,17 +18,22 @@ def verify_semantic_result(path, mode, result, events):
     if execution.get("semantic_mode")!=mode:
         raise ValueError("Missing or mismatched semantic mode marker")
     policy=execution.get("asrs_policy_version","observable_semantic_assisted_v1")
-    if policy not in {"observable_semantic_assisted_v1","ranked_observable_v1"}:
+    ranked_policies={"ranked_observable_v1","adaptive_observable_v1"}
+    adaptive=policy=="adaptive_observable_v1"
+    if policy not in {"observable_semantic_assisted_v1",*ranked_policies}:
         raise ValueError("Unknown frozen ASRS policy marker")
-    if policy=="ranked_observable_v1" and (mode!="assisted" or result.get("asrs_policy_version")!=policy):
+    if policy in ranked_policies and (mode!="assisted" or result.get("asrs_policy_version")!=policy):
         raise ValueError("Ranked ASRS execution marker mismatch")
-    if policy!="ranked_observable_v1" and result.get("asrs_policy_version")=="ranked_observable_v1":
+    if policy not in ranked_policies and result.get("asrs_policy_version") in ranked_policies:
         raise ValueError("Unexpected ranked ASRS result")
     for event in events:
+        if not adaptive and (event.get("review_waiver") is not None or
+                "adaptive_normalization_edits" in (event.get("bounded_incident_review") or {})):
+            raise ValueError("Adaptive review outside its frozen policy")
         active=event.get("experimental_stop_policy")
         if event.get("asrs_policy")=="observable_sufficient":
             if ((mode=="assisted" and active!=policy) or
-                    (mode=="shadow" and active in {"observable_semantic_assisted_v1","ranked_observable_v1"})):
+                    (mode=="shadow" and active in {"observable_semantic_assisted_v1",*ranked_policies})):
                 raise ValueError("Semantic policy marker does not match assigned mode")
         if mode!="assisted" and "native_gate_before_semantic" in event:
             raise ValueError("Shadow arm activated semantic stopping")
@@ -38,15 +43,21 @@ def verify_semantic_result(path, mode, result, events):
         raise ValueError("Accepted semantic experiment lacks stopping event")
     event=events[-1]
     gate=event.get("asrs_decision",{})
+    if event.get("review_waiver") is not None:
+        if not adaptive:
+            raise ValueError("Review waiver outside its frozen policy")
+        return verify_program_verified(path,event,result)
+    if adaptive and gate.get("qualification")=="strict_global_exclusion" and not event.get("review_attempts"):
+        raise ValueError("Missing strict stop waiver or final review")
     from code_semantic_review import QUALIFICATION as CODE_QUALIFICATION
     from asrs_incident_bounded_review import QUALIFICATION as INCIDENT_QUALIFICATION
     from asrs_ranked_stop import QUALIFICATION as RANKED_QUALIFICATION
     if gate.get("qualification")==RANKED_QUALIFICATION:
-        if policy!="ranked_observable_v1":
+        if policy not in ranked_policies:
             raise ValueError("Ranked submission outside its frozen policy")
-        return verify_incident_result(path,mode,event,ranked_mode=True)
+        return verify_incident_result(path,mode,event,ranked_mode=True,adaptive=adaptive)
     if gate.get("qualification")==INCIDENT_QUALIFICATION:
-        return verify_incident_result(path,mode,event)
+        return verify_incident_result(path,mode,event,adaptive=adaptive)
     if gate.get("qualification")==CODE_QUALIFICATION:
         return verify_code_result(path,mode,event)
     if gate.get("qualification")!=QUALIFICATION:
@@ -158,7 +169,7 @@ def verify_code_result(path,mode,event):
             or packet_qualification(packet,checked,candidate).get("qualified") is not True):
         raise ValueError("Code semantic response is not a valid matched comparison")
 
-def verify_incident_result(path,mode,event,*,ranked_mode=False):
+def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False):
     """Replay charged source and incident comparisons from original receipts.
 
     The additional qualification is an observed association, not independent
@@ -251,7 +262,14 @@ def verify_incident_result(path,mode,event,*,ranked_mode=False):
     reach=event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
     packet=acceptance_input(ledger,candidate,info,before,event.get("runtime_plan"),source,reach,
         symptom=trace["metadata"].get("query"),strict_followups=[],best_effort=ranked_mode)["packet"]
-    checked=validate_response(packet,charged(packet,incident,review_prompt))
+    raw=charged(packet,incident,review_prompt)
+    if adaptive:
+        from asrs_adaptive_review import normalize_incident_response
+        checked,edits=normalize_incident_response(packet,raw)
+        if checked is not None:
+            checked=dict(checked,adaptive_normalization_edits=edits)
+    else:
+        checked=validate_response(packet,raw)
     qualified=(ranked.qualified(packet,incident) if ranked_mode else acceptance_qualified(packet,incident))
     if (checked is None or any(incident.get(k)!=v for k,v in checked.items()) or not qualified):
         raise ValueError("Incident association comparison was not replayed")
@@ -268,3 +286,62 @@ def verify_incident_result(path,mode,event,*,ranked_mode=False):
     if (not all(type(r) is int for r in rounds)
             or not source["request_round"]<incident["request_round"]<min(rounds)):
         raise ValueError("Incident comparison and final review request order invalid")
+
+
+def verify_program_verified(path,event,result):
+    """Replay the strict independent gate against raw archived observations.
+
+    A claimed waiver cannot itself establish evidence sufficiency. Require
+    the native final draft, no fresh acquisition, exact policy, and a
+    second deterministic evaluation of the same candidate universe.
+    """
+    from hashlib import sha256
+    from types import SimpleNamespace
+    from asrs_adaptive_review import strictly_qualified
+    from evidence_ledger import EvidenceLedger
+    from asrs_snapshot import evaluate_snapshot_candidates
+    from asrs_node_scope import assess_nodes
+    from asrs_bounded import graded_decide
+    from adapters import engine
+    from native_main_experiment import ROOT
+    gate=event.get("asrs_decision") or {}
+    proposed=gate.get("proposed")
+    lead=event.get("lead_candidate") or {}
+    draft=event.get("draft") or {}
+    trace=json.loads((path/"trace.json").read_text(encoding="utf-8"))
+    preds=draft.get("top_3_predictions")
+    if (not strictly_qualified(gate)
+            or event.get("review_waiver")!={"policy":"adaptive_observable_v1","scope":"strict_program_gate_only",
+                "candidate":proposed,"native_acceptance_authorized":True}
+            or event.get("review_phase")!="program_verified_no_review"
+            or event.get("experimental_stop_policy")!="adaptive_observable_v1"
+            or event.get("decision")!="accept" or event.get("verification")!="strict_global_exclusion"
+            or event.get("strict_followups")!=[] or event.get("review_attempts")!=[]
+            or event.get("native_gate_before_semantic") is not None
+            or event.get("performance_semantic_shadow") is not None
+            or (event.get("runtime_plan") or {}).get("selected") is not None
+            or not event.get("stop_transitions")
+            or event["stop_transitions"][-1]!={"action":"accept","reason":"program_verified_no_review",
+                "minimum_tools":0,"minimum_models":0}
+            or not isinstance(preds,list) or not preds
+            or preds!=result.get("predictions") or json.loads(trace["final_answer"])!=draft
+            or proposed!=str(preds[0].get("root_cause"))+"@"+str(preds[0].get("fault_object"))
+            or proposed!=str(lead.get("root_cause"))+"@"+str(lead.get("fault_object"))):
+        raise ValueError("Unverified strict program stop waiver")
+    final=trace["steps"][-1]
+    if (final.get("action_type")!="submit" or final.get("step_id")!=event.get("round")
+            or final.get("action_input")!=draft):
+        raise ValueError("Strict waiver is not bound to the final native draft")
+    ledger=EvidenceLedger(trace["metadata"]["namespace"])
+    for row in json.loads((path/"observations.json").read_text(encoding="utf-8")):
+        if sha256(row["observation"].encode()).hexdigest()!=row["observation_sha256"]:
+            raise ValueError("Strict waiver observation changed")
+        ledger.append(SimpleNamespace(step_id=row["step"],action_name=row["tool"],
+            action_input=row["arguments"],observation=row["observation"],error=row["error"]))
+    with engine(ROOT) as runtime:
+        evaluated=evaluate_snapshot_candidates(ledger,preds,runtime.component,runtime.component.load_rules(),observable=True)
+        evaluated=assess_nodes(ledger,evaluated,proposed)
+        replay=graded_decide(evaluated,proposed=proposed,format_valid=True,remaining_tools=0,
+            remaining_models=0,observable=True)
+    if not strictly_qualified(replay) or replay.get("conditions")!=gate.get("conditions"):
+        raise ValueError("Strict program waiver did not reproduce from actual observations")
