@@ -1,0 +1,39 @@
+name: Adaptive ASRS native review preflight (offline)
+on:
+  push:
+    branches: [research/rca-evidence-progress]
+    paths: ['.github/workflows/rca-adaptive-review-preflight.yml','research/rca_evidence/runtime/**']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      RCA_NATIVE_ADAPTIVE_ASRS_FIXTURE: '1'
+      RCA_NATIVE_FIXTURE_DIAGNOSTIC_TOKENS: '4096'
+      RCA_NATIVE_FIXTURE_REVIEW_TOKENS: '16384'
+      RCA_NATIVE_FIXTURE_TEMPERATURE: '0'
+      RCA_NATIVE_FIXTURE_QWEN: '0'
+      RCA_TEST_SHARED_OUTPUT_PROTOCOL: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Verify protected original and all runtime tests
+        run: |
+          git diff --exit-code 97b500a51b830364ef403858c95a5f4bb8d0bddd HEAD -- agents benchmark process-label
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Verify adaptive policy isolation in all native arms
+        run: |
+          for arm in baseline cdea asrs combined; do
+            python research/rca_evidence/runtime/native_treatment_smoke.py "$arm"
+          done
