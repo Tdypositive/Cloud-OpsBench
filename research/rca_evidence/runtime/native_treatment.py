@@ -136,8 +136,12 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             progress=NativeProgress() if cdea else None
             from native_feedback import HeldFeedback
             held_feedback=HeldFeedback() if asrs else None
+            from semantic_fact_shadow import SemanticShadow
+            semantic_audit=SemanticShadow(native.OutputParser()) if stateful_cdea else None
             class Context:
                 def build(self,state):
+                    if semantic_audit is not None and state.history:
+                        semantic_audit.consume(state.history[-1])
                     acquired=None
                     if acquisition is not None:
                         acquired=acquisition.advance(agent.remaining)
@@ -188,7 +192,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))
-                    return add_reminder(prompt,shared_output_protocol)
+                    prompt=add_reminder(prompt,shared_output_protocol)
+                    if semantic_audit is not None:
+                        semantic_audit.capture(state.current_step+1,prompt,ledger,view.history,automatic)
+                    return prompt
             # Reuse is CDEA acquisition control, not ASRS stopping control.
             # Only native model-directed reads use this wrapper. CDEA's own
             # admitted reads still use the charged underlying executor.
@@ -196,6 +203,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             logger=native.TraceLogger(output/"native")
             final=native.CloudOpsHarness(Context(),agent,native.OutputParser(),reuse or tools,logger,skills,
                                          hooks=reuse or hooks).run_case(state)
+            if semantic_audit is not None and final.history:
+                semantic_audit.consume(final.history[-1])
         trace_path=output/"native"/(name+".json")
         (output/"trace.json").write_bytes(trace_path.read_bytes())
         account=model_accounting(output/"model.jsonl")
@@ -221,6 +230,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             from cdea_online_state import POLICY
             result["cdea_policy_version"]=POLICY
             result["online_evidence"]=ledger.export(acquisition.records)
+            result["online_evidence"]["semantic_shadow"]=semantic_audit.export()
         if focused_cdea:
             from cdea_focused_progress import POLICY
             result["cdea_policy_version"]=POLICY

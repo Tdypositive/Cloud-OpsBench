@@ -29,6 +29,9 @@ def main():
     selective=os.environ.get("RCA_NATIVE_SELECTIVE_FIXTURE")=="1"
     online=os.environ.get("RCA_NATIVE_STATE_FIXTURE")=="1"
     subset_plan=os.environ.get("RCA_NATIVE_TWO_ARM_FIXTURE")=="1"
+    semantic_fixture=os.environ.get("RCA_NATIVE_SEMANTIC_PROPOSAL_FIXTURE")=="1"
+    if semantic_fixture:
+        assert online and mode in ("cdea","combined")
     if subset_plan and mode not in ("cdea","combined"):
         raise ValueError("Two-arm fixture requires CDEA or combined mode")
     adaptive_plan=os.environ.get("RCA_NATIVE_ADAPTIVE_ASRS_FIXTURE")=="1" or subset_plan or selective
@@ -46,7 +49,8 @@ def main():
     with metadata_canary(ROOT/"benchmark"/case) as isolation:
         registry=module.build_tool_registry(module.create_k8s_tools(str(ROOT/"benchmark"/case),
             system="boutique",fault_category="performance"))
-        targets=[r["target"] for r in alert_rows(str(registry["GetAlerts"]._run()))
+        alert_raw=str(registry["GetAlerts"]._run())
+        targets=[r["target"] for r in alert_rows(alert_raw)
                  if r.get("cpu_signal",{}).get("latency_increases")]
         assert len(targets)==1
         target=targets[0]
@@ -112,7 +116,7 @@ def main():
         steps=steps[:4]+[steps[3]]*4+steps[4:]
     expected_status="abstain" if continuation_fixture=="repeat" else "accept"
 
-    def scripted(actions):
+    def scripted(actions,*,semantic=False):
         queue=iter(actions)
         calls=[]
         redrafted=False
@@ -176,6 +180,12 @@ def main():
                     action=("Submit",draft)
                 action,args=action
                 content="Thought: Scripted native integration.\nAction: "+action+"\nAction Input: "+json.dumps(args)
+                if semantic and sum(k=="diagnostic" for k,_ in calls)==1:
+                    from semantic_fact_proposals import MARKER
+                    quote=next(line for line in alert_raw.splitlines() if line.strip() and alert_raw.count(line)==1)
+                    assert quote in prompt
+                    rows=[dict(object=target,mechanism="fixture mechanism",interpretation="fixture only",condition="M",direction="supports",citations=[dict(ref=ref,quote=quote)]) for ref in (1,999)]
+                    content=content.replace("\nAction:","\n"+MARKER+json.dumps(rows)+"\nAction:",1)
                 if action=="__invalid_missing__":
                     content="I need further source inspection."
                 elif action=="__invalid_json__":
@@ -199,7 +209,7 @@ def main():
                      diagnostic_tokens=diagnostic_tokens,qwen=qwen,endpoint="http://127.0.0.1:1",
                      secret="offline-fixture",fixture=guarded_completion(ref,isolation),**protocol_kwargs)
         verify_isolation(isolation)
-        completion,calls=scripted(steps)
+        completion,calls=scripted(steps,semantic=semantic_fixture)
         out=root/"arm"
         with metadata_canary(ROOT/"benchmark"/case) as isolation:
             if mode=="baseline":
@@ -461,6 +471,15 @@ def main():
             assert audit["frames"][0]["projection"]==""
             assert any(f["projection"] for f in audit["frames"])
             assert any(a["origin"]=="cdea" for a in audit["state"]["A"])
+            shadow=audit["semantic_shadow"]
+            assert len(shadow["frames"])==len(diagnostics)
+            assert not shadow["decision_authority"] and not shadow["frames"][0]["visible_refs"]
+            assert all(f["prompt_sha256"]==__import__("hashlib").sha256(k["messages"][0]["content"].encode()).hexdigest() for f,k in zip(shadow["frames"],diagnostics,strict=True))
+            if semantic_fixture:
+                f=shadow["frames"][1]
+                assert f["proposal_block_present"] and len(f["proposals"])==1 and f["rejected"]==["unbound_citation"]
+                assert next(iter(shadow["candidates"].values()))["verdicts"]["M"]=="unknown"
+                print(json.dumps({"semantic_shadow_native":mode,"bound_proposals":1,"rejected_future_refs":1,"extra_model_requests":0}))
             print(json.dumps({"online_native":mode,"frames":len(audit["frames"]),"receipts":len(audit["state"]["A"])}))
         if selective and asrs:
             assert events[-1]["selective_stop"]["reason"]=="reuse_validated_comparison"

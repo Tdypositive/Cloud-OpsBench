@@ -23,3 +23,7 @@ free-text responses without structured citations must not be counted as
 rejected or fabricated evidence. Measure coverage, citation correctness, and
 semantic correctness separately. Integrate into online state only after that
 gate. Keep original agent, benchmark, scoring and ASRS unchanged.
+
+## Native shadow delivery gate
+
+Stateful CDEA now captures exact projected native and automatic receipt visibility before each diagnostic request. The unchanged native parser processes its response at the next context build (or after final termination). Results are saved under online_evidence.semantic_shadow only. No prompt changes, decision authority, or extra provider calls. Historical archived free text is measured separately, not retrofitted with citations. CI exercises the native parser, actual CDEA/combined harness and restores rounds 21–22 with archive hashes checked. Active semantic prompting and F/Q/V admission remain future work.
