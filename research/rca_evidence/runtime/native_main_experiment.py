@@ -44,7 +44,13 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None):
+    selected_arms=ARMS if selected_arms is None else selected_arms
+    if (not isinstance(selected_arms,(list,tuple)) or not selected_arms
+            or any(not isinstance(a,str) or a not in FLAGS for a in selected_arms)
+            or len(set(selected_arms))!=len(selected_arms)):
+        raise ValueError("Select distinct known development arms")
+    selected_arms=tuple(a for a in ARMS if a in selected_arms)
     if type(focused_cdea) is not bool:
         raise ValueError("Expected boolean focused CDEA opt-in")
     if type(bounded_asrs) is not bool or (bounded_asrs and not joint_asrs):
@@ -71,7 +77,7 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
     rng.shuffle(order)
     assignments=[]
     for case in order:
-        arms=list(ARMS)
+        arms=list(selected_arms)
         rng.shuffle(arms)
         assignments.append({"case":case,"arms":arms,"files":case_fingerprint(root,case)})
     plan={"schema":1,"purpose":"native_main_development_only_not_confirmatory",
@@ -80,7 +86,7 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
           "protocol_sha256":hashlib.sha256(PROTOCOL.read_bytes()).hexdigest(),
           "cohort_sha256":cohort_digest,"seed":seed,"model":model,
           "temperature":temperature,"qwen":qwen,"settings":settings,
-          "arms":list(ARMS),"arm_flags":{k:dict(cdea=c,asrs=a) for k,(c,a) in FLAGS.items()},
+          "arms":list(selected_arms),"arm_flags":{k:dict(cdea=FLAGS[k][0],asrs=FLAGS[k][1]) for k in selected_arms},
           "assignments":assignments,"automatic_retries":0,"provider_timeout_seconds":provider_timeout_seconds}
     if shared_output_protocol:
         plan["shared_output_protocol"]=True
@@ -105,14 +111,14 @@ def verify_plan(root,plan):
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
-        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False))
+        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"])
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
 
 
 def envelope(plan):
-    n=len(plan["assignments"])*len(ARMS)
+    n=len(plan["assignments"])*len(plan["arms"])
     return {"planned_cases":len(plan["assignments"]),"planned_runs":n,
             "maximum_model_requests":n*plan["settings"]["models"],
             "maximum_charged_tools":n*plan["settings"]["tools"],
@@ -230,6 +236,8 @@ def run(root,plan,output,api_base):
 
 
 def arm_record(path,case,arm,plan,*,allow_fixture=False):
+    if not any(item["case"]==case and arm in item["arms"] for item in plan["assignments"]):
+        raise ValueError("Result outside frozen development assignment")
     result_path=path/"result.json"
     if not result_path.is_file():
         return None
@@ -336,10 +344,10 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     return row
 
 
-def ranked_outcomes(rows, metrics):
+def ranked_outcomes(rows, metrics, arms=ARMS):
     """Supplementary stratification of official scores; no label access here."""
     groups={}
-    for arm in ARMS:
+    for arm in arms:
         if not FLAGS[arm][1]:
             continue
         counts=Counter()
@@ -358,20 +366,20 @@ def report(root,output,*,allow_fixture=False):
     plan=verify_plan(root,read(output/"plan.json"))
     rows=[]
     for item in plan["assignments"]:
-        for arm in ARMS:
+        for arm in item["arms"]:
             case=item["case"]
             row=arm_record(arm_path(output,case,arm),case,arm,plan,allow_fixture=allow_fixture)
             if row is not None:
                 rows.append(row)
     return {"scope":"native_main_development_label_free","plan_id":plan["plan_id"],
-            "planned_runs":len(plan["assignments"])*len(ARMS),"completed":len(rows),
+            "planned_runs":sum(len(item["arms"]) for item in plan["assignments"]),"completed":len(rows),
             "arms":{arm:{"statuses":dict(Counter(r["status"] for r in rows if r["arm"]==arm)),
                          "mean_charged_tools":mean([r["tools"] for r in rows if r["arm"]==arm]),
                          "mean_model_requests":mean([r["model_calls"] for r in rows if r["arm"]==arm]),
                          "mean_tokens_complete_usage_only":mean([r["model_accounting"]["total_tokens"] for r in rows
                               if r["arm"]==arm and r["model_accounting"]["total_tokens"] is not None]),
                          "automatic_reads":sum(r["automatic_reads"] for r in rows if r["arm"]==arm)}
-                    for arm in ARMS},"runs":rows}
+                    for arm in plan["arms"]},"runs":rows}
 
 
 def score(root,output,*,allow_fixture=False):
@@ -379,6 +387,8 @@ def score(root,output,*,allow_fixture=False):
     diagnostics=report(root,output,allow_fixture=allow_fixture)
     plan=read(output/"plan.json")
     cases=[i["case"] for i in plan["assignments"]]
+    arms=tuple(plan["arms"])
+    contrasts=[(a,b) for a,b in CONTRASTS if a in arms and b in arms]
     statuses={(r["case"],r["arm"]):r["status"] for r in diagnostics["runs"]}
     sys.path.insert(0,str(root/"agents/cloudops_skill_agent"))
     from evaluation import evaluate_case,load_ground_truth,prediction_scores
@@ -387,7 +397,7 @@ def score(root,output,*,allow_fixture=False):
     # The native evaluator does not count research automatic reads in its
     # process metrics. Preserve its output exactly and report charged tools
     # independently, never claim native steps equals total acquisition cost.
-    rejected={arm:Counter() for arm in ARMS if FLAGS[arm][1]}
+    rejected={arm:Counter() for arm in arms if FLAGS[arm][1]}
     with TemporaryDirectory(prefix="main-official-") as tmp:
         for (case,arm),status in statuses.items():
             _,category,name=case.split("/")
@@ -407,13 +417,13 @@ def score(root,output,*,allow_fixture=False):
                     rejected[arm][status+("_correct" if correct else "_incorrect")]+=1
                 else:
                     rejected[arm][reason]+=1
-    common=[c for c in cases if all((c,a) in metrics for a in ARMS)]
+    common=[c for c in cases if all((c,a) in metrics for a in arms)]
     pairs={}
-    for left,right in CONTRASTS:
+    for left,right in contrasts:
         matched=[c for c in cases if (c,left) in metrics and (c,right) in metrics]
         pairs[left+"->"+right]={"paired_cases":len(matched),"right_minus_left":{
             m:mean([metrics[(c,right)][m]-metrics[(c,left)][m] for c in matched]) for m in METRICS}}
-    outcomes=scored_outcomes(cases,ARMS,metrics,statuses)
+    outcomes=scored_outcomes(cases,arms,metrics,statuses)
     def outcome(case,arm):
         status=statuses.get((case,arm)); m=metrics.get((case,arm))
         if status is None: return "missing_run"
@@ -421,13 +431,14 @@ def score(root,output,*,allow_fixture=False):
         if m is None: return "accepted_unscored"
         return "correct_accept" if m["JRA"]==1 else "wrong_accept"
     outcomes["outcome_transitions_all_planned"]={a+"->"+b:dict(Counter(
-        outcome(c,a)+"->"+outcome(c,b) for c in cases)) for a,b in CONTRASTS}
+        outcome(c,a)+"->"+outcome(c,b) for c in cases)) for a,b in contrasts}
     return {"scope":("offline_fixture_evaluator_test_not_experiment" if allow_fixture else
                      "official_evaluator_unchanged_native_main_traces_development_only"),
             "common_scored_cases":len(common),"planned_cases":len(cases),
-            "metrics_on_common_cases":{a:{m:mean([metrics[(c,a)][m] for c in common]) for m in METRICS} for a in ARMS},
-            "paired_contrasts":pairs,"paired_interaction":{m:mean([metrics[(c,ARMS[3])][m]-
-                   metrics[(c,ARMS[1])][m]-metrics[(c,ARMS[2])][m]+metrics[(c,ARMS[0])][m] for c in common]) for m in METRICS},
+            "metrics_on_common_cases":{a:{m:mean([metrics[(c,a)][m] for c in common]) for m in METRICS} for a in arms},
+            "paired_contrasts":pairs,"paired_interaction":({m:mean([metrics[(c,ARMS[3])][m]-
+                   metrics[(c,ARMS[1])][m]-metrics[(c,ARMS[2])][m]+metrics[(c,ARMS[0])][m] for c in common]) for m in METRICS}
+                   if arms==ARMS else None),
             "planned_outcomes":outcomes,
             "terminal_draft_counts":{a:dict(v) for a,v in rejected.items()},
             "correct_terminal_draft_rejection_rate":{a:v["abstain_correct"]/(v["accept_correct"]+v["abstain_correct"])
@@ -435,7 +446,7 @@ def score(root,output,*,allow_fixture=False):
             "per_case_metrics":[{"case":c,"arm":a,"metrics":m} for (c,a),m in sorted(metrics.items())],
             "official_process_metric_scope":"native_trace_only_automatic_reads_reported_separately",
             "diagnostics":diagnostics,
-            **({"ranked_submission_outcomes":ranked_outcomes(diagnostics["runs"],metrics)}
+            **({"ranked_submission_outcomes":ranked_outcomes(diagnostics["runs"],metrics,arms)}
                if plan.get("ranked_asrs",False) else {})}
 
 
@@ -462,6 +473,7 @@ def main():
     prepare.add_argument("--joint-asrs",action="store_true",help="Joint review requires --adaptive-asrs")
     prepare.add_argument("--bounded-asrs",action="store_true",help="Bounded code review requires --joint-asrs")
     prepare.add_argument("--focused-cdea",action="store_true",help="Freeze focused comparison progress for CDEA arms only")
+    prepare.add_argument("--arms",nargs="+",choices=ARMS,default=list(ARMS),help="Run only explicitly selected development arms; default preserves four-arm design")
     check=commands.add_parser("preflight")
     check.add_argument("--plan",type=Path,required=True)
     for name in ("run","worker"):
@@ -485,7 +497,7 @@ def main():
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
-            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea)
+            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":
