@@ -1,0 +1,161 @@
+name: Overnight single-case raw trajectory audit (offline)
+on:
+  push:
+    branches: [research/rca-overnight-2026-12-13]
+    paths: ['.github/workflows/rca-overnight-forensic.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - n: 25
+            run: '49011826982'
+            arms: 1
+            digest: '17e285b208db79ed535b1fd71d846d13b639e2030c74688a3ec510f6e680fb8b'
+            prefix: overnight-cdea
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-private-replay-encrypted
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-development-results
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/original
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round${{ matrix.n }}-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report==read(base/"original/archive-report.json")
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="${{ matrix.digest }}"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==${{ matrix.arms }} and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==${{ matrix.arms }} and not manifest["missing"]
+          assert (runs/"plan.json").read_bytes()==(base/"original/plan.json").read_bytes()
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":${{ matrix.arms }},"provider_requests":0}))
+          PY
+      - name: Compare evidence, actions and diagnostic cost without exporting prompts
+        run: |
+          PYTHONPATH=research/rca_evidence/runtime python - <<'PY'
+          import collections, json, os, re
+          from hashlib import sha256
+          from pathlib import Path
+          from cdea_online_state import MARKER
+          d=Path(os.environ["RUNNER_TEMP"])/"round25-audit"
+          read=lambda p:json.loads(p.read_text())
+          plan=read(d/"runs/plan.json")
+          assert plan["plan_id"]=="e366ac7738606bb51771b2f5b7277f1ffe95f0bd3bb9764f5092fae83b2a299c"
+          assert plan["code_revision"]=="0a44bec6371ff6bbf84a1af7e88e5f2ef2e0a5c2"
+          assert len(plan["assignments"])==1
+          a=plan["assignments"][0]
+          assert a["arms"]==["native_cdea"]
+          p=d/"runs"/a["case"]/a["arms"][0]
+          result=read(p/"result.json")
+          trace=read(p/"trace.json")
+          online=result["online_evidence"]
+          obs={x["step"]:x for x in read(p/"observations.json")}
+          journal=[json.loads(l) for l in (p/"model.jsonl").read_text().splitlines() if l]
+          symbol=lambda x:x if isinstance(x,str) and re.fullmatch(r"[A-Za-z0-9_./@-]{1,100}",x) else None
+          def fields(x):
+              if isinstance(x,dict):
+                  return {k:symbol(x[k]) for k in ("root_cause","root_cause_type","fault_type","object","service_name","component","faulty_component","cause","type","scope","node","reason_type") if k in x}
+              if isinstance(x,(list,tuple)):
+                  return [fields(i) for i in x]
+              return symbol(x)
+          usage=collections.Counter()
+          hint_keys=collections.Counter()
+          used_auto=set()
+          n_proposals=0
+          for i,(s,f,m,sem) in enumerate(zip(trace["steps"],online["frames"],journal,online["semantic_shadow"]["frames"],strict=True),1):
+              assert sha256(m["prompt"].encode()).hexdigest()==m["prompt_sha256"]
+              projection=f["projection"]
+              assert not projection or projection in m["prompt"]
+              q=json.JSONDecoder().raw_decode(projection[len(MARKER):])[0] if projection else {}
+              events=q.get("scope_reconsideration",{}).get("events",[])
+              h=[{k:e.get(k) for k in ("goal","target","basis_refs","missing_validated_discriminators","source_ref")} for e in events]
+              for e in h:
+                  hint_keys[json.dumps({k:v for k,v in e.items() if k!="source_ref"},sort_keys=True)]+=1
+              cites=[]
+              for proposal in sem["proposals"]:
+                  refs=[]
+                  for c in proposal["citations"]:
+                      ref=c["ref"]
+                      row=obs[ref]
+                      assert ref in sem["visible_refs"]
+                      assert sha256(row["observation"].encode()).hexdigest()==c["observation_sha256"]
+                      assert row["observation"][c["start"]:c["end"]]==c["quote"]
+                      refs.append(ref)
+                      if ref<0: used_auto.add(ref)
+                  n_proposals+=1
+                  cites.append({"object":symbol(proposal["object"]),"mechanism":symbol(proposal["mechanism"]),
+                                "condition":symbol(proposal["condition"]),"refs":refs})
+              u=m.get("usage") or {}
+              for k in ("prompt_tokens","completion_tokens","total_tokens"):
+                  if type(u.get(k)) is int: usage[k]+=u[k]
+              if type(u.get("total_tokens")) is int: usage["requests_with_usage"]+=1
+              details=u.get("completion_tokens_details") or {}
+              if type(details.get("reasoning_tokens")) is int: usage["reasoning_tokens"]+=details["reasoning_tokens"]
+              print(json.dumps({"step":i,"action_type":symbol(s.get("action_type")),"tool":symbol(s.get("action_name")),
+                   "prompt_tokens":u.get("prompt_tokens"),"output_tokens":u.get("completion_tokens"),
+                   "online_mode":symbol(f["mode"]),"hints":h,"proposals":cites}))
+          auto=[{"ref":x["ref"],"tool":symbol(x["tool"]),"origin":symbol(x["origin"]),"status":symbol(x["status"])}
+                for x in online["state"]["A"] if x["ref"]<0]
+          scores=read(d/"original/score.json")
+          print(json.dumps({"forensic_complete":True,"case":a["case"],"status":result["status"],
+               "predictions":fields(result["predictions"]),"tools":result["tools"],"model_calls":result["model_calls"],
+               "usage":usage,"repeat_hint_counts":sorted(hint_keys.values()),"proposals":n_proposals,
+               "auto_reads":auto,"cited_auto_refs":sorted(used_auto),"official_metrics":scores["metrics_on_common_cases"],
+               "new_provider_requests":0}))
+          PY
+      - name: Remove private scratch files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round${{ matrix.n }}-audit"
