@@ -1,0 +1,212 @@
+name: Overnight one-request ASRS numeric span probe
+on:
+  push:
+    branches: [research/rca-overnight-2026-12-13]
+    paths: ['.github/workflows/rca-overnight-asrs-span-probe.yml']
+permissions:
+  contents: write
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+concurrency:
+  group: cloud-opsbench-research-overnight-2026-12-13-live
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.run_attempt == 1 && github.event.before == '5e302ff154a0bbce6cb8a9b0404d1d58424e6b33'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - n: 27
+            run: '49023040405'
+            arms: 2
+            digest: '072d26e0c6fb148c069660df0a86aa4becd3111a90a55c74cbc14982421928f9'
+            prefix: overnight-combined
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5e302ff154a0bbce6cb8a9b0404d1d58424e6b33
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code 1092d6353d33ec7523723d914caee2f4452fcbf8 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-private-replay-encrypted
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.prefix }}-development-results
+          run-id: '${{ matrix.run }}'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round${{ matrix.n }}-audit/original
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round${{ matrix.n }}-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report==read(base/"original/archive-report.json")
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="${{ matrix.digest }}"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==${{ matrix.arms }} and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==${{ matrix.arms }} and not manifest["missing"]
+          assert (runs/"plan.json").read_bytes()==(base/"original/plan.json").read_bytes()
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":${{ matrix.arms }},"provider_requests":0}))
+          PY
+      - name: Confirm the archive credential before any model request
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test "${#RCA_TRACE_ARCHIVE_PASSPHRASE}" -ge 16
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf 'probe\n' > "$dir/plain"
+          printf '%s\n' "$RCA_TRACE_ARCHIVE_PASSPHRASE" | gpg --homedir "$dir" --batch --no-tty --pinentry-mode loopback --passphrase-fd 0 --symmetric --output "$dir/sealed" "$dir/plain"
+          test -s "$dir/sealed"
+      - name: Freeze the same immutable packet and check the old response is invalid
+        run: |
+          PYTHONPATH=research/rca_evidence/runtime python - <<'PY'
+          import json,os
+          from hashlib import sha256
+          from pathlib import Path
+          from joint_terminal_review import SCHEMA, prompt, validate
+          from focused_numbered_review import expand_observations
+          from joint_terminal_review import prepare
+          d=Path(os.environ["RUNNER_TEMP"])/"round27-audit"
+          assert json.loads((d/"runs/plan.json").read_text())["plan_id"]=="296fadb6d52154523516d66679a1cd9f6f4da08f481eda1aea4dfb0583c6e781"
+          j=[json.loads(l) for l in (d/"runs/boutique/codedefect/79/native_cdea_asrs/model.jsonl").read_text().splitlines() if l]
+          rows=[r for r in j if (r.get("prompt") or "").startswith("Perform both checks in one request.")]
+          assert len(rows)==1
+          row=rows[0]
+          assert sha256(row["prompt"].encode()).hexdigest()==row["prompt_sha256"]
+          packet=json.loads(row["prompt"].rsplit("\n",1)[1])
+          assert packet["schema"]==SCHEMA
+          saved=packet["final_context"]
+          assert prepare(packet["incident"],{"question":saved["question"],"lead":saved["lead"],
+                  "candidates":saved["candidates"],"observations":expand_observations(saved),"tools":""})==packet
+          assert row["finish_reason"]=="stop" and validate(packet,json.loads(row["text"])) is None
+          updated=prompt(packet)
+          assert updated!=row["prompt"] and "unquoted JSON number" in updated
+          assert json.loads(updated.rsplit("\n",1)[1])==packet
+          (d/"frozen-review.json").write_text(json.dumps({"packet":packet,"prompt":updated}),encoding="utf-8")
+          print(json.dumps({"same_packet":True,"old_validation":False,"new_prompt_sha256":sha256(updated.encode()).hexdigest()}))
+          PY
+      - name: Send exactly one guarded semantic review on the frozen packet
+        id: review
+        env:
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_OVERNIGHT_BUDGET: '1'
+          RCA_NIGHT_LEDGER_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          PYTHONPATH=research/rca_evidence/runtime timeout --kill-after=5s 315s python - <<'PY'
+          import json,os
+          from pathlib import Path
+          from openai import OpenAI
+          from overnight_budget import ENDPOINT,MODEL,GitHubLedger,guard,validate as verify_total
+          from joint_terminal_review import validate
+          d=Path(os.environ["RUNNER_TEMP"])/"round27-audit"
+          value=json.loads((d/"frozen-review.json").read_text())
+          ledger=GitHubLedger(os.environ["RCA_NIGHT_LEDGER_TOKEN"])
+          try:
+              _, saved=ledger.read()
+              assert verify_total(saved)==1724240 and len(saved["requests"])==62 and all(r["settled"] for r in saved["requests"])
+          finally:
+              ledger.close()
+          key=os.environ["RCA_API_KEY"]
+          assert bool(key.strip())
+          with OpenAI(base_url=ENDPOINT,api_key=key,max_retries=0,timeout=300) as sdk:
+              response=guard(sdk.chat.completions.create,endpoint=ENDPOINT,timeout=300,
+                  payload={"model":MODEL,"messages":[{"role":"user","content":value["prompt"]}],
+                           "temperature":0,"max_completion_tokens":16384,
+                           "response_format":{"type":"json_object"}})
+          choice=response.choices[0] if response.choices else None
+          raw=choice.message.content if choice else None
+          reason=choice.finish_reason if choice else None
+          raw_usage=response.usage.model_dump(mode="json") if response.usage else None
+          (d/"raw-guarded-review.json").write_text(json.dumps({"frozen":value,"response":raw,"usage":raw_usage,
+                              "finish_reason":reason},ensure_ascii=False),encoding="utf-8")
+          try:
+              parsed=json.loads(raw)
+          except (TypeError,ValueError):
+              parsed=None
+          checked=validate(value["packet"],parsed) if reason=="stop" else None
+          report={"same_packet":True,"requests":1,"finish_reason":reason,"json_object":isinstance(parsed,dict),
+                  "contract_valid":checked is not None,"both_checks_positive":bool(checked and checked["both_checks_positive"]),
+                  "native_submit_executed":False,"usage":raw_usage}
+          (d/"review-summary.json").write_text(json.dumps(report),encoding="utf-8")
+          print(json.dumps(report))
+          PY
+      - name: Encrypt the raw request and response before upload
+        if: always() && steps.review.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          d=Path(os.environ["RUNNER_TEMP"])/"round27-audit"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          raw=d/"raw-guarded-review.json"
+          assert raw.is_file()
+          with TemporaryDirectory(dir=d) as t:
+              dst=d/"review-sealed.gpg"
+              subprocess.run(["gpg","--homedir",t,"--batch","--no-tty","--pinentry-mode","loopback",
+                              "--passphrase-fd","0","--cipher-algo","AES256","--symmetric","--output",str(dst),str(raw)],
+                              input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              print(json.dumps({"encrypted":True,"archive_sha256":hashlib.sha256(dst.read_bytes()).hexdigest()}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: overnight-single-joint-review-packet
+          path: |
+            ${{ runner.temp }}/round27-audit/review-sealed.gpg
+            ${{ runner.temp }}/round27-audit/review-summary.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Remove private scratch files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round${{ matrix.n }}-audit"
