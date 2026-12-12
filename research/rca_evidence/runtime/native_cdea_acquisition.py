@@ -482,6 +482,8 @@ class NativeCDEA:
                                   append=append_observation)
         record.update(status=read["status"],read=read,
                       acquisition_scope="conditional_scoped_comparison_input_not_causal_proof")
+        from diagnostic_effect import attach_action_feedback
+        attach_action_feedback(record,self.ledger)
         return read
 
     def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None):
@@ -596,6 +598,8 @@ class NativeCDEA:
         read=execute_planned_read(self.ledger,self.tools,{"tool":chosen.tool,"arguments":args},
                                   append=append_observation)
         record.update(status=read["status"],read=read)
+        from diagnostic_effect import attach_action_feedback
+        attach_action_feedback(record,self.ledger)
         if decision.get("contrast_priority"):
             from cdea_contrast import observe
             record["contrast_return"] = observe(self.ledger, chosen, read, decision["contrast_priority"])

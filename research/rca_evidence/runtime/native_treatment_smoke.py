@@ -471,6 +471,13 @@ def main():
             assert audit["frames"][0]["projection"]==""
             assert any(f["projection"] for f in audit["frames"])
             assert any(a["origin"]=="cdea" for a in audit["state"]["A"])
+            effects={a["ref"]:a["effect"] for a in audit["state"]["A"]}
+            assert all(e["receipt"]==ref for ref,e in effects.items())
+            records=json.loads((out/"advice.json").read_text())
+            for rec in records:
+                receipt=(rec.get("read") or {}).get("receipt")
+                if receipt:
+                    assert rec["actual_diagnostic_effect"]["effect"]==effects[receipt["step"]]
             shadow=audit["semantic_shadow"]
             assert len(shadow["frames"])==len(diagnostics)
             assert not shadow["decision_authority"] and not shadow["frames"][0]["visible_refs"]

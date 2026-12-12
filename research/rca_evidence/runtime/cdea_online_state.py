@@ -94,7 +94,9 @@ class OnlineLedger(EvidenceLedger):
         previous = self.state["V"]
         self.tentative.update(proposals)
         semantic, (questions, values, gaps) = self.semantic_view()
-        self.state.update(semantic=semantic, H=sorted(values), Q=questions, V=values, G=gaps)
+        from diagnostic_effect import comparable_pairs
+        self.state.update(semantic=semantic, H=sorted(values), Q=questions, V=values, G=gaps,
+                          local_candidate_comparisons=comparable_pairs(questions))
         self.semantic_updates.append(dict(prefix=len(self.entries), changes=transitions(previous, values),
             added=sorted(set(values)-set(previous)), removed=sorted(set(previous)-set(values))))
 
@@ -184,12 +186,15 @@ class OnlineLedger(EvidenceLedger):
         progress = dict(kind=outcome, source_delta=source_delta, changed_goals=changed_goals, changes=changes, relation_change=relation_change,
                         added=sorted(set(values)-set(previous["V"])),
                         removed=sorted(set(previous["V"])-set(values)))
+        from diagnostic_effect import receipt_effect, comparable_pairs
+        effect=receipt_effect(previous, questions, progress, ref, fresh, entry["status"])
         self.actions.append(dict(ref=ref, tool=entry["tool"], status=entry["status"],
-                                 sha256=entry["observation_sha256"], delta=progress))
+                                 sha256=entry["observation_sha256"], delta=progress, effect=effect))
         self.state = dict(E=previous["E"]+[ref], F=facts, R=relations, H=sorted(values),
                           Q=questions, A=self.actions, C={"mode":"pending_reassessment"}, G=gaps, V=values, P=progress,
                           comparisons=comparisons, conflicts=conflicts, sources=coverage,
-                          conflicting_pods=place["conflicting_pod_count"])
+                          conflicting_pods=place["conflicting_pod_count"],
+                          local_candidate_comparisons=comparable_pairs(questions))
         if self.tentative.proposals:
             self.state["semantic"] = semantic
 
@@ -235,6 +240,10 @@ class OnlineLedger(EvidenceLedger):
                 summary["semantic_candidates_no_longer_proposed"]=removed[:4]
                 summary["semantic_updates_omitted"]=max(0,len(changed)-4)+max(0,len(removed)-4)
                 summary["semantic_update_limit"]="Candidate verdicts are not proof of a model interpretation or a stopping instruction."
+            effects=[dict(ref=a["ref"],outcome=a["effect"]["outcome"]) for a in recent
+                     if a["effect"]["outcome"] in ("receipt_bound_conflict","receipt_bound_local_contrast","receipt_bound_key_verdict")]
+            if effects:
+                summary["receipt_bound_diagnostic_changes"]=effects[-4:]
             body = MARKER + json.dumps(summary, separators=(",",":"))
             if mode == "pause_unchanged":
                 body += "\n" + PAUSE
