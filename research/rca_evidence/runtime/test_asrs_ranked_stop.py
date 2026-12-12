@@ -362,3 +362,20 @@ class RankedPlan(unittest.TestCase):
                     exp.write_execution(path,arm,new,0,fixture=True)
                     marker=json.loads((path/"execution.json").read_text()).get("asrs_policy_version")
                     self.assertEqual(marker,"ranked_observable_v1" if exp.FLAGS[arm][1] else None)
+
+
+    def test_ranked_outcomes_do_not_conflate_abstention_with_incorrect_acceptance(self):
+        import native_main_experiment as exp
+        a=exp.ARMS[2]
+        b=exp.ARMS[3]
+        rows=[dict(case=c,arm=arm,status=status,ranked_submission=ranked)
+              for c,arm,status,ranked in [
+                  ("1",a,"accept",True),("2",a,"accept",True),
+                  ("3",a,"abstain",False),("4",a,"accept",False),
+                  ("1",b,"accept",True),("2",b,"accept",False),
+                  ("1",exp.ARMS[1],"accept",False)]]
+        metrics={("1",a):{"JRA":1},("2",a):{"JRA":0},
+                 ("3",a):{"JRA":0},("4",a):{"JRA":1},("2",b):{"JRA":0}}
+        self.assertEqual(exp.ranked_outcomes(rows,metrics),{
+            a:{"ranked_correct":1,"ranked_incorrect":1,"other_acceptance_correct":1},
+            b:{"ranked_unscored":1,"other_acceptance_incorrect":1}})
