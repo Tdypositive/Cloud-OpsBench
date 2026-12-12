@@ -3,13 +3,13 @@ import unittest
 from copy import deepcopy
 
 from asrs_adaptive_review import normalize_incident_response, review_requirement, strictly_qualified
-from asrs_incident_bounded_review import validate_response
-from test_asrs_ranked_stop import RankedStop
+from asrs_incident_bounded_review import validate_response, other_indications
+import test_asrs_ranked_stop as fixtures
 
 
 class AdaptiveReviewTest(unittest.TestCase):
     def setUp(self):
-        f = RankedStop()
+        f = fixtures.RankedStop()
         f.setUp()
         self.packet = f.packet
         self.response = f.response
@@ -18,7 +18,7 @@ class AdaptiveReviewTest(unittest.TestCase):
             verdict="incident_association_supported", witness_ids=[1],
             material_alternative_present=False, rationale="Controlled comparison.",
             alternative_checks=[dict(span_id=i,witness_id=1,reason="Controlled comparison.")
-                                for i in __import__("asrs_incident_bounded_review").other_indications(self.mixed)])
+                                for i in other_indications(self.mixed)])
 
     def test_exact_decimal_and_hash_preserve_original_and_verdict(self):
         for p, r in ((self.packet,self.response),(self.mixed,self.mixed_response)):
