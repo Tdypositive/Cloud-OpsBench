@@ -51,10 +51,18 @@ class Selective(unittest.TestCase):
         self.assertNotEqual(self.assess(selected="pending")["required_next_action"],policy.REUSE)
 
     def test_competition_conflict_and_pending_checks(self):
-        local=self.gate|dict(decision="accept",terminal_status="resolved_observable_local",
-            eligible=[self.c.identity],local_bml_candidates=[self.c.identity],qualification=policy.LOCAL,
-            conditions={self.c.identity:dict(B="supported",M="supported",L="supported",X="unknown")},
-            observable_competition=dict(self.gate["observable_competition"],qualified=True))
+        from asrs_decision import Candidate, Finding
+        ref=Finding(positive=frozenset({1}))
+        effect=Finding(positive=frozenset({2}))
+        c=Candidate(self.c.identity,"snapshot",ref,effect,effect,Finding())
+        info={"validator":"snapshot_service","competition_scope_key":("service","scope")}
+        def decide(report):
+            return graded_decide([(c,info)],proposed=c.identity,format_valid=True,
+                remaining_tools=0,remaining_models=0,observable=True,competition=report)
+        pending={"rivals":[{"state":"unknown_current_read_available","candidate":"alternative"}]}
+        self.assertFalse(policy.direct(decide(pending)))
+        local=decide(None)
+        self.assertEqual(local["conditions"][c.identity]["X"],"unknown")
         self.assertTrue(policy.direct(local))
         for edit in (dict(material_rivals=["rival"]),dict(conflicting_candidates=["conflict"]),
                      dict(blocked_by="budget"),dict(next_action={"tool":"read"}),

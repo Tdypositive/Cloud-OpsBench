@@ -11,7 +11,10 @@ sys.path.insert(0,str(ROOT/"agents/cloudops_skill_agent"))
 from asrs_draft_score import review_loss_bucket, review_loss_summary
 from asrs_semantic_stop import assess_semantic_stop
 from asrs_adaptive_review import normalize_incident_response
-from asrs_snapshot import evaluate_snapshot
+from adapters import engine
+from asrs_snapshot import evaluate_snapshot_candidates
+from asrs_node_scope import assess_nodes
+from asrs_bounded import graded_decide
 from evidence_ledger import EvidenceLedger
 from evaluation import load_ground_truth, prediction_scores
 from performance_semantic_review import prepare_packet as performance_packet
@@ -41,7 +44,20 @@ def replay(folder, event):
     for r in read(folder/"observations.json"):
         ledger.append(SimpleNamespace(step_id=r["step"],action_name=r["tool"],
             action_input=r["arguments"],observation=r["observation"],error=r["error"]))
-    candidate, info = evaluate_snapshot(ledger,event["lead_candidate"],None,{},observable=True)
+    proposed = selective.current_identity(event["draft"], event["lead_candidate"])
+    if not proposed or proposed != before.get("proposed"):
+        return "unbound_lead"
+    with engine(ROOT) as runtime:
+        rows = evaluate_snapshot_candidates(ledger,event["draft"]["top_3_predictions"],
+            runtime.component,runtime.component.load_rules(),observable=True)
+        rows = assess_nodes(ledger, rows, proposed)
+        replayed = graded_decide(rows,proposed=proposed,format_valid=True,
+            remaining_tools=0,remaining_models=0,observable=True,
+            competition=event["runtime_plan"].get("competition_gaps"))
+    if (replayed["conditions"] != before["conditions"] or
+            replayed.get("observable_competition") != before.get("observable_competition")):
+        return "historical_gate_did_not_reproduce"
+    candidate, info = next(row for row in rows if row[0].identity==proposed)
     if event["strict_followups"]:
         return "fresh_draft_required" if selective.comparison_ready(ledger,candidate,info) else "no_eligible_packet"
     row = journal[review["request_round"]]
@@ -62,11 +78,9 @@ def replay(folder, event):
         if partial:
             checked["local_source_evidence"]=partial
     checked.update(model_calls=review.get("model_calls"),request_round=row["round"])
-    # Historical failed executions replace decision/reason with their error.
-    # Restore only the prerequisite stalled state for a validator sensitivity test.
-    if before.get("terminal_status")=="review_execution_failed":
-        before=dict(before,terminal_status="stalled")
-    q=assess_semantic_stop(ledger,candidate,info,before,event["runtime_plan"],checked,
+    # Replay the gate preceding any execution failure, retaining the
+    # original action report and never synthesizing a model response.
+    q=assess_semantic_stop(ledger,candidate,info,replayed,event["runtime_plan"],checked,
                            draft_fresh=True,remaining_models=0,selective=True)
     return "comparison_eligible" if q["required_next_action"]==selective.REUSE else "insufficient"
 

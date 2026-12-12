@@ -458,9 +458,18 @@ def verify_selective(path, event, result):
         rows = evaluate_snapshot_candidates(ledger, result["predictions"], runtime.component,
                                              runtime.component.load_rules(), observable=True)
         rows = assess_nodes(ledger, rows, proposed)
-        replay = graded_decide(rows, proposed=proposed, format_valid=True,
-                               remaining_tools=0, remaining_models=0, observable=True)
-    require(gate.get("conditions") == replay["conditions"])
+        # A validator's possible read is not always an admitted action.
+        # Reconstruct observed obligations using the original planner report.
+        # A direct stop must additionally reproduce without that report.
+        def reproduce(report):
+            return graded_decide(rows, proposed=proposed, format_valid=True,
+                                 remaining_tools=0, remaining_models=0,
+                                 competition=report, observable=True)
+        replay = reproduce(event["runtime_plan"].get("competition_gaps"))
+        if reason == DIRECT:
+            require(direct(reproduce(None)))
+    require(gate.get("conditions") == replay["conditions"]
+            and gate.get("observable_competition") == replay.get("observable_competition"))
     if reason == DIRECT:
         require(direct(gate) and direct(replay) and "native_gate_before_semantic" not in event
                 and "performance_semantic_shadow" not in event)
@@ -468,7 +477,8 @@ def verify_selective(path, event, result):
     before = event["native_gate_before_semantic"]
     require(before["conditions"] == replay["conditions"] and before["proposed"] == proposed
             and gate["eligible"] == [proposed] and gate["terminal_status"] == "resolved_observable_semantic"
-            and clear(replay) and replay["decision"] == "abstain")
+            and before.get("observable_competition") == replay.get("observable_competition")
+            and clear(replay) and replay["decision"] == "abstain" and replay["terminal_status"] == "stalled")
     candidate, info = next(row for row in rows if row[0].identity == proposed)
     code = info["validator"] == "snapshot_code_defect_context"
     packet = (prepare_code if code else prepare_packet)(ledger, candidate, info)["packet"]
