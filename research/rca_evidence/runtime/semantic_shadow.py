@@ -182,13 +182,13 @@ def assess_merged_incident(state,packet,*,remaining_models,review_tokens,owner,r
         validate=validate_response,success_status="structurally_valid_merged_assessment")
 
 
-def _assess_incident_packet(state,packet,*,remaining_models,review_tokens,owner,review,prompt,validate,success_status):
+def _assess_incident_packet(state,packet,*,remaining_models,review_tokens,owner,review,prompt,validate,success_status,joint=False):
     """One charged incident comparison, cached by immutable packet identity.
 
     Reserve a model request for the existing numbered review. Transport and
     format failures are never treated as negative evidence or retried.
     """
-    if not isinstance(packet,dict) or not packet.get("incident_path_witnesses"):
+    if not isinstance(packet,dict) or not (packet.get("incident",{}).get("incident_path_witnesses") if joint else packet.get("incident_path_witnesses")):
         return None
     session=_ACTIVE.get()
     if session is None:
@@ -202,7 +202,8 @@ def _assess_incident_packet(state,packet,*,remaining_models,review_tokens,owner,
     cache=session["cache"]
     if key in cache:
         return dict(deepcopy(cache[key]),model_calls=0,reused=True)
-    if remaining_models<2 or model.state.max_steps-len(model.records)<2:
+    minimum=1 if joint else 2
+    if remaining_models<minimum or model.state.max_steps-len(model.records)<minimum:
         return dict(result,status="semantic_review_budget_exhausted")
     if type(review_tokens) is not int or review_tokens<=0:
         return dict(result,status="invalid_review_token_limit")
@@ -226,3 +227,10 @@ def _assess_incident_packet(state,packet,*,remaining_models,review_tokens,owner,
             result.update(checked,status=success_status)
     cache[key]=deepcopy(result)
     return result
+
+
+def assess_joint_terminal(state,packet,*,remaining_models,review_tokens,owner,review):
+    from joint_terminal_review import prompt,validate
+    return _assess_incident_packet(state,packet,remaining_models=remaining_models,
+        review_tokens=review_tokens,owner=owner,review=review,prompt=prompt,
+        validate=validate,success_status="structurally_valid_joint_assessment",joint=True)

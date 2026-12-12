@@ -117,3 +117,23 @@ def validate(packet,response):
             "both_checks_positive":bool(acceptance_qualified(incident,checked) and matched),
             "qualification":"joint_review_not_independent_causal_proof",
             "native_acceptance_authorized":False}
+
+
+def from_numbered(incident,numbered,question):
+    """Build from the actual archived/native ReviewPacket, not a model claim."""
+    return prepare(incident,{"question":question,"lead":numbered.lead,
+        "candidates":list(numbered.candidates.values()),"observations":numbered.observations,"tools":""})
+
+
+def parse_final(numbered,assessment):
+    """Apply the original numbered parser to the exact structured final result."""
+    if not isinstance(assessment,dict) or assessment.get("both_checks_positive") is not True:
+        return None
+    try:
+        checked=numbered.parse(json.dumps(assessment["final"],ensure_ascii=False))
+        if (not isinstance(checked,dict) or checked.get("verdict")!="supported"
+                or checked.get("candidate_id")!=numbered.lead or not checked.get("evidence")):
+            return None
+        return checked
+    except (KeyError,TypeError,ValueError):
+        return None

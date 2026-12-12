@@ -11,7 +11,9 @@ from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
 
-def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False, adaptive_review=False):
+def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False, adaptive_review=False, joint_review=False):
+    if type(joint_review) is not bool or (joint_review and not adaptive_review):
+        raise ValueError("Joint review requires adaptive ASRS")
     if type(adaptive_review) is not bool or (adaptive_review and not best_effort):
         raise ValueError("Adaptive review requires ranked native ASRS")
     if type(best_effort) is not bool or (best_effort and not native_isolation):
@@ -100,7 +102,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             if not automatic_acquisition:
                 event["acquisition_control"] = "native_agent_only"
             if semantic_assisted:
-                event["experimental_stop_policy"] = ("adaptive_observable_v1" if adaptive_review else
+                event["experimental_stop_policy"] = ("joint_observable_v1" if joint_review else
+                    "adaptive_observable_v1" if adaptive_review else
                     "ranked_observable_v1" if best_effort else "observable_semantic_assisted_v1")
             self.events.append(event)
             review = None
@@ -361,7 +364,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 if choice.action == Action.ACCEPT:
                     if choice.reason=="program_verified_no_review":
                         event["review_phase"]="program_verified_no_review"
-                        event["review_waiver"]={"policy":"adaptive_observable_v1","scope":"strict_program_gate_only",
+                        event["review_waiver"]={"policy":event["experimental_stop_policy"],"scope":"strict_program_gate_only",
                             "candidate":proposed,"native_acceptance_authorized":True}
                     event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
                     return step
@@ -503,6 +506,57 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         terminal_status="need_more_evidence",reason="fresh_incident_draft_required")
                                     self.pending={"reason":"New incident association observations require a fresh diagnosis. Inspect the recorded observations and submit only if justified."}
                                     return hold(state,step,event,"continue",self.pending["reason"])
+                                if joint_review and not event["strict_followups"] and self.agent.remaining>=1:
+                                    from joint_terminal_review import from_numbered,parse_final
+                                    from semantic_shadow import assess_joint_terminal
+                                    from copy import deepcopy
+                                    draft_before=deepcopy(step.action_input)
+                                    current_numbered=ReviewPacket.from_draft(self.ledger,step.action_input)
+                                    joint=from_numbered(incident_packet,current_numbered,state.question)
+                                    if joint is not None:
+                                        event["stop_transitions"].append({"action":"joint_review",
+                                            "reason":"incident_and_final_consistency","minimum_tools":0,"minimum_models":1})
+                                        assessment=assess_joint_terminal(state,joint,
+                                            remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
+                                            owner=getattr(self.agent,"model",None),review=self._semantic_review_view)
+                                        event["joint_terminal_review"]=assessment
+                                        event["review_phase"]="joint_incident_final"
+                                        failed=failure_status(assessment)
+                                        if failed is not None:
+                                            event["review_execution_failure"]={"status":assessment["status"],"outcome":failed,
+                                                "request_round":assessment.get("request_round"),"native_acceptance_authorized":False}
+                                            event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
+                                                terminal_status="review_execution_failed",reason=assessment["status"])
+                                            return hold(state,step,event,failed,"ASRS joint review execution failed.")
+                                        current=acceptance_input(self.ledger,*lead_row,result,plan,
+                                            event.get("performance_semantic_shadow"),reach,**args)["packet"]
+                                        fresh=ReviewPacket.from_draft(self.ledger,step.action_input)
+                                        unchanged=(current==incident_packet and step.action_input==draft_before
+                                            and from_numbered(current,fresh,state.question)==joint)
+                                        valid=(unchanged and isinstance(assessment,dict)
+                                            and assessment.get("status")=="structurally_valid_joint_assessment"
+                                            and assessment.get("packet_id")==joint["packet_id"])
+                                        parsed=parse_final(fresh,assessment) if valid else None
+                                        if parsed is not None:
+                                            event["bounded_incident_review"]=assessment["incident"]
+                                            event["native_gate_before_semantic"]=result
+                                            result=dict(result,decision="accept",eligible=[proposed],next_action=None,
+                                                reason="observable_incident_assisted",terminal_status="resolved_observable_incident",
+                                                qualification=QUALIFICATION)
+                                            event["asrs_decision"]=result
+                                            event.update(verdict=parsed["verdict"],evidence=parsed["evidence"],
+                                                reviewed_candidate=fresh.candidates[parsed["candidate_id"]])
+                                            choice=transition(result,draft_fresh=True,review_state="matched")
+                                            if choice.action==Action.ACCEPT:
+                                                event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
+                                                return step
+                                        reason=("joint_review_evidence_changed" if not unchanged else
+                                            "joint_review_original_parser_invalid" if valid and assessment.get("both_checks_positive") else
+                                            "joint_review_not_qualified")
+                                        status="format_incomplete" if reason=="joint_review_original_parser_invalid" else "abstain"
+                                        event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
+                                            terminal_status="stalled",reason=reason)
+                                        return hold(state,step,event,status,"ASRS joint review: "+reason)
                                 if not event["strict_followups"] and self.agent.remaining>=2:
                                     assessment=assess_incident(state,incident_packet,
                                         remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,

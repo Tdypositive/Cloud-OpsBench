@@ -18,8 +18,9 @@ def verify_semantic_result(path, mode, result, events):
     if execution.get("semantic_mode")!=mode:
         raise ValueError("Missing or mismatched semantic mode marker")
     policy=execution.get("asrs_policy_version","observable_semantic_assisted_v1")
-    ranked_policies={"ranked_observable_v1","adaptive_observable_v1"}
-    adaptive=policy=="adaptive_observable_v1"
+    ranked_policies={"ranked_observable_v1","adaptive_observable_v1","joint_observable_v1"}
+    joint_mode=policy=="joint_observable_v1"
+    adaptive=policy in {"adaptive_observable_v1","joint_observable_v1"}
     if policy not in {"observable_semantic_assisted_v1",*ranked_policies}:
         raise ValueError("Unknown frozen ASRS policy marker")
     if policy in ranked_policies and (mode!="assisted" or result.get("asrs_policy_version")!=policy):
@@ -27,6 +28,8 @@ def verify_semantic_result(path, mode, result, events):
     if policy not in ranked_policies and result.get("asrs_policy_version") in ranked_policies:
         raise ValueError("Unexpected ranked ASRS result")
     for event in events:
+        if not joint_mode and "joint_terminal_review" in event:
+            raise ValueError("Joint review outside frozen policy")
         if not adaptive and (event.get("review_waiver") is not None or
                 "adaptive_normalization_edits" in (event.get("bounded_incident_review") or {})):
             raise ValueError("Adaptive review outside its frozen policy")
@@ -46,18 +49,20 @@ def verify_semantic_result(path, mode, result, events):
     if event.get("review_waiver") is not None:
         if not adaptive:
             raise ValueError("Review waiver outside its frozen policy")
-        return verify_program_verified(path,event,result)
+        return verify_program_verified(path,event,result,policy=policy)
     if adaptive and gate.get("qualification")=="strict_global_exclusion" and not event.get("review_attempts"):
         raise ValueError("Missing strict stop waiver or final review")
     from code_semantic_review import QUALIFICATION as CODE_QUALIFICATION
     from asrs_incident_bounded_review import QUALIFICATION as INCIDENT_QUALIFICATION
     from asrs_ranked_stop import QUALIFICATION as RANKED_QUALIFICATION
+    if "joint_terminal_review" in event and gate.get("qualification")!=INCIDENT_QUALIFICATION:
+        raise ValueError("Joint review used outside its allowed incident qualification")
     if gate.get("qualification")==RANKED_QUALIFICATION:
         if policy not in ranked_policies:
             raise ValueError("Ranked submission outside its frozen policy")
         return verify_incident_result(path,mode,event,ranked_mode=True,adaptive=adaptive)
     if gate.get("qualification")==INCIDENT_QUALIFICATION:
-        return verify_incident_result(path,mode,event,adaptive=adaptive)
+        return verify_incident_result(path,mode,event,adaptive=adaptive,joint_mode=joint_mode)
     if gate.get("qualification")==CODE_QUALIFICATION:
         return verify_code_result(path,mode,event)
     if gate.get("qualification")!=QUALIFICATION:
@@ -169,7 +174,7 @@ def verify_code_result(path,mode,event):
             or packet_qualification(packet,checked,candidate).get("qualified") is not True):
         raise ValueError("Code semantic response is not a valid matched comparison")
 
-def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False):
+def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False,joint_mode=False):
     """Replay charged source and incident comparisons from original receipts.
 
     The additional qualification is an observed association, not independent
@@ -190,6 +195,13 @@ def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False):
     incident=event.get("bounded_incident_review") or {}
     lead=event.get("lead_candidate") or {}
     attempts=event.get("review_attempts") or []
+    joint=event.get("joint_terminal_review")
+    transitions=[t.get("action") for t in event.get("stop_transitions",[])]
+    if joint is not None:
+        final_contract=(joint_mode and not ranked_mode and not attempts
+            and event.get("review_phase")=="joint_incident_final" and transitions[-2:]==["joint_review","accept"])
+    else:
+        final_contract=bool(attempts and transitions[-2:]==["review","accept"])
     import asrs_ranked_stop as ranked
     qualification=ranked.QUALIFICATION if ranked_mode else QUALIFICATION
     terminal="best_supported_draft" if ranked_mode else "resolved_observable_incident"
@@ -203,8 +215,7 @@ def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False):
             or before.get("proposed")!=proposed or before.get("conditions")!=gate.get("conditions")
             or proposed!=str(lead.get("root_cause"))+"@"+str(lead.get("fault_object"))
             or event.get("verdict")!="supported" or not event.get("evidence")
-            or lead!=event.get("reviewed_candidate") or not attempts
-            or [t.get("action") for t in event.get("stop_transitions",[])][-2:]!=["review","accept"]):
+            or lead!=event.get("reviewed_candidate") or not final_contract):
         raise ValueError("Incident acceptance lacks matching fresh-draft final review")
     trace=json.loads((path/"trace.json").read_text(encoding="utf-8"))
     ledger=EvidenceLedger(trace["metadata"]["namespace"])
@@ -218,6 +229,8 @@ def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False):
         raise ValueError("Incident acceptance changed independent conditions")
     merged=event.get("merged_incident_review")
     if merged is not None:
+        if joint is not None:
+            raise ValueError("Joint review cannot reuse merged receipt")
         if ranked_mode:
             raise ValueError("Ranked submission requires its own charged comparison")
         from merged_incident_review import prepare as prepare_merged,review_prompt as merged_prompt,validate_response as validate_merged
@@ -262,6 +275,29 @@ def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False):
     reach=event.get("post_discrimination_reachability") or event.get("native_gap_reachability")
     packet=acceptance_input(ledger,candidate,info,before,event.get("runtime_plan"),source,reach,
         symptom=trace["metadata"].get("query"),strict_followups=[],best_effort=ranked_mode)["packet"]
+    if joint is not None:
+        from joint_terminal_review import from_numbered,prompt as joint_prompt,validate as validate_joint,parse_final
+        from adapters import engine
+        from native_main_experiment import ROOT
+        draft=event.get("draft")
+        final=trace["steps"][-1]
+        if (not isinstance(draft,dict) or final.get("action_type")!="submit"
+                or final.get("step_id")!=event.get("round") or final.get("action_input")!=draft
+                or json.loads(trace["final_answer"])!=draft):
+            raise ValueError("Joint review is not bound to the final native draft")
+        with engine(ROOT):
+            from numbered_review import ReviewPacket
+            numbered=ReviewPacket.from_draft(ledger,draft)
+            combined=from_numbered(packet,numbered,trace["question"])
+            checked=validate_joint(combined,charged(combined,joint,joint_prompt))
+            parsed=parse_final(numbered,checked)
+        if (checked is None or parsed is None or joint.get("status")!="structurally_valid_joint_assessment"
+                or any(joint.get(k)!=v for k,v in checked.items()) or incident!=checked["incident"]
+                or event.get("verdict")!=parsed["verdict"] or event.get("evidence")!=parsed["evidence"]
+                or numbered.candidates[parsed["candidate_id"]]!=lead
+                or not source["request_round"]<joint["request_round"]):
+            raise ValueError("Joint incident and final checks failed charged-response replay")
+        return
     raw=charged(packet,incident,review_prompt)
     if adaptive:
         from asrs_adaptive_review import normalize_incident_response
@@ -288,7 +324,7 @@ def verify_incident_result(path,mode,event,*,ranked_mode=False,adaptive=False):
         raise ValueError("Incident comparison and final review request order invalid")
 
 
-def verify_program_verified(path,event,result):
+def verify_program_verified(path,event,result,*,policy="adaptive_observable_v1"):
     """Replay the strict independent gate against raw archived observations.
 
     A claimed waiver cannot itself establish evidence sufficiency. Require
@@ -311,10 +347,10 @@ def verify_program_verified(path,event,result):
     trace=json.loads((path/"trace.json").read_text(encoding="utf-8"))
     preds=draft.get("top_3_predictions")
     if (not strictly_qualified(gate)
-            or event.get("review_waiver")!={"policy":"adaptive_observable_v1","scope":"strict_program_gate_only",
+            or event.get("review_waiver")!={"policy":policy,"scope":"strict_program_gate_only",
                 "candidate":proposed,"native_acceptance_authorized":True}
             or event.get("review_phase")!="program_verified_no_review"
-            or event.get("experimental_stop_policy")!="adaptive_observable_v1"
+            or event.get("experimental_stop_policy")!=policy
             or event.get("decision")!="accept" or event.get("verification")!="strict_global_exclusion"
             or event.get("strict_followups")!=[] or event.get("review_attempts")!=[]
             or event.get("native_gate_before_semantic") is not None
