@@ -37,8 +37,11 @@ def collect(root):
     native_main=plan.get("purpose")=="native_main_development_only_not_confirmatory"
     if native_main:
         from native_main_experiment import ARMS,arm_path as native_arm_path
-        if tuple(plan["arms"])!=ARMS:
-            raise ValueError("Invalid main experiment arms")
+        arms=plan["arms"]
+        if (not isinstance(arms,list) or not arms or tuple(arms)!=tuple(a for a in ARMS if a in arms)
+                or len({i["case"] for i in plan["assignments"]})!=len(plan["assignments"])
+                or any(len(i["arms"])!=len(arms) or set(i["arms"])!=set(arms) for i in plan["assignments"])):
+            raise ValueError("Invalid main experiment arms or incomplete assignment")
     files={"plan.json":plan_bytes}
     missing=[]
     for name in ROOT_FILES[1:]:
