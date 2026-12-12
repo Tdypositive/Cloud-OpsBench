@@ -83,6 +83,7 @@ class OnlineLedger(EvidenceLedger):
         self.semantic_evaluated = []
         self.previous_semantic_feedback = {}
         self.previous_claim_comparisons = {}
+        self.previous_scope_reconsideration = {}
 
     def semantic_view(self):
         from semantic_candidate_check import evaluate_semantic
@@ -254,11 +255,12 @@ class OnlineLedger(EvidenceLedger):
             if comparison["changed"] or comparison["withdrawn"]:
                 summary["candidate_claim_comparison"]=comparison
                 summary["comparison_limit"]="Shared citation sources do not distinguish candidates by themselves; separately cited sources are not verified independent support. Compare actual source details and execution conditions."
-            from cdea_scope_comparison import reconsideration
-            reconsider=reconsideration(self,recent,self.state["comparisons"])
+            from cdea_scope_comparison import reconsideration, deliver_reconsiderations
+            reconsideration_rows=reconsideration(self,recent,self.state["comparisons"])
+            reconsider,omitted=deliver_reconsiderations(reconsideration_rows,self.previous_scope_reconsideration)
             if reconsider:
-                summary["scope_reconsideration"]={"events":reconsider[-3:],
-                    "omitted":max(0,len(reconsider)-3),
+                summary["scope_reconsideration"]={"events":reconsider,
+                    "omitted":omitted,
                     "task":"Before promoting a new local explanation, identify the distinct observed effect and execution conditions it explains. A source read or ordinary code pattern alone does not resolve the existing location/mechanism comparison. Retain unresolved alternatives; the planner may miss useful raw evidence. Continue normal investigation."}
             effects=[dict(ref=a["ref"],outcome=a["effect"]["outcome"]) for a in recent
                      if a["effect"]["outcome"] in ("receipt_bound_conflict","receipt_bound_local_contrast","receipt_bound_key_verdict")]

@@ -95,3 +95,18 @@ def reconsideration(ledger,recent,questions):
                              missing_validated_discriminators=sorted(direct),
                              scope="no_independent_local_anchor_recognized_by_current_planner"))
     return rows
+
+
+def deliver_reconsiderations(rows, previous, *, limit=3):
+    """Deliver each evidence situation, not a copy for every source read."""
+    changed = {}
+    for row in rows:
+        key = (row["goal"], row["target"], row["scope"])
+        signature = (tuple(sorted(set(row["basis_refs"]))),
+                     tuple(sorted(set(row["missing_validated_discriminators"]))))
+        if previous.get(key) != signature:
+            changed[key] = (signature, row)
+    selected = list(changed.items())[-limit:] if limit else []
+    for key, (signature, _) in selected:
+        previous[key] = signature
+    return [row for _, (_, row) in selected], len(changed) - len(selected)

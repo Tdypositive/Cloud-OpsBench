@@ -124,3 +124,40 @@ class ReconsiderationTests(unittest.TestCase):
         self.assertEqual(self.inspect(),[])
         add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"other.go"},"",error="unavailable")
         self.assertEqual(self.inspect(),[])
+
+
+    def test_distinct_source_read_does_not_repeat_advisory_without_changed_evidence(self):
+        from types import SimpleNamespace
+        self.placed()
+        self.read_source()
+        acquisition=SimpleNamespace(registry=self.fx.registry,tools=SimpleNamespace(remaining=10))
+        self.assertIn("scope_reconsideration",self.ledger.project(acquisition,5,set()))
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"other.go"},"package other\n")
+        self.assertTrue(self.inspect())
+        self.assertNotIn("scope_reconsideration",self.ledger.project(acquisition,4,set()))
+        self.assertEqual(len(self.ledger.entries),5)
+
+    def test_delivery_rearms_on_new_basis_capability_or_target(self):
+        from cdea_scope_comparison import deliver_reconsiderations
+        previous={}
+        row={"goal":"check_scope","target":"app/demo","scope":"no_anchor",
+             "source_ref":7,"basis_refs":[1],"missing_validated_discriminators":["path"]}
+        events, skipped=deliver_reconsiderations([row,dict(row,source_ref=8)],previous)
+        self.assertEqual((events,skipped),([dict(row,source_ref=8)],0))
+        self.assertEqual(deliver_reconsiderations([dict(row,source_ref=9)],previous),([],0))
+        new_basis=dict(row,basis_refs=[2,1,1])
+        self.assertEqual(deliver_reconsiderations([new_basis],previous),([new_basis],0))
+        self.assertEqual(deliver_reconsiderations([dict(new_basis,basis_refs=[1,2])],previous),([],0))
+        new_cap=dict(new_basis,missing_validated_discriminators=["trace"])
+        self.assertEqual(deliver_reconsiderations([new_cap],previous),([new_cap],0))
+        other=dict(new_cap,target="app/other")
+        self.assertEqual(deliver_reconsiderations([other],previous),([other],0))
+
+    def test_delivery_does_not_mark_omitted_targets_as_seen(self):
+        from cdea_scope_comparison import deliver_reconsiderations
+        previous={}
+        rows=[{"goal":"check_scope","target":f"app/{i}","scope":"no_anchor",
+               "source_ref":i+2,"basis_refs":[1],"missing_validated_discriminators":["path"]}
+              for i in range(4)]
+        self.assertEqual(deliver_reconsiderations(rows,previous),(rows[1:],1))
+        self.assertEqual(deliver_reconsiderations([rows[0]],previous),([rows[0]],0))
