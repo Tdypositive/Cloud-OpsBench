@@ -73,9 +73,36 @@ class ProtocolPromptTests(unittest.TestCase):
     def test_explicit_empty_and_enum_example(self):
         p=extraction_prompt({2:None,-1:None})
         self.assertIn("Evidence-Proposals: []",p)
+        self.assertIn("Optionally",p)
+        self.assertIn("Never put it after Action Input",p)
         self.assertIn('"condition":"M"',p)
         self.assertIn("condition must be ONE letter",p)
         self.assertIn("Put reasoning in interpretation",p)
         self.assertIn("[-1,2]",p)
         self.assertIn("replace ALL example values",p)
         self.assertIn("do not add a tool or retry",p)
+
+
+class ExtractionDueTests(unittest.TestCase):
+    def test_material_event_gate(self):
+        from types import SimpleNamespace
+        from semantic_fact_state import extraction_due
+        a=dict(ref=2,effect={"outcome":"no_tracked_diagnostic_effect"},delta={})
+        ledger=SimpleNamespace(actions=[a],state={})
+        self.assertFalse(extraction_due(ledger,{},[]))
+        self.assertTrue(extraction_due(ledger,{1:None},[]))
+        self.assertFalse(extraction_due(ledger,{1:None,2:None},[1]))
+        a["effect"]["outcome"]="receipt_bound_object_verdict"
+        self.assertTrue(extraction_due(ledger,{1:None,2:None},[1]))
+        self.assertFalse(extraction_due(ledger,{1:None,2:None},[1,2]))
+        a["effect"]["outcome"]="repeat"
+        self.assertFalse(extraction_due(ledger,{1:None,2:None},[1]))
+
+    def test_completed_source_batch(self):
+        from types import SimpleNamespace
+        from semantic_fact_state import extraction_due
+        a=dict(ref=2,effect={"outcome":"comparison_input_change"},delta={"source_delta":["app"]})
+        ledger=SimpleNamespace(actions=[a],state={"sources":{"app":{"status":"partial"}}})
+        self.assertFalse(extraction_due(ledger,{1:None,2:None},[1]))
+        ledger.state["sources"]["app"]["status"]="all_listed_sources_observed"
+        self.assertTrue(extraction_due(ledger,{1:None,2:None},[1]))

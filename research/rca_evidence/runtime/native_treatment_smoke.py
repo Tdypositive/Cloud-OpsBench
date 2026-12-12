@@ -185,7 +185,10 @@ def main():
                     quote=next(line for line in alert_raw.splitlines() if line.strip() and alert_raw.count(line)==1)
                     assert quote in prompt
                     rows=[dict(object=target,mechanism=causes[0],interpretation="fixture only",condition="M",direction="supports",citations=[dict(ref=ref,quote=quote)]) for ref in (1,999)]
-                    content=content.replace("\nAction:","\n"+MARKER+json.dumps(rows)+"\nAction:",1)
+                    if os.environ.get("RCA_NATIVE_TERMINAL_SIDECAR_FIXTURE")=="1":
+                        content+="\n"+MARKER+json.dumps(rows)
+                    else:
+                        content=content.replace("\nAction:","\n"+MARKER+json.dumps(rows)+"\nAction:",1)
                 if action=="__invalid_missing__":
                     content="I need further source inspection."
                 elif action=="__invalid_json__":
@@ -495,6 +498,8 @@ def main():
             if semantic_fixture:
                 f=shadow["frames"][1]
                 assert f["proposal_block_present"] and len(f["proposals"])==1 and f["rejected"]==["unbound_citation"]
+                assert f["terminal_sidecar_recovered"]==(os.environ.get("RCA_NATIVE_TERMINAL_SIDECAR_FIXTURE")=="1")
+                assert all(i["tier"]!="semantic" for i in interventions)
                 assert next(iter(shadow["candidates"].values()))["verdicts"]["M"]=="unknown"
                 sem=audit["state"]["semantic"]
                 assert sem["historical_proposals"]==1 and not sem["decision_authority"]

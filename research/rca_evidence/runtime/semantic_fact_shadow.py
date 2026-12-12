@@ -55,6 +55,9 @@ class SemanticShadow:
             raise ValueError("Semantic shadow request mismatch")
         parsed = self.parser.parse(step.raw_model_output or "")
         thought = parsed.get("thought") if parsed.get("type") == "tool" else None
+        recovered = "semantic_tail" in parsed
+        if recovered:
+            thought=parsed["semantic_tail"]
         marker = isinstance(thought,str) and any(line.startswith(MARKER) for line in thought.splitlines())
         result = evaluate_thought(thought, visible)
         protocol,_ = parse_protocol(thought)
@@ -63,7 +66,7 @@ class SemanticShadow:
         self.frames.append(dict(step=step_id, prompt_sha256=sha256(prompt.encode()).hexdigest(),
             visible_refs=sorted(visible), parsed=parsed.get("type")=="tool",
             proposal_block_present=marker, protocol_status=protocol,
-            protocol_requested=PROMPT_MARKER in prompt, **result))
+            protocol_requested=PROMPT_MARKER in prompt, terminal_sidecar_recovered=recovered, **result))
         return self.frames[-1]
 
     def export(self):

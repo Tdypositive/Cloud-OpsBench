@@ -140,11 +140,10 @@ def layered_decide(ledger,history,*,frame=None,previous_frames=(),previous_inter
         return dict(base,reason="soft_yield_blocked_by_conflict_or_unavailable")
     if (previous_intervention or {}).get("mode")=="yield":
         return dict(base,reason="ordinary_reassessment_after_yield")
-    if frame is not None and frame.get("step")==step.step_id:
-        semantic=semantic_progress(ledger,frame,previous_frames)
-        if semantic:
-            return dict(base,mode="yield",tier="semantic",reason="new_active_scoped_semantic_claim",
-                        witnesses=semantic)
+    # Model-claimed semantics are advisory only. In the real trace, old
+    # aggregate receipts supported different mechanisms and caused courtesy
+    # yields without new discriminating evidence. Preserve claim audit but
+    # never skip acquisition solely because a new tentative edge exists.
     if outcome=="receipt_bound_object_verdict":
         witnesses=[]
         for c in effect["attributed"]:

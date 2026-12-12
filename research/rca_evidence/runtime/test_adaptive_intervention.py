@@ -107,8 +107,9 @@ class LayeredTests(unittest.TestCase):
     def test_novel_semantic_edge_not_verification(self):
         self.effect["outcome"]="no_tracked_diagnostic_effect"
         d=self.decide(self.ledger,[self.step],frame=self.frame)
-        self.assertEqual(d["tier"],"semantic")
-        self.assertEqual(d["witnesses"][0]["semantic_entailment"],"unverified")
+        self.assertEqual(d["mode"],"ordinary")
+        from adaptive_intervention import semantic_progress
+        self.assertEqual(semantic_progress(self.ledger,self.frame,[])[0]["semantic_entailment"],"unverified")
         self.assertEqual(self.ledger.state["V"]["h"]["M"],"unknown")
 
     def test_paraphrase_and_repeat_not_new_progress(self):

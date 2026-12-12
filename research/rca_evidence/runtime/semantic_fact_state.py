@@ -22,9 +22,9 @@ def extraction_prompt(visible):
     # syntax only, not an offered diagnosis or a permitted citation.
     refs = sorted(visible)
     return (PROMPT_MARKER
-        + 'At the end of Thought, before Action, write exactly one line Evidence-Proposals: followed by a JSON array.\n'
-          'If there is no new evidence-based interpretation, write Evidence-Proposals: []\n'
-          'Otherwise report one new or changed interpretation (at most two). Example syntax only; replace ALL example values with actual observations:\n'
+        + 'Your normal Action and Action Input take priority. Optionally, only for a material new interpretation, add one line Evidence-Proposals: inside Thought, before Action.\n'
+          'If nothing material changed, omit the line (or Evidence-Proposals: []). Never put it after Action Input.\n'
+          'Report at most one material interpretation. Example syntax only; replace ALL example values with actual observations:\n'
           'Evidence-Proposals: [{"object":"<fault_object>","mechanism":"<root_cause>","condition":"M","direction":"supports","interpretation":"<short explanation>","citations":[{"ref":0,"quote":"<verbatim unique excerpt>"}]}]\n'
           'condition must be ONE letter: B=object, M=mechanism, L=symptom link, X=competitor. '
           'direction must be supports or refutes. Put reasoning in interpretation, NEVER in condition. '
@@ -32,6 +32,34 @@ def extraction_prompt(visible):
         + json.dumps(refs,separators=(",",":"))
         + '. Copy exact unique excerpts from those observations. Do not invent evidence or infer exclusion from absence. '
           'These are tentative claims, not verified findings. Keep normal Thought, Action and Action Input; do not add a tool or retry for this line.')
+
+
+def extraction_due(ledger,visible,previous_refs):
+    """Request optional claims only on material new visible observations.
+
+    No proposal count, label, model-generated verdict, or retry trigger.
+    Ordinary source coverage is not mechanism progress; a completed source
+    batch is a useful point to ask for a tentative interpretation.
+    """
+    fresh=set(visible)-set(previous_refs)
+    if not fresh:
+        return False
+    if not previous_refs:
+        return True
+    for a in ledger.actions:
+        if a["ref"] not in fresh:
+            continue
+        effect=a["effect"]["outcome"]
+        if effect in ("receipt_bound_key_verdict","receipt_bound_local_contrast",
+                      "receipt_bound_object_verdict","receipt_bound_conflict",
+                      "candidate_or_relation_change"):
+            return True
+        if effect in ("repeat","unavailable"):
+            continue
+        if any(ledger.state.get("sources",{}).get(app,{}).get("status")=="all_listed_sources_observed"
+               for app in a["delta"].get("source_delta",[])):
+            return True
+    return False
 
 
 class TentativeState:
