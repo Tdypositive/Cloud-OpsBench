@@ -130,8 +130,8 @@ def parse_final(numbered,assessment):
     if not isinstance(assessment,dict) or assessment.get("both_checks_positive") is not True:
         return None
     try:
-        checked=numbered.parse(json.dumps(assessment["final"],ensure_ascii=False))
-        if (not isinstance(checked,dict) or checked.get("verdict")!="supported"
+        checked,error=numbered.parse(json.dumps(assessment["final"],ensure_ascii=False))
+        if (error is not None or not isinstance(checked,dict) or checked.get("verdict")!="supported"
                 or checked.get("candidate_id")!=numbered.lead or not checked.get("evidence")):
             return None
         return checked
