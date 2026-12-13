@@ -64,7 +64,14 @@ def run_case(directory, original, case, plan):
             assert frame["mode"] == "pause_unchanged" and frame["options"] == 0 and not frame["conditional"]
             packet = json.JSONDecoder().raw_decode(frame["projection"][len(MARKER):])[0]["synthesis_handoff"]
             reports.append((i, packet))
+    direct_and_context_separated = False
     if "/performance/" in case:
+        direct_and_context_separated = any(
+            row.get("capability_boundary", {}).get("context_only_for_these_discriminators", {}).get("GetRecentLogs") == "application_logs"
+            and set(row["capability_boundary"]["unavailable_in_validated_planner"]) >=
+                {"executed_request_path", "path_scoped_network_delay", "path_scoped_packet_loss_rate"}
+            for _, packet in reports for row in packet["comparisons"])
+        assert direct_and_context_separated
         assert 0 < len(reports) < sum(f["mode"] == "pause_unchanged" for f in frames)
         assert any(x["unavailable_in_validated_planner"].get("executed_request_path")
                    == "no_validated_acquisition_path"
@@ -77,7 +84,8 @@ def run_case(directory, original, case, plan):
     return dict(case=case,fixed_replies=len(prompts),same_receipts=True,
                 same_actions=True,same_fixed_reply_predictions=True,
                 stalled_turns=sum(f["mode"]=="pause_unchanged" for f in frames),
-                synthesis_handoff_turns=[turn for turn,_ in reports],provider_requests=0)
+                synthesis_handoff_turns=[turn for turn,_ in reports],
+                direct_and_context_separated=direct_and_context_separated,provider_requests=0)
 
 
 def main():

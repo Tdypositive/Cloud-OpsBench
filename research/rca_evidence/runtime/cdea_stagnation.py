@@ -5,10 +5,34 @@ TASK = (
     "In the existing Thought, synthesize this comparison before choosing the next action: "
     "state what the listed receipts support, which alternatives are still compatible, "
     "and the missing observation that would distinguish them. If none has a validated path, "
-    "retain that uncertainty. A new unrelated file or inventory is not a discriminator. "
-    "A materially different native check remains available if you can ground it in evidence. "
+    "retain that uncertainty. Do not treat a new object, file or service name as new diagnostic evidence. "
+    "Before proposing a new check as discriminating, identify the supported scope or receipt, "
+    "the alternatives (which may coexist), and two different observable results that would "
+    "change their relative support. Check that the tool can observe the required result. "
+    "Context-only checks remain available for an independently grounded question; "
+    "say what separate question they address, or synthesize the evidence already obtained. "
     "This does not require, forbid, or validate Submit. Keep the original output protocol."
 )
+
+
+def capability_boundary(observability):
+    """Known tool channels are not substitutes for a missing direct observation."""
+    unavailable = sorted(key for key, state in observability.get("direct_discriminators", {}).items()
+                         if state == "no_validated_acquisition_path")
+    if not unavailable:
+        return None
+    return {
+        "unavailable_in_validated_planner": unavailable,
+        "context_only_for_these_discriminators": {
+            tool: channel for tool, channel in sorted(observability.get("context_channels", {}).items())
+        },
+        "unmodeled_registered_tools": sorted(observability.get("unmodeled_registered_tools", [])),
+        "required_for_a_discriminating_check": [
+            "same_scope_or_independent_receipt", "alternatives_compared",
+            "distinct_observable_results_that_change_relative_support", "validated_tool_capability",
+        ],
+        "absence_in_native_tools_not_inferred": True,
+    }
 
 
 def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, limit=3):
@@ -32,7 +56,8 @@ def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, lim
         if not refs or not set(refs) <= observed:
             continue
         scope = {k:q[k] for k in ("goal","window","entry","target","dimension") if q.get(k)}
-        direct = q.get("observability", {}).get("direct_discriminators", {})
+        observation = q.get("observability", {})
+        direct = observation.get("direct_discriminators", {})
         boundary = {k:v for k,v in direct.items() if v == "no_validated_acquisition_path"}
         # Listing/source coverage can be useful context but is not a new
         # discriminating result. Independent scoped B/M/L still counts.
@@ -41,6 +66,9 @@ def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, lim
         if key not in delivered:
             row = dict(scope=scope, basis_refs=refs,
                        unavailable_in_validated_planner=boundary or "not_established")
+            capability = capability_boundary(observation)
+            if capability is not None:
+                row["capability_boundary"] = capability
             # Separate observed aggregate scopes and displayed placement;
             # none identifies a failed request, a path metric or an origin.
             if q.get("latency_scopes") or q.get("retransmission_scopes"):
