@@ -267,6 +267,10 @@ class OnlineLedger(EvidenceLedger):
             update = comparison_update(self.state["candidate_sets"], recent, self.evaluated, usable_refs(self))
             if update:
                 summary["candidate_reconsideration"] = update
+            from cdea_creation_contrast import project as creation_time_contrast
+            creation=creation_time_contrast(self,recent)
+            if creation:
+                summary["captured_creation_time_contrast"]=creation
             from cdea_route_comparison import route_comparison_update
             route=route_comparison_update(self.evaluated,recent,usable_refs(self))
             if route:

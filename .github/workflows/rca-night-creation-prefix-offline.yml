@@ -1,4 +1,4 @@
-name: Verify same scoped creation-rejection prefixes without provider (offline)
+name: Verify same scoped creation chronology with opposite-scope controls without provider (offline)
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
@@ -6,6 +6,8 @@ on:
       - .github/workflows/rca-night-creation-prefix-offline.yml
       - research/rca_evidence/audits/overnight_creation_prefix.py
       - research/rca_evidence/runtime/native_cdea_acquisition.py
+      - research/rca_evidence/runtime/cdea_creation_contrast.py
+      - research/rca_evidence/runtime/test_cdea_creation_contrast.py
 permissions:
   contents: read
   actions: read

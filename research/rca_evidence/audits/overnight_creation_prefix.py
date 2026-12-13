@@ -5,10 +5,12 @@ import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from openai.types.chat import ChatCompletion
 from asrs_snapshot import event_age_interval
 from asrs_workload import top_field
+from cdea_creation_contrast import KEY, TRIGGER
 from native_baseline import execute as baseline
 from overnight_prefix_probe import (ROOT, SETTINGS, fixture, install_denials,
                                     raw_cache, read, reply_fixture, run)
@@ -74,20 +76,50 @@ def native(out,case,script):
 
 
 def evaluate(tmp,case,i,script,old,expected):
+    with patch("cdea_creation_contrast.finish",return_value=None), patch("cdea_creation_contrast.project",return_value=None):
+        prev, native_before, prev_entries, prev_state, _=run(tmp/("prior"+str(i)),case,script)
     prompts, steps, entries, state, advice=run(tmp/("treat"+str(i)),case,script)
-    assert sig(steps,len(script)) == expected
-    auto=[(e["step"],e["tool"],e["args"].get("resource_type"),e["status"])
-          for e in entries if e["step"]<0]
-    attributions=[dict(ref=a["ref"],
-                       conditions=sorted({x["condition"] for x in a["effect"]["attributed"]}))
-          for a in state["state"]["A"]]
-    current=state["state"]["V"]
-    print("CREATION_BASELINE "+json.dumps(dict(case=case,identical_native_actions=len(script),
-          source_local_older_account_events=old,automatic=auto,attributions=attributions,
-          current_conditions={key.partition("@")[0]:val for key,val in current.items()},
-          offered=[(a.get("status"),a.get("trigger"),bool(a.get("selected_signature"))) for a in advice],
-          provider_calls=0, label_reads=0,
-          assessment="actual_hook_offline_prefix_no_adoption_or_score")),flush=True)
+    assert sig(steps,i)==expected==sig(native_before,i)
+    assert prev[:2]==prompts[:2]
+    pulse=dict(case=case,identical_native_actions=i,source_local_older_account_events=old,
+                provider_calls=0,label_reads=0,score="not_computed",adoption="not_tested")
+    if not old:
+        assert prev==prompts and entries==prev_entries and prev_state==state
+        assert not any(a.get("trigger")==TRIGGER for a in advice)
+        assert not any(KEY in prompt for prompt in prompts)
+        pulse.update(changed=False,scope_control="no_old_account_on_this_active_replicaset",
+                     additional_automatic_reads=0,global_exclusion=False)
+    else:
+        selected=[row for row in advice if row.get("trigger")==TRIGGER]
+        assert len(selected)==3
+        assert [a["next_context"] for a in selected]==[
+            "account_identity","current_quota_inventory","current_named_quota"]
+        assert all(a["status"]=="read" for a in selected)
+        earlier=prev_entries[:3]
+        assert all(a==b for a,b in zip(earlier,entries[:3],strict=True))
+        assert all(m not in prev[2] for m in (KEY,TRIGGER))
+        projection=state["frames"][2]["projection"]
+        from cdea_online_state import MARKER
+        report=json.loads(projection.split(MARKER,1)[1].splitlines()[0])[KEY]
+        assert report["refs"]==[-4,-3,-2,-1,2]
+        assert report["account_observed_at_capture"] and report["current_displayed_quota_matches_rejection"]
+        assert report["older_last_displayed_age_seconds"][0][0]>report["newer_last_displayed_age_seconds"][0][1]
+        assert report["limits"] and KEY in prompts[2]
+        assert prev_state["frames"][2]["prefix"]==3 and state["frames"][2]["prefix"]==6
+        for row in selected:
+            e=row["read"]["receipt"]
+            refs=row["selected_basis"]["basis_refs"]
+            assert e["step"]<0 and e["status"]=="observed" and e["step"] not in refs
+            assert set(row["creation_basis_refs"])<=set(refs) and row["prerequisite_receipt"] in refs
+            assert e["step"] in state["semantic_shadow"]["frames"][2]["visible_refs"]
+        newer=state["state"]["V"][report["newer_observed_rejection"]]
+        older=state["state"]["V"][report["older_observed_mechanism"]]
+        assert newer["X"]=="unknown" and older["L"]=="unknown"
+        pulse.update(changed=True,additional_automatic_reads=len(selected),condition_report_round=3,
+                     source_refs=report["refs"],account_capture_positive=True,
+                     captured_same_quota_match=True,global_exclusion=False)
+    print("CREATION_CONTRAST "+json.dumps(pulse),flush=True)
+
 
 
 def main(stage,file):
