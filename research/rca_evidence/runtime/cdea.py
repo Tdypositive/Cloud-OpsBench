@@ -276,7 +276,7 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
             eligible={a.signature for a in feasible if a.signature in scores
                       and scores[a.signature][0]==scores[old][0]
                       and (not joint_scores or joint_scores.get(a.signature)==joint_scores.get(old))
-                      and (old not in decision_costs or a.signature in decision_costs)}
+                      and (old not in decision_costs or decision_costs.get(a.signature)==decision_costs[old])}
             pref=candidate_rank(eligible,old,scores,distances)
             if pref["selected"] not in eligible:
                 raise ValueError("Candidate rank selected outside protected feasible pool")
@@ -305,7 +305,8 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     }
     if strategy == "cdea":
         action = cdea_action
-        details["reason"] = ("prefer_bound_candidate_comparison_test" if details.get("candidate_value_priority",{}).get("changed")
+        details["reason"] = (("prefer_typed_nway_discriminator" if "selected_nway_tests" in details["candidate_value_priority"]
+                              else "prefer_bound_candidate_comparison_test") if details.get("candidate_value_priority",{}).get("changed")
                              else "prefer_scoped_comparison_input" if details.get("contrast_priority", {}).get("changed")
                              else "prioritize_joint_competition_obligations" if details.get("joint_priority",{}).get("status")=="evaluated"
                              else "prioritize_declared_evidence_tests" if details.get("quality_priority",{}).get("status")=="evaluated"
