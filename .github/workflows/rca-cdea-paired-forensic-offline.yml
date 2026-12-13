@@ -1,0 +1,97 @@
+name: Paired CDEA run evidence and scheduling forensic audit (offline)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths:
+      - .github/workflows/rca-cdea-paired-forensic-offline.yml
+      - research/rca_evidence/audits/paired_cdea_forensic.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit-code
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: preflight-code
+          ref: a9730d44d69cd96c642e4b9cdf5028f21ab386ff
+          sparse-checkout: research/rca_evidence/preflight
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prove archive audit leaves frozen application, labels and scorer unchanged
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          git -C audit-code diff --exit-code 4460b23b2bdb35be3bf81e23d3dc607970412f7d HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          echo "AUDIT_BASE=$RUNNER_TEMP/paired-forensic" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$PWD/pinned/research/rca_evidence/runtime:$PWD/preflight-code/research/rca_evidence/preflight" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-private-replay-encrypted
+          run-id: '49103055464'
+          github-token: ${{ github.token }}
+          path: ${{ env.AUDIT_BASE }}/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-verified-development-summary
+          run-id: '49103055464'
+          github-token: ${{ github.token }}
+          path: ${{ env.AUDIT_BASE }}/summary
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-refreeze-and-guard-offline-only
+          run-id: '49102384250'
+          github-token: ${{ github.token }}
+          path: ${{ env.AUDIT_BASE }}/frozen
+      - name: Decrypt only inside private runner and verify every original input hash
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python audit-code/research/rca_evidence/audits/paired_cdea_forensic.py restore "$AUDIT_BASE" > "$AUDIT_BASE/restore.private" 2>&1 || code=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$AUDIT_BASE/restore.private" || true
+          exit "${code:-0}"
+      - name: Analyze chronology, exact receipt visibility and evidence obligations without labels
+        run: |
+          umask 077
+          python audit-code/research/rca_evidence/audits/paired_cdea_forensic.py blind "$AUDIT_BASE" > "$AUDIT_BASE/blind.private" 2>&1 || code=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$AUDIT_BASE/blind.private" || true
+          exit "${code:-0}"
+      - name: Apply the unchanged official labels only in a separate post-hoc process
+        run: |
+          umask 077
+          test -s "$AUDIT_BASE/findings-label-free.json"
+          python audit-code/research/rca_evidence/audits/paired_cdea_forensic.py overlay "$AUDIT_BASE" > "$AUDIT_BASE/overlay.private" 2>&1 || code=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$AUDIT_BASE/overlay.private" || true
+          exit "${code:-0}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-cdea-forensic-sanitized-only
+          path: |
+            ${{ env.AUDIT_BASE }}/findings-label-free.json
+            ${{ env.AUDIT_BASE }}/official-overlay.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Remove all raw replay and private console outputs
+        if: always()
+        run: if [ -n "$AUDIT_BASE" ]; then rm -rf "$AUDIT_BASE"; fi
