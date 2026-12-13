@@ -84,6 +84,7 @@ class OnlineLedger(EvidenceLedger):
         self.previous_semantic_feedback = {}
         self.previous_claim_comparisons = {}
         self.previous_scope_reconsideration = {}
+        self.last_stalled_comparison = None
 
     def semantic_view(self):
         from semantic_candidate_check import evaluate_semantic
@@ -255,6 +256,14 @@ class OnlineLedger(EvidenceLedger):
             if comparison["changed"] or comparison["withdrawn"]:
                 summary["candidate_claim_comparison"]=comparison
                 summary["comparison_limit"]="Shared citation sources do not distinguish candidates by themselves; separately cited sources are not verified independent support. Compare actual source details and execution conditions."
+            if not self.state.get("semantic",{}).get("claim_comparisons"):
+                from candidate_checkpoint import comparison as candidate_comparison
+                contrast = candidate_comparison(self.state)
+                if contrast is None:
+                    self.last_stalled_comparison = None
+                elif mode == "pause_unchanged" and digest(contrast) != self.last_stalled_comparison:
+                    summary["stalled_candidate_comparison"] = contrast
+                    self.last_stalled_comparison = digest(contrast)
             from cdea_scope_comparison import reconsideration, deliver_reconsiderations
             reconsideration_rows=reconsideration(self,recent,self.state["comparisons"])
             reconsider,omitted=deliver_reconsiderations(reconsideration_rows,self.previous_scope_reconsideration)

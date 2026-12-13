@@ -141,7 +141,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             from native_feedback import HeldFeedback
             held_feedback=HeldFeedback() if asrs else None
             from semantic_fact_shadow import SemanticShadow, visible_receipts
-            from semantic_fact_state import extraction_prompt, extraction_due
+            from semantic_fact_state import extraction_due
+            from candidate_checkpoint import checkpoint
             from semantic_sidecar_parser import SemanticSidecarParser
             parser=SemanticSidecarParser(native.OutputParser()) if stateful_cdea else native.OutputParser()
             semantic_audit=SemanticShadow(parser) if stateful_cdea else None
@@ -207,7 +208,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         visible=visible_receipts(ledger,view.history,automatic)
                         previous=semantic_audit.frames[-1]["visible_refs"] if semantic_audit.frames else []
                         if extraction_due(ledger,visible,previous):
-                            prompt+=extraction_prompt(visible)
+                            prompt+=checkpoint(visible,previous)
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))

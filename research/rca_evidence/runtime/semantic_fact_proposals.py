@@ -35,6 +35,13 @@ def parse_protocol(thought):
         return "invalid_json", []
     if not isinstance(rows,list):
         return "invalid_container", []
+    # One compact row encodes the same fields as a single-citation claim.
+    # Validate every field and bind the literal excerpt through admit as usual.
+    if len(rows) == 1 and isinstance(rows[0], list) and len(rows[0]) == 7:
+        obj, mechanism, condition, direction, ref, quote, interpretation = rows[0]
+        rows = [dict(object=obj, mechanism=mechanism, condition=condition,
+                     direction=direction, interpretation=interpretation,
+                     citations=[dict(ref=ref, quote=quote)])]
     return ("submitted" if rows else "explicit_empty"), rows
 
 

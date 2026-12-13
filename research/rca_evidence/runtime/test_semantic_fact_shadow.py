@@ -74,6 +74,13 @@ class ShadowTests(unittest.TestCase):
         self.assertFalse(record["decision_authority"])
         self.assertEqual(next(iter(record["candidates"].values()))["verdicts"]["M"],"unknown")
 
+        compact=MARKER+json.dumps([["sample","timeout","M","supports",-1,"actual response slow","unknown cause"]])
+        output="Thought: inspect.\n"+compact+"\nAction: Read\nAction Input: {}"
+        shadow.capture(5,"next",self.ledger,self.history,self.automatic)
+        frame=shadow.consume(NS(step_id=5,prompt="next",raw_model_output=output))
+        self.assertEqual(len(frame["proposals"]),1)
+        self.assertEqual(shadow.parser.parse(output)["action_name"],"Read")
+
     def test_prompt_mismatch(self):
         shadow=SemanticShadow(NS(parse=lambda t:{}))
         shadow.capture(4,"delivered",self.ledger,self.history,self.automatic)
