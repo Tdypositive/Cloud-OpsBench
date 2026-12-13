@@ -74,6 +74,50 @@ class TypedCandidateSetTests(unittest.TestCase):
         self.assertEqual(declared["other_candidates"],[self.a])
         self.assertEqual(declared["interpretation"],"partial_local_discriminator_not_elimination")
 
+    def test_real_planner_uses_a_verified_local_negative_without_retaking_its_read(self):
+        a,b=self.a,self.b
+        rows={h:self.questions[h] for h in (a,b)}
+        rows[a]["conditions"].update(B=finding("supported",[2]),L=finding("refuted",[6]))
+        coverage=ordinary_action("A","outside","L")
+        probe=action("B",b,"L")
+        old=advice_decision("ask",[coverage,probe],1)
+        self.assertEqual(old["selected"],coverage.signature)
+        plan=advice_decision("ask",[coverage,probe],1,
+                            candidate_state={"candidate_sets":build_sets(self.ledger,rows,[])})
+        self.assertEqual(plan["selected"],probe.signature)
+        opportunity,=plan["candidate_value_priority"]["selected_nway_tests"]
+        self.assertEqual(opportunity["targets"],[b])
+        self.assertEqual(opportunity["local_refuted_comparators"],
+                         [dict(candidate=a,negative_refs=[6],shared_object_refs=[2])])
+        self.assertEqual(opportunity["incident_equivalence"],"not_inferred")
+        self.assertEqual(opportunity["interpretation"],"partial_local_discriminator_not_elimination")
+        blocked=action("C",a,"M")
+        self.assertEqual(nway_tests(blocked,[blocked],1,build_sets(self.ledger,rows,[])),[])
+
+    def test_local_negative_without_a_valid_same_axis_and_shared_scope_is_unusable(self):
+        from copy import deepcopy
+        a,b=self.a,self.b
+        probe=action("B",b,"L")
+        rows={h:deepcopy(self.questions[h]) for h in (a,b)}
+        rows[a]["conditions"].update(B=finding("supported",[2]),L=finding("refuted",[6]))
+        for defect in ("wrong_axis","wrong_scope","wrong_binding","unavailable","conflict"):
+            with self.subTest(defect=defect):
+                state=deepcopy(rows)
+                ledger=deepcopy(self.ledger)
+                if defect=="wrong_axis":
+                    state[a]["conditions"].update(M=finding("refuted",[6]),L=finding())
+                if defect=="wrong_scope":
+                    state[a]["scope"]=["other"]
+                if defect=="wrong_binding":
+                    state[a]["conditions"]["B"]=finding("supported",[1])
+                if defect=="unavailable":
+                    ledger.entries[-1]["error"]="not captured"
+                if defect=="conflict":
+                    state[a]["conditions"]["X"]=dict(finding("conflict"),source_conflicts=[5])
+                found=nway_tests(probe,[probe],1,build_sets(ledger,state,[]))
+                self.assertTrue(all("local_refuted_comparators" not in x for x in found))
+                self.assertTrue(all(x["priority"]==1 for x in found))
+
     def test_scope_mismatch_and_unavailability_do_not_create_rivals(self):
         self.ledger.entries[1]["status"]="unknown"
         self.questions[self.c]["scope"]=["another-incident","sandbox","app/demo"]

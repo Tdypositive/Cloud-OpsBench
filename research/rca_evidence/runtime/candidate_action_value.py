@@ -120,8 +120,11 @@ def nway_tests(check,pool,remaining,candidate_sets):
         if group.get("kind")!="bound_local":
             continue
         active={x["candidate"]:x for x in group["members"] if x["status"] in ("open","locally_qualified")}
-        if len(active)<2:
+        if not active:
             continue
+        # A candidate already refuted locally is not a read target. It can
+        # still anchor the same local comparison on the axis actually tested.
+        refuted={x["candidate"]:x for x in group["members"] if x["status"]=="locally_refuted"}
         for (scope,batch),declared in batches.items():
             if scope!=tuple(group["scope"]):
                 continue
@@ -130,7 +133,25 @@ def nway_tests(check,pool,remaining,candidate_sets):
                          and active[d.candidate]["conditions"][axis]["verdict"]=="unknown"]
                 tested={d.candidate for d in targets}
                 untested=active.keys()-tested
-                if not tested or not untested:
+                if not tested:
+                    continue
+                negative={}
+                for h, row in sorted(refuted.items()):
+                    conditions=row["conditions"]
+                    finding=conditions[axis]
+                    if (finding["verdict"]!="refuted" or not finding["negative"]
+                            or finding["positive"]
+                            or any(f["verdict"]=="conflict" or f["source_conflicts"]
+                                   for f in conditions.values())):
+                        continue
+                    # Exact validator scope is required above. Also require
+                    # a shared verified B receipt, not a matching object name.
+                    shared=sorted(set(conditions["B"]["positive"]).intersection(
+                        *(active[target]["conditions"]["B"]["positive"] for target in sorted(tested))))
+                    if shared:
+                        negative[h]=dict(candidate=h,negative_refs=finding["negative"],
+                                         shared_object_refs=shared)
+                if not untested and not negative:
                     continue
                 # A known value from its own verified source is an anchor,
                 # not a different pair count nor proof that causes exclude.
@@ -149,13 +170,15 @@ def nway_tests(check,pool,remaining,candidate_sets):
                 tests.append(dict(scope=group["scope"],condition=axis,
                     targets=sorted(tested),other_candidates=sorted(untested),
                     independently_supported_comparators=known,batch=sorted(batch),
+                    **(dict(local_refuted_comparators=list(negative.values()),
+                            incident_equivalence="not_inferred") if negative else {}),
                     declared_capability="direct_discriminator",
                     validator_predicates=sorted({d.validator+":"+d.predicate for d in targets}),
                     declaration_anchor_refs=sorted({r for d in targets for r in d.basis_refs}),
                     coverage="unknown",relation="may_cooccur_not_assumed_exclusive",
                     interpretation="partial_local_discriminator_not_elimination",
                     linkage_between_supported_mechanisms=linked_test,
-                    priority=3 if linked_test else 2 if known else 1))
+                    priority=3 if linked_test else 2 if known or negative else 1))
     return sorted(tests,key=lambda r:(-r["priority"],r["scope"],r["condition"],r["targets"],r["batch"]))
 
 
