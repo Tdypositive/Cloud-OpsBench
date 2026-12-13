@@ -3,6 +3,9 @@ on:
   push:
     branches: [research/rca-cdea-evidence-handles]
     paths: ['.github/workflows/rca-cdea-evidence-handles-offline.yml', 'research/rca_evidence/runtime/**']
+concurrency:
+  group: cdea-evidence-handles-offline
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
@@ -136,6 +139,21 @@ jobs:
                       status,rows=parse_protocol(line)
                       assert status=="submitted" and rows[0]["citations"][0]["ref"]==0
                       zero_rejected+=1
+              sets=actual["online_evidence"]["state"]["candidate_sets"]["sets"]
+              advice=load(dest/"advice.json")
+              rankings=[x["decision"]["candidate_value_priority"] for x in advice
+                        if (x.get("decision") or {}).get("candidate_value_priority")]
+              selected_nway=[x for x in rankings if x.get("selected_nway_tests")]
+              execution=[x["nway_execution"] for x in advice if "nway_execution" in x]
+              for e in execution:
+                  assert e["executed_first"] in e["declared_batch"]
+                  assert not e["remaining_for_re_admission"] or not e["complete_batch_receipt_returned"]
+              if case.endswith("/24"):
+                  largest=max(len(group["members"]) for group in sets if group["kind"]=="aggregate_context")
+                  assert largest>=3 and not selected_nway
+                  assert all(group["coverage"]=="unknown" for group in sets)
+              else:
+                  largest=max((len(group["members"]) for group in sets),default=0)
               if case.endswith("/24"):
                   assert zero_rejected==1 and any('"direct_evidence_status"' in p for p in seen)
                   assert any('"path_loss_rate":"no_validated_source"' in p for p in seen)
@@ -143,7 +161,9 @@ jobs:
                   assert auto==["GetErrorLogs","GetSourceCode","GetSourceCode","GetSourceCode"]
               print(json.dumps(dict(case=case,frozen_response_replays=len(seen),same_acquisition_receipts=True,
                   same_predictions_with_fixed_responses=True,offered_evidence_spans=[f["offered_evidence_spans"] for f in frames],
-                  zero_ref_rejected=zero_rejected,auto_observations=auto,new_provider_requests=0)))
+                  zero_ref_rejected=zero_rejected,auto_observations=auto,largest_candidate_set=largest,
+                  typed_action_evaluations=len(rankings),selected_nway_actions=len(selected_nway),
+                  new_provider_requests=0)))
           PY
       - name: Remove all offline scratch including restored receipts
         if: always()
