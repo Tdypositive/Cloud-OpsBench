@@ -1,0 +1,52 @@
+name: Verify exact CDEA focus paired cap and native interruption (offline)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-focus-guard-offline.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 527a176ff957825eb7b5e6b53c81637d375723e4
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-offline-plan
+          run-id: '49134674159'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - name: Verify frozen official inputs and test actual arm interruption with no provider access
+        run: |
+          umask 077
+          git -C launcher diff --exit-code 527a176ff957825eb7b5e6b53c81637d375723e4 HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
+          python launcher/research/rca_evidence/preflight/stage_focus_guard.py staged
+          python -m py_compile staged/*.py
+          python staged/route_cdea_guard_preflight.py --plan frozen-plan/plan.json --out "$RUNNER_TEMP/route-guard.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focus-verified-guard-offline
+          path: ${{ runner.temp }}/route-guard.json
+          if-no-files-found: error
+          retention-days: 30
