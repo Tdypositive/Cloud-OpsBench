@@ -1,4 +1,4 @@
-"""Stage the pinned four-arm guard, changing only the experiment identity."""
+"""Stage the pinned four-arm guard, with a verified empty-start handoff."""
 from pathlib import Path
 import sys
 
@@ -16,9 +16,14 @@ def stage(out):
             '["boutique/service/53","boutique/service/54"]':
                 '["boutique/scheduling/66","boutique/service/53"]',
         },
+        "focus_empty_start.py": {},
         "route_cdea_guard_preflight.py": {},
         "route_cdea_live_reporting.py": {},
         "route_cdea_authorized_live.py": {
+            "from route_cdea_live_reporting import summarize":
+                "from route_cdea_live_reporting import summarize\nfrom focus_empty_start import Ledger, GitHubCAS, require_empty",
+            'if GitHubCAS(client).read()!=(0,None):\n            raise Denied("An execution claim already exists; do not launch")':
+                'require_empty(GitHubCAS(client))',
             "rca-cdea-route-paired-authorized.yml": "rca-cdea-focus-paired-authorized.yml",
         },
     }
@@ -28,6 +33,8 @@ def stage(out):
             if content.count(old) != 1:
                 raise ValueError("Unexpected guard revision")
             content = content.replace(old, new)
+        if name == "route_cdea_authorized_live.py":
+            content = content.replace("prior_claim=False", "empty_predecessor_verified=True")
         (out / name).write_text(content)
 
 
