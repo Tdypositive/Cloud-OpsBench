@@ -244,6 +244,14 @@ class OnlineLedger(EvidenceLedger):
             update = comparison_update(self.state["candidate_sets"], recent, self.evaluated, usable_refs(self))
             if update:
                 summary["candidate_reconsideration"] = update
+            from cdea_route_comparison import route_comparison_update
+            route=route_comparison_update(self.evaluated,recent,usable_refs(self))
+            if route:
+                summary["verified_local_route_comparison"]=route
+                summary["local_route_limit"]=(
+                    "These checks distinguish displayed route settings for the bound backend only. "
+                    "They neither prove listener coverage or a failed request, nor eliminate "
+                    "mechanisms elsewhere. Seek an independent request witness only if one is available.")
             ambiguous=[dict(ref=x["ref"],status=x["measurement_provenance"]) for x in recent
                        if x.get("measurement_provenance")=="uncaptured_or_failed_indistinguishable"]
             if ambiguous:

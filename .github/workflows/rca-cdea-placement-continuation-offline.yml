@@ -7,6 +7,8 @@ on:
       - research/rca_evidence/runtime/cdea_placement_contrast.py
       - research/rca_evidence/runtime/candidate_action_value.py
       - research/rca_evidence/runtime/cdea_candidate_sets.py
+      - research/rca_evidence/runtime/cdea_online_state.py
+      - research/rca_evidence/runtime/cdea_route_comparison.py
       - research/rca_evidence/runtime/native_cdea_acquisition.py
       - research/rca_evidence/runtime/adaptive_intervention.py
       - research/rca_evidence/audits/cdea_placement_continuation_replay.py
