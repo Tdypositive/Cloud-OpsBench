@@ -1,0 +1,55 @@
+name: Service route CDEA versus Original Agent paired offline preflight
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths:
+      - .github/workflows/rca-cdea-route-paired-offline.yml
+      - research/rca_evidence/preflight/route_cdea_paired_preflight.py
+permissions:
+  contents: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  FROZEN: 090682ed711677a07c7eb65609395ad97ef978e8
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 090682ed711677a07c7eb65609395ad97ef978e8
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Protect original Agent, data and scoring
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
+          git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code 0d1ab34eee602cab20f4a81709c447069653998b "$FROZEN" -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py'
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - name: Freeze outcome-blind cohort and verify true native entrypoints with offline fixtures
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/route-paired"
+          PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight" \
+            python launcher/research/rca_evidence/preflight/route_cdea_paired_preflight.py --out "$out"
+          python pinned/research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: service-route-paired-offline-plan
+          path: |
+            ${{ runner.temp }}/route-paired/cohort.json
+            ${{ runner.temp }}/route-paired/plan.json
+            ${{ runner.temp }}/route-paired/analysis-controls.json
+            ${{ runner.temp }}/route-paired/offline-verification.json
+          if-no-files-found: error
+          retention-days: 30
