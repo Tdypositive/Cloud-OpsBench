@@ -121,6 +121,12 @@ class PlacementContinuationTests(unittest.TestCase):
             self.assertEqual(contrast["matches_active_template_and_cordoned"],1)
             self.assertEqual(contrast["not_blocked_by_displayed_predicates"],0)
             self.assertTrue(contrast["joint_cover_without_singleton"])
+            diagnosis=contrast["incident_trigger_comparison"]
+            self.assertEqual(diagnosis["snapshot_fit"],"only_joint_predicates_cover_snapshot")
+            self.assertEqual(diagnosis["trigger_comparison"],"unresolved_between_displayed_mechanisms")
+            self.assertEqual(diagnosis["unresolved_candidates"],
+                             ["node_affinity_mismatch@app/sample","node_cordon_mismatch@app/sample"])
+            self.assertEqual(diagnosis["candidates_ranked_by_incident_evidence"],[])
             self.assertEqual(contrast["singleton_covers_capture"],[])
             self.assertEqual({k:v["blocked_nodes"] for k,v in contrast["conditions"].items()},
                 dict(cordon=1,effective_pod_selector=0,ordinary_taint=0,active_template_required_affinity=3))
@@ -195,6 +201,21 @@ class PlacementContinuationTests(unittest.TestCase):
                     self.assertIsNone(acquisition(eng,selected))
                     self.assertEqual(len(calls),1)
 
+    def test_equivalent_snapshot_ignores_unvalidated_opposite_histories(self):
+        outcomes=[]
+        for history in ("cordon predates affinity change","affinity predates cordon"):
+            eng,_,mocks=fixture()
+            with mocks:
+                open_prerequisite(eng)
+                self.assertIsNotNone(acquisition(eng))
+                # Not a registered or independently validated source of history.
+                eng.ledger.append(step(5,"GetHistory",{},history))
+                view,=comparisons(eng.ledger,eng.ledger.evaluated)
+                outcomes.append(view["incident_trigger_comparison"])
+        self.assertEqual(outcomes[0],outcomes[1])
+        self.assertEqual(outcomes[0]["trigger_comparison"],"unresolved_between_displayed_mechanisms")
+        self.assertEqual(outcomes[0]["candidates_ranked_by_incident_evidence"],[])
+
     def test_one_unblocked_observed_node_is_not_hidden_by_event_counts(self):
         eng,calls,mocks=fixture(second_fast=True)
         with mocks:
@@ -204,6 +225,8 @@ class PlacementContinuationTests(unittest.TestCase):
             self.assertEqual(contrast["covered_by_displayed_predicates"],3)
             self.assertEqual(contrast["not_blocked_by_displayed_predicates"],1)
             self.assertFalse(contrast["joint_cover_without_singleton"])
+            self.assertEqual(contrast["incident_trigger_comparison"]["snapshot_fit"],
+                             "captured_domain_partially_explained")
             self.assertFalse(contrast["same_attempt_linkage_verified"])
 
 

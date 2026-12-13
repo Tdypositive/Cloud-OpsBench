@@ -97,6 +97,10 @@ def replay(base):
             assert contrast["non_cordoned_nodes"]==3
             assert contrast["matches_active_template_and_cordoned"]==1
             assert contrast["joint_cover_without_singleton"]
+            incident=contrast["incident_trigger_comparison"]
+            assert incident["snapshot_fit"]=="only_joint_predicates_cover_snapshot"
+            assert incident["trigger_comparison"]=="unresolved_between_displayed_mechanisms"
+            assert incident["candidates_ranked_by_incident_evidence"]==[]
             assert contrast["not_blocked_by_displayed_predicates"]==0
             assert contrast["conditions"]["cordon"]["blocked_nodes"]==1
             assert contrast["conditions"]["effective_pod_selector"]["blocked_nodes"]==0
@@ -132,7 +136,8 @@ def replay(base):
                 added_observation_sha256=r["observation_sha256"],read_is_actual_snapshot_return=True,
                 delivered_new_receipt_in_final_request=True,
                 captured_nodes=4,cordon_blocks=1,template_blocks=3,selector_blocks=0,remaining_unblocked=0,
-                affinity_cordon_coexistence=True,same_attempt_linkage_verified=False,global_exclusion_verified=False)
+                affinity_cordon_coexistence=True,same_attempt_linkage_verified=False,global_exclusion_verified=False,
+                incident_trigger_comparison=incident["trigger_comparison"],snapshot_fit=incident["snapshot_fit"])
         else:
             assert not fresh and [sig(s) for s in out]==original_rows
             row.update(same_acquisition_receipts=True,extra_continuations=0)

@@ -155,6 +155,35 @@ def prerequisites(ledger,evaluated,registry):
     return list(result.values())
 
 
+def trigger_comparison(displayed, domain, joint_covers):
+    """Separate same-snapshot coverage from relative incident-trigger support.
+
+    This adapter has no receipt validator for change history or the effective
+    rule/state at the failed Pod attempt. Do not promote a candidate using
+    read order, event age, or the observed number of blocked nodes.
+    """
+    full = sorted(h for h, nodes in displayed.items() if nodes == domain)
+    participants = sorted(displayed)
+    covered = set().union(*displayed.values())
+    if not domain <= covered:
+        fit = "captured_domain_partially_explained"
+    elif full:
+        fit = "single_predicate_can_cover_snapshot"
+    elif joint_covers:
+        fit = "only_joint_predicates_cover_snapshot"
+    else:
+        fit = "coverage_indeterminate"
+    unresolved = len(participants) > 1
+    return dict(snapshot_fit=fit,
+                trigger_comparison="unresolved_between_displayed_mechanisms" if unresolved
+                                   else "trigger_not_established",
+                unresolved_candidates=participants if unresolved else [],
+                candidates_ranked_by_incident_evidence=[],
+                singleton_snapshot_covers=full,
+                needed_discriminator="same_incident_effective_state_or_validated_before_after_change",
+                evidence_limit="no_validated_acquisition_path_in_current_placement_adapter")
+
+
 def comparisons(ledger,evaluated):
     observed=_observed(ledger)
     views=[]
@@ -196,10 +225,12 @@ def comparisons(ledger,evaluated):
         identities = {"cordon": CORDON, "effective_pod_selector": SELECTOR,
                       "ordinary_taint": TAINT, "active_template_required_affinity": AFFINITY}
         displayed = {identities[k]+"@app/"+app: nodes for k, nodes in seen.items() if nodes}
+        covers = [cover for cover in minimal_covers(domain, displayed) if len(cover) > 1]
         view["candidate_scope"] = list(key)
+        view["incident_trigger_comparison"] = trigger_comparison(displayed, domain, covers)
         view["displayed_relations"] = dict(
             coexisting_predicates=sorted(displayed) if len(displayed) >= 2 else [],
-            joint_covers=[cover for cover in minimal_covers(domain, displayed) if len(cover) > 1],
+            joint_covers=covers,
             basis_refs=sorted(set().union(*(witness[k] for k in seen if seen[k]))),
             same_attempt="unknown", initiating_change="unknown",
             removal_effect="displayed_predicates_only_not_observed_recovery")
@@ -227,5 +258,7 @@ def render(ledger,evaluated,pending=None):
             "template mismatch is not an observed effective Pod rule or same-attempt symptom "
             "linkage. No validated history is available to this planner for these unknowns; "
              "the observation order, event age and displayed predicate removal do not establish a trigger or recovery. "
+             "If trigger comparison is unresolved, keep the mechanisms distinct from their shared effect; "
+             "do not infer precedence from snapshot coverage or from the last remaining node. "
              "A pending input is optional investigation context, not a cause ranking or "
             "an instruction to accept or submit.")
