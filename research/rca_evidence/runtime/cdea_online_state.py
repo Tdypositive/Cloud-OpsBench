@@ -11,6 +11,7 @@ from incident_path_witness import directed_paths
 from performance_code_scope import ledger_source_scope
 from network_scope import placement_context
 from observation_helpers import action_key, decode_log
+from cdea_candidate_sets import build_sets, bounded_view, connectivity_readback, POLICY as CANDIDATE_SET_POLICY
 
 POLICY = "online_evidence_v1"
 MARKER = "\n\n## CDEA evidence update\n"
@@ -74,7 +75,8 @@ class OnlineLedger(EvidenceLedger):
         self.actions, self.frames = [], []
         self.seen = set()
         self.state = dict(E=[], F=[], R=[], H=[], Q={}, A=self.actions, C={},
-                          G=[], V={}, P=None, comparisons=[], conflicts=[])
+                          G=[], V={}, P=None, comparisons=[], conflicts=[],
+                          candidate_sets=dict(policy=CANDIDATE_SET_POLICY,sets=[],coverage="unknown",exclusion="not_inferred"))
         self.previous_request = 0
         from semantic_fact_state import TentativeState
         self.tentative = TentativeState()
@@ -85,6 +87,7 @@ class OnlineLedger(EvidenceLedger):
         self.previous_claim_comparisons = {}
         self.previous_scope_reconsideration = {}
         self.last_stalled_comparison = None
+        self.last_typed_candidate_view = None
 
     def semantic_view(self):
         from semantic_candidate_check import evaluate_semantic
@@ -194,13 +197,22 @@ class OnlineLedger(EvidenceLedger):
                         removed=sorted(set(previous["V"])-set(values)))
         from diagnostic_effect import receipt_effect, comparable_pairs
         effect=receipt_effect(previous, questions, progress, ref, fresh, entry["status"])
-        self.actions.append(dict(ref=ref, tool=entry["tool"], status=entry["status"],
-                                 sha256=entry["observation_sha256"], delta=progress, effect=effect))
+        action=dict(ref=ref, tool=entry["tool"], status=entry["status"],
+                    sha256=entry["observation_sha256"], delta=progress, effect=effect)
+        provenance=connectivity_readback(entry,self.raw(ref))
+        if provenance:
+            action["measurement_provenance"]=provenance
+        self.actions.append(action)
+        # Use the independent evaluator, never the semantic overlay. The
+        # same scope may contain several simultaneously possible causes, and
+        # neither a bounded catalogue nor missing capture proves exclusion.
+        independent,_,_=evaluate(self.evaluated)
+        population=build_sets(self,independent,comparisons)
         self.state = dict(E=previous["E"]+[ref], F=facts, R=relations, H=sorted(values),
                           Q=questions, A=self.actions, C={"mode":"pending_reassessment"}, G=gaps, V=values, P=progress,
                           comparisons=comparisons, conflicts=conflicts, sources=coverage,
                           conflicting_pods=place["conflicting_pod_count"],
-                          local_candidate_comparisons=comparable_pairs(questions))
+                          local_candidate_comparisons=comparable_pairs(questions),candidate_sets=population)
         if self.tentative.proposals:
             self.state["semantic"] = semantic
 
@@ -229,6 +241,18 @@ class OnlineLedger(EvidenceLedger):
         if self.entries:
             summary = dict(recent=[[a["ref"],a["delta"]["kind"]] for a in recent[-6:]],
                            omitted=max(0,len(recent)-6), mode=mode, unchanged_goals=sorted(stalled))
+            typed=bounded_view(self.state["candidate_sets"])
+            ident=digest(typed)
+            if typed["sets"] and ident!=self.last_typed_candidate_view:
+                summary["typed_candidate_sets"]=typed
+                self.last_typed_candidate_view=ident
+            elif not typed["sets"] and self.last_typed_candidate_view is not None:
+                summary["typed_candidate_sets"]=dict(typed,withdrawn=True)
+                self.last_typed_candidate_view=None
+            ambiguous=[dict(ref=x["ref"],status=x["measurement_provenance"]) for x in recent
+                       if x.get("measurement_provenance")=="uncaptured_or_failed_indistinguishable"]
+            if ambiguous:
+                summary["connectivity_provenance_unknown"]=ambiguous[-3:]
             signals = [dict(target=f["target"],window=f["window"],ref=f["ref"],**f["retransmission"])
                        for f in self.state["F"] if "retransmission" in f]
             if signals:
