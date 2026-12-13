@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   paired-experiment:
-    if: github.run_attempt == 1 && github.event.before == '0e382360d76b781965e83136b655cc484596b23b' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'b5657585756e1c97928cbfd3456ef0efbf8fcc36' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -19,7 +19,7 @@ jobs:
       OPENAI_API_KEY: ''
       DASHSCOPE_API_KEY: ''
       RCA_OVERNIGHT_LEDGER: ''
-      CDEA_AUTHORIZED_BASE: 0e382360d76b781965e83136b655cc484596b23b
+      CDEA_AUTHORIZED_BASE: b5657585756e1c97928cbfd3456ef0efbf8fcc36
       FROZEN: 527a176ff957825eb7b5e6b53c81637d375723e4
     steps:
       - uses: actions/checkout@v4
@@ -52,8 +52,8 @@ jobs:
         run: |
           test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
           git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
-          git -C launcher diff --exit-code 0e382360d76b781965e83136b655cc484596b23b HEAD -- research/rca_evidence/preflight/route_cdea_live_guard.py research/rca_evidence/preflight/route_cdea_live_reporting.py research/rca_evidence/preflight/route_cdea_guard_preflight.py research/rca_evidence/preflight/paired_cdea_execution_preflight.py
-          git -C launcher diff --exit-code 0e382360d76b781965e83136b655cc484596b23b HEAD -- research/rca_evidence/preflight
+          git -C launcher diff --exit-code b5657585756e1c97928cbfd3456ef0efbf8fcc36 HEAD -- research/rca_evidence/preflight/route_cdea_live_guard.py research/rca_evidence/preflight/route_cdea_live_reporting.py research/rca_evidence/preflight/route_cdea_guard_preflight.py research/rca_evidence/preflight/paired_cdea_execution_preflight.py
+          git -C launcher diff --exit-code b5657585756e1c97928cbfd3456ef0efbf8fcc36 HEAD -- research/rca_evidence/preflight
           python launcher/research/rca_evidence/preflight/stage_focus_guard.py staged
           python staged/focus_empty_start.py
           python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
