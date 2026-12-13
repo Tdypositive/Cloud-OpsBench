@@ -170,7 +170,19 @@ def replay_service(root, plan):
             assert len(after)>=3  # retain the complete archived binding chain
         frames=result["online_evidence"]["frames"]
         assert all(f["projection"] in p for f,p in zip(frames,new_prompts,strict=True))
-        summary.append(dict(case=case,original_auto=len(before),replayed_auto=len(after),
+        details=[]
+        for e in after:
+            prefix=out[:out.index(e)]
+            last=prefix[-1]
+            name=e["args"].get("name")
+            details.append(dict(kind=typ(e["args"]),last_kind=typ(last["args"]),
+                latest_named=bool(name and name==last["args"].get("name")),
+                related_kinds=[typ(r["args"]) for r in prefix if name and r["args"].get("name")==name],
+                triggered_after_binding=any(c["axis"]=="B" for r in for_case(root,case)["automatic_reads"]
+                    if r["receipt"] in {x["step"] for x in prefix} for c in r["condition_changes"]),
+                terminal_cohorts=sum(g["kind"]=="bound_local" for g in
+                    read(dst/"result.json")["online_evidence"]["state"]["candidate_sets"]["sets"])))
+        summary.append(dict(case=case,details=details,original_auto=len(before),replayed_auto=len(after),
             deferred=sum(d["status"]=="deferred_unrenewed_service_discovery" for d in decisions),
             projected_focus=sum('"local_evidence_focus"' in f["projection"] for f in frames),
             fixed_replies=len(responses),native_path_preserved=True))
