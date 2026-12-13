@@ -1,0 +1,166 @@
+name: Authorized scheduling 66 one-request placement probe
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-scheduling66-probe-authorized.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: rca-scheduling66-d492-8e6004b-fifth-once
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.run_attempt == 1 && github.event.before == '203b9ba7b8f609a764989dc58b13cac27b5df65f' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8e6004b80beea8d9c28cff2021fd4189c5e92d1c
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore pinned plan and parser prerequisites
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = 8e6004b80beea8d9c28cff2021fd4189c5e92d1c
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: scheduling66-fifth-request-offline
+          run-id: '49108261319'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/s66
+      - name: Verify and send only the authorized frozen request
+        env:
+          PROBE_GIT: ${{ github.token }}
+          PROBE_PROVIDER: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          PROBE_ARCHIVE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime" python - <<'PY'
+          import base64, hashlib, json, os, pathlib, subprocess, tempfile
+          import httpx
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          def main():
+              repo="Tdypositive/Cloud-OpsBench"
+              branch="research/rca-cdea-evidence-handles"
+              route="https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+              assert os.environ["GITHUB_REPOSITORY"]==repo and os.environ["GITHUB_REF"]=="refs/heads/"+branch
+              assert os.environ["GITHUB_RUN_ATTEMPT"]=="1" and os.environ["GITHUB_EVENT_NAME"]=="push"
+              run=os.environ["GITHUB_RUN_ID"]
+              assert run.isdigit()
+              path=pathlib.Path(os.environ["RUNNER_TEMP"])/"s66"
+              uri=f"https://api.github.com/repos/{repo}/contents/.github/rca-pilot-ledger/scheduling66-fifth-8e6004b-once.json"
+              key, git, archive=[os.environ.pop(n,"") for n in ("PROBE_PROVIDER","PROBE_GIT","PROBE_ARCHIVE")]
+              assert len({key,git,archive})==3 and all(len(s.strip())>=16 and "\n" not in s and "\r" not in s for s in (key,git,archive))
+              digest=lambda data:hashlib.sha256(data).hexdigest()
+              sealed=path/"scheduling66-fifth-request.gpg"
+              assert digest(sealed.read_bytes())=="5a174e3620c4c28675af7b3d6927a3cddf20860e5f1d6bd78a98127d4a5e924a"
+              def gpg(home,arguments):
+                  cmd=["gpg","--homedir",home,"--batch","--yes","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0"]
+                  return subprocess.run([*cmd,*arguments],input=(archive+"\n").encode(),
+                      stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+              with tempfile.TemporaryDirectory(dir=path) as h:
+                  packet=gpg(h,["--decrypt",str(sealed)])
+                  assert digest(packet)=="ed0f6662e693baccf0d7a9aff2238d4c6dce32ce09c587b25530033468f5d523"
+                  data=json.loads(packet); p=data["payload"]
+                  meta=data["meta"]
+                  assert meta["revision"]=="8e6004b80beea8d9c28cff2021fd4189c5e92d1c" and meta["request_number"]==5
+                  assert meta["original_prompt_sha256"]=="6c73b0b6998c436a05905e5c46e3d52e4493e0c64d603b3fa45c34cca28a3445"
+                  assert p["model"]=="qwen3.8-flash" and p["temperature"]==0 and p["max_tokens"]==4096
+                  assert isinstance(p["messages"],list) and len(p["messages"])==1 and p["messages"][0]["role"]=="user"
+                  assert set(p)<={"model","messages","temperature","max_tokens","response_format"}
+                  prompt_sha=digest(p["messages"][0]["content"].encode())
+                  assert prompt_sha=="e89a255e2eaa69e68fd6ade6d91cbe598a6ad37572b876b70ae29a5e02abdd30"
+                  # Test the response encryption path before a billable request.
+                  test=pathlib.Path(h)/"probe"; test.write_bytes(b"scheduling66-encryption-preflight")
+                  proof=pathlib.Path(h)/"probe.gpg"
+                  gpg(h,["--symmetric","--cipher-algo","AES256","--output",str(proof),str(test)])
+                  assert gpg(h,["--decrypt",str(proof)])==test.read_bytes()
+                  parser=SemanticSidecarParser(native_module(pathlib.Path("pinned")).OutputParser())
+                  def client(token,t,accept):
+                      return httpx.Client(headers={"Authorization":"Bearer "+token,"Accept":accept},timeout=t,
+                          follow_redirects=False,trust_env=False,transport=httpx.HTTPTransport(retries=0))
+                  cap=1500000; inmax,outmax,thoughtmax=991808,131072,262144
+                  reserve=inmax+outmax+thoughtmax
+                  assert reserve==1385024 and reserve<=cap
+                  ledger={"run_id":run,"attempt":1,"prompt_sha256":prompt_sha,
+                          "hard_cap":cap,"worst_case_reserved":reserve,"status":"reserved"}
+                  def encoded(row):
+                      return base64.b64encode(json.dumps(row,sort_keys=True).encode()).decode()
+                  with client(git,15,"application/vnd.github+json") as hub:
+                      assert hub.get(uri,params={"ref":branch}).status_code==404
+                      claim=hub.put(uri,json={"branch":branch,"message":"Reserve once-only scheduling66 model request","content":encoded(ledger)})
+                      assert claim.status_code==201
+                      original=hub.get(uri,params={"ref":branch})
+                      assert original.status_code==200
+                      blob=original.json()
+                      assert blob["sha"]==claim.json()["content"]["sha"] and json.loads(base64.b64decode(blob["content"]))==ledger
+                      print(json.dumps({"phase":"single_request_reserved","run_id":run,"reserve":reserve,"cap":cap}),flush=True)
+                      # Exactly one transport call; failures retain the full durable reservation.
+                      with client(key,300,"application/json") as cloud:
+                          response=cloud.post(route,json=p)
+                      # Seal response bytes before interpretation or scoring.
+                      raw=pathlib.Path(h)/"private_response.json"; raw.write_bytes(response.content)
+                      encrypted=path/"scheduling66-response.gpg"
+                      gpg(h,["--symmetric","--cipher-algo","AES256","--output",str(encrypted),str(raw)])
+                      assert gpg(h,["--decrypt",str(encrypted)])==raw.read_bytes()
+                      assert response.status_code==200
+                      obj=response.json(); u=obj["usage"]; t,c,r=[u[k] for k in ("prompt_tokens","completion_tokens","total_tokens")]
+                      n=u["completion_tokens_details"]["reasoning_tokens"]
+                      assert all(type(k) is int and k>=0 for k in [t,c,r,n])
+                      assert r==t+c and t<=inmax and c<=outmax and n<=thoughtmax and r+n<=reserve
+                      ledger.update(status="settled",charge=r+n,input_tokens=t,output_tokens=c,reasoning_tokens=n,
+                                    actual_total_tokens=r,response_archive_sha256=digest(encrypted.read_bytes()))
+                      ok=hub.put(uri,json={"branch":branch,"sha":blob["sha"],"message":"Settle once-only scheduling66 model request","content":encoded(ledger)})
+                      assert ok.status_code==200
+                  choices=obj["choices"]
+                  assert isinstance(choices,list) and len(choices)==1
+                  choice=choices[0]; reply=choice["message"].get("content")
+                  parsed=parser.parse(reply) if isinstance(reply,str) else {}
+                  outcome={"classification":"invalid_or_unfinished"}
+                  if choice.get("finish_reason")=="stop" and parsed.get("type")=="tool":
+                      name=parsed.get("action_name")
+                      if name=="Submit":
+                          val=parsed.get("action_input") or {}
+                          if not parser.validate_submit_payload(val):
+                              # This immutable official pair is used only after the response.
+                              gold=json.loads(pathlib.Path("pinned/process-label/boutique/scheduling/66/milestone.json").read_bytes())["result"]
+                              assert (gold["fault_object"],gold["root_cause"])==("app/emailservice","node_affinity_mismatch")
+                              preds=val["top_3_predictions"]
+                              hit=[i+1 for i,x in enumerate(preds) if (x.get("fault_object"),x.get("root_cause"))==(gold["fault_object"],gold["root_cause"])]
+                              first=preds[0].get("root_cause")
+                              allowed={"node_affinity_mismatch","node_cordon_mismatch","taint_toleration_mismatch","node_selector_mismatch","cpu_capacity_mismatch","memory_capacity_mismatch","pod_anti_affinity_conflict"}
+                              outcome=dict(classification="valid_submit_payload_not_executed",correct_pair_rank=hit[0] if hit else None,
+                                  top1_type=first if first in allowed else "other",top3_size=len(preds),historical_correct_pair_rank=2)
+                      else:
+                          known={"SelectSymptom","GetAlerts","GetResources","DescribeResource","GetClusterConfiguration","GetAppYAML","GetErrorLogs","GetServiceDependencies","CheckNodeServiceStatus","CheckServiceConnectivity","ListCodeFiles","GetSourceCode"}
+                          outcome=dict(classification="non_submit_action_not_executed",proposed_action=name if name in known else "other")
+                  summary=dict(run_id=run,case="scheduling/66",unique_provider_requests=1,executed_agent_actions=0,followup_requests=0,
+                               end_to_end_official_score=False,budget=ledger,outcome=outcome)
+                  (path/"scheduling66-response-summary.json").write_text(json.dumps(summary,sort_keys=True)+"\n")
+                  print("PROBE_RESULT "+json.dumps(summary),flush=True)
+          try:
+              main()
+          except Exception as exc:
+              import traceback
+              positions=[(pathlib.Path(f.filename).name,f.name,f.lineno) for f in traceback.extract_tb(exc.__traceback__)]
+              print("PROBE_ERROR "+json.dumps({"class":type(exc).__name__,"where":positions}),flush=True)
+              raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scheduling66-single-request-result
+          path: |
+            ${{ runner.temp }}/s66/scheduling66-response.gpg
+            ${{ runner.temp }}/s66/scheduling66-response-summary.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Remove all private scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s66"
