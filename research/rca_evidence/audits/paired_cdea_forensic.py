@@ -273,7 +273,53 @@ def scheduler_analysis(case,app,entries,workload,shadow):
             legal_validator_tools_after={h:z["offered"] for h,z in after.items() if z["offered"]},
             counterfactual_at_exact_prefix=candidate_options))
     full=sched_state(ledger,app)
-    return dict(per_receipt=timeline,terminal={h:{k:v for k,v in x.items() if k!="raw_offers"} for h,x in full.items()})
+    # Inspect a single admissible action from the exact final historical
+    # receipt prefix. No labels, new prompt, provider, or alternate trajectory.
+    from asrs_scheduling import observed_rows,same_read
+    from cdea_actions import select_check,validated_arguments
+    from observation_helpers import cluster_snapshot
+    from placement_observations import deployment_affinity,match_requirement
+    readbacks=[]
+    infos=full.get("node_affinity_mismatch",{})
+    options=infos.get("raw_offers",[])
+    choice,admitted=select_check(options,ledger,registry)
+    for o in admitted:
+        t=o["tool"]
+        if t!="DescribeResource" or o["arguments"].get("resource_type") not in ("deployment","deployments"):
+            continue
+        args=validated_arguments(t,o["arguments"],registry,ledger.namespace)
+        r=executor.execute(t,args)
+        from observation_helpers import response_status
+        before=sparse_state(full)
+        branch=EvidenceLedger(ledger.namespace)
+        for s in ledger.steps:
+            branch.append(s)
+        branch.append(SimpleNamespace(step_id=-10000,action_type="tool",action_name=t,action_input=args,
+                                      error=r.get("error"),observation=r.get("observation")))
+        after=sched_state(branch,app)
+        readbacks.append(dict(tool=t,candidate="node_affinity_mismatch",scope=scope(args),basis=o["basis"],
+            status="error" if r.get("error") else response_status(r.get("observation")),
+            before=before["node_affinity_mismatch"],after=sparse_state(after)["node_affinity_mismatch"],
+            compared_cordon_after=sparse_state(after)["node_cordon_mismatch"],
+            corroborated_affinity_blockers=after["node_affinity_mismatch"]["blockers"].get("node_affinity_mismatch"),
+            corroborated_cordon_blockers=after["node_cordon_mismatch"]["blockers"].get("node_cordon_mismatch")))
+    # Compute template match counts independently on the whole captured
+    # domain, not just the scheduler event's declared blocker categories.
+    captured=observed_rows(ledger)
+    _,node_data=same_read([(e["step"],raw) for e,raw in captured if e["tool"]=="GetClusterConfiguration"])
+    _,workload_yaml=same_read([(e["step"],raw) for e,raw in captured if e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app[4:]])
+    nodes=cluster_snapshot(node_data) if node_data else None
+    terms=deployment_affinity(workload_yaml,ledger.namespace,app[4:]) if workload_yaml else None
+    matrix={}
+    if nodes and isinstance(terms,list) and terms:
+        cl=[x.get("matchExpressions") for x in terms if isinstance(x,dict) and not x.get("matchFields")]
+        if len(terms)==len(cl) and all(isinstance(x,list) and x for x in cl):
+            matches=[n for n in nodes["nodes"] if any(all(match_requirement(n["labels"],rule)
+                                                      for rule in term) for term in cl)]
+            matrix=dict(captured_nodes=nodes["count"],template_matching_node_count=len(matches),
+                        selector_cordon_not_inferred_from_event=True,
+                        scope="template_and_captured_labels_not_effective_pod_or_attempt")
+    return dict(final_admissible_readback=readbacks, template_label_matrix=matrix,per_receipt=timeline,terminal={h:{k:v for k,v in x.items() if k!="raw_offers"} for h,x in full.items()})
 
 
 def audit_one(plan,runs,case,arm):
@@ -298,6 +344,8 @@ def audit_one(plan,runs,case,arm):
     captured={(e["step"],e["tool"],json.dumps(e["args"],sort_keys=True),e["observation_sha256"])
               for e in entries}
     step_exposure={}
+    projection_by_round={i:f for i,f in enumerate(state.get("frames",[]),1)}
+    proposals_by_round={f["step"]:f.get("proposals",[]) for f in shadow}
     for s,j in zip(trace["steps"],calls,strict=True):
         step=s["step_id"]
         p=j["prompt"]
@@ -308,6 +356,16 @@ def audit_one(plan,runs,case,arm):
             step_exposure.setdefault(ref,[]).append(step)
         data=dict(round=step,action=tool_name(s.get("action_name")),category=s.get("action_type") if s.get("action_type") in {"tool","submit","internal","skill"} else "other",
                   scope=scope(s.get("action_input")),error=bool(s.get("error")),
+                  projection_mode=clean(projection_by_round.get(step,{}).get("mode"),"mode"),
+                  typed_material_frontier_header="## CDEA current investigation options\n" in p,
+                  structured_proposal_candidates=[candidate(x["candidate"]) for x in proposals_by_round.get(step,[])],
+                  local_mechanism_comparison_present="## CDEA local mechanism evidence comparison\n" in p,
+                  stable_linkage_or_scope_limit_present=("effective_pod_affinity_not_independently_observed" in p
+                    or "joint_or_ambiguous_placement_blockers" in p),
+                  exact_pending_active_deployment_in_cdea_projection=("DescribeResource" in projection_by_round.get(step,{}).get("projection","")
+                    and bool(re.search(r'"resource_type"\s*:\s*"deployments?"',projection_by_round.get(step,{}).get("projection","")))
+                    and bool(re.search(r'"name"\s*:\s*'+re.escape(json.dumps(result["predictions"][0]["fault_object"].partition("/")[-1])),
+                                       projection_by_round.get(step,{}).get("projection","")))),
                   native_trace_prompt_equals_journal=s.get("prompt")==p,typed_projection=("CDEA" in p and "typed_candidate_sets" in p),
                   mechanism_mentions=[])
         if case.endswith("/scheduling/66"):
