@@ -1,0 +1,216 @@
+name: CDEA proposal and comparison forensic replay (no provider calls)
+on:
+  push:
+    branches: [research/rca-candidate-run-49089777037-audit]
+    paths: ['.github/workflows/rca-candidate-final-forensic.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5394bfbc6ce1e68a5cabe7531c6feef76af2757c
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-cdea-private-replay-encrypted
+          run-id: '49089777037'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate-final-audit/sealed
+      - name: Restore private replay and verify all receipt bytes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os,json,hashlib,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"candidate-final-audit"
+          read=lambda p:json.loads(p.read_text())
+          sealed=base/"sealed/replay.gpg"
+          report=read(base/"sealed/archive-report.json")
+          assert report["archive_sha256"]=="db702c90bd280a53aa718673e3316e65d23f7ec16a3fb22412ce6d7119108d51"
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]=="db702c90bd280a53aa718673e3316e65d23f7ec16a3fb22412ce6d7119108d51"
+          assert report["encrypted"] is True and report["complete_arms"]==report["planned_arms"]==2 and report["missing_arms"]==0
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      dest=runs/m.name
+                      assert dest.resolve().is_relative_to(runs.resolve())
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with dest.open("xb") as f:f.write(tar.extractfile(m).read())
+          manifest=read(runs/"archive-manifest.json")
+          actual={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert manifest["sha256"]==actual and manifest["complete_arms"]==2 and not manifest["missing"]
+          assert read(runs/"plan.json")["plan_id"]=="c0969d3588a272d133c3e197e4002eb8f41ddea6d90e58f8fc88a5e413e8dcf0"
+          print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":2,"provider_requests":0}))
+          PY
+      - name: Audit actual diagnostic prompts and evidence boundaries without exposing raw traces
+        run: |
+          umask 077
+          PYTHONPATH=research/rca_evidence/runtime python - <<'PY'
+          import collections,json,os,re
+          from hashlib import sha256
+          from pathlib import Path
+          from cdea_online_state import MARKER as STATE_MARKER
+          from cdea_scope_comparison import scope_comparison
+          from semantic_fact_state import PROMPT_MARKER
+          from shared_output_protocol import verify_delivery
+          read=lambda p:json.loads(p.read_text())
+          d=Path(os.environ["RUNNER_TEMP"])/"candidate-final-audit"/"runs"
+          plan=read(d/"plan.json")
+          assert plan["code_revision"]=="5394bfbc6ce1e68a5cabe7531c6feef76af2757c" and plan["arms"]==["native_cdea"]
+          assert sorted(v["case"] for v in plan["assignments"])==["boutique/codedefect/79","boutique/performance/24"]
+          object_re=re.compile(r"(?:node|app|namespace)/[a-z0-9_-]{1,80}")
+          cause_re=re.compile(r"[a-z][a-z0-9_]{1,59}")
+          tool_re=re.compile(r"[A-Z][A-Za-z0-9_]{1,80}")
+          label_re=re.compile(r"[a-z][a-z0-9_]{0,99}")
+          obj=lambda v:v if isinstance(v,str) and object_re.fullmatch(v) else None
+          cause=lambda v:v if isinstance(v,str) and cause_re.fullmatch(v) else None
+          tool=lambda v:v if isinstance(v,str) and tool_re.fullmatch(v) else None
+          label=lambda v:v if isinstance(v,str) and label_re.fullmatch(v) else None
+          idpair=lambda t:dict(cause=cause(t.get("root_cause")),object=obj(t.get("fault_object")))
+          def safe_candidate(v):
+              if not isinstance(v,str) or v.count("@")!=1: return None
+              a,b=v.split("@")
+              return v if cause(a) and obj(b) else None
+          keywords={
+              "retransmission":r"\bretransmi(?:t|ssion)",
+              "network_delay":r"network[_ -]delay|\blatenc(?:y|ies)\b",
+              "packet_loss":r"packet[_ -]loss|\blost packets\b",
+              "node_vs_pod":r"\bnode.level\b|\bpod.level\b|scope|shared node|placement",
+              "worker01":r"worker-01|\bnode1\b","worker02":r"worker-02|\bnode2\b",
+              "code_wrong_return":r"code_wrong_return|return(?:s|ing)? (?:the )?(?:wrong|incorrect|unexpected|false|empty)|wrong return",
+              "code_missing_parameter":r"code_missing_parameter|missing (?:parameter|argument)",
+              "source_inspection":r"GetSourceCode|ListCodeFiles|source code",
+              "checkoutservice":r"checkoutservice","frontend":r"frontend","recommendationservice":r"recommendationservice",
+              "productcatalogservice":r"productcatalogservice",
+              "affinity_or_configuration":r"\baffinity\b|configuration|GetClusterConfiguration",
+          }
+          keys=("location_comparison","scope_reconsideration","candidate_claim_comparison","stalled_candidate_comparison","semantic_candidate_updates")
+          for a in plan["assignments"]:
+              p=d/a["case"]/"native_cdea"
+              r=read(p/"result.json")
+              trace=read(p/"trace.json")
+              ledger=read(p/"ledger.json")
+              reviews=read(p/"reviews.json")
+              assert r["status"]=="accept" and r["asrs"] is False and not reviews
+              advice=read(p/"advice.json")
+              online=r["online_evidence"]
+              shadow=online["semantic_shadow"]["frames"]
+              proj=online["frames"]
+              state=online["state"]
+              actions={v["ref"]:v for v in state["A"]}
+              by_ref={v["step"]:v for v in ledger}
+              assert len(actions)==len(by_ref)==len(ledger)
+              use=online["semantic_use"]
+              journal=[json.loads(l) for l in (p/"model.jsonl").read_text().splitlines() if l]
+              assert len(shadow)==len(proj)==len(trace["steps"])==len(journal)==len(use)==r["model_calls"]
+              verify_delivery(trace,journal,reviews,True)
+              stats=collections.Counter()
+              visible_prior=set()
+              timeline=[]
+              for f,s,m,v,u in zip(shadow,trace["steps"],journal,proj,use,strict=True):
+                  prompt=m["prompt"]
+                  assert f["prompt_sha256"]==m["prompt_sha256"]==sha256(prompt.encode()).hexdigest()
+                  assert u["step"]==f["step"]==m["round"]
+                  marker=PROMPT_MARKER in prompt
+                  assert marker==bool(f["protocol_requested"])
+                  raw=s.get("raw_model_output") or ""
+                  raw_lines=re.findall(r"(?im)^\s*(?:\*\*)?Evidence[- ]Proposals\s*:",raw)
+                  present="Evidence-Proposals:" in raw
+                  strict=bool(re.search(r"(?m)^Evidence-Proposals: ",raw))
+                  status=label(f["protocol_status"])
+                  stats["requested"]+=marker
+                  stats["raw_marker"]+=present
+                  stats["fuzzy_marker"]+=bool(raw_lines)
+                  stats["parsed_block"]+=bool(f["proposal_block_present"])
+                  stats["terminal_sidecar_recovered"]+=bool(f["terminal_sidecar_recovered"])
+                  stats["admitted"]+=len(f["proposals"])
+                  stats["with_cdea_observations"]+=any(i<0 for i in f["visible_refs"])
+                  stats[("requested_" if marker else "not_requested_")+str(status)]+=1
+                  stats["cited_native"]+=len(u["cited_native_refs"])
+                  stats["cited_cdea"]+=len(u["cited_cdea_refs"])
+                  for q in f["rejected"]: stats["rejection_"+str(label(q))]+=1
+                  projection=v["projection"]
+                  if projection: assert projection in prompt
+                  projected=[k for k in keys if '"'+k+'"' in projection]
+                  delivered=[k for k in keys if '"'+k+'"' in prompt and k in projected]
+                  for k in delivered: stats[k]+=1
+                  for k in keys:
+                      if k not in delivered and '"'+k+'"' in prompt: stats["history_only_"+k]+=1
+                  thought=re.split(r"(?im)^\s*(?:\*\*)?Action(?:\*\*)?\s*:",raw,maxsplit=1)[0]
+                  thought=re.split(r"(?im)^\s*(?:\*\*)?Evidence[- ]Proposals",thought,maxsplit=1)[0]
+                  tags=[k for k,q in keywords.items() if re.search(q,thought,re.I)]
+                  fresh=set(f["visible_refs"])-visible_prior
+                  assert fresh<=actions.keys()
+                  visible_prior=set(f["visible_refs"])
+                  timeline.append(dict(step=f["step"],request=marker,raw_marker=present,strict_line=strict,status=status,
+                      frame_phase=label(v["mode"]),tool=tool(s.get("action_name")),
+                      fresh=[dict(ref=i,tool=tool(actions[i]["tool"]),outcome=label(actions[i]["effect"]["outcome"])) for i in sorted(fresh)],
+                      delivered_comparison=delivered,visible_auto=[i for i in f["visible_refs"] if i<0],
+                      admitted=len(f["proposals"]),cited_native=u["cited_native_refs"],cited_cdea=u["cited_cdea_refs"],
+                      wording_tags=tags))
+              sem=state.get("semantic",{})
+              h=[]
+              for c in sem.get("H_proposed",{}).values():
+                  h.append(dict(candidate=safe_candidate(c.get("canonical_identity")),mapping=label(c.get("canonical_status")),
+                      edges=[dict(condition=e.get("condition") if e.get("condition") in ["B","M","L","X"] else None,
+                                  refs=[x["ref"] for x in e["citations"]],
+                                  independent=label(e.get("independent_candidate_check"))) for e in c.get("edges",[])]))
+              v={safe_candidate(k):{q:label(x) for q,x in vals.items() if q in "BMLX"}
+                      for k,vals in state.get("V",{}).items() if safe_candidate(k)}
+              supports={}
+              for cand,q in state.get("Q",{}).items():
+                  if cand in v:
+                      supports[cand]={k:{w:[x for x in f.get(w,[]) if type(x) is int] for w in ("positive","negative","source_conflicts")}
+                                      for k,f in q["conditions"].items() if k in "BMLX"}
+              scopes=[]
+              for q in state.get("comparisons",[]):
+                  if q.get("goal")=="explain_network_scope_and_mechanism":
+                      bound=scope_comparison(q,state["V"])
+                      scopes.append(dict(basis_refs=bound["basis_refs"],direct_statuses=bound["observability"]["direct_discriminators"],
+                          rows=[dict(location=obj(x["location"]),retransmission_refs=x["observed_here"].get("tcp_retransmission",[]),
+                              affected_placements=[dict(app=obj(t["app"]),refs=t["placement_refs"]) for t in x["related_affected_objects"]])
+                              for x in bound["location_comparison"]["rows"]]))
+              receipt=[]
+              for row in state["A"]:
+                  entry=by_ref[row["ref"]]
+                  arg=entry.get("args") or {}
+                  assert row["sha256"]==entry["observation_sha256"]
+                  app=arg.get("app_name")
+                  receipt.append(dict(ref=row["ref"],tool=tool(row["tool"]),status=label(row["status"]),origin=label(row["origin"]),
+                      public_app=obj("app/"+app) if isinstance(app,str) else None,outcome=label(row["effect"]["outcome"])))
+              final=[idpair(x) for x in r["predictions"]]
+              print("AUDIT_FLOW "+json.dumps(dict(case=a["case"],stats=stats,timeline=timeline,final_rank=final,
+                  active_proposals=sem.get("active_proposals"),historical_proposals=sem.get("historical_proposals"),
+                  quarantined_proposals=len(sem.get("quarantined",[])),mapped=h,verified_findings=v,receipt_refs=supports,
+                  scopes=scopes,receipts=receipt,state_modes=collections.Counter(v["mode"] for v in proj),
+                  auto_outcomes=collections.Counter(label(x.get("status")) for x in advice),new_provider_requests=0)))
+          PY
+      - name: Remove private data
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/candidate-final-audit"
