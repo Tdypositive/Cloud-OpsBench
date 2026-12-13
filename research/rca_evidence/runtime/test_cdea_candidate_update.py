@@ -43,6 +43,7 @@ class CandidateUpdateTest(unittest.TestCase):
             self.assertIn(ref, relation["basis_refs"])
             for key in ["event_order", "initiating_change", "upstream_downstream", "mutual_exclusion"]:
                 self.assertEqual(packet[key], "unknown")
+            self.assertNotIn("relative_comparison_advice", packet)
             self.assertNotIn("candidate_reconsideration", project(engine))
             step = returned["receipt"]
             engine.ledger.append(placement.step(5, step["tool"], step["args"], placement.DEP))
@@ -115,6 +116,44 @@ class CandidateUpdateTest(unittest.TestCase):
         self.assertIsNone(render(after, {1, 2, 3, 4}))     # not a trusted source
         self.assertIsNone(render(dict(after, b=question(after["b"]["conditions"]["M"], ["other"])),
                                  {1, 2, 3, 4, 5}))
+
+    def test_relative_linkage_advice_needs_fresh_same_scope_receipt_and_no_unresolved_rival(self):
+        fx = nway.TypedCandidateSetTests()
+        fx.setUp()
+        def q(name, scope, state, witness):
+            return {"scope": scope, "conditions": {
+                "B": finding("supported", [1]),
+                "M": finding("supported", [2]),
+                "L": finding(state, [witness] if state == "supported" else [],
+                             [witness] if state == "refuted" else []),
+                "X": finding(),
+            }}
+        scope=["fixture_scope","same_incident"]
+        start={"a":q("a", scope, "unknown", 3), "b":q("b", scope, "unknown", 3)}
+        good={"a":q("a", scope, "supported", 4), "b":q("b", scope, "refuted", 4)}
+        delta=progress([["a","L","unknown","supported"],["b","L","unknown","refuted"]])
+        def compare(questions, available=4, fresh=True):
+            obs = set(range(1,available+1))
+            effect=receipt_effect({"Q":start}, questions, delta, 4, fresh, "observed")
+            return comparison_update(build_sets(fx.ledger, questions, []),
+                                     [dict(ref=4,effect=effect)], [], obs) or {}
+        result=compare(good)["relative_comparison_advice"]
+        self.assertEqual(result["consider_ahead"],"a")
+        self.assertEqual(result["contrast_against"],["b"])
+        self.assertEqual(result["new_distinguishing_refs"],[4])
+        self.assertEqual(result["shared_linkage_refs"],{"b":[4]})
+        for variation in (
+              {"a":good["a"],"b":q("b",["foreign"],"refuted",4)},
+              {"a":good["a"],"b":q("b",scope,"supported",4)},
+              {"a":good["a"],"b":q("b",scope,"refuted",3)},
+              dict(good,c=q("c",scope,"unknown",4))):
+            self.assertNotIn("relative_comparison_advice",compare(variation))
+        blocked=dict(good)
+        blocked["b"]={"scope":scope,"conditions":dict(good["b"]["conditions"],
+                      X=finding("conflict",conflicts=[3,4]))}
+        self.assertNotIn("relative_comparison_advice",compare(blocked))
+        self.assertNotIn("relative_comparison_advice",compare(good,available=3))
+        self.assertNotIn("relative_comparison_advice",compare(good,fresh=False))
 
     def test_temporal_order_needs_one_source_and_disjoint_intervals(self):
         fx = creation.CreationCertificateTest()

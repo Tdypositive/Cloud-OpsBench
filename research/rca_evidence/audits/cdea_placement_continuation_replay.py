@@ -112,6 +112,7 @@ def replay(base):
             from cdea_online_state import MARKER
             update = json.JSONDecoder().raw_decode(new_prompts[4].rsplit(MARKER, 1)[1])[0]
             packet = update["candidate_reconsideration"]
+            assert "relative_comparison_advice" not in packet
             affinity = "node_affinity_mismatch@" + contrast["target"]
             cordon = "node_cordon_mismatch@" + contrast["target"]
             change, = [c for c in packet["changes"] if c["candidate"] == affinity and c["axis"] == "M"]

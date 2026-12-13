@@ -140,6 +140,68 @@ def temporal_order(evaluated, observed):
     return rows
 
 
+def relative_linkage_advice(population, recent, observed):
+    """One bounded re-comparison suggestion from independent local evidence.
+
+    Only a new, exact receipt-supported positive/negative L contrast can
+    qualify. A common observed receipt must witness both sides; independent
+    validator scope must match. Every other member in the visible cohort
+    must be locally refuted on L. Neither this nor omission is global X.
+    """
+    fresh = set()
+    for action in recent:
+        ref = action["ref"]
+        effect = action["effect"]
+        if ref not in observed or effect["outcome"] in {"repeat", "unavailable"}:
+            continue
+        for pair in effect.get("new_local_contrasts", []):
+            if (pair.get("condition") == "L" and pair.get("current_ref_bound")
+                    and ref in pair.get("positive_refs", []) and ref in pair.get("negative_refs", [])):
+                fresh.add((pair["supported"], pair["refuted"], ref))
+    offers = []
+    if not fresh:
+        return None
+    for cohort in population["sets"]:
+        if cohort["kind"] != "bound_local" or not cohort.get("scope"):
+            continue
+        members = {x["candidate"]: x["conditions"] for x in cohort["members"]}
+        if len(members) < 2:
+            continue
+        if any(finding.get("source_conflicts") or finding["verdict"] == "conflict"
+               for conditions in members.values() for finding in conditions.values()):
+            continue
+        qualified = [h for h, conditions in members.items()
+                     if all(conditions[k]["verdict"] == "supported"
+                            and _refs(conditions[k]["positive"], observed) for k in "BML")]
+        if len(qualified) != 1:
+            continue
+        lead, = qualified
+        alternatives = sorted(set(members) - {lead})
+        if any(members[h]["B"]["verdict"] != "supported"
+               or not _refs(members[h]["B"]["positive"], observed)
+               or members[h]["L"]["verdict"] != "refuted" for h in alternatives):
+            continue
+        contrast = {}
+        for rival in alternatives:
+            common = sorted(set(members[lead]["L"]["positive"]) & set(members[rival]["L"]["negative"]) & observed)
+            if not common:
+                break
+            contrast[rival] = common
+        if len(contrast) != len(alternatives):
+            continue
+        changed = sorted({r for peer, refs in contrast.items() for r in refs if (lead, peer, r) in fresh})
+        if not changed:
+            continue
+        offers.append(dict(status="local_same_receipt_linkage_contrast",
+                           comparison_scope=list(cohort["scope"]),consider_ahead=lead,
+                           contrast_against=alternatives,new_distinguishing_refs=changed,
+                           shared_linkage_refs=contrast,
+                           limit="relative_to_these_validated_candidates_only_not_global_exclusion_or_submit"))
+    # Multiple independently qualifying cohorts need more scope resolution,
+    # not a tie-break based on incidental ordering, counts or cost.
+    return offers[0] if len(offers) == 1 else None
+
+
 def comparison_update(population, recent, evaluated, observed):
     """Reconsider only receipt-bound changes that still hold at delivery.
 
@@ -195,11 +257,11 @@ def comparison_update(population, recent, evaluated, observed):
                                  omitted_peers=max(0, len(peers)-3)))
     if not rows:
         return None
-    # Use the limited prompt space for a witnessed comparison first. This
-    # is not a score or an ordering of candidates.
+    # Use limited space for witnessed updates. Relative advice, when it
+    # qualifies, is separate from the change log and never a score.
     rows.sort(key=lambda row: (not row["peers"], row["axis"] == "X"))
     ordered = temporal_order(evaluated, observed)
-    return dict(changes=rows[:4], omitted=len(rows[4:]),
+    result = dict(changes=rows[:4], omitted=len(rows[4:]),
                 event_order=ordered[:2] or "unknown", initiating_change="unknown",
                 upstream_downstream="unknown", mutual_exclusion="unknown",
                 task="Reconsider your current lead against these changes using the cited evidence. "
@@ -207,3 +269,9 @@ def comparison_update(population, recent, evaluated, observed):
                      "If another M now has support, compare L and any verified change, not counts or read order. "
                      "Joint snapshot coverage cannot identify the trigger. Retain uncertainty when tied; "
                      "no extra check or rank change is required. Keep the original output format.")
+    relative = relative_linkage_advice(population, recent, observed)
+    if relative is not None:
+        result["relative_comparison_advice"] = relative
+        result["relative_comparison_task"] = ("Reconsider the relative order of this pair or cohort from the cited "
+            "current linkage contrast. It does not rank other candidates or decide whether to submit.")
+    return result
