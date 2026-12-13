@@ -1,0 +1,137 @@
+"""Count receipt-bound effects in one authorized completed run; no model or score calls."""
+from collections import Counter
+from hashlib import sha256
+import json
+import os
+from pathlib import Path,PurePosixPath
+import re
+import subprocess
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+
+PLAN="1bb7ca6c56c7ec546d2f179db7a9b6cc7078082e83968df2e9b591300d6fe0ec"
+FROZEN="090682ed711677a07c7eb65609395ad97ef978e8"
+SEALED_SHA="34f33f0be0cf7c7149598807982d3b1e9e478682641815883e47eb2f2cdd0092"
+ARMS=("native_baseline","native_cdea")
+CASES=("boutique/service/53","boutique/service/54")
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def unpack(sealed,tmp,secret):
+    assert sha256(sealed.read_bytes()).hexdigest()==SEALED_SHA
+    assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+    archive=tmp/"trace.tar.gz"
+    subprocess.run(["gpg","--homedir",str(tmp),"--batch","--no-tty","--pinentry-mode","loopback",
+        "--passphrase-fd","0","--output",str(archive),"--decrypt",str(sealed)],
+        input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=50)
+    dest=tmp/"verified"
+    dest.mkdir()
+    with tarfile.open(archive,"r:gz") as tar:
+        members=tar.getmembers()
+        assert len({m.name for m in members})==len(members)
+        assert len(members)<100 and sum(m.size for m in members)<100_000_000
+        for m in members:
+            path=PurePosixPath(m.name)
+            assert m.isfile() and not path.is_absolute() and ".." not in path.parts
+            out=dest/path
+            out.parent.mkdir(parents=True,exist_ok=True)
+            with out.open("xb") as f:
+                f.write(tar.extractfile(m).read())
+    manifest=read(dest/"archive-manifest.json")
+    measured={p.relative_to(dest).as_posix():sha256(p.read_bytes()).hexdigest()
+              for p in dest.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+    assert measured==manifest["sha256"]
+    assert manifest["complete_arms"]==manifest["planned_arms"]==4 and not manifest["missing"]
+    return dest
+
+
+def safe(value):
+    return value if isinstance(value,str) and re.fullmatch(r"[a-zA-Z0-9_]{1,70}",value) else None
+
+
+def typ(args):
+    category=args.get("resource_type")
+    return {"pod":"pods","deployment":"deployments","replicaset":"replicasets","service":"services",
+            "node":"nodes","svc":"services"}.get(category,safe(category))
+
+
+def signature(tool,args):
+    # Compare exact arguments internally. Do not expose names or raw text.
+    return tool,json.dumps(args|{"resource_type":typ(args)} if "resource_type" in args else args,sort_keys=True)
+
+
+def paths(trace,kind):
+    return [dict(tool=safe(row["action_name"]),kind=typ(row.get("action_input") or {}),
+                 errored=bool(row.get("error")))
+            for row in trace["steps"] if row["action_type"]==kind]
+
+
+def for_case(root,case):
+    replays={arm:root/case/arm for arm in ARMS}
+    trace={arm:read(path/"trace.json") for arm,path in replays.items()}
+    results={arm:read(path/"result.json") for arm,path in replays.items()}
+    assert all(result["status"]=="accept" for result in results.values())
+    assert all(data["stop_reason"]=="submit" for data in trace.values())
+    cdea=replays["native_cdea"]
+    ledger=read(cdea/"ledger.json")
+    payload=read(cdea/"observations.json")
+    for e,o in zip(ledger,payload,strict=True):
+        assert e["step"]==o["step"] and e["tool"]==o["tool"] and e["args"]==o["arguments"]
+        assert sha256((o["observation"] or "").encode()).hexdigest()==e["observation_sha256"]
+    state=results["native_cdea"]["online_evidence"]
+    indexed={a["ref"]:a for a in state["state"]["A"]}
+    use={ref for frame in state["semantic_use"] for ref in frame["cited_cdea_refs"]}
+    base_checks={signature(s["action_name"],s.get("action_input") or {})
+                 for s in trace["native_baseline"]["steps"] if s["action_type"]=="tool"}
+    emitted={a["read"]["receipt"]["step"]:a for a in read(cdea/"advice.json")
+             if (a.get("read") or {}).get("receipt")}
+    automatic=[]
+    for e in ledger:
+        if e["step"]>=0:
+            continue
+        record=emitted[e["step"]]
+        assert record["read"]["receipt"]==e
+        s=indexed[e["step"]]
+        effect=s["effect"]
+        after=record.get("actual_diagnostic_effect",{})
+        changes=[dict(axis=x["condition"],before=safe(x["before"]),after=safe(x["after"]))
+                 for x in effect["attributed"]]
+        automatic.append(dict(receipt=e["step"],tool=safe(e["tool"]),kind=typ(e["args"]),
+            observed=e["status"]=="observed" and not e["error"],trigger=safe(record.get("trigger")),
+            picked_role=safe((record.get("selected_basis") or {}).get("role")),
+            paired_baseline_also_read=signature(e["tool"],e["args"]) in base_checks,
+            effect=safe(effect["outcome"]),condition_changes=changes,
+            credited_kinds=[safe(x) for x in s["contribution"]["kinds"]],
+            needed_by_other_receipts=len(s["contribution"].get("dependent_refs",[])),
+            declared_ml_with_actual_effect=sum(x["condition"] in ("M","L")
+                                               for x in after.get("declared_candidate_matches",[])),
+            structured_citation=e["step"] in use))
+    return dict(case=case,
+        native_paths={arm:paths(trace[arm],"tool") for arm in ARMS},
+        internal_actions={arm:paths(trace[arm],"internal") for arm in ARMS},
+        same_top1=results["native_baseline"]["predictions"][0]==results["native_cdea"]["predictions"][0],
+        automatic_reads=automatic,
+        model_calls={arm:results[arm]["model_calls"] for arm in ARMS})
+
+
+def main(sealed):
+    secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+    with TemporaryDirectory(prefix="route-readback-") as tmp:
+        root=unpack(sealed,Path(tmp),secret)
+        plan=read(root/"plan.json")
+        assert plan["plan_id"]==PLAN and plan["code_revision"]==FROZEN
+        assert sorted(x["case"] for x in plan["assignments"])==list(CASES)
+        rows=[for_case(root,case) for case in CASES]
+        assert [len(row["automatic_reads"]) for row in rows]==[4,0]
+        print("ROUTE_READBACK "+json.dumps(dict(cases=rows,provider_calls=0,labels_read=0,
+            scope="receipt_contribution_not_causal_effect_on_jra")),flush=True)
+
+if __name__=="__main__":
+    try:
+        main(Path(sys.argv[1]))
+    except Exception as exc:
+        sys.exit("Route readback integrity error: "+type(exc).__name__)
