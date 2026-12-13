@@ -1,0 +1,52 @@
+name: Verify route continuation with Original and paired native fixed-prefix fixtures (offline)
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-night-route-continuation-offline.yml
+      - research/rca_evidence/audits/overnight_route_prefix.py
+      - research/rca_evidence/runtime/cdea_route_continuation.py
+      - research/rca_evidence/runtime/native_cdea_acquisition.py
+      - research/rca_evidence/runtime/test_cdea_route_continuation.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare offline replay
+        run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Use separate native workers on identical three-action inputs, with changed and preservation branches
+        run: |
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          umask 077
+          python research/rca_evidence/audits/overnight_route_prefix.py original "$RUNNER_TEMP/prefix-hashes.json"
+          python research/rca_evidence/audits/overnight_route_prefix.py treatment "$RUNNER_TEMP/prefix-hashes.json"
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49162267141'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Reverse each transformed prompt and verify all receipts, verdicts and native actions
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python research/rca_evidence/audits/overnight_matrix_replay.py "$RUNNER_TEMP/route-paired-sealed/replay-complete.gpg"
+      - name: Clear encrypted scratch copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"

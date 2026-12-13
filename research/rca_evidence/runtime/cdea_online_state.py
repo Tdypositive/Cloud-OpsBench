@@ -376,13 +376,14 @@ class OnlineLedger(EvidenceLedger):
         observed = {e["step"]: e for e in self.entries if e["status"] == "observed" and not e.get("error")}
         dependents = {}
         for ref, record in origins.items():
-            # Only the two re-admitted continuation paths currently bind
+            # Only independently re-admitted continuation paths bind
             # the prerequisite explicitly. Basis overlap is not enough.
             source = record.get("prerequisite_receipt")
             if (source in observed and ref in observed and record["read"]["receipt"] == observed[ref]
                     and source in record.get("selected_basis", {}).get("basis_refs", ())
                     and record.get("trigger") in {"conditional_dependency_continuation",
-                                                  "scoped_placement_prerequisite_continuation"}):
+                                                  "scoped_placement_prerequisite_continuation",
+                                                         "conditional_local_route_identity"}):
                 dependents.setdefault(source, set()).add(ref)
         from diagnostic_effect import contribution
         actions = []

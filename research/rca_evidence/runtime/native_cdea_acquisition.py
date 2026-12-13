@@ -186,7 +186,11 @@ class NativeCDEA:
                     resume_app=planned[1][0].arguments["app_name"]
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
         self.records.append(record)
-        return self._acquire(record,remaining_models,recovery=False,proactive=True,resume_app=resume_app)
+        read=self._acquire(record,remaining_models,recovery=False,proactive=True,resume_app=resume_app)
+        if read and latest["tool"]=="DescribeResource":
+            from cdea_route_continuation import finish
+            finish(self,read,remaining_models)
+        return read
 
     def complete_comparison_batch(self,read,remaining_models):
         """Finish one selected same-app displayed-source batch, without a model reread.
@@ -712,10 +716,16 @@ class NativeCDEA:
                 break
             pending.remove(chosen)
 
-    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None,capacity_continuation=None):
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None,capacity_continuation=None,route_input=None):
         plan_audit={}
         planned,deferred=self._plan(audit=plan_audit)
         record["deferred_aggregate_discovery_count"]=deferred
+        if route_input is not None:
+            from cdea_route_continuation import readmit
+            planned=readmit(self,planned,*route_input)
+            if planned is None:
+                record["status"]="local_route_input_not_currently_admitted"
+                return None
         if resume_app is not None:
             from native_semantic_acquisition import resume_bound_source
             resumed=resume_bound_source(planned,self.ledger,self.registry,None,resume_app)
