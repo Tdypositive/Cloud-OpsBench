@@ -70,6 +70,20 @@ def _excerpt(ref, entry, raw):
     return None
 
 
+def _scope(entry):
+    return _stable([entry["tool"],entry["args"]])
+
+
+def _scope_versions(visible):
+    versions={}
+    for ref in visible:
+        got=_observed(visible,ref)
+        if got:
+            entry=got[0]
+            versions.setdefault(_scope(entry),set()).add(entry["observation_sha256"])
+    return versions
+
+
 def offer_spans(visible, previous):
     fresh=set(visible)-set(previous)
     # Dict insertion in visible_receipts mirrors archived observation order.
@@ -78,10 +92,12 @@ def offer_spans(visible, previous):
     order=[r for r in recent if r in fresh]+[r for r in recent if r not in fresh]
     result={}
     hashes=set()
+    versions=_scope_versions(visible)
     # Bound scanning work too, while allowing a few unsuitable receipts.
     for ref in order[:2*MAX_OPTIONS]:
         observed=_observed(visible,ref)
-        if not observed or observed[0]["observation_sha256"] in hashes:
+        if (not observed or observed[0]["observation_sha256"] in hashes
+                or len(versions[_scope(observed[0])])!=1):
             continue
         span=_excerpt(ref,*observed)
         if span:
@@ -105,7 +121,7 @@ def bind_handle(value, visible, spans):
         return None
     saved=spans[value]
     observed=_observed(visible,saved.get("ref"))
-    if not observed:
+    if not observed or len(_scope_versions(visible)[_scope(observed[0])])!=1:
         return None
     calculated=_span(saved["ref"],*observed,saved.get("start"),saved.get("end"))
     if calculated!=(value,saved):
