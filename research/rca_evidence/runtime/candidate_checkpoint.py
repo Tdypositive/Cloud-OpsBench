@@ -1,24 +1,22 @@
 """Bounded update on already selected CDEA requests; no extra inference."""
-import json
+from evidence_span_handles import menu_line, offer_spans
 from semantic_fact_state import PROMPT_MARKER
 
 
-def checkpoint(visible, previous):
-    if not visible:
+def checkpoint(visible, previous, spans=None):
+    spans=offer_spans(visible,previous) if spans is None else spans
+    if not spans:
         return ""
-    fresh = sorted(set(visible) - set(previous))
-    keys = fresh[-6:] or sorted(visible)[-6:]
-    tools = [[ref, visible[ref][0]["tool"]] for ref in keys]
     return (PROMPT_MARKER
-        + 'Keep your normal Action and Action Input. Inside Thought, before Action, include one line. '
-          'If no new grounded interpretation, write exactly this line:\nEvidence-Proposals: []\n Otherwise use one JSON row:\n'
-          'Evidence-Proposals: [["<fault_object>","<root_cause>","M","supports",0,"<unique verbatim excerpt>","<brief interpretation>"]]\n'
-          'Replace all placeholders and 0. B=object, M=mechanism, L=symptom link, X=competitor. '
-          'Use supports or refutes. Recent [ref,tool]: '
-        + json.dumps(tools, separators=(",",":"))
-        + '. Allowed refs: ' + json.dumps(sorted(visible),separators=(",",":"))
-        + '. Use only visible observations. Missing evidence is not refutation. '
-          'Never add a call for this line or put it after Action Input.')
+        + 'Keep your normal Action and Action Input. Before Action, in Thought, return one optional interpretation, or:\n'
+          'Evidence-Proposals: []\n'
+          'For a new interpretation, use one JSON row with object, mechanism, condition, direction, evidence ID, and interpretation:\n'
+          'Evidence-Proposals: [["<fault_object>","<root_cause>","M","supports","<ID from menu>","<brief interpretation>"]]\n'
+          'Copy an ID from the menu exactly. Do not copy the excerpt or use a receipt number. '
+          'B=object, M=mechanism, L=symptom link, X=competitor; use supports or refutes. '
+          'An excerpt is a pointer, not verification. Missing evidence is not refutation. '
+          'Never add a call for this line or put it after Action Input.\n'
+        + menu_line(spans))
 
 
 def comparison(state):
