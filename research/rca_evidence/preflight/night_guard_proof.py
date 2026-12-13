@@ -36,8 +36,9 @@ def main():
     order = freeze_identity(plan)
     assert PLAN == plan["plan_id"] and len(order) == 4 and LIMIT == CAP
     journal = json.loads(Path(sys.argv[2]).read_text())
-    assert GitHubCAS(None).url.endswith("/contents/" + PATH) and WORKFLOW.endswith("rca-night-cdea-release.yml")
+    assert GitHubCAS(None).url.endswith("/contents/" + PATH) and WORKFLOW == ".github/workflows/route-two-rca-night-cdea-release.yml"
     assert journal["expires"] == EXPIRES and journal["limit"] == CAP and digest(journal["batches"]) == PRIOR
+    assert sum(r["charge"] for batch in journal["batches"] for r in batch["rows"])==745293
     now = [END-4000]
     clock = lambda:now[0]
     current = Seeded(journal["batches"])
@@ -112,7 +113,7 @@ def main():
         result=fixtures.run_synthetic(plan,root/"all-four",firewall,limit=CAP)
     assert result["native_workers"]==4 and result["details"]["night_total"] == result["details"]["night_prior"]+84
     proof=dict(plan_id=PLAN,provider_calls=0,official_cases_scored=0,shared_night_token_cap=CAP,
-               frozen_prefix=PRIOR, shared_native_workers=4, reserve=RESERVE, cutoff=EXPIRES,
+               frozen_prefix=PRIOR, anchored_prior=result["details"]["night_prior"], shared_native_workers=4, reserve=RESERVE, cutoff=EXPIRES,
                room_before_claim_and_arm=START_ROOM, room_before_reserve_and_post=CLEANUP+FULL_REQUEST,
                cleanup_margin=CLEANUP, prior_balance_enforced=True, no_implicit_bootstrap=True,
                no_replay=True, deadline_after_cas_prevents_dispatch=True,

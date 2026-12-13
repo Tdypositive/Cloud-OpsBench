@@ -7,12 +7,12 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 
-FROZEN = "35bf3d47762bddee1235569d31d9eab0b8c4eebd"
-PLAN = "80e925d7da7b35e57760556f9b691c3fb10a43e27f2a3d9275b3b932e98ca5cb"
+FROZEN = "d9db19ba78a29b634fecb31e8ba401ecc220e086"
+PLAN = "d38b0ac04ce5d991f406f51d1bc81613f6653231c5a10597052b312c14dd5314"
 BRANCH = "research/rca-evidence-validation-2026-12-14"
-PRIOR = sha256(b"[]").hexdigest()
+PRIOR = "bbeed46848a8ed5b594649fc41b7118cfff35dc8c96a31cac8e2466ef4f9efa2"
 JOURNAL = "night-20261214-0400.json"
-WORKFLOW = "rca-night-cdea-release.yml"
+WORKFLOW = "route-two-rca-night-cdea-release.yml"
 
 
 def stage(out):
@@ -23,7 +23,7 @@ def stage(out):
             "090682ed711677a07c7eb65609395ad97ef978e8": FROZEN,
             "1bb7ca6c56c7ec546d2f179db7a9b6cc7078082e83968df2e9b591300d6fe0ec": PLAN,
             '["boutique/service/53","boutique/service/54"]':
-                '["boutique/performance/24","boutique/service/53"]',
+                '["boutique/service/25","boutique/service/53"]',
             "research/rca-cdea-evidence-handles": BRANCH,
             "{PLAN}.json": JOURNAL,
         },
