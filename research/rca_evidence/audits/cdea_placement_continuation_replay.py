@@ -11,6 +11,7 @@ import sys
 from types import SimpleNamespace as NS
 
 from cdea_placement_contrast import SECTION
+from cdea_process_metrics import online_windows
 from native_main_experiment import ROOT
 from native_treatment import execute
 from paired_cdea_forensic import privacy_guard, read
@@ -102,6 +103,25 @@ def replay(base):
             assert contrast["conditions"]["active_template_required_affinity"]["blocked_nodes"]==3
             assert r["step"] in contrast["conditions"]["active_template_required_affinity"]["refs"]
             assert not contrast["same_attempt_linkage_verified"] and not contrast["global_exclusion_verified"]
+            # The native renderer must deliver a live, receipt-bound M
+            # transition alongside the earlier competing local witness.
+            from cdea_online_state import MARKER
+            update = json.JSONDecoder().raw_decode(new_prompts[4].rsplit(MARKER, 1)[1])[0]
+            packet = update["candidate_reconsideration"]
+            affinity = "node_affinity_mismatch@" + contrast["target"]
+            cordon = "node_cordon_mismatch@" + contrast["target"]
+            change, = [c for c in packet["changes"] if c["candidate"] == affinity and c["axis"] == "M"]
+            assert change["ref"] == r["step"] and change["before"] == "unknown" and change["after"] == "supported"
+            assert any(p["candidate"] == cordon and p["verdict"] == "supported" for p in change["peers"])
+            relation = contrast["displayed_relations"]
+            assert sorted([affinity, cordon]) in relation["joint_covers"]
+            assert packet["initiating_change"] == packet["upstream_downstream"] == "unknown"
+            assert packet["mutual_exclusion"] == relation["same_attempt"] == "unknown"
+            actions = {a["ref"]: a for a in result["online_evidence"]["state"]["A"]}
+            assert "support" in actions[r["step"]]["contribution"]["kinds"]
+            assert r["step"] in actions[fresh[0]["prerequisite_receipt"]]["contribution"]["dependent_refs"]
+            row.update(receipt_bound_reconsideration_delivered=True, observed_joint_cover=True,
+                       temporal_trigger="unknown", prerequisite_use_verified=True)
             all_verdicts=result["online_evidence"]["state"]["V"]
             for k in ("node_cordon_mismatch","node_affinity_mismatch"):
                 assert all_verdicts[k+"@"+contrast["target"]]==dict(B="supported",M="supported",L="unknown",X="unknown")
@@ -116,6 +136,7 @@ def replay(base):
         else:
             assert not fresh and [sig(s) for s in out]==original_rows
             row.update(same_acquisition_receipts=True,extra_continuations=0)
+        row["process_metrics"] = online_windows(result["online_evidence"])
         cases.append(row)
     summary=dict(archived_files_verified=44,cases=cases,provider_calls=0,labels_read=0,
                  scope="frozen_response_replay_not_new_diagnosis_or_jra")

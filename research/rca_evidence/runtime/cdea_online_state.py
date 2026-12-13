@@ -247,6 +247,10 @@ class OnlineLedger(EvidenceLedger):
             elif not typed["sets"] and self.last_typed_candidate_view is not None:
                 summary["typed_candidate_sets"]=dict(typed,withdrawn=True)
                 self.last_typed_candidate_view=None
+            from cdea_candidate_sets import comparison_update, usable_refs
+            update = comparison_update(self.state["candidate_sets"], recent, self.evaluated, usable_refs(self))
+            if update:
+                summary["candidate_reconsideration"] = update
             ambiguous=[dict(ref=x["ref"],status=x["measurement_provenance"]) for x in recent
                        if x.get("measurement_provenance")=="uncaptured_or_failed_indistinguishable"]
             if ambiguous:
@@ -312,11 +316,24 @@ class OnlineLedger(EvidenceLedger):
     def export(self, advice):
         origins = {r["read"]["receipt"]["step"]:r for r in advice
                    if (r.get("read") or {}).get("receipt")}
+        observed = {e["step"]: e for e in self.entries if e["status"] == "observed" and not e.get("error")}
+        dependents = {}
+        for ref, record in origins.items():
+            # Only the two re-admitted continuation paths currently bind
+            # the prerequisite explicitly. Basis overlap is not enough.
+            source = record.get("prerequisite_receipt")
+            if (source in observed and ref in observed and record["read"]["receipt"] == observed[ref]
+                    and source in record.get("selected_basis", {}).get("basis_refs", ())
+                    and record.get("trigger") in {"conditional_dependency_continuation",
+                                                  "scoped_placement_prerequisite_continuation"}):
+                dependents.setdefault(source, set()).add(ref)
+        from diagnostic_effect import contribution
         actions = []
         for a in self.actions:
             record = origins.get(a["ref"])
             origin = "native" if a["ref"]>0 else "cdea" if record else "other_automatic"
-            actions.append(dict(a, origin=origin, goal=(record or {}).get("diagnostic_question")))
+            actions.append(dict(a, origin=origin, goal=(record or {}).get("diagnostic_question"),
+                                contribution=contribution(a["effect"], dependents.get(a["ref"], ()))))
         return dict(policy=POLICY, frames=self.frames, state=dict(self.state, A=actions),
                     semantic_updates=self.semantic_updates)
 

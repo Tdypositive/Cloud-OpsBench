@@ -8,6 +8,7 @@ preferred diagnosis, or when to Submit. This module adds no ASRS criterion.
 from dataclasses import dataclass
 import json
 
+from asrs_placement_sets import minimal_covers
 from asrs_scheduling import (AFFINITY, CORDON, SELECTOR, TAINT, descriptions,
                              observed_rows, same_read)
 from cdea_actions import select_check, validated_arguments
@@ -189,6 +190,19 @@ def comparisons(ledger,evaluated):
                       if "active_template_required_affinity" in seen else None),
                   joint_is_not_independent_cause=True,effective_pod_affinity_verified=False,
                   same_attempt_linkage_verified=False,global_exclusion_verified=False)
+        # Displayed predicates can jointly cover this snapshot even though
+        # no one predicate is sufficient. Minimal covers use set membership,
+        # not numbers of failures or the scheduler's relative event counts.
+        identities = {"cordon": CORDON, "effective_pod_selector": SELECTOR,
+                      "ordinary_taint": TAINT, "active_template_required_affinity": AFFINITY}
+        displayed = {identities[k]+"@app/"+app: nodes for k, nodes in seen.items() if nodes}
+        view["candidate_scope"] = list(key)
+        view["displayed_relations"] = dict(
+            coexisting_predicates=sorted(displayed) if len(displayed) >= 2 else [],
+            joint_covers=[cover for cover in minimal_covers(domain, displayed) if len(cover) > 1],
+            basis_refs=sorted(set().union(*(witness[k] for k in seen if seen[k]))),
+            same_attempt="unknown", initiating_change="unknown",
+            removal_effect="displayed_predicates_only_not_observed_recovery")
         views.append(view)
     return views
 

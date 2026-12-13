@@ -137,6 +137,15 @@ def nway_tests(check,pool,remaining,candidate_sets):
                 known=sorted(h for h in untested
                              if active[h]["conditions"][axis]["verdict"]=="supported"
                              and active[h]["conditions"][axis]["positive"])
+                # If both local mechanisms have actual witnesses, another
+                # mechanism probe cannot distinguish their incident effects.
+                # Prefer a declared test of one open linkage instead. No
+                # preference for another inventory or a bare L declaration.
+                mechanisms = {h for h, x in active.items()
+                              if x["conditions"]["M"]["verdict"] == "supported"
+                              and x["conditions"]["M"]["positive"]}
+                linked_test = (axis == "L" and bool(tested & mechanisms)
+                               and bool(untested & mechanisms))
                 tests.append(dict(scope=group["scope"],condition=axis,
                     targets=sorted(tested),other_candidates=sorted(untested),
                     independently_supported_comparators=known,batch=sorted(batch),
@@ -145,7 +154,8 @@ def nway_tests(check,pool,remaining,candidate_sets):
                     declaration_anchor_refs=sorted({r for d in targets for r in d.basis_refs}),
                     coverage="unknown",relation="may_cooccur_not_assumed_exclusive",
                     interpretation="partial_local_discriminator_not_elimination",
-                    priority=2 if known else 1))
+                    linkage_between_supported_mechanisms=linked_test,
+                    priority=3 if linked_test else 2 if known else 1))
     return sorted(tests,key=lambda r:(-r["priority"],r["scope"],r["condition"],r["targets"],r["batch"]))
 
 

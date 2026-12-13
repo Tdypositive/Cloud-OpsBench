@@ -112,3 +112,31 @@ def attach_action_feedback(record, ledger):
         declared_condition_type_matches=matched,
         declaration_scope="condition_type_only_not_candidate_resolution",
         comparison_is_not_exclusion=True)
+
+
+def contribution(effect, dependent_refs=()):
+    """Observed receipt credit, not the utility of the unobserved alternative.
+
+    A prerequisite counts only after a dependent dispatch is witnessed.
+    Changing another field or learning nothing measurable does not imply
+    that the read was a duplicate. Refuting X is not refuting the mechanism.
+    """
+    kinds = set()
+    if effect["outcome"] in {"repeat", "unavailable"}:
+        kinds.add(effect["outcome"])
+    else:
+        for row in effect["attributed"]:
+            if row["condition"] == "B" and row["after"] == "supported":
+                kinds.add("object_binding")
+            else:
+                kinds.add("support" if row["after"] == "supported" else "refute")
+            if row["before"] == "conflict":
+                kinds.add("conflict_resolved")
+        if any(r["current_ref_bound"] for r in effect["conflicts"]):
+            kinds.add("conflict_detected")
+        if any(r["current_ref_bound"] for r in effect["new_local_contrasts"]):
+            kinds.add("local_contrast")
+        if dependent_refs:
+            kinds.add("prerequisite_used")
+    return dict(kinds=sorted(kinds) or ["no_measured_effect"],
+                dependent_refs=sorted(dependent_refs))
