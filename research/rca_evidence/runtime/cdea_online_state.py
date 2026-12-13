@@ -105,7 +105,8 @@ class OnlineLedger(EvidenceLedger):
         if fresh:
             self.seen.add(identity)
         previous = self.state
-        self.evaluated = evaluate_snapshot_candidates(self, [], self.component, self.rules, observable=True)
+        self.evaluated = evaluate_snapshot_candidates(self, [], self.component, self.rules, observable=True,
+                                                     cdea_route_discovery=True)
         semantic, (questions, values, gaps) = self.semantic_view()
         facts, conflicts = alert_facts(self)
         place = placement_context(self)

@@ -397,7 +397,7 @@ def evaluate_snapshot(ledger, proposal, component, rules, *, observable=False):
                     for k, f in zip("BMLX", findings)})
 
 
-def observed_proposals(ledger, *, observable=False):
+def observed_proposals(ledger, *, observable=False, cdea_route_discovery=False):
     """Generate a bounded rival set from already admitted observations.
 
     This is not a complete hypothesis universe. It cannot use cache keys,
@@ -430,6 +430,9 @@ def observed_proposals(ledger, *, observable=False):
             identities.add((MEMORY_LIMIT, target))
         if pod["status"] == "Running" and app in services:
             identities.update((cause, target) for cause in SERVICE_CAUSES)
+    if cdea_route_discovery:
+        from asrs_workload import route_inventory_proposals
+        identities.update(route_inventory_proposals(ledger, services))
     for entry, raw in rows:
         args = entry["args"]
         name = args.get("name")
@@ -450,12 +453,14 @@ def observed_proposals(ledger, *, observable=False):
             for cause, target in sorted(identities)]
 
 
-def evaluate_snapshot_candidates(ledger, proposals, component, rules, *, observable=False):
+def evaluate_snapshot_candidates(ledger, proposals, component, rules, *, observable=False,
+                                 cdea_route_discovery=False):
     """Keep the draft untouched; assess observed rivals as additional guards."""
     proposals = list(proposals)
     supplied = {(p["root_cause"], p["fault_object"]) for p in proposals}
     rows = [(proposal, "draft") for proposal in proposals]
-    rows.extend((proposal, "observed") for proposal in observed_proposals(ledger,observable=observable)
+    rows.extend((proposal, "observed") for proposal in observed_proposals(ledger, observable=observable,
+                                                   cdea_route_discovery=cdea_route_discovery)
                 if (proposal["root_cause"], proposal["fault_object"]) not in supplied)
     evaluated = []
     for proposal, source in rows:

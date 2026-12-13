@@ -293,7 +293,8 @@ class NativeCDEA:
             return self.ledger.evaluated
         key=tuple((e['step'],e['status'],e['observation_sha256']) for e in self.ledger.entries)
         if self._local_evidence_cache is None or self._local_evidence_cache[0]!=key:
-            evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component,self.rules,observable=True)
+            evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component, self.rules, observable=True,
+                                                   cdea_route_discovery=True)
             self._local_evidence_cache=(key,evaluated)
         return self._local_evidence_cache[1]
 

@@ -1,0 +1,94 @@
+"""CDEA admission from real scoped observations, never answer labels."""
+from types import SimpleNamespace as NS
+import unittest
+
+from asrs_snapshot import evaluate_snapshot_candidates
+from asrs_workload import SERVICE_CAUSES, SELECTOR
+from cdea_online_state import OnlineLedger
+from native_cdea_acquisition import NativeCDEA
+from test_asrs_workload import WorkloadTest
+from test_cdea_placement_continuation import Describe
+
+
+HEADER = "NAME TYPE CLUSTER-IP EXTERNAL-IP PORT(S) AGE\n"
+SERVICE = "app ClusterIP 10.0.0.10 <none> 80/TCP 1m\n"
+
+
+class CDEARouteInventoryTests(unittest.TestCase):
+    def fixture(self, *, owners=True, pods=1, ledger_type=OnlineLedger):
+        f = WorkloadTest()
+        f.setUp()
+        f.ledger = ledger_type("demo")
+        if pods:
+            f.append("pods", f.name, f.running)
+        if pods == 2:
+            f.append("pods", "app-rs-q", f.running.replace("app-rs-p", "app-rs-q"))
+        if owners:
+            f.owners()
+        return f
+
+    def inventory(self, f, body=SERVICE, namespace="demo", error=None):
+        f.ledger.append(NS(step_id=len(f.ledger.entries)+1, action_name="GetResources",
+            action_input={"resource_type":"services","namespace":namespace},
+            observation=HEADER+body, error=error))
+
+    def route_rows(self, f):
+        return [(c,info) for c,info in f.ledger.evaluated
+                if c.identity.split("@")[0] in SERVICE_CAUSES]
+
+    def checks(self, f, registered=True):
+        registry = {"DescribeResource": NS(args_schema=Describe)} if registered else {}
+        plan, _ = NativeCDEA(f.ledger, NS(remaining=100), registry, None, {})._plan()
+        return [a for a in plan[1] if a.tool=="DescribeResource" and
+                a.arguments["resource_type"]=="services"] if plan else []
+
+    def test_path_enters_real_cdea_planner_only_then_read_can_validate(self):
+        f = self.fixture()
+        self.assertFalse(self.route_rows(f))
+        self.assertFalse(self.checks(f))
+        self.inventory(f)
+        rows = self.route_rows(f)
+        self.assertEqual(len(rows), len(SERVICE_CAUSES))
+        self.assertTrue(all(all(v=="unknown" for v in c.conditions.values()) for c,_ in rows))
+        self.assertFalse(f.ledger.state["candidate_sets"]["sets"])
+        self.assertFalse(self.checks(f, registered=False))
+        row, = self.checks(f)
+        self.assertEqual(row.arguments, {"namespace":"demo","resource_type":"services","name":"app"})
+        self.assertEqual({axis for _,_,axis in row.condition_groups}, set("BML"))
+        self.assertFalse(evaluate_snapshot_candidates(f.ledger, [], None, {}, observable=True),
+                         "ASRS/default proposal generation stays unchanged")
+        f.service(selector="other=app", endpoint="")
+        c, _ = next((c,i) for c,i in self.route_rows(f) if c.identity.startswith(SELECTOR+"@"))
+        self.assertEqual([c.conditions[k] for k in "BML"], ["supported"]*3)
+        self.assertFalse(self.checks(f))  # do not reread the admitted action
+
+    def test_read_only_path_available_in_nonstateful_native_cdea(self):
+        from evidence_ledger import EvidenceLedger
+        f = self.fixture(ledger_type=EvidenceLedger)
+        self.inventory(f)
+        self.assertEqual(len(self.checks(f)), 1)
+
+    def test_same_name_does_not_bind_foreign_ambiguous_or_inactive_workload(self):
+        for kwargs, body, namespace, error in (
+            (dict(), SERVICE, "other", None),
+            (dict(), SERVICE+SERVICE, "demo", None),
+            (dict(), SERVICE.replace("ClusterIP", "ExternalName"), "demo", None),
+            (dict(), SERVICE.replace("app ", "other "), "demo", None),
+            (dict(), SERVICE, "demo", "not observed"),
+            (dict(owners=False), SERVICE, "demo", None),
+            (dict(pods=0), SERVICE, "demo", None),
+            (dict(pods=2), SERVICE, "demo", None),
+        ):
+            with self.subTest(kwargs=kwargs, body=body, namespace=namespace, error=error):
+                f = self.fixture(**kwargs)
+                self.inventory(f, body, namespace, error)
+                self.assertFalse(self.route_rows(f))
+                self.assertFalse(self.checks(f))
+
+    def test_conflicting_repeat_withdraws_inventory_only_path(self):
+        f = self.fixture()
+        self.inventory(f)
+        self.assertTrue(self.checks(f))
+        self.inventory(f, SERVICE.replace("app ", "other "))
+        self.assertFalse(self.route_rows(f))
+        self.assertFalse(self.checks(f))
