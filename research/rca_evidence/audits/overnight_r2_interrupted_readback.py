@@ -18,6 +18,7 @@ from native_treatment import execute
 from overnight_prefix_probe import ROOT,SETTINGS,install_denials,read
 from route_cdea_live_guard import allow, Denied
 from route_paid_readback import safe
+from night_asrs_review_wire import normalize
 
 PLAN="6a51d2fb91d2f0de93189cb6dd002025ec4d93d53a09b2559f707adac0262f94"
 INTERRUPTED="3999667eadbb54c7d282da7facf0b684b8196dfdd44edb2747d284fe170953be"
@@ -94,6 +95,10 @@ def recreate(out, folder, rows):
             allow(payload,"native_cdea_asrs")
         except Denied as e:
             err=str(e)
+        canonical=normalize(payload,"native_cdea_asrs")
+        allow(canonical,"native_cdea_asrs")
+        assert canonical["max_tokens"]==16384 and "max_completion_tokens" not in canonical
+        assert canonical["messages"]==payload["messages"] and canonical["response_format"]==payload["response_format"]
         messages=payload.get("messages")
         body=messages[0]["content"] if isinstance(messages,list) and len(messages)==1 else None
         header=req.headers.get("x-stainless-retry-count")
@@ -104,7 +109,8 @@ def recreate(out, folder, rows):
              roles=[safe(m.get("role")) for m in messages] if isinstance(messages,list) else None,
              response_format_type=safe((payload.get("response_format") or {}).get("type")),
              retry_header=header,guard_denied=err is not None,denial=err,
-             archive_prompt_hash_match=True))
+             archive_prompt_hash_match=True,repaired_mock_guard_allows=True,
+             canonical_provider_output_max=canonical["max_tokens"]))
         return httpx.Response(429,json={"error":{"message":"Offline replay stops at the archived failed call"}})
 
     with OpenAI(base_url="https://archive-replay.invalid/v1",api_key="never-a-provider-key",max_retries=0,

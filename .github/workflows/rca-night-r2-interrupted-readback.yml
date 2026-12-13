@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/rca-night-r2-interrupted-readback.yml
       - research/rca_evidence/audits/overnight_r2_interrupted_readback.py
+      - research/rca_evidence/preflight/night_asrs_review_wire.py
+      - research/rca_evidence/preflight/night_review_wire_proof.py
 permissions:
   contents: read
   actions: read
@@ -46,6 +48,8 @@ jobs:
           umask 077
           python research/rca_evidence/preflight/stage_night_joint_guard.py "$RUNNER_TEMP/joint-staged"
           (cd "$RUNNER_TEMP/joint-staged" && sha256sum -c "$RUNNER_TEMP/joint-guard/staged.sha256")
+          PYTHONPATH="$RUNNER_TEMP/joint-staged:research/rca_evidence/preflight" \
+            python research/rca_evidence/preflight/night_review_wire_proof.py
           PYTHONPATH="$RUNNER_TEMP/joint-staged:research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight" \
             python research/rca_evidence/audits/overnight_r2_interrupted_readback.py "$RUNNER_TEMP/joint-interrupted"
       - name: Clear only private local archived copies
