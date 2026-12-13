@@ -5,13 +5,14 @@ on:
     paths:
       - .github/workflows/rca-cdea-focus-paired-offline.yml
       - research/rca_evidence/preflight/focus_cdea_paired_preflight.py
+      - research/rca_evidence/audits/cdea_selector_coverage.py
 permissions:
   contents: read
 env:
   RCA_API_KEY: ''
   OPENAI_API_KEY: ''
   DASHSCOPE_API_KEY: ''
-  FROZEN: 527a176ff957825eb7b5e6b53c81637d375723e4
+  FROZEN: c948df53bb29b5d779a59259ce2ca8e0a9124c04
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: pinned
-          ref: 527a176ff957825eb7b5e6b53c81637d375723e4
+          ref: c948df53bb29b5d779a59259ce2ca8e0a9124c04
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -36,6 +37,10 @@ jobs:
           git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
           git -C launcher diff --exit-code 0d1ab34eee602cab20f4a81709c447069653998b "$FROZEN" -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py'
           python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - name: Count available route contrasts separately from native agent exposure
+        run: |
+          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
+          python launcher/research/rca_evidence/audits/cdea_selector_coverage.py
       - name: Freeze known development pair and verify true native entrypoints with offline fixtures
         run: |
           umask 077

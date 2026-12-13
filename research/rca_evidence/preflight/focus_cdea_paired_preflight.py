@@ -15,9 +15,9 @@ def main(out):
     install_denials(ROOT)
     frozen_cohort = dict(
         schema=1, purpose="known_development_traces_only",
-        cases=["boutique/scheduling/66", "boutique/service/53"],
-        target_class="local_evidence_comparison_and_discovery",
-        prior_runs=[49103055464,49131087565],
+        cases=["boutique/performance/24", "boutique/service/53"],
+        target_class="failure_recheck_and_service_preservation",
+        prior_runs=[48960558161,49089777037,49135575139],
     )
     out.mkdir(mode=0o700,exist_ok=False)
     write(out/"cohort.json",frozen_cohort)
@@ -34,7 +34,9 @@ def main(out):
         proof=smoke(plan,Path(tmp))
     controls=dict(primary="Official Top1 JRA (exact fault object and type)",paired_unit="case",
         readout="For each paired case report win/loss/tie and both classifications, before aggregate; keep missing execution distinct from a wrong diagnosis; do not replace cases.",
-        process=["exact pair rank computed only during scoring", "local_evidence_focus in actual prompts",
+        process=["log roles and selector_template_contrast in actual requests",
+                 "network candidate retention separately from direct path evidence",
+                 "exact pair rank computed only during scoring", "local_evidence_focus in actual prompts",
                  "relative_comparison_advice separately", "automatic receipt attribution and deferred discovery",
                  "preserve binding chain when reached", "native tools, automatic tools, provider usage by arm"],
         inference="Two-case development check, not generalization or an ASRS experiment.",
