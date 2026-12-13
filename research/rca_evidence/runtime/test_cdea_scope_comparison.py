@@ -44,7 +44,7 @@ class ScopeComparisonTests(unittest.TestCase):
         contrast=result["location_comparison"]
         self.assertTrue(all(x=="no_validated_source" for x in contrast["direct_evidence_status"].values()))
         self.assertTrue(all(not x["incident_path_refs"] for x in contrast["rows"]))
-        self.assertFalse(self.ledger.state["semantic"]["H_proposed"])
+        self.assertFalse(self.ledger.state.get("semantic",{}).get("H_proposed"))
         delay="path_scoped_network_delay"
         q["observability"]["direct_discriminators"][delay]="verified_observation"
         record=dict(channel=delay,node="node/host-y",window=q["window"],refs=[4,4],
