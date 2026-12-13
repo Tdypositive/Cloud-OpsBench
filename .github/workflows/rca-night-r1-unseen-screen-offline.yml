@@ -1,0 +1,39 @@
+name: Reproduce frozen observable-opportunity development cohorts without labels (offline)
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-night-r1-unseen-screen-offline.yml
+      - research/rca_evidence/audits/overnight_r1_unseen_screen.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Guard original sources and reconstruct the entire predeclared pool before any outcomes
+        run: |
+          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f HEAD -- benchmark agents process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          umask 077
+          PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/preflight \
+            python research/rca_evidence/audits/overnight_r1_unseen_screen.py --root "$PWD" --out "$RUNNER_TEMP/overnight-r1-unseen.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: night-r1-unseen-fixed-pool
+          path: ${{ runner.temp }}/overnight-r1-unseen.json
+          if-no-files-found: error
+          retention-days: 90

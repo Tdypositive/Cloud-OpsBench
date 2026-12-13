@@ -1,0 +1,53 @@
+name: Rebuild the isolated review-wire interruption from sealed production receipts (offline)
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-night-r2-interrupted-readback.yml
+      - research/rca_evidence/audits/overnight_r2_interrupted_readback.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_CAPTURE_MODEL_PROMPTS: '1'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-asrs-private-replay-encrypted
+          run-id: '49178416259'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/joint-interrupted
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-joint-verified-guard-offline
+          run-id: '49177925510'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/joint-guard
+      - name: Check guarded bytes, archive hashes, and SDK wire without a provider
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          git diff --exit-code 4b1a49f1294c86921dd746202783fb6b9a15eadc HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          umask 077
+          python research/rca_evidence/preflight/stage_night_joint_guard.py "$RUNNER_TEMP/joint-staged"
+          (cd "$RUNNER_TEMP/joint-staged" && sha256sum -c "$RUNNER_TEMP/joint-guard/staged.sha256")
+          PYTHONPATH="$RUNNER_TEMP/joint-staged:research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight" \
+            python research/rca_evidence/audits/overnight_r2_interrupted_readback.py "$RUNNER_TEMP/joint-interrupted"
+      - name: Clear only private local archived copies
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/joint-interrupted"
