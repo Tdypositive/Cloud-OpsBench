@@ -1,0 +1,51 @@
+name: Verify exact Service paired cap and native interruption (offline)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-route-guard-offline.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 090682ed711677a07c7eb65609395ad97ef978e8
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: service-route-paired-offline-plan
+          run-id: '49129981736'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - name: Verify frozen official inputs and test actual arm interruption with no provider access
+        run: |
+          umask 077
+          git -C launcher diff --exit-code 090682ed711677a07c7eb65609395ad97ef978e8 HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
+          python -m py_compile launcher/research/rca_evidence/preflight/route_cdea_authorized_live.py
+          python launcher/research/rca_evidence/preflight/route_cdea_guard_preflight.py --plan frozen-plan/plan.json --out "$RUNNER_TEMP/route-guard.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: service-route-verified-guard-offline
+          path: ${{ runner.temp }}/route-guard.json
+          if-no-files-found: error
+          retention-days: 30
