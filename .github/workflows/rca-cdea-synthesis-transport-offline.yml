@@ -40,6 +40,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: '16688729083'
+          merge-multiple: true
           run-id: '49146029716'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/synthesis/plan
