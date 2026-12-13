@@ -39,6 +39,9 @@ def render_cdea_context(ledger,acquisition,*,compact=True):
             comparison_inputs_prompt(ledger,compact=compact),
             comparison_context(ledger,acquisition.records,compact=compact),
             acquisition.local_evidence_context(compact=compact))
+    placement=getattr(acquisition,"placement_comparison_context",None)
+    if placement is not None:
+        blocks+=placement(),
     result="".join(blocks)
     # The original guidance was present for any successful observed receipt,
     # even if its pointer list was empty. Retain shared instructions then too.

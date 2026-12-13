@@ -1,0 +1,77 @@
+name: CDEA scoped placement continuation exact-receipt replay (offline)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths:
+      - .github/workflows/rca-cdea-placement-continuation-offline.yml
+      - research/rca_evidence/runtime/cdea_placement_contrast.py
+      - research/rca_evidence/audits/cdea_placement_continuation_replay.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: updated
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: frozen
+          ref: 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check original Agent, labels, scorer, ASRS and frozen archive helpers
+        run: |
+          test "$(git -C frozen rev-parse HEAD)" = 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          git -C updated diff --exit-code 0d1ab34eee602cab20f4a81709c447069653998b HEAD -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' research/rca_evidence/audits/paired_cdea_forensic.py
+          python -m pip install -r updated/research/rca_evidence/runtime/requirements.txt
+          echo "REPLAY_DIR=$RUNNER_TEMP/placement-continuation" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-private-replay-encrypted
+          run-id: '49103055464'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-refreeze-and-guard-offline-only
+          run-id: '49102384250'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/frozen
+      - name: Restore and verify exactly the original replay in its frozen source environment
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/frozen/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight" \
+            python updated/research/rca_evidence/audits/paired_cdea_forensic.py restore "$REPLAY_DIR" > "$REPLAY_DIR/restore.private" 2>&1 || rc=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$REPLAY_DIR/restore.private" || true
+          exit "${rc:-0}"
+      - name: Replay fixed replies through the updated actual native treatment
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/updated/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight" \
+            python updated/research/rca_evidence/audits/cdea_placement_continuation_replay.py "$REPLAY_DIR" > "$REPLAY_DIR/replay.private" 2>&1 || rc=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$REPLAY_DIR/replay.private" || true
+          exit "${rc:-0}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdea-placement-continuation-verified-offline-only
+          path: ${{ env.REPLAY_DIR }}/placement-continuation-verified.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Clear all restored replay and private console files
+        if: always()
+        run: if [ -n "$REPLAY_DIR" ]; then rm -rf "$REPLAY_DIR"; fi

@@ -63,6 +63,8 @@ class NativeCDEA:
         self.completed_resource_batches=set()
         self._frontier_cache=None
         self._local_evidence_cache=None
+        self.pending_placement=None
+        self.consumed_placement=set()
 
     def advance(self,remaining_models):
         # No acquisition without a new actual native observation. Negative
@@ -301,6 +303,95 @@ class NativeCDEA:
         return (local_evidence_prompt(local_evidence_view(self._evaluated_local(),self.ledger),compact=compact)
                 +diagnostic_question_prompt(self.ledger,self.registry,None,compact=compact))
 
+    def _placement_choices(self):
+        from cdea_placement_contrast import prerequisites
+        return prerequisites(self.ledger,self._evaluated_local(),self.registry)
+
+    def current_placement_prerequisite(self):
+        """Return the unchanged scoped obligation, not a stale plan or a new rank."""
+        if self.pending_placement is None:
+            return None
+        pending,_,_=self.pending_placement
+        # If another scope now also qualifies, do not resolve it by ordering.
+        options=self._placement_choices()
+        return pending if options==[pending] else None
+
+    def _open_placement_prerequisite(self, read, record):
+        receipt=read.get("receipt") or {}
+        ref=receipt.get("step")
+        if (read.get("status")!="read" or not self.ledger.entries or receipt!=self.ledger.entries[-1]
+                or type(ref) is not int or ref>=0 or receipt.get("tool") not in {"GetClusterConfiguration","GetAppYAML"}
+                or observed_identity(receipt,self.registry,self.ledger.namespace) is None
+                or any(observed_identity(e,self.registry,self.ledger.namespace)==
+                       observed_identity(receipt,self.registry,self.ledger.namespace) for e in self.ledger.entries[:-1])):
+            return
+        choices=self._placement_choices()
+        if (len(choices)!=1 or ref not in choices[0].source_refs
+                or choices[0].identity in self.consumed_placement):
+            return
+        opened_after=max((r for r in choices[0].source_refs if r>0),default=0)
+        self.pending_placement=(choices[0],ref,max(opened_after,self.last_native_ref or 0))
+        record["opened_placement_prerequisite"]=choices[0].descriptor()
+
+    def expire_placement_prerequisite(self,history):
+        if self.pending_placement is None or not history:
+            return
+        pending,_,opened_after=self.pending_placement
+        step=history[-1]
+        if step.step_id<=opened_after:
+            return
+        compatible=(step.step_id==opened_after+1 and step.action_type=="internal"
+                    and step.action_name=="SelectSymptom" and not step.error
+                    and isinstance(step.action_input,dict)
+                    and step.action_input.get("symptom_id") in pending.compatible_symptoms)
+        if not compatible:
+            # Preserve native tool choice and do not surface an earlier offer
+            # after the model has moved to another action or diagnostic skill.
+            self.pending_placement=None
+            self.consumed_placement.add(pending.identity)
+
+    def continue_placement_prerequisite(self,history,remaining_models):
+        """Finish at most one re-admitted scoped read after a compatible internal action.
+
+        An ordinary new native observation gets precedence. This path does not
+        add a read in the same request that opened the obligation, seize a
+        different native skill, or count a rejected dispatch as evidence.
+        """
+        if not self.pending_placement or not history:
+            return None
+        pending,ref,opened_after=self.pending_placement
+        prior=history[-1]
+        if (prior.action_type!="internal" or prior.action_name!="SelectSymptom"
+                or prior.error or not isinstance(prior.action_input,dict)):
+            return None
+        current=self.current_placement_prerequisite()
+        self.pending_placement=None
+        self.consumed_placement.add(pending.identity)
+        if (current is None or prior.action_input.get("symptom_id") not in current.compatible_symptoms
+                or prior.step_id!=opened_after+1):
+            return None
+        record=dict(source_step=self.last_native_ref,trigger="scoped_placement_prerequisite_continuation",
+                    prerequisite_receipt=ref,continuation_after_step=prior.step_id,
+                    status="no_admitted_read",read=None,
+                    selected_basis=dict(basis_refs=current.source_refs,role="scoped_template_prerequisite",
+                        declared_tests=["M"],declared_decision_test=False,declared_competition_test=False,
+                        cdea_read_capability_kinds=["prerequisite_context"],
+                        candidate_obligations=[dict(candidate=current.candidate,condition="M")]),
+                    acquisition_scope="conditional_scoped_comparison_input_not_causal_proof")
+        self.records.append(record)
+        action=dict(tool=current.tool,arguments=current.arguments)
+        read=self._dispatch(record,remaining_models,action)
+        if read is None:
+            return None
+        record.update(status=read["status"],read=read)
+        from diagnostic_effect import attach_action_feedback
+        attach_action_feedback(record,self.ledger)
+        return read
+
+    def placement_comparison_context(self):
+        from cdea_placement_contrast import render
+        return render(self.ledger,self._evaluated_local(),self.current_placement_prerequisite())
+
     def _plan(self, *, audit=None):
         evaluated=self._evaluated_local()
         from cdea_workload_discovery import aggregate_only_discovery_targets
@@ -465,6 +556,7 @@ class NativeCDEA:
             from shared_gap_loop import append_observation
             read = execute_planned_read(self.ledger, self.tools, action, append=append_observation)
             if read["status"] not in {"budget", "execution_limit"}:
+                self._open_placement_prerequisite(read,record)
                 return read
             resource = "tools"
         record.update(status="execution_limit", read=None,

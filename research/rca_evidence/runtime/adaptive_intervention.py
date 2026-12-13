@@ -49,6 +49,9 @@ def decide(ledger, history):
 
 def run_ordinary_acquisition(acquisition,history,remaining_models,decision):
     """Gate the entire optional pre-request chain, not just advance()."""
+    expire=getattr(acquisition,"expire_placement_prerequisite",None)
+    if expire:
+        expire(history)
     if decision["mode"]=="yield":
         return None
     acquired=acquisition.advance(remaining_models)
@@ -57,7 +60,11 @@ def run_ordinary_acquisition(acquisition,history,remaining_models,decision):
     acquisition.complete_comparison_batch(acquired,remaining_models)
     resource_read=acquisition.complete_resource_comparison(acquired,remaining_models)
     effect_read=acquisition.complete_effect_context(remaining_models)
-    return acquired if acquired is not None else resource_read or effect_read
+    ordinary=acquired if acquired is not None else resource_read or effect_read
+    if ordinary is not None:
+        return ordinary
+    continuation=getattr(acquisition,"continue_placement_prerequisite",None)
+    return continuation(history,remaining_models) if continuation else None
 
 
 def record_semantic_use(frame, ledger, records):
