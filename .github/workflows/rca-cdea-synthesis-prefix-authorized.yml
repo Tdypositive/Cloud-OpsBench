@@ -1,0 +1,91 @@
+name: Authorized exact synthesis prefix two-request probe
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-synthesis-prefix-authorized.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: synthesis-prefix-503477f8-one-shot
+  cancel-in-progress: false
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  SYNTHESIS_ALLOW_BEFORE: fe59076f1ee5d895ebc24341a32104628a94ac0c
+jobs:
+  probe:
+    if: github.run_attempt == 1 && github.event.before == 'fe59076f1ee5d895ebc24341a32104628a94ac0c' && !github.event.forced && !github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 94d8b20b13ddbce0f197b12572202d06ab1ef51b
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require the one exact launcher-path change from the verified transport commit
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = 94d8b20b13ddbce0f197b12572202d06ab1ef51b
+          test "$(git -C launcher rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C launcher rev-parse HEAD^)" = "$SYNTHESIS_ALLOW_BEFORE"
+          test "$(git -C launcher diff --name-only "$SYNTHESIS_ALLOW_BEFORE" HEAD)" = .github/workflows/rca-cdea-synthesis-prefix-authorized.yml
+          git -C launcher diff --exit-code 94d8b20b13ddbce0f197b12572202d06ab1ef51b HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16688729083'
+          merge-multiple: true
+          run-id: '49146029716'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/synthesis/plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/synthesis/archive
+      - name: Verify hashes and reserve before each of the two authorized one-shot requests
+        env:
+          SYNTHESIS_ARCHIVE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+          SYNTHESIS_PROVIDER: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          SYNTHESIS_GIT: ${{ github.token }}
+        run: |
+          umask 077
+          export PYTHONPATH="$PWD/launcher/research/rca_evidence/audits:$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
+          python launcher/research/rca_evidence/audits/stagnation_prefix_transport.py live "$RUNNER_TEMP/synthesis/plan/synthesis-prefix-plan.json" "$RUNNER_TEMP/synthesis/archive/replay-complete.gpg" "$RUNNER_TEMP/synthesis/result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthesis-prefix-verified-accounting
+          path: ${{ runner.temp }}/synthesis/result/verified-summary.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: synthesis-prefix-blinded-review-encrypted
+          path: |
+            ${{ runner.temp }}/synthesis/result/blind_*.gpg
+            ${{ runner.temp }}/synthesis/result/blind-review-context.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: synthesis-prefix-separately-sealed-blinding-map
+          path: ${{ runner.temp }}/synthesis/result/unmask-separately.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - name: Delete scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/synthesis"
