@@ -255,7 +255,7 @@ jobs:
       - name: Test current CDEA qualification on the identical frozen receipt prefix
         run: |
           umask 077
-          PYTHONPATH="$PWD/launcher/research/rca_evidence/preflight:$PWD/launcher/research/rca_evidence/runtime" python - > "$READINESS_DIR/current-console.private" 2>&1 <<'PY'
+          PYTHONPATH="$PWD/launcher/research/rca_evidence/preflight:$PWD/launcher/research/rca_evidence/runtime" python - > "$READINESS_DIR/current-console.private" 2>&1 <<'PY' || replay_rc=$?
           import hashlib,json,os
           from pathlib import Path
           from types import SimpleNamespace as NS
@@ -266,6 +266,7 @@ jobs:
           from cdea_online_state import OnlineLedger
           from native_baseline import native_module
           from native_cdea_acquisition import NativeCDEA
+          from native_treatment import ChargedNativeTools
           from paired_cdea_development import SETTINGS,install_denials
 
           root=Path("pinned").resolve()
@@ -279,7 +280,7 @@ jobs:
               category=fx["case"].split("/")[1]
               registry=native.build_tool_registry(native.create_k8s_tools(
                   str(root/"benchmark"/fx["case"]),system=native.TOOL_SYSTEM["boutique"],fault_category=category))
-              tools=native.ToolExecutor(registry)
+              tools=ChargedNativeTools(native.ToolExecutor(registry),SETTINGS["tools"])
               rt=context.component
               rules=rt.load_rules()
               ledger=OnlineLedger(native.DEFAULT_NAMESPACE["boutique"],rt,rules)
@@ -319,6 +320,10 @@ jobs:
                     prerequisite_only=True,receipt_effect=effect,before=before,after=after,phases=report)
           (out/"current-capability-replay.json").write_text(json.dumps(data,sort_keys=True,indent=2)+"\n")
           PY
+          if [ "${replay_rc:-0}" != 0 ]; then
+            sed -nE 's/^ *File "<stdin>", line ([0-9]+).*/offline replay line \1/p; s/^([A-Za-z_]+(Error|Exception))(:.*)?$/offline replay exception \1/p' "$READINESS_DIR/current-console.private"
+            exit "$replay_rc"
+          fi
           cat "$READINESS_DIR/current-capability-replay.json"
       - uses: actions/upload-artifact@v4
         with:
