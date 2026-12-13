@@ -588,7 +588,11 @@ class NativeCDEA:
             record["selected_basis"]["candidate_obligations"]=[dict(candidate=h,condition=k)
                 for h,k in obligations(chosen,checks,self.tools.remaining)]
         if decision.get("candidate_value_priority"):
-            record["selected_basis"]["candidate_pair_tests"]=decision["candidate_value_priority"]["selected_pair_tests"]
+            priority=decision["candidate_value_priority"]
+            if "selected_nway_tests" in priority:
+                record["selected_basis"]["nway_tests"]=priority["selected_nway_tests"]
+            elif "selected_pair_tests" in priority:
+                record["selected_basis"]["candidate_pair_tests"]=priority["selected_pair_tests"]
         question_group=None
         if question.startswith("CDEA diagnostic question: "):
             available={c.signature for c in checks}
