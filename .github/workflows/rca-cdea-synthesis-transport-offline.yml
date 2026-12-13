@@ -1,0 +1,61 @@
+name: Verify exact authorized synthesis transport without provider calls
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths:
+      - .github/workflows/rca-cdea-synthesis-transport-offline.yml
+      - research/rca_evidence/audits/stagnation_prefix_transport.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  SYNTHESIS_PROVIDER: ''
+  SYNTHESIS_GIT: ''
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 94d8b20b13ddbce0f197b12572202d06ab1ef51b
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check protected sources and install pinned dependencies
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = 94d8b20b13ddbce0f197b12572202d06ab1ef51b
+          git -C launcher diff --exit-code 99279dcee60f8dda07ef643c2abcd0af0439617b HEAD -- agents benchmark process-label research/rca_evidence/runtime research/rca_evidence/preflight research/rca_evidence/audits/stagnation_prefix_preflight.py
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16688729083'
+          run-id: '49146029716'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/synthesis/plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/synthesis/archive
+      - name: Reconstruct exact requests and verify local fail-closed fixtures
+        env:
+          SYNTHESIS_ARCHIVE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH="$PWD/launcher/research/rca_evidence/audits:$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
+          python launcher/research/rca_evidence/audits/stagnation_prefix_transport.py offline "$RUNNER_TEMP/synthesis/plan/synthesis-prefix-plan.json" "$RUNNER_TEMP/synthesis/archive/replay-complete.gpg" "$RUNNER_TEMP/synthesis/result"
+      - name: Delete scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/synthesis"
