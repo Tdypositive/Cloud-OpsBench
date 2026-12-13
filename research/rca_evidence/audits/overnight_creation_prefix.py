@@ -78,13 +78,15 @@ def evaluate(tmp,case,i,script,old,expected):
     assert sig(steps,len(script)) == expected
     auto=[(e["step"],e["tool"],e["args"].get("resource_type"),e["status"])
           for e in entries if e["step"]<0]
-    attributions=[dict(ref=a["receipt"]["step"],
+    attributions=[dict(ref=a["ref"],
                        conditions=sorted({x["condition"] for x in a["effect"]["attributed"]}))
           for a in state["state"]["A"]]
     current=state["state"]["V"]
     print("CREATION_BASELINE "+json.dumps(dict(case=case,identical_native_actions=len(script),
           source_local_older_account_events=old,automatic=auto,attributions=attributions,
-          current_conditions=list(current.values()), provider_calls=0, label_reads=0,
+          current_conditions={key.partition("@")[0]:val for key,val in current.items()},
+          offered=[(a.get("status"),a.get("trigger"),bool(a.get("selected_signature"))) for a in advice],
+          provider_calls=0, label_reads=0,
           assessment="actual_hook_offline_prefix_no_adoption_or_score")),flush=True)
 
 
