@@ -37,6 +37,33 @@ class ScopeComparisonTests(unittest.TestCase):
         self.assertIn("node/host-y",diagnostic_question_prompt(self.ledger,self.fx.registry,10,compact=True))
         self.assertIn("location_comparison",diagnostic_question_prompt(self.ledger,self.fx.registry,10))
 
+    def test_deterministic_discriminators_require_verified_scope_and_dedup(self):
+        add(self.ledger,"GetResources",self.fx.labels,self.fx.label_raw)
+        add(self.ledger,"GetResources",self.fx.wide,self.fx.wide_raw)
+        q,result=self.compare()
+        contrast=result["location_comparison"]
+        self.assertTrue(all(x=="no_validated_source" for x in contrast["direct_evidence_status"].values()))
+        self.assertTrue(all(not x["incident_path_refs"] for x in contrast["rows"]))
+        self.assertFalse(self.ledger.state["semantic"]["H_proposed"])
+        delay="path_scoped_network_delay"
+        q["observability"]["direct_discriminators"][delay]="verified_observation"
+        record=dict(channel=delay,node="node/host-y",window=q["window"],refs=[4,4],
+                    incident_ref=q["basis_refs"][0],status="verified_in_scope")
+        # This fixture stands for output already validated by an independent
+        # source. No production code claims that this source is available.
+        cases=[record,record,dict(record,refs=[5],window="other"),
+               dict(record,refs=[6],incident_ref=10),dict(record,refs=[7],node="node/elsewhere"),
+               dict(record,refs=[8],channel="path_scoped_packet_loss_rate"),
+               dict(record,refs=[9],status="candidate_report")]
+        view=scope_comparison(q,self.ledger.state["V"],verified_path_observations=cases)["location_comparison"]
+        self.assertEqual(view["direct_evidence_status"],dict(path_delay="verified_same_window_input",
+                                    path_loss_rate="no_validated_source",executed_path="no_validated_source"))
+        self.assertEqual(view["rows"][0]["incident_path_refs"],{})
+        self.assertEqual(view["rows"][1]["incident_path_refs"],{"path_delay":[4]})
+        self.assertEqual(view["rows"][1]["independent_candidate_verdicts"],
+                         contrast["rows"][1]["independent_candidate_verdicts"])
+        self.assertEqual(len(self.ledger.entries),3)
+
     def test_missing_placement_is_not_exclusion(self):
         _,v=self.compare()
         self.assertEqual(v["location_comparison"]["unresolved_affected_objects"],["app/demo"])
