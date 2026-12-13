@@ -3,12 +3,12 @@ from contextlib import redirect_stdout
 from hashlib import sha256
 import json
 from pathlib import Path
-import re
 import sys
 from tempfile import TemporaryDirectory
 
 from openai.types.chat import ChatCompletion
 from asrs_snapshot import event_age_interval
+from asrs_workload import top_field
 from native_baseline import execute as baseline
 from overnight_prefix_probe import (ROOT, SETTINGS, fixture, install_denials,
                                     raw_cache, read, reply_fixture, run)
@@ -27,10 +27,10 @@ def per_case(case):
             continue
         if not isinstance(raw, str):
             continue
-        if re.search(r"(?m)^Replicas: +1 desired [+|] 0 updated [+|] 0 total [+|] 0 available",raw):
-            m = re.search(r"(?m)^NewReplicaSet: +([^ ]+) \\(0/1 replicas created\\)", raw)
-            if m:
-                related.append((args["name"], m[1]))
+        if (top_field(raw,"Replicas") or "").startswith("1 desired | 0 updated | 0 total | 0 available"):
+            active=(top_field(raw,"NewReplicaSet") or "").split(" (0/1 replicas created)")
+            if len(active)==2 and active[0] and not active[1]:
+                related.append((args["name"], active[0]))
     app, rs = related[0] if len(related)==1 else (None,None)
     assert app and rs, len(related)
     most_recent = []
