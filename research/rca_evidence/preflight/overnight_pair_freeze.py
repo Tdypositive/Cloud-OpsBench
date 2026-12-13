@@ -1,4 +1,4 @@
-"""Known development cases for error correction and preservation. Offline only."""
+"""Bound route vs declared probe; no indirect network branch or ASRS. Offline only."""
 import argparse
 from hashlib import sha256
 import json
@@ -18,10 +18,10 @@ DEADLINE = "2026-12-14T04:00:00Z"
 def main(out):
     install_denials(ROOT)
     frozen_cohort = dict(
-        schema=1, purpose="known_development_traces_only",
-        cases=["boutique/performance/24", "boutique/service/53"],
-        target_class="failure_recheck_and_service_preservation",
-        prior_runs=[49138443640,49141344375],
+        schema=1, purpose="prospective_observable_development_only",
+        cases=["boutique/service/25","boutique/service/53"],
+        target_class="local_route_closure_and_selector_preservation",
+        prior_offline_probes=[49165143102,49165580132,49165996333,49166130509],
     )
     out.mkdir(mode=0o700,exist_ok=False)
     write(out/"cohort.json",frozen_cohort)
@@ -38,14 +38,15 @@ def main(out):
         proof=smoke(plan,Path(tmp))
     controls=dict(primary="Official Top1 JRA (exact fault object and type)",paired_unit="case",
         readout="For each paired case report win/loss/tie and both classifications, before aggregate; keep missing execution distinct from a wrong diagnosis; do not replace cases.",
-        process=["context-only selector_template_contrast delivered vs verified receipt changes vs evidence adoption",
-                 "scoped handoff and observed same-window service quantiles vs retransmission",
-                 "tail costs after request 7; pre-submit stalls vs final Submit separately",
-                 "network candidate retention separately from direct path evidence",
-                 "exact pair rank computed only during scoring", "local_evidence_focus in actual prompts",
-                 "relative_comparison_advice separately", "automatic receipt attribution and deferred discovery",
-                 "preserve binding chain when reached", "native tools, automatic tools, provider usage by arm"],
-        inference="Two-case development check, not generalization or an ASRS experiment.",
+        process=["Primary: official exact top-1 win/tie/loss for each predeclared case; no replacement or score of interrupted arms.",
+                 "Separate: tested route versus preservation, all opportunities and misses in both trajectories.",
+                 "Native targeted Service detail and same-namespace wide Pod inventory BEFORE any extra reads; record whether both were ever available together.",
+                 "Opportunity: ordinary Deployment with same-label selector, one endpoint mapping and a numeric target or protocol difference with declared ready port.",
+                 "Additional Pod and ReplicaSet action provenance, actual read success, visibility at next request and B/M/L attribution by receipt.",
+                 "Verified local route comparison delivered, selector-template only, structured citation, returned rank and verdict are different outcomes.",
+                 "Incorrect first rank or missed third-place pair remains reported; absence of opportunity is not algorithm failure or effect proof.",
+                 "Original vs new CDEA native calls, automatic calls, stalls before Submit, totals, time and provider usage coverage; no algorithmic resource condition."],
+        inference="Opportunity-based development checks on one protocol and one selector control; no generalization, no ASRS or claim of independent population sampling.",
         shared_night_token_cap=OVERNIGHT_CAP,cutoff_utc=DEADLINE,live_launcher_installed=False)
     write(out/"analysis-controls.json",controls)
     report=dict(provider_calls=0,official_scores_computed=0,labels_read=0,paid_launch_enabled=False,
