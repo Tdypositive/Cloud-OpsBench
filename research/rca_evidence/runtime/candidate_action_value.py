@@ -99,6 +99,7 @@ def nway_tests(check,pool,remaining,candidate_sets):
     co-observation and unavailable data create no distinguishing priority.
     Multiple possible batches are separate alternatives, never summed.
     """
+    from cdea_placement_controls import matching_capacity_controls
     by_sig={c.signature:c for c in pool}
     batches={}
     for cap in getattr(check,"candidate_read_capabilities",()):
@@ -151,7 +152,8 @@ def nway_tests(check,pool,remaining,candidate_sets):
                     if shared:
                         negative[h]=dict(candidate=h,negative_refs=finding["negative"],
                                          shared_object_refs=shared)
-                if not untested and not negative:
+                captured=matching_capacity_controls(group,targets,axis)
+                if not untested and not negative and not captured:
                     continue
                 # A known value from its own verified source is an anchor,
                 # not a different pair count nor proof that causes exclude.
@@ -172,13 +174,14 @@ def nway_tests(check,pool,remaining,candidate_sets):
                     independently_supported_comparators=known,batch=sorted(batch),
                     **(dict(local_refuted_comparators=list(negative.values()),
                             incident_equivalence="not_inferred") if negative else {}),
+                    **(dict(captured_predicate_comparators=captured) if captured else {}),
                     declared_capability="direct_discriminator",
                     validator_predicates=sorted({d.validator+":"+d.predicate for d in targets}),
                     declaration_anchor_refs=sorted({r for d in targets for r in d.basis_refs}),
                     coverage="unknown",relation="may_cooccur_not_assumed_exclusive",
                     interpretation="partial_local_discriminator_not_elimination",
                     linkage_between_supported_mechanisms=linked_test,
-                    priority=3 if linked_test else 2 if known or negative else 1))
+                    priority=3 if linked_test else 2 if known or negative or captured else 1))
     return sorted(tests,key=lambda r:(-r["priority"],r["scope"],r["condition"],r["targets"],r["batch"]))
 
 

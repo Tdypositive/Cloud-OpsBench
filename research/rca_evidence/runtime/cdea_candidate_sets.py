@@ -116,7 +116,8 @@ def bounded_view(candidate_sets, *, max_sets=2, max_members=8):
                                          for k in "ML" if cond[k]["positive"] or cond[k]["negative"]}))
             else:
                 members.append(x)
-        groups.append(dict(group,members=members,omitted_members=len(group["members"])-len(members)))
+        visible={k:v for k,v in group.items() if k!="placement_controls"}
+        groups.append(dict(visible,members=members,omitted_members=len(group["members"])-len(members)))
     return dict(policy=POLICY,sets=groups,omitted_sets=len(all_sets)-len(groups),
                 coverage="unknown",task="Compare these scoped explanations; they may coexist. Unknown, omitted or unavailable is not exclusion.")
 

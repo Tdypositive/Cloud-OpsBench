@@ -197,7 +197,10 @@ class OnlineLedger(EvidenceLedger):
         # same scope may contain several simultaneously possible causes, and
         # neither a bounded catalogue nor missing capture proves exclusion.
         independent,_,_=evaluate(self.evaluated)
-        population=build_sets(self,independent,comparisons)
+        from cdea_placement_controls import add_placement_controls
+        from cdea_candidate_sets import usable_refs
+        population=add_placement_controls(
+            build_sets(self,independent,comparisons),self.evaluated,usable_refs(self))
         self.state = dict(E=previous["E"]+[ref], F=facts, R=relations, H=sorted(values),
                           Q=questions, A=self.actions, C={"mode":"pending_reassessment"}, G=gaps, V=values, P=progress,
                           comparisons=comparisons, conflicts=conflicts, sources=coverage,
