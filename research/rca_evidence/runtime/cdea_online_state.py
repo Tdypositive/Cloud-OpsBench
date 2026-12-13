@@ -347,7 +347,7 @@ class OnlineLedger(EvidenceLedger):
                 summary["receipt_bound_diagnostic_changes"]=effects[-4:]
             if mode == "pause_unchanged":
                 handoff = synthesis_handoff(self.state["comparisons"], stalled, usable_refs(self),
-                                            self.evaluated, self.delivered_synthesis)
+                                            self.evaluated, self.delivered_synthesis, facts=self.state["F"])
                 if handoff is not None:
                     summary["synthesis_handoff"] = handoff
             body = MARKER + json.dumps(summary, separators=(",",":"))

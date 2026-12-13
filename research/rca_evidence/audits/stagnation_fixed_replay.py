@@ -65,6 +65,8 @@ def run_case(directory, original, case, plan):
             packet = json.JSONDecoder().raw_decode(frame["projection"][len(MARKER):])[0]["synthesis_handoff"]
             reports.append((i, packet))
     direct_and_context_separated = False
+    symmetric_turns = [i for i, prompt in enumerate(prompts,1)
+                       if '"same_window_signals":' in prompt]
     if "/performance/" in case:
         direct_and_context_separated = any(
             row.get("capability_boundary", {}).get("context_only_for_these_discriminators", {}).get("GetRecentLogs") == "application_logs"
@@ -72,17 +74,30 @@ def run_case(directory, original, case, plan):
                 {"executed_request_path", "path_scoped_network_delay", "path_scoped_packet_loss_rate"}
             for _, packet in reports for row in packet["comparisons"])
         assert direct_and_context_separated
+        assert symmetric_turns == [8]
+        contrast, = [row["same_window_signals"] for turn, packet in reports if turn == 8
+                     for row in packet["comparisons"] if "same_window_signals" in row]
+        latency = contrast["service_latency_not_network_rtt"]
+        retransmission = contrast["node_retransmission_not_loss_rate"]
+        assert len(latency) == len({r["target"] for r in latency}) == 2
+        assert {r["quantile"] for r in latency} == {"p50"}
+        assert len(retransmission) == 1
+        assert {r["ref"] for r in latency + retransmission} == {1}
+        assert contrast["omitted"] == 0
+        assert all(r["normal"] in prompts[7] and r["current"] in prompts[7]
+                   for r in latency + retransmission)
         assert 0 < len(reports) < sum(f["mode"] == "pause_unchanged" for f in frames)
         assert any(x["unavailable_in_validated_planner"].get("executed_request_path")
                    == "no_validated_acquisition_path"
                    for _,packet in reports for x in packet["comparisons"]
                    if isinstance(x["unavailable_in_validated_planner"],dict))
     else:
-        assert not reports
+        assert not reports and not symmetric_turns
         assert [i for i,prompt in enumerate(prompts,1) if '"selector_template_contrast":' in prompt] == [
             i for i,step in enumerate(expected,1) if '"selector_template_contrast":' in step["prompt"]] == [5]
     return dict(case=case,fixed_replies=len(prompts),same_receipts=True,
                 same_actions=True,same_fixed_reply_predictions=True,
+                same_window_signals=symmetric_turns,
                 stalled_turns=sum(f["mode"]=="pause_unchanged" for f in frames),
                 synthesis_handoff_turns=[turn for turn,_ in reports],
                 direct_and_context_separated=direct_and_context_separated,provider_requests=0)

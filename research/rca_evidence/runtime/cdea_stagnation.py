@@ -48,7 +48,7 @@ def scoped_stalls(questions, stalled):
     return exact
 
 
-def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, limit=3):
+def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, limit=3, facts=()):
     """Recognize a scoped state, not a receipt counter or resource ceiling.
 
     Re-arm an already delivered scope only on a new substantive comparison
@@ -88,6 +88,10 @@ def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, lim
             if q.get("latency_scopes") or q.get("retransmission_scopes"):
                 row["aggregate_context"] = dict(slow_services=q.get("latency_scopes", []),
                                                 retransmission_signals=q.get("retransmission_scopes", []))
+                from cdea_latency_contrast import app_node_context
+                contrast = app_node_context(q, facts, observed)
+                if contrast:
+                    row["same_window_signals"] = contrast
                 placement = q.get("placement", {})
                 placed_refs = set(placement.get("basis_refs", ()))
                 if placed_refs and placed_refs <= observed and not placement.get("conflicting_pod_count"):

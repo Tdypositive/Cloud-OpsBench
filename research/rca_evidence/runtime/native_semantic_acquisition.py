@@ -121,6 +121,12 @@ def alert_comparison_context(ledger):
                 continue
             if "cpu_signal" in row:
                 row["baseline_comparison"]="validated_aggregate_baseline_current"
+            if row["target"].startswith("app/"):
+                from cdea_latency_contrast import service_latency
+                latency = service_latency(source)
+                if latency:
+                    row["service_latency"] = latency
+                    row["baseline_comparison"] = "validated_aggregate_baseline_current"
             if not row["target"].startswith("node/"):
                 continue
             lines=[line for line in source["evidence"]
