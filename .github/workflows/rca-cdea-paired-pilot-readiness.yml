@@ -1,0 +1,155 @@
+name: Frozen CDEA paired pilot reporting and opportunity readiness (offline only)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-paired-pilot-readiness.yml', 'research/rca_evidence/preflight/paired_cdea_reporting.py']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: paired-cdea-reporting-offline
+  cancel-in-progress: true
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6e0520f71520d91bec264484876157eb3b904a23
+          path: pinned
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-development-plan-offline-only
+          run-id: '49096529887'
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Verify protected sources and frozen plan (no model access)
+        run: |
+          git -C launcher diff --exit-code 6e0520f71520d91bec264484876157eb3b904a23 HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          umask 077
+          printf 'READINESS_DIR=%s\n' "$RUNNER_TEMP/paired-readiness" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/paired-readiness"
+      - name: Confirm paired outcome and failure reporting with fabricated outputs only
+        run: |
+          python launcher/research/rca_evidence/preflight/paired_cdea_reporting.py frozen/plan.json "$READINESS_DIR/reporting-readiness.json"
+      - name: Re-read the selected M/L callback locally without scoring or changing the frozen cohort
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/launcher/research/rca_evidence/preflight:$PWD/pinned/research/rca_evidence/runtime" python - > "$READINESS_DIR/private-console" <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from unittest.mock import patch
+          from types import SimpleNamespace as NS
+          
+          from paired_cdea_development import scan_case,install_denials
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import verify_plan
+          from cdea import advice_decision
+          from cdea_actions import validated_arguments
+          
+          root=Path("pinned").resolve()
+          out=Path(os.environ["READINESS_DIR"])
+          frozen=Path("frozen").resolve()
+          install_denials(root)
+          load=lambda p:json.loads(p.read_text())
+          expected=load(frozen/"selection-summary.json")
+          plan=load(frozen/"plan.json")
+          assert expected["plan_id"]==plan["plan_id"]=="9286efdcd142576a6bf3a36b6b661e7d76c74d42ab52aadd08b6f722aabc94d8"
+          assert plan["code_revision"]=="6e0520f71520d91bec264484876157eb3b904a23" and verify_plan(root,plan)==plan
+          assert expected["analysis_controls_sha256"]==hashlib.sha256((frozen/"analysis-controls.json").read_bytes()).hexdigest()
+          selected=[r for r in expected["selected"] if (r.get("opportunity") or {}).get("kind")=="admitted_nway"]
+          assert len(selected)==1
+          wanted=selected[0]
+          case=wanted["case"]
+          target=wanted["opportunity"]
+          seen_decisions=[]
+          requests=[]
+          def inspect(*args, **kwargs):
+              decision=advice_decision(*args,**kwargs)
+              ledger=kwargs["contrast_ledger"]
+              seen_decisions.append((len(ledger.entries),ledger,args[1],decision))
+              return decision
+          with engine(root) as rt:
+              native=native_module(root)
+              original=native.ToolExecutor.execute
+              def capture(self, tool, wire):
+                  reply=original(self,tool,wire)
+                  requests.append((tool,wire,reply))
+                  return reply
+              with patch("cdea.advice_decision",side_effect=inspect),patch.object(native.ToolExecutor,"execute",capture):
+                  reproduced=scan_case(root,case,native,rt)
+              assert reproduced["opportunity"]==target and reproduced["observed_prefix_returns"]==wanted["observed_prefix_returns"]
+              original_scan=next(x for x in load(frozen/"bounded-candidate-scan.json") if x["case"]==case)
+              assert reproduced==original_scan
+              stage,ledger,checks,decision=next(x for x in seen_decisions if x[0]==target["stage"])
+              assert len(ledger.entries)==stage
+              options=decision["candidate_value_priority"]["nway_test_opportunities"]
+              matches=[]
+              registry={c.signature:c for c in checks}
+              for first,rows in options.items():
+                  for row in rows:
+                      if row["condition"]!=target["tested_axis"] or len(row["batch"])!=target["read_count"]:
+                          continue
+                      if len(row["targets"])+len(row["other_candidates"])!=target["cohort_size"]:
+                          continue
+                      check=registry[first]
+                      expected_return=target["readbacks"][0]
+                      for t,wire,reply in requests:
+                          if (t==check.tool==expected_return["tool"] and not reply.get("error")
+                              and hashlib.sha256(reply["observation"].encode()).hexdigest()==expected_return["sha256"]):
+                              matches.append((first,row,t,wire,reply))
+              assert len(matches)==1
+              first,row,tool,arguments,reply=matches[0]
+              before=dict(ledger.state["V"])
+              ref=1001
+              # Rebind the same actual captured return to a copy of the decision
+              # context after selection. This cannot alter the already frozen plan.
+              ledger.append(NS(step_id=ref,action_type="tool",action_name=tool,
+                               action_input=arguments,observation=reply["observation"],error=None))
+              effect=ledger.actions[-1]["effect"]
+              actual=[dict(candidate=v["candidate"],condition=v["condition"],before=v["before"],after=v["after"])
+                      for v in effect["attributed"] if v["condition"] in ("M","L")]
+              selected_targets={(h,row["condition"]) for h in row["targets"]}
+              actual_mapped=[v for v in actual if (v["candidate"],v["condition"]) in selected_targets]
+              report=dict(case=case,prefix_receipts_matched=True,label_reads=0,provider_calls=0,
+                  exact_admitted_callback=dict(tool=tool,scope=arguments,sha256=target["readbacks"][0]["sha256"]),
+                  explicitly_tested_axis=row["condition"],cohort_size=target["cohort_size"],
+                  targeted_candidates=row["targets"],other_candidates=row["other_candidates"],
+                  first_action_chosen_at_this_prefix=decision.get("selected")==first,
+                  typed_priority_changed_selection=bool(decision["candidate_value_priority"]["changed"]),
+                  tool_return_status=ledger.entries[-1]["status"],receipt_effect=effect["outcome"],
+                  targeted_receipt_bound_condition_changes=actual_mapped,
+                  eligible_opportunity_is_not_verified_correct_diagnosis=True,
+                  selected_cases_or_frozen_plan_changed=False)
+          (out/"opportunity-readback.json").write_text(json.dumps(report,sort_keys=True,indent=2)+"\n")
+          print(json.dumps(report,sort_keys=True))
+          PY
+          cat "$READINESS_DIR/opportunity-readback.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-cdea-preflight-verification-only
+          path: |
+            ${{ env.READINESS_DIR }}/reporting-readiness.json
+            ${{ env.READINESS_DIR }}/opportunity-readback.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove private raw outputs
+        if: always()
+        run: if [ -n "$READINESS_DIR" ]; then rm -rf "$READINESS_DIR"; fi
