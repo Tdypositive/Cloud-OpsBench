@@ -1,0 +1,55 @@
+name: Freeze scoped CDEA paired revision through offline workers
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-night-cdea-paired-offline.yml
+      - research/rca_evidence/preflight/overnight_pair_freeze.py
+permissions:
+  contents: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  FROZEN: 35bf3d47762bddee1235569d31d9eab0b8c4eebd
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 35bf3d47762bddee1235569d31d9eab0b8c4eebd
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Protect original Agent, data and scoring
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
+          git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f "$FROZEN" -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py'
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - name: Freeze known development pair and verify true native entrypoints with offline fixtures
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/night-paired"
+          PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight" \
+            python launcher/research/rca_evidence/preflight/overnight_pair_freeze.py --out "$out"
+          python pinned/research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: night-paired-offline-plan
+          path: |
+            ${{ runner.temp }}/night-paired/cohort.json
+            ${{ runner.temp }}/night-paired/plan.json
+            ${{ runner.temp }}/night-paired/analysis-controls.json
+            ${{ runner.temp }}/night-paired/offline-verification.json
+          if-no-files-found: error
+          retention-days: 30
