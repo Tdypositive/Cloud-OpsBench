@@ -8,6 +8,7 @@ import sys
 
 from native_baseline import native_module
 from native_main_experiment import ROOT
+import route_paid_readback as archive
 
 ACTION_TYPES = frozenset("""
 GetAlerts GetResources DescribeResource GetClusterConfiguration GetAppYAML
@@ -19,7 +20,7 @@ BLIND_IDS = {"blind_17", "blind_80"}
 
 
 def main():
-    sealed, map_dir = map(Path, sys.argv[1:])
+    sealed, map_dir, original = map(Path, sys.argv[1:])
     secret = os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE", "")
     assert len(secret) >= 16 and not set(secret) & {"\n", "\r"}
     assert {p.stem for p in sealed.glob("blind_*.gpg")} == BLIND_IDS
@@ -32,6 +33,18 @@ def main():
                 input=(secret+"\n").encode(), capture_output=True, check=True, timeout=40)
             return json.loads(result.stdout)
 
+        archive.SEALED_SHA = "94dad6bc4f81202fd96f3c23dfcc26b28dc6a1ab7d8c047484752070ad90bdbf"
+        (home/"original").mkdir(mode=0o700)
+        prior = archive.unpack(original, home/"original", secret)
+        plan = archive.read(prior/"plan.json")
+        assert plan["plan_id"] == "249fa654cb4ead07b9f3686c912f02cf995052cca7ed3f19e16f86bb45adda64"
+        trace = archive.read(prior/"boutique/performance/24/native_cdea/trace.json")["steps"]
+        assert len(trace) == 24
+        def scope(tool, args):
+            keys = {"GetRecentLogs": ("namespace", "service_name"), "ListCodeFiles": ("app_name",)}.get(tool)
+            if keys and isinstance(args, dict) and all(isinstance(args.get(k), str) and args[k] for k in keys):
+                return tuple(args[k] for k in keys)
+            return None
         parser = native_module(ROOT).OutputParser()
         result = {}
         for blind_id in sorted(BLIND_IDS):
@@ -45,6 +58,17 @@ def main():
                 "parseable": parsed.get("type") == "tool" and reply["finish_reason"] == "stop",
                 "action": action if action in ACTION_TYPES else "not_allowlisted",
                 "has_parameters": isinstance(info, dict) and bool(info),
+                "same_effective_scope_turns": [
+                    i for i, old in enumerate(trace[:7], 1)
+                    if old["action_type"] == "tool" and old["action_name"] == action
+                    and scope(action, info) is not None
+                    and scope(action, info) == scope(action, old["action_input"])
+                ],
+                "exact_arguments_turns": [
+                    i for i, old in enumerate(trace[:7], 1)
+                    if old["action_type"] == "tool" and old["action_name"] == action
+                    and isinstance(info, dict) and old["action_input"] == info
+                ],
             }
         identities = read_gpg(map_dir/"unmask-separately.gpg")
         assert set(identities) == ARMS and set(identities.values()) == BLIND_IDS

@@ -42,13 +42,19 @@ jobs:
           run-id: '49151367704'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/synthesis-actions/map
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/synthesis-actions/original
       - name: Parse with pinned native parser and emit only action types
         env:
           RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
         run: |
           umask 077
           test "$(git -C pinned rev-parse HEAD)" = 94d8b20b13ddbce0f197b12572202d06ab1ef51b
-          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime"
-          python launcher/research/rca_evidence/audits/stagnation_action_types.py "$RUNNER_TEMP/synthesis-actions/blind" "$RUNNER_TEMP/synthesis-actions/map"
+          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/launcher/research/rca_evidence/audits:$PWD/pinned/research/rca_evidence/preflight"
+          python launcher/research/rca_evidence/audits/stagnation_action_types.py "$RUNNER_TEMP/synthesis-actions/blind" "$RUNNER_TEMP/synthesis-actions/map" "$RUNNER_TEMP/synthesis-actions/original/replay-complete.gpg"
       - if: always()
         run: rm -rf "$RUNNER_TEMP/synthesis-actions"
