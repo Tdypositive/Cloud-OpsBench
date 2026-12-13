@@ -1,0 +1,41 @@
+name: Verify archived paired evidence changes and late request cost (offline)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths:
+      - .github/workflows/rca-cdea-failure-pair-result-audit.yml
+      - research/rca_evidence/audits/failure_pair_readback.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Verify archive and summarize only receipt level diagnostic effects
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python research/rca_evidence/audits/failure_pair_readback.py "$RUNNER_TEMP/route-paired-sealed/replay-complete.gpg"
+      - name: Clear encrypted scratch copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
