@@ -61,7 +61,7 @@ jobs:
           umask 077
           PYTHONPATH="$PWD/updated/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight:$PWD/updated/research/rca_evidence/audits" \
             python -c 'import sys; from pathlib import Path; from cdea_rank_gate_trace_audit import placement; placement(Path(sys.argv[1]))' "$REPLAY_DIR" > "$REPLAY_DIR/replay.private" 2>&1 || rc=$?
-          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$REPLAY_DIR/replay.private" || true
+          grep -E '^(GATE_PUBLIC|AUDIT_(PUBLIC|ERROR)) \{' "$REPLAY_DIR/replay.private" || true
           exit "${rc:-0}"
       - name: Clear all restored replay and private console files
         if: always()
