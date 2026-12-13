@@ -101,6 +101,14 @@ class TypedCandidateSetTests(unittest.TestCase):
         self.assertEqual(nway_tests(first,[first,second],1,self.population),[])
         self.assertEqual(nway_tests(first,[first],2,self.population),[])
         self.assertEqual(nway_tests(first,[first,second],2,self.population)[0]["batch"],sorted([x,y]))
+        coverage=action("A","outside","M")
+        plan1=advice_decision("ask",[coverage,first,second],1,
+                              candidate_state={"candidate_sets":self.population})
+        plan2=advice_decision("ask",[coverage,first,second],2,
+                              candidate_state={"candidate_sets":self.population})
+        self.assertEqual(plan1["selected"],coverage.signature)
+        self.assertIn(plan2["selected"],[x,y])
+        self.assertEqual(plan2["candidate_value_priority"]["selected_nway_tests"][0]["batch"],sorted([x,y]))
         # A missing declaration on one member cannot be made feasible by a
         # different singleton check or nominal coverage.
         ordinary=action("Y",self.c,"L")
