@@ -6,6 +6,7 @@ All receipt references must belong to the actual model-visible prefix.
 """
 import hashlib
 import json
+from evidence_span_handles import bind_handle
 
 MARKER = "Evidence-Proposals: "
 CONDITIONS = ("B", "M", "L", "X")
@@ -37,7 +38,12 @@ def parse_protocol(thought):
         return "invalid_container", []
     # One compact row encodes the same fields as a single-citation claim.
     # Validate every field and bind the literal excerpt through admit as usual.
-    if len(rows) == 1 and isinstance(rows[0], list) and len(rows[0]) == 7:
+    if len(rows) == 1 and isinstance(rows[0], list) and len(rows[0]) == 6:
+        obj, mechanism, condition, direction, handle, interpretation = rows[0]
+        rows = [dict(object=obj, mechanism=mechanism, condition=condition,
+                     direction=direction, interpretation=interpretation,
+                     citations=[dict(span_id=handle)])]
+    elif len(rows) == 1 and isinstance(rows[0], list) and len(rows[0]) == 7:
         obj, mechanism, condition, direction, ref, quote, interpretation = rows[0]
         rows = [dict(object=obj, mechanism=mechanism, condition=condition,
                      direction=direction, interpretation=interpretation,
@@ -62,7 +68,7 @@ def bind_citation(citation, visible):
     if not isinstance(citation, dict) or set(citation) != {"ref", "quote"}:
         return None
     ref, quote = citation["ref"], citation["quote"]
-    if type(ref) is not int or not _text(quote) or ref not in visible:
+    if type(ref) is not int or ref == 0 or not _text(quote) or ref not in visible:
         return None
     entry, raw = visible[ref]
     if (entry.get("step") != ref or entry.get("status") != "observed"
@@ -76,7 +82,7 @@ def bind_citation(citation, visible):
             "tool": entry["tool"], "arguments": entry["args"]}
 
 
-def admit(row, visible):
+def admit(row, visible, spans=None):
     if not isinstance(row, dict) or set(row) != FIELDS:
         return None, "invalid_schema"
     if not all(_text(row[k]) for k in ("object", "mechanism", "interpretation")):
@@ -86,7 +92,12 @@ def admit(row, visible):
     citations = row["citations"]
     if not isinstance(citations, list) or not citations:
         return None, "missing_citation"
-    bound = [bind_citation(c, visible) for c in citations]
+    if spans is None:  # replay/research compatibility with historical prompts
+        bound = [bind_citation(c, visible) for c in citations]
+    else:
+        if len(citations) != 1 or not isinstance(citations[0],dict) or set(citations[0]) != {"span_id"}:
+            return None, "invalid_span_reference"
+        bound = [bind_handle(citations[0]["span_id"], visible, spans)]
     if any(c is None for c in bound):
         return None, "unbound_citation"
     # Identical contents are not independent support, regardless of ref count.
@@ -99,10 +110,10 @@ def admit(row, visible):
     return result, None
 
 
-def evaluate_thought(thought, visible):
+def evaluate_thought(thought, visible, spans=None):
     proposals, rejected = [], []
     for row in parse_thought(thought):
-        result, reason = admit(row, visible)
+        result, reason = admit(row, visible, spans)
         if reason:
             rejected.append(reason)
         else:
