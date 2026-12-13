@@ -43,7 +43,7 @@ def ensure_event():
             or event.get("forced") is not False or event.get("deleted") is not False):
         raise Denied("Not the authorized first push attempt")
     return {"plan_id":PLAN,"algorithm_revision":FROZEN,"launcher_commit":head,
-            "run_id":run,"attempt":1,"cap":LIMIT,"planned":6}
+            "run_id":run,"attempt":1,"cap":LIMIT,"planned":4}
 
 
 def require_key(name):

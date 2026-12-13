@@ -1,0 +1,146 @@
+name: Authorized four Service route paired diagnoses (5M hard cap)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-route-paired-authorized.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: route-cdea-1bb7ca6c-one-shot
+  cancel-in-progress: false
+jobs:
+  paired-experiment:
+    if: github.run_attempt == 1 && github.event.before == '776c8595df80793e3b9c12d4d4369641b700922d' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      RCA_OVERNIGHT_LEDGER: ''
+      CDEA_AUTHORIZED_BASE: 776c8595df80793e3b9c12d4d4369641b700922d
+      FROZEN: 090682ed711677a07c7eb65609395ad97ef978e8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 090682ed711677a07c7eb65609395ad97ef978e8
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: service-route-paired-offline-plan
+          run-id: '49129981736'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: service-route-verified-guard-offline
+          run-id: '49130909151'
+          github-token: ${{ github.token }}
+          path: frozen-guard
+      - name: Verify exact authorized plan, diagnostic checkout, and protected sources
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
+          git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code 776c8595df80793e3b9c12d4d4369641b700922d HEAD -- research/rca_evidence/preflight/route_cdea_live_guard.py research/rca_evidence/preflight/route_cdea_live_reporting.py research/rca_evidence/preflight/route_cdea_guard_preflight.py research/rca_evidence/preflight/paired_cdea_execution_preflight.py
+          git -C launcher show '776c8595df80793e3b9c12d4d4369641b700922d:research/rca_evidence/preflight/route_cdea_authorized_live.py' | sed 's/"planned":6/"planned":4/' | cmp - 'launcher/research/rca_evidence/preflight/route_cdea_authorized_live.py'
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          python pinned/research/rca_evidence/runtime/native_main_experiment.py preflight --plan frozen-plan/plan.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d=Path("frozen-plan")
+          checks=json.loads(Path("frozen-guard/route-guard.json").read_bytes())
+          offline=json.loads((d/"offline-verification.json").read_bytes())
+          p=json.loads((d/"plan.json").read_bytes())
+          assert p["plan_id"]==checks["plan_id"]=="1bb7ca6c56c7ec546d2f179db7a9b6cc7078082e83968df2e9b591300d6fe0ec"
+          assert sorted(x["case"] for x in p["assignments"])==["boutique/service/53","boutique/service/54"]
+          assert p["arms"]==["native_baseline","native_cdea"] and p["automatic_retries"]==0
+          assert checks["provider_calls"]==checks["official_cases_scored"]==offline["provider_calls"]==0
+          assert offline["plan_id"]==p["plan_id"] and offline["target_class"]=="single_endpoint_only_no_multireplica_claim"
+          assert checks["cap"]==5000000 and checks["all_four"]["native_workers"]==4
+          assert checks["stop_fixtures"]["native_baseline"]["interrupted_arm_excluded_not_wrong"]
+          assert checks["stop_fixtures"]["native_cdea"]["interrupted_arm_excluded_not_wrong"]
+          assert checks["github_contents_cas"] and checks["unconfirmed_response_keeps_reservation"]
+          PY
+          echo "PAIRED_OUT=$RUNNER_TEMP/authorized-paired-cdea" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$PWD/pinned/research/rca_evidence/runtime" >> "$GITHUB_ENV"
+      - name: Confirm no earlier claim and independently round-trip replay encryption
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python launcher/research/rca_evidence/preflight/route_cdea_authorized_live.py preflight \
+            --plan frozen-plan/plan.json --out "$PAIRED_OUT"
+      - name: Run only the four authorized native diagnoses through the durable cap
+        id: paid
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          python launcher/research/rca_evidence/preflight/route_cdea_authorized_live.py live \
+            --plan frozen-plan/plan.json --out "$PAIRED_OUT"
+      - name: Seal complete and interrupted private replay separately before scoring
+        id: encrypt
+        if: always() && steps.paid.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python launcher/research/rca_evidence/preflight/route_cdea_authorized_live.py archive \
+            --plan frozen-plan/plan.json --out "$PAIRED_OUT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.encrypt.outcome == 'success'
+        with:
+          name: route-paired-cdea-private-replay-encrypted
+          path: |
+            ${{ env.PAIRED_OUT }}/replay-complete.gpg
+            ${{ env.PAIRED_OUT }}/replay-interrupted.gpg
+            ${{ env.PAIRED_OUT }}/archive-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score only complete native runs with the unchanged official evaluator
+        id: score
+        if: always() && steps.encrypt.outcome == 'success'
+        run: |
+          python launcher/research/rca_evidence/preflight/route_cdea_authorized_live.py report \
+            --plan frozen-plan/plan.json --out "$PAIRED_OUT"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          result=json.loads((Path(os.environ["PAIRED_OUT"])/"verified-summary.json").read_bytes())
+          out=result["outcomes"]
+          print("ROUTE_RESULT "+json.dumps({
+              "plan_id":result["plan_id"],"complete":result["complete"],
+              "cases":out["case_statuses"],"common_pairs":out["paired_common_cases"],
+              "pair_results":out["paired_cases"],"execution":result["execution"],
+              "token_usage":result["budget"]["provider_usage_known"],
+              "reserved_or_charged":result["budget"]["conservative_tokens"],
+              "unverified_usage_reservations":result["budget"]["provider_usage_unknown_reservations"],
+          }),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.score.outcome == 'success'
+        with:
+          name: route-paired-cdea-verified-development-summary
+          path: |
+            ${{ env.PAIRED_OUT }}/verified-summary.json
+            ${{ env.PAIRED_OUT }}/budget-summary.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Distinguish a partial execution from all four completed, without retrying
+        if: always() && steps.score.outcome == 'success'
+        run: python -c 'import json,os,pathlib; assert json.loads((pathlib.Path(os.environ["PAIRED_OUT"])/"verified-summary.json").read_bytes())["complete"]'
+      - name: Remove private runner scratch
+        if: always()
+        run: if [ -n "$PAIRED_OUT" ]; then rm -rf "$PAIRED_OUT"; fi
