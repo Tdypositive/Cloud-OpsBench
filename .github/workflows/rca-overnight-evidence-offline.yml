@@ -1,0 +1,53 @@
+name: Validate evidence scope, protected sources and frozen native trajectories (offline)
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-overnight-evidence-offline.yml
+      - research/rca_evidence/audits/failure_pair_readback.py
+      - research/rca_evidence/audits/stagnation_fixed_replay.py
+      - research/rca_evidence/runtime/**
+      - research/rca_evidence/audits/evidence_scope_replay.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Protect original Agent, data, official scoring, ASRS and release workflows
+        run: |
+          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f HEAD -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' '.github/workflows/*authorized*.yml'
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Run full offline regression with no provider
+        run: |
+          cd research/rca_evidence/runtime
+          python -m unittest discover -q
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Replay fixed original replies through the actual CDEA request hook
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python research/rca_evidence/audits/stagnation_fixed_replay.py "$RUNNER_TEMP/route-paired-sealed/replay-complete.gpg"
+      - name: Clear encrypted scratch copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
