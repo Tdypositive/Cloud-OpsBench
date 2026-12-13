@@ -1,5 +1,5 @@
 """CDEA-only admission of a missing Service route check from scoped receipts."""
-from asrs_snapshot import evaluate_snapshot, evaluate_snapshot_candidates
+from asrs_snapshot import evaluate_snapshot
 from asrs_workload import (SERVICE_CAUSES, app_pods, bound_pod, ready_pod,
                            service_inventory_refs)
 from asrs_scheduling import observed_rows
@@ -22,14 +22,14 @@ def direct_route_refs(ledger, app, rows):
                               for line in raw.splitlines()[1:]))
 
 
-def evaluate_cdea_candidates(ledger, component, rules):
+def add_missing_route_candidates(evaluated, ledger, component, rules):
     """A validated ready workload and exact Service list entry admit a read.
 
     The read must still establish selector, endpoint or listener evidence.
     This does not grant any B/M/L finding, declare competition, or infer
     request impact from the Service name; ASRS uses its separate evaluator.
     """
-    evaluated = evaluate_snapshot_candidates(ledger, [], component, rules, observable=True)
+    evaluated = list(evaluated)
     existing = {candidate.identity for candidate,_ in evaluated}
     apps = {app for _,pod in ledger.facts("pod") if pod["status"]=="Running"
             and isinstance(app := (pod.get("labels") or {}).get("app"), str)}
