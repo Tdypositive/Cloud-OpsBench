@@ -1,0 +1,56 @@
+name: CDEA paid-route guard validation (zero provider calls)
+on:
+  push:
+    branches: [research/rca-candidate-live-25-27-guarded]
+    paths: ['.github/workflows/rca-candidate-budget-validation.yml', '.github/rca-candidate-budget/**']
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5394bfbc6ce1e68a5cabe7531c6feef76af2757c
+          fetch-depth: 0
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify frozen diagnosis code and original baseline, data, and scorer
+        working-directory: pinned
+        run: |
+          test "$(git rev-parse HEAD)" = 5394bfbc6ce1e68a5cabe7531c6feef76af2757c
+          git diff --exit-code 1092d6353d33ec7523723d914caee2f4452fcbf8 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Prepare and verify the approved diagnostic plan
+        working-directory: pinned
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/cdea-guard-ci"
+          printf 'PILOT_DIR=%s\n' "$out" >> "$GITHUB_ENV"
+          mkdir "$out"
+          printf '%s\n' '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/codedefect/79","boutique/performance/24"]}' > "$out/cohort.json"
+          w=research/rca_evidence/runtime/native_main_experiment.py
+          python "$w" prepare --cohort "$out/cohort.json" --plan "$out/plan.json" --stateful-cdea --arms native_cdea --provider-timeout-seconds 300
+          python "$w" preflight --plan "$out/plan.json"
+          python -c 'import json,sys; assert json.load(open(sys.argv[1]))["plan_id"]=="c0969d3588a272d133c3e197e4002eb8f41ddea6d90e58f8fc88a5e413e8dcf0"' "$out/plan.json"
+      - name: Prove actual native request reaches the hard cap and stale reservations cannot dispatch
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          python launcher/.github/rca-candidate-budget/test_guard.py pinned "$PILOT_DIR/plan.json"
+      - name: Clear scratch files
+        if: always()
+        run: if [ -n "$PILOT_DIR" ]; then rm -rf "$PILOT_DIR"; fi
