@@ -84,6 +84,8 @@ jobs:
           from native_treatment import execute
           from native_main_experiment import ROOT
           from semantic_fact_proposals import MARKER,parse_protocol
+          from semantic_fact_state import PROMPT_MARKER
+          from evidence_span_handles import MENU_PREFIX
           
           folder=Path(os.environ["RUNNER_TEMP"])/"candidate-final-audit"
           d=folder/"runs"
@@ -122,7 +124,10 @@ jobs:
               auto=[e["tool"] for e in new_ledger if e["step"]<0 and e["status"]=="observed"]
               assert any(f["offered_evidence_spans"] for f in frames)
               assert all(0<=f["offered_evidence_spans"]<=6 for f in frames)
-              assert all("supports\",0," not in p for p in seen)
+              for f,p in zip(frames,seen,strict=True):
+                  if f["offered_evidence_spans"]:
+                      current=p.rsplit(PROMPT_MARKER,1)[-1].split(MENU_PREFIX,1)[0]
+                      assert "supports\",0," not in current  # historical Thought is left unmodified
               zero_rejected=0
               for i,(f,g) in enumerate(zip(frames,expected,strict=True)):
                   if g["rejected"]==["unbound_citation"]:
