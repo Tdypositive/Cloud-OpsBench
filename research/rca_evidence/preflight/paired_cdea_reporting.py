@@ -37,8 +37,8 @@ def summarize(plan,label_free,official,events):
     scores=by_pair(official.get("per_case_metrics",[]))
     if not results.keys()<=expected or not scores.keys()<=expected:
         raise ValueError("Unexpected case/arm")
-    if "diagnostics" in official:
-        other=official["diagnostics"]
+    if official:
+        other=official.get("diagnostics",{})
         if other.get("plan_id")!=plan["plan_id"] or by_pair(other.get("runs",[]))!=results:
             raise ValueError("Official scorer diagnostics differ from the label-free report")
     starts=Counter()
@@ -76,15 +76,18 @@ def summarize(plan,label_free,official,events):
             state="official_score_missing_or_ineligible"
         else:
             state="correct" if score["JRA"] else "incorrect"
-        output[key]=dict(state=state,native_status=native_status,official_report_has_metric=score is not None,
+        safe_status=native_status if native_status in {"accept","run_failure","max_steps","format_incomplete","abstain"} else None
+        charged=(row or {}).get("tools")
+        automatic=(row or {}).get("automatic_reads")
+        charged_native=charged-automatic if type(charged) is int and type(automatic) is int and charged>=automatic>=0 else None
+        output[key]=dict(state=state,native_status=safe_status,official_report_has_metric=score is not None,
             official_metrics={k:score[k] for k in METRICS} if state in ("correct","incorrect") else None,
             model_requests=account.get("requests"),missing_provider_usage=account.get("usage_missing_requests"),
             provider_input_tokens=account.get("input_tokens"),provider_output_tokens=account.get("output_tokens"),
             provider_total_tokens=account.get("total_tokens"),
             known_provider_input_tokens=account.get("known_input_tokens"),
             known_provider_output_tokens=account.get("known_output_tokens"),
-            native_reads=(row or {}).get("native_reads"),automatic_reads=(row or {}).get("automatic_reads"),
-            charged_tools=(row or {}).get("tools"))
+            charged_native_reads=charged_native,automatic_reads=automatic,charged_tools=charged)
 
     paired={}
     table=[]
@@ -96,7 +99,7 @@ def summarize(plan,label_free,official,events):
             paired[case]="gain" if delta==1 else "loss" if delta==-1 else "same"
     arm_summary={}
     for arm in ARMS:
-        states=Counter(output[case,arm]["state"] for case,_ in expected if _==arm)
+        states=Counter(output[case,arm]["state"] for case,present_arm in expected if present_arm==arm)
         known=states["correct"]+states["incorrect"]
         arm_summary[arm]=dict(planned=3,known=known,correct=states["correct"],statuses=dict(states),
             known_correct_over_planned_bounds=[states["correct"],states["correct"]+(3-known)],
@@ -148,9 +151,18 @@ def exercise(plan):
 
 
 if __name__=="__main__":
-    plan=json.loads(Path(sys.argv[1]).read_text())
-    results=exercise(plan)
-    results["plan_id"]=plan["plan_id"]
+    if len(sys.argv)==7 and sys.argv[1]=="--summarize":
+        plan,label_free,official=[json.loads(Path(x).read_text()) for x in sys.argv[2:5]]
+        events=[json.loads(row) for row in Path(sys.argv[5]).read_text().splitlines() if row.strip()]
+        results=summarize(plan,label_free,official,events)
+        output=Path(sys.argv[6])
+    elif len(sys.argv)==3:
+        plan=json.loads(Path(sys.argv[1]).read_text())
+        results=exercise(plan)
+        results["plan_id"]=plan["plan_id"]
+        output=Path(sys.argv[2])
+    else:
+        raise SystemExit("Supply PLAN FIXTURE_OUTPUT or --summarize PLAN REPORT SCORE EVENTS OUTPUT")
     results["reporting_code_sha256"]=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-    Path(sys.argv[2]).write_text(json.dumps(results,sort_keys=True,indent=2)+"\n")
+    output.write_text(json.dumps(results,sort_keys=True,indent=2)+"\n")
     print(json.dumps(results,sort_keys=True))
