@@ -7,11 +7,11 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: focus-cdea-4d9c9e8c-one-shot
+  group: focus-cdea-249fa654-one-shot
   cancel-in-progress: false
 jobs:
   paired-experiment:
-    if: github.run_attempt == 1 && github.event.before == 'b5657585756e1c97928cbfd3456ef0efbf8fcc36' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '936753c7cee7e5f5c037ce319bc662e4d3779353' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -19,8 +19,8 @@ jobs:
       OPENAI_API_KEY: ''
       DASHSCOPE_API_KEY: ''
       RCA_OVERNIGHT_LEDGER: ''
-      CDEA_AUTHORIZED_BASE: b5657585756e1c97928cbfd3456ef0efbf8fcc36
-      FROZEN: 527a176ff957825eb7b5e6b53c81637d375723e4
+      CDEA_AUTHORIZED_BASE: 936753c7cee7e5f5c037ce319bc662e4d3779353
+      FROZEN: c948df53bb29b5d779a59259ce2ca8e0a9124c04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: pinned
-          ref: 527a176ff957825eb7b5e6b53c81637d375723e4
+          ref: c948df53bb29b5d779a59259ce2ca8e0a9124c04
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -39,21 +39,21 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: focus-paired-offline-plan
-          run-id: '49134674159'
+          run-id: '49137783649'
           github-token: ${{ github.token }}
           path: frozen-plan
       - uses: actions/download-artifact@v4
         with:
           name: focus-verified-guard-offline
-          run-id: '49134828949'
+          run-id: '49138277481'
           github-token: ${{ github.token }}
           path: frozen-guard
       - name: Verify exact authorized plan, diagnostic checkout, and protected sources
         run: |
           test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
           git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
-          git -C launcher diff --exit-code b5657585756e1c97928cbfd3456ef0efbf8fcc36 HEAD -- research/rca_evidence/preflight/route_cdea_live_guard.py research/rca_evidence/preflight/route_cdea_live_reporting.py research/rca_evidence/preflight/route_cdea_guard_preflight.py research/rca_evidence/preflight/paired_cdea_execution_preflight.py
-          git -C launcher diff --exit-code b5657585756e1c97928cbfd3456ef0efbf8fcc36 HEAD -- research/rca_evidence/preflight
+          git -C launcher diff --exit-code 936753c7cee7e5f5c037ce319bc662e4d3779353 HEAD -- research/rca_evidence/preflight/route_cdea_live_guard.py research/rca_evidence/preflight/route_cdea_live_reporting.py research/rca_evidence/preflight/route_cdea_guard_preflight.py research/rca_evidence/preflight/paired_cdea_execution_preflight.py
+          git -C launcher diff --exit-code 936753c7cee7e5f5c037ce319bc662e4d3779353 HEAD -- research/rca_evidence/preflight
           python launcher/research/rca_evidence/preflight/stage_focus_guard.py staged
           python staged/focus_empty_start.py
           python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
@@ -65,11 +65,11 @@ jobs:
           checks=json.loads(Path("frozen-guard/route-guard.json").read_bytes())
           offline=json.loads((d/"offline-verification.json").read_bytes())
           p=json.loads((d/"plan.json").read_bytes())
-          assert p["plan_id"]==checks["plan_id"]=="4d9c9e8cd9cbfc26e71352285219052efe24c6aeba9a75af1e7279b4c3c9fc43"
-          assert sorted(x["case"] for x in p["assignments"])==["boutique/scheduling/66","boutique/service/53"]
+          assert p["plan_id"]==checks["plan_id"]=="249fa654cb4ead07b9f3686c912f02cf995052cca7ed3f19e16f86bb45adda64"
+          assert sorted(x["case"] for x in p["assignments"])==["boutique/performance/24","boutique/service/53"]
           assert p["arms"]==["native_baseline","native_cdea"] and p["automatic_retries"]==0
           assert checks["provider_calls"]==checks["official_cases_scored"]==offline["provider_calls"]==0
-          assert offline["plan_id"]==p["plan_id"] and offline["target_class"]=="local_evidence_comparison_and_discovery"
+          assert offline["plan_id"]==p["plan_id"] and offline["target_class"]=="failure_recheck_and_service_preservation"
           assert checks["cap"]==5000000 and checks["all_four"]["native_workers"]==4
           assert checks["stop_fixtures"]["native_baseline"]["interrupted_arm_excluded_not_wrong"]
           assert checks["stop_fixtures"]["native_cdea"]["interrupted_arm_excluded_not_wrong"]
@@ -77,7 +77,7 @@ jobs:
           PY
           echo "PAIRED_OUT=$RUNNER_TEMP/authorized-paired-cdea" >> "$GITHUB_ENV"
           echo "PYTHONPATH=$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight" >> "$GITHUB_ENV"
-      - name: Verify prior zero-request claim and independently round-trip replay encryption
+      - name: Verify fresh ledger and independently round-trip replay encryption
         env:
           CDEA_LEDGER_TOKEN: ${{ github.token }}
           CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
@@ -163,13 +163,23 @@ jobs:
               truth=load_ground_truth(ROOT/"process-label"/app/category,number)
               rank=next((i for i,p in enumerate(results["predictions"],1)
                          if prediction_scores([p],truth)["JRA"]==1),None)
-              row=dict(case=case,arm=arm,exact_pair_rank=rank)
+              trace=read(folder/"trace.json")["steps"]
+              row=dict(case=case,arm=arm,exact_pair_rank=rank,
+                       tools=[s["action_name"] for s in trace if s["action_type"]=="tool"])
               if arm=="native_cdea":
                   frames=results["online_evidence"]["frames"]
                   trace=read(folder/"trace.json")["steps"]
                   assert all(f["projection"] in s["prompt"] for f,s in zip(frames,trace,strict=True))
                   decisions=read(folder/"advice.json")
-                  row.update(focus_rounds=[i for i,f in enumerate(frames,1) if '"local_evidence_focus"' in f["projection"]],
+                  actions=results["online_evidence"]["state"]["A"]
+                  actual=[dict(ref=a["ref"],tool=a["tool"],effect=a["effect"]["outcome"],
+                               changes=sorted(set(c["condition"] for c in a["effect"]["attributed"])))
+                          for a in actions if a["ref"]<0]
+                  row.update(automatic=actual,
+                             log_roles=[h["roles"] for d in decisions for h in d.get("discovery_log_roles",[])],
+                             template_rounds=[i for i,f in enumerate(frames,1) if '"selector_template_contrast"' in f["projection"]],
+                             aggregate_rounds=[i for i,f in enumerate(frames,1) if '"aggregate_context"' in f["projection"]],
+                             focus_rounds=[i for i,f in enumerate(frames,1) if '"local_evidence_focus"' in f["projection"]],
                              strong_rounds=[i for i,f in enumerate(frames,1) if '"relative_comparison_advice"' in f["projection"]],
                              deferred=sum(d.get("status")=="deferred_uncorroborated_service_discovery" for d in decisions),
                              binding_changes=sum(c.get("condition")=="B" and c.get("after")=="supported"
