@@ -1,0 +1,298 @@
+name: Night incremental ASRS comparison, frozen 4b1a49f1, 30M shared across revisions
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/joint-four-rca-night-asrs-release.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: rca-night-cdea-20261214
+  cancel-in-progress: false
+jobs:
+  paired-experiment:
+    if: github.run_attempt == 1 && github.event.before == '84576c010645577f06f6433f22fbc07a7715e909' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      RCA_OVERNIGHT_LEDGER: ''
+      CDEA_AUTHORIZED_BASE: 84576c010645577f06f6433f22fbc07a7715e909
+      FROZEN: 4b1a49f1294c86921dd746202783fb6b9a15eadc
+    steps:
+      - name: Reject late or ambiguous launches
+        run: |
+          end=$(date -u -d '2026-12-14 04:00:00 UTC' +%s)
+          test "$((end-$(date -u +%s)))" -gt 900
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 4b1a49f1294c86921dd746202783fb6b9a15eadc
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-joint-paired-offline-plan
+          run-id: '49177721418'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-joint-verified-guard-offline
+          run-id: '49177925510'
+          github-token: ${{ github.token }}
+          path: frozen-guard
+      - name: Verify exact authorized plan, diagnostic checkout, and protected sources
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
+          test "$(git -C launcher rev-parse HEAD^)" = "$CDEA_AUTHORIZED_BASE"
+          test "$(git -C launcher diff --name-only "$CDEA_AUTHORIZED_BASE" HEAD)" = ".github/workflows/joint-four-rca-night-asrs-release.yml"
+          git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code 84576c010645577f06f6433f22fbc07a7715e909 HEAD -- research/rca_evidence/preflight/route_cdea_live_guard.py research/rca_evidence/preflight/route_cdea_live_reporting.py research/rca_evidence/preflight/route_cdea_guard_preflight.py research/rca_evidence/preflight/paired_cdea_execution_preflight.py
+          git -C launcher diff --exit-code 84576c010645577f06f6433f22fbc07a7715e909 HEAD -- research/rca_evidence/preflight
+          python launcher/research/rca_evidence/preflight/stage_night_joint_guard.py staged
+          (cd staged && sha256sum -c ../frozen-guard/staged.sha256)
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          python pinned/research/rca_evidence/runtime/native_main_experiment.py preflight --plan frozen-plan/plan.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d=Path("frozen-plan")
+          checks=json.loads(Path("frozen-guard/route-guard.json").read_bytes())
+          offline=json.loads((d/"offline-verification.json").read_bytes())
+          p=json.loads((d/"plan.json").read_bytes())
+          assert p["plan_id"]==checks["plan_id"]=="6a51d2fb91d2f0de93189cb6dd002025ec4d93d53a09b2559f707adac0262f94"
+          assert sorted(x["case"] for x in p["assignments"])==["boutique/admission/12","boutique/admission/41"]
+          assert p["arms"]==["native_cdea","native_cdea_asrs"] and p["automatic_retries"]==0
+          assert checks["provider_calls"]==checks["official_cases_scored"]==offline["provider_calls"]==0
+          assert offline["plan_id"]==p["plan_id"] and offline["target_class"]=="asrs_incremental_capture_qualification"
+          assert checks["cap"]==30000000 and checks["all_four"]["native_workers"]==4
+          assert checks["stop_fixtures"]["native_cdea_asrs"]["interrupted_arm_excluded_not_wrong"]
+          assert checks["stop_fixtures"]["native_cdea"]["interrupted_arm_excluded_not_wrong"]
+          assert checks["github_contents_cas"] and checks["unconfirmed_response_keeps_reservation"]
+          guard=json.loads(Path("frozen-guard/night-proof.json").read_bytes())
+          assert guard["provider_calls"]==guard["official_cases_scored"]==0
+          assert guard["plan_id"]==p["plan_id"] and guard["shared_native_workers"]==4
+          assert guard["shared_night_token_cap"]==offline["shared_night_token_cap"]==30000000
+          assert guard["cutoff"]==offline["cutoff_utc"]=="2026-12-14T04:00:00Z"
+          assert guard["anchored_prior"]==1292841 and guard["frozen_prefix"]=="29ffd4eb6ccb46ef153b5e416f6fe45af50dd9aebaa0f7e104aa5106173615a6"
+          assert guard["prior_balance_enforced"] and guard["no_implicit_bootstrap"] and guard["no_replay"]
+          assert guard["deadline_after_cas_prevents_dispatch"] and guard["unconfirmed_charge_retained"]
+          assert guard["room_before_claim_and_arm"]==900 and guard["room_before_reserve_and_post"]==635
+          assert guard["cleanup_margin"]==300 and guard["reserve"]==1385024
+          assert p["arm_flags"]=={"native_cdea":{"cdea":True,"asrs":False},"native_cdea_asrs":{"cdea":True,"asrs":True}}
+          assert p["selective_asrs"] and p["ranked_asrs"] and p["joint_asrs"] and p["bounded_asrs"]
+          assert p["settings"]["diagnostic_tokens"]==offline["shared_diagnostic_output_ceiling"]==guard["shared_diagnostic_output_ceiling"]==4096
+          assert p["settings"]["review_tokens"]==offline["auxiliary_review_output_ceiling"]==guard["combined_review_output_ceiling"]==16384
+          assert guard["unchanged_review_repeat_denied_before_reserve"] and guard["non_asrs_review_rejected"]
+          assert guard["fixture_review_loopback_dispatches"]==2 and guard["fixture_only_provider_calls"]==0
+          assert p["model"]=="qwen3.8-flash" and p["temperature"]==0 and p["stateful_cdea"]
+          PY
+          echo "PAIRED_OUT=$RUNNER_TEMP/authorized-paired-cdea" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight" >> "$GITHUB_ENV"
+      - name: Verify pinned prior balance and independently round-trip replay encryption
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python staged/route_cdea_authorized_live.py preflight \
+            --plan frozen-plan/plan.json --out "$PAIRED_OUT"
+      - name: Run only the four authorized native diagnoses through the durable cap
+        id: paid
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: |
+          end=$(date -u -d '2026-12-14 04:00:00 UTC' +%s)
+          left=$((end-$(date -u +%s)))
+          test "$left" -gt 900
+          timeout --kill-after=3s "$((left-305))s" python staged/route_cdea_authorized_live.py live \
+            --plan frozen-plan/plan.json --out "$PAIRED_OUT"
+      - name: Seal complete and interrupted private replay separately before scoring
+        id: encrypt
+        if: always() && steps.paid.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python staged/route_cdea_authorized_live.py archive \
+            --plan frozen-plan/plan.json --out "$PAIRED_OUT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.encrypt.outcome == 'success'
+        with:
+          name: night-paired-asrs-private-replay-encrypted
+          path: |
+            ${{ env.PAIRED_OUT }}/replay-complete.gpg
+            ${{ env.PAIRED_OUT }}/replay-interrupted.gpg
+            ${{ env.PAIRED_OUT }}/archive-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score only complete native runs with the unchanged official evaluator
+        id: score
+        if: always() && steps.encrypt.outcome == 'success'
+        run: |
+          python staged/route_cdea_authorized_live.py report \
+            --plan frozen-plan/plan.json --out "$PAIRED_OUT"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          result=json.loads((Path(os.environ["PAIRED_OUT"])/"verified-summary.json").read_bytes())
+          out=result["outcomes"]
+          print("ROUTE_RESULT "+json.dumps({
+              "plan_id":result["plan_id"],"complete":result["complete"],
+              "cases":out["case_statuses"],"common_pairs":out["paired_common_cases"],
+              "pair_results":out["paired_cases"],"execution":result["execution"],
+              "token_usage":result["budget"]["provider_usage_known"],
+              "reserved_or_charged":result["budget"]["conservative_tokens"],
+              "night_prior":result["budget"]["night_prior"],
+              "night_total":result["budget"]["night_total"],
+              "night_remaining":result["budget"]["night_remaining"],
+              "journal_digest":result["budget"]["journal_digest"],
+              "unverified_usage_reservations":result["budget"]["provider_usage_unknown_reservations"],
+          }),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.score.outcome == 'success'
+        with:
+          name: night-paired-asrs-verified-development-summary
+          path: |
+            ${{ env.PAIRED_OUT }}/verified-summary.json
+            ${{ env.PAIRED_OUT }}/budget-summary.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Audit actual prompt delivery and correct-pair rank after official scoring
+        if: steps.score.outcome == 'success'
+        run: |
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from native_main_experiment import ROOT,arm_path
+          import sys
+          sys.path.insert(0,str(ROOT/"agents/cloudops_skill_agent"))
+          from evaluation import load_ground_truth,prediction_scores
+          root=Path(os.environ["PAIRED_OUT"])
+          read=lambda p:json.loads(p.read_bytes())
+          summary=read(root/"verified-summary.json")
+          for item in summary["execution"]:
+              if item["execution_status"]!="complete":
+                  continue
+              case,arm=item["case"],item["arm"]
+              folder=arm_path(root/"runs",case,arm)
+              results=read(folder/"result.json")
+              app,category,number=case.split("/")
+              truth=load_ground_truth(ROOT/"process-label"/app/category,number)
+              rank=next((i for i,p in enumerate(results["predictions"],1)
+                         if prediction_scores([p],truth)["JRA"]==1),None)
+              trace=read(folder/"trace.json")["steps"]
+              row=dict(case=case,arm=arm,exact_pair_rank=rank,
+                       tools=[s["action_name"] for s in trace if s["action_type"]=="tool"])
+              calls=[json.loads(line) for line in (folder/"model.jsonl").read_text().splitlines()]
+              events=read(folder/"reviews.json")
+              numbered={a["model_call"] for e in events for a in e.get("review_attempts",[]) if type(a.get("model_call")) is int}
+              diagnostic=[c for c in calls if c["round"] not in numbered and c.get("request_kind")!="performance_semantic_shadow"]
+              reviews=[c for c in calls if c["round"] in numbered or c.get("request_kind")=="performance_semantic_shadow"]
+              assert len(diagnostic)==len(trace) and len(calls)==len(diagnostic)+len(reviews)
+              assert arm=="native_cdea_asrs" or not (events or reviews)
+              tokens=[c["usage"]["total_tokens"] for c in diagnostic]
+              review_tokens=sum(c["usage"]["total_tokens"] for c in reviews)
+              stopping=[dict(step=e.get("step"),phase=e.get("review_phase"),decision=e.get("decision"),
+                             qualification=e.get("verification"),reason=(e.get("asrs_decision") or {}).get("reason"),
+                             native_status=results["status"],followup_reads=len(e.get("strict_followups",[])),
+                             execution_failure=e.get("review_execution_failure"),
+                             numbered_attempts=len(e.get("review_attempts",[]))) for e in events]
+              row.update(model_requests=len(calls),diagnostic_requests=len(diagnostic),review_requests=len(reviews),
+                         actual_tokens=sum(tokens)+review_tokens,review_tokens=review_tokens,
+                         diagnosis_tokens=sum(tokens),tail_after_7=sum(tokens[7:]),stopping=stopping,
+                         submission_tokens=sum(t for t,s in zip(tokens,trace) if s["action_type"]=="submit"))
+              def native_times(kind):
+                  rows=[]
+                  for i,step in enumerate(trace,1):
+                      a=step.get("action_input") or {}
+                      if step["action_type"]!="tool" or step["error"] or not isinstance(a,dict):
+                          continue
+                      if kind=="wide":
+                          match=(step["action_name"]=="GetResources" and a.get("output_wide") is True
+                              and a.get("resource_type") in ("pod","pods") and not a.get("name")
+                              and not a.get("label_selector") and not a.get("field_selector"))
+                      else:
+                          match=step["action_name"]=="DescribeResource" and a.get("resource_type") in ("service","services","svc")
+                      if match:
+                          rows.append(i)
+                  return rows
+              row.update(native_service_requests=native_times("service"),native_wide_pods_requests=native_times("wide"))
+              if arm in {"native_cdea","native_cdea_asrs"}:
+                  frames=results["online_evidence"]["frames"]
+                  trace=read(folder/"trace.json")["steps"]
+                  assert all(f["projection"] in s["prompt"] for f,s in zip(frames,trace,strict=True))
+                  decisions=read(folder/"advice.json")
+                  actions=results["online_evidence"]["state"]["A"]
+                  actual=[dict(ref=a["ref"],tool=a["tool"],effect=a["effect"]["outcome"],
+                               changes=sorted(set(c["condition"] for c in a["effect"]["attributed"])))
+                          for a in actions if a["ref"]<0]
+                  stalled=[i for i,f in enumerate(frames) if f["mode"]=="pause_unchanged"]
+                  investigation=[i for i in stalled if trace[i]["action_type"]!="submit"]
+                  continuations=[d for d in decisions if d.get("trigger")=="conditional_local_route_identity"]
+                  refs=[d["read"]["receipt"]["step"] for d in continuations if (d.get("read") or {}).get("receipt")]
+                  shadow=results["online_evidence"]["semantic_shadow"]["frames"]
+                  cited={r for s in results["online_evidence"]["semantic_use"] for r in s["cited_cdea_refs"]}
+                  row.update(route_followups=len(continuations),route_receipts=refs,
+                             route_visible=[r for r in refs if any(r in f["visible_refs"] for f in shadow)],
+                             route_structured_citations=[r for r in refs if r in cited],
+                             route_verification_rounds=[i for i,f in enumerate(frames,1)
+                                if '"verified_local_route_comparison":' in f["projection"]])
+                  from cdea_online_state import MARKER
+                  turns=[]
+                  for i,f in enumerate(frames,1):
+                      raw=f["projection"]
+                      if MARKER not in raw:
+                          continue
+                      summary=json.loads(raw.split(MARKER,1)[1].splitlines()[0])
+                      contrast=summary.get("captured_creation_time_contrast")
+                      if contrast:
+                          turns.append(dict(round=i,source_refs=contrast["refs"],
+                               older_intervals=contrast["older_last_displayed_age_seconds"],
+                               newer_intervals=contrast["newer_last_displayed_age_seconds"],
+                               account_capture_positive=contrast["account_observed_at_capture"],
+                               displayed_quota_matches=contrast["current_displayed_quota_matches_rejection"]))
+                  creation=[d for d in decisions if d.get("trigger")=="scoped_creation_contrast_continuation"]
+                  chain=[]
+                  for d in creation:
+                      receipt=(d.get("read") or {}).get("receipt") or {}
+                      ref=receipt.get("step")
+                      chain.append(dict(prerequisite=d["prerequisite_receipt"],stage=d["next_context"],
+                         basis=d["creation_basis_refs"],status=d["status"],observed_ref=ref,
+                         visible_turns=[i for i,f in enumerate(shadow,1) if ref in f["visible_refs"]],
+                         cited=ref in cited if ref is not None else False))
+                  row.update(creation_contrast_turns=turns,creation_scoped_chain=chain,
+                             creation_limits="no_attempt_level_history_or_global_X")
+                  row.update(automatic=actual,pre_submit_stalls=len(investigation),
+                             pre_submit_stall_tokens=sum(tokens[i] for i in investigation),
+                             all_stalls=len(stalled),all_stall_tokens=sum(tokens[i] for i in stalled),
+                             signal_rounds=[i for i,f in enumerate(frames,1) if '"same_window_signals"' in f["projection"]],
+                             handoff_rounds=[i for i,f in enumerate(frames,1) if f.get("synthesis_handoff")],
+                             log_roles=[h["roles"] for d in decisions for h in d.get("discovery_log_roles",[])],
+                             template_rounds=[i for i,f in enumerate(frames,1) if '"selector_template_contrast"' in f["projection"]],
+                             aggregate_rounds=[i for i,f in enumerate(frames,1) if '"aggregate_context"' in f["projection"]],
+                             focus_rounds=[i for i,f in enumerate(frames,1) if '"local_evidence_focus"' in f["projection"]],
+                             strong_rounds=[i for i,f in enumerate(frames,1) if '"relative_comparison_advice"' in f["projection"]],
+                             deferred=sum(d.get("status")=="deferred_uncorroborated_service_discovery" for d in decisions),
+                             binding_changes=sum(c.get("condition")=="B" and c.get("after")=="supported"
+                                 for a in results["online_evidence"]["state"]["A"] if a["ref"]<0 for c in a["effect"]["attributed"]))
+              print("NIGHT_AUDIT "+json.dumps(row))
+          PY
+      - name: Distinguish a partial execution from all four completed, without retrying
+        if: always() && steps.score.outcome == 'success'
+        run: python -c 'import json,os,pathlib; assert json.loads((pathlib.Path(os.environ["PAIRED_OUT"])/"verified-summary.json").read_bytes())["complete"]'
+      - name: Remove private runner scratch
+        if: always()
+        run: if [ -n "$PAIRED_OUT" ]; then rm -rf "$PAIRED_OUT"; fi
