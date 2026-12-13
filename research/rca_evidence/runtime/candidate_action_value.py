@@ -90,6 +90,76 @@ def pair_targets(check,pool,remaining,state):
             for pair in live_pairs(state) if any(h in pair for h,k in targets)]
 
 
+MAX_NWAY_BATCH_READS=4
+
+
+def nway_tests(check,pool,remaining,candidate_sets):
+    """Strictly admitted asymmetric local obligations, not expected information gain.
+
+    A concentration on some members can clarify only those conditions.
+    Repeating a measurement for every member, ordinary coverage, aggregate
+    co-observation and unavailable data create no distinguishing priority.
+    Multiple possible batches are separate alternatives, never summed.
+    """
+    by_sig={c.signature:c for c in pool}
+    batches={}
+    for label,goal,candidate,axis in getattr(check,"candidate_groups",()):
+        item=(label,goal,candidate,axis)
+        if (axis not in ("M","L") or check.signature not in goal
+                or not 0<len(goal)<=min(remaining,MAX_NWAY_BATCH_READS)
+                or not goal<=by_sig.keys()
+                or not all(item in getattr(by_sig[s],"candidate_groups",())
+                    and (label,goal) in by_sig[s].read_groups
+                    and (label,goal,axis) in by_sig[s].condition_groups for s in goal)):
+            continue
+        batches.setdefault(goal,set()).add((candidate,axis))
+    tests=[]
+    for group in candidate_sets.get("sets",[]):
+        if group.get("kind")!="bound_local":
+            continue
+        active={x["candidate"]:x for x in group["members"] if x["status"] in ("open","locally_qualified")}
+        if len(active)<2:
+            continue
+        for batch,declared in batches.items():
+            for axis in ("M","L"):
+                tested={h for h,k in declared if h in active and k==axis
+                        and active[h]["conditions"][axis]["verdict"]=="unknown"}
+                untested=active.keys()-tested
+                if not tested or not untested:
+                    continue
+                # A known value from its own verified source is an anchor,
+                # not a different pair count nor proof that causes exclude.
+                known=sorted(h for h in untested
+                             if active[h]["conditions"][axis]["verdict"]=="supported"
+                             and active[h]["conditions"][axis]["positive"])
+                tests.append(dict(scope=group["scope"],condition=axis,
+                    targets=sorted(tested),other_candidates=sorted(untested),
+                    independently_supported_comparators=known,batch=sorted(batch),
+                    coverage="unknown",relation="may_cooccur_not_assumed_exclusive",
+                    interpretation="partial_local_discriminator_not_elimination",
+                    priority=2 if known else 1))
+    return sorted(tests,key=lambda r:(-r["priority"],len(r["batch"]),r["scope"],r["condition"],r["targets"],r["batch"]))
+
+
+def rank_typed(checks,state,remaining,eligible,original,distances):
+    population=state["candidate_sets"]
+    opportunities={c.signature:nway_tests(c,checks,remaining,population)
+                   for c in checks if c.signature in eligible}
+    profile=lambda s:max((x["priority"] for x in opportunities[s]),default=0)
+    selected=original
+    best=max((profile(s) for s in opportunities),default=0)
+    # Equal priority and absence of an admissible discriminator preserve
+    # the prior selection, even if another action covers more candidates.
+    if original in opportunities and best>profile(original):
+        selected=min((s for s in opportunities if profile(s)==best),
+                     key=lambda s:(len(opportunities[s][0]["batch"]),distances[s],s))
+    return dict(previous=original,selected=selected,changed=selected!=original,
+                eligible_actions=len(opportunities),typed_set_count=len(population.get("sets",[])),
+                nway_test_opportunities=opportunities,selected_nway_tests=opportunities.get(selected,[]),
+                status="admitted_partial_discriminator" if best else "no_admitted_typed_discriminator",
+                scope="ordinal_declared_action_priority_not_expected_information_gain_or_candidate_rank")
+
+
 def rank_in_planner(checks,state,remaining,eligible,original,quality,distances):
     """Prefer a feasible candidate-specific test over non-comparative coverage.
 
@@ -98,6 +168,10 @@ def rank_in_planner(checks,state,remaining,eligible,original,quality,distances):
     opportunity can outrank greater ordinary coverage. Do not multiply value
     by the number of model-proposed pairs or claim expected probabilities.
     """
+    if "candidate_sets" in state:
+        return rank_typed(checks,state,remaining,eligible,original,distances)
+    # Backward compatibility for historical callers that only provide
+    # semantic comparison state. Live OnlineLedger always exposes typed sets.
     pool=[c for c in checks if c.signature in eligible]
     pairs=live_pairs(state)
     targets={c.signature:pair_targets(c,checks,remaining,state) for c in pool}
