@@ -74,7 +74,7 @@ def defer_unrelated_discovery(planned, ledger, audit=None):
     entries = ledger.entries
     if not entries or entries[-1]["step"] <= 0:
         return keep("no_new_native_entry")
-    from observation_helpers import resource_type
+    from observation_helpers import resource_type, rows
     import re
     checks = planned[1]
     for check in checks:
@@ -100,9 +100,15 @@ def defer_unrelated_discovery(planned, ledger, audit=None):
                 continue
             if name in args.values():
                 return keep("targeted_read")
-            if (entry["tool"] == "GetResources" and resource_type(args) in {"service","services","svc"}):
-                continue  # an inventory repeats the same Service identity
-            if entry["tool"] in {"GetAlerts","GetErrorLogs","GetRecentLogs","GetResources","GetServiceDependencies"}:
+            if entry["tool"] == "GetResources":
+                # A table cell (age, status, namespace, etc.) is not a
+                # workload identity. Use the typed name column only.
+                if resource_type(args) == "deployments" and args.get("namespace") == ledger.namespace:
+                    raw = ledger.raw(entry["step"])
+                    if isinstance(raw, str) and name in rows(raw, ["NAME", "READY"]):
+                        return keep("deployment_inventory_row")
+                continue
+            if entry["tool"] in {"GetAlerts","GetErrorLogs","GetRecentLogs","GetServiceDependencies"}:
                 raw = ledger.raw(entry["step"])
                 if isinstance(raw, str) and target.search(raw):
                     return keep("mention_in_" + entry["tool"])

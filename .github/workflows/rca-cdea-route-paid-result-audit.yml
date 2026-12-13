@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/rca-cdea-route-paid-result-audit.yml
       - research/rca_evidence/audits/route_paid_readback.py
+      - research/rca_evidence/runtime/test_cdea_local_focus.py
 permissions:
   contents: read
   actions: read

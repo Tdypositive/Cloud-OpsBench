@@ -90,8 +90,14 @@ class LocalFocus(unittest.TestCase):
         self.assertFalse(defer(replace(check, condition_groups=(("test",),))))
         self.assertFalse(defer(replace(check, evidence_refs=(2,))))
         self.assertFalse(defer(replace(check, role="validator_read")))
-        ledger.raw = lambda ref:"name: worker"
+        ledger.entries[-1]["args"] = dict(resource_type="pods",namespace="ns")
+        ledger.raw = lambda ref:"NAME READY LABELS\np 1/1 note=worker"
+        self.assertTrue(defer(check))
+        ledger.entries[-1]["args"]["resource_type"] = "deployment"
+        ledger.raw = lambda ref:"NAME READY AGE\nworker 1/1 3m"
         self.assertFalse(defer(check))
+        ledger.raw = lambda ref:"NAME READY AGE\nother 1/1 worker"
+        self.assertTrue(defer(check))
         ledger.raw = lambda ref:"unrelated"
         ledger.entries.reverse()
         self.assertTrue(defer(check))
