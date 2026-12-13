@@ -204,6 +204,67 @@ def relative_linkage_advice(population, recent, observed):
     return offers[0] if len(offers) == 1 else None
 
 
+def local_evidence_focus(population, recent, observed):
+    """Report new evidence asymmetry within one scope, without suggesting a winner.
+
+    Rejoin each change to the independent end-of-batch verdict. A new binding
+    can make existing mechanism evidence comparable for the first time.
+    """
+    changes = set()
+    for action in recent:
+        ref, effect = action["ref"], action["effect"]
+        if ref not in observed or effect["outcome"] in {"repeat", "unavailable"}:
+            continue
+        for row in effect.get("attributed", ()):
+            if row.get("current_ref_bound", True) and row["before"] != row["after"]:
+                changes.add((row["candidate"], row["condition"], row["after"], ref))
+    if not changes:
+        return None
+
+    views = []
+    for cohort in population["sets"]:
+        if cohort["kind"] != "bound_local" or not cohort.get("scope"):
+            continue
+        members = {m["candidate"]: m["conditions"] for m in cohort["members"]}
+        if len(members) < 2 or len(members) != len(cohort["members"]):
+            continue
+        groups, fresh = {}, set()
+        for name, conditions in sorted(members.items()):
+            if any(f["verdict"] == "conflict" or f.get("source_conflicts")
+                   or (f["positive"] and f["negative"]) for f in conditions.values()):
+                break
+            facts = {}
+            for axis in "BML":
+                finding = conditions[axis]
+                state = finding["verdict"]
+                if state not in ("supported", "refuted"):
+                    continue
+                refs = _refs(finding["positive" if state == "supported" else "negative"], observed)
+                if not refs:
+                    continue
+                changed = [r for r in refs if (name, axis, state, r) in changes]
+                fresh.update(changed)
+                facts[axis] = (state, (changed or refs)[0])
+            if facts.get("B", (None,))[0] != "supported":
+                break
+            key = tuple(facts.get(k, ("unknown",))[0] for k in "ML")
+            groups.setdefault(key, []).append([name, {k:v[1] for k,v in facts.items()}])
+        else:
+            if not fresh or not any("supported" in key for key in groups):
+                continue
+            if len(groups) == 1 and next(iter(groups))[0] != "supported":
+                continue
+            # Equal mechanisms need linkage evidence. Unknown is never a loss.
+            rows = [dict(M=m, L=l, members=items[:2], omitted=len(items[2:]))
+                    for (m,l),items in sorted(groups.items())]
+            views.append(dict(scope=cohort["scope"], evidence=rows,
+                              focus="compare_effect_links" if len({k[0] for k in groups}) == 1
+                              else "compare_mechanisms_and_effects"))
+    if not views:
+        return None
+    return dict(view=views[0], omitted_scopes=len(views)-1)
+
+
 def comparison_update(population, recent, evaluated, observed):
     """Reconsider only receipt-bound changes that still hold at delivery.
 
@@ -257,7 +318,8 @@ def comparison_update(population, recent, evaluated, observed):
                 rows.append(dict(candidate=h, axis=axis, before=change["before"] or "unknown",
                                  after=state, ref=ref, relation=relation, peers=peers[:3],
                                  omitted_peers=max(0, len(peers)-3)))
-    if not rows:
+    focus = local_evidence_focus(population, recent, observed)
+    if not rows and not focus:
         return None
     # Use limited space for witnessed updates. Relative advice, when it
     # qualifies, is separate from the change log and never a score.
@@ -277,4 +339,11 @@ def comparison_update(population, recent, evaluated, observed):
         result["relative_comparison_task"] = ("Reconsider the relative order of this pair or cohort from the cited "
             "current local linkage contrast. A shared receipt is not proof of a shared incident. "
             "Do not use this advice to eliminate hypotheses for the full incident or decide whether to submit.")
+    elif focus:
+        result["local_evidence_focus"] = focus
+        result["task"] = ("Recheck the lead against these scoped [candidate, receipt refs] groups. "
+                          "B binds objects, M supports local mechanisms, L links effects. "
+                          "Compare verified effects and changes. Unknown or omitted is not refuted. "
+                          "Mechanisms may coexist. No rank, exclusion or trigger follows from counts "
+                          "or read order. Keep the original output format.")
     return result

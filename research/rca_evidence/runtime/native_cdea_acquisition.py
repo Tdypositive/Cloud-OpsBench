@@ -52,6 +52,48 @@ def new_native_receipt(ledger,registry):
         observed_identity(e,registry,ledger.namespace)==current for e in ledger.entries[:-1])
 
 
+def defer_unrelated_discovery(planned, ledger):
+    """Yield an optional side search when a different scoped comparison is active.
+
+    Only defer a standalone name-based Service -> Deployment guess. Keep
+    validators, dependency chains, renewed targets and mixed plans intact.
+    This never removes a tool or changes eligibility on the next observation.
+    """
+    groups = (getattr(ledger, "state", {}) or {}).get("candidate_sets", {}).get("sets", [])
+    if not planned or not any(g["kind"] == "bound_local" and len(g["members"]) >= 2
+                              for g in groups):
+        return False
+    entries = ledger.entries
+    if not entries or entries[-1]["step"] <= 0:
+        return False
+    last = entries[-1]
+    from observation_helpers import resource_type
+    import re
+    raw = ledger.raw(last["step"])
+    if not isinstance(raw, str):
+        return False
+    checks = planned[1]
+    for check in checks:
+        if (check.role != "service_workload_discovery" or check.tool != "DescribeResource"
+                or resource_type(check.arguments) != "deployments"
+                or check.condition_groups or check.decision_groups or check.competition_groups
+                or check.candidate_groups or check.candidate_read_capabilities
+                or any(goal != {check.signature} for _,goal in check.read_groups)
+                or not check.evidence_refs or last["step"] in check.evidence_refs):
+            return False
+        name = check.arguments.get("name")
+        if (not name or name in last["args"].values()
+                or re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", raw)):
+            return False
+        # An old Service description alone does not renew a read target.
+        anchors = [e for e in entries if e["step"] in check.evidence_refs]
+        if len(anchors) != len(set(check.evidence_refs)) or not all(
+                e["tool"] == "DescribeResource" and resource_type(e["args"]) in {"service","services","svc"}
+                and e["args"].get("name") == name for e in anchors):
+            return False
+    return bool(checks)
+
+
 class NativeCDEA:
     def __init__(self,ledger,tools,registry,component,rules):
         self.ledger,self.tools,self.registry=ledger,tools,registry
@@ -660,6 +702,12 @@ class NativeCDEA:
                 record["trigger"]="typed_observation_dependency_acquisition"
                 record["preempted_pure_discovery"]=self.pure_discovery_plan(planned)
                 return self._dependency_recovery(record,remaining_models,plan=plan)
+        if (proactive and not recovery and question_continuation is None and comparison_app is None
+                and effect_context_offers is None and not resume_app and self.pure_discovery_plan(planned)
+                and defer_unrelated_discovery(planned, self.ledger)):
+            record["status"] = "deferred_unrenewed_service_discovery"
+            record["deferred_discovery_count"] = len(planned[1])
+            return None
         if question_continuation is not None:
             # Continue only the same freshly re-admitted complete question.
             # Never override a newly appeared native test or broaden a batch.

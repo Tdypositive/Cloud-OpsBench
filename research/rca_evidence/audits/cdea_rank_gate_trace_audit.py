@@ -50,7 +50,8 @@ def examine(population, recent, evaluated, observed):
         row.get("condition") == "L" and row.get("current_ref_bound")
         for receipt in recent for row in receipt["effect"].get("new_local_contrasts", [])
     )
-    records[case_name].append((stages, bool(groups), declared, contrast))
+    records[case_name].append((stages, bool(groups), declared, contrast,
+                               bool(result and result.get("local_evidence_focus"))))
     return result
 
 
@@ -64,6 +65,7 @@ def report(case, responses):
     counts = Counter(s for r in rows for s in r[0])
     result = dict(case=case, recorded_replies=responses, observed_state_prefixes=len(rows),
                   bounded_comparable_prefixes=sum(r[1] for r in rows),
+                  local_focus_prefixes=sum(r[4] for r in rows),
                   delivered_relative_advice_prefixes=sum(r[2] for r in rows),
                   fresh_receipt_attributed_linkage_contrast_prefixes=sum(r[3] for r in rows),
                   reasons_by_prefix_nonexclusive=dict(counts),

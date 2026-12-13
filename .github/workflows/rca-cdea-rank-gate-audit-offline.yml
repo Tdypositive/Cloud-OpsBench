@@ -4,6 +4,7 @@ on:
     branches: [research/rca-cdea-evidence-handles]
     paths:
       - .github/workflows/rca-cdea-rank-gate-audit-offline.yml
+      - research/rca_evidence/audits/cdea_rank_gate_trace_audit.py
       - research/rca_evidence/audits/cdea_request_backend_audit.py
       - research/rca_evidence/audits/test_cdea_request_backend_audit.py
 permissions:
@@ -36,6 +37,7 @@ jobs:
           test "$(git -C frozen rev-parse HEAD)" = 4460b23b2bdb35be3bf81e23d3dc607970412f7d
           git -C updated diff --exit-code 0d1ab34eee602cab20f4a81709c447069653998b HEAD -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' research/rca_evidence/audits/paired_cdea_forensic.py
           python -m pip install -r updated/research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s updated/research/rca_evidence/runtime -p test_cdea_local_focus.py -v
           python -m unittest discover -s updated/research/rca_evidence/audits -p test_cdea_process_metrics.py -q
           echo "REPLAY_DIR=$RUNNER_TEMP/placement-continuation" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
