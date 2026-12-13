@@ -1,0 +1,163 @@
+name: Compare scheduling 66 fifth requests offline
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-scheduling66-ab-preflight.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: updated
+          ref: 231f7d0f437391f8bb21fa5c12d51b32e9f8c59a
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: frozen
+          ref: 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check original Agent, labels, scorer, ASRS and frozen archive helpers
+        run: |
+          test "$(git -C frozen rev-parse HEAD)" = 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          git -C updated diff --exit-code 0d1ab34eee602cab20f4a81709c447069653998b HEAD -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' research/rca_evidence/audits/paired_cdea_forensic.py
+          python -m pip install -r updated/research/rca_evidence/runtime/requirements.txt
+          echo "REPLAY_DIR=$RUNNER_TEMP/placement-continuation" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-private-replay-encrypted
+          run-id: '49103055464'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-refreeze-and-guard-offline-only
+          run-id: '49102384250'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: scheduling66-fifth-request-offline
+          run-id: '49108261319'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/legacy
+      - name: Restore and verify exactly the original replay in its frozen source environment
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/frozen/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight" \
+            python updated/research/rca_evidence/audits/paired_cdea_forensic.py restore "$REPLAY_DIR" > "$REPLAY_DIR/restore.private" 2>&1 || rc=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$REPLAY_DIR/restore.private" || true
+          exit "${rc:-0}"
+      - name: Freeze and encrypt only the fifth request after verified native replay
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/updated/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight:$PWD/updated/research/rca_evidence/audits" \
+            python - > "$REPLAY_DIR/seal.private" 2>&1 <<'PY' || rc=$?
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          import cdea_placement_continuation_replay as replay
+          base=Path(os.environ["REPLAY_DIR"])
+          key=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          if not key.strip() or "\n" in key or "\r" in key:
+              raise ValueError("missing archive credential")
+          original_execute=replay.execute
+          selected=[]
+          case_id="boutique/scheduling/66"
+          def wrap(root,case,dst,**kw):
+              if case!=case_id:
+                  return original_execute(root,case,dst,**kw)
+              transport=kw["sdk"].chat.completions
+              original_create=transport.create
+              def collect(**payload):
+                  selected.append(payload)
+                  return original_create(**payload)
+              transport.create=collect
+              return original_execute(root,case,dst,**kw)
+          replay.execute=wrap
+          replay.privacy_guard(blind=True)
+          replay.replay(base)
+          assert len(selected)==5
+          payload=selected[4]
+          assert set(payload) <= {"model","messages","temperature","max_tokens","response_format"}
+          assert payload["model"]=="qwen3.8-flash" and payload["temperature"]==0 and payload["max_tokens"]==4096
+          assert len(payload["messages"])==1 and payload["messages"][0]["role"]=="user"
+          old,journal=replay.restore_verified_arm(base,case_id)
+          assert len(journal)==5
+          p=payload["messages"][0]["content"]
+          digest=lambda b:hashlib.sha256(b).hexdigest()
+          assert p!=journal[4]["prompt"]
+          meta={"case":case_id,"source_run":49103055464,"revision":"231f7d0f437391f8bb21fa5c12d51b32e9f8c59a",
+                "archived_prefix_replies":4,"request_number":5,"actual_request_verified":True,
+                "original_prompt_sha256":journal[4]["prompt_sha256"],"updated_prompt_sha256":digest(p.encode()),
+                "archived_response_sha256":digest(journal[4]["text"].encode()),
+                "case_snapshot_addition":"verified scoped Deployment and joint placement contrast",
+                "evaluation":"valid native Submit: report top1/top3; any other valid action: continuation; malformed: parse failure",
+                "no_force_submit":True,"no_followup_request":True,"provider_calls":0,
+                "caveat":"historical fixed prefix; integrated revision contrast, not attribution to a single prompt line or new official end-to-end JRA"}
+          contents=(json.dumps({"meta":meta,"payload":payload},sort_keys=True,ensure_ascii=False)+"\n").encode()
+          with tempfile.TemporaryDirectory(dir=base) as h:
+              q=Path(h)
+              legacy=base/"legacy/scheduling66-fifth-request.gpg"
+              assert digest(legacy.read_bytes())=="5a174e3620c4c28675af7b3d6927a3cddf20860e5f1d6bd78a98127d4a5e924a"
+              c=["gpg","--homedir",h,"--batch","--yes","--pinentry-mode","loopback","--passphrase-fd","0"]
+              old_bytes=subprocess.run([*c,"--decrypt",str(legacy)],input=key.encode()+b"\n",stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+              assert digest(old_bytes)=="ed0f6662e693baccf0d7a9aff2238d4c6dce32ce09c587b25530033468f5d523"
+              b=json.loads(old_bytes)
+              assert b["meta"]["source_run"]==meta["source_run"] and b["meta"]["archived_prefix_replies"]==4 and b["meta"]["request_number"]==5
+              prior=b["payload"]; previous_prompt=prior["messages"][0]["content"]
+              assert digest(previous_prompt.encode())=="e89a255e2eaa69e68fd6ade6d91cbe598a6ad37572b876b70ae29a5e02abdd30"
+              assert {k:v for k,v in prior.items() if k!="messages"}=={k:v for k,v in payload.items() if k!="messages"}
+              assert len(prior["messages"])==len(payload["messages"])==1 and prior["messages"][0]["role"]==payload["messages"][0]["role"]=="user"
+              assert previous_prompt!=p
+              assert "candidate_reconsideration" not in previous_prompt and "candidate_reconsideration" in p
+              assert "temporal_observability" not in previous_prompt and "temporal_observability" in p
+              a,=replay.section(previous_prompt)["comparisons"]
+              z,=replay.section(p)["comparisons"]
+              assert {x:a[x] for x in ("captured_nodes","conditions","same_attempt_linkage_verified")}=={x:z[x] for x in ("captured_nodes","conditions","same_attempt_linkage_verified")}
+              meta.update(legacy_revision="8e6004b80beea8d9c28cff2021fd4189c5e92d1c",legacy_prompt_sha256=digest(previous_prompt.encode()),
+                          equal_model_options=True,common_prefix_identical=True,placement_evidence_matched=True,
+                          candidate_reconsideration_only_new=True,temporal_observability_only_new=True,
+                          trial_design="two exact frozen revision-level treatment requests, separately authorized only")
+              contents=(json.dumps({"meta":meta,"payload":payload},sort_keys=True,ensure_ascii=False)+"\n").encode()
+              clear=q/"clear.json"
+              clear.write_bytes(contents)
+              sealed=base/"scheduling66-fifth-request.gpg"
+              cmd=["gpg","--homedir",h,"--batch","--yes","--pinentry-mode","loopback","--passphrase-fd","0"]
+              cmdopt=dict(input=key.encode()+b"\n",stderr=subprocess.DEVNULL,check=True)
+              subprocess.run([*cmd,"--symmetric","--cipher-algo","AES256","--output",str(sealed),str(clear)],stdout=subprocess.DEVNULL,**cmdopt)
+              restored=subprocess.run([*cmd,"--decrypt",str(sealed)],stdout=subprocess.PIPE,**cmdopt).stdout
+              assert restored==contents
+          meta.update(encrypted=True,round_trip_exact=True,encrypted_sha256=digest(sealed.read_bytes()),packet_sha256=digest(contents))
+          (base/"scheduling66-probe-readiness.json").write_text(json.dumps(meta,sort_keys=True)+"\n")
+          print("PROBE_PUBLIC "+json.dumps(meta),flush=True)
+          PY
+          grep -E '^PROBE_PUBLIC \{' "$REPLAY_DIR/seal.private" || true
+          exit "${rc:-0}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scheduling66-fifth-request-ab-offline
+          path: |
+            ${{ env.REPLAY_DIR }}/scheduling66-fifth-request.gpg
+            ${{ env.REPLAY_DIR }}/scheduling66-probe-readiness.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Clear all restored replay and private console files
+        if: always()
+        run: if [ -n "$REPLAY_DIR" ]; then rm -rf "$REPLAY_DIR"; fi
