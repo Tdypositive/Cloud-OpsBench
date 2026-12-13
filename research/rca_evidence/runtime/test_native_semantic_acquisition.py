@@ -257,6 +257,9 @@ class ObservedSignalIndexTest(unittest.TestCase):
         row,=index["rows"]
         self.assertEqual(row["target"],"app/demo")
         self.assertEqual(row["ref"],1)
+        self.assertEqual(row["baseline_comparison"],"validated_aggregate_baseline_current")
+        self.assertEqual(row["timezone"],"unspecified")
+        self.assertEqual(row["quantitative_observation"]["normal_cores"],"0.20")
         self.assertEqual(row["quantitative_observation"]["current_cores"],"0.80")
         self.assertEqual(row["quantitative_observation"]["latency_increases"][0]["current_ms"],"40")
         self.assertEqual(index["scope"],"aggregate_observations_not_causal_proof")
@@ -299,6 +302,7 @@ class ObservedSignalIndexTest(unittest.TestCase):
         index=observed_signal_index(ledger)
         self.assertEqual(index["status"],"conflicting_observations")
         self.assertEqual(index["conflict_refs"],[1,2])
+        self.assertEqual(index["baseline_comparison"],"unknown")
         self.assertEqual(index["rows"],[])
 
     def test_unavailable_or_malformed_is_not_negative_evidence(self):
@@ -311,6 +315,41 @@ class ObservedSignalIndexTest(unittest.TestCase):
         ledger=self.ledger()
         add(ledger,"GetAlerts",{},"unparseable")
         self.assertIsNone(observed_signal_index(ledger))
+
+    def test_node_baseline_is_scoped_and_never_merged(self):
+        from native_semantic_acquisition import observed_signal_index
+        ledger=self.ledger()
+        metric="NETWORK_QUALITY_DEGRADED [TCP Retransmission] | Normal=0.10retrans -> Current=1.20retrans"
+        row=self.row("node-x",[metric],"Node")
+        other=dict(row,time_range="2025-12-26 03:00:00 ~ 2025-12-26 03:02:00",
+                   evidence=[metric.replace("1.20","9.00")])
+        malformed=self.row("node-y",[metric.replace("1.20retrans","1.20%")],"Node")
+        service=self.row("node-x",[metric],"Service")
+        self.alert(ledger,[row,other,malformed,service])
+        a,b,c,d=observed_signal_index(ledger)["rows"]
+        self.assertEqual((a["target"],a["ref"],a["timezone"]),("node/node-x",1,"unspecified"))
+        self.assertEqual(a["baseline_comparison"],"validated_aggregate_baseline_current")
+        self.assertEqual(a["tcp_retransmission_not_loss_rate"],dict(normal="0.10",current="1.20",unit="retrans"))
+        self.assertNotEqual(a["window"],b["window"])
+        self.assertEqual(b["tcp_retransmission_not_loss_rate"]["current"],"9.00")
+        for unverified in (c,d):
+            self.assertEqual(unverified["baseline_comparison"],"unknown")
+            self.assertNotIn("tcp_retransmission_not_loss_rate",unverified)
+        ambiguous=self.ledger()
+        self.alert(ambiguous,[row,dict(row,evidence=other["evidence"])])
+        self.assertTrue(all(r["baseline_comparison"]=="unknown"
+                            and "tcp_retransmission_not_loss_rate" not in r
+                            for r in observed_signal_index(ambiguous)["rows"]))
+
+    def test_numeric_node_annotations_bounded_without_losing_observed_rows(self):
+        from native_semantic_acquisition import observed_signal_index,MAX_SIGNAL_ROWS
+        ledger=self.ledger()
+        metric="NETWORK_QUALITY_DEGRADED [TCP Retransmission] | Normal=0.00retrans -> Current=1.00retrans"
+        self.alert(ledger,[self.row("node-"+str(i),[metric],"Node") for i in range(MAX_SIGNAL_ROWS+1)])
+        index=observed_signal_index(ledger)
+        self.assertEqual(len(index["rows"]),MAX_SIGNAL_ROWS+1)
+        self.assertEqual(sum("tcp_retransmission_not_loss_rate" in row for row in index["rows"]),MAX_SIGNAL_ROWS)
+        self.assertEqual(index["additional_retransmission_comparisons_not_indexed"],1)
 
     def test_validated_rows_are_complete_even_above_former_limit(self):
         from native_semantic_acquisition import observed_signal_index,MAX_SIGNAL_ROWS

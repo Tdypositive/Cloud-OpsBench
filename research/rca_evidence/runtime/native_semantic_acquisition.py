@@ -6,6 +6,7 @@ speculative workload discovery. No assessment, M/L/X promotion, or stop
 decision is performed here. No unobserved source path may be guessed.
 """
 from dataclasses import replace
+import re
 from advisor_plan import admit_read_batch
 
 
@@ -101,6 +102,33 @@ def evidence_index(ledger):
 
 
 MAX_SIGNAL_ROWS=8
+RETRANSMISSION = re.compile(r"NETWORK_QUALITY_DEGRADED \[TCP Retransmission\] \| Normal=([0-9]{1,12}(?:\.[0-9]{1,12})?)retrans -> Current=([0-9]{1,12}(?:\.[0-9]{1,12})?)retrans(?: \([^()]*\))?")
+
+
+def alert_comparison_context(ledger):
+    """Attach comparisons only to intact, unambiguous alert rows."""
+    from collections import Counter
+    from asrs_performance import performance_context
+    from observation_helpers import decode_log
+
+    context=performance_context(ledger,observable=True)
+    rows=[dict(row) for row in context["rows"]]
+    if context["status"]=="observed_aggregate" and not context["source_conflicts"]:
+        identities=Counter((row["target"],row["window"]) for row in rows)
+        data=decode_log(ledger.raw(context["source_ref"]))
+        for row,source in zip(rows,data["alerts"],strict=True):
+            if identities[(row["target"],row["window"])]!=1:
+                continue
+            if "cpu_signal" in row:
+                row["baseline_comparison"]="validated_aggregate_baseline_current"
+            if not row["target"].startswith("node/"):
+                continue
+            lines=[line for line in source["evidence"]
+                   if line.startswith("NETWORK_QUALITY_DEGRADED [TCP Retransmission]")]
+            if len(lines)==1 and (match:=RETRANSMISSION.fullmatch(lines[0])):
+                row["retransmission"]=dict(normal=match[1],current=match[2],unit="retrans")
+                row["baseline_comparison"]="validated_aggregate_baseline_current"
+    return dict(context,rows=rows)
 
 
 def observed_signal_index(ledger):
@@ -111,15 +139,14 @@ def observed_signal_index(ledger):
     limitations. Unclassified rows remain unclassified; absent categories
     are not negatives. Do not combine rows or infer cross-source alignment.
     """
-    from asrs_performance import performance_context
-    context=performance_context(ledger,observable=True)
+    context=alert_comparison_context(ledger)
     observed={e["step"]: e for e in ledger.entries
               if e.get("status")=="observed" and not e.get("error")
               and e.get("tool")=="GetAlerts" and not e.get("args")}
     conflicts=sorted(set(context.get("source_conflicts",())) & observed.keys())
     if conflicts:
         return {"scope":"aggregate_observations_not_causal_proof",
-                "status":"conflicting_observations",
+                "status":"conflicting_observations","baseline_comparison":"unknown",
                 "conflict_refs":conflicts[:MAX_SIGNAL_ROWS],
                 "additional_conflict_refs":max(0,len(conflicts)-MAX_SIGNAL_ROWS),
                 "rows":[],"additional_rows":0}
@@ -127,19 +154,35 @@ def observed_signal_index(ledger):
     if ref not in observed or not context["rows"]:
         return None
     rows=[]
+    projected_retransmission=0
+    omitted_retransmission=0
     for row in context["rows"]:
         item={k:row[k] for k in ("target","window","timezone","categories")}
         item["ref"]=ref
         # Values come from the existing strict metric parser. A quantitative
         # indication is not a validated local mechanism or its causal effect.
         if "cpu_signal" in row:
-            item["quantitative_observation"]=row["cpu_signal"]
+            item["baseline_comparison"]=row.get("baseline_comparison","unknown")
+            if "baseline_comparison" in row or "scoped_alert_limits" in row:
+                item["quantitative_observation"]=row["cpu_signal"]
+        if "tcp_retransmission" in row["categories"]:
+            if "retransmission" not in row:
+                item.setdefault("baseline_comparison","unknown")
+            elif projected_retransmission<MAX_SIGNAL_ROWS:
+                item["tcp_retransmission_not_loss_rate"]=row["retransmission"]
+                item["baseline_comparison"]=row["baseline_comparison"]
+                projected_retransmission+=1
+            else:
+                omitted_retransmission+=1
         if "scoped_alert_limits" in row:
             item["scoped_alert_limits"]=row["scoped_alert_limits"]
         rows.append(item)
-    return {"scope":"aggregate_observations_not_causal_proof",
-            "status":context["status"],"rows":rows,
-            "additional_rows":max(0,len(context["rows"])-len(rows))}
+    index={"scope":"aggregate_observations_not_causal_proof",
+           "status":context["status"],"rows":rows,
+           "additional_rows":max(0,len(context["rows"])-len(rows))}
+    if omitted_retransmission:
+        index["additional_retransmission_comparisons_not_indexed"]=omitted_retransmission
+    return index
 
 
 def observed_signal_prompt(ledger,*,compact=False):
@@ -159,7 +202,9 @@ def observed_signal_prompt(ledger,*,compact=False):
             "or network-delay measurement. Application latency is not network round-trip time. "
             "Inspect incident scope and competing mechanisms before inferring a fault type or object. "
             "Do not infer a deployed execution path, cross-source time alignment or per-object "
-            "measurement from aggregate values. Preserve uncertainty where the observations "
+            "measurement from aggregate values. Baseline/current in one alert row is not a time series, "
+            "observed onset, a configuration change or recovery. The alert window timezone is unspecified. "
+            "Preserve uncertainty where the observations "
             "cannot distinguish explanations. Use the original action/output protocol.\n"
             +json.dumps(index,ensure_ascii=False,separators=(",",":")))
 

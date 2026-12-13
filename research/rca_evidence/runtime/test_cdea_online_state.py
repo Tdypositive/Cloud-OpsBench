@@ -3,6 +3,7 @@ import unittest
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
+from cdea_prompt_context import render_cdea_context
 from cdea_online_state import OnlineLedger, PAUSE, MARKER, POLICY, verify_delivery, transitions
 from test_asrs_code_defect import add
 import test_cdea_diagnostic_goals as goal
@@ -14,8 +15,9 @@ class OnlineStateTests(unittest.TestCase):
         self.fx.setUp()
         self.ledger=OnlineLedger("boutique")
         self.view={"admitted_options":[], "conditional_comparison_option":None}
-        self.acq=NS(registry=self.fx.registry,tools=NS(remaining=10),
-                    material_frontier=lambda:self.view,recovery_frontier=lambda:"admitted")
+        self.acq=NS(registry=self.fx.registry,tools=NS(remaining=10), records=[],
+                    material_frontier=lambda:self.view,recovery_frontier=lambda:"admitted",
+                    local_evidence_context=lambda **kw:"")
         self.stalled={"explain_network_scope_and_mechanism"}
 
     def alerts(self, value="0.70"):
@@ -42,10 +44,19 @@ class OnlineStateTests(unittest.TestCase):
 
     def test_signal_has_no_threshold_or_mechanism_credit(self):
         self.alerts("8.49")
-        self.assertIn("8.49",self.ledger.project(self.acq,4,set()))
+        def prompt():
+            return self.ledger.project(self.acq,4,set())+render_cdea_context(self.ledger,self.acq)
+        self.assertEqual(prompt().count("8.49"),1)
+        self.assertEqual(prompt().count("tcp_retransmission_not_loss_rate"),1)
         self.assertTrue(all(v["M"]=="unknown" for v in self.ledger.state["V"].values()))
+        self.alerts("8.49")
+        self.assertEqual(self.ledger.state["P"]["kind"],"repeat")
+        self.assertEqual(prompt().count("8.49"),1)
         self.alerts("0.70")
-        self.assertNotIn("8.49",self.ledger.project(self.acq,4,set()))
+        conflicted=prompt()
+        self.assertNotIn("8.49",conflicted)
+        self.assertNotIn("0.70",conflicted)
+        self.assertIn('"baseline_comparison":"unknown"',conflicted)
         self.assertTrue(self.ledger.state["conflicts"])
 
     def test_failed_and_duplicate_not_credited(self):

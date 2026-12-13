@@ -1,16 +1,15 @@
 """Versioned online view over actual tool receipts. No scores or stopping authority."""
 from hashlib import sha256
 import json
-import re
 
-from asrs_performance import performance_context
+from native_semantic_acquisition import alert_comparison_context
 from asrs_snapshot import evaluate_snapshot_candidates
 from cdea_diagnostic_goals import diagnostic_questions
 from evidence_ledger import EvidenceLedger
 from incident_path_witness import directed_paths
 from performance_code_scope import ledger_source_scope
 from network_scope import placement_context
-from observation_helpers import action_key, decode_log
+from observation_helpers import action_key
 from cdea_candidate_sets import build_sets, bounded_view, connectivity_readback, POLICY as CANDIDATE_SET_POLICY
 
 POLICY = "online_evidence_v1"
@@ -19,7 +18,6 @@ PAUSE = ("The tracked comparison is unchanged and the planner offers no material
          "Set that line of inquiry aside until a distinguishing observation or path appears. "
          "Investigate other explanations only on independent evidence. Keep unresolved alternatives explicit. "
          "This does not establish truth or authorize submission.")
-METRIC = re.compile(r"NETWORK_QUALITY_DEGRADED \[TCP Retransmission\] \| Normal=([0-9]{1,12}(?:\.[0-9]{1,12})?)retrans -> Current=([0-9]{1,12}(?:\.[0-9]{1,12})?)retrans(?: \([^()]*\))?")
 
 
 def digest(value):
@@ -27,19 +25,8 @@ def digest(value):
 
 
 def alert_facts(ledger):
-    ctx = performance_context(ledger, observable=True)
-    ref = ctx["source_ref"]
-    facts = [dict(row, ref=ref) for row in ctx["rows"]]
-    if ctx["status"] == "observed_aggregate":
-        # Only match rows in the original fully validated, ordered envelope.
-        data = decode_log(ledger.raw(ref))
-        for item, source in zip(facts, data["alerts"], strict=True):
-            if not item["target"].startswith("node/"):
-                continue
-            lines = [s for s in source["evidence"] if s.startswith("NETWORK_QUALITY_DEGRADED [TCP Retransmission]")]
-            if len(lines) == 1 and (m := METRIC.fullmatch(lines[0])):
-                item["retransmission"] = dict(normal=m[1], current=m[2], unit="retrans")
-    return facts, ctx["source_conflicts"]
+    ctx = alert_comparison_context(ledger)
+    return [dict(row, ref=ctx["source_ref"]) for row in ctx["rows"]], ctx["source_conflicts"]
 
 
 def evaluate(rows):
@@ -255,11 +242,6 @@ class OnlineLedger(EvidenceLedger):
                        if x.get("measurement_provenance")=="uncaptured_or_failed_indistinguishable"]
             if ambiguous:
                 summary["connectivity_provenance_unknown"]=ambiguous[-3:]
-            signals = [dict(target=f["target"],window=f["window"],ref=f["ref"],**f["retransmission"])
-                       for f in self.state["F"] if "retransmission" in f]
-            if signals:
-                summary["tcp_retransmission_not_loss_rate"] = signals[:8]
-                summary["omitted_signals"] = max(0,len(signals)-8)
             mapped={h["canonical_identity"]:self.state["V"][h["canonical_identity"]]
                     for h in self.state.get("semantic",{}).get("H_proposed",{}).values()
                     if h.get("canonical_status")=="mapped"}

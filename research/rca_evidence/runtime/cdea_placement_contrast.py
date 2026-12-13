@@ -203,6 +203,11 @@ def comparisons(ledger,evaluated):
             basis_refs=sorted(set().union(*(witness[k] for k in seen if seen[k]))),
             same_attempt="unknown", initiating_change="unknown",
             removal_effect="displayed_predicates_only_not_observed_recovery")
+        view["temporal_observability"] = dict(
+            capability="no_validated_acquisition_path",
+            unknown=["pre_incident_state","triggering_change","attempt_time_node_state",
+                     "effective_pod_affinity","observed_recovery"],
+            basis_refs=sorted(set().union(*witness.values())))
         views.append(view)
     return views
 
@@ -220,5 +225,7 @@ def render(ledger,evaluated,pending=None):
             "bound Deployment template. A node not blocked by the displayed predicates is not "
             "verified schedulable. Joint coverage does not make any one blocker sufficient; a "
             "template mismatch is not an observed effective Pod rule or same-attempt symptom "
-            "linkage. A pending input is optional investigation context, not a cause ranking or "
+            "linkage. No validated history is available to this planner for these unknowns; "
+             "the observation order, event age and displayed predicate removal do not establish a trigger or recovery. "
+             "A pending input is optional investigation context, not a cause ranking or "
             "an instruction to accept or submit.")

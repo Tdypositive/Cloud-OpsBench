@@ -127,7 +127,18 @@ class PlacementContinuationTests(unittest.TestCase):
             self.assertFalse(contrast["effective_pod_affinity_verified"])
             self.assertFalse(contrast["same_attempt_linkage_verified"])
             self.assertFalse(contrast["global_exclusion_verified"])
-            self.assertNotIn("fixture-0",render_cdea_context(eng.ledger,eng).split(SECTION,1)[1])
+            # A registry name or the age printed in the FailedScheduling event
+            # is not a validated source of same-attempt or historical state.
+            eng.registry["GetHistory"]=NS(args_schema=None)
+            prompt=render_cdea_context(eng.ledger,eng).split(SECTION,1)[1]
+            self.assertNotIn("fixture-0",prompt)
+            self.assertNotIn("GetHistory",prompt)
+            temporal=json.JSONDecoder().raw_decode(prompt)[0]["comparisons"][0]["temporal_observability"]
+            self.assertEqual(temporal["capability"],"no_validated_acquisition_path")
+            self.assertEqual(set(temporal["unknown"]),
+                             {"pre_incident_state","triggering_change","attempt_time_node_state",
+                              "effective_pod_affinity","observed_recovery"})
+            self.assertEqual(temporal["basis_refs"],[-4,-3,1,2,3])
             self.assertEqual(eng.ledger.state["V"]["node_affinity_mismatch@app/sample"],
                              dict(B="supported",M="supported",L="unknown",X="unknown"))
             self.assertIsNone(acquisition(eng))
