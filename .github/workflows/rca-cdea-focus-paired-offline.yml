@@ -1,0 +1,55 @@
+name: CDEA local comparison and discovery paired offline preflight
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths:
+      - .github/workflows/rca-cdea-focus-paired-offline.yml
+      - research/rca_evidence/preflight/focus_cdea_paired_preflight.py
+permissions:
+  contents: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  FROZEN: 527a176ff957825eb7b5e6b53c81637d375723e4
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 527a176ff957825eb7b5e6b53c81637d375723e4
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Protect original Agent, data and scoring
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
+          git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code 0d1ab34eee602cab20f4a81709c447069653998b "$FROZEN" -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py'
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - name: Freeze known development pair and verify true native entrypoints with offline fixtures
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/focus-paired"
+          PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight" \
+            python launcher/research/rca_evidence/preflight/focus_cdea_paired_preflight.py --out "$out"
+          python pinned/research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focus-paired-offline-plan
+          path: |
+            ${{ runner.temp }}/focus-paired/cohort.json
+            ${{ runner.temp }}/focus-paired/plan.json
+            ${{ runner.temp }}/focus-paired/analysis-controls.json
+            ${{ runner.temp }}/focus-paired/offline-verification.json
+          if-no-files-found: error
+          retention-days: 30
