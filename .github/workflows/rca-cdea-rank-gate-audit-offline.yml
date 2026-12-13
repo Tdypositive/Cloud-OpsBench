@@ -1,8 +1,11 @@
-name: Audit CDEA rank gate on five known frozen cases
+name: Audit CDEA rank gate and request correlation on five frozen cases
 on:
   push:
     branches: [research/rca-cdea-evidence-handles]
-    paths: ['.github/workflows/rca-cdea-rank-gate-audit-offline.yml']
+    paths:
+      - .github/workflows/rca-cdea-rank-gate-audit-offline.yml
+      - research/rca_evidence/audits/cdea_request_backend_audit.py
+      - research/rca_evidence/audits/test_cdea_request_backend_audit.py
 permissions:
   contents: read
   actions: read
@@ -55,6 +58,13 @@ jobs:
           PYTHONPATH="$PWD/frozen/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight" \
             python updated/research/rca_evidence/audits/paired_cdea_forensic.py restore "$REPLAY_DIR" > "$REPLAY_DIR/restore.private" 2>&1 || rc=$?
           grep -E '^(GATE_PUBLIC|AUDIT_(PUBLIC|ERROR)) \{' "$REPLAY_DIR/restore.private" || true
+          exit "${rc:-0}"
+      - name: Audit request-to-backend correlation without new reads
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/updated/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight:$PWD/updated/research/rca_evidence/audits" \
+            python updated/research/rca_evidence/audits/cdea_request_backend_audit.py "$REPLAY_DIR/runs" "$PWD/updated" > "$REPLAY_DIR/request.private" 2>&1 || rc=$?
+          grep -E '^REQUEST_PUBLIC \{' "$REPLAY_DIR/request.private" || true
           exit "${rc:-0}"
       - name: Replay fixed replies through the updated actual native treatment
         run: |
@@ -127,6 +137,15 @@ jobs:
           assert read(runs/"plan.json")["plan_id"]=="c0969d3588a272d133c3e197e4002eb8f41ddea6d90e58f8fc88a5e413e8dcf0"
           print(json.dumps({"archive_byte_hashes_verified":len(actual),"complete_arms":2,"provider_requests":0}))
           PY
+      - name: Audit request-to-backend correlation without new reads
+        run: |
+          umask 077
+          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/preflight:$PWD/research/rca_evidence/audits"
+          python -m unittest discover -s research/rca_evidence/audits -p test_cdea_request_backend_audit.py -q
+          dir="$RUNNER_TEMP/candidate-final-audit"
+          python research/rca_evidence/audits/cdea_request_backend_audit.py "$dir/runs" "$PWD" > "$dir/request.private" 2>&1 || rc=$?
+          grep -E '^REQUEST_PUBLIC \{' "$dir/request.private" || true
+          exit "${rc:-0}"
       - name: Replay original archived responses through actual updated native CDEA entrypoint
         run: |
           umask 077
