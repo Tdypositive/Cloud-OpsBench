@@ -7,7 +7,43 @@ Only prompt representation changes; planner and stopping remain untouched.
 from copy import deepcopy
 
 
-def scope_comparison(question, verdicts):
+DIRECT_CHANNELS = {
+    "path_scoped_network_delay":"path_delay",
+    "path_scoped_packet_loss_rate":"path_loss_rate",
+    "executed_request_path":"executed_path",
+}
+
+
+def _verified_path_views(question, observations):
+    """Render independently validated path records, not raw logs or model claims.
+
+    This projection is deliberately not a validator or registry capability.
+    Current native acquisition supplies no such network-path records. If a
+    trusted validator supplies records in future, enforce the presentation
+    boundary as well: same incident window/basis, visible receipt identity,
+    scoped node and per-channel validation. A measurement is not causal proof.
+    """
+    window=question.get("window")
+    basis=set(question.get("basis_refs",[]))
+    nodes=set(question.get("node_comparison",{}).get("origins",{}))
+    capabilities=question.get("observability",{}).get("direct_discriminators",{})
+    rows={}
+    for record in observations:
+        if not isinstance(record,dict):
+            continue
+        channel,node=record.get("channel"),record.get("node")
+        refs=record.get("refs")
+        if (not isinstance(window,str) or record.get("window")!=window or node not in nodes
+                or type(record.get("incident_ref")) is not int or record["incident_ref"] not in basis
+                or channel not in DIRECT_CHANNELS or capabilities.get(channel)!="verified_observation"
+                or record.get("status")!="verified_in_scope"
+                or not isinstance(refs,list) or not refs or any(type(ref) is not int or ref==0 for ref in refs)):
+            continue
+        rows.setdefault((node,DIRECT_CHANNELS[channel]),set()).update(refs)
+    return rows
+
+
+def scope_comparison(question, verdicts, *, verified_path_observations=()):
     """Project each observed or relation-derived location on the same basis."""
     q=deepcopy(question)
     if q.get("goal")!="explain_network_scope_and_mechanism":
@@ -16,14 +52,19 @@ def scope_comparison(question, verdicts):
     origins=comparison.get("origins",{})
     placement=q.get("placement",{})
     alert_refs=q.get("basis_refs",[])
+    path_views=_verified_path_views(q,verified_path_observations)
+    configured=q.get("observability",{}).get("direct_discriminators",{})
     rows=[]
     for node in sorted(origins):
         basis=origins[node]
         direct="tcp_retransmission" in basis
-        apps=sorted(x.partition(":")[2] for x in basis if x.startswith("placement_of:"))
+        apps=sorted({x.partition(":")[2] for x in basis if x.startswith("placement_of:")})
         candidates={cause:verdicts.get(cause+"@"+node,{k:"unknown" for k in "BMLX"})
                     for cause in sorted(comparison.get("mechanisms_to_compare",[]))}
+        path_refs={alias:sorted(path_views[node,alias]) for alias in DIRECT_CHANNELS.values()
+                   if (node,alias) in path_views}
         rows.append(dict(location=node,
+            incident_path_refs=path_refs,
             observed_here={"tcp_retransmission":alert_refs} if direct else {},
             related_affected_objects=[dict(app=app,alert_refs=alert_refs,
                  placement_refs=placement.get("basis_refs",[])) for app in apps],
@@ -34,10 +75,16 @@ def scope_comparison(question, verdicts):
     q["location_comparison"]={
         "rows":rows,
         "same_observation_basis":True,
+        "direct_evidence_status":{
+            alias:("verified_same_window_input" if any((node,alias) in path_views for node in origins)
+                   else "no_validated_source" if configured.get(channel)=="no_validated_acquisition_path"
+                   else "unknown")
+            for channel,alias in DIRECT_CHANNELS.items()
+        },
         "unresolved_affected_objects":sorted(app for app in set(q.get("latency_scopes",[]))
                                              if not placement.get("app_nodes",{}).get(app)),
-        "interpretation":"observed_here is a signal, related_affected_objects is placement, neither is fault attribution; empty means no such observed input, not refutation",
-        "comparison_task":"Compare each location using both signal origin and affected-object relations. Identify evidence distinguishing fault origin from symptom location. Do not rank by signal presence, counts, magnitude or placement alone."
+        "interpretation":"Signal origin, affected placement and same-incident path observations are distinct; none alone proves cause. TCP retransmission is not measured loss or delay; missing is not refutation.",
+        "comparison_task":"Contrast path delay and path loss separately. Without a validated discriminator, leave them unresolved; do not repeat equivalent checks or rank locations by signal, counts or placement."
     }
     # Keep all direct discriminator, placement availability and unmodeled tool
     # fields; the static channel catalogue repeats the native tool descriptions.
