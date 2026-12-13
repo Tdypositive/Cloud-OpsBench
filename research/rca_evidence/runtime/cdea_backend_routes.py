@@ -40,6 +40,23 @@ def endpoint_list(value):
     return endpoints if len(set(endpoints))==len(endpoints) else []
 
 
+def predicate_distinctions(matched):
+    """Report only verified mixed values, never extrapolate to all endpoints."""
+    rows=[]
+    for name,field in (("selector_match","selector_matches"),
+                       ("target_port_vs_ready_probe","ready_probe_port_matches"),
+                       ("protocol_vs_ready_probe","ready_probe_protocol_matches")):
+        yes=[x for x in matched if x[field] is True]
+        no=[x for x in matched if x[field] is False]
+        if not yes or not no:
+            continue
+        rows.append(dict(predicate=name,pattern="mixed_across_bound_backends",
+                         matching=[x["pod"] for x in yes[:3]],
+                         different=[x["pod"] for x in no[:3]],
+                         refs=sorted({r for x in yes[:3]+no[:3] for r in x["refs"]})))
+    return rows
+
+
 def backend_routes(ledger, *, private_join=False):
     observed=usable_refs(ledger)
     rows=[(entry, raw) for entry,raw in observed_rows(ledger) if entry["step"] in observed]
@@ -112,6 +129,7 @@ def backend_routes(ledger, *, private_join=False):
              captured_endpoint_count=len(endpoints),matched_endpoint_count=len(matched),
              unmatched_endpoint_count=len(endpoints)-len(matched),
              inspected_backends=matched[:6],omitted_inspected_backends=max(0,len(matched)-6),
+             predicate_distinctions=predicate_distinctions(matched),
              request_execution="unverified",listener_inventory="unverified",
              global_exclusion="not_inferred")
         if private_join:
@@ -130,3 +148,30 @@ def route_delta(current, previous, limit=2):
         state[key]=current[key]
     return dict(changed=[dict(app=k,**current[k]) for k in changed],
                 withdrawn=withdrawn,withdrawal_means="earlier_endpoint_mapping_no_longer_verified"),state
+
+def endpoint_read_effect(previous, current, receipt, pod):
+    """Distinguish mere mapping progress from new local comparative evidence."""
+    result=dict(status="no_new_backend_binding",receipt_ref=receipt.get("step"),
+                new_local_predicates=[],request_linkage="unverified",
+                scope="captured_backend_configuration_not_path_or_causal_acceptance")
+    if receipt.get("status")!="observed" or receipt.get("error"):
+        return dict(result,status="unavailable")
+    ref=receipt["step"]
+    rows=[]
+    for app, after in current.items():
+        before=previous.get(app)
+        if not before or before["service_ref"]!=after["service_ref"]:
+            continue
+        chosen=[b for b in after["inspected_backends"] if b["pod"]==pod and ref in b["refs"]]
+        if not chosen or any(b["pod"]==pod for b in before["inspected_backends"]):
+            continue
+        old={r["predicate"] for r in before["predicate_distinctions"]}
+        predicates=[r["predicate"] for r in after["predicate_distinctions"]
+                    if r["predicate"] not in old and ref in r["refs"]
+                    and pod in r["matching"]+r["different"]]
+        rows.append((app,predicates))
+    if len(rows)==1:
+        app,predicates=rows[0]
+        return dict(result,app=app,new_local_predicates=predicates,
+                    status="new_replica_local_contrast" if predicates else "mapping_only")
+    return result

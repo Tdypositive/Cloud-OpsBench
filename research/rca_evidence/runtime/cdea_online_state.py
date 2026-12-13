@@ -264,6 +264,8 @@ class OnlineLedger(EvidenceLedger):
                 summary["backend_route_limit"]=(
                     "Each match is an address and port in this captured Service configuration, "
                     "not proof of traffic, complete endpoint or listener coverage, or a request failure. "
+                    "A mixed predicate means the replica configurations differ; it does not mean a "
+                    "listener is missing or identify the replica that handled the request. "
                     "Do not generalize one backend's findings to unmatched endpoints or another request.")
             ambiguous=[dict(ref=x["ref"],status=x["measurement_provenance"]) for x in recent
                        if x.get("measurement_provenance")=="uncaptured_or_failed_indistinguishable"]

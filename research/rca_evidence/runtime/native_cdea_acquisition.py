@@ -761,6 +761,10 @@ class NativeCDEA:
             record["diagnostic_question"]=question
             record["question_batch"]=sorted(question_group)
             record["selected_basis"]["diagnostic_question"]=question
+        endpoint_before=None
+        if chosen.role=="endpoint_backend_discovery":
+            from cdea_backend_routes import backend_routes, endpoint_read_effect
+            endpoint_before=backend_routes(self.ledger,private_join=True)
         record["selected_signature"]=chosen.signature
         read=self._dispatch(record,remaining_models,{"tool":chosen.tool,"arguments":args})
         if read is None:
@@ -770,6 +774,9 @@ class NativeCDEA:
         attach_action_feedback(record,self.ledger)
         nway=record["selected_basis"].get("nway_tests",[])
         receipt=read.get("receipt") or {}
+        if endpoint_before is not None:
+            record["endpoint_read_effect"]=endpoint_read_effect(
+                endpoint_before,backend_routes(self.ledger,private_join=True),receipt,args["name"])
         feedback=record.get("actual_diagnostic_effect")
         record["candidate_read_outcome"]=dict(
             declared_direct_potential="direct_discriminator" in record["selected_basis"]["cdea_read_capability_kinds"],

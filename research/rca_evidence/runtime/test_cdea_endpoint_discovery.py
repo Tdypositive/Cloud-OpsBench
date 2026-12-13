@@ -37,11 +37,13 @@ class CDEAEndpointDiscoveryTests(unittest.TestCase):
                      dict(namespace=ns,resource_type="pods",output_wide=output_wide),HEADER+rows))
 
     def test_native_dispatch_reads_exact_pod_and_updates_backend_mapping(self):
-        for correct_ip in (True,False):
-            with self.subTest(correct_ip=correct_ip):
+        for correct_ip,mixed in ((True,False),(True,True),(False,False)):
+            with self.subTest(correct_ip=correct_ip,mixed=mixed):
                 f=self.fixture()
                 target="10.0.0.2" if correct_ip else "10.0.0.3"
                 raw=f.running.replace("app-rs-p","app-rs-q").replace("10.0.0.1",target)
+                if mixed:
+                    raw=raw.replace("8080","9090")
                 attempts=[]
                 def execute(tool,args):
                     attempts.append((tool,args))
@@ -63,6 +65,18 @@ class CDEAEndpointDiscoveryTests(unittest.TestCase):
                 detailed,=packet["captured_backend_routes"]["changed"]
                 self.assertEqual(detailed["matched_endpoint_count"],2 if correct_ip else 1)
                 self.assertEqual(detailed["request_execution"],"unverified")
+                effect,=[r["endpoint_read_effect"] for r in e.records if "endpoint_read_effect" in r]
+                self.assertEqual(effect["status"],"new_replica_local_contrast" if mixed else
+                                 "mapping_only" if correct_ip else "no_new_backend_binding")
+                self.assertEqual(effect["request_linkage"],"unverified")
+                self.assertEqual(effect["new_local_predicates"],["target_port_vs_ready_probe"] if mixed else [])
+                if mixed:
+                    row,=detailed["predicate_distinctions"]
+                    self.assertEqual(row["matching"],["app-rs-p"])
+                    self.assertEqual(row["different"],["app-rs-q"])
+                    self.assertIn(effect["receipt_ref"],row["refs"])
+                else:
+                    self.assertEqual(detailed["predicate_distinctions"],[])
                 self.assertIsNone(endpoint_discovery_plan(f.ledger,self.registry))
 
     def test_duplicate_ip_foreign_scope_malformed_or_conflicting_inventory_deny_followup(self):
