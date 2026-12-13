@@ -614,6 +614,18 @@ class NativeCDEA:
         record.update(status=read["status"],read=read)
         from diagnostic_effect import attach_action_feedback
         attach_action_feedback(record,self.ledger)
+        nway=record["selected_basis"].get("nway_tests",[])
+        if nway:
+            goal=nway[0]
+            receipt=read.get("receipt") or {}
+            record["nway_execution"]=dict(
+                declared_batch=goal["batch"],executed_first=chosen.signature,
+                remaining_for_re_admission=[s for s in goal["batch"] if s!=chosen.signature],
+                observed_ref=receipt.get("step"),
+                observed_status=receipt.get("status"),
+                complete_batch_receipt_returned=(len(goal["batch"])==1
+                    and receipt.get("status")=="observed" and not receipt.get("error")),
+                scope="nominal_obligation_replan_before_any_followup_not_verified_discrimination")
         if decision.get("contrast_priority"):
             from cdea_contrast import observe
             record["contrast_return"] = observe(self.ledger, chosen, read, decision["contrast_priority"])
