@@ -128,6 +128,108 @@ jobs:
                       for v in effect["attributed"] if v["condition"] in ("M","L")]
               selected_targets={(h,row["condition"]) for h in row["targets"]}
               actual_mapped=[v for v in actual if (v["candidate"],v["condition"]) in selected_targets]
+              # Actual private receipt -> ordered booleans and counts only.
+              import re,yaml
+              from urllib.parse import urlsplit
+              from asrs_workload import (app_pods,bound_pod,secret_context,captured_credential_failure,
+                                        image_failure,startup_conditions)
+              from asrs_scheduling import observed_rows,same_read
+              from evidence_ledger import deployment_manifest
+              app=arguments["app_name"]
+              ns=ledger.namespace
+              visible=observed_rows(ledger)
+              pods=app_pods(ledger,app,state="Pending")
+              info={}
+              bound,pod=bound_pod(ledger,app,pods[0],visible,info) if len(pods)==1 else (None,None)
+              pod=pod or ""
+              manifest_rows=[(e["step"],raw) for e,raw in visible
+                             if e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app]
+              manifest_ref,raw=same_read(manifest_rows)
+              same_receipt=(manifest_ref==ref and isinstance(raw,str)
+                            and hashlib.sha256(raw.encode()).hexdigest()==target["readbacks"][0]["sha256"])
+              try:
+                  docs=list(yaml.safe_load_all(raw)) if isinstance(raw,str) else []
+                  parsed_yaml=bool(docs)
+              except yaml.YAMLError:
+                  docs,parsed_yaml=[],False
+              scoped=[d for d in docs if isinstance(d,dict) and d.get("kind")=="Deployment"
+                      and isinstance(d.get("metadata"),dict)
+                      and d["metadata"].get("name")==app and d["metadata"].get("namespace")==ns
+                      and isinstance(d.get("spec"),dict)]
+              spec=deployment_manifest(raw,ns,app) if isinstance(raw,str) else None
+              template=(spec or {}).get("template")
+              template_spec=template.get("spec") if isinstance(template,dict) else None
+              entries=template_spec.get("imagePullSecrets",[]) if isinstance(template_spec,dict) else None
+              valid_entries=isinstance(entries,list) and all(isinstance(x,dict) and isinstance(x.get("name"),str) for x in entries)
+              containers=template_spec.get("containers") if isinstance(template_spec,dict) else None
+              observed_images=re.findall(r"(?m)^[ \t]+Image:[ \t]*(\S+)[ \t]*$",pod)
+              matched_image=(isinstance(containers,list) and len(containers)==1 and isinstance(containers[0],dict)
+                             and observed_images==[containers[0].get("image")])
+              context=secret_context(ledger,app,pod,bound,{}) if bound and bound.positive else {}
+              mechanisms,image_limit=image_failure(pod)
+              allows_anonymous_path=not mechanisms and image_limit=="unclassified_or_ambiguous_pull_error"
+              image=observed_images[0] if len(observed_images)==1 else ""
+              registry=image.split("/",1)[0].lower() if "/" in image else ""
+              explicit_registry=bool(registry and ("." in registry or ":" in registry or registry=="localhost"))
+              lines=[l for l in pod.splitlines() if re.match(r"\s*Warning\s+Failed\s+",l) and 'Failed to pull image "' in l]
+              same_image_count=0
+              anonymous_401_count=0
+              same_registry_https_401_count=0
+              for line in lines:
+                  hit=re.search(r'Failed to pull image "([^"]+)": (.+)',line)
+                  if not hit or hit[1]!=image:
+                      continue
+                  same_image_count+=1
+                  auth=re.search(r"\bfailed to authorize:\s*failed to fetch anonymous token:\s*unexpected status from GET request to (https?://\S+): 401 Unauthorized\s*$",hit[2],re.I)
+                  if not auth:
+                      continue
+                  anonymous_401_count+=1
+                  try:
+                      url=urlsplit(auth[1])
+                      if url.scheme=="https" and url.netloc.lower()==registry and not url.username and not url.password:
+                          same_registry_https_401_count+=1
+                  except ValueError:
+                      continue
+              actual_validator_pass=captured_credential_failure(pod,context)
+              reached=[]
+              def gate(phase,name,value):
+                  reached.append(dict(phase=phase,predicate=name,passed=bool(value)))
+              gate("mapping","one_pending_pod_bound_to_active_workload",len(pods)==1 and bound and bound.positive)
+              gate("mapping","exact_observed_same_app_receipt",same_receipt)
+              gate("prerequisite","named_retrieval_warning_exists",context.get("warning_names"))
+              gate("prerequisite","yaml_parses",parsed_yaml)
+              gate("prerequisite","one_exact_deployment_namespace_and_name",len(scoped)==1 and spec is not None)
+              gate("prerequisite","template_pod_spec_is_mapping",isinstance(template_spec,dict))
+              gate("prerequisite","pull_secret_reference_list_well_formed",valid_entries)
+              gate("prerequisite","template_matches_single_observed_container_image",matched_image)
+              gate("prerequisite","retrieval_warning_matches_template_reference",context.get("template_warning_match"))
+              gate("prerequisite","one_effective_matched_reference",context.get("single_referenced_secret"))
+              gate("validation","no_current_presence_counterwitness",not context.get("current_present_refs"))
+              gate("validation","no_manifest_source_conflict",not context.get("source_conflicts"))
+              gate("validation","waiting_pull_state_and_no_conflicting_classified_failure",allows_anonymous_path)
+              gate("validation","explicit_configured_registry",explicit_registry)
+              gate("validation","same_image_failed_attempts_nonempty_and_complete",bool(lines) and same_image_count==len(lines))
+              gate("validation","all_same_image_attempts_are_anonymous_401",bool(lines) and anonymous_401_count==len(lines))
+              gate("validation","all_anonymous_401_are_same_registry_https",bool(lines) and same_registry_https_401_count==len(lines))
+              gate("validation","original_captured_credential_validator_passed",actual_validator_pass)
+              original,_=startup_conditions(ledger,dict(root_cause="missing_image_pull_secret",fault_object="app/"+app),observable=True)
+              after=ledger.state["V"][row["targets"][0]]
+              assert after["M"]==original.mechanism.verdict.value and after["L"]==original.linkage.verdict.value
+              assert actual_validator_pass==all(x["passed"] for x in reached[:-1])
+              first_failure=next((x for x in reached if not x["passed"]),None)
+              predicate_report=dict(first_failed=first_failure,checks=reached,
+                  counts=dict(observed_same_app_manifests=len(manifest_rows),yaml_documents=len(docs),
+                      exact_scoped_deployments=len(scoped),named_warning_count=len(context.get("warning_names",[])),
+                      valid_template_references=len(entries) if valid_entries else None,
+                      matched_warning_references=len(context.get("matched_names",[])),
+                      observed_inventory_reads=context.get("inventory_observed_count",0),
+                      current_presence_counterwitnesses=len(context.get("current_present_refs",[])),
+                      failed_pull_attempts=len(lines),same_image_failed_attempts=same_image_count,
+                      anonymous_401_attempts=anonymous_401_count,same_registry_https_401_attempts=same_registry_https_401_count),
+                  original_validator_passed=actual_validator_pass,
+                  prior={k:before[row["targets"][0]][k] for k in "BML"},
+                  after={k:after[k] for k in "BML"},label_reads=0,provider_calls=0)
+              (out/"startup-predicate-check.json").write_text(json.dumps(predicate_report,sort_keys=True,indent=2)+"\n")
               report=dict(case=case,prefix_receipts_matched=True,label_reads=0,provider_calls=0,
                   exact_admitted_callback=dict(tool=tool,scope=arguments,sha256=target["readbacks"][0]["sha256"]),
                   explicitly_tested_axis=row["condition"],cohort_size=target["cohort_size"],
@@ -141,13 +243,14 @@ jobs:
           (out/"opportunity-readback.json").write_text(json.dumps(report,sort_keys=True,indent=2)+"\n")
           print(json.dumps(report,sort_keys=True))
           PY
-          cat "$READINESS_DIR/opportunity-readback.json"
+          cat "$READINESS_DIR/opportunity-readback.json" "$READINESS_DIR/startup-predicate-check.json"
       - uses: actions/upload-artifact@v4
         with:
           name: paired-cdea-preflight-verification-only
           path: |
             ${{ env.READINESS_DIR }}/reporting-readiness.json
             ${{ env.READINESS_DIR }}/opportunity-readback.json
+            ${{ env.READINESS_DIR }}/startup-predicate-check.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private raw outputs
