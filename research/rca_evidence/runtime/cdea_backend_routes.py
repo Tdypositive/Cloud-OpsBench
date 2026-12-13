@@ -5,7 +5,7 @@ dispatch a read, assume listener coverage, or infer missing replicas.
 """
 from ipaddress import ip_address
 
-from asrs_scheduling import descriptions, observed_rows, same_read
+from asrs_scheduling import observed_rows, same_read
 from asrs_workload import (app_pods, bound_pod, declared_ready_ports, ready_pod,
                            service_port, top_field)
 from cdea_candidate_sets import usable_refs
@@ -40,14 +40,14 @@ def endpoint_list(value):
     return endpoints if len(set(endpoints))==len(endpoints) else []
 
 
-def backend_routes(ledger):
+def backend_routes(ledger, *, private_join=False):
     observed=usable_refs(ledger)
     rows=[(entry, raw) for entry,raw in observed_rows(ledger) if entry["step"] in observed]
     ns=ledger.namespace
     canonical={}
     provenance={}
     pod_addresses={}
-    services={}
+    services=set()
     for e,raw in rows:
         args=e["args"]
         identity=(action_key(e["tool"],args),e["observation_sha256"])
@@ -59,14 +59,19 @@ def backend_routes(ledger):
         kind=resource_type(args)
         if kind=="pods" and (ip:=address(top_field(raw,"IP"))):
             pod_addresses.setdefault(ip,set()).add(name)
-        if kind=="services":
-            services[name]=True
+        if kind in ("service","services","svc"):
+            services.add(name)
     found={}
     for app in sorted(services):
         replicas=app_pods(ledger,app,state="Running")
-        if len(replicas)<2:
+        if len(replicas)<(1 if private_join else 2):
             continue
-        service_ref,service=same_read(descriptions(rows,ns,"services",app))
+        # Include malformed/conflicting responses for the same named
+        # scoped request when deciding whether the Service is stable.
+        service_ref,service=same_read([(e["step"],raw) for e,raw in rows
+            if e["tool"]=="DescribeResource" and e["args"].get("namespace")==ns
+            and e["args"].get("name")==app
+            and resource_type(e["args"]) in ("service","services","svc")])
         if not service or not named(service,ns,app):
             continue
         route=service_port(service)
@@ -109,6 +114,9 @@ def backend_routes(ledger):
              inspected_backends=matched[:6],omitted_inspected_backends=max(0,len(matched)-6),
              request_execution="unverified",listener_inventory="unverified",
              global_exclusion="not_inferred")
+        if private_join:
+            found["app/"+app]["unmatched_target_addresses"]=sorted(
+                {ip for ip,port in endpoints if port==target_port and ip not in bound})
     return found
 
 

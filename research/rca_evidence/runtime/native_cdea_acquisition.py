@@ -152,7 +152,7 @@ class NativeCDEA:
         # Only explicitly untyped discovery is lower priority. An unknown
         # role or even an identity-test obligation must retain precedence.
         return bool(planned and planned[1] and all(
-            c.role in {"component_discovery","service_workload_discovery","performance_workload_discovery"}
+            c.role in {"component_discovery","service_workload_discovery","performance_workload_discovery","endpoint_backend_discovery"}
             and not (c.condition_groups or c.decision_groups or c.competition_groups)
             for c in planned[1]))
 
@@ -414,6 +414,9 @@ class NativeCDEA:
         if question is not None:
             goal,plan=question
             return ("CDEA diagnostic question: "+goal,plan[1],plan[2]),len(deferred)
+        if planned is None:
+            from cdea_endpoint_discovery import endpoint_discovery_plan
+            planned=endpoint_discovery_plan(self.ledger,self.registry)
         return planned,len(deferred)
 
     def _material_recovery_checks(self,checks):
