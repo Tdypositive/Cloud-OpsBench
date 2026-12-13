@@ -116,6 +116,7 @@ def stage(out):
             content=fix(content,'        assert row["status"]=="accept" and row["model_accounting"]["status_counts"]=={"received":1}',
                 '        assert row["status"]==("abstain" if arm=="native_cdea_asrs" else "accept")\n'
                 '        assert row["model_accounting"]["status_counts"]=={"received":1}')
+            content=fix(content,'        for arm in ("native_baseline","native_cdea"):','        for arm in ("native_cdea","native_cdea_asrs"):')
         (out / name).write_text(content)
     (out / "night_anchor.py").write_text("PRIOR = " + repr(PRIOR) + "\n")
 
