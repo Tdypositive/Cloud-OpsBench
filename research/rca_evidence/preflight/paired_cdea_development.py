@@ -110,7 +110,6 @@ def scan_case(root,case,native,rt):
     from native_cdea_acquisition import NativeCDEA
     from cdea_mechanism_context import mechanism_pool
     from cdea import advice_decision
-    from candidate_action_value import obligations
 
     _,category,_=case.split("/")
     namespace=native.DEFAULT_NAMESPACE["boutique"]
@@ -175,18 +174,17 @@ def scan_case(root,case,native,rt):
             for row in offers:
                 prospective.append((0,tuple(row["batch"]),row["condition"],
                     len(row["targets"])+len(row["other_candidates"])))
-        strict_available=any(x[0]==0 for x in prospective)
         # Typed singleton or complete M/L group is weaker than an admitted
         # N-way contrast but still a relevant separate mechanism stratum.
         for first in sorted(feasible):
             c=by[first]
-            groups=sorted({tuple(sorted(goal)) for _,goal,_,axis in c.candidate_groups
-                           if axis in ("M","L") and first in goal and goal<=by.keys()
-                           and 1<=len(goal)<=4})
-            for group in groups:
-                for _,axis in obligations(c,checks,SETTINGS["tools"]):
-                    if axis in ("M","L"):
-                        prospective.append((1,group,axis,0))
+            for label,goal,candidate,axis in c.candidate_groups:
+                key=(label,goal,candidate,axis)
+                if (axis in ("M","L") and first in goal and goal<=by.keys() and 1<=len(goal)<=4
+                        and all(key in by[x].candidate_groups
+                            and (label,goal) in by[x].read_groups
+                            and (label,goal,axis) in by[x].condition_groups for x in goal)):
+                    prospective.append((1,tuple(sorted(goal)),axis,0))
         for tier,group,axis,size in sorted(set(prospective)):
             if tier==1 and first_observed_ml is not None:
                 continue # keep remaining probe budget for later strict opportunity
@@ -322,6 +320,25 @@ def main(root,out):
         max_group_readbacks_per_case=GROUP_PROBES_PER_CASE,mutations_rejected=rejected,
         purpose="mechanism_enriched_development_not_population_estimate",
         plan_id=obj["plan_id"],revision=obj["code_revision"],planned=envelope(obj))
+    controls=dict(plan_id=obj["plan_id"],comparison="native_cdea minus native_baseline",paired_unit="case",
+        primary="official Top1 JRA: exact joint object and fault type",secondary=[
+          "official Top1 CA and FA", "correct/wrong/uncompleted per arm", "chargeable model/tool calls",
+          "provider input/output/total tokens with usage coverage denominator",
+          "invalid actions; native vs auto acquisition; valid candidate span user/reference stages",
+          "admitted M/L opportunity vs observed discriminator; Top3 exact pair only supplementary"],
+        failure_handling=[
+          "Publish status and actual completed/scored arms out of six. Missing, stopped, malformed, provider failure, and scored incorrect are separate.",
+          "Primary paired comparison only on both genuinely completed and officially scored cases; report common denominator plus complete planned matrix, no selective dropping.",
+          "For each paired case show native→CDEA change as gain/loss/same and report JRA counts before percentage.",
+          "Report planned-denominator partial-identification bounds for each arm: lower=known correct/3; upper=(known correct+uncompleted or unscored)/3.",
+          "No automatic retries, case replacement or extra arms. Do not treat failure to fetch as refutation.",
+        ],
+        spending=dict(paid_authorized=False,provider_calls=0,total_hard_token_cap="not approved; new explicit approval and verified guard required",
+          nominal_call_ceiling_per_arm=200,diagnosis_output_limit_request_setting=4096,
+          notes="Nominal per-run/provider settings do not establish a cumulative paid cap."),
+        inference="Mechanism-enriched development pilot; not population improvement, optimal ranking or incremental ASRS evidence.")
+    write(out/"analysis-controls.json",controls)
+    status["analysis_controls_sha256"]=hashlib.sha256((out/"analysis-controls.json").read_bytes()).hexdigest()
     write(out/"plan.json",obj)
     write(out/"selection-summary.json",status)
     write(out/"bounded-candidate-scan.json",scans)
