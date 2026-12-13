@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   paired-experiment:
-    if: github.run_attempt == 1 && github.event.before == 'fe093f8544df4c9b2f13691703e367a0d1301a83' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '0e382360d76b781965e83136b655cc484596b23b' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -19,7 +19,7 @@ jobs:
       OPENAI_API_KEY: ''
       DASHSCOPE_API_KEY: ''
       RCA_OVERNIGHT_LEDGER: ''
-      CDEA_AUTHORIZED_BASE: fe093f8544df4c9b2f13691703e367a0d1301a83
+      CDEA_AUTHORIZED_BASE: 0e382360d76b781965e83136b655cc484596b23b
       FROZEN: 527a176ff957825eb7b5e6b53c81637d375723e4
     steps:
       - uses: actions/checkout@v4
@@ -52,9 +52,10 @@ jobs:
         run: |
           test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
           git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
-          git -C launcher diff --exit-code fe093f8544df4c9b2f13691703e367a0d1301a83 HEAD -- research/rca_evidence/preflight/route_cdea_live_guard.py research/rca_evidence/preflight/route_cdea_live_reporting.py research/rca_evidence/preflight/route_cdea_guard_preflight.py research/rca_evidence/preflight/paired_cdea_execution_preflight.py
-          git -C launcher diff --exit-code fe093f8544df4c9b2f13691703e367a0d1301a83 HEAD -- research/rca_evidence/preflight
+          git -C launcher diff --exit-code 0e382360d76b781965e83136b655cc484596b23b HEAD -- research/rca_evidence/preflight/route_cdea_live_guard.py research/rca_evidence/preflight/route_cdea_live_reporting.py research/rca_evidence/preflight/route_cdea_guard_preflight.py research/rca_evidence/preflight/paired_cdea_execution_preflight.py
+          git -C launcher diff --exit-code 0e382360d76b781965e83136b655cc484596b23b HEAD -- research/rca_evidence/preflight
           python launcher/research/rca_evidence/preflight/stage_focus_guard.py staged
+          python staged/focus_empty_start.py
           python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
           python pinned/research/rca_evidence/runtime/native_main_experiment.py preflight --plan frozen-plan/plan.json
           python - <<'PY'
@@ -76,7 +77,7 @@ jobs:
           PY
           echo "PAIRED_OUT=$RUNNER_TEMP/authorized-paired-cdea" >> "$GITHUB_ENV"
           echo "PYTHONPATH=$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight" >> "$GITHUB_ENV"
-      - name: Confirm no earlier claim and independently round-trip replay encryption
+      - name: Verify prior zero-request claim and independently round-trip replay encryption
         env:
           CDEA_LEDGER_TOKEN: ${{ github.token }}
           CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
