@@ -196,6 +196,7 @@ def relative_linkage_advice(population, recent, observed):
                            comparison_scope=list(cohort["scope"]),consider_ahead=lead,
                            contrast_against=alternatives,new_distinguishing_refs=changed,
                            shared_linkage_refs=contrast,
+                           same_incident_identity="unverified",
                            limit="relative_to_these_validated_candidates_only_not_global_exclusion_or_submit"))
     # Multiple independently qualifying cohorts need more scope resolution,
     # not a tie-break based on incidental ordering, counts or cost.
@@ -273,5 +274,6 @@ def comparison_update(population, recent, evaluated, observed):
     if relative is not None:
         result["relative_comparison_advice"] = relative
         result["relative_comparison_task"] = ("Reconsider the relative order of this pair or cohort from the cited "
-            "current linkage contrast. It does not rank other candidates or decide whether to submit.")
+            "current local linkage contrast. A shared receipt is not proof of a shared incident. "
+            "Do not use this advice to eliminate hypotheses for the full incident or decide whether to submit.")
     return result

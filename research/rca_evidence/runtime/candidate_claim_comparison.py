@@ -66,3 +66,31 @@ def comparison_delta(rows, delivered, limit=3):
         del new[key]
     return dict(changed=changed[:limit],withdrawn=[list(k) for k in removed[:limit]],
                 pending=max(0,len(changed)-limit)+max(0,len(removed)-limit)),new
+
+def local_counterevidence(candidates, questions, observed, limit=4):
+    """A snapshot finding can explain withdrawal, never incident elimination."""
+    rows=[]
+    for h in sorted(set(candidates)):
+        question=questions.get(h,{})
+        for axis in "BML":
+            f=question.get("conditions",{}).get(axis,{})
+            verdict=f.get("verdict")
+            if verdict=="refuted":
+                refs=f.get("negative",())
+            elif verdict=="conflict":
+                refs=(*f.get("source_conflicts",()),*f.get("positive",()),*f.get("negative",()))
+            else:
+                continue
+            refs=sorted({ref for ref in refs if type(ref) is int and ref in observed})
+            if refs:
+                rows.append(dict(candidate=h,axis=axis,verdict=verdict,refs=refs[:3],
+                                 validator=question.get("validator"),local_scope=question.get("scope")))
+    return rows[:limit]
+
+
+def withdrawal_context(withdrawn, questions, observed):
+    """A missing, conflicted or inactive pair is no longer a prompt comparison."""
+    return [dict(candidates=list(pair),status="comparison_no_longer_displayed",
+                 current_local_counterevidence=local_counterevidence(pair,questions,observed),
+                 same_incident="unverified",global_exclusion="not_inferred")
+            for pair in dict.fromkeys(tuple(pair) for pair in withdrawn)]

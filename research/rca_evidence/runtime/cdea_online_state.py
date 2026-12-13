@@ -75,6 +75,7 @@ class OnlineLedger(EvidenceLedger):
         self.previous_claim_comparisons = {}
         self.previous_scope_reconsideration = {}
         self.last_stalled_comparison = None
+        self.last_stalled_candidates = ()
         self.last_typed_candidate_view = None
 
     def semantic_view(self):
@@ -260,20 +261,32 @@ class OnlineLedger(EvidenceLedger):
                 summary["semantic_candidates_no_longer_proposed"]=removed[:4]
                 summary["semantic_updates_omitted"]=max(0,len(changed)-4)+max(0,len(removed)-4)
                 summary["semantic_update_limit"]="Candidate verdicts are not proof of a model interpretation or a stopping instruction."
-            from candidate_claim_comparison import comparison_delta
+            from candidate_claim_comparison import comparison_delta, withdrawal_context
             comparison,self.previous_claim_comparisons=comparison_delta(
                 self.state.get("semantic",{}).get("claim_comparisons",[]),self.previous_claim_comparisons)
-            if comparison["changed"] or comparison["withdrawn"]:
+            withdrawn=comparison["withdrawn"]
+            if comparison["changed"] or withdrawn:
                 summary["candidate_claim_comparison"]=comparison
                 summary["comparison_limit"]="Shared citation sources do not distinguish candidates by themselves; separately cited sources are not verified independent support. Compare actual source details and execution conditions."
             if not self.state.get("semantic",{}).get("claim_comparisons"):
                 from candidate_checkpoint import comparison as candidate_comparison
                 contrast = candidate_comparison(self.state)
                 if contrast is None:
+                    if self.last_stalled_candidates:
+                        withdrawn = withdrawn + [list(self.last_stalled_candidates)]
+                    self.last_stalled_candidates = ()
                     self.last_stalled_comparison = None
                 elif mode == "pause_unchanged" and digest(contrast) != self.last_stalled_comparison:
                     summary["stalled_candidate_comparison"] = contrast
                     self.last_stalled_comparison = digest(contrast)
+                    self.last_stalled_candidates = tuple(r["candidate"] for r in contrast["rows"])
+            if withdrawn:
+                summary["candidate_comparison_withdrawal"]=withdrawal_context(
+                    withdrawn, self.state["Q"], usable_refs(self))
+                summary["comparison_withdrawal_limit"]=(
+                    "Withdrawal ends a prompt comparison, not a diagnosis. A snapshot finding applies "
+                    "only to its validated object, mechanism or local effect; it does not prove "
+                    "an alternate cause or rule one out for the full incident.")
             from cdea_scope_comparison import reconsideration, deliver_reconsiderations
             reconsideration_rows=reconsideration(self,recent,self.state["comparisons"])
             reconsider,omitted=deliver_reconsiderations(reconsideration_rows,self.previous_scope_reconsideration)

@@ -1,5 +1,10 @@
 import unittest
-from candidate_claim_comparison import claim_comparisons,comparison_delta
+from candidate_claim_comparison import claim_comparisons,comparison_delta,withdrawal_context
+import json
+from types import SimpleNamespace as NS
+
+from cdea_online_state import OnlineLedger, MARKER
+
 
 
 def candidate(obj,mech,spans):
@@ -58,3 +63,42 @@ class ClaimComparisonTests(unittest.TestCase):
         delta,cursor=comparison_delta([],cursor)
         self.assertEqual(len(delta["withdrawn"]),2)
         self.assertEqual(cursor,{})
+
+    def test_withdrawal_exposes_only_live_independent_local_refs(self):
+        a,b = sorted(h["canonical_identity"] for h in self.semantic["H_proposed"].values())
+        rows = {a:dict(scope=["captured_route"],validator="snapshot_service",conditions={
+                       "L":dict(verdict="refuted",negative=[0,1,99])}),
+                b:dict(scope=None,validator="uncovered",conditions={
+                       "M":dict(verdict="unknown",negative=[1])})}
+        row, = withdrawal_context([[a,b]],rows,{1})
+        self.assertEqual(row["status"],"comparison_no_longer_displayed")
+        self.assertEqual(row["same_incident"],"unverified")
+        self.assertEqual(row["global_exclusion"],"not_inferred")
+        e, = row["current_local_counterevidence"]
+        self.assertEqual((e["candidate"],e["axis"],e["refs"],e["local_scope"]),
+                         (a,"L",[1],["captured_route"]))
+        self.assertEqual(withdrawal_context([[a,b]],{},set())[0]["current_local_counterevidence"],[])
+
+    def test_actual_prompt_preserves_scope_of_withdrawn_pair(self):
+        ledger=OnlineLedger("demo")
+        ledger.append(NS(step_id=1,action_name="GetAlerts",action_input={},
+                         observation="fixture observation",error=None))
+        acquisition=NS(tools=NS(remaining=5),registry={})
+        def project():
+            body=ledger.project(acquisition,5,set())
+            return json.JSONDecoder().raw_decode(body.split(MARKER,1)[1])[0]
+        pair,=claim_comparisons(self.semantic,self.values)
+        ledger.state["semantic"]={"claim_comparisons":[pair]}
+        self.assertIn("candidate_claim_comparison",project())
+        a,b=pair["candidates"]
+        ledger.state["semantic"]={"claim_comparisons":[]}
+        ledger.state["Q"][b]=dict(scope=["fixture_scope"],validator="fixture_validator",
+            conditions={"L":dict(verdict="refuted",negative=[1])})
+        packet=project()
+        row,=packet["candidate_comparison_withdrawal"]
+        self.assertEqual(row["candidates"],[a,b])
+        self.assertEqual(row["current_local_counterevidence"][0]["axis"],"L")
+        self.assertIn("not a diagnosis",packet["comparison_withdrawal_limit"])
+        self.assertNotIn("candidate_comparison_withdrawal",project())
+        self.assertEqual(ledger.state["Q"][b]["conditions"]["L"]["verdict"],"refuted")
+        self.assertEqual(acquisition.tools.remaining,5)
