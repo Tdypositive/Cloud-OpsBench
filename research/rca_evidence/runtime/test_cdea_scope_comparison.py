@@ -54,8 +54,8 @@ class ScopeComparisonTests(unittest.TestCase):
         cases=[record,record,dict(record,refs=[5],window="other"),
                dict(record,refs=[6],incident_ref=10),dict(record,refs=[7],node="node/elsewhere"),
                dict(record,refs=[8],channel="path_scoped_packet_loss_rate"),
-               dict(record,refs=[9],status="candidate_report")]
-        view=scope_comparison(q,self.ledger.state["V"],verified_path_observations=cases)["location_comparison"]
+               dict(record,refs=[9],status="candidate_report"),dict(record,refs=[99])]
+        view=scope_comparison(q,self.ledger.state["V"],verified_path_observations=cases,admitted_path_refs=range(1,10))["location_comparison"]
         self.assertEqual(view["direct_evidence_status"],dict(path_delay="verified_same_window_input",
                                     path_loss_rate="no_validated_source",executed_path="no_validated_source"))
         self.assertEqual(view["rows"][0]["incident_path_refs"],{})
