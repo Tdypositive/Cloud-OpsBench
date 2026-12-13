@@ -3,6 +3,7 @@
 No prompt edits, no additional model calls, no admission into verified F/Q/V.
 """
 from copy import deepcopy
+from evidence_span_handles import menu_line
 from hashlib import sha256
 from semantic_fact_proposals import MARKER, evaluate_thought, candidate_view, parse_protocol
 from semantic_fact_state import PROMPT_MARKER
@@ -41,15 +42,17 @@ class SemanticShadow:
         self.pending = None
         self.frames = []
 
-    def capture(self, step_id, prompt, ledger, projected_history, automatic):
+    def capture(self, step_id, prompt, ledger, projected_history, automatic, *, spans=None):
         if self.pending is not None:
             raise ValueError("Unconsumed semantic shadow request")
-        self.pending = (step_id, prompt, visible_receipts(ledger, projected_history, automatic))
+        if spans and (PROMPT_MARKER not in prompt or menu_line(spans) not in prompt.splitlines()):
+            raise ValueError("Evidence span menu was not delivered")
+        self.pending = (step_id, prompt, visible_receipts(ledger, projected_history, automatic),deepcopy(spans))
 
     def consume(self, step):
         if self.pending is None:
             raise ValueError("Missing semantic shadow request")
-        step_id, prompt, visible = self.pending
+        step_id, prompt, visible, spans = self.pending
         self.pending = None
         if step.step_id != step_id or step.prompt != prompt:
             raise ValueError("Semantic shadow request mismatch")
@@ -59,12 +62,12 @@ class SemanticShadow:
         if recovered:
             thought=parsed["semantic_tail"]
         marker = isinstance(thought,str) and any(line.startswith(MARKER) for line in thought.splitlines())
-        result = evaluate_thought(thought, visible)
+        result = evaluate_thought(thought, visible, spans)
         protocol,_ = parse_protocol(thought)
         if parsed.get("type") != "tool":
             protocol = "native_unparsed"
         self.frames.append(dict(step=step_id, prompt_sha256=sha256(prompt.encode()).hexdigest(),
-            visible_refs=sorted(visible), parsed=parsed.get("type")=="tool",
+            visible_refs=sorted(visible), offered_evidence_spans=len(spans or {}), parsed=parsed.get("type")=="tool",
             proposal_block_present=marker, protocol_status=protocol,
             protocol_requested=PROMPT_MARKER in prompt, terminal_sidecar_recovered=recovered, **result))
         return self.frames[-1]
