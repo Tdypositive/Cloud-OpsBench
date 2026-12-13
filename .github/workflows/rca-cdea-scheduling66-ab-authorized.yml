@@ -1,0 +1,202 @@
+name: Authorized matched scheduling 66 two-request probe
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-scheduling66-ab-authorized.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: rca-scheduling66-231f7d0-ab-once
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.run_attempt == 1 && github.event.before == '04be1cc48364f263180b9f052396005a606dd1b0' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 231f7d0f437391f8bb21fa5c12d51b32e9f8c59a
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore pinned plan and parser prerequisites
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = 231f7d0f437391f8bb21fa5c12d51b32e9f8c59a
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: scheduling66-fifth-request-offline
+          run-id: '49108261319'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/s66ab/old
+      - uses: actions/download-artifact@v4
+        with:
+          name: scheduling66-fifth-request-ab-offline
+          run-id: '49114666906'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/s66ab/new
+      - name: Verify both frozen packets and send at most one request per arm
+        env:
+          PROBE_GIT: ${{ github.token }}
+          PROBE_PROVIDER: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          PROBE_ARCHIVE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime" python - <<'PY'
+          import base64, hashlib, json, os, pathlib, subprocess, tempfile
+          import httpx
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+
+          def classify(obj, parser):
+              choices=obj["choices"]
+              assert isinstance(choices,list) and len(choices)==1
+              choice=choices[0]; reply=choice["message"].get("content")
+              parsed=parser.parse(reply) if isinstance(reply,str) else {}
+              outcome={"classification":"invalid_or_unfinished"}
+              if choice.get("finish_reason")=="stop" and parsed.get("type")=="tool":
+                  name=parsed.get("action_name")
+                  if name=="Submit":
+                      val=parsed.get("action_input") or {}
+                      if not parser.validate_submit_payload(val):
+                          # This immutable official pair is used only after the response.
+                          gold=json.loads(pathlib.Path("pinned/process-label/boutique/scheduling/66/milestone.json").read_bytes())["result"]
+                          assert (gold["fault_object"],gold["root_cause"])==("app/emailservice","node_affinity_mismatch")
+                          preds=val["top_3_predictions"]
+                          hit=[i+1 for i,x in enumerate(preds) if (x.get("fault_object"),x.get("root_cause"))==(gold["fault_object"],gold["root_cause"])]
+                          first=preds[0].get("root_cause")
+                          allowed={"node_affinity_mismatch","node_cordon_mismatch","taint_toleration_mismatch","node_selector_mismatch","cpu_capacity_mismatch","memory_capacity_mismatch","pod_anti_affinity_conflict"}
+                          outcome=dict(classification="valid_submit_payload_not_executed",correct_pair_rank=hit[0] if hit else None,
+                              top1_type=first if first in allowed else "other",top3_size=len(preds),historical_correct_pair_rank=2)
+                  else:
+                      known={"SelectSymptom","GetAlerts","GetResources","DescribeResource","GetClusterConfiguration","GetAppYAML","GetErrorLogs","GetServiceDependencies","CheckNodeServiceStatus","CheckServiceConnectivity","ListCodeFiles","GetSourceCode"}
+                      outcome=dict(classification="non_submit_action_not_executed",proposed_action=name if name in known else "other")
+              return outcome
+
+          def main():
+              repo="Tdypositive/Cloud-OpsBench"
+              branch="research/rca-cdea-evidence-handles"
+              route="https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+              assert os.environ["GITHUB_REPOSITORY"]==repo and os.environ["GITHUB_REF"]=="refs/heads/"+branch
+              assert os.environ["GITHUB_RUN_ATTEMPT"]=="1" and os.environ["GITHUB_EVENT_NAME"]=="push"
+              run=os.environ["GITHUB_RUN_ID"]
+              assert run.isdigit()
+              path=pathlib.Path(os.environ["RUNNER_TEMP"])/"s66ab"
+              uri=f"https://api.github.com/repos/{repo}/contents/.github/rca-pilot-ledger/scheduling66-fifth-231f7d0-ab-once.json"
+              key,git,archive=[os.environ.pop(n,"") for n in ("PROBE_PROVIDER","PROBE_GIT","PROBE_ARCHIVE")]
+              assert len({key,git,archive})==3 and all(len(s.strip())>=16 and "\n" not in s and "\r" not in s for s in (key,git,archive))
+              digest=lambda data:hashlib.sha256(data).hexdigest()
+              pins={
+                "old":("8e6004b80beea8d9c28cff2021fd4189c5e92d1c","5a174e3620c4c28675af7b3d6927a3cddf20860e5f1d6bd78a98127d4a5e924a",
+                       "ed0f6662e693baccf0d7a9aff2238d4c6dce32ce09c587b25530033468f5d523","e89a255e2eaa69e68fd6ade6d91cbe598a6ad37572b876b70ae29a5e02abdd30"),
+                "new":("231f7d0f437391f8bb21fa5c12d51b32e9f8c59a","b121d18f8b3b62e708befffb22e914402317e3e8272516025315d618bbefca90",
+                       "dd3dc1c0abdc3e9954c8be3943e05cf0395d8f83be336a4b07c3ad60d5bed5f2","8507a9484969f363dead7ff29e32fc3596c888a2d7c1a58dfaf8d0ab9cd5e163"),
+              }
+              def gpg(h,arguments):
+                  c=["gpg","--homedir",h,"--batch","--yes","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0"]
+                  return subprocess.run([*c,*arguments],input=(archive+"\n").encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+              def client(token,t,accept):
+                  return httpx.Client(headers={"Authorization":"Bearer "+token,"Accept":accept},timeout=t,
+                      follow_redirects=False,trust_env=False,transport=httpx.HTTPTransport(retries=0))
+              def encoded(row):
+                  return base64.b64encode(json.dumps(row,sort_keys=True).encode()).decode()
+              cap=2000000; inmax,outmax,thoughtmax=991808,131072,262144
+              reserve=inmax+outmax+thoughtmax
+              assert reserve==1385024 and reserve<=cap
+              identity={"run_id":run,"attempt":1,"hard_cap":cap,"case":"scheduling/66",
+                        "prompt_sha256":{arm:values[3] for arm,values in pins.items()}}
+              journal=dict(identity=identity,rows=[])
+              results=[]
+              def publish(reason=None):
+                  result=dict(identity=identity,rows=journal["rows"],outcomes=results,
+                    complete=len(results)==2,stop_reason=reason,executed_agent_actions=0,followup_requests=0,new_official_jra=False)
+                  (path/"scheduling66-ab-summary.json").write_text(json.dumps(result,sort_keys=True)+"\n")
+                  print("AB_RESULT "+json.dumps(result),flush=True)
+              with tempfile.TemporaryDirectory(dir=path) as h:
+                  packet={}
+                  for arm,(revision,cipher,plaintext,prompt) in pins.items():
+                      f=path/arm/"scheduling66-fifth-request.gpg"
+                      assert digest(f.read_bytes())==cipher
+                      clear=gpg(h,["--decrypt",str(f)])
+                      assert digest(clear)==plaintext
+                      data=json.loads(clear); m,p=data["meta"],data["payload"]
+                      assert m["revision"]==revision and m["request_number"]==5
+                      assert m["source_run"]==49103055464 and m["archived_prefix_replies"]==4
+                      assert p["model"]=="qwen3.8-flash" and p["temperature"]==0 and p["max_tokens"]==4096
+                      assert set(p)<={"model","messages","temperature","max_tokens","response_format"}
+                      assert len(p["messages"])==1 and p["messages"][0]["role"]=="user"
+                      assert digest(p["messages"][0]["content"].encode())==prompt
+                      packet[arm]=p
+                  assert {k:v for k,v in packet["old"].items() if k!="messages"}=={k:v for k,v in packet["new"].items() if k!="messages"}
+                  test=pathlib.Path(h)/"probe"; test.write_bytes(b"scheduling66-ab-encryption-preflight")
+                  proof=pathlib.Path(h)/"probe.gpg"
+                  gpg(h,["--symmetric","--cipher-algo","AES256","--output",str(proof),str(test)])
+                  assert gpg(h,["--decrypt",str(proof)])==test.read_bytes()
+                  parser=SemanticSidecarParser(native_module(pathlib.Path("pinned")).OutputParser())
+                  with client(git,15,"application/vnd.github+json") as hub:
+                      assert hub.get(uri,params={"ref":branch}).status_code==404
+                      def put(expected_sha=None):
+                          payload=dict(branch=branch,message="Record once-only scheduling66 A/B request budget",content=encoded(journal))
+                          if expected_sha is not None:
+                              payload["sha"]=expected_sha
+                          rv=hub.put(uri,json=payload)
+                          assert rv.status_code==(200 if expected_sha is not None else 201)
+                          snap=hub.get(uri,params={"ref":branch})
+                          assert snap.status_code==200
+                          live=snap.json()
+                          assert live["sha"]==rv.json()["content"]["sha"] and json.loads(base64.b64decode(live["content"]))==journal
+                          return live["sha"]
+                      sha=put()
+                      for arm in ("old","new"):
+                          assert all(r["status"]=="settled" for r in journal["rows"])
+                          if sum(r["charge"] for r in journal["rows"])+reserve>cap:
+                              publish("cannot_reserve_next_request_under_cap")
+                              return
+                          row=dict(arm=arm,status="reserved",charge=reserve)
+                          journal["rows"].append(row)
+                          sha=put(sha)
+                          print(json.dumps({"phase":"arm_reserved","arm":arm,"reserve":reserve}),flush=True)
+                          # Only one transport call for this durable arm, never retried.
+                          with client(key,300,"application/json") as cloud:
+                              response=cloud.post(route,json=packet[arm])
+                          raw=pathlib.Path(h)/f"response-{arm}.json"
+                          raw.write_bytes(response.content)
+                          sealed=path/f"response-{arm}.gpg"
+                          gpg(h,["--symmetric","--cipher-algo","AES256","--output",str(sealed),str(raw)])
+                          assert gpg(h,["--decrypt",str(sealed)])==raw.read_bytes()
+                          assert response.status_code==200
+                          obj=response.json(); u=obj["usage"]
+                          t,c,r=[u[k] for k in ("prompt_tokens","completion_tokens","total_tokens")]
+                          n=u["completion_tokens_details"]["reasoning_tokens"]
+                          assert all(type(k) is int and k>=0 for k in [t,c,r,n])
+                          assert r==t+c and t<=inmax and c<=outmax and n<=thoughtmax and r+n<=reserve
+                          row.update(status="settled",charge=r+n,input_tokens=t,output_tokens=c,reasoning_tokens=n,
+                                     actual_total_tokens=r,response_archive_sha256=digest(sealed.read_bytes()))
+                          sha=put(sha)
+                          results.append(dict(arm=arm,outcome=classify(obj,parser)))
+                          publish()
+          try:
+              main()
+          except Exception as exc:
+              import traceback
+              positions=[(pathlib.Path(f.filename).name,f.name,f.lineno) for f in traceback.extract_tb(exc.__traceback__)]
+              print("AB_ERROR "+json.dumps({"class":type(exc).__name__,"where":positions}),flush=True)
+              raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scheduling66-ab-two-request-result
+          path: |
+            ${{ runner.temp }}/s66ab/response-old.gpg
+            ${{ runner.temp }}/s66ab/response-new.gpg
+            ${{ runner.temp }}/s66ab/scheduling66-ab-summary.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Remove private scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s66ab"
