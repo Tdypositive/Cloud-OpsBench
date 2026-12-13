@@ -128,13 +128,13 @@ def for_case(root,case):
         model_calls={arm:results[arm]["model_calls"] for arm in ARMS})
 
 
-def replay_service(root, plan):
+def replay_service(root, plan, cases=CASES):
     """Check actual projected prompts with frozen replies, without scoring."""
     from types import SimpleNamespace as NS
     from cdea_placement_continuation_replay import native_sig, sig, ROOT, execute, privacy_guard
     privacy_guard(blind=True)
     summary=[]
-    for case in CASES:
+    for case in cases:
         original=root/case/"native_cdea"
         responses=[json.loads(line) for line in (original/"model.jsonl").read_text().splitlines()]
         assert all(r["status"]=="received" and sha256(r["prompt"].encode()).hexdigest()==r["prompt_sha256"]
@@ -185,7 +185,12 @@ def replay_service(root, plan):
                     if r["receipt"] in {x["step"] for x in prefix} for c in r["condition_changes"]),
                 terminal_cohorts=sum(g["kind"]=="bound_local" for g in
                     result["online_evidence"]["state"]["candidate_sets"]["sets"])))
-        summary.append(dict(case=case,details=details,original_auto=len(before),replayed_auto=len(after),
+        roles=[dict(ref=hint["ref"],roles=[safe(r) for r in hint["roles"]],
+                    basis=safe(record.get("discovery_basis")))
+               for record in decisions for hint in record.get("discovery_log_roles",[])]
+        summary.append(dict(case=case,details=details,log_roles=roles,
+            prompt_bytes_before=sum(len(r["prompt"].encode()) for r in responses),
+            prompt_bytes_after=sum(len(p.encode()) for p in new_prompts),original_auto=len(before),replayed_auto=len(after),
             deferred=sum(d["status"]=="deferred_uncorroborated_service_discovery" for d in decisions),
             projected_focus=sum('"local_evidence_focus"' in f["projection"] for f in frames),
             fixed_replies=len(responses),native_path_preserved=True))

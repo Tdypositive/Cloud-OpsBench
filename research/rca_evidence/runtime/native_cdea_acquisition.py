@@ -75,6 +75,7 @@ def defer_unrelated_discovery(planned, ledger, audit=None):
     if not entries or entries[-1]["step"] <= 0:
         return keep("no_new_native_entry")
     from observation_helpers import resource_type, rows
+    from cdea_log_roles import log_roles
     import re
     checks = planned[1]
     for check in checks:
@@ -98,6 +99,21 @@ def defer_unrelated_discovery(planned, ledger, audit=None):
             args = entry["args"]
             if args.get("namespace", ledger.namespace) != ledger.namespace:
                 continue
+            if entry["tool"] in {"GetErrorLogs", "GetRecentLogs"}:
+                roles = log_roles(ledger.raw(entry["step"]), name, ledger.namespace)
+                if args.get("service_name") == name:
+                    roles.append("queried_service")
+                if roles and audit is not None:
+                    audit.setdefault("discovery_log_roles", []).append(
+                        dict(ref=entry["step"], roles=roles, target=name))
+                # A DNS lookup only identifies a name. It cannot bind a
+                # same-name Deployment. A failed peer connection remains
+                # a discovery lead, never B, M, L or evidence of causation.
+                if "connection_target" in roles:
+                    return keep("failed_connection_target")
+                if "queried_service" in roles:
+                    return keep("targeted_log_read")
+                continue
             if name in args.values():
                 return keep("targeted_read")
             if entry["tool"] == "GetResources":
@@ -108,7 +124,7 @@ def defer_unrelated_discovery(planned, ledger, audit=None):
                     if isinstance(raw, str) and name in rows(raw, ["NAME", "READY"]):
                         return keep("deployment_inventory_row")
                 continue
-            if entry["tool"] in {"GetAlerts","GetErrorLogs","GetRecentLogs","GetServiceDependencies"}:
+            if entry["tool"] in {"GetAlerts","GetServiceDependencies"}:
                 raw = ledger.raw(entry["step"])
                 if isinstance(raw, str) and target.search(raw):
                     return keep("mention_in_" + entry["tool"])

@@ -110,3 +110,45 @@ class LocalFocus(unittest.TestCase):
         ledger.raw = lambda ref:"unrelated"
         self.pop["sets"].clear()
         self.assertFalse(defer(check))
+
+    def test_log_roles_separate_records_and_metadata(self):
+        import json
+        from cdea_log_roles import log_roles
+        def roles(*samples):
+            raw = json.dumps({"patterns":[{"sample":json.dumps(s)} for s in samples]})
+            return log_roles(raw,"worker","ns")
+        self.assertEqual(roles({"error":"lookup worker on dns: no such host"}),["lookup_target"])
+        self.assertEqual(roles({"error":"UnableToConnect on worker:8080"}),["connection_target"])
+        self.assertEqual(roles({"message":"failed to connect to worker.ns.svc.cluster.local:80"}),["connection_target"])
+        self.assertEqual(roles({"message":"failed to connect to worker.other.svc:443"}),[])
+        self.assertEqual(roles({"error":"failed to connect to worker-old:443"}),[])
+        self.assertEqual(roles({"namespace":"other","error":"failed to connect to worker"}),[])
+        self.assertEqual(roles({"error":"failure","http.req.path":"/worker"}),[])
+        self.assertEqual(roles({"error":"failed to connect to"}, {"message":"worker"}),["text_only"])
+        self.assertEqual(roles({"error":"lookup worker"}, {"message":"cannot connect to worker"}),
+                         ["connection_target","lookup_target"])
+
+    def test_optional_log_mention_does_not_bind_workload(self):
+        self.group["scope"] = ["captured_local_route_configuration","ns","app/other","pod","rs"]
+        check = Check("service_workload_discovery", "DescribeResource",
+                      dict(resource_type="deployments", name="worker"), evidence_refs=(1,))
+        entry = dict(step=2, status="observed", tool="GetErrorLogs",
+                     args=dict(service_name="source",namespace="ns"))
+        ledger = SimpleNamespace(namespace="ns", state=dict(candidate_sets=self.pop),
+            entries=[dict(step=1, tool="DescribeResource", args=dict(resource_type="svc", name="worker")), entry])
+        def check_log(raw, deferred):
+            ledger.raw = lambda ref:raw
+            audit = {}
+            self.assertEqual(defer_unrelated_discovery(("q",[check],[1]),ledger,audit), deferred)
+            return audit
+        check_log("see worker in dashboard",True)
+        check_log("dial tcp: lookup worker on dns: no such host",True)
+        check_log("worker",True)
+        report = check_log("could not connect to worker:80",False)
+        self.assertEqual(report["discovery_log_roles"][0]["ref"],2)
+        entry["args"]["namespace"]="other"
+        check_log("could not connect to worker:80",True)
+        entry["args"].update(namespace="ns",service_name="worker")
+        check_log("local failure",False)
+        entry["error"]=True
+        check_log("could not connect to worker:80",True)

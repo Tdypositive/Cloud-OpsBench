@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/rca-cdea-focus-live-result-audit.yml
       - research/rca_evidence/audits/focus_live_readback.py
+      - research/rca_evidence/runtime/cdea_log_roles.py
 permissions:
   contents: read
   actions: read
@@ -23,6 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: focus-paired-cdea-private-replay-encrypted
@@ -34,6 +36,7 @@ jobs:
           RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
         run: |
           umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
           python research/rca_evidence/audits/focus_live_readback.py "$RUNNER_TEMP/route-paired-sealed/replay-complete.gpg"
       - name: Clear encrypted scratch copy
         if: always()

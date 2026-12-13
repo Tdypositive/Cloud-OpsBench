@@ -16,6 +16,13 @@ def main():
         root = audit.unpack(Path(sys.argv[1]), Path(temp), os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE"))
         plan = audit.read(root/"plan.json")
         assert plan["plan_id"] == PLAN and plan["code_revision"] == REVISION
+        import contextlib, io
+        cases = [x["case"] for x in plan["assignments"]]
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            replay = audit.replay_service(root, plan, cases)
+        for item in replay:
+            item.pop("details")
+            print("FOCUS_REPLAY "+json.dumps(item),flush=True)
         for assignment in plan["assignments"]:
             case = assignment["case"]
             row = audit.for_case(root, case)
@@ -40,4 +47,7 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
+        import traceback
+        for frame in traceback.extract_tb(exc.__traceback__):
+            print(Path(frame.filename).name,frame.lineno)
         sys.exit("Readback error: "+type(exc).__name__)
