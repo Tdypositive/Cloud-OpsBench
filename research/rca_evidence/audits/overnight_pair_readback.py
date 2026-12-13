@@ -1,5 +1,6 @@
 """Verify each completed turn and report only bounded, label-free process facts."""
 from collections import Counter
+import ast
 from datetime import datetime
 from hashlib import sha256
 import json
@@ -45,14 +46,26 @@ def identity(tool, args):
 def temporal(raw, windows):
     """Count explicit timestamp shapes. Never assume an alert timezone."""
     parsed = []
-    for line in raw.splitlines():
+    items = [raw]
+    if raw.lstrip().startswith("[") and len(raw.encode())<=512_000:
+        try:
+            decoded = ast.literal_eval(raw)
+            if isinstance(decoded,list) and len(decoded)<=1000 and all(isinstance(s,str) for s in decoded):
+                items = decoded
+        except (ValueError, SyntaxError, TypeError, RecursionError):
+            pass
+    headers=Counter()
+    for line in (line for item in items for line in item.splitlines()):
+        if line.startswith("From "):
+            headers["previous" if "previous" in line.lower() else "proxy" if "proxy" in line.lower() else "unclassified"]+=1
+            continue
         m = re.match(r"^\s*\[?(\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?)",line)
         if m:
             try:
                 parsed.append(datetime.fromisoformat(m[1]))
             except ValueError:
                 pass
-    return dict(explicit_timestamps=len(parsed), with_zone=sum(t.tzinfo is not None for t in parsed),
+    return dict(items=len(items), source_headers=dict(headers),explicit_timestamps=len(parsed), with_zone=sum(t.tzinfo is not None for t in parsed),
                 alert_windows=len(windows), relation="unknown_alert_timezone_or_missing_anchor")
 
 
@@ -62,7 +75,11 @@ def inspect(root, case, arm, ids):
     steps = read(folder/"trace.json")["steps"]
     journal = [json.loads(s) for s in (folder/"model.jsonl").read_text().splitlines() if s.strip()]
     assert len(journal) == len(steps) == result["model_calls"]
-    assert not read(folder/"reviews.json")
+    # The original Agent has no research review log. The augmented
+    # arm must have a present, empty review log, not a missing one.
+    assert result["asrs"] is False
+    if arm!="native_baseline" or (folder/"reviews.json").exists():
+        assert not read(folder/"reviews.json")
     online = result.get("online_evidence") or {}
     frames = online.get("frames",[])
     entries = read(folder/"ledger.json") if arm=="native_cdea" else []
@@ -85,6 +102,9 @@ def inspect(root, case, arm, ids):
     paused = []
     slow, topology = {}, {}
     seen_auto = set()
+    shown_sets=[]
+    location_rows=[]
+    submitted=[p.get("root_cause","")+"@"+p.get("fault_object","") for p in result.get("predictions",[])[:3]]
 
     def receipt(tool, args, origin, ref, error):
         sig, key = identity(tool,args)
@@ -159,6 +179,22 @@ def inspect(root, case, arm, ids):
                 detail["auto_before_request"]=shown
             if projection.startswith(MARKER):
                 block=json.JSONDecoder().raw_decode(projection[len(MARKER):])[0]
+                if "typed_candidate_sets" in block:
+                    names={member["candidate"] for group in block["typed_candidate_sets"]["sets"]
+                           for member in group["members"]}
+                    shown_sets.append(dict(turn=turn,members=len(names),
+                                           submitted_ranks=[i for i,h in enumerate(submitted,1) if h in names]))
+                marker="\n\n## CDEA unresolved diagnostic questions\n"
+                if call["prompt"].count(marker)==1:
+                    data=call["prompt"].split(marker,1)[1]
+                    if data.startswith("["):
+                        questions=json.JSONDecoder().raw_decode(data)[0]
+                        nodes=[r for q in questions for r in q.get("location_comparison",{}).get("rows",[])]
+                        if nodes:
+                            presented={h+"@"+r["location"] for r in nodes for h in r["independent_candidate_verdicts"]}
+                            location_rows.append(dict(turn=turn,pairs=len(presented),
+                                submitted_ranks=[i for i,h in enumerate(submitted,1) if h in presented],
+                                path_receipts=sum(bool(r["incident_path_refs"]) for r in nodes)))
                 signals=[name for name in ("selector_template_contrast","verified_local_route_comparison",
                         "candidate_reconsideration","scope_reconsideration","synthesis_handoff",
                         "receipt_bound_diagnostic_changes") if name in block]
@@ -220,6 +256,7 @@ def inspect(root, case, arm, ids):
                                                if o=="tcp_retransmission" or o.startswith("placement_of:"))
     top_roles=[sorted(roles.get(p.get("fault_object"),())) for p in result.get("predictions",[])[:3]]
     emit("NIGHT_ARM",case=case,arm=arm,calls=len(journal),native_status=safe(result["status"]),
+         typed_set_exposures=shown_sets,location_exposures=location_rows,
          aggregate_roles_of_top_objects=top_roles if online else None,
          displayed_static_only_not_executed_paths=static,
          structured_citation_frames=len(online.get("semantic_use",[])),
