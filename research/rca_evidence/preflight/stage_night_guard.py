@@ -7,12 +7,12 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 
-FROZEN = "d9db19ba78a29b634fecb31e8ba401ecc220e086"
-PLAN = "d38b0ac04ce5d991f406f51d1bc81613f6653231c5a10597052b312c14dd5314"
+FROZEN = "4e80fcd239660b6fe147efd6ea630b2bd2fefe6e"
+PLAN = "e0c3eb1bbfc2d18a564d27914bbf0fa0142c07e2c8ee74ebd6afe65ec29c4a59"
 BRANCH = "research/rca-evidence-validation-2026-12-14"
-PRIOR = "bbeed46848a8ed5b594649fc41b7118cfff35dc8c96a31cac8e2466ef4f9efa2"
+PRIOR = "2d5835617afb9816b1d7bf282aeeaebc9ffff2dc212ea11faf25becc6b5f3abd"
 JOURNAL = "night-20261214-0400.json"
-WORKFLOW = "route-two-rca-night-cdea-release.yml"
+WORKFLOW = "creation-three-rca-night-cdea-release.yml"
 
 
 def stage(out):
@@ -23,7 +23,7 @@ def stage(out):
             "090682ed711677a07c7eb65609395ad97ef978e8": FROZEN,
             "1bb7ca6c56c7ec546d2f179db7a9b6cc7078082e83968df2e9b591300d6fe0ec": PLAN,
             '["boutique/service/53","boutique/service/54"]':
-                '["boutique/service/25","boutique/service/53"]',
+                '["boutique/admission/12","boutique/admission/41"]',
             "research/rca-cdea-evidence-handles": BRANCH,
             "{PLAN}.json": JOURNAL,
         },

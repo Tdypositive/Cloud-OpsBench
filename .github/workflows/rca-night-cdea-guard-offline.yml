@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: pinned
-          ref: d9db19ba78a29b634fecb31e8ba401ecc220e086
+          ref: 4e80fcd239660b6fe147efd6ea630b2bd2fefe6e
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -36,13 +36,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: night-paired-offline-plan
-          run-id: '49166310089'
+          run-id: '49176428508'
           github-token: ${{ github.token }}
           path: frozen-plan
       - name: Verify frozen official inputs and test actual arm interruption with no provider access
         run: |
           umask 077
-          git -C launcher diff --exit-code d9db19ba78a29b634fecb31e8ba401ecc220e086 HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code 4e80fcd239660b6fe147efd6ea630b2bd2fefe6e HEAD -- agents benchmark process-label research/rca_evidence/runtime
           python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
           export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
           python launcher/research/rca_evidence/preflight/stage_night_guard.py staged

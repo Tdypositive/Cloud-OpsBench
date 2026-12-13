@@ -36,9 +36,9 @@ def main():
     order = freeze_identity(plan)
     assert PLAN == plan["plan_id"] and len(order) == 4 and LIMIT == CAP
     journal = json.loads(Path(sys.argv[2]).read_text())
-    assert GitHubCAS(None).url.endswith("/contents/" + PATH) and WORKFLOW == ".github/workflows/route-two-rca-night-cdea-release.yml"
+    assert GitHubCAS(None).url.endswith("/contents/" + PATH) and WORKFLOW == ".github/workflows/creation-three-rca-night-cdea-release.yml"
     assert journal["expires"] == EXPIRES and journal["limit"] == CAP and digest(journal["batches"]) == PRIOR
-    assert sum(r["charge"] for batch in journal["batches"] for r in batch["rows"])==745293
+    assert sum(r["charge"] for batch in journal["batches"] for r in batch["rows"])==1057744
     now = [END-4000]
     clock = lambda:now[0]
     current = Seeded(journal["batches"])
