@@ -27,9 +27,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Protect original Agent, data, official scoring, ASRS and release workflows
+      - name: Protect original Agent, data, official scoring and separately approved ASRS delta
         run: |
-          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f HEAD -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' '.github/workflows/*authorized*.yml'
+          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f HEAD -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' ':(exclude)research/rca_evidence/runtime/asrs.py' '.github/workflows/*authorized*.yml'
+          python - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          import subprocess
+          path = "research/rca_evidence/runtime/asrs.py"
+          previous = subprocess.check_output(["git","show","af12c6bbde71cbf618d48f9d7ffcd7454e0b520f:"+path])
+          updated = Path(path).read_bytes()
+          before, after = previous.split(b"                        offer=revision_offer(self.ledger,selected,rival_review)")
+          assert updated.startswith(before) and updated.endswith(previous[len(before):])
+          delta = updated[len(before):len(updated)-(len(previous)-len(before))]
+          assert sha256(delta).hexdigest() == "9f5c924d168639ec06a2fd6218e2e8ccc6a5cd14cf1da732c0b467c6d9363604"
+          test = Path("research/rca_evidence/runtime/test_asrs_competitive_execution.py").read_bytes()
+          assert sha256(test).hexdigest() == "e5b44d2b4399179d369edc89b3235653809b3919b570587bdd4568338bda00d6"
+          PY
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - name: Run full offline regression with no provider
         run: |

@@ -366,6 +366,18 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             "native_acceptance_authorized":False}
                         if (rival_review or {}).get("status") == "semantic_review_budget_exhausted":
                             return execution_limited(hold, state, step, event, "competitive_review")
+                        from review_execution_policy import failure_status
+                        failed = failure_status(rival_review)
+                        if failed is not None:
+                            event['review_execution_failure'] = {
+                                'status': rival_review['status'], 'outcome': failed,
+                                'request_round': rival_review.get('request_round'),
+                                'native_acceptance_authorized': False}
+                            event['review_phase'] = 'competitive_review_execution_failed'
+                            event['asrs_decision'] = dict(result, decision='abstain', next_action=None,
+                                terminal_status='review_execution_failed', reason=rival_review['status'])
+                            return hold(state, step, event, failed,
+                                'ASRS competitive review execution failed; evidence judgment unavailable.')
                         offer=revision_offer(self.ledger,selected,rival_review)
                         if offer is not None:
                             repair=transition(result,draft_fresh=False,alternative=offer)
