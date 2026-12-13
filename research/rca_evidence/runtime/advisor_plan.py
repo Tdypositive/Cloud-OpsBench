@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
 
-from cdea_actions import Check, select_check, validated_arguments
+from cdea_actions import CandidateReadCapability, Check, select_check, validated_arguments
 
 _context = ContextVar("snapshot_advisor_context", default=None)
 
@@ -124,6 +124,36 @@ def admit_read_batch(offers, ledger, registry):
     return current, rejected
 
 
+def declared_capabilities(offers, current, ledger, registry):
+    """Collect only explicit annotations on the exact admitted validator wire."""
+    import re
+    declarations = {}
+    for offer in offers:
+        metadata = offer.get("cdea_read_capability") if isinstance(offer, dict) else None
+        if not isinstance(metadata, dict) or set(metadata) != {"kind", "axes", "predicate"}:
+            continue
+        kind, axes, predicate = (metadata[k] for k in ("kind", "axes", "predicate"))
+        if (kind not in ("prerequisite_context", "direct_discriminator")
+                or not isinstance(axes, (list, tuple)) or not axes
+                or any(axis not in ("M", "L") for axis in axes)
+                or not isinstance(predicate, str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,79}", predicate)):
+            continue
+        _, allowed = select_check([offer], ledger, registry)
+        if len(allowed) != 1:
+            continue
+        wire, = allowed
+        args = validated_arguments(wire["tool"], wire["arguments"], registry, ledger.namespace)
+        if args is None:
+            continue
+        key = Check("validator_read", wire["tool"], args).signature
+        basis = wire["basis"]
+        if key in current and basis in current[key][1] and type(basis) is int and basis != 0:
+            cell = declarations.setdefault(key, {})
+            for axis in axes:
+                cell.setdefault(axis, {}).setdefault((kind, predicate), set()).add(basis)
+    return declarations
+
+
 def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate_only_discovery=False):
     """Convert independently admitted current validator batches to advice.
 
@@ -132,7 +162,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
     """
     from asrs_relations import assess_relation, Obligation, historical_creation_pattern
     pool, groups, refs, decision_groups, condition_groups, competition_groups = {}, {}, {}, {}, {}, {}
-    candidate_groups = {}
+    candidate_groups, candidate_read_capabilities = {}, {}
     # Before submission there is no proposed lead. A fully locally
     # supported anchor may have X refuted by another live explanation;
     # that does not invalidate its own local evidence.
@@ -225,7 +255,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                     continue
                 current, rejected = admit_read_batch(alternative, ledger, registry)
                 if current and not rejected and len(current) <= remaining:
-                    admitted.append(current)
+                    admitted.append((current, alternative))
             # A common non-action group label ensures equivalent paths do
             # not earn multiple decision/condition rewards in CDEA.
             # Only the second member of read_groups is a completion goal.
@@ -239,7 +269,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                 identity="application_identity:"+str(ledger.namespace)+":"+identity.partition("@")[2]
             label = frozenset({"alternative-obligation:" + identity
                                + ":" + "".join(sorted(targets))})
-            batches = [(current, label, (frozenset(current),)) for current in admitted]
+            batches = [(current, label, (frozenset(current),), raw) for current, raw in admitted]
         else:
             current, rejected = admit_read_batch(offers, ledger, registry)
             if component_check is not None:
@@ -249,8 +279,29 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                 continue
             batch = frozenset(current)
             goals = (batch,) if together else tuple(frozenset({key}) for key in sorted(batch))
-            batches = [(current, batch, goals)]
-        for current, batch, goals in batches:
+            batches = [(current, batch, goals, offers)]
+        for current, batch, goals, raw_offers in batches:
+            scope = info.get("competition_scope_key")
+            validator = info.get("validator")
+            if (not certificate_test and not identity_discovery and targets & {"M", "L"}
+                    and isinstance(scope, (list, tuple)) and scope
+                    and all(isinstance(part, str) and part for part in scope)
+                    and isinstance(validator, str) and validator):
+                declared_wires = declared_capabilities(raw_offers, current, ledger, registry)
+                for goal in goals:
+                    for axis in targets & {"M", "L"}:
+                        members = [declared_wires.get(s, {}).get(axis, {}) for s in goal]
+                        if not members or any(len(m) != 1 for m in members):
+                            continue
+                        common = set.intersection(*(set(m) for m in members))
+                        if len(common) != 1:
+                            continue
+                        kind, predicate = common.pop()
+                        provenance = tuple(sorted(set().union(*(m[(kind, predicate)] for m in members))))
+                        capability = CandidateReadCapability(batch, goal, candidate.identity, axis,
+                            tuple(scope), kind, predicate, validator, provenance)
+                        for key in goal:
+                            candidate_read_capabilities.setdefault(key, set()).add(capability)
             for key, (check, basis) in current.items():
                 pool[key] = check
                 admitted_groups = {(batch, goal) for goal in goals if key in goal}
@@ -289,6 +340,9 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                                                    key=lambda g: (sorted(g[0]), sorted(g[1]), g[2]))),
                       candidate_groups=tuple(sorted(candidate_groups.get(key, ()),
                                                    key=lambda g: (sorted(g[0]), sorted(g[1]), g[2], g[3]))),
+                      candidate_read_capabilities=tuple(sorted(candidate_read_capabilities.get(key, ()),
+                          key=lambda c: (sorted(c.label), sorted(c.goal), c.candidate,
+                                         c.condition, c.scope, c.kind, c.predicate, c.validator, c.basis_refs))),
                       competition_groups=tuple(sorted(competition_groups.get(key, ()),
                                                    key=lambda g: (sorted(g[0]), sorted(g[1]), g[2]))))
               for key in sorted(pool)]

@@ -396,7 +396,11 @@ def secret_context(ledger, app, pod, binding, info):
                 info["next_checks"] = [check("GetAppYAML", {"app_name": app}, e["step"],
                     "The active template references the named image pull secret.",
                     "The active template does not establish this secret reference.")]
-                # Template context is a mechanism prerequisite, not proof of absence.
+                # CDEA annotation only: template context is a prerequisite,
+                # not a direct test of credential failure, linkage or absence.
+                info["next_checks"][0]["cdea_read_capability"] = {
+                    "kind": "prerequisite_context", "axes": ["M"],
+                    "predicate": "active_template_credential_reference"}
                 info["next_check_obligations"] = ["M"]
                 break
         return result

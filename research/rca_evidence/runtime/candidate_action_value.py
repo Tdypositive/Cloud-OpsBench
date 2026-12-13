@@ -94,7 +94,7 @@ MAX_NWAY_BATCH_READS=4
 
 
 def nway_tests(check,pool,remaining,candidate_sets):
-    """Strictly admitted asymmetric local obligations, not expected information gain.
+    """Require explicit direct, complete validator capabilities, not bare M/L tags.
 
     A concentration on some members can clarify only those conditions.
     Repeating a measurement for every member, ordinary coverage, aggregate
@@ -103,16 +103,21 @@ def nway_tests(check,pool,remaining,candidate_sets):
     """
     by_sig={c.signature:c for c in pool}
     batches={}
-    for label,goal,candidate,axis in getattr(check,"candidate_groups",()):
+    for cap in getattr(check,"candidate_read_capabilities",()):
+        label,goal,candidate,axis=cap.label,cap.goal,cap.candidate,cap.condition
         item=(label,goal,candidate,axis)
-        if (axis not in ("M","L") or check.signature not in goal
+        if (cap.kind!="direct_discriminator" or axis not in ("M","L")
+                or not cap.predicate or not cap.validator or not cap.basis_refs
+                or check.signature not in goal
                 or not 0<len(goal)<=min(remaining,MAX_NWAY_BATCH_READS)
                 or not goal<=by_sig.keys()
-                or not all(item in getattr(by_sig[s],"candidate_groups",())
+                or not all(cap in getattr(by_sig[s],"candidate_read_capabilities",())
+                    and item in getattr(by_sig[s],"candidate_groups",())
                     and (label,goal) in by_sig[s].read_groups
-                    and (label,goal,axis) in by_sig[s].condition_groups for s in goal)):
+                    and (label,goal,axis) in by_sig[s].condition_groups for s in goal)
+                or not set(cap.basis_refs)<=set().union(*(by_sig[s].evidence_refs for s in goal))):
             continue
-        batches.setdefault(goal,set()).add((candidate,axis))
+        batches.setdefault((cap.scope,goal),set()).add(cap)
     tests=[]
     for group in candidate_sets.get("sets",[]):
         if group.get("kind")!="bound_local":
@@ -120,10 +125,13 @@ def nway_tests(check,pool,remaining,candidate_sets):
         active={x["candidate"]:x for x in group["members"] if x["status"] in ("open","locally_qualified")}
         if len(active)<2:
             continue
-        for batch,declared in batches.items():
+        for (scope,batch),declared in batches.items():
+            if scope!=tuple(group["scope"]):
+                continue
             for axis in ("M","L"):
-                tested={h for h,k in declared if h in active and k==axis
-                        and active[h]["conditions"][axis]["verdict"]=="unknown"}
+                targets=[d for d in declared if d.candidate in active and d.condition==axis
+                         and active[d.candidate]["conditions"][axis]["verdict"]=="unknown"]
+                tested={d.candidate for d in targets}
                 untested=active.keys()-tested
                 if not tested or not untested:
                     continue
@@ -135,6 +143,9 @@ def nway_tests(check,pool,remaining,candidate_sets):
                 tests.append(dict(scope=group["scope"],condition=axis,
                     targets=sorted(tested),other_candidates=sorted(untested),
                     independently_supported_comparators=known,batch=sorted(batch),
+                    declared_capability="direct_discriminator",
+                    validator_predicates=sorted({d.validator+":"+d.predicate for d in targets}),
+                    declaration_anchor_refs=sorted({r for d in targets for r in d.basis_refs}),
                     coverage="unknown",relation="may_cooccur_not_assumed_exclusive",
                     interpretation="partial_local_discriminator_not_elimination",
                     priority=2 if known else 1))

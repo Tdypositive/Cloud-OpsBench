@@ -40,7 +40,7 @@ jobs:
           path: frozen
       - name: Verify protected sources and frozen plan (no model access)
         run: |
-          git -C launcher diff --exit-code 6e0520f71520d91bec264484876157eb3b904a23 HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code 6e0520f71520d91bec264484876157eb3b904a23 HEAD -- agents benchmark process-label research/rca_evidence/runtime/asrs.py research/rca_evidence/runtime/asrs_stop.py research/rca_evidence/runtime/joint_terminal_review.py
           python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
           umask 077
           printf 'READINESS_DIR=%s\n' "$RUNNER_TEMP/paired-readiness" >> "$GITHUB_ENV"
@@ -118,6 +118,14 @@ jobs:
               assert len(matches)==1
               first,row,tool,arguments,reply=matches[0]
               before=dict(ledger.state["V"])
+              # Transfer only inside this job to the independently loaded current runtime.
+              # Its raw fixture is deleted and is never logged or uploaded.
+              private_prefix=[dict(step_id=s.step_id,action_type=s.action_type,action_name=s.action_name,
+                                   action_input=s.action_input,observation=s.observation,error=s.error)
+                              for s in ledger.steps]
+              (out/"frozen-prefix.private").write_text(json.dumps(dict(case=case,steps=private_prefix,
+                  callback_tool=tool,callback_arguments=arguments,
+                  callback_sha256=target["readbacks"][0]["sha256"],targets=row["targets"])))
               ref=1001
               # Rebind the same actual captured return to a copy of the decision
               # context after selection. This cannot alter the already frozen plan.
@@ -244,6 +252,74 @@ jobs:
           print(json.dumps(report,sort_keys=True))
           PY
           cat "$READINESS_DIR/opportunity-readback.json" "$READINESS_DIR/startup-predicate-check.json"
+      - name: Test current CDEA qualification on the identical frozen receipt prefix
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/launcher/research/rca_evidence/preflight:$PWD/launcher/research/rca_evidence/runtime" python - > "$READINESS_DIR/current-console.private" 2>&1 <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from types import SimpleNamespace as NS
+
+          from adapters import engine
+          from cdea import advice_decision
+          from cdea_mechanism_context import mechanism_pool
+          from cdea_online_state import OnlineLedger
+          from native_baseline import native_module
+          from native_cdea_acquisition import NativeCDEA
+          from paired_cdea_development import SETTINGS,install_denials
+
+          root=Path("pinned").resolve()
+          out=Path(os.environ["READINESS_DIR"])
+          read=lambda name:json.loads((out/name).read_text())
+          fx=read("frozen-prefix.private")
+          frozen_predicate=read("startup-predicate-check.json")
+          install_denials(root)
+          with engine(root) as context:
+              native=native_module(root)
+              category=fx["case"].split("/")[1]
+              registry=native.build_tool_registry(native.create_k8s_tools(
+                  str(root/"benchmark"/fx["case"]),system=native.TOOL_SYSTEM["boutique"],fault_category=category))
+              tools=native.ToolExecutor(registry)
+              rt=context.component
+              rules=rt.load_rules()
+              ledger=OnlineLedger(native.DEFAULT_NAMESPACE["boutique"],rt,rules)
+              for row in fx["steps"]:
+                  ledger.append(NS(**row))
+              assert len(ledger.entries)==len(fx["steps"])==13
+              target,=fx["targets"]
+              before={k:ledger.state["V"][target][k] for k in "BML"}
+              assert before==frozen_predicate["prior"]
+              cdea=NativeCDEA(ledger,tools,registry,rt,rules)
+              question,checks,_=cdea._plan()[0]
+              checks,_=mechanism_pool(checks,SETTINGS["tools"])
+              check,=(c for c in checks if c.tool==fx["callback_tool"] and c.arguments==fx["callback_arguments"])
+              caps=[c for c in check.candidate_read_capabilities if c.candidate==target]
+              assert caps and {c.kind for c in caps}=={"prerequisite_context"}
+              assert all(c.condition=="M" and c.basis_refs for c in caps)
+              base=advice_decision(question,checks,SETTINGS["tools"],"cdea",contrast_ledger=ledger)
+              typed=advice_decision(question,checks,SETTINGS["tools"],"cdea",contrast_ledger=ledger,candidate_state=ledger.state)
+              assert typed["selected"]==base["selected"]==check.signature
+              assert not typed["candidate_value_priority"]["changed"]
+              assert typed["candidate_value_priority"]["nway_test_opportunities"][check.signature]==[]
+              record={"status":"no_admitted_read","read":None}
+              readback=cdea._acquire(record,1,recovery=False)
+              assert readback["status"]=="read" and readback["receipt"]["status"]=="observed"
+              assert not readback["receipt"].get("error")
+              assert readback["receipt"]["observation_sha256"]==fx["callback_sha256"]
+              report=record["candidate_read_outcome"]
+              assert report["new_read_response_received"] and report["usable_observation"]
+              assert not report["declared_direct_potential"] and not report["scoped_complete_nway_potential"]
+              assert report["receipt_bound_declared_ml_effect"] is False
+              after={k:ledger.state["V"][target][k] for k in "BML"}
+              assert before==after==frozen_predicate["after"]
+              effect=record["actual_diagnostic_effect"]["effect"]["outcome"]
+              assert effect=="no_tracked_diagnostic_effect"
+          data=dict(plan_changed=False,label_reads=0,provider_calls=0,prefix_receipts=13,
+                    exact_original_callback=True,ordinary_selected=True,nway_priority_changed=False,
+                    prerequisite_only=True,receipt_effect=effect,before=before,after=after,phases=report)
+          (out/"current-capability-replay.json").write_text(json.dumps(data,sort_keys=True,indent=2)+"\n")
+          PY
+          cat "$READINESS_DIR/current-capability-replay.json"
       - uses: actions/upload-artifact@v4
         with:
           name: paired-cdea-preflight-verification-only
@@ -251,6 +327,7 @@ jobs:
             ${{ env.READINESS_DIR }}/reporting-readiness.json
             ${{ env.READINESS_DIR }}/opportunity-readback.json
             ${{ env.READINESS_DIR }}/startup-predicate-check.json
+            ${{ env.READINESS_DIR }}/current-capability-replay.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove private raw outputs

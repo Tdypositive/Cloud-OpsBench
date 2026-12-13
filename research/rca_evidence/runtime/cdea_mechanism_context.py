@@ -49,8 +49,11 @@ def mechanism_pool(checks, remaining):
 
 def acquisition_basis(check):
     """Record intended test types and actual admitted source references."""
+    capabilities=getattr(check,"candidate_read_capabilities",())
+    kinds=sorted({c.kind for c in capabilities})
     return {"basis_refs": list(check.evidence_refs),
             "declared_tests": sorted({kind for _, _, kind in check.condition_groups}),
+            "cdea_read_capability_kinds": kinds or ["unknown"],
             "declared_competition_test": bool(check.competition_groups),
             "declared_decision_test": bool(check.decision_groups),
             "role": check.role}

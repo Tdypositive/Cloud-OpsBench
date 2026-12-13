@@ -2,7 +2,7 @@ name: Offline ASRS whole native Submit regression
 on:
   push:
     branches: [research/rca-cdea-evidence-handles]
-    paths: ['.github/workflows/rca-native-asrs-submit-offline.yml', 'research/rca_evidence/runtime/test_native_submit_boundary.py']
+    paths: ['.github/workflows/rca-native-asrs-submit-offline.yml', 'research/rca_evidence/runtime/test_native_submit_boundary.py', 'research/rca_evidence/runtime/asrs_workload.py', 'research/rca_evidence/runtime/asrs_scheduling.py', 'research/rca_evidence/runtime/advisor_plan.py']
 permissions:
   contents: read
   actions: read

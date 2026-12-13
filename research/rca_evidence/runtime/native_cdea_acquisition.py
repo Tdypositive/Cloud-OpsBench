@@ -615,9 +615,18 @@ class NativeCDEA:
         from diagnostic_effect import attach_action_feedback
         attach_action_feedback(record,self.ledger)
         nway=record["selected_basis"].get("nway_tests",[])
+        receipt=read.get("receipt") or {}
+        feedback=record.get("actual_diagnostic_effect")
+        record["candidate_read_outcome"]=dict(
+            declared_direct_potential="direct_discriminator" in record["selected_basis"]["cdea_read_capability_kinds"],
+            scoped_complete_nway_potential=bool(nway),
+            new_read_response_received=(read["status"]=="read" and bool(receipt)),
+            usable_observation=(receipt.get("status")=="observed" and not receipt.get("error")),
+            receipt_bound_declared_ml_effect=(None if feedback is None else
+                any(x["condition"] in ("M","L") for x in feedback["declared_candidate_matches"])),
+            scope="declaration_response_and_receipt_attribution_not_causal_acceptance")
         if nway:
             goal=nway[0]
-            receipt=read.get("receipt") or {}
             record["nway_execution"]=dict(
                 declared_batch=goal["batch"],executed_first=chosen.signature,
                 remaining_for_re_admission=[s for s in goal["batch"] if s!=chosen.signature],

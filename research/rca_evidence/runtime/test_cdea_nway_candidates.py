@@ -7,11 +7,22 @@ import unittest
 from dataclasses import replace
 
 from cdea import advice_decision
-from cdea_actions import Check
+from cdea_actions import CandidateReadCapability, Check
 from cdea_candidate_sets import build_sets, bounded_view, connectivity_readback, usable_refs
 from candidate_action_value import nway_tests
-from test_candidate_action_value import action
+from test_candidate_action_value import action as ordinary_action
 from native_baseline import ROOT
+
+
+TEST_SCOPE=("local-incident","sandbox","app/demo")
+
+
+def action(name,h,k,group=None,*,kind="direct_discriminator",scope=TEST_SCOPE):
+    out=ordinary_action(name,h,k,group)
+    label,goal,_,_=out.candidate_groups[0]
+    cap=CandidateReadCapability(label,goal,h,k,scope,kind,"scoped_local_predicate",
+                               "test_registered_validator",(1,))
+    return replace(out,evidence_refs=(1,),candidate_read_capabilities=(cap,))
 
 
 def finding(verdict="unknown", refs=()):
@@ -79,7 +90,9 @@ class TypedCandidateSetTests(unittest.TestCase):
                                      for h,row in self.questions.items()},[])
         one=action("Probe",self.a,"M")
         label,goal,_,_=one.candidate_groups[0]
-        uniform=replace(one,candidate_groups=tuple((label,goal,h,"M") for h in (self.a,self.b,self.c)))
+        uniform=replace(one,candidate_groups=tuple((label,goal,h,"M") for h in (self.a,self.b,self.c)),
+            candidate_read_capabilities=tuple(replace(one.candidate_read_capabilities[0],candidate=h)
+                                              for h in (self.a,self.b,self.c)))
         self.assertEqual(nway_tests(uniform,[uniform],3,full),[])
         unbound=action("Discover",self.a,"B")
         self.assertEqual(nway_tests(unbound,[unbound],3,full),[])
@@ -111,6 +124,23 @@ class TypedCandidateSetTests(unittest.TestCase):
         typed=advice_decision("ask",[protected,probe],2,candidate_state={"candidate_sets":self.population})
         self.assertEqual(typed["selected"],protected.signature)
 
+    def test_prerequisite_unknown_and_wrong_scope_keep_ordinary_admission_without_priority(self):
+        incumbent=ordinary_action("A","outside","M")
+        for check in (action("B",self.b,"M",kind="prerequisite_context"),
+                      ordinary_action("B",self.b,"M"),
+                      action("B",self.b,"M",scope=("different-incident",*TEST_SCOPE[1:])),
+                      replace(action("B",self.b,"M"),evidence_refs=(6,))):
+            with self.subTest(capabilities=check.candidate_read_capabilities):
+                decision=advice_decision("ask",[incumbent,check],2,
+                                  candidate_state={"candidate_sets":self.population})
+                self.assertEqual(decision["selected"],incumbent.signature)
+                self.assertEqual(decision["candidate_value_priority"]["nway_test_opportunities"][check.signature],[])
+                self.assertTrue(any(p["signature"]==check.signature and p["calls"]==1
+                                    for p in decision["nominal_plans"]))
+                only=advice_decision("ask",[check],1,candidate_state={"candidate_sets":self.population})
+                self.assertEqual(only["selected"],check.signature)
+                self.assertFalse(only["candidate_value_priority"]["changed"])
+
     def test_conjunctive_batch_must_be_fully_available_and_within_budget(self):
         x,y=(Check("validator_read",tool,{}).signature for tool in ("X","Y"))
         first=action("X",self.b,"M",[x,y])
@@ -129,7 +159,14 @@ class TypedCandidateSetTests(unittest.TestCase):
         # A missing declaration on one member cannot be made feasible by a
         # different singleton check or nominal coverage.
         ordinary=action("Y",self.c,"L")
+        contextual=replace(second,candidate_read_capabilities=(replace(
+            second.candidate_read_capabilities[0],kind="prerequisite_context"),))
         self.assertEqual(nway_tests(first,[first,ordinary],2,self.population),[])
+        self.assertEqual(nway_tests(first,[first,contextual],2,self.population),[])
+        nominal=advice_decision("ask",[coverage,first,contextual],2,
+                                candidate_state={"candidate_sets":self.population})
+        self.assertEqual(nominal["selected"],coverage.signature)
+        self.assertFalse(nominal["candidate_value_priority"]["changed"])
 
     def test_context_only_aggregate_cohort_never_promotes_action(self):
         q=dict(goal="explain_network_scope_and_mechanism",basis_refs=[1],window="interval",

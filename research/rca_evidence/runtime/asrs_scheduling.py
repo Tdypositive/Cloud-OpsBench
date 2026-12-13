@@ -491,4 +491,11 @@ def scheduling_conditions(ledger, proposal):
         info["next_check_obligations"] = ["M","L"]
         if blockers[cause] | set(missing_nodes) == remaining:
             info["read_goal_kind"] = "local_link_test"
+            # Only this complete observe-and-validate branch can close the
+            # existing scoped capacity predicate. No generic credit for
+            # node descriptions, inventory, or individually missing members.
+            for offer in info["next_checks"]:
+                offer["cdea_read_capability"] = {
+                    "kind": "direct_discriminator", "axes": ["M", "L"],
+                    "predicate": "bound_pod_node_balance_vs_request"}
     return finish()
