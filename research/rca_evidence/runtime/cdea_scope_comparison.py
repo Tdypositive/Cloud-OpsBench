@@ -14,14 +14,16 @@ DIRECT_CHANNELS = {
 }
 
 
-def _verified_path_views(question, observations):
+def _verified_path_views(question, observations, admitted_refs):
     """Render independently validated path records, not raw logs or model claims.
 
     This projection is deliberately not a validator or registry capability.
     Current native acquisition supplies no such network-path records. If a
     trusted validator supplies records in future, enforce the presentation
     boundary as well: same incident window/basis, visible receipt identity,
-    scoped node and per-channel validation. A measurement is not causal proof.
+    scoped node and per-channel validation. Scope/hash qualification is the
+    caller's validator responsibility; at render we require admitted refs.
+    A measurement is not causal proof.
     """
     window=question.get("window")
     basis=set(question.get("basis_refs",[]))
@@ -37,13 +39,14 @@ def _verified_path_views(question, observations):
                 or type(record.get("incident_ref")) is not int or record["incident_ref"] not in basis
                 or channel not in DIRECT_CHANNELS or capabilities.get(channel)!="verified_observation"
                 or record.get("status")!="verified_in_scope"
-                or not isinstance(refs,list) or not refs or any(type(ref) is not int or ref==0 for ref in refs)):
+                or not isinstance(refs,list) or not refs
+                or any(type(ref) is not int or ref==0 or ref not in admitted_refs for ref in refs)):
             continue
         rows.setdefault((node,DIRECT_CHANNELS[channel]),set()).update(refs)
     return rows
 
 
-def scope_comparison(question, verdicts, *, verified_path_observations=()):
+def scope_comparison(question, verdicts, *, verified_path_observations=(), admitted_path_refs=()):
     """Project each observed or relation-derived location on the same basis."""
     q=deepcopy(question)
     if q.get("goal")!="explain_network_scope_and_mechanism":
@@ -52,7 +55,7 @@ def scope_comparison(question, verdicts, *, verified_path_observations=()):
     origins=comparison.get("origins",{})
     placement=q.get("placement",{})
     alert_refs=q.get("basis_refs",[])
-    path_views=_verified_path_views(q,verified_path_observations)
+    path_views=_verified_path_views(q,verified_path_observations,set(admitted_path_refs))
     configured=q.get("observability",{}).get("direct_discriminators",{})
     rows=[]
     for node in sorted(origins):
