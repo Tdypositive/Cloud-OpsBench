@@ -52,23 +52,28 @@ def new_native_receipt(ledger,registry):
         observed_identity(e,registry,ledger.namespace)==current for e in ledger.entries[:-1])
 
 
-def defer_unrelated_discovery(planned, ledger):
+def defer_unrelated_discovery(planned, ledger, audit=None):
     """Yield an optional side search when a different scoped comparison is active.
 
     Only defer a standalone name-based Service -> Deployment guess. Keep
     validators, dependency chains, corroborated targets and mixed plans intact.
     The model can still read it. Re-evaluate on each new observation.
     """
+    def keep(reason):
+        if audit is not None:
+            audit["discovery_basis"] = reason
+        return False
+
     groups = (getattr(ledger, "state", {}) or {}).get("candidate_sets", {}).get("sets", [])
     routes = [g["scope"] for g in groups if g["kind"] == "bound_local"
               and len(g["members"]) >= 2 and len(g.get("scope") or ()) == 5
               and g["scope"][0] == "captured_local_route_configuration"
               and g["scope"][1] == ledger.namespace]
     if not planned or not routes:
-        return False
+        return keep("no_bound_route")
     entries = ledger.entries
     if not entries or entries[-1]["step"] <= 0:
-        return False
+        return keep("no_new_native_entry")
     from observation_helpers import resource_type
     import re
     checks = planned[1]
@@ -79,10 +84,10 @@ def defer_unrelated_discovery(planned, ledger):
                 or check.candidate_groups or check.candidate_read_capabilities
                 or any(goal != {check.signature} for _,goal in check.read_groups)
                 or not check.evidence_refs):
-            return False
+            return keep("mixed_or_typed_plan")
         name = check.arguments.get("name")
         if not name or any(scope[2] == "app/"+name for scope in routes):
-            return False
+            return keep("same_route_or_unnamed")
         # A new Service by itself cannot corroborate a same-name Deployment.
         # A second targeted observation, inventory of workloads, or symptom
         # mentioning that target keeps the automatic investigation available.
@@ -94,18 +99,20 @@ def defer_unrelated_discovery(planned, ledger):
             if args.get("namespace", ledger.namespace) != ledger.namespace:
                 continue
             if name in args.values():
-                return False
+                return keep("targeted_read")
             if (entry["tool"] == "GetResources" and resource_type(args) in {"service","services","svc"}):
                 continue  # an inventory repeats the same Service identity
             if entry["tool"] in {"GetAlerts","GetErrorLogs","GetRecentLogs","GetResources","GetServiceDependencies"}:
                 raw = ledger.raw(entry["step"])
                 if isinstance(raw, str) and target.search(raw):
-                    return False
+                    return keep("mention_in_" + entry["tool"])
         anchors = [e for e in entries if e["step"] in check.evidence_refs]
         if len(anchors) != len(set(check.evidence_refs)) or not all(
                 e["tool"] == "DescribeResource" and resource_type(e["args"]) in {"service","services","svc"}
                 and e["args"].get("name") == name for e in anchors):
-            return False
+            return keep("additional_anchor")
+    if audit is not None and checks:
+        audit["discovery_basis"] = "name_only_side_search"
     return bool(checks)
 
 
@@ -719,7 +726,7 @@ class NativeCDEA:
                 return self._dependency_recovery(record,remaining_models,plan=plan)
         if (proactive and not recovery and question_continuation is None and comparison_app is None
                 and effect_context_offers is None and not resume_app and self.pure_discovery_plan(planned)
-                and defer_unrelated_discovery(planned, self.ledger)):
+                and defer_unrelated_discovery(planned, self.ledger, record)):
             record["status"] = "deferred_uncorroborated_service_discovery"
             record["deferred_discovery_count"] = len(planned[1])
             return None
