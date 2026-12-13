@@ -63,7 +63,7 @@ def reconstruct(scratch, directory, plan):
     assert plan["code_revision"] == REVISION and plan["plan_id"] == PLAN_ID
     assert plan["stateful_cdea"] is True and plan.get("focused_cdea",False) is False
     assert plan["model"] == "qwen3.8-flash" and plan["temperature"] == 0 and plan["qwen"] is False
-    assert plan["automatic_retries"] == 0 and plan["provider_timeout_seconds"] == 180
+    assert plan["automatic_retries"] == 0 and plan["provider_timeout_seconds"] == 300
     assert plan["settings"]["diagnostic_tokens"] == 4096
     inputs = next(row["files"] for row in plan["assignments"] if row["case"] == CASE)
     assert case_fingerprint(ROOT,CASE) == inputs
