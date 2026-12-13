@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/rca-cdea-placement-continuation-offline.yml
       - research/rca_evidence/runtime/cdea_placement_contrast.py
+      - research/rca_evidence/runtime/native_cdea_acquisition.py
+      - research/rca_evidence/runtime/adaptive_intervention.py
       - research/rca_evidence/audits/cdea_placement_continuation_replay.py
 permissions:
   contents: read

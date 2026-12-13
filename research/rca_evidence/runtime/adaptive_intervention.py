@@ -49,11 +49,11 @@ def decide(ledger, history):
 
 def run_ordinary_acquisition(acquisition,history,remaining_models,decision):
     """Gate the entire optional pre-request chain, not just advance()."""
+    if decision["mode"]=="yield":
+        return None
     expire=getattr(acquisition,"expire_placement_prerequisite",None)
     if expire:
         expire(history)
-    if decision["mode"]=="yield":
-        return None
     acquired=acquisition.advance(remaining_models)
     if acquired is None and history:
         acquired=acquisition.advance_reused_comparison(history[-1],remaining_models)

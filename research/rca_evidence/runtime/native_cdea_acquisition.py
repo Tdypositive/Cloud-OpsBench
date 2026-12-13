@@ -311,7 +311,11 @@ class NativeCDEA:
         """Return the unchanged scoped obligation, not a stale plan or a new rank."""
         if self.pending_placement is None:
             return None
-        pending,_,_=self.pending_placement
+        pending,_,opened_after=self.pending_placement
+        # A newer native receipt supersedes this optional offer even on a
+        # yielded turn (which must not run acquisition housekeeping).
+        if any(e["step"]>opened_after for e in self.ledger.entries):
+            return None
         # If another scope now also qualifies, do not resolve it by ordering.
         options=self._placement_choices()
         return pending if options==[pending] else None
