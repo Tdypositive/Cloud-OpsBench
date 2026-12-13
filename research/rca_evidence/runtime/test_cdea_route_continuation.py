@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
-from asrs_workload import PROTOCOL, PORT
+from asrs_workload import PROTOCOL, PORT, service_conditions
 from cdea_online_state import OnlineLedger
 from cdea_route_continuation import TRIGGER, contrast, readmit
 from native_cdea_acquisition import NativeCDEA
@@ -102,10 +102,16 @@ class RouteContinuationTest(unittest.TestCase):
                     fx.running.replace("app=app","app=different")):
             f,_,seen=self.incident(pod=raw)
             self.assertEqual(len(seen),2)
-            self.assertNotEqual(f.ledger.state["V"][PROTOCOL+"@app/app"]["L"],"supported")
+            candidate,_=service_conditions(f.ledger,dict(root_cause=PROTOCOL,fault_object="app/app"))
+            self.assertEqual(candidate.conditions["L"],"unknown")
+            self.assertFalse(any(c["condition"]=="L" and c["after"]=="supported"
+                                 for a in f.ledger.actions for c in a["effect"]["attributed"]))
         f,_,seen=self.incident(rs=RS.replace("Deployment/app","Deployment/other"))
         self.assertEqual(len(seen),3)
-        self.assertNotEqual(f.ledger.state["V"][PROTOCOL+"@app/app"]["M"],"supported")
+        candidate,_=service_conditions(f.ledger,dict(root_cause=PROTOCOL,fault_object="app/app"))
+        self.assertEqual(candidate.conditions["M"],"unknown")
+        self.assertFalse(any(c["condition"]=="M" and c["after"]=="supported"
+                             for a in f.ledger.actions for c in a["effect"]["attributed"]))
 
     def test_recheck_before_dispatch_or_yield_to_other_action(self):
         f,engine,seen=self.incident(calls=1)
