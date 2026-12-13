@@ -1,1 +1,1 @@
-{"identity": {"attempt": 1, "head": "dada1c90d29c3e908a658f2b6fe50da73cacd2e5", "run": "49151367704", "trial": "503477f86440cd2d3c413780373fe3a3f8368390ad9b92e93b6d7a977008406f"}, "rows": []}
+{"identity": {"attempt": 1, "head": "dada1c90d29c3e908a658f2b6fe50da73cacd2e5", "run": "49151367704", "trial": "503477f86440cd2d3c413780373fe3a3f8368390ad9b92e93b6d7a977008406f"}, "rows": [{"arm": "control", "charge": 1385024, "status": "reserved"}]}
