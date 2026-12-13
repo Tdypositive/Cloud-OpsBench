@@ -77,6 +77,7 @@ jobs:
           from pathlib import Path
           from cdea_scope_comparison import scope_comparison
           from semantic_fact_state import PROMPT_MARKER
+          from semantic_fact_proposals import MARKER,parse_protocol
           from shared_output_protocol import verify_delivery
           read=lambda p:json.loads(p.read_text())
           d=Path(os.environ["RUNNER_TEMP"])/"candidate-final-audit"/"runs"
@@ -167,6 +168,26 @@ jobs:
                   fresh=set(f["visible_refs"])-visible_prior
                   assert fresh<=actions.keys()
                   visible_prior=set(f["visible_refs"])
+                  if status=="submitted" and not f["proposals"]:
+                      lines=[line[line.index(MARKER):] for line in raw.splitlines() if MARKER in line]
+                      phase,rows=parse_protocol("\n".join(lines))
+                      obs={q["step"]:q for q in read(p/"observations.json")}
+                      assert phase=="submitted" and rows
+                      checks=[]
+                      for row in rows:
+                          for c in row["citations"]:
+                              ref,quote=c.get("ref"),c.get("quote")
+                              known=type(ref) is int and ref in obs and ref in by_ref
+                              matched=known and isinstance(quote,str) and quote in (obs[ref].get("observation") or "")
+                              unique=matched and (obs[ref]["observation"].find(quote,obs[ref]["observation"].find(quote)+1)<0)
+                              correct_hash=known and isinstance(obs[ref].get("observation"),str) and sha256(obs[ref]["observation"].encode()).hexdigest()==by_ref[ref].get("observation_sha256")
+                              checks.append(dict(ref=ref if type(ref) is int else None,known=known,visible=known and ref in f["visible_refs"],
+                                  cite_tool=tool(by_ref[ref]["tool"]) if known else None,auto=known and ref<0,
+                                  valid_raw_hash=correct_hash,exact_quote=matched,unique_quote=unique))
+                      print("AUDIT_BIND "+json.dumps(dict(case=a["case"], step=f["step"], candidates=[
+                          dict(cause=cause(t.get("mechanism")),object=obj(t.get("object")),condition=t.get("condition"),
+                               direction=label(t.get("direction"))) for t in rows],
+                          checks=checks,rejected=[label(k) for k in f["rejected"]])))
                   timeline.append(dict(step=f["step"],request=marker,raw_marker=present,strict_line=strict,status=status,
                       frame_phase=label(v["mode"]),tool=tool(s.get("action_name")),
                       fresh=[dict(ref=i,tool=tool(actions[i]["tool"]),outcome=label(actions[i]["effect"]["outcome"])) for i in sorted(fresh)],
