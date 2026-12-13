@@ -1,13 +1,16 @@
 """CDEA admission from real scoped observations, never answer labels."""
 from types import SimpleNamespace as NS
+import sys
 import unittest
+from unittest.mock import patch
 
 from asrs_snapshot import evaluate_snapshot_candidates
 from asrs_workload import SERVICE_CAUSES, SELECTOR
 from cdea_online_state import OnlineLedger
 from native_cdea_acquisition import NativeCDEA
 import test_asrs_workload as workload
-from test_cdea_placement_continuation import Describe
+from native_treatment import ChargedNativeTools
+from test_cdea_placement_continuation import Describe, step
 
 
 HEADER = "NAME TYPE CLUSTER-IP EXTERNAL-IP PORT(S) AGE\n"
@@ -61,6 +64,33 @@ class CDEARouteInventoryTests(unittest.TestCase):
         c, _ = next((c,i) for c,i in self.route_rows(f) if c.identity.startswith(SELECTOR+"@"))
         self.assertEqual([c.conditions[k] for k in "BML"], ["supported"]*3)
         self.assertFalse(self.checks(f))  # do not reread the admitted action
+
+    def test_recovery_reads_service_once_and_depends_on_returned_receipt(self):
+        reason = "extended_investigation_without_new_evidence"
+        for error in (None, "snapshot unavailable"):
+            with self.subTest(error=error):
+                f = self.fixture()
+                self.inventory(f)
+                calls = []
+                raw = ("Name: app\nNamespace: demo\nSelector: other=app\n"
+                       "Port: grpc 80/TCP\nTargetPort: 8080/TCP\nEndpoints: <none>\n")
+                def execute(tool, args):
+                    calls.append((tool,args))
+                    return dict(error=error,observation=raw if error is None else "")
+                def append(ledger, tool, args, value, problem):
+                    ledger.append(step(-len(ledger.entries),tool,args,value,problem))
+                registry = {"DescribeResource":NS(args_schema=Describe)}
+                engine = NativeCDEA(f.ledger, ChargedNativeTools(NS(execute=execute), 5), registry, None, {})
+                with patch.dict(sys.modules,{"shared_gap_loop":NS(append_observation=append)}):
+                    engine.recover(reason, 5)
+                    engine.recover(reason, 5)
+                self.assertEqual(calls, [("DescribeResource",
+                    dict(namespace="demo",resource_type="services",name="app"))])
+                cause = next(c for c,_ in self.route_rows(f) if c.identity.startswith(SELECTOR+"@"))
+                if error is None:
+                    self.assertEqual(cause.conditions["L"], "supported")
+                else:
+                    self.assertEqual(cause.conditions["L"], "unknown")
 
     def test_read_only_path_available_in_nonstateful_native_cdea(self):
         from evidence_ledger import EvidenceLedger
