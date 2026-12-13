@@ -45,7 +45,7 @@ class SemanticShadow:
     def capture(self, step_id, prompt, ledger, projected_history, automatic, *, spans=None):
         if self.pending is not None:
             raise ValueError("Unconsumed semantic shadow request")
-        if spans and (PROMPT_MARKER not in prompt or menu_line(spans) not in prompt.splitlines()):
+        if spans and (PROMPT_MARKER not in prompt or menu_line(spans) not in prompt.split("\n")):
             raise ValueError("Evidence span menu was not delivered")
         self.pending = (step_id, prompt, visible_receipts(ledger, projected_history, automatic),deepcopy(spans))
 
