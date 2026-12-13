@@ -35,7 +35,7 @@ def app_pods(ledger, app, *, state):
                    if (pod.get("labels") or {}).get("app") == app and pod["status"] == state})
 
 
-def service_inventory_refs(ledger, app, *, direct_route_only=False):
+def service_inventory_refs(ledger, app):
     """An exact scoped Service inventory row is a read anchor, not ownership.
 
     A Service name can nominate a same-name Deployment for investigation.
@@ -46,33 +46,18 @@ def service_inventory_refs(ledger, app, *, direct_route_only=False):
     if not re.fullmatch(RESOURCE_NAME,app):
         return []
     refs=[]
-    types={"ClusterIP","NodePort","LoadBalancer"}
-    if not direct_route_only:
-        types.add("ExternalName")
-    # Discovery must not select one answer from conflicting repeats of
-    # the same inventory request. Other uses retain their original behavior.
-    from observation_helpers import action_key
-    sources = observed_rows(ledger)
-    versions = {}
-    if direct_route_only:
-        for e, raw in sources:
-            if e["tool"]=="GetResources" and e["args"].get("namespace")==ledger.namespace:
-                versions.setdefault(action_key(e["tool"],e["args"]),set()).add(raw)
-    for e,raw in sources:
+    for e,raw in observed_rows(ledger):
         args=e["args"]
         if (e["tool"]!="GetResources" or args.get("namespace")!=ledger.namespace
                 or args.get("resource_type") not in {"service","services","svc"}
                 or args.get("name") not in (None,"",app)):
-            continue
-        if direct_route_only and (e["step"]==0 or e.get("error") or
-                len(versions.get(action_key(e["tool"],args),()))!=1):
             continue
         lines=raw.splitlines()
         if not lines or lines[0].split()[:3]!=["NAME","TYPE","CLUSTER-IP"]:
             continue
         matches=[parts for line in lines[1:] if (parts:=line.split()) and parts[0]==app]
         if (len(matches)==1 and len(matches[0])>=6
-                and matches[0][1] in types):
+                and matches[0][1] in {"ClusterIP","NodePort","LoadBalancer","ExternalName"}):
             refs.append(e["step"])
     return sorted(refs)
 
@@ -189,30 +174,6 @@ def ready_pod(raw):
     return (top_field(raw, "Status") == "Running"
             and bool(re.search(r"(?m)^[ \t]+Ready[ \t]+True[ \t]*$", raw))
             and bool(re.search(r"(?m)^[ \t]+ContainersReady[ \t]+True[ \t]*$", raw)))
-
-
-def route_inventory_proposals(ledger, described):
-    """Break the CDEA 'describe before propose' cycle using observed scope.
-
-    A Service inventory entry plus a validated ready active workload permits
-    reading the exact Service, not verifying its selector, endpoints or impact.
-    Never use a same-name Pod or Service alone to infer a backend.
-    """
-    rows = observed_rows(ledger)
-    apps = {app for _, pod in ledger.facts("pod")
-            if pod["status"]=="Running"
-            and isinstance(app := (pod.get("labels") or {}).get("app"), str)}
-    proposals = set()
-    for app in sorted(apps - set(described)):
-        if not service_inventory_refs(ledger, app, direct_route_only=True):
-            continue
-        names = app_pods(ledger, app, state="Running")
-        if len(names)!=1:
-            continue
-        b, pod = bound_pod(ledger, app, names[0], rows, {})
-        if b.verdict=="supported" and 0 not in b.positive and ready_pod(pod):
-            proposals.update((cause, "app/"+app) for cause in SERVICE_CAUSES)
-    return proposals
 
 
 def declared_ready_ports(raw):

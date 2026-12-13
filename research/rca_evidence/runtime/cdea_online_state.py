@@ -3,7 +3,7 @@ from hashlib import sha256
 import json
 
 from native_semantic_acquisition import alert_comparison_context
-from asrs_snapshot import evaluate_snapshot_candidates
+from cdea_route_inventory import evaluate_cdea_candidates
 from cdea_diagnostic_goals import diagnostic_questions
 from evidence_ledger import EvidenceLedger
 from incident_path_witness import directed_paths
@@ -105,8 +105,7 @@ class OnlineLedger(EvidenceLedger):
         if fresh:
             self.seen.add(identity)
         previous = self.state
-        self.evaluated = evaluate_snapshot_candidates(self, [], self.component, self.rules, observable=True,
-                                                     cdea_route_discovery=True)
+        self.evaluated = evaluate_cdea_candidates(self, self.component, self.rules)
         semantic, (questions, values, gaps) = self.semantic_view()
         facts, conflicts = alert_facts(self)
         place = placement_context(self)

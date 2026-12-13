@@ -6,7 +6,7 @@ from asrs_snapshot import evaluate_snapshot_candidates
 from asrs_workload import SERVICE_CAUSES, SELECTOR
 from cdea_online_state import OnlineLedger
 from native_cdea_acquisition import NativeCDEA
-from test_asrs_workload import WorkloadTest
+import test_asrs_workload as workload
 from test_cdea_placement_continuation import Describe
 
 
@@ -16,7 +16,7 @@ SERVICE = "app ClusterIP 10.0.0.10 <none> 80/TCP 1m\n"
 
 class CDEARouteInventoryTests(unittest.TestCase):
     def fixture(self, *, owners=True, pods=1, ledger_type=OnlineLedger):
-        f = WorkloadTest()
+        f = workload.WorkloadTest()
         f.setUp()
         f.ledger = ledger_type("demo")
         if pods:

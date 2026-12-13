@@ -8,7 +8,7 @@ No Submit handling,
 semantic review, root-cause acceptance, or ASRS stopping control here.
 """
 from advisor_plan import candidate_choices
-from asrs_snapshot import evaluate_snapshot_candidates
+from cdea_route_inventory import evaluate_cdea_candidates
 from cdea import advice_decision
 from cdea_mechanism_context import mechanism_pool, acquisition_basis
 from cdea_actions import validated_arguments
@@ -293,8 +293,7 @@ class NativeCDEA:
             return self.ledger.evaluated
         key=tuple((e['step'],e['status'],e['observation_sha256']) for e in self.ledger.entries)
         if self._local_evidence_cache is None or self._local_evidence_cache[0]!=key:
-            evaluated=evaluate_snapshot_candidates(self.ledger,[],self.component, self.rules, observable=True,
-                                                   cdea_route_discovery=True)
+            evaluated=evaluate_cdea_candidates(self.ledger, self.component, self.rules)
             self._local_evidence_cache=(key,evaluated)
         return self._local_evidence_cache[1]
 
