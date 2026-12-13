@@ -128,6 +128,55 @@ def for_case(root,case):
         model_calls={arm:results[arm]["model_calls"] for arm in ARMS})
 
 
+def replay_service(root, plan):
+    """Check actual projected prompts with frozen replies, without scoring."""
+    from types import SimpleNamespace as NS
+    from cdea_placement_continuation_replay import native_sig, sig, ROOT, execute, privacy_guard
+    privacy_guard(blind=True)
+    summary=[]
+    for case in CASES:
+        original=root/case/"native_cdea"
+        responses=[json.loads(line) for line in (original/"model.jsonl").read_text().splitlines()]
+        assert all(r["status"]=="received" and sha256(r["prompt"].encode()).hexdigest()==r["prompt_sha256"]
+                   for r in responses)
+        old=read(original/"result.json")
+        trace=read(original/"trace.json")
+        old_ledger=read(original/"ledger.json")
+        new_prompts=[]
+        def recorded(**params):
+            r=responses[len(new_prompts)]
+            new_prompts.append(params["messages"][0]["content"])
+            assert params["model"]==plan["model"] and params["temperature"]==plan["temperature"]
+            assert params["max_tokens"]==plan["settings"]["diagnostic_tokens"]
+            return NS(id=r["response_id"],model=r["model"],
+                choices=[NS(finish_reason=r["finish_reason"],message=NS(content=r["text"]))],
+                usage=NS(model_dump=lambda **kw:r["usage"]))
+        sdk=NS(chat=NS(completions=NS(create=recorded)))
+        dst=root.parent/"replayed"/case/"native_cdea"
+        result=execute(ROOT,case,dst,cdea=True,asrs=False,settings=plan["settings"],
+              model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+              shared_output_protocol=plan["shared_output_protocol"],stateful_cdea=True)
+        out=read(dst/"ledger.json")
+        decisions=read(dst/"advice.json")
+        assert len(new_prompts)==len(responses)==result["model_calls"]==old["model_calls"]
+        assert result["status"]==old["status"] and result["predictions"]==old["predictions"]
+        assert [native_sig(s) for s in read(dst/"trace.json")["steps"]]==[native_sig(s) for s in trace["steps"]]
+        assert not read(dst/"reviews.json")
+        before=[e for e in old_ledger if e["step"]<0]
+        after=[e for e in out if e["step"]<0]
+        assert [sig(e) for e in after]==[sig(e) for e in before[:len(after)]]
+        assert [sig(e) for e in out if e["step"]>0]==[sig(e) for e in old_ledger if e["step"]>0]
+        if before:
+            assert len(after)>=3  # retain the complete archived binding chain
+        frames=result["online_evidence"]["frames"]
+        assert all(f["projection"] in p for f,p in zip(frames,new_prompts,strict=True))
+        summary.append(dict(case=case,original_auto=len(before),replayed_auto=len(after),
+            deferred=sum(d["status"]=="deferred_unrenewed_service_discovery" for d in decisions),
+            projected_focus=sum('"local_evidence_focus"' in f["projection"] for f in frames),
+            fixed_replies=len(responses),native_path_preserved=True))
+    return summary
+
+
 def main(sealed):
     secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
     with TemporaryDirectory(prefix="route-readback-") as tmp:
@@ -137,6 +186,11 @@ def main(sealed):
         assert sorted(x["case"] for x in plan["assignments"])==list(CASES)
         rows=[for_case(root,case) for case in CASES]
         assert [len(row["automatic_reads"]) for row in rows]==[4,0]
+        if "--offline-replay" in sys.argv:
+            import contextlib, io
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                summary=replay_service(root,plan)
+            print("ROUTE_REPLAY "+json.dumps(summary),flush=True)
         print("ROUTE_READBACK "+json.dumps(dict(cases=rows,provider_calls=0,labels_read=0,
             scope="receipt_contribution_not_causal_effect_on_jra")),flush=True)
 
@@ -144,4 +198,7 @@ if __name__=="__main__":
     try:
         main(Path(sys.argv[1]))
     except Exception as exc:
+        import traceback
+        for frame in traceback.extract_tb(exc.__traceback__):
+            print(Path(frame.filename).name,frame.lineno)
         sys.exit("Route readback integrity error: "+type(exc).__name__)

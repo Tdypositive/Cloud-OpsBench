@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: route-paired-cdea-private-replay-encrypted
@@ -34,7 +35,8 @@ jobs:
           RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
         run: |
           umask 077
-          python research/rca_evidence/audits/route_paid_readback.py "$RUNNER_TEMP/route-paired-sealed/replay-complete.gpg"
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python research/rca_evidence/audits/route_paid_readback.py "$RUNNER_TEMP/route-paired-sealed/replay-complete.gpg" --offline-replay
       - name: Clear encrypted scratch copy
         if: always()
         run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
