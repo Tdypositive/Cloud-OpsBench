@@ -265,6 +265,9 @@ def diagnostic_question_prompt(ledger,registry=None,remaining=None,*,compact=Fal
     if hasattr(ledger,"semantic_evaluated"):
         from cdea_scope_comparison import scope_comparison
         questions=[scope_comparison(q,ledger.state["V"]) for q in questions]
+        if compact:
+            from cdea_context_matrix import render
+            questions=[render(q,getattr(ledger,"repeated_matrices",())) for q in questions]
     if compact:
         return "\n\n## CDEA unresolved diagnostic questions\n"+json.dumps(questions,ensure_ascii=False,sort_keys=True,separators=(",",":"))
     return ("\n\n## CDEA unresolved diagnostic questions\n"

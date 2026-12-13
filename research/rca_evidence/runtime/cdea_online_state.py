@@ -68,6 +68,8 @@ class OnlineLedger(EvidenceLedger):
                           G=[], V={}, P=None, comparisons=[], conflicts=[],
                           candidate_sets=dict(policy=CANDIDATE_SET_POLICY,sets=[],coverage="unknown",exclusion="not_inferred"))
         self.previous_request = 0
+        self.last_matrix_inputs = set()
+        self.repeated_matrices = set()
         self.delivered_synthesis = set()
         from semantic_fact_state import TentativeState
         self.tentative = TentativeState()
@@ -233,6 +235,11 @@ class OnlineLedger(EvidenceLedger):
         self.state["C"] = dict(mode=mode, frontier=view,
                                registered=sorted(acquisition.registry))
         self.state["comparisons"] = comparisons
+        from cdea_context_matrix import repeated_scope_keys
+        self.last_matrix_inputs, self.repeated_matrices = repeated_scope_keys(
+            comparisons, self.state["V"], self.last_matrix_inputs)
+        if self.state["conflicts"] or self.state.get("conflicting_pods"):
+            self.last_matrix_inputs, self.repeated_matrices = set(), set()
         recent = self.actions[self.previous_request:]
         self.previous_request = len(self.actions)
         body = ""
