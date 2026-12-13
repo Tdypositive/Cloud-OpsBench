@@ -2,7 +2,7 @@ name: CDEA receipt-span and deterministic contrast offline verification
 on:
   push:
     branches: [research/rca-cdea-evidence-handles]
-    paths: ['.github/workflows/rca-cdea-evidence-handles-offline.yml']
+    paths: ['.github/workflows/rca-cdea-evidence-handles-offline.yml', 'research/rca_evidence/runtime/**']
 permissions:
   contents: read
   actions: read
