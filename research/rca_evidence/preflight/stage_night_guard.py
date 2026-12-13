@@ -1,0 +1,75 @@
+"""Pin inherited executor and scorer bindings in an isolated staging directory.
+
+No workflow is triggered by this module. Run the same tests on these bytes
+before any separately approved, single-push release.
+"""
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+FROZEN = "35bf3d47762bddee1235569d31d9eab0b8c4eebd"
+PLAN = "80e925d7da7b35e57760556f9b691c3fb10a43e27f2a3d9275b3b932e98ca5cb"
+BRANCH = "research/rca-evidence-validation-2026-12-14"
+PRIOR = sha256(b"[]").hexdigest()
+JOURNAL = "night-20261214-0400.json"
+WORKFLOW = "rca-night-cdea-release.yml"
+
+
+def stage(out):
+    out.mkdir(mode=0o700)
+    source = Path(__file__).parent
+    pins = {
+        "route_cdea_live_guard.py": {
+            "090682ed711677a07c7eb65609395ad97ef978e8": FROZEN,
+            "1bb7ca6c56c7ec546d2f179db7a9b6cc7078082e83968df2e9b591300d6fe0ec": PLAN,
+            '["boutique/service/53","boutique/service/54"]':
+                '["boutique/performance/24","boutique/service/53"]',
+            "research/rca-cdea-evidence-handles": BRANCH,
+            "{PLAN}.json": JOURNAL,
+        },
+        "night_journal.py": {},
+        "night_guard_proof.py": {},
+        "route_cdea_guard_preflight.py": {
+            "SYNTHETIC_CAP=5_000_000":"SYNTHETIC_CAP=30_000_000",
+        },
+        "route_cdea_live_reporting.py": {},
+        "route_cdea_authorized_live.py": {
+            "from route_cdea_live_reporting import summarize":
+                "from route_cdea_live_reporting import summarize\n"
+                "from night_journal import SharedStore, NightLedger, CAP, END, CLEANUP, FULL_REQUEST, START_ROOM, room\n"
+                "from night_anchor import PRIOR",
+            "LIMIT = 5_000_000": "LIMIT = CAP",
+            "rca-cdea-route-paired-authorized.yml": WORKFLOW,
+            'if GitHubCAS(client).read()!=(0,None):\n            raise Denied("An execution claim already exists; do not launch")':
+                'SharedStore(GitHubCAS(client), PRIOR).ready()',
+            "deadline=time.monotonic()+DEADLINE_SECONDS":
+                "room(START_ROOM)\n    deadline=time.monotonic()+min(DEADLINE_SECONDS,END-CLEANUP-time.time())",
+            "response=provider.post(ENDPOINT,json=payload)":
+                "room(CLEANUP + FULL_REQUEST)\n        response=provider.post(ENDPOINT,json=payload)",
+            "if time.monotonic()+310>deadline:\n                break":
+                "if time.monotonic()+310>deadline or time.time()+START_ROOM>=END:\n                break",
+            "ledger=Ledger(GitHubCAS(github),plan,limit=LIMIT,":
+                "ledger=NightLedger(SharedStore(GitHubCAS(github), PRIOR),plan,limit=LIMIT,",
+            'if budget["plan_id"]!=PLAN':
+                'if (budget["night_total"] != budget["night_prior"] + budget["conservative_tokens"]\n'
+                '            or budget["night_total"] > CAP):\n'
+                '        raise Denied("Night-wide accounting differs from journal")\n'
+                '    if budget["plan_id"]!=PLAN',
+        },
+    }
+    for name, replacements in pins.items():
+        content = (source / name).read_text()
+        for old, new in replacements.items():
+            if content.count(old) != 1:
+                raise ValueError("Unexpected pinned source: " + name)
+            content = content.replace(old, new)
+        if name == "route_cdea_guard_preflight.py":
+            if content.count("{PLAN}.json") != 2:
+                raise ValueError("Unexpected test fixture shape")
+            content = content.replace("{PLAN}.json", JOURNAL)
+        (out / name).write_text(content)
+    (out / "night_anchor.py").write_text("PRIOR = " + repr(PRIOR) + "\n")
+
+
+if __name__ == "__main__":
+    stage(Path(sys.argv[1]))
