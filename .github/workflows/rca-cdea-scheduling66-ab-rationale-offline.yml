@@ -1,0 +1,113 @@
+name: Audit scheduling 66 ranking rationale offline
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-scheduling66-ab-rationale-offline.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 231f7d0f437391f8bb21fa5c12d51b32e9f8c59a
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          test "$(git -C pinned rev-parse HEAD)" = 231f7d0f437391f8bb21fa5c12d51b32e9f8c59a
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: scheduling66-ab-two-request-result
+          run-id: '49116111712'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/s66-reason-audit
+      - name: Classify only visible response fields and publish sanitized finding flags
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime" python - <<'PY'
+          import hashlib,json,os,pathlib,re,subprocess,sys,tempfile
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          path=pathlib.Path(os.environ["RUNNER_TEMP"])/"s66-reason-audit"
+          password=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(password)>=16 and "\n" not in password and "\r" not in password
+          # There is no provider step, and Python cannot connect to any socket.
+          sys.addaudithook(lambda event,args: (_ for _ in ()).throw(PermissionError("offline only"))
+                           if event in ("socket.connect","socket.getaddrinfo","socket.sendto") else None)
+          parser=SemanticSidecarParser(native_module(pathlib.Path("pinned")).OutputParser())
+          summary=json.loads((path/"scheduling66-ab-summary.json").read_bytes())
+          assert summary["complete"] and summary["identity"]["run_id"]=="49116111712"
+          pins={"old":"d34b1b931fcad43ed61550e1daf3997413ac62164e507dada4974697b805a24e",
+                "new":"fa289bd4b63384c36270101f4ca93cbefed7d97ae0719e654b6b0068e35316a6"}
+          def flags(text):
+              chunks=[x.strip().casefold() for x in re.split(r"\n+|(?<=[.!?])\s+",text) if x.strip()]
+              def has(*patterns):
+                  return any(all(re.search(p,x,re.I) for p in patterns) for x in chunks)
+              def everywhere(p):
+                  return bool(re.search(p,text,re.I))
+              one=r"\b(?:only|sole|single|one|last|1)\b"
+              nodes=r"\bnodes?\b"
+              cord=r"cordon|unschedulable"
+              aff=r"affinity|selector"
+              first=r"first|top\s*1|rank|primary|most (?:direct|likely)|strongest|decisive|root cause"
+              return dict(mentions_cordon=everywhere(cord),mentions_affinity_or_selector=everywhere(aff),
+                  notes_three_nodes_and_affinity=has(r"\b(?:3|three)\b",nodes,aff),
+                  notes_one_node_and_cordon=has(one,nodes,cord),
+                  same_statement_mentions_both_mechanisms=has(cord,aff),
+                  calls_one_matching_node_cordoned=has(one,nodes,cord,r"match(?:es|ing)?|eligible|satisf(?:y|ies)|fits"),
+                  links_cordon_to_ranking_language=has(cord,first),
+                  links_affinity_to_ranking_language=has(aff,first),
+                  uses_joint_or_combined_language=has(cord,aff,r"joint|combin|together|both|interact|contribut"),
+                  qualifies_effective_rule=has(aff,r"effective|actual",r"unknown|undetermined|unverified|not (?:observed|confirm|verif)|cannot (?:tell|verif|establish)"),
+                  qualifies_causal_or_temporal_attribution=has(r"trigger|causal|chronolog|incident|same.attempt|history|historical",r"unknown|undetermined|unverified|not (?:observed|confirm|verif)|cannot (?:tell|verif|establish)"),
+                  discusses_unblocking_or_removing_predicate=has(r"uncordon|remov|relax|re.?enable|would",r"schedul|eligible|match"))
+          results={}
+          with tempfile.TemporaryDirectory(dir=path) as home:
+              for arm, sha in pins.items():
+                  sealed=path/f"response-{arm}.gpg"
+                  assert hashlib.sha256(sealed.read_bytes()).hexdigest()==sha
+                  assert next(x for x in summary["rows"] if x["arm"]==arm)["response_archive_sha256"]==sha
+                  plain=subprocess.run(["gpg","--homedir",home,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                             "--decrypt",str(sealed)],input=(password+"\n").encode(),
+                             stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+                  obj=json.loads(plain)
+                  assert len(obj["choices"])==1
+                  # Inspect only the returned visible response, not provider private reasoning.
+                  parsed=parser.parse(obj["choices"][0]["message"]["content"])
+                  assert parsed["action_name"]=="Submit" and not parser.validate_submit_payload(parsed["action_input"])
+                  preds=parsed["action_input"]["top_3_predictions"]
+                  summary_row=next(x["outcome"] for x in summary["outcomes"] if x["arm"]==arm)
+                  assert preds[0]["root_cause"]==summary_row["top1_type"]=="node_cordon_mismatch"
+                  text=parsed.get("thought") or ""
+                  note={k:flags(v) for k,v in parsed["action_input"].items()
+                        if k in ("reason","reasoning","explanation","summary","rationale") and isinstance(v,str)}
+                  results[arm]=dict(visible_thought_present=bool(text.strip()),visible_thought_flags=flags(text),
+                        sanitized_explanation_fields=note,top1=summary_row["top1_type"],
+                        top3_types=[p["root_cause"] if p["root_cause"] in ("node_cordon_mismatch","node_affinity_mismatch","taint_toleration_mismatch","node_selector_mismatch","pod_anti_affinity_conflict","cpu_capacity_mismatch","memory_capacity_mismatch") else "other" for p in preds])
+          safe=dict(source_run=49116111712,verified_archives=2,provider_calls=0,
+                   scope="flags_on_visible_response_text_not_hidden_reasoning_or_proof_of_causal_motive",results=results)
+          (path/"sanitized-rank-rationale.json").write_text(json.dumps(safe,sort_keys=True)+"\n")
+          print("RATIONALE_PUBLIC "+json.dumps(safe),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scheduling66-sanitized-rank-rationale
+          path: ${{ runner.temp }}/s66-reason-audit/sanitized-rank-rationale.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Clear audit scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/s66-reason-audit"
