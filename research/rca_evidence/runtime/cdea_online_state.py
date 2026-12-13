@@ -6,7 +6,8 @@ from native_semantic_acquisition import alert_comparison_context
 from asrs_snapshot import evaluate_snapshot_candidates
 from cdea_route_inventory import add_missing_route_candidates
 from cdea_diagnostic_goals import diagnostic_questions
-from cdea_stagnation import synthesis_handoff
+from cdea_stagnation import scoped_stalls, synthesis_handoff
+from native_progress import QUESTION_FIELDS, question_key
 from evidence_ledger import EvidenceLedger
 from incident_path_witness import directed_paths
 from performance_code_scope import ledger_source_scope
@@ -216,6 +217,8 @@ class OnlineLedger(EvidenceLedger):
     def project(self, acquisition, remaining_models, stalled):
         """Recheck capability on each request. Never freeze a tool or a candidate."""
         tools = acquisition.tools.remaining
+        comparisons = diagnostic_questions(self, acquisition.registry)
+        stalled = scoped_stalls(comparisons, stalled)
         view = acquisition.material_frontier() if stalled and self.entries else None
         if not self.entries:
             mode = "initial"
@@ -229,14 +232,22 @@ class OnlineLedger(EvidenceLedger):
             mode = "pause_unchanged"
         self.state["C"] = dict(mode=mode, frontier=view,
                                registered=sorted(acquisition.registry))
-        self.state["comparisons"] = diagnostic_questions(self, acquisition.registry)
+        self.state["comparisons"] = comparisons
         recent = self.actions[self.previous_request:]
         self.previous_request = len(self.actions)
         body = ""
         handoff = None
         if self.entries:
             summary = dict(recent=[[a["ref"],a["delta"]["kind"]] for a in recent[-6:]],
-                           omitted=max(0,len(recent)-6), mode=mode, unchanged_goals=sorted(stalled))
+                           omitted=max(0,len(recent)-6), mode=mode,
+                           unchanged_goals=sorted({key[0] for key in stalled}))
+            # Names are just a display summary. Disambiguate overlapping
+            # questions; a new window or object must not inherit a pause.
+            if stalled and any(question_key(q) not in stalled and
+                               q["goal"] in summary["unchanged_goals"] for q in comparisons):
+                summary["unchanged_scopes"] = [
+                    {k:q[k] for k in QUESTION_FIELDS if q.get(k) is not None}
+                    for q in comparisons if question_key(q) in stalled]
             typed=bounded_view(self.state["candidate_sets"])
             ident=digest(typed)
             if typed["sets"] and ident!=self.last_typed_candidate_view:

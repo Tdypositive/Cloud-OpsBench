@@ -1,5 +1,5 @@
 """One evidence synthesis handoff for an exhausted, unchanged CDEA question."""
-from native_progress import question_signature
+from native_progress import QUESTION_FIELDS, question_key, question_signature
 
 TASK = (
     "In the existing Thought, synthesize this comparison before choosing the next action: "
@@ -35,6 +35,19 @@ def capability_boundary(observability):
     }
 
 
+def scoped_stalls(questions, stalled):
+    """Resolve a legacy bare goal only for one distinct, currently tracked scope."""
+    current = {question_key(q) for q in questions if q.get("log_input_status") not in
+               ("observed_for_comparison", "attempted_unavailable")}
+    exact = current.intersection(stalled)
+    for goal in stalled:
+        if isinstance(goal, str):
+            matches = {key for key in current if key[0] == goal}
+            if len(matches) == 1:
+                exact.update(matches)
+    return exact
+
+
 def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, limit=3):
     """Recognize a scoped state, not a receipt counter or resource ceiling.
 
@@ -49,20 +62,21 @@ def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, lim
     materially_evaluated = [(c, info) for c, info in evaluated
                             if c.binding.verdict == "conflict"
                             or any(c.conditions[k] != "unknown" for k in "ML")]
+    active = scoped_stalls(questions, stalled)
     for q in questions:
-        if q["goal"] not in stalled:
+        if question_key(q) not in active:
             continue
         refs = sorted(set(q.get("basis_refs", ())))
         if not refs or not set(refs) <= observed:
             continue
-        scope = {k:q[k] for k in ("goal","window","entry","target","dimension") if q.get(k)}
+        scope = {k:q[k] for k in QUESTION_FIELDS if q.get(k) is not None}
         observation = q.get("observability", {})
         direct = observation.get("direct_discriminators", {})
         boundary = {k:v for k,v in direct.items() if v == "no_validated_acquisition_path"}
         # Listing/source coverage can be useful context but is not a new
         # discriminating result. Independent scoped B/M/L still counts.
         state = question_signature({k:v for k,v in q.items() if k != "source_input_status"}, materially_evaluated)
-        key = (tuple(scope.items()), state)
+        key = (question_key(q), state)
         if key not in delivered:
             row = dict(scope=scope, basis_refs=refs,
                        unavailable_in_validated_planner=boundary or "not_established")

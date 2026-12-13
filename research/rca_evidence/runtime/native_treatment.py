@@ -207,7 +207,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     if cdea:
                         question_guidance=progress.question_guidance(len(state.history),acquisition)
                         if stateful_cdea:
-                            stalled={key[0] for key, clock in progress.question_clocks.items() if clock[2]}
+                            stalled=progress.stalled_questions()
                             if intervention["mode"]=="yield":
                                 stalled=set()
                             prompt+=ledger.project(acquisition,agent.remaining,stalled)

@@ -51,7 +51,7 @@ class OnlineStateTests(unittest.TestCase):
 
         def request(turn, models=8):
             progress.question_guidance(turn, self.acq)
-            stalled = {key[0] for key, clock in progress.question_clocks.items() if clock[2]}
+            stalled = progress.stalled_questions()
             body = self.ledger.project(self.acq, models, stalled)
             return json.JSONDecoder().raw_decode(body[len(MARKER):])[0]
 
@@ -81,6 +81,49 @@ class OnlineStateTests(unittest.TestCase):
         self.assertNotIn("synthesis_handoff", request(2*clock+6))
         self.assertEqual(sum(f["synthesis_handoff"] for f in self.ledger.frames),2)
         self.assertEqual(len(self.ledger.entries),5)
+
+    def test_scope_survives_clock_to_model_projection(self):
+        from native_progress import NativeProgress, NO_PROGRESS_INTERVAL
+        progress = NativeProgress()
+        self.alerts()
+        self.acq.ledger = self.ledger
+        self.acq._evaluated_local = lambda:self.ledger.evaluated
+        a = dict(goal="resource_comparison", window="alpha", target="app/demo",
+                 dimension="cpu", entry="front", basis_refs=[1])
+        b = dict(a, window="beta")
+        rows = [a]
+
+        def project(stalled):
+            prompt = self.ledger.project(self.acq, 0, stalled)
+            return json.JSONDecoder().raw_decode(prompt[len(MARKER):])[0]
+
+        def request(turn):
+            progress.question_guidance(turn, self.acq)
+            return project(progress.stalled_questions())
+
+        with patch("cdea_diagnostic_goals.diagnostic_questions", return_value=rows), \
+             patch("cdea_online_state.diagnostic_questions", return_value=rows):
+            n = NO_PROGRESS_INTERVAL
+            self.assertEqual(request(1)["mode"], "monitor")
+            rows.append(b)
+            self.assertEqual(project({a["goal"]})["mode"], "monitor")
+            result = request(n+1)
+            row, = result["synthesis_handoff"]["comparisons"]
+            self.assertEqual(row["scope"]["window"], "alpha")
+            self.assertEqual(result["unchanged_scopes"], [row["scope"]])
+            a["configuration_observed"] = True
+            self.assertEqual(request(n+2)["mode"], "monitor")
+            self.view["admitted_options"] = [{"tool":"pending"}]
+            self.assertEqual(request(2*n+1)["mode"], "material_offer")
+            self.view["admitted_options"] = []
+            result = request(2*n+1)
+            row, = result["synthesis_handoff"]["comparisons"]
+            self.assertEqual(row["scope"]["window"], "beta")
+            row, = request(2*n+2)["synthesis_handoff"]["comparisons"]
+            self.assertEqual(row["scope"]["window"], "alpha")
+            self.assertNotIn("synthesis_handoff", request(2*n+3))
+            rows[:] = [dict(a, target="app/new")]
+            self.assertEqual(project(progress.stalled_questions())["mode"], "monitor")
 
     def test_signal_has_no_threshold_or_mechanism_credit(self):
         self.alerts("8.49")

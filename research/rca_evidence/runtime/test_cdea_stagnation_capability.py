@@ -28,6 +28,17 @@ class StalledCapabilityTest(unittest.TestCase):
         self.assertTrue(cap["absence_in_native_tools_not_inferred"])
         self.assertIsNone(handoff({1, 2, 3}))
 
+    def test_each_scope_axis_is_independent_and_legacy_ambiguity_fails_closed(self):
+        from native_progress import question_key
+        q = dict(goal="read", window="w", entry="front", target="app/core",
+                 dimension="cpu", basis_refs=[1])
+        for field in ("window", "entry", "target", "dimension"):
+            new = dict(q, **{field:"another"})
+            self.assertIsNone(synthesis_handoff([q,new], {"read"}, {1}, (), set()))
+            result = synthesis_handoff([q,new], {question_key(q)}, {1}, (), set())
+            row, = result["comparisons"]
+            self.assertEqual(row["scope"][field], q[field])
+
     def test_unrelated_untyped_scope_does_not_get_fabricated_tool_restrictions(self):
         self.assertIsNone(capability_boundary({}))
         self.assertIsNone(capability_boundary({"context_channels": {"GetRecentLogs": "application_logs"}}))

@@ -12,6 +12,12 @@ from native_stop_recovery import evidence_version
 
 MARKER="## CDEA investigation progress"
 NO_PROGRESS_INTERVAL=6
+QUESTION_FIELDS = ("goal", "window", "entry", "target", "dimension")
+
+
+def question_key(q):
+    """Identity of a comparison, independent of evidence and diagnostic budget."""
+    return tuple(q.get(field) for field in QUESTION_FIELDS)
 
 
 class NativeProgress:
@@ -26,6 +32,9 @@ class NativeProgress:
         self.steps_without_evidence=0
         self.reuses_without_evidence=0
         self.warning=None
+
+    def stalled_questions(self):
+        return {key for key, (_, _, stalled) in self.question_clocks.items() if stalled}
 
     def question_guidance(self, step, acquisition):
         """Track unresolved comparisons independently, after automatic reads.
@@ -42,7 +51,7 @@ class NativeProgress:
         for q in questions:
             if q.get("log_input_status") in ("observed_for_comparison", "attempted_unavailable"):
                 continue  # This particular acquisition question has closed.
-            key = tuple(q.get(k) for k in ("goal", "window", "entry", "target", "dimension"))
+            key = question_key(q)
             signature = question_signature(q, evaluated)
             prior = self.question_clocks.get(key)
             changed = prior is None or prior[0] != signature or step < prior[1]
