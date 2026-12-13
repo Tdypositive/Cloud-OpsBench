@@ -601,7 +601,29 @@ class NativeCDEA:
         attach_action_feedback(record,self.ledger)
         return read
 
-    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None):
+    def _complete_capacity_batch(self, record, read, remaining_models, goal):
+        """Finish only still-admitted members of the original capacity batch."""
+        pending=set(goal["batch"])-{record["decision"]["selected"]}
+        current=read
+        targets=frozenset(goal["targets"])
+        scope=tuple(goal["scope"])
+        while pending:
+            receipt=(current or {}).get("receipt") or {}
+            if receipt.get("status")!="observed" or receipt.get("error"):
+                break
+            if not self.ledger.entries or self.ledger.entries[-1]!=receipt:
+                break
+            follow=dict(source_step=self.last_native_ref,trigger="same_scope_capacity_batch_continuation",
+                        prior_capacity_ref=receipt["step"],status="no_admitted_read",read=None)
+            self.records.append(follow)
+            current=self._acquire(follow,remaining_models,recovery=False,
+                capacity_continuation=dict(scope=scope,targets=targets,remaining=frozenset(pending)))
+            chosen=(follow.get("decision") or {}).get("selected")
+            if not current or chosen not in pending:
+                break
+            pending.remove(chosen)
+
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None,capacity_continuation=None):
         plan_audit={}
         planned,deferred=self._plan(audit=plan_audit)
         record["deferred_aggregate_discovery_count"]=deferred
@@ -670,6 +692,22 @@ class NativeCDEA:
                 record["status"]="no_reachable_recovery_batch"
                 return self._dependency_recovery(record,remaining_models)
         checks, priority = mechanism_pool(checks, None)
+        if capacity_continuation is not None:
+            from cdea_placement_controls import CAPACITY_PREDICATE
+            remaining=capacity_continuation["remaining"]
+            targets=capacity_continuation["targets"]
+            scope=capacity_continuation["scope"]
+            # All pending nodes must still have the same direct, conjunctive
+            # L-capability in this scope. No replacement or generic reads.
+            checks=[c for c in checks if c.signature in remaining
+                    and targets<={cap.candidate for cap in c.candidate_read_capabilities
+                                  if cap.condition=="L" and cap.scope==scope
+                                  and cap.kind=="direct_discriminator"
+                                  and cap.predicate==CAPACITY_PREDICATE
+                                  and cap.validator=="snapshot_scheduling" and cap.goal==remaining}]
+            if {c.signature for c in checks}!=remaining:
+                record["status"]="capacity_batch_no_longer_admitted"
+                return None
         record["mechanism_priority"] = priority
         record["acquisition_scope"]=("semantic_comparison_input_not_causal_proof"
             if all(c.role=="semantic_comparison_input" for c in checks)
@@ -720,6 +758,7 @@ class NativeCDEA:
             record["diagnostic_question"]=question
             record["question_batch"]=sorted(question_group)
             record["selected_basis"]["diagnostic_question"]=question
+        record["selected_signature"]=chosen.signature
         read=self._dispatch(record,remaining_models,{"tool":chosen.tool,"arguments":args})
         if read is None:
             return None
@@ -747,6 +786,10 @@ class NativeCDEA:
                 complete_batch_receipt_returned=(len(goal["batch"])==1
                     and receipt.get("status")=="observed" and not receipt.get("error")),
                 scope="nominal_obligation_replan_before_any_followup_not_verified_discrimination")
+        if (capacity_continuation is None and question_group is None and nway
+                and nway[0].get("captured_predicate_comparators")
+                and len(nway[0]["batch"])>1):
+            self._complete_capacity_batch(record,read,remaining_models,nway[0])
         if decision.get("contrast_priority"):
             from cdea_contrast import observe
             record["contrast_return"] = observe(self.ledger, chosen, read, decision["contrast_priority"])
