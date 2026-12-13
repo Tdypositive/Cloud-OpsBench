@@ -1,6 +1,5 @@
 """Deterministic, open-world candidate cohorts over already observed evidence."""
 from collections import defaultdict
-import json
 
 POLICY="typed_open_candidate_sets_v1"
 AXES=("B","M","L","X")
@@ -18,6 +17,13 @@ def connectivity_readback(entry, raw):
 
 
 def usable_refs(ledger):
+    """Gate only this new cohort authority, never native receipt storage.
+
+    Frozen connectivity summaries remain in native context as possible
+    coarse reachability observations. No response-only cache-hit marker or
+    path metric is available, so no connectivity receipt is a local cohort
+    anchor here. Other independent validators' contracts are unchanged.
+    """
     return {e["step"] for e in ledger.entries
             if type(e.get("step")) is int and e["step"]!=0 and e.get("status")=="observed"
             and not e.get("error") and e.get("tool")!="CheckServiceConnectivity"}
