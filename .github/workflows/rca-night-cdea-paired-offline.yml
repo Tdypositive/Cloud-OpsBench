@@ -11,7 +11,7 @@ env:
   RCA_API_KEY: ''
   OPENAI_API_KEY: ''
   DASHSCOPE_API_KEY: ''
-  FROZEN: d9db19ba78a29b634fecb31e8ba401ecc220e086
+  FROZEN: 4e80fcd239660b6fe147efd6ea630b2bd2fefe6e
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: pinned
-          ref: d9db19ba78a29b634fecb31e8ba401ecc220e086
+          ref: 4e80fcd239660b6fe147efd6ea630b2bd2fefe6e
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -34,7 +34,21 @@ jobs:
         run: |
           test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
           git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
-          git -C launcher diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f "$FROZEN" -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py'
+          git -C launcher diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f "$FROZEN" -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' ':(exclude)research/rca_evidence/runtime/asrs.py'
+          python - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          import subprocess
+          path = "research/rca_evidence/runtime/asrs.py"
+          previous = subprocess.check_output(["git","-C","launcher","show","af12c6bbde71cbf618d48f9d7ffcd7454e0b520f:"+path])
+          updated = Path("pinned", path).read_bytes()
+          before, after = previous.split(b"                        offer=revision_offer(self.ledger,selected,rival_review)")
+          assert updated.startswith(before) and updated.endswith(previous[len(before):])
+          delta = updated[len(before):len(updated)-(len(previous)-len(before))]
+          assert sha256(delta).hexdigest() == "9f5c924d168639ec06a2fd6218e2e8ccc6a5cd14cf1da732c0b467c6d9363604"
+          test = Path("pinned/research/rca_evidence/runtime/test_asrs_competitive_execution.py").read_bytes()
+          assert sha256(test).hexdigest() == "e5b44d2b4399179d369edc89b3235653809b3919b570587bdd4568338bda00d6"
+          PY
           python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
       - name: Freeze known development pair and verify true native entrypoints with offline fixtures
         run: |

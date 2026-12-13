@@ -1,4 +1,4 @@
-"""Bound route vs declared probe; no indirect network branch or ASRS. Offline only."""
+"""Compare earlier named account rejection against newer scoped local quota denial; preserve the foreign-controller negative observation control. Offline only."""
 import argparse
 from hashlib import sha256
 import json
@@ -19,9 +19,9 @@ def main(out):
     install_denials(ROOT)
     frozen_cohort = dict(
         schema=1, purpose="prospective_observable_development_only",
-        cases=["boutique/service/25","boutique/service/53"],
-        target_class="local_route_closure_and_selector_preservation",
-        prior_offline_probes=[49165143102,49165580132,49165996333,49166130509],
+        cases=["boutique/admission/12","boutique/admission/41"],
+        target_class="scoped_creation_timing_and_foreign_controller_control",
+        prior_offline_probes=[49176091441,49176242780,49176242766,49176242778],
     )
     out.mkdir(mode=0o700,exist_ok=False)
     write(out/"cohort.json",frozen_cohort)
@@ -38,15 +38,13 @@ def main(out):
         proof=smoke(plan,Path(tmp))
     controls=dict(primary="Official Top1 JRA (exact fault object and type)",paired_unit="case",
         readout="For each paired case report win/loss/tie and both classifications, before aggregate; keep missing execution distinct from a wrong diagnosis; do not replace cases.",
-        process=["Primary: official exact top-1 win/tie/loss for each predeclared case; no replacement or score of interrupted arms.",
-                 "Separate: tested route versus preservation, all opportunities and misses in both trajectories.",
-                 "Native targeted Service detail and same-namespace wide Pod inventory BEFORE any extra reads; record whether both were ever available together.",
-                 "Opportunity: ordinary Deployment with same-label selector, one endpoint mapping and a numeric target or protocol difference with declared ready port.",
-                 "Additional Pod and ReplicaSet action provenance, actual read success, visibility at next request and B/M/L attribution by receipt.",
-                 "Verified local route comparison delivered, selector-template only, structured citation, returned rank and verdict are different outcomes.",
-                 "Incorrect first rank or missed third-place pair remains reported; absence of opportunity is not algorithm failure or effect proof.",
-                 "Original vs new CDEA native calls, automatic calls, stalls before Submit, totals, time and provider usage coverage; no algorithmic resource condition."],
-        inference="Opportunity-based development checks on one protocol and one selector control; no generalization, no ASRS or claim of independent population sampling.",
+        process=["Separate native workload selection from observed active-controller proof; preserve cases without same-scope old account rejection.",
+                 "Evaluate independently verified exact same ReplicaSet age intervals, positive configured account identity at capture, strict displayed quota table/details cross-check and full source references.",
+                 "Record whether each observation and condition was delivered, how many old/current mechanisms were cited, and final ranking separately.",
+                 "Do not substitute missing/foreign/overlapping event or empty inventory for local mechanism; do not claim attempt-level precedence or X.",
+                 "Keep exact top-1 official scoring distinct from complete per-case diagnostic trace; keep receipts and scope/no request-level inference.",
+                 "Compare paid tokens and tool counts only after execution, no retry and no resource state influences acquisition; all arms through shared cap and verified cutoff."],
+        inference="Observable-development positive and negative selected before labels; exclusive original and CDEA arms, no ASRS, no confirmatory population effect.",
         shared_night_token_cap=OVERNIGHT_CAP,cutoff_utc=DEADLINE,live_launcher_installed=False)
     write(out/"analysis-controls.json",controls)
     report=dict(provider_calls=0,official_scores_computed=0,labels_read=0,paid_launch_enabled=False,
