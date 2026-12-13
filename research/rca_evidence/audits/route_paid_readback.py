@@ -89,6 +89,14 @@ def for_case(root,case):
                  for s in trace["native_baseline"]["steps"] if s["action_type"]=="tool"}
     emitted={a["read"]["receipt"]["step"]:a for a in read(cdea/"advice.json")
              if (a.get("read") or {}).get("receipt")}
+    evidence_uses={}
+    receipt_order={e["step"]:i for i,e in enumerate(ledger)}
+    for new_ref,a in indexed.items():
+        for change in a["effect"]["attributed"]:
+            for witness in set(change["refs"]):
+                if (witness!=new_ref and witness in receipt_order and
+                        receipt_order[witness]<receipt_order[new_ref]):
+                    evidence_uses.setdefault(witness,set()).add((new_ref,change["condition"]))
     automatic=[]
     for e in ledger:
         if e["step"]>=0:
@@ -98,8 +106,8 @@ def for_case(root,case):
         s=indexed[e["step"]]
         effect=s["effect"]
         after=record.get("actual_diagnostic_effect",{})
-        changes=[dict(axis=x["condition"],before=safe(x["before"]),after=safe(x["after"]))
-                 for x in effect["attributed"]]
+        changes=[dict(axis=x["condition"],before=safe(x["before"]),after=safe(x["after"]),
+                      refs=x["refs"]) for x in effect["attributed"]]
         automatic.append(dict(receipt=e["step"],tool=safe(e["tool"]),kind=typ(e["args"]),
             observed=e["status"]=="observed" and not e["error"],trigger=safe(record.get("trigger")),
             picked_role=safe((record.get("selected_basis") or {}).get("role")),
@@ -107,6 +115,8 @@ def for_case(root,case):
             effect=safe(effect["outcome"]),condition_changes=changes,
             credited_kinds=[safe(x) for x in s["contribution"]["kinds"]],
             needed_by_other_receipts=len(s["contribution"].get("dependent_refs",[])),
+            witnessed_later=[dict(later_ref=ref,axis=axis)
+                             for ref,axis in sorted(evidence_uses.get(e["step"],()))],
             declared_ml_with_actual_effect=sum(x["condition"] in ("M","L")
                                                for x in after.get("declared_candidate_matches",[])),
             structured_citation=e["step"] in use))
