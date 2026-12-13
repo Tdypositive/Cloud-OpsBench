@@ -1,0 +1,70 @@
+name: Label-blind paired CDEA pilot freeze (offline only)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths: ['.github/workflows/rca-cdea-paired-pilot-preflight.yml', 'research/rca_evidence/preflight/paired_cdea_development.py']
+permissions:
+  contents: read
+concurrency:
+  group: paired-cdea-plan-offline
+  cancel-in-progress: true
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  FROZEN: 6e0520f71520d91bec264484876157eb3b904a23
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: launcher
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6e0520f71520d91bec264484876157eb3b904a23
+          fetch-depth: 0
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check protected sources and verify frozen baseline/treatment checkout
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
+          git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - name: Select only from eligible frozen snapshot observations; then freeze 3 pairs without provider access
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/paired-cdea-freeze"
+          mkdir "$out"
+          printf 'PAIR_DIR=%s\n' "$out" >> "$GITHUB_ENV"
+          # Tool implementations can print scoped resource information. Keep
+          # those raw prints private; publish only the single audited summary.
+          PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime" \
+            python launcher/research/rca_evidence/preflight/paired_cdea_development.py pinned "$out" > "$out/private-tool-console" || {
+              echo "Local preflight failed; no provider call."
+              exit 1
+            }
+          grep '^PAIRED_PREFLIGHT {' "$out/private-tool-console"
+      - name: Verify all six assignments through official native plan preflight (does not score or run)
+        working-directory: pinned
+        run: python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$PAIR_DIR/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-cdea-development-plan-offline-only
+          path: |
+            ${{ env.PAIR_DIR }}/plan.json
+            ${{ env.PAIR_DIR }}/cohort.json
+            ${{ env.PAIR_DIR }}/analysis-controls.json
+            ${{ env.PAIR_DIR }}/selection-summary.json
+            ${{ env.PAIR_DIR }}/bounded-candidate-scan.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove private local output
+        if: always()
+        run: if [ -n "$PAIR_DIR" ]; then rm -rf "$PAIR_DIR"; fi
