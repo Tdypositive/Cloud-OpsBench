@@ -74,6 +74,8 @@ class OnlineLedger(EvidenceLedger):
         self.previous_semantic_feedback = {}
         self.previous_claim_comparisons = {}
         self.previous_scope_reconsideration = {}
+        self.previous_backend_routes = {}
+        self.current_backend_routes = {}
         self.last_stalled_comparison = None
         self.last_stalled_candidates = ()
         self.last_typed_candidate_view = None
@@ -252,6 +254,17 @@ class OnlineLedger(EvidenceLedger):
                     "These checks distinguish displayed route settings for the bound backend only. "
                     "They neither prove listener coverage or a failed request, nor eliminate "
                     "mechanisms elsewhere. Seek an independent request witness only if one is available.")
+            from cdea_backend_routes import backend_routes, route_delta
+            if recent:
+                self.current_backend_routes=backend_routes(self)
+            backend,self.previous_backend_routes=route_delta(
+                self.current_backend_routes,self.previous_backend_routes)
+            if backend["changed"] or backend["withdrawn"]:
+                summary["captured_backend_routes"]=backend
+                summary["backend_route_limit"]=(
+                    "Each match is an address and port in this captured Service configuration, "
+                    "not proof of traffic, complete endpoint or listener coverage, or a request failure. "
+                    "Do not generalize one backend's findings to unmatched endpoints or another request.")
             ambiguous=[dict(ref=x["ref"],status=x["measurement_provenance"]) for x in recent
                        if x.get("measurement_provenance")=="uncaptured_or_failed_indistinguishable"]
             if ambiguous:
