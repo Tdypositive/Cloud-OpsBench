@@ -1,5 +1,6 @@
 """Zero-provider regression for the exact recorded numbered review body shape."""
 from pathlib import Path
+import os
 import sys
 
 import night_asrs_review_wire as compat
@@ -15,6 +16,7 @@ def rejected(fn, kind):
 
 
 def main():
+    assert Path(base.__file__).resolve().parent==Path(os.environ["RUNNER_TEMP"],"joint-staged").resolve()
     r=dict(model="qwen3.8-flash",temperature=0.0,max_completion_tokens=16384,
            response_format={"type":"json_object"},messages=[{"role":"user","content":"fixture-no-provider"}])
     original=r.copy()
