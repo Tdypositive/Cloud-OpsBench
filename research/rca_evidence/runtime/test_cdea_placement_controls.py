@@ -1,5 +1,6 @@
 """Exercise the CDEA bridge with native scheduling validators and receipts."""
 from dataclasses import replace
+import json
 from types import SimpleNamespace as NS
 import unittest
 
@@ -12,10 +13,16 @@ from test_cdea_placement_continuation import Describe, POD, RS, cluster, step
 
 
 class PlacementControlTests(unittest.TestCase):
-    def fixture(self, inventory=None):
+    def fixture(self, inventory=None, *, cordoned=True):
         ledger=OnlineLedger("example")
         pod=POD.replace("  server:\n","  server:\n    Requests:\n      cpu: 3\n")
         pod=pod.replace("3 node(s) didn't match Pod's node affinity/selector","3 Insufficient cpu")
+        if not cordoned:
+            pod=pod.replace("1 node(s) were unschedulable, 3 Insufficient cpu","4 Insufficient cpu")
+            inventory_data=json.loads(cluster())
+            for node in inventory_data["nodes"]:
+                node["taints"]=[]
+            inventory=json.dumps(inventory_data)
         ledger.append(step(1,"DescribeResource",dict(resource_type="pods",namespace="example",
                                                     name="sample-rs-p"),pod))
         ledger.append(step(2,"DescribeResource",dict(resource_type="replicasets",namespace="example",
@@ -54,6 +61,19 @@ class PlacementControlTests(unittest.TestCase):
             for read in checks]
         self.assertTrue(all("captured_predicate_comparators" not in row
                             for row in nway_tests(changed[0],changed,0,population)))
+
+    def test_control_fills_priority_gap_without_claiming_linkage(self):
+        ledger,engine=self.fixture(cordoned=False)
+        rankable=ledger.state["candidate_sets"]
+        nominal=dict(rankable,sets=[{k:v for k,v in group.items() if k!="placement_controls"}
+                                   for group in rankable["sets"]])
+        plan,_=engine._plan()
+        self.assertEqual(len(plan[1]),4)
+        before=nway_tests(plan[1][0],plan[1],1,nominal)
+        after=nway_tests(plan[1][0],plan[1],1,rankable)
+        self.assertEqual({x["priority"] for x in before},{1})
+        self.assertEqual({(x["condition"],x["priority"]) for x in after},{("M",2),("L",1)})
+        self.assertEqual(ledger.state["V"][CPU+"@app/sample"]["L"],"unknown")
 
     def test_unreadable_or_conflicting_inventory_never_qualifies(self):
         ledger,_=self.fixture("unavailable")
