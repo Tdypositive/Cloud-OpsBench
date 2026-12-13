@@ -1,0 +1,62 @@
+name: Exact paired CDEA refreeze and execution guard (offline only)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths:
+      - .github/workflows/rca-cdea-paired-execution-preflight.yml
+      - research/rca_evidence/preflight/paired_cdea_execution_guard.py
+      - research/rca_evidence/preflight/paired_cdea_execution_preflight.py
+permissions:
+  contents: read
+concurrency:
+  group: paired-cdea-guard-offline
+  cancel-in-progress: true
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  FROZEN: 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify algorithm and original Agent, data, and scoring are unchanged
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$FROZEN"
+          git -C launcher diff --exit-code "$FROZEN" HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code 6e0520f71520d91bec264484876157eb3b904a23 "$FROZEN" -- agents benchmark process-label
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - name: Refreeze the same six assignments and test the cap on both actual native entrypoints
+        run: |
+          umask 077
+          out="$RUNNER_TEMP/paired-guard-verified"
+          printf 'PAIRED_OUT=%s\n' "$out" >> "$GITHUB_ENV"
+          PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime" \
+            python launcher/research/rca_evidence/preflight/paired_cdea_execution_preflight.py --out "$out"
+          python pinned/research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$out/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-cdea-refreeze-and-guard-offline-only
+          path: |
+            ${{ env.PAIRED_OUT }}/plan.json
+            ${{ env.PAIRED_OUT }}/cohort.json
+            ${{ env.PAIRED_OUT }}/refreeze.json
+            ${{ env.PAIRED_OUT }}/analysis-controls.json
+            ${{ env.PAIRED_OUT }}/execution-preflight.json
+          if-no-files-found: error
+          retention-days: 30
