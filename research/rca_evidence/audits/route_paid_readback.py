@@ -192,6 +192,7 @@ def replay_service(root, plan, cases=CASES):
             prompt_bytes_before=sum(len(r["prompt"].encode()) for r in responses),
             prompt_bytes_after=sum(len(p.encode()) for p in new_prompts),original_auto=len(before),replayed_auto=len(after),
             deferred=sum(d["status"]=="deferred_uncorroborated_service_discovery" for d in decisions),
+            template_rounds=[i for i,f in enumerate(frames,1) if '"selector_template_contrast"' in f["projection"]],
             projected_focus=sum('"local_evidence_focus"' in f["projection"] for f in frames),
             fixed_replies=len(responses),native_path_preserved=True))
     return summary

@@ -254,6 +254,13 @@ class OnlineLedger(EvidenceLedger):
                     "These checks distinguish displayed route settings for the bound backend only. "
                     "They neither prove listener coverage or a failed request, nor eliminate "
                     "mechanisms elsewhere. Seek an independent request witness only if one is available.")
+            from cdea_selector_context import selector_context
+            mismatch=selector_context(self,recent,usable_refs(self))
+            if mismatch:
+                summary["selector_template_contrast"]=dict(rows=mismatch[:2],omitted=len(mismatch[2:]),
+                    limit="Only the displayed template differs. Same names do not prove ownership. "
+                          "Compare actual Pod labels, readiness and controller if available. "
+                          "Empty endpoints alone do not identify a cause or a failed request.")
             from cdea_backend_routes import backend_routes, route_delta
             if recent:
                 self.current_backend_routes=backend_routes(self)

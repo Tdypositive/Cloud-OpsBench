@@ -6,6 +6,7 @@ on:
       - .github/workflows/rca-cdea-focus-live-result-audit.yml
       - research/rca_evidence/audits/focus_live_readback.py
       - research/rca_evidence/runtime/cdea_log_roles.py
+      - research/rca_evidence/runtime/cdea_selector_context.py
 permissions:
   contents: read
   actions: read
