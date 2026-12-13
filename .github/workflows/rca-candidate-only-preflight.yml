@@ -1,0 +1,76 @@
+name: Candidate feedback CDEA-only plan verification (offline)
+on:
+  push:
+    branches: [research/rca-candidate-preflight-2026-12-13]
+    paths: ['.github/workflows/rca-candidate-only-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      FROZEN: 5394bfbc6ce1e68a5cabe7531c6feef76af2757c
+      WORKER: research/rca_evidence/runtime/native_main_experiment.py
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5394bfbc6ce1e68a5cabe7531c6feef76af2757c
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check protected files and freeze the candidate feedback revision
+        run: |
+          test "$(git rev-parse HEAD)" = "$FROZEN"
+          git diff --exit-code 1092d6353d33ec7523723d914caee2f4452fcbf8 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Prepare and check the two-case, one-arm development plan without live execution
+        run: |
+          set -euo pipefail
+          umask 077
+          out="$RUNNER_TEMP/cdea-preflight"
+          mkdir "$out"
+          printf '%s\n' '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/codedefect/79","boutique/performance/24"]}' > "$out/cohort.json"
+          python "$WORKER" prepare --cohort "$out/cohort.json" --plan "$out/plan.json" --stateful-cdea --arms native_cdea --provider-timeout-seconds 300
+          python "$WORKER" preflight --plan "$out/plan.json"
+          PYTHONPATH=research/rca_evidence/runtime python - <<'PY'
+          from pathlib import Path
+          from copy import deepcopy
+          from hashlib import sha256
+          import json,os
+          from native_main_experiment import ROOT,verify_plan,envelope
+          out=Path(os.environ['RUNNER_TEMP'])/'cdea-preflight'
+          p=json.loads((out/'plan.json').read_bytes())
+          assert p['code_revision']==os.environ['FROZEN']
+          assert p['cohort_sha256']==sha256((out/'cohort.json').read_bytes()).hexdigest()
+          assert p['arms']==['native_cdea'] and p['arm_flags']=={'native_cdea':{'cdea': True, 'asrs': False}}
+          assert sorted(r['case'] for r in p['assignments'])==['boutique/codedefect/79','boutique/performance/24']
+          assert all(r['arms']==['native_cdea'] and r['files']['tool_cache.json'] for r in p['assignments'])
+          assert p['stateful_cdea'] and p['shared_output_protocol'] and not any(k.endswith('_asrs') for k in p)
+          assert p['model']=='qwen3.8-flash' and p['temperature']==0.0 and not p['qwen']
+          assert p['automatic_retries']==0 and p['provider_timeout_seconds']==300
+          assert p['settings']==dict(models=200,tools=200,diagnostic_tokens=4096,review_tokens=16384)
+          assert envelope(p)['planned_runs']==2 and envelope(p)['live_model_requests']==0
+          assert p['research_source_fingerprint']['runtime/candidate_checkpoint.py']
+          altered=deepcopy(p)
+          altered['assignments'][0]['arms']=['native_cdea_asrs']
+          try:
+              verify_plan(ROOT,altered)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError('Arm substitution must fail')
+          print(json.dumps(dict(revision=p['code_revision'],plan_id=p['plan_id'],arm_substitution_rejected=True,
+              fingerprinted_checkpoint=True,arms=p['arms'],stateful_cdea=True,**envelope(p))))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-feedback-cdea-offline-plan
+          path: ${{ runner.temp }}/cdea-preflight/*.json
+          if-no-files-found: error
+          retention-days: 7
