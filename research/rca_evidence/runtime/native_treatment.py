@@ -143,6 +143,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             from semantic_fact_shadow import SemanticShadow, visible_receipts
             from semantic_fact_state import extraction_due
             from candidate_checkpoint import checkpoint
+            from evidence_span_handles import offer_spans
             from semantic_sidecar_parser import SemanticSidecarParser
             parser=SemanticSidecarParser(native.OutputParser()) if stateful_cdea else native.OutputParser()
             semantic_audit=SemanticShadow(parser) if stateful_cdea else None
@@ -204,17 +205,19 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
                                 "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
+                    spans={}
                     if semantic_audit is not None:
                         visible=visible_receipts(ledger,view.history,automatic)
                         previous=semantic_audit.frames[-1]["visible_refs"] if semantic_audit.frames else []
                         if extraction_due(ledger,visible,previous):
-                            prompt+=checkpoint(visible,previous)
+                            spans=offer_spans(visible,previous)
+                            prompt+=checkpoint(visible,previous,spans)
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))
                     prompt=add_reminder(prompt,shared_output_protocol)
                     if semantic_audit is not None:
-                        semantic_audit.capture(state.current_step+1,prompt,ledger,view.history,automatic)
+                        semantic_audit.capture(state.current_step+1,prompt,ledger,view.history,automatic,spans=spans)
                         interventions[-1]["tool_calls_after"]=tools.calls
                     return prompt
             # Reuse is CDEA acquisition control, not ASRS stopping control.
