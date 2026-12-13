@@ -1,0 +1,61 @@
+name: Verify fixed-prefix CDEA synthesis comparison (offline only)
+on:
+  push:
+    branches: [research/rca-cdea-evidence-handles]
+    paths:
+      - .github/workflows/rca-cdea-synthesis-prefix-preflight.yml
+      - research/rca_evidence/audits/stagnation_prefix_preflight.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 94d8b20b13ddbce0f197b12572202d06ab1ef51b
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check pinned runtime and unchanged official inputs
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = 94d8b20b13ddbce0f197b12572202d06ab1ef51b
+          git -C launcher diff --exit-code 94d8b20b13ddbce0f197b12572202d06ab1ef51b HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git -C launcher diff --exit-code c948df53bb29b5d779a59259ce2ca8e0a9124c04 94d8b20b13ddbce0f197b12572202d06ab1ef51b -- agents benchmark process-label
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/synthesis-sealed
+      - name: Reproduce first seven turns and freeze the exact no-dispatch A/B request pair
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/audits:$PWD/pinned/research/rca_evidence/preflight"
+          python launcher/research/rca_evidence/audits/stagnation_prefix_preflight.py "$RUNNER_TEMP/synthesis-sealed/replay-complete.gpg" "$RUNNER_TEMP/synthesis-prefix-plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthesis-prefix-plan-offline
+          path: ${{ runner.temp }}/synthesis-prefix-plan.json
+          if-no-files-found: error
+          retention-days: 45
+      - name: Delete scratch copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/synthesis-sealed"
