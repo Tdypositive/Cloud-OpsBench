@@ -1,7 +1,7 @@
 """Validate and deduplicate observed-scope acquisition actions.
 
 Extracted from the historical claim_review.py. The original check ranking is
-preserved as a compatibility policy, separate from the CDEA budget planner.
+preserved as a compatibility policy, separate from the CDEA dependency planner.
 """
 from dataclasses import dataclass
 import json

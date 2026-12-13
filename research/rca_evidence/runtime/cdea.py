@@ -1,4 +1,9 @@
-"""Traceable single-question selection over a common, already validated action pool."""
+"""Traceable single-question selection over validated action pools.
+
+The positional remaining argument is accepted for legacy callers only.
+Reachability uses evidence dependencies, not execution capacity. Nominal
+distances are audit metrics, never a rank or eligibility threshold.
+"""
 
 from collections import deque
 from dataclasses import dataclass
@@ -77,13 +82,13 @@ def advice_decision(question, checks, remaining, strategy="cdea", *, contrast_le
         branches = tuple(Branch("supports", action.outputs, question) for action in actions)
     def contrast(feasible, original):
         from cdea_contrast import choose
-        return choose(contrast_ledger, checks, feasible, original, remaining)
+        return choose(contrast_ledger, checks, feasible, original, None)
 
     def candidate_rank(eligible, original, quality, distances):
         from candidate_action_value import rank_in_planner
-        return rank_in_planner(checks,candidate_state,remaining,eligible,original,quality,distances)
+        return rank_in_planner(checks,candidate_state,None,eligible,original,quality,distances)
 
-    decision = select(Question(question, branches), set(), actions, set(), remaining, strategy,
+    decision = select(Question(question, branches), set(), actions, set(), None, strategy,
                       quality_first=bool(groups), contrast=contrast if contrast_ledger is not None else None,
                       candidate_rank=candidate_rank if candidate_state is not None else None)
     if groups:
@@ -118,15 +123,13 @@ def completion_distance(known, first, actions, branches, remaining):
     seen = {initial}
     while queue:
         state, distance = queue.popleft()
-        if distance >= remaining:
-            continue
         for action in actions:
             if not action.prerequisites <= state or not action.outputs - state:
                 continue
             successor = state | action.outputs
             if any(goal <= successor for goal in goals):
                 return distance + 1, False
-            if successor in seen or distance + 1 >= remaining:
+            if successor in seen:
                 continue
             if len(seen) >= MAX_PLAN_STATES:
                 return None, True
@@ -138,7 +141,7 @@ def completion_distance(known, first, actions, branches, remaining):
 def choose(slots, branches, actions, attempted, remaining, policy):
     """Compatibility entry; both APIs use the same decision implementation."""
     question = Question("", tuple(Branch(d, frozenset(b), "") for d, b in branches))
-    return select(question, slots, actions, attempted, remaining, policy)["selected"]
+    return select(question, slots, actions, attempted, None, policy)["selected"]
 
 
 def select(question, known, actions, attempted, remaining, strategy, *, quality_first=False, contrast=None, candidate_rank=None):
@@ -153,7 +156,7 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     branches = [b for b in question.branches if b.slots - known and b.slots <= possible]
     ready = [a for a in pending if a.prerequisites <= known and a.outputs - known]
     details = {
-        "question": question.text, "strategy": strategy, "verified_slots": sorted(known), "remaining_calls": remaining,
+        "question": question.text, "strategy": strategy, "verified_slots": sorted(known),
         "branches": [{"direction": b.direction, "missing": sorted(b.slots - known),
                       "consequence": b.consequence, "nominally_reachable": b in branches}
                      for b in question.branches],
@@ -165,8 +168,8 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
                               "status": "no_feasible_action", "cdea": None, "direct_fill": None,
                               "feasible_actions": 0, "search_limited": False},
     }
-    if remaining <= 0 or not branches or not ready:
-        details["reason"] = "budget" if remaining <= 0 else "no_open_reachable_branch"
+    if not branches or not ready:
+        details["reason"] = "no_open_reachable_branch"
         return details
     missing = set().union(*(b.slots - known for b in branches))
     reachable_actions = [a for a in pending if a.prerequisites <= possible]
@@ -177,7 +180,7 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     for action in ready:
         if not action.outputs & closure:
             continue
-        distance, truncated = completion_distance(known, action, relevant, branches, remaining)
+        distance, truncated = completion_distance(known, action, relevant, branches, None)
         details["nominal_plans"].append({"signature": action.signature, "calls": distance,
                                          "search_limited": truncated})
         limited |= truncated
@@ -186,15 +189,13 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     feasible = [a for a in ready if a.signature in distances]
     details["policy_comparison"]["search_limited"] = limited
     if not feasible:
-        details["reason"] = ("nominal_planning_limit" if limited else
-                             "no_branch_can_become_ready_with_last_call" if remaining == 1 else
-                             "no_branch_within_remaining_budget")
+        details["reason"] = "nominal_planning_limit" if limited else "no_open_reachable_branch"
         return details
     direct = lambda a: {b.direction for b in branches if b.slots <= known | a.outputs}
-    distance_only = min(feasible, key=lambda a: (-len(direct(a)), distances[a.signature], a.signature))
-    cdea_action = distance_only
+    readiness = min(feasible, key=lambda a: (-len(direct(a)), a.signature))
+    cdea_action = readiness
     # Prefer an explicitly validator-designated local linkage test if its
-    # full current read batch is reachable within budget. Not a probability
+    # full current read batch is reachable. Not a probability
     # of success: the returned observations can still leave BML unknown.
     decisive = [b for b in branches if b.decision_test]
     decision_costs = {}
@@ -203,21 +204,21 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
         prerequisite_closure = expand(needed, relevant, backward=True)-known
         for action in feasible:
             if action.outputs & prerequisite_closure:
-                d, truncated = completion_distance(known, action, relevant, decisive, remaining)
+                d, truncated = completion_distance(known, action, relevant, decisive, None)
                 limited |= truncated
                 if d is not None:
                     decision_costs[action.signature] = d
         if decision_costs:
             cdea_action = min((a for a in feasible if a.signature in decision_costs),
-                              key=lambda a: (decision_costs[a.signature], -len(direct(a)), a.signature))
+                              key=lambda a: (-len(direct(a)), a.signature))
         details["local_link_test_priority"] = {"scope": "nominal_read_batch_not_verified_linkage",
             "goal_count": len(decisive), "nominal_costs": decision_costs,
-            "distance_only_selection": distance_only.signature,
-            "priority_changed_selection": cdea_action.signature != distance_only.signature}
+            "readiness_selection": readiness.signature,
+            "priority_changed_selection": cdea_action.signature != readiness.signature}
     if quality_first:
         from cdea_quality import rank_evidence_actions
         legacy_action = cdea_action
-        quality = rank_evidence_actions(known, feasible, relevant, branches, remaining,
+        quality = rank_evidence_actions(known, feasible, relevant, branches, None,
                                        expand=expand,completion_distance=completion_distance)
         if quality is not None:
             details["quality_priority"] = {"scope":"independently_reachable_declared_tests_not_verified_evidence",
@@ -230,7 +231,7 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
                 best=max(ranks.values())
                 winners=[a for a in feasible if ranks[a.signature]==best]
                 cdea_action=(legacy_action if legacy_action in winners else
-                    min(winners,key=lambda a:(distances[a.signature],a.signature)))
+                    min(winners,key=lambda a:a.signature))
                 details["quality_priority"].update(
                     scores={key:list(rank) for key,rank in ranks.items()},
                     selected_score=list(ranks[cdea_action.signature]),
@@ -241,14 +242,14 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     if quality_first and any(b.competition_targets for b in branches):
         from cdea_quality import joint_profiles
         previous=cdea_action
-        joint=joint_profiles(known,feasible,relevant,branches,remaining,expand=expand)
+        joint=joint_profiles(known,feasible,relevant,branches,None,expand=expand)
         details["joint_priority"]={"scope":"single_nominal_sequence_attributable_tests_not_verified_evidence",
             "status":joint["status"],"states":joint["states"]}
         if joint["status"]=="evaluated":
             ranks=joint["ranks"]
             best=max(ranks.values())
             winners=[a for a in feasible if ranks[a.signature]==best]
-            cdea_action=previous if previous in winners else min(winners,key=lambda a:(distances[a.signature],a.signature))
+            cdea_action=previous if previous in winners else min(winners,key=lambda a:a.signature)
             details["joint_priority"].update(scores={k:list(v) for k,v in ranks.items()},
                 selected_score=list(ranks[cdea_action.signature]),
                 changed_selection=cdea_action.signature!=previous.signature)
@@ -276,7 +277,7 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
             eligible={a.signature for a in feasible if a.signature in scores
                       and scores[a.signature][0]==scores[old][0]
                       and (not joint_scores or joint_scores.get(a.signature)==joint_scores.get(old))
-                      and (old not in decision_costs or decision_costs.get(a.signature)==decision_costs[old])}
+                      and (old not in decision_costs or a.signature in decision_costs)}
             pref=candidate_rank(eligible,old,scores,distances)
             if pref["selected"] not in eligible:
                 raise ValueError("Candidate rank selected outside protected feasible pool")
@@ -311,7 +312,7 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
                              else "prioritize_joint_competition_obligations" if details.get("joint_priority",{}).get("status")=="evaluated"
                              else "prioritize_declared_evidence_tests" if details.get("quality_priority",{}).get("status")=="evaluated"
                              else "prioritize_feasible_local_link_test" if decision_costs else
-                             "prioritize_branch_readiness_or_shortest_nominal_plan")
+                             "prioritize_branch_readiness")
     else:
         action = fill_action
         details["reason"] = "fill_most_direct_slots_or_their_dependencies"

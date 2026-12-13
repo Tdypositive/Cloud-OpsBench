@@ -51,8 +51,8 @@ class CompleteReadSetTest(unittest.TestCase):
         actions = [Action("a", frozenset({"verify:node-a"})), Action("b", frozenset({"verify:node-b"}))]
         for strategy in ("cdea", "direct_fill"):
             one = plan(goals, (), actions, (), 1, strategy=strategy, required_together=True)
-            self.assertIsNone(one["selected"])
             two = plan(goals, (), actions, (), 2, strategy=strategy, required_together=True)
+            self.assertEqual(one, two)
             self.assertIsNotNone(two["selected"])
             self.assertEqual(two["nominal_calls_to_branch"], 2)
             self.assertEqual(two["strategy"], strategy)

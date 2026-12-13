@@ -45,7 +45,7 @@ def packet_qualification(packet, review):
             "scope":"observed_comparative_support_not_causal_proof"}
 
 
-def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_fresh, remaining_models, selective=False):
+def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_fresh, remaining_models=None, selective=False):
     """Report a counterfactual review offer only after native checks stall."""
     result={"policy":"observable_semantic_assisted_shadow_v1","candidate":candidate.identity,
             "native_acceptance_authorized":False,"decision":"retain_native_abstention",
@@ -77,16 +77,14 @@ def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_f
             or competition["positive_or_unassessed_read_rivals"] or competition["pending_discriminative_reads"]):
         reasons.append("native_competition_unresolved_or_unverified")
     if (not isinstance(plan,dict) or plan.get("selected") is not None
-            or gate.get("next_action") is not None or gate.get("blocked_by")=="budget"):
-        reasons.append("native_read_or_budget_obligation")
+            or gate.get("next_action") is not None or gate.get("blocked_by") not in (None,"no_validated_action")):
+        reasons.append("native_read_or_unverified_gate")
     if selective and draft_fresh and not reasons:
         from asrs_selective import can_reuse
         offer=dict(result,decision="eligible_for_experimental_review",qualification=qualification)
         if can_reuse(gate,offer,review):
             return dict(offer,required_next_action="reuse_validated_comparison",minimum_model_calls=0)
     required=1 if draft_fresh else 2
-    if type(remaining_models) is not int or remaining_models<required:
-        reasons.append("fresh_review_budget_unavailable")
     result["reasons"]=sorted(set(reasons))
     if not reasons:
         result.update(decision="eligible_for_experimental_review",qualification=qualification,
@@ -95,7 +93,7 @@ def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_f
     return result
 
 
-def code_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining_models, used_packets):
+def code_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining_models=None, used_packets):
     """Offer a candidate-blind comparator's alternative for redrafting only.
 
     No causal finding is promoted; a fresh draft must pass the ordinary
@@ -119,7 +117,7 @@ def code_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining
     if other_packet is None or other_packet["packet_id"]!=packet["packet_id"]:
         return None
     check=assess_semantic_stop(ledger,other,detail,gate,plan,review,
-        draft_fresh=False,remaining_models=remaining_models)
+        draft_fresh=False)
     if check["decision"]!="eligible_for_experimental_review":
         return None
     return {"candidate":other.identity,"packet_id":packet["packet_id"],
@@ -127,7 +125,7 @@ def code_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining
             "scope":"comparative_model_judgment_not_causal_proof","native_acceptance_authorized":False}
 
 
-def cross_family_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining_models, used_versions):
+def cross_family_redraft_offer(ledger, candidate, info, gate, plan, review, *, remaining_models=None, used_versions):
     """Route comparative disagreement back to the agent, not to acceptance.
 
     CPU review can identify code indications but cannot name a code defect.
@@ -143,11 +141,10 @@ def cross_family_redraft_offer(ledger, candidate, info, gate, plan, review, *, r
             or any(v in {"conflict","refuted"} for v in candidate.conditions.values())
             or not isinstance(review,dict) or review.get("native_acceptance_authorized") is not False
             or review.get("scope")!="model_judgment_not_independent_causal_proof"
-            or type(remaining_models) is not int or remaining_models<3
             or gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
             or gate.get("acceptance_policy")!="observable_sufficient"
             or gate.get("material_rivals") or gate.get("conflicting_candidates")
-            or gate.get("next_action") is not None or gate.get("blocked_by")=="budget"
+            or gate.get("next_action") is not None or gate.get("blocked_by") not in (None,"no_validated_action")
             or not isinstance(plan,dict) or plan.get("selected") is not None):
         return None
     competition=gate.get("observable_competition")

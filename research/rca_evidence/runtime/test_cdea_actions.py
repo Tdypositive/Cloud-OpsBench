@@ -137,16 +137,16 @@ class CandidateContractTests(unittest.TestCase):
         self.assertEqual(remaining_tools(SimpleNamespace(calls=30, remaining=-1)), 0)
         self.assertEqual(remaining_tools(SimpleNamespace(calls=3)), 17)
 
-    def test_advisor_respects_nondefault_budget(self):
+    def test_advisor_independent_of_nondefault_budget(self):
         tools = SimpleNamespace(calls=0, remaining=0)
         advisor = CDEAAdvisor(SimpleNamespace(build=lambda _: "base"), {}, tools)
         check = Check("pod", "DescribeResource", {"name": "pod-a"})
         advisor.choices = lambda _: ("question", [check], [1])
         state = SimpleNamespace(metadata={"namespace": "demo"}, history=[], current_step=0)
-        self.assertEqual(advisor.build(state), "base")
-        self.assertIsNone(advisor.records[-1]["recommended"])
+        first = advisor.build(state)
+        self.assertIn("DescribeResource", first)
         tools.calls, tools.remaining = 20, 2
-        self.assertIn("DescribeResource", advisor.build(state))
+        self.assertEqual(first, advisor.build(state))
         self.assertEqual(advisor.records[-1]["recommended"], {"tool": check.tool, "arguments": check.arguments})
 
 
@@ -157,7 +157,7 @@ class CandidateContractTests(unittest.TestCase):
             result = advice_decision("which", [b, a, a], 1, strategy)
             self.assertEqual(result["selected"], a.signature)
             self.assertEqual(len(result["pool"]), 2)
-            self.assertIsNone(advice_decision("which", [a], 0, strategy)["selected"])
+            self.assertEqual(advice_decision("which", [a], 0, strategy)["selected"], a.signature)
 
     def test_advisor_import_without_pilot_modules(self):
         import subprocess

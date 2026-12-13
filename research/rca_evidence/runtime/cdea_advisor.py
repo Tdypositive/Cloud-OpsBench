@@ -9,7 +9,7 @@ from advisor_plan import current_choices
 import json
 import re
 
-from cdea import advice_decision, remaining_tools
+from cdea import advice_decision
 from observation_helpers import (
     ALIASES, resource_type, action_key, field, named, response_status, rows,
     SCHEDULING_EVENT, REASON_SEPARATOR, inventory, scoped_warnings,
@@ -30,7 +30,7 @@ class CDEAAdvisor:
     def choices(self, state):
         # In evidence-aware mode the retry filter must not erase attempted
         # reads from the independent validator gate.
-        planned = current_choices(state, self.registry, remaining_tools(self.tools),
+        planned = current_choices(state, self.registry, None,
                                   history=getattr(self, "history", state.history),
                                   discovery=lambda: self.discovery_choices(state))
         if planned is not None:
@@ -129,12 +129,11 @@ class CDEAAdvisor:
 
     def build(self, state):
         prompt = self.base_context.build(state)
-        available = remaining_tools(self.tools)
-        question, checks, references = self.choices(state) if available > 0 else (None, [], [])
+        question, checks, references = self.choices(state)
         warnings = self.highlights(state)
         choice = None
         if checks:
-            selected = select_advice(question, checks, available)
+            selected = select_advice(question, checks, None)
             if selected:
                 choice = {"tool": selected.tool, "arguments": selected.arguments}
         self.records.append({"round": state.current_step + 1, "question": question, "references": references,
@@ -195,8 +194,7 @@ class ScopedAdvisor(CDEAAdvisor):
 
     def build(self, state):
         prompt = self.base_context.build(state)
-        available = remaining_tools(self.tools)
-        question, checks, references = self.choices(state) if available > 0 else (None, [], [])
+        question, checks, references = self.choices(state)
         scope = scheduling_scope(state)
         if scope:
             checks = [check for check in checks if not (
@@ -205,7 +203,7 @@ class ScopedAdvisor(CDEAAdvisor):
 
         choice = None
         if checks:
-            selected = select_advice(question, checks, available)
+            selected = select_advice(question, checks, None)
             if selected:
                 choice = self.new("check", {"tool": selected.tool, "arguments": selected.arguments})
 

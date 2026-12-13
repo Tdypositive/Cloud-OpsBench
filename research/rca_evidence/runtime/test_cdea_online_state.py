@@ -67,7 +67,7 @@ class OnlineStateTests(unittest.TestCase):
         self.view["admitted_options"]=[{}]
         self.assertIn("material_offer",self.ledger.project(self.acq,5,self.stalled))
         self.acq.tools.remaining=0
-        self.assertIn("budget_blocked",self.ledger.project(self.acq,4,self.stalled))
+        self.assertIn("material_offer",self.ledger.project(self.acq,0,self.stalled))
         self.assertEqual(original,self.ledger.state["V"])
         self.assertEqual(len(self.ledger.entries),1)
 

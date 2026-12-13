@@ -70,7 +70,7 @@ def _identity_rows(ledger, pool, original):
             refs.update(dimensions[dim])
         rows.append(dict(signature=check.signature, app=app, reads=1,
                          comparison="configuration_vs_observed_demand" if extra else "identity",
-                         dimensions=extra, refs=sorted(refs), rank=[len(extra), -1]))
+                         dimensions=extra, refs=sorted(refs), rank=[len(extra)]))
     return rows
 
 
@@ -87,7 +87,7 @@ def _source_rows(ledger, pool, remaining):
         members = [c for c in pool if c.arguments["app_name"] == app]
         group = frozenset(c.signature for c in members)
         expected = semantic_source_checks(ledger, app, None)
-        if (not expected or len(group) > remaining or len(expected) != len(group)
+        if (not expected or len(expected) != len(group)
                 or {c.arguments["file_path"] for c in members} !=
                    {o["arguments"]["file_path"] for o in expected}
                 or any(c.read_groups != ((group, group),) for c in members)):
@@ -103,8 +103,7 @@ def _source_rows(ledger, pool, remaining):
         refs = set(binding.positive) | {e["ref"] for e in positive}
         for dim_refs in dims.values():
             refs.update(dim_refs)
-        # Evidence specificity, then number of remaining reads in the
-        # complete group. More file paths or repeated effects earn no bonus.
+        # More files or repeated effects earn neither credit nor a penalty.
         scoped = binding.verdict == "supported"
         level = 2 if scoped and (dims or typed) else 1 if scoped and positive else 0
         for c in members:
@@ -112,7 +111,7 @@ def _source_rows(ledger, pool, remaining):
                              comparison=("inventory_only", "source_vs_scoped_effect",
                                          "source_vs_typed_effect")[level],
                              dimensions=sorted(dims), compatible_types=sorted(typed),
-                             refs=sorted(refs | set(c.evidence_refs)), rank=[level, -len(group)]))
+                             refs=sorted(refs | set(c.evidence_refs)), rank=[level]))
     return rows
 
 

@@ -31,7 +31,7 @@ def compare_plans(plans):
     for p in plans.values():
         if (p["pool"]!=full["pool"] or p["branches"]!=full["branches"]
                 or p["verified_slots"]!=full["verified_slots"]
-                or p["remaining_calls"]!=full["remaining_calls"]
+                or p.get("remaining_calls")!=full.get("remaining_calls")
                 or p["policy_comparison"]["feasible_actions"]!=full["policy_comparison"]["feasible_actions"]):
             raise ValueError("ranking-only intervention changed pool or goal state")
     if plans["direct_fill"]["selected"]!=full["policy_comparison"]["direct_fill"]:

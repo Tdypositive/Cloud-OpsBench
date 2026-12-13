@@ -21,6 +21,24 @@ from asrs import snapshot_hooks
 from shared_output_protocol import add_reminder
 
 
+class ExecutionHooks:
+    """Retain native denied attempts in the trace, never as tool observations."""
+
+    def __init__(self, hooks):
+        self.hooks = hooks
+        self.limits = []
+
+    def before_action(self, state, action_name, action_input):
+        return self.hooks.before_action(state, action_name, action_input)
+
+    def after_action(self, state, step):
+        if step.action_type == "tool" and step.error == "Shared tool budget exhausted":
+            self.limits.append(dict(status="execution_limit", resource="tools",
+                                    step=step.step_id, tool=step.action_name, arguments=step.action_input))
+            return step
+        return self.hooks.after_action(state, step)
+
+
 class ChargedNativeTools:
     def __init__(self, executor, limit):
         self.executor,self.limit=executor,limit
@@ -223,10 +241,11 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             # Reuse is CDEA acquisition control, not ASRS stopping control.
             # Only native model-directed reads use this wrapper. CDEA's own
             # admitted reads still use the charged underlying executor.
-            reuse=NativeReceiptReuse(tools,ledger,registry,hooks) if cdea else None
+            boundary=ExecutionHooks(hooks)
+            reuse=NativeReceiptReuse(tools,ledger,registry,boundary) if cdea else None
             logger=native.TraceLogger(output/"native")
             final=native.CloudOpsHarness(Context(),agent,parser,reuse or tools,logger,skills,
-                                         hooks=reuse or hooks).run_case(state)
+                                         hooks=reuse or boundary).run_case(state)
             if semantic_audit is not None and final.history:
                 frame=semantic_audit.consume(final.history[-1])
                 ledger.update_semantics(frame["proposals"])
@@ -245,6 +264,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
         result={"case":case,"status":status,"predictions":predictions,"tools":tools.calls,
                 "model_calls":account["requests"],"native_steps":final.current_step,"settings":settings,
                 "budget_blocked_native_attempts":tools.budget_blocked,
+                "native_execution_limits":boundary.limits,
                 "reused_native_attempts":len(reuse.records) if reuse else 0,
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
         if best_effort:

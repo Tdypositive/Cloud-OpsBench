@@ -33,7 +33,7 @@ class SemanticStopTest(unittest.TestCase):
         self.assertEqual(self.gate["decision"],"abstain")
         self.assertEqual(self.assess(draft_fresh=False,remaining_models=2)["required_next_action"],
                          "redraft_then_numbered_review")
-        self.assertEqual(self.assess(draft_fresh=False)["decision"],"retain_native_abstention")
+        self.assertEqual(self.assess(draft_fresh=False, remaining_models=0), self.assess(draft_fresh=False, remaining_models=2))
 
     def test_blockers_and_missing_review(self):
         for changes in ({"conflicting_candidates":["other"]},{"material_rivals":["other"]},

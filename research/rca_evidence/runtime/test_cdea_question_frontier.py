@@ -50,7 +50,7 @@ class QuestionFrontierTest(unittest.TestCase):
 
     def test_incomplete_or_unregistered_batch_not_admitted(self):
         p=self.planned()
-        self.assertEqual(source_batches(self.ledger,self.registry,1,p),[])
+        self.assertEqual(source_batches(self.ledger,self.registry,1,p),source_batches(self.ledger,self.registry,5,p))
         self.assertEqual(source_batches(self.ledger,{},5,p),[])
         self.assertEqual(source_batches(self.ledger,self.registry,5,(p[0],p[1][:-1],p[2])),[])
         forged=[replace(p[1][0],evidence_refs=(999,)),*p[1][1:]]

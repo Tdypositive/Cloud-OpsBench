@@ -19,7 +19,7 @@ def mechanism_pool(checks, remaining):
     checks = list(checks)
     available = {c.signature for c in checks}
     groups = {g for c in checks for g in c.read_groups
-              if g[1] and g[1] <= available and len(g[1]) <= remaining
+              if g[1] and g[1] <= available
               and all(g in member.read_groups for member in checks
                       if member.signature in g[1])}
     competition = {(g, goal) for c in checks for g, goal, _ in c.competition_groups

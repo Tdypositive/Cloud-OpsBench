@@ -48,13 +48,13 @@ class RecoveryPlanTests(unittest.TestCase):
                           replace(b,read_groups=((batch,batch),))])
         self.assertEqual(result["status"],"no_reachable_read")
 
-    def test_joint_batch_reachable_only_with_budget(self):
+    def test_joint_batch_reachable_independent_of_quota(self):
         a,b=candidate("fresh"),candidate("other")
         batch=frozenset({a.signature,b.signature})
         checks=[replace(x,read_groups=((batch,batch),)) for x in (a,b)]
-        self.assertEqual(self.plan(checks,1)["status"],"no_reachable_read")
+        self.assertEqual(self.plan(checks,1),self.plan(checks,2))
         self.assertEqual(self.plan(checks,2)["status"],"selected")
-        self.assertEqual(self.plan(checks,0)["status"],"no_tool_budget")
+        self.assertEqual(self.plan(checks,0),self.plan(checks,2))
 
     def test_bad_schema_or_unknown_tool_refused(self):
         bad=replace(candidate("fresh"),arguments={"unexpected":"value"})
@@ -71,13 +71,13 @@ class RecoveryPlanTests(unittest.TestCase):
                 self.assertEqual(current_recovery_offer(self.state)["status"],"no_current_advisor_offer")
                 self.assertIs(factory(),hook)
                 offer=current_recovery_offer(self.state)
-                build.assert_called_once_with(self.state,self.registry,4)
+                build.assert_called_once_with(self.state,self.registry,None)
                 self.assertEqual(offer["status"],"selected")
                 self.assertIn('"name": "fresh"',guidance("prompt",{"reason":"repeated_unparsed_output"},offer))
                 self.state.history.append(step(4,"fresh"))
                 self.assertEqual(current_recovery_offer(self.state)["status"],"no_unattempted_admitted_read")
                 hook.tools.remaining=0
-                self.assertEqual(current_recovery_offer(self.state)["status"],"no_tool_budget")
+                self.assertEqual(current_recovery_offer(self.state)["status"],"no_unattempted_admitted_read")
                 with self.assertRaises(RuntimeError):
                     factory()
             self.assertEqual(current_recovery_offer(self.state)["status"],"no_current_advisor_offer")

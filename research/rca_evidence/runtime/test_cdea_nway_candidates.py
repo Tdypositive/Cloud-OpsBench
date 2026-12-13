@@ -141,11 +141,12 @@ class TypedCandidateSetTests(unittest.TestCase):
                 self.assertEqual(only["selected"],check.signature)
                 self.assertFalse(only["candidate_value_priority"]["changed"])
 
-    def test_conjunctive_batch_must_be_fully_available_and_within_budget(self):
+    def test_conjunctive_batch_requires_complete_declarations_not_quota(self):
         x,y=(Check("validator_read",tool,{}).signature for tool in ("X","Y"))
         first=action("X",self.b,"M",[x,y])
         second=action("Y",self.b,"M",[x,y])
-        self.assertEqual(nway_tests(first,[first,second],1,self.population),[])
+        self.assertEqual(nway_tests(first,[first,second],0,self.population),
+                         nway_tests(first,[first,second],2,self.population))
         self.assertEqual(nway_tests(first,[first],2,self.population),[])
         self.assertEqual(nway_tests(first,[first,second],2,self.population)[0]["batch"],sorted([x,y]))
         coverage=action("A","outside","M")
@@ -153,7 +154,9 @@ class TypedCandidateSetTests(unittest.TestCase):
                               candidate_state={"candidate_sets":self.population})
         plan2=advice_decision("ask",[coverage,first,second],2,
                               candidate_state={"candidate_sets":self.population})
-        self.assertEqual(plan1["selected"],coverage.signature)
+        self.assertEqual(plan1,plan2)
+        self.assertEqual(advice_decision("ask",[coverage,first,second],0,
+                          candidate_state={"candidate_sets":self.population}),plan2)
         self.assertIn(plan2["selected"],[x,y])
         self.assertEqual(plan2["candidate_value_priority"]["selected_nway_tests"][0]["batch"],sorted([x,y]))
         # A missing declaration on one member cannot be made feasible by a

@@ -48,18 +48,16 @@ class Candidate:
                 "L": self.linkage.verdict, "X": self.exclusion.verdict}
 
 
-def decide(candidates, *, scope, proposed, format_valid, remaining_tools,
-           remaining_models, next_action=None, next_action_model_cost=0, acceptance_policy="strict"):
+def decide(candidates, *, scope, proposed, format_valid, remaining_tools=None,
+           remaining_models=None, next_action=None, next_action_model_cost=None, acceptance_policy="strict"):
     """Return a conservative gate result, never mutate evidence or reorder drafts.
 
     next_action must be a validated, scope-relevant action selected upstream.
-    Its model cost is a lower bound supplied by the caller (e.g. required review).
+    Historical resource arguments are ignored; limits belong to executors.
     No action is executed here; an unavailable action is not a negative finding.
     """
     if acceptance_policy not in {"strict", "bml_ablation"}:
         raise ValueError("Unknown ASRS acceptance policy")
-    if min(remaining_tools, remaining_models, next_action_model_cost) < 0:
-        raise ValueError("Budgets and action model cost must be nonnegative")
     if not scope or any(not c.identity for c in candidates):
         raise ValueError("Scope and candidate identities must be nonempty")
     if len({(c.identity, c.scope) for c in candidates}) != len(candidates):
@@ -103,9 +101,6 @@ def decide(candidates, *, scope, proposed, format_valid, remaining_tools,
     if reason in {"proposal_not_qualified_candidate", "invalid_submission_format"}:
         return result
     if next_action is not None:
-        if remaining_tools > 0 and remaining_models >= next_action_model_cost:
-            return dict(result, decision="continue", next_action=next_action)
-        result["blocked_by"] = "budget"
-    else:
-        result["blocked_by"] = "no_validated_action"
+        return dict(result, decision="continue", next_action=next_action)
+    result["blocked_by"] = "no_validated_action"
     return result

@@ -62,9 +62,9 @@ class ContrastTest(unittest.TestCase):
             self.assertEqual(new["nominal_calls_to_branch"], 1)
         self.assertEqual(len(self.ledger.entries), 1)
 
-    def test_no_override_on_budget_legacy_or_material_test(self):
+    def test_quota_invariant_contrast_preserves_legacy_and_material_tests(self):
         checks = self.binding()
-        self.assertIsNone(self.compare(checks, 0)[1]["selected"])
+        self.assertEqual(self.compare(checks, 0), self.compare(checks, 4))
         with ranking_mode("legacy"):
             self.assertNotIn("contrast_priority", self.compare(checks)[1])
         for field, values in [("decision_groups",checks[0].read_groups),
@@ -117,7 +117,7 @@ class ContrastTest(unittest.TestCase):
 
     def test_unreachable_or_partial_batch_never_wins(self):
         checks = self.sources("zeta")
-        self.assertIsNone(self.compare(checks, 1)[1]["selected"])
+        self.assertEqual(self.compare(checks, 1), self.compare(checks, 4))
         self.assertEqual(*self.compare(checks[:-1]))
         add(self.ledger, "GetSourceCode", {"app_name":"zeta","file_path":"main.go"}, "", error="failed")
         self.assertTrue(all(c.arguments["app_name"]=="alpha" for c in self.available()))

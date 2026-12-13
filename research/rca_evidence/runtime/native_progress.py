@@ -35,8 +35,7 @@ class NativeProgress:
         suppress a native action, or change stopping on this signal.
         """
         from cdea_diagnostic_goals import diagnostic_questions
-        questions = diagnostic_questions(acquisition.ledger, acquisition.registry,
-                                         acquisition.tools.remaining)
+        questions = diagnostic_questions(acquisition.ledger, acquisition.registry)
         current = {}
         stalled = set()
         evaluated = acquisition._evaluated_local() if questions else ()

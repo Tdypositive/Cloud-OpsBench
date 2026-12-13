@@ -143,8 +143,6 @@ def plan_recovery_offer(state, planned, registry, remaining, strategy):
     from cdea import advice_decision
     from cdea_actions import validated_arguments
 
-    if remaining <= 0:
-        return {"status": "no_tool_budget", "eligible": 0}
     if planned is None:
         return {"status": "no_validator_pool", "eligible": 0}
     question, checks, _ = planned
@@ -187,7 +185,7 @@ def plan_recovery_offer(state, planned, registry, remaining, strategy):
 
 
 def bind_recovery_hook(factory):
-    """Bind actual dispatch-local hook; the model reads its current registry and budget.
+    """Bind actual dispatch-local hook; the model reads its current registry.
 
     A prompt builder may use a copied state or filtered history. Use the model's
     actual state instead, and never persist an offer between model requests.
@@ -207,10 +205,6 @@ def current_recovery_offer(state):
     if hook is None:
         return {"status": "no_current_advisor_offer", "eligible": 0}
     from advisor_plan import current_choices
-    from cdea import remaining_tools
-    remaining = remaining_tools(hook.tools)
-    if remaining <= 0:
-        return {"status": "no_tool_budget", "eligible": 0}
-    planned = current_choices(state, hook.registry, remaining)
-    return plan_recovery_offer(state, planned, hook.registry, remaining,
+    planned = current_choices(state, hook.registry, None)
+    return plan_recovery_offer(state, planned, hook.registry, None,
                                hook.settings.acquisition)

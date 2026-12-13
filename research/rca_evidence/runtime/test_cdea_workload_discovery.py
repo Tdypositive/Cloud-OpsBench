@@ -49,7 +49,7 @@ class DiscoveryTest(unittest.TestCase):
 
     def test_service_first_reaches_existing_local_validator(self):
         self.f.service(proto="UDP")
-        self.assertEqual(self.offers(0),[])
+        self.assertEqual(self.offers(0),self.offers())
         self.assertEqual(self.offers()[0][0].arguments["name"],"app")
         self.deployment()
         self.assertEqual(self.offers()[0][0].tool,"GetResources")

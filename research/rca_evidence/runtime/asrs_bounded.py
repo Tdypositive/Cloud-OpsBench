@@ -399,8 +399,8 @@ def observable_obligations(evaluated, candidate, info, assessments, report):
     return sorted(set(blockers)), pending
 
 
-def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaining_models,
-                  next_action=None, next_action_model_cost=0, competition=None, observable=False):
+def graded_decide(evaluated, *, proposed, format_valid, remaining_tools=None, remaining_models=None,
+                  next_action=None, next_action_model_cost=None, competition=None, observable=False):
     """Keep global X unchanged; separate local confirmation and provisional output.
 
     A provisional result is NOT an accepted native submission. The original
@@ -410,8 +410,7 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     """
     candidates = [c for c, _ in evaluated]
     base = decide(candidates, scope="snapshot", proposed=proposed, format_valid=format_valid,
-                  remaining_tools=remaining_tools, remaining_models=remaining_models,
-                  next_action=next_action, next_action_model_cost=next_action_model_cost)
+                  next_action=next_action)
     result = dict(base, acceptance_policy="observable_sufficient" if observable else "graded_bounded", terminal_status="unresolved",
                   bounded_certificate=None, unresolved_rivals=[], material_rivals=[],
                   candidate_scope="local_effect_not_complete_incident")
@@ -494,14 +493,13 @@ def graded_decide(evaluated, *, proposed, format_valid, remaining_tools, remaini
     if observable:
         blockers, pending = observable_obligations(evaluated, candidate, info, assessments, report)
         # A scope-bound BML is still necessary. Do not promote missing
-        # evidence, manufacture X, or let a spent budget qualify a rival.
+        # evidence or manufacture X.
         qualified = bool(good and isinstance(scope, (list, tuple)) and scope
                          and all(isinstance(x, str) and x for x in scope)
                          and info.get("validator") not in {None, "uncovered", "snapshot_performance_context"}
                          and all(f.positive and all(type(ref) is int and ref != 0 for ref in f.positive)
                                  for f in (candidate.binding, candidate.mechanism, candidate.linkage))
-                         and not blockers and not pending and next_action is None
-                         and base.get("blocked_by") != "budget")
+                         and not blockers and not pending and next_action is None)
         result["observable_competition"] = {
             "scope": "observed_material_competition_not_global_exclusion",
             "qualified": qualified, "positive_or_unassessed_read_rivals": blockers,
@@ -535,7 +533,7 @@ def qualified_alternative(evaluated, proposed, *, observable=False):
         return None
     candidate = local[0]
     gate = graded_decide(evaluated, proposed=candidate.identity, format_valid=True,
-                         remaining_tools=0, remaining_models=0, observable=observable)
+                         observable=observable)
     if gate["decision"] != "accept":
         return None
     cause, target = candidate.identity.split("@", 1)

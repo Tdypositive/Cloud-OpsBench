@@ -97,7 +97,11 @@ class RankedStop(unittest.TestCase):
                 f.ledger.steps[-1].observation = "changed during review"
                 return dict(verdict="supported",candidate_id=1,evidence=[3]),None
             return (dict(verdict=final,candidate_id=1,evidence=[3]) if final else None, None)
+        agent = NS(remaining=budget)
         def assess(state, packet, **kwargs):
+            if agent.remaining == 0:
+                return dict(status="semantic_review_budget_exhausted", model_calls=0)
+            agent.remaining -= 1
             response = dict(self.response, packet_id=packet["packet_id"], verdict=verdict)
             if verdict != "best_supported":
                 response.update(witness_ids=[], alternative_checks=[], lead_span=None)
@@ -114,7 +118,7 @@ class RankedStop(unittest.TestCase):
                 patch("semantic_shadow.assess_incident", side_effect=assess) as compare:
             cls = snapshot_hooks(engine,observable=True,semantic_assisted=True,native_isolation=True,
                                  automatic_acquisition=cdea,best_effort=enabled)
-            hook = cls(f.ledger, NS(remaining=10), NS(remaining=budget), {}, "", review_model=None,
+            hook = cls(f.ledger, NS(remaining=10), agent, {}, "", review_model=None,
                        settings=NS(goal="snapshot", review_tokens=16384, acquisition="cdea" if cdea else "native"))
             hook.request_review = review
             outcome = hook.after_action(state, step)
@@ -152,13 +156,28 @@ class RankedStop(unittest.TestCase):
         self.assertEqual((event["decision"], calls), ("format_incomplete", 1))
         self.assertFalse(event["review_attempts"])
 
-    def test_submit_nonpositive_or_unfunded(self):
+    def test_submit_nonpositive_or_executor_interrupted(self):
         for verdict in ("refuted","undetermined"):
             event, calls = self.submit(verdict=verdict)
             self.assertEqual((event["decision"], event["ranking_verdict"], calls), ("abstain",verdict,1))
             self.assertFalse(event["review_attempts"])
-        event, calls = self.submit(budget=1)
-        self.assertEqual((event["decision"],calls), ("abstain",0))
+        from asrs_draft_score import terminal_draft
+        from asrs_runtime_audit import summarize_events
+        for remaining, action in ((0, "incident_review"), (1, "review")):
+            event, calls = self.submit(budget=remaining)
+            self.assertEqual((event["decision"],calls), ("max_steps",1))
+            self.assertFalse(event["review_attempts"])
+            self.assertNotIn("ranked_submission", event)
+            self.assertEqual(event["execution_limit"]["planned_action"], action)
+            self.assertFalse(event["execution_limit"]["native_acceptance_authorized"])
+            self.assertEqual(event["asrs_decision"]["terminal_status"], "execution_limit")
+            self.assertEqual(terminal_draft(dict(status="max_steps"),[event]), (None,"execution_limit"))
+            audit = summarize_events([event])["last_review"]
+            self.assertEqual(audit["execution_limit"]["planned_action"], action)
+            self.assertEqual(audit["gate"]["terminal"], "execution_limit")
+            if remaining:
+                self.assertEqual(event["planned_asrs_decision"]["decision"], "accept")
+                self.assertEqual(event["stop_transitions"][-1]["action"], "review")
 
 
     def test_ranked_acceptance_replays_charged_receipts_and_comparison(self):
@@ -233,7 +252,8 @@ class NodeScope(unittest.TestCase):
             plan, action = snapshot_read_plan([(c,i)], c.identity, self.ledger,self.registry, set(), budget,
                 "cdea", investigate_competitors=True, include_material_rivals=True, multi_candidate=True,
                 material_only=True)
-            self.assertEqual(action is not None, budget == 2)
+            self.assertIsNotNone(action)
+            self.assertEqual(plan["candidate_read_sets"][0]["nominal_reads_to_current_batch"], 2)
         add(self.ledger,"GetResources",self.labels,self.label_raw)
         self.assertEqual(len(self.row()[1]["next_checks"]),1)
 

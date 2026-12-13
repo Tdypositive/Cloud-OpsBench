@@ -34,14 +34,14 @@ class CompetitiveRevisionTest(unittest.TestCase):
         self.assertIsNone(self.choose(used={key}))
         self.assertIsNone(revision_offer(self.ledger,selected,review|{"packet_id":"stale"},remaining_models=2))
         self.assertIsNone(revision_offer(self.ledger,selected,review|{"comparative_verdict":"undetermined"},remaining_models=2))
-        self.assertIsNone(revision_offer(self.ledger,selected,review,remaining_models=1))
+        self.assertEqual(revision_offer(self.ledger,selected,review,remaining_models=0), offer)
     def test_obligations_budget_and_conflicts_are_not_bypassed(self):
         for changes in ({"material_rivals":["rival"]},{"conflicting_candidates":["rival"]},
                         {"blocked_by":"budget"},{"next_action":"read"},{"observable_competition":None},
                         {"observable_competition":{"positive_or_unassessed_read_rivals":["r"],"pending_discriminative_reads":[]}}):
             self.assertIsNone(self.choose(gate=self.gate|changes))
         self.assertIsNone(self.choose(plan={"selected":"read"}))
-        self.assertIsNone(self.choose(remaining_models=2))
+        self.assertEqual(self.choose(remaining_models=0), self.choose())
         self.assertIsNone(self.choose(lead_review={"packet_id":"reviewed","status":"structurally_valid_semantic_assessment"}))
         c=replace(self.lead,mechanism=Finding(source_conflicts=frozenset({1})))
         self.assertIsNone(self.choose(evaluated=[(c,self.lead_info),(self.cpu,self.info)]))

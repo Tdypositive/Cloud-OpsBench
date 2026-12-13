@@ -46,7 +46,7 @@ def incident_log_offers(ledger):
     """Read a positive request-error entry's missing log channel once.
 
     Both the request error and directed path must already be observed.
-    The ordinary registered-tool, scope, novelty and budget gate still
+    The ordinary registered-tool, scope and novelty gate still
     admits the concrete offer. Missing logs do not exclude a mechanism.
     """
     attempted={e["args"].get("service_name") for e in ledger.entries
@@ -180,8 +180,6 @@ def network_observability(ledger,question,registry,remaining):
         placement_state="observed_context_not_fault_localization"
     elif offers and semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=[offers]):
         placement_state="admissible_missing_context"
-    elif offers and semantic_input_choices([],ledger,registry,len(offers),scoped_source_offers=[offers]):
-        placement_state="insufficient_budget"
     elif offers:
         placement_state="no_admissible_registered_context_path"
     else:
@@ -239,7 +237,7 @@ def diagnostic_questions(ledger,registry=None,remaining=None):
             q["placement_status"]=("conflicting_displayed_placement" if placement["conflicting_pod_count"] else
                 "displayed_placement_available" if set(q["latency_scopes"])<=placement["app_nodes"].keys() else
                 "missing_placement_input" if placement_offers(ledger) else "no_current_placement_offer")
-            if registry is not None and remaining is not None:
+            if registry is not None:
                 q["observability"]=network_observability(ledger,q,registry,remaining)
     for q in result:
         scope=ledger_source_scope(ledger,q["target"][4:])
@@ -391,7 +389,7 @@ def question_batches(ledger,registry,remaining):
             "comparison_opportunity_count":count,
             "nominal_reads":cost,
             "signature":tuple(sorted(c.signature for c in plan[1])),
-            "rank":(int(scope_question),count,-cost)})
+            "rank":(int(scope_question),count)})
     return result
 
 
@@ -400,7 +398,7 @@ def rank_question_batches(batches):
 
     Prefer a directly observed failed request entry before a scope-only
     comparison and a missing local association channel. Within a class prefer distinct comparisons,
-    then fewer reads. Ties are deterministic. Native typed obligations
+    with deterministic ties. Native typed obligations
     and independently grounded resource paths remain outside this pool.
     """
     return sorted(batches,key=lambda b:(tuple(-n for n in b["rank"]),b["signature"]))

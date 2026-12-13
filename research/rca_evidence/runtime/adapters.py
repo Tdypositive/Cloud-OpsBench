@@ -18,6 +18,13 @@ STUDY = "预实验_v2.2_2026-11-30"
 DUAL = "双轨冻结与基线预实验"
 
 
+def _replace_once(source, before, after):
+    """Migrate only a known adapter fragment in the disposable workspace."""
+    if source.count(before) != 1:
+        raise RuntimeError("Unexpected frozen advisor/dispatch fragment")
+    return source.replace(before, after)
+
+
 @contextmanager
 def engine(data_root):
     data_root = Path(data_root).resolve()
@@ -67,19 +74,39 @@ def engine(data_root):
                        b"        branches = tuple(Branch(\"supports\", a.outputs, question) for a in actions)\n"
                        b"        selected = select(Question(question, branches), set(), actions, set(), self.tools.remaining, self.strategy) if checks else {}")
                 new = (b"        from cdea import advice_decision\n"
-                       b"        selected = advice_decision(question, checks, self.tools.remaining, self.strategy) if checks else {}")
+                       b"        selected = advice_decision(question, checks, None, self.strategy) if checks else {}")
                 if migrated.count(old) != 1:
                     raise RuntimeError("Unexpected frozen BudgetAdvisor source")
                 migrated = migrated.replace(old, new)
+                # Neither suppress a scoped offer nor prompt Submit just
+                # because a tool/model execution boundary is approaching.
+                migrated = _replace_once(migrated,
+                    b'if self.tools.remaining > 0 and self.strategy != "native"',
+                    b'if self.strategy != "native"')
+                migrated = _replace_once(migrated,
+                    b'        if self.tools.remaining == 0:\n'
+                    b'            prompt += "\\n\\nTool budget is exhausted. Use the recorded evidence to submit when supported."\n',
+                    b'')
+                migrated = _replace_once(migrated,
+                    b'        if self.settings.stopping == "asrs" and self.agent.remaining == 2:\n'
+                    b'            prompt += "\\n\\nTwo model requests remain, including the required review. If the evidence supports a conclusion, submit your draft now."\n',
+                    b'')
             elif relative == f"{STUDY}/{DUAL}/统一入口预实验/unified_runtime.py":
                 old = (b"        branches = tuple(Branch(\"supports\", frozenset({c.signature}), question) for c in checks)\n"
                        b"        actions = [Action(c.signature, frozenset({c.signature})) for c in checks]\n"
                        b"        chosen = select(Question(question, branches), set(), actions, set(), DEFAULT_TOOL_LIMIT - self.tools.calls, self.strategy)")
-                new = (b"        from cdea import advice_decision, remaining_tools\n"
-                       b"        chosen = advice_decision(question, checks, remaining_tools(self.tools), self.strategy)")
+                new = (b"        from cdea import advice_decision\n"
+                       b"        chosen = advice_decision(question, checks, None, self.strategy)")
                 if migrated.count(old) != 1:
                     raise RuntimeError("Unexpected frozen UnifiedAdvisor source")
                 migrated = migrated.replace(old, new)
+                migrated = _replace_once(migrated, b'if not checks or len(checks) > remaining:', b'if not checks:')
+                migrated = _replace_once(migrated, b'set(), remaining, self.strategy)', b'set(), None, self.strategy)')
+                dispatch = b'        response = self.tools.execute(chosen["tool"], chosen["arguments"])'
+                migrated = _replace_once(migrated, dispatch,
+                    b'        if remaining <= 0:\n'
+                    b'            event["execution_limit"] = {"resource":"tools", "decision":decision, "action":chosen}\n'
+                    b'            return False\n' + dispatch)
             elif relative == f"{STUDY}/{DUAL}/v3.1补查闭环跨机制预实验/shared_gap_loop.py":
                 old = (b"        _, admissible = select_check([check.wire() for check in offered], ledger, registry)\n"
                        b"        allowed = {action_key(row[\"tool\"], validated_arguments(row[\"tool\"], row[\"arguments\"], registry, ledger.namespace))\n"
@@ -92,6 +119,15 @@ def engine(data_root):
                 if migrated.count(old) != 1:
                     raise RuntimeError("Unexpected frozen shared gap loop source")
                 migrated = migrated.replace(old, new)
+                migrated = _replace_once(migrated,
+                    b'while enabled and finding.status == "unresolved" and tools.remaining > 0:',
+                    b'while enabled and finding.status == "unresolved":')
+                migrated = _replace_once(migrated, b'set(), tools.remaining, "cdea")', b'set(), None, "cdea")')
+                dispatch = b'        response = tools.execute(item.tool, item.args)'
+                migrated = _replace_once(migrated, dispatch,
+                    b'        if tools.remaining <= 0:\n'
+                    b'            decision["execution_limit"] = {"resource":"tools", "action":item.wire()}\n'
+                    b'            break\n' + dispatch)
             if raw != migrated:
                 path.write_bytes(migrated)
         dual = workspace / STUDY / DUAL

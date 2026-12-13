@@ -98,10 +98,13 @@ def competition_followup_probe(initial, proposed, registry, runtime, rules, stra
                 break
         if not (plan.get("competition_gaps") or {}).get("active") or wire is None:
             break
+        if len(reads) >= budget:
+            break
         attempted.add(plan["selected"])
         append(ledger, registry, wire)
         reads.append({"action": wire, "status": ledger.entries[-1]["status"]})
     return {"proposed": proposed, "extra_budget": budget, "reads": reads,
+            "execution_limit": wire if wire and len(reads) >= budget else None,
             "policy": "graded_capture_audit" if capture_audit else "graded_bounded" if graded else "strict",
             "terminal_status": gate.get("terminal_status") if graded else None,
             "initial_gap": plans[0]["competition_gaps"] if plans else None,
@@ -142,13 +145,15 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                     tools.remaining = budget - len(executed)
                     state = SimpleNamespace(metadata={"namespace": ledger.namespace},
                                             history=ledger.steps, current_step=len(ledger.steps))
-                    question, checks, _ = advisor.choices(state) if tools.remaining else (None, [], [])
-                    plan = advice_decision(question, checks, tools.remaining, strategy)
+                    question, checks, _ = advisor.choices(state)
+                    plan = advice_decision(question, checks, None, strategy)
                     plans.append(plan)
                     if plan["selected"] is None:
                         break
                     check = next(c for c in checks if c.signature == plan["selected"])
                     wire = {"tool": check.tool, "arguments": check.arguments}
+                    if len(executed) >= budget:
+                        break
                     append(ledger, registry, wire)
                     executed.append({"action": wire, "status": ledger.entries[-1]["status"]})
                     checkpoints.append(condition_checkpoint(evaluate_snapshot_candidates(ledger, [], runtime.component, rules), len(executed)))
@@ -159,6 +164,7 @@ def advisor_probe(initial_ledger, registry, runtime, rules, case, budgets):
                         for c, _ in final if all(c.conditions[k] == "supported" for k in "BML")
                         and c.conditions["X"] == "unknown"]
                 records.append({"case": case, "candidate": "advisor", "budget": budget, "strategy": strategy,
+                                "execution_limit": plans[-1]["selected"] if len(executed) >= budget else None,
                                 "executed": executed, "decisions": decision_counts(plans),
                                 "plan_shapes": dict(Counter(plan_shape(p) for p in plans)),
                                 "validator_batch_plans": sum("read_goal_scope" in p for p in plans),
@@ -245,6 +251,8 @@ def probe(root, cohort, budgets=(1, 4)):
                             plans.append(plan)
                             if wire is None:
                                 break
+                            if len(executed) >= budget:
+                                break
                             attempted.add(plan["selected"])
                             append(ledger, registry, wire)
                             executed.append({"action": wire, "status": ledger.entries[-1]["status"]})
@@ -252,6 +260,7 @@ def probe(root, cohort, budgets=(1, 4)):
                                 raise ValueError("Planner exceeded declared follow-up budget")
                         final = next((c for c, _ in evaluated if c.identity == proposed), None)
                         records.append({"case": case, "candidate": proposed, "budget": budget, "strategy": strategy,
+                                        "execution_limit": wire if len(executed) >= budget else None,
                                         "decisions": decision_counts(plans), "plan_shapes": dict(Counter(plan_shape(p) for p in plans)),
                                         "executed": executed,
                                         "final_conditions": {k: v.value for k, v in final.conditions.items()} if final else None,

@@ -58,11 +58,11 @@ class IncidentAcceptanceTests(unittest.TestCase):
         self.assertIsNone(self.prepare(gate=self.gate|{"material_rivals":["other"]})["packet"])
         self.assertIsNone(self.prepare(reach=self.reach|{"state":"reachable"})["packet"])
 
-    def test_charged_comparison_cached_and_reserved_final_budget(self):
+    def test_last_request_executes_comparison_then_only_cached_result_can_be_reused(self):
         p=self.prepare()["packet"]
         response=self.response(p)
         with TemporaryDirectory() as tmp,semantic_shadow():
-            state=SimpleNamespace(max_steps=4)
+            state=SimpleNamespace(max_steps=1)
             model=SimpleNamespace(state=state,control=False,journal=Path(tmp)/"model.jsonl",records=[])
             def dispatch(prompt,key,tokens):
                 row={"round":len(model.records)+1,"status":"received","finish_reason":"stop","text":json.dumps(response)}
@@ -71,10 +71,10 @@ class IncidentAcceptanceTests(unittest.TestCase):
                 return row
             model.request_semantic=dispatch
             bind_model(model)
-            first=assess_incident(state,p,remaining_models=4,review_tokens=128,owner=model,review=model)
+            first=assess_incident(state,p,remaining_models=1,review_tokens=128,owner=model,review=model)
             self.assertTrue(acceptance_qualified(p,first))
             self.assertEqual(first["model_calls"],1)
-            second=assess_incident(state,p,remaining_models=3,review_tokens=128,owner=model,review=model)
+            second=assess_incident(state,p,remaining_models=0,review_tokens=128,owner=model,review=model)
             self.assertEqual(second["model_calls"],0)
             self.assertTrue(second["reused"])
             self.assertEqual(len(model.records),1)

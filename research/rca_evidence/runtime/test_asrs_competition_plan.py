@@ -1,4 +1,4 @@
-"""Scope, budget, and evidence boundaries for strict rival investigation."""
+"""Scope, admission and evidence boundaries for strict rival investigation."""
 import unittest
 from types import SimpleNamespace
 
@@ -58,7 +58,7 @@ class CompetitionPlanTest(unittest.TestCase):
             self.assertEqual(plan["read_goal_scope"], "known_rival_investigation_not_exclusion_proof")
             self.assertEqual(plan["verified_slots"], [])
             self.assertFalse(plan["competition_gaps"]["coverage_read_available"])
-            self.assertFalse(plan["lead_batch_within_budget"])
+            self.assertFalse(plan["lead_batch_admitted"])
             gate = decide([self.lead, self.row()[0]], scope="snapshot", proposed=self.lead.identity,
                           format_valid=True, remaining_tools=2, remaining_models=2, next_action=wire)
             self.assertEqual(gate["decision"], "continue")
@@ -71,11 +71,11 @@ class CompetitionPlanTest(unittest.TestCase):
             self.assertIsNone(wire)
             self.assertEqual(plan["competition_gaps"]["rivals"][0]["state"], "not_bound")
 
-    def test_joint_budget_and_bad_anchor(self):
-        for checks, state, budget in (([self.offer(), self.offer("node-b")], "unknown_budget_blocked", 1),
+    def test_joint_batch_and_bad_anchor(self):
+        for checks, state, budget in (([self.offer(), self.offer("node-b")], "unknown_current_read_available", 0),
                                      ([self.offer(), self.offer("node-b", 99)], "unknown_no_admitted_batch", 2)):
             plan, wire = self.plan([self.row(checks=checks, together=True)], remaining=budget)
-            self.assertIsNone(wire)
+            self.assertEqual(wire is not None, state == "unknown_current_read_available")
             self.assertEqual(plan["competition_gaps"]["rivals"][0]["state"], state)
 
     def test_local_refutation_not_a_coverage_certificate(self):
@@ -142,7 +142,7 @@ class CompetitionPlanTest(unittest.TestCase):
             self.assertEqual(plan["competition_gaps"]["deferred_capture_rivals"], ["context@app/app"])
             self.assertEqual(plan["competition_gaps"]["eligible_rivals"], ["rival@app/app"])
 
-    def test_graded_only_context_batch_respects_budget_and_old_policy(self):
+    def test_graded_only_context_batch_respects_admission_and_old_policy(self):
         row = self.row(checks=[])
         row[1]["graded_competition_next_checks"] = [self.offer("node-a"),self.offer("node-b")]
         row[1]["graded_competition_all_required"] = True
@@ -151,7 +151,7 @@ class CompetitionPlanTest(unittest.TestCase):
             plan,wire = snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
                 self.ledger,self.registry,(),budget,"cdea",investigate_competitors=True,
                 include_material_rivals=True, include_capture_context=True)
-            self.assertEqual(wire is not None,budget==2)
+            self.assertIsNotNone(wire)
             self.assertEqual(plan["competition_gaps"]["rivals"][0]["nominal_reads_to_batch"],2)
             self.assertEqual(plan["verified_slots"],[])
 
@@ -172,7 +172,7 @@ class CompetitionPlanTest(unittest.TestCase):
         row[1]["graded_competition_next_checks"] = [self.offer()]
         row[1]["quota_capture_context"] = {"state":"inventory_unavailable"}
         for budget, audit, expected, state in (
-            (1,True,False,"unknown_budget_blocked"),
+            (0,True,True,"unknown_current_read_available"),
             (2,False,False,"unknown_capture_context_no_stop_effect"),
             (2,True,True,"unknown_current_read_available")):
             plan,wire = snapshot_read_plan([(self.lead,self.lead_info),row],self.lead.identity,
@@ -263,7 +263,7 @@ class CompetitionPlanTest(unittest.TestCase):
                 plan,wire=snapshot_read_plan([(self.lead,self.lead_info),(c,info)],self.lead.identity,
                     self.ledger,self.registry,(),budget,"cdea",investigate_competitors=True,
                     include_material_rivals=True,multi_candidate=True)
-                self.assertEqual(wire is not None,budget==1 and basis==1)
+                self.assertEqual(wire is not None,basis==1)
                 if wire:
                     self.assertEqual(plan["candidate_read_sets"][0]["read_scope"],"identity_discovery")
                     self.assertEqual(plan["candidate_read_sets"][0]["condition_targets"],["B"])
@@ -321,9 +321,9 @@ class CompetitionPlanTest(unittest.TestCase):
                         self.assertEqual(gate["decision"], "continue")
                         self.assertEqual(gate["conditions"][self.lead.identity]["X"], "unknown")
 
-    def test_unbound_family_recovery_preserves_admission_and_budget(self):
+    def test_unbound_family_recovery_preserves_admission_at_zero(self):
         for budget, basis, material, expected in (
-            (0, 1, True, False), (1, 99, True, False),
+            (0, 1, True, True), (1, 99, True, False),
             (1, 1, False, False), (1, 1, True, True)):
             row = self.row(cause="other_family", scope=["other"],
                            mechanism=self.positive if material else self.unknown,
@@ -370,7 +370,7 @@ class CompetitionPlanTest(unittest.TestCase):
             self.assertEqual(gate["conditions"][lead.identity]["M"],"unknown")
             self.assertEqual(gate["conditions"][lead.identity]["X"],"unknown")
 
-    def test_partial_competition_reserves_lead_and_rejects_invalid_reads(self):
+    def test_partial_competition_keeps_both_candidates_and_rejects_invalid_reads(self):
         from dataclasses import replace
         lead=replace(self.lead,mechanism=self.unknown,linkage=self.unknown)
         detail=dict(self.lead_info,next_checks=[self.offer("node-b")],next_check_obligations=["M"])
@@ -381,13 +381,13 @@ class CompetitionPlanTest(unittest.TestCase):
                 (),budget,"cdea",investigate_competitors=True,include_material_rivals=True,
                 multi_candidate=True,material_only=True)
             self.assertNotIn(bad[0].identity,plan["competition_gaps"]["eligible_rivals"])
-            if budget==0:
-                self.assertIsNone(wire)
-            elif budget==1:
-                self.assertEqual(wire["arguments"]["name"],"node-b")
-                self.assertIsNone(plan["partial_lead_material_read"])
+            self.assertIsNotNone(wire)
+            self.assertEqual({g["candidate"] for g in plan["candidate_read_sets"] if g["batch_admitted"]},
+                             {lead.identity, good[0].identity})
+            if budget == 0:
+                reference = (plan,wire)
             else:
-                self.assertIsNotNone(wire)
+                self.assertEqual((plan,wire), reference)
         plan,wire=snapshot_read_plan([(lead,self.lead_info),good],lead.identity,self.ledger,self.registry,
             (),1,"cdea",investigate_competitors=True,include_material_rivals=True,
             multi_candidate=True,material_only=True)

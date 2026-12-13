@@ -17,21 +17,20 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
     groups, wires, outputs, branches = [], {}, {}, []
     distinct_batches = {}
     lead_reachable = False
-    lead_reads, lead_minimum = set(), None
     lead_options = ()
     competition = None
     competition_mode = False
     lead_row = next(((c,d) for c,d in evaluated if c.identity==proposed),None)
     if investigate_competitors:
         from asrs_competition_plan import competition_gaps
-        competition = competition_gaps(evaluated, proposed, ledger, registry, attempted, remaining,
+        competition = competition_gaps(evaluated, proposed, ledger, registry, attempted,
                                        include_material=include_material_rivals, include_capture_context=include_capture_context,
                                        material_only=material_only)
         competition_mode = competition["active"]
         if competition_mode:
             # The lead's local BML needs no more reads. This does not
             # establish X; it permits only scope-bound rival investigation.
-            lead_reachable, lead_minimum = True, 0
+            lead_reachable = True
             lead_options = (frozenset(),)
     for candidate, info in evaluated:
         conditions = candidate.conditions
@@ -39,7 +38,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
         if competition_mode and candidate.identity not in competition["eligible_rivals"]:
             continue
         # Early competition assessment is not full-X mode. Preserve lead
-        # reads and their joint reservation; only admit non-lead material
+        # reads; only admit non-lead material
         # candidates with validated feasible current batches.
         if (competition and competition.get("partial_lead_assessment")
                 and candidate.identity!=proposed
@@ -108,16 +107,15 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                  "required_together": together, "offered": len(checks),
                  "admitted_distinct_reads": len(current), "rejected_offers": rejected,
                  "nominal_reads_to_current_batch": count if complete else None,
-                 "within_budget": complete and count <= remaining,
+                 "batch_admitted": complete,
                  "read_signatures": sorted(current)}
         if multi_candidate:
             group["condition_targets"] = targets
         groups.append(group)
-        if not group["within_budget"]:
+        if not complete:
             continue
-        if candidate.identity == proposed and group["within_budget"]:
+        if candidate.identity == proposed:
             lead_reachable = True
-            lead_reads, lead_minimum = set(current), count
             lead_options = (frozenset(current),) if together else tuple(frozenset({key}) for key in current)
         # Multiple hypotheses may ask for exactly the same read batch.
         # Collapse that batch before ranking so adding more cause labels
@@ -141,31 +139,20 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                 relation=assess_relation(*lead_row,candidate,info)
                 if relation.obligation==Obligation.BLOCKING and relation.reason!="conflicting_evidence":
                     batch.setdefault("competition_targets",set()).add((proposed,candidate.identity))
-    # A rival may fit the total budget in isolation yet be impossible to
-    # finish without spending calls required by the lead. Count shared reads
-    # once, and only expose a rival goal if at least one joint completion fits.
-    # A missing/unaffordable lead batch does not establish that all
-    # alternatives are unreachable. Preserve joint reservation for a
-    # reachable lead; otherwise allow individually feasible batches.
+    # Admission and dependencies determine the pool. Count shared reads
+    # for the audit only: a larger batch never suppresses a discriminator.
     recovery_mode = bool(multi_candidate and not competition_mode and not lead_reachable)
-    budget_basis = (frozenset(),) if recovery_mode else lead_options
-    budget_incompatible = []
+    include_batches = lead_reachable or recovery_mode
     for batch_key, batch in sorted(distinct_batches.items()):
         options = ((frozenset(batch["reads"]),) if batch["together"] else
                    tuple(frozenset({key}) for key in batch["reads"]))
-        costs = [(rival, min((len(lead | rival) for lead in budget_basis), default=None))
-                 for rival in options]
-        joint = min((cost for _, cost in costs if cost is not None), default=None)
-        batch["joint_minimum"] = joint
-        compatible = set().union(*(option for option, cost in costs if cost is not None and cost <= remaining))
-        batch["jointly_admitted_reads"] = sorted(compatible)
-        if not compatible:
-            budget_incompatible.append(batch_key)
+        batch["joint_minimum"] = min(
+            (len(lead | rival) for lead in lead_options for rival in options), default=None)
+        batch["jointly_admitted_reads"] = sorted(batch["reads"]) if include_batches else []
+        if not include_batches:
             continue
         slots = set()
         for key, wire in batch["reads"].items():
-            if key not in compatible:
-                continue
             slot = json.dumps([batch_key, key], ensure_ascii=False)
             slots.add(slot)
             wires[key] = wire
@@ -180,25 +167,17 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                                    "re-evaluate candidates after all currently required reads",
                                    bool(batch.get("decision_test")),frozenset(batch.get("condition_targets",())),
                                    frozenset(batch.get("competition_targets",()))))
-    # Historical policies retain the lead requirement. The explicit new
-    # graded mode may recover a different candidate without a lead batch.
-    reserve = lead_reachable and remaining == lead_minimum
-    actions = [Action(key, frozenset(slots)) for key, slots in sorted(outputs.items())
-               if not reserve or key in lead_reads] if lead_reachable or recovery_mode else []
+    actions = [Action(key, frozenset(slots)) for key, slots in sorted(outputs.items())]
     question = Question("Re-evaluate current candidate-specific read obligations", tuple(branches))
-    plan = select(question, set(), actions, attempted, remaining, strategy, quality_first=multi_candidate)
+    plan = select(question, set(), actions, attempted, None, strategy, quality_first=multi_candidate)
     plan.update(read_goal_scope="current_validator_batch_not_verified_condition",
-                candidate_read_sets=groups, lead_batch_within_budget=lead_reachable,
-                lead_batch_budget_reserved=reserve,
+                candidate_read_sets=groups, lead_batch_admitted=lead_reachable,
                 distinct_read_batches=[{"candidates": sorted(batch["candidates"]),
                                         "reads": sorted(batch["reads"]), "required_together": batch["together"],
                                         "nominal_joint_calls_with_lead": batch["joint_minimum"],
-                                        "jointly_admitted_reads": batch["jointly_admitted_reads"],
-                                        "jointly_within_budget": batch["joint_minimum"] is not None and batch["joint_minimum"] <= remaining}
+                                        "jointly_admitted_reads": batch["jointly_admitted_reads"]}
                                        for _, batch in sorted(distinct_batches.items())],
-                budget_incompatible_batches=len(budget_incompatible),
-                shared_read_actions=sum(len(slots) > 1 for key, slots in outputs.items()
-                                        if not reserve or key in lead_reads),
+                shared_read_actions=sum(len(slots) > 1 for slots in outputs.values()),
                 required_together=any(g["required_together"] for g in groups))
     if competition is not None:
         plan["competition_gaps"] = competition
@@ -208,16 +187,16 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             selected=plan.get("selected")
             candidates_for_read=sorted({g["candidate"] for g in groups
                 if selected is not None and selected in g["read_signatures"]
-                and g["within_budget"] and g["candidate"] in competition["eligible_rivals"]})
+                and g["batch_admitted"] and g["candidate"] in competition["eligible_rivals"]})
             plan["partial_lead_material_read"]={"selected":selected,
                 "rival_candidates":candidates_for_read,
                 "scope":"material_read_not_proof_or_global_exclusion"} if candidates_for_read else None
     if competition_mode:
         plan.update(read_goal_scope="known_rival_investigation_not_exclusion_proof",
-                    lead_batch_within_budget=False, lead_batch_budget_reserved=False,
+                    lead_batch_admitted=False,
                     lead_local_bml_already_supported=True)
     if not lead_reachable:
-        plan["scope_limit"] = "lead_current_read_batch_not_admitted_or_not_within_budget"
+        plan["scope_limit"] = "lead_current_read_batch_not_admitted"
     if multi_candidate:
         plan["planning_mode"] = "alternative_recovery" if recovery_mode else "lead_or_competition"
         if recovery_mode:
@@ -225,12 +204,8 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             plan["scope_limit"] = "alternative_current_batch_only_not_full_path_guarantee"
             plan["alternative_reachable_batches"] = sum(bool(b["jointly_admitted_reads"])
                                                        for b in distinct_batches.values())
-            # No lead joint cost exists in recovery mode. Keep the
-            # independently feasible cost separate from historical metrics.
             for batch in plan["distinct_read_batches"]:
-                batch["nominal_independent_calls"] = batch["nominal_joint_calls_with_lead"]
-                batch["nominal_joint_calls_with_lead"] = None
-                batch["jointly_within_budget"] = False
+                batch["nominal_independent_calls"] = len(batch["reads"]) if batch["required_together"] else 1
     # The known component-state certificate has an additional positive
     # counterwitness obligation even after local B/M/L is established.
     # Do not search it when other local or material reads remain available.
@@ -238,12 +213,11 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
         from asrs_bounded import graded_decide
         from asrs_component_effect import component_certificate_read_plan
         current = graded_decide(evaluated, proposed=proposed, format_valid=True,
-            remaining_tools=remaining, remaining_models=0, competition=competition,
-            observable=material_only)
+            competition=competition, observable=material_only)
         if current.get("terminal_status") == "provisionally_resolved":
             candidate, info = next((c, d) for c, d in evaluated if c.identity == proposed)
             extra, action = component_certificate_read_plan(ledger, candidate, info, registry,
-                                                             attempted, remaining, strategy)
+                                                             attempted, None, strategy)
             if extra is not None:
                 if action is not None:
                     if multi_candidate:
@@ -251,7 +225,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
                     return dict(plan, **extra), action
                 plan["component_certificate_read"] = extra["component_certificate_read"] | {"reason": extra["reason"]}
             from asrs_creation_certificate import read_plan as creation_read_plan
-            extra, action = creation_read_plan(ledger,candidate,info,registry,attempted,remaining,strategy)
+            extra, action = creation_read_plan(ledger,candidate,info,registry,attempted,None,strategy)
             if extra is not None:
                 if action is not None:
                     if multi_candidate:

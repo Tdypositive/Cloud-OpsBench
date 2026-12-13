@@ -11,6 +11,8 @@ import json
 
 def terminal_draft(result, events):
     status=result.get("status")
+    if events and events[-1].get("execution_limit"):
+        return None,"execution_limit"
     if status not in {"accept","abstain"}:
         return None,"nonterminal_or_budget_status"
     if not events:

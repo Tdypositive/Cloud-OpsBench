@@ -27,11 +27,11 @@ class ReachabilityTest(unittest.TestCase):
             with self.subTest(strategy=strategy):
                 self.assertEqual(select(self.question, {"object"}, self.actions, {"b_discover"}, 1, strategy)["selected"], "c_valid")
 
-    def test_exhausted_or_unreachable_returns_no_selection(self):
+    def test_unreachable_not_exhausted_returns_no_selection(self):
         for strategy in ("cdea", "direct_fill"):
             with self.subTest(strategy=strategy):
                 self.assertIsNone(select(self.question, set(), self.actions, {"b_discover"}, 2, strategy)["selected"])
-                self.assertIsNone(select(self.question, set(), self.actions, set(), 0, strategy)["selected"])
+                self.assertEqual(select(self.question, set(), self.actions, set(), 0, strategy)["selected"], "b_discover")
 
 
 if __name__ == "__main__":

@@ -69,7 +69,7 @@ class GeneralityTest(unittest.TestCase):
                 "files":[{"path":"alpha.py"},{"path":"beta.py"}]}))
             choices=semantic_input_choices([],ledger,self.registry,3,scoped_source_offers=oom_source_inquiries(ledger))
             self.assertEqual({c.arguments["file_path"] for c in choices[1]},{"alpha.py","beta.py"})
-            self.assertIsNone(semantic_input_choices([],ledger,self.registry,1,scoped_source_offers=oom_source_inquiries(ledger)))
+            self.assertEqual(semantic_input_choices([],ledger,self.registry,1,scoped_source_offers=oom_source_inquiries(ledger)), choices)
 
     def test_removed_or_foreign_oom_does_not_trigger(self):
         for kw in ({"reason":"Error"},{"foreign":True}):

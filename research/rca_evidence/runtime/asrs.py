@@ -6,7 +6,8 @@ import json
 
 from asrs_quota_conditions import evaluate, trace
 from asrs_decision import decide
-from asrs_runtime_plan import registered_plan, execute_planned_read
+from asrs_runtime_plan import (registered_plan, execute_planned_read, execution_limited,
+                               dispatch_review, dispatch_continuation)
 from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
 
@@ -117,9 +118,10 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
             # independent eligibility is evaluated before paying for review.
             # An early supported model opinion cannot discharge B/M/L/X.
             if not graded_bounded:
-                if self.agent.remaining <= 0:
-                    return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
-                review, _ = self.request_review(state, packet, event)
+                requested = dispatch_review(self, state, packet, event)
+                if requested is None:
+                    return execution_limited(hold, state, step, event, "review")
+                review, _ = requested
                 if review is None:
                     status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
                     return hold(state, step, event, status, "The numbered review could not be validated.")
@@ -146,9 +148,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 from asrs_stop import choose, Action
                 event["stop_transitions"] = []
                 def transition(gate, **kwargs):
-                    choice = choose(gate, remaining_tools=max(0,self.tools.remaining),
-                                    remaining_models=max(0,self.agent.remaining),
-                                    adaptive_review=adaptive_review, **kwargs)
+                    choice = choose(gate, adaptive_review=adaptive_review, **kwargs)
                     event["stop_transitions"].append(choice.report())
                     return choice
             try:
@@ -164,7 +164,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     if automatic_acquisition:
                         plan, action = snapshot_read_plan(
                             evaluated, proposed, self.ledger, self.registry, attempted,
-                            max(0, self.tools.remaining), self.settings.acquisition,
+                            None, self.settings.acquisition,
                             investigate_competitors=not bml_ablation, include_material_rivals=graded_bounded,
                             multi_candidate=graded_bounded,
                             include_semantic_sources=observable and shadow_enabled(),
@@ -175,7 +175,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         # a read in the acquisition-disabled experimental arm.
                         from asrs_competition_plan import competition_gaps
                         competition = competition_gaps(evaluated,proposed,self.ledger,
-                            self.registry,attempted,max(0,self.tools.remaining),
+                            self.registry,attempted,
                             include_material=True, material_only=observable and native_isolation)
                         plan = {"selected":None,"acquisition_control":"native_agent_only",
                                 "competition_gaps":competition,"candidate_read_sets":[]}
@@ -184,25 +184,20 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     event["runtime_plans"].append(plan)
                     if graded_bounded:
                         from asrs_state import snapshot_state
-                        event["candidate_state"] = snapshot_state(evaluated,plan,
-                            tool_remaining=max(0,self.tools.remaining),
-                            model_remaining=max(0,self.agent.remaining))
+                        event["candidate_state"] = snapshot_state(evaluated, plan)
                     result = decide(candidates, scope="snapshot", proposed=proposed, format_valid=True,
-                                    remaining_tools=max(0, self.tools.remaining),
-                                    remaining_models=max(0, self.agent.remaining),
-                                    next_action=action, next_action_model_cost=2,
+                                    next_action=action,
                                     acceptance_policy=acceptance_policy)
                     if graded_bounded:
                         from asrs_bounded import graded_decide
                         result = graded_decide(evaluated, proposed=proposed, format_valid=True,
-                            remaining_tools=max(0, self.tools.remaining), remaining_models=max(0, self.agent.remaining),
-                            next_action=action, next_action_model_cost=2, competition=plan.get("competition_gaps"),
+                            next_action=action, competition=plan.get("competition_gaps"),
                             observable=observable)
                     event["asrs_decision"] = result
                     if graded_bounded:
                         if (selective_review and fresh() and action is None and plan.get("selected") is None
                                 and selective.direct(result) and selective.direct(graded_decide(evaluated,
-                                    proposed=proposed,format_valid=True,remaining_tools=0,remaining_models=0,
+                                    proposed=proposed,format_valid=True,
                                     observable=True))):
                             return finish_selected(selective.DIRECT)
                         from asrs_bounded import qualified_alternative
@@ -210,7 +205,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         repaired = getattr(self,"_graded_repair_versions",set())
                         alternative = (qualified_alternative(evaluated,proposed,observable=observable)
                             if result["decision"]=="abstain" and result.get("terminal_status")=="stalled"
-                            and self.agent.remaining>=2 and version not in repaired else None)
+                            and version not in repaired else None)
                         choice = transition(result,draft_fresh=not event["strict_followups"],
                             alternative=alternative,repair_used=version in repaired,
                             read_available=bool(action is not None and plan.get("selected")
@@ -224,6 +219,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     attempted.add(plan["selected"])
                     read = execute_planned_read(self.ledger, self.tools, action, append=append_observation)
                     event["strict_followups"].append({"decision_before": result, **read})
+                    if read["status"] == "budget":
+                        return execution_limited(hold, state, step, event, "read", "tools")
                     if read["status"] != "read":
                         result = dict(result, decision="abstain", next_action=None, reason="automatic_read_not_executed")
                         event["asrs_decision"] = result
@@ -241,7 +238,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     from semantic_shadow import assess_shadow
                     for candidate, info in evaluated:
                         if candidate.identity == proposed:
-                            if (selective_review and event["strict_followups"] and self.agent.remaining>=2
+                            if (selective_review and event["strict_followups"]
                                     and info.get("validator") in {"snapshot_code_defect_context","snapshot_performance_context"}
                                     and all(r.get("status")=="read" for r in event["strict_followups"])
                                     and selective.clear(result) and candidate.conditions["B"]=="supported"
@@ -254,11 +251,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                     event["stop_transitions"].append(dict(action="redraft",reason="fresh_comparison_draft_required",
                                         minimum_tools=0,minimum_models=2))
                                     self.pending={"reason":"New observations require a fresh draft before comparison. Inspect the new evidence and revise if warranted."}
-                                    return hold(state,step,event,"continue",self.pending["reason"])
+                                    return dispatch_continuation(hold, self, state, step, event, "redraft")
                             source_enabled=bool(semantic_assisted and native_isolation)
                             if selective_review:
                                 source_enabled=selective.source_review_needed(self.ledger,candidate,info,
-                                    result,plan,state.metadata.get("query"),self.agent.remaining)
+                                    result,plan,state.metadata.get("query"))
                                 if not source_enabled and info.get("validator")=="snapshot_code_defect_context":
                                     event["source_only_review"]="no_current_incident_review_path"
                             shadow = assess_shadow(state, self.ledger, candidate, info,
@@ -270,6 +267,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                 **({"selective":True} if selective_review else {}), **({"bounded_code_review":True} if bounded_code_review else {}))
                             if shadow is not None:
                                 event["performance_semantic_shadow"] = shadow
+                                if shadow.get("status") == "semantic_review_budget_exhausted":
+                                    return execution_limited(hold, state, step, event, "semantic_review")
                                 if shadow.get("status")=="structurally_valid_source_hypothesis":
                                     # Keep source-local indications separately from the official
                                     # prediction. No effect, comparison or acceptance is claimed.
@@ -283,7 +282,6 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                 qualification = assess_semantic_stop(
                                     self.ledger,candidate,info,result,plan,shadow,
                                     draft_fresh=not event["strict_followups"],
-                                    remaining_models=max(0,self.agent.remaining),
                                     **({"selective":True} if selective_review and fresh() else {}))
                                 event["semantic_stop_shadow"] = qualification
                                 if native_isolation and semantic_assisted:
@@ -316,7 +314,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                     from asrs_semantic_stop import code_redraft_offer
                                     used=getattr(self,"_semantic_redraft_packets",set())
                                     offer=code_redraft_offer(self.ledger,candidate,info,result,plan,shadow,
-                                        remaining_models=max(0,self.agent.remaining),used_packets=used)
+                                        used_packets=used)
                                     if offer is not None:
                                         repair=transition(result,draft_fresh=False,alternative=offer)
                                         if repair.action==Action.REPAIR:
@@ -327,11 +325,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                                 terminal_status="need_more_evidence",reason="semantic_alternative_requires_fresh_draft")
                                             self.pending={"reason":"A candidate-blind source/effect comparison favors a different code mechanism. Inspect the cited observations and revise the diagnosis only if justified. This is a model assessment, not causal proof or permission to submit without normal verification.",
                                                 "semantic_alternative":offer}
-                                            return hold(state,step,event,"continue",self.pending["reason"])
+                                            return dispatch_continuation(hold, self, state, step, event, "repair")
                                     from asrs_semantic_stop import cross_family_redraft_offer
                                     used=getattr(self,"_cross_family_redraft_versions",set())
                                     cross=cross_family_redraft_offer(self.ledger,candidate,info,result,plan,shadow,
-                                        remaining_models=max(0,self.agent.remaining),used_versions=used)
+                                        used_versions=used)
                                     if cross is not None:
                                         cross_version,offer=cross
                                         repair=transition(result,draft_fresh=False,alternative=offer)
@@ -343,7 +341,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                                 terminal_status="need_more_evidence",reason="cross_family_disagreement_requires_fresh_draft")
                                             self.pending={"reason":"A bounded comparison indicates a competing fault family. Inspect the cited source and runtime observations; reconsider the mechanism and submit a fresh diagnosis only if justified. No replacement cause is established and normal verification remains required.",
                                                 "cross_family_alternative":offer}
-                                            return hold(state,step,event,"continue",self.pending["reason"])
+                                            return dispatch_continuation(hold, self, state, step, event, "repair")
                             break
                 # A ready observation-conditioned alternative need not wait
                 # for the diagnostic model to guess its label. This is ASRS
@@ -354,7 +352,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     from asrs_competitive_revision import choose_ready_alternative,revision_offer
                     used=getattr(self,"_competitive_revision_attempts",set())
                     selected=choose_ready_alternative(self.ledger,evaluated,proposed,result,plan,
-                        event.get("performance_semantic_shadow"),remaining_models=max(0,self.agent.remaining),used=used)
+                        event.get("performance_semantic_shadow"),used=used)
                     if selected is not None:
                         key,rival,rival_info,rival_packet=selected
                         self._competitive_revision_attempts=used | {key}
@@ -366,7 +364,9 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         event["competitive_comparison"]={"candidate":rival.identity,
                             "packet_id":rival_packet["packet_id"],"assessment":rival_review,
                             "native_acceptance_authorized":False}
-                        offer=revision_offer(self.ledger,selected,rival_review,remaining_models=max(0,self.agent.remaining))
+                        if (rival_review or {}).get("status") == "semantic_review_budget_exhausted":
+                            return execution_limited(hold, state, step, event, "competitive_review")
+                        offer=revision_offer(self.ledger,selected,rival_review)
                         if offer is not None:
                             repair=transition(result,draft_fresh=False,alternative=offer)
                             if repair.action==Action.REPAIR:
@@ -376,7 +376,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                     terminal_status="need_more_evidence",reason="competitive_comparison_requires_fresh_draft")
                                 self.pending={"reason":"An independently grounded comparison of an alternative mechanism is available. Reconsider the held proposal using the cited observations; submit a fresh diagnosis only if justified. This is comparative model judgment, not independent causal proof. No replacement is accepted.",
                                     "competitive_alternative":offer}
-                                return hold(state,step,event,"continue",self.pending["reason"])
+                                return dispatch_continuation(hold, self, state, step, event, "repair")
                 # All graded actions are selected by the same controller;
                 # this adapter only executes the selected transition.
                 if choice.action == Action.REPAIR:
@@ -386,17 +386,20 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                         terminal_status="need_more_evidence",reason=choice.reason)
                     self.pending = {"reason":"Independent evidence qualifies a different candidate. Inspect its observation references and submit a fresh diagnosis if justified.",
                                     "qualified_candidate":alternative}
-                    return hold(state,step,event,"continue",self.pending["reason"])
+                    return dispatch_continuation(hold, self, state, step, event, "repair")
                 if choice.action == Action.REDRAFT:
                     event["review_phase"] = "deferred_new_observations"
                     event["asrs_decision"] = dict(result,decision="continue",next_action=None,
                         terminal_status="need_more_evidence",reason=choice.reason)
                     self.pending = {"reason":"New observations require a fresh draft and review."}
-                    return hold(state,step,event,"continue",self.pending["reason"])
+                    return dispatch_continuation(hold, self, state, step, event, "redraft")
                 if choice.action == Action.REVIEW:
                     event["review_phase"] = "qualified_stable_evidence"
                     entries_before = len(self.ledger.entries)
-                    review,_ = self.request_review(state,packet,event)
+                    requested = dispatch_review(self, state, packet, event)
+                    if requested is None:
+                        return execution_limited(hold, state, step, event, "review")
+                    review, _ = requested
                     if review is None:
                         review_state = "invalid"
                     elif len(self.ledger.entries) != entries_before:
@@ -408,10 +411,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         and review["candidate_id"]==lead["id"] else "rejected")
                     choice = transition(result,draft_fresh=review_state!="changed",review_state=review_state)
                 else:
-                    event["review_phase"] = ("deferred_new_observations" if event["strict_followups"]
-                        and choice.reason=="review_budget_exhausted" else
-                        "qualified_stable_evidence" if choice.reason=="review_budget_exhausted" else
-                        "skipped_independent_gate_stalled")
+                    event["review_phase"] = "skipped_independent_gate_stalled"
                 if choice.action == Action.ACCEPT:
                     if choice.reason=="program_verified_no_review":
                         event["review_phase"]="program_verified_no_review"
@@ -435,13 +435,12 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     lead_review=event.get("performance_semantic_shadow")
                     used_discrimination=getattr(self,"_code_discrimination_used",set())
                     discrimination=(code_discrimination(self.ledger,*lead_row,lead_review,result,plan,
-                        remaining_models=max(0,self.agent.remaining),used=used_discrimination)
+                        used=used_discrimination)
                         if lead_row is not None else None)
                     recovery_evaluated=[(c,dict(i,semantic_recovery_checks=semantic_recovery_checks(
                         self.ledger,c,i,lead_review)+(discrimination[2] if discrimination else [])))
                         if c.identity==proposed else (c,i) for c,i in evaluated]
-                    report=reachability(recovery_evaluated,proposed,self.ledger,self.registry,result,
-                        remaining_tools=max(0,self.tools.remaining))
+                    report=reachability(recovery_evaluated,proposed,self.ledger,self.registry,result)
                     event["native_gap_reachability"]=report
                     event["diagnostic_obstacle"]=classify(*(lead_row or (None,{})),result,lead_review,report)
                     # Only research content two can dispatch a scoped gap read.
@@ -463,7 +462,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         next_check_obligations=[],read_goal_kind="semantic_input")
                         input_plan,input_action=snapshot_read_plan(
                             [(c,input_info)],proposed,self.ledger,self.registry,attempted,
-                            max(0,self.tools.remaining),self.settings.acquisition,
+                            None,self.settings.acquisition,
                             multi_candidate=True,include_semantic_sources=False)
                         event["semantic_discrimination_plan"]=input_plan
                         if input_action is not None:
@@ -471,6 +470,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             read=execute_planned_read(self.ledger,self.tools,input_action,append=append_observation)
                             event["strict_followups"].append({"decision_before":result,**read,
                                 "purpose":"semantic_discrimination_input_not_causal_credit"})
+                            if read["status"] == "budget":
+                                return execution_limited(hold, state, step, event, "semantic_read", "tools")
                             from asrs_code_defect import code_conditions
                             from code_semantic_review import prepare_packet as prepare_code
                             fresh,detail=code_conditions(self.ledger,{"root_cause":lead["root_cause"],
@@ -487,11 +488,10 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                     "reason":"fresh_semantic_input_requires_new_draft",
                                     "minimum_tools":0,"minimum_models":2})
                                 self.pending={"reason":"New observations require a fresh draft and review. A previously unresolved source/effect comparison has new scoped input. Inspect the actual return; it does not establish the root cause."}
-                                return hold(state,step,event,"continue",self.pending["reason"])
+                                return dispatch_continuation(hold, self, state, step, event, "redraft")
                             # No changed usable comparison: preserve the held
                             # result, don't resample or reopen the same episode.
-                            report=reachability(evaluated,proposed,self.ledger,self.registry,result,
-                                remaining_tools=max(0,self.tools.remaining))
+                            report=reachability(evaluated,proposed,self.ledger,self.registry,result)
                             event["post_discrimination_reachability"]=report
                             recovery_evaluated=evaluated
                             discrimination=None
@@ -499,8 +499,6 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     zero_used=getattr(self,"_zero_read_reconsideration_used",set())
                     recovery=(None if zero_key is not None and zero_key in zero_used else
                         continuation(recovery_evaluated,proposed,self.ledger,self.registry,result,
-                        remaining_tools=max(0,self.tools.remaining),
-                        remaining_models=max(0,self.agent.remaining),
                         previous_version=getattr(self,"_native_recovery_version",None)))
                     if zero_key is not None and zero_key in zero_used:
                         event["material_recovery_suppressed"]="unchanged_ready_comparison_content"
@@ -520,7 +518,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             terminal_status="need_more_evidence",reason="fresh_model_directed_investigation")
                         event["stop_transitions"].append({"action":"continue","reason":"fresh_model_directed_investigation",
                                                           "minimum_tools":self.pending["reachability"]["minimum_tools"],"minimum_models":3})
-                        return hold(state,step,event,"continue",self.pending["reason"])
+                        return dispatch_continuation(hold, self, state, step, event, "continue")
                 # Distinguish terminal observation limitation from mechanism
                 # disagreement only after all admitted continuation paths have
                 # been considered. This is a supplementary outcome, not
@@ -550,14 +548,15 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             event["incident_review_input_status"]=bounded["status"]
                             if incident_packet is not None:
                                 # The existing native Submit must be fresh after all tool reads.
-                                # Never consume the review budget on a known stale draft.
-                                if event["strict_followups"] and self.agent.remaining>=3:
+                                if event["strict_followups"]:
+                                    event["stop_transitions"].append({"action":"redraft",
+                                        "reason":"fresh_incident_draft_required","minimum_tools":0,"minimum_models":1})
                                     event["review_phase"]="deferred_incident_redraft"
                                     event["asrs_decision"]=dict(result,decision="continue",next_action=None,
                                         terminal_status="need_more_evidence",reason="fresh_incident_draft_required")
                                     self.pending={"reason":"New incident association observations require a fresh diagnosis. Inspect the recorded observations and submit only if justified."}
-                                    return hold(state,step,event,"continue",self.pending["reason"])
-                                if joint_review and not event["strict_followups"] and self.agent.remaining>=1:
+                                    return dispatch_continuation(hold, self, state, step, event, "redraft")
+                                if joint_review and not event["strict_followups"]:
                                     from joint_terminal_review import from_numbered,parse_final
                                     from semantic_shadow import assess_joint_terminal
                                     from copy import deepcopy
@@ -572,6 +571,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                             owner=getattr(self.agent,"model",None),review=self._semantic_review_view)
                                         event["joint_terminal_review"]=assessment
                                         event["review_phase"]="joint_incident_final"
+                                        if (assessment or {}).get("status") == "semantic_review_budget_exhausted":
+                                            return execution_limited(hold, state, step, event, "joint_review")
                                         failed=failure_status(assessment)
                                         if failed is not None:
                                             event["review_execution_failure"]={"status":assessment["status"],"outcome":failed,
@@ -608,12 +609,16 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
                                             terminal_status="stalled",reason=reason)
                                         return hold(state,step,event,status,"ASRS joint review: "+reason)
-                                if not event["strict_followups"] and self.agent.remaining>=2:
+                                if not event["strict_followups"]:
+                                    event["stop_transitions"].append({"action":"incident_review",
+                                        "reason":"incident_association","minimum_tools":0,"minimum_models":1})
                                     assessment=assess_incident(state,incident_packet,
                                         remaining_models=max(0,self.agent.remaining),review_tokens=self.settings.review_tokens,
                                         owner=getattr(self.agent,"model",None),review=self._semantic_review_view,
                                         **({"adaptive_review":True} if adaptive_review else {}))
                                     event["bounded_incident_review"]=assessment
+                                    if (assessment or {}).get("status") == "semantic_review_budget_exhausted":
+                                        return execution_limited(hold, state, step, event, "incident_review")
                                     failed=failure_status(assessment)
                                     if failed is not None:
                                         event["review_execution_failure"]={"status":assessment["status"],
@@ -642,7 +647,10 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         if choice.action==Action.REVIEW:
                                             event["review_phase"]="ranked_draft_review" if ranking else "qualified_incident_association"
                                             before=len(self.ledger.entries)
-                                            review,_=self.request_review(state,packet,event)
+                                            requested = dispatch_review(self, state, packet, event)
+                                            if requested is None:
+                                                return execution_limited(hold, state, step, event, "review")
+                                            review, _ = requested
                                             review_state="invalid" if review is None else "changed" if len(self.ledger.entries)!=before else "rejected"
                                             if ranking and review is not None and review_state!="changed":
                                                 final_packet=acceptance_input(self.ledger,*lead_row,event["native_gate_before_semantic"],
@@ -688,8 +696,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     raise ValueError("Unexecuted graded stop transition")
                 event["asrs_decision"] = dict(result,decision="abstain",next_action=None,
                     terminal_status="stalled",reason=choice.reason)
-                status = ("max_steps" if choice.reason=="review_budget_exhausted" else
-                    ("run_failure" if state.stop_reason=="run_failure" else "format_incomplete")
+                status = (("run_failure" if state.stop_reason=="run_failure" else "format_incomplete")
                     if choice.reason=="numbered_review_unvalidated" else "abstain")
                 return hold(state,step,event,status,"Snapshot ASRS: "+choice.reason)
             if result["decision"] == "accept":
@@ -698,7 +705,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     if graded_bounded:
                         event["asrs_decision"]["terminal_status"] = "need_more_evidence"
                     self.pending = {"reason": "New observations require a fresh draft and review."}
-                    return hold(state, step, event, "continue", self.pending["reason"])
+                    return dispatch_continuation(hold, self, state, step, event, "redraft")
                 if review["verdict"] == "supported" and review["candidate_id"] == lead["id"]:
                     event.update(decision="accept", verification=(result["qualification"] if graded_bounded else "local_bml_ablation" if bml_ablation else "strict_snapshot"),
                                  reason=result["reason"])
@@ -754,9 +761,10 @@ def incident_hooks(engine, *, legacy=False, strict=False):
                 event = {"round": step.step_id, "lead_candidate": lead, "draft": payload,
                          "scope": self.settings.goal, "review_attempts": [], "asrs_policy": "strict"}
                 self.events.append(event)
-                if self.agent.remaining <= 0:
-                    return hold(state, step, event, "max_steps", "The shared model budget cannot fund review.")
-                review, _ = self.request_review(state, packet, event)
+                requested = dispatch_review(self, state, packet, event)
+                if requested is None:
+                    return execution_limited(hold, state, step, event, "review")
+                review, _ = requested
                 if review is None:
                     status = "run_failure" if state.stop_reason == "run_failure" else "format_incomplete"
                     return hold(state, step, event, status, "The numbered review could not be validated.")
@@ -773,7 +781,7 @@ def incident_hooks(engine, *, legacy=False, strict=False):
                         actual = self.assess_current(self.ledger)
                         event["scope_finding"] = {"status": actual.status, "details": actual.proof}
                         plan = registered_plan(
-                            self.ledger, receipts.quota, self.registry, actual, details, self.tools.remaining,
+                            self.ledger, receipts.quota, self.registry, actual, details,
                             select_check=select_check, validated_arguments=validated_arguments, action_key=action_key)
                         plan["mode"] = "strict_auto"
                         event["runtime_plan"] = plan
@@ -783,15 +791,15 @@ def incident_hooks(engine, *, legacy=False, strict=False):
                         if signature in self.strict_suggested:
                             next_action = None
                         result = decide([candidate], scope="incident", proposed=proposed, format_valid=True,
-                                        remaining_tools=max(0, self.tools.remaining),
-                                        remaining_models=max(0, self.agent.remaining),
-                                        next_action=next_action, next_action_model_cost=2)
+                                        next_action=next_action)
                         event["asrs_decision"] = result
                         if result["decision"] != "continue":
                             break
                         self.strict_suggested.add(signature)
                         read = execute_planned_read(self.ledger, self.tools, next_action, append=append_observation)
                         automatic_reads.append({"decision_before": result, "conditions_before": details, **read})
+                        if read["status"] == "budget":
+                            return execution_limited(hold, state, step, event, "read", "tools")
                         if read["status"] != "read":
                             result = dict(result, decision="abstain", next_action=None,
                                           reason="automatic_read_not_executed")
@@ -808,7 +816,7 @@ def incident_hooks(engine, *, legacy=False, strict=False):
                                     "new_observations": [{"receipt": read["receipt"],
                                         "observation": self.ledger.raw(read["receipt"]["step"])}
                                         for read in automatic_reads if read["status"] == "read"]}
-                    return hold(state, step, event, "continue", self.pending["reason"])
+                    return dispatch_continuation(hold, self, state, step, event, "redraft")
                 if result["decision"] == "accept":
                     if details["issues"] or actual.status != "supported" or review["verdict"] != "supported" or review["candidate_id"] != lead["id"]:
                         event["asrs_decision"] = dict(result, decision="abstain", reason="independent_or_review_guard")
@@ -838,7 +846,7 @@ def incident_hooks(engine, *, legacy=False, strict=False):
                             from claim_review import action_key, select_check, validated_arguments
                             from asrs_runtime_plan import registered_plan
                             details["runtime_plan"] = registered_plan(
-                                ledger, receipts.quota, self.registry, finding, details, self.tools.remaining,
+                                ledger, receipts.quota, self.registry, finding, details,
                                 select_check=select_check, validated_arguments=validated_arguments, action_key=action_key)
                         except Exception as exc:
                             details["runtime_plan_error"] = type(exc).__name__

@@ -13,8 +13,7 @@ class Acquisition(str, Enum):
     REFUTED = "refuted"
     ACQUIRED = "acquired"
     CURRENT_BATCH_REACHABLE = "current_batch_reachable"
-    BUDGET_BLOCKED = "budget_blocked"
-    JOINT_BUDGET_BLOCKED = "joint_budget_blocked"
+    NOT_IN_ACTION_POOL = "not_in_action_pool"
     NO_ADMITTED_BATCH = "no_admitted_batch"
     DEPENDENCY_DISCOVERY = "dependency_discovery"
     NO_VALIDATED_OFFER = "no_validated_offer"
@@ -23,7 +22,7 @@ class Acquisition(str, Enum):
     NOT_ASSESSED = "not_assessed"
 
 
-def acquisition(candidate, info, plan, model_remaining):
+def acquisition(candidate, info, plan):
     conditions = candidate.conditions
     if "conflict" in conditions.values():
         return Acquisition.CONFLICT
@@ -41,18 +40,16 @@ def acquisition(candidate, info, plan, model_remaining):
         return Acquisition.NO_VALIDATED_OFFER
     if not any(g["nominal_reads_to_current_batch"] is not None for g in groups):
         return Acquisition.NO_ADMITTED_BATCH
-    if not any(g["within_budget"] for g in groups) or model_remaining < 2:
-        return Acquisition.BUDGET_BLOCKED
     batches = [b for b in plan.get("distinct_read_batches", ())
                if candidate.identity in b["candidates"]]
     if not any(b.get("jointly_admitted_reads") for b in batches):
-        return Acquisition.JOINT_BUDGET_BLOCKED
+        return Acquisition.NOT_IN_ACTION_POOL
     if all(g["read_scope"] == "identity_discovery" for g in groups):
         return Acquisition.DEPENDENCY_DISCOVERY
     return Acquisition.CURRENT_BATCH_REACHABLE
 
 
-def obligation_state(candidate, info, plan, model_remaining):
+def obligation_state(candidate, info, plan):
     """Per-condition current-test status, never a full-path prediction.
 
     A shared batch can test several declared conditions without satisfying
@@ -64,8 +61,7 @@ def obligation_state(candidate, info, plan, model_remaining):
     batches = [b for b in plan.get("distinct_read_batches", ())
                if candidate.identity in b["candidates"]]
     admitted = set().union(*(set(b.get("jointly_admitted_reads", ())) for b in batches))
-    # A reservation or a special certificate plan may further restrict the
-    # actual action pool after the joint feasibility calculation.
+    # Match the action pool after admission, dependency and attempt checks.
     if "pool" in plan:
         admitted &= {a["signature"] for a in plan["pool"] if not a.get("already_attempted")}
     local = plan.get("local_discrimination_read", {})
@@ -85,37 +81,32 @@ def obligation_state(candidate, info, plan, model_remaining):
                           or info.get("graded_binding_next_checks") else Acquisition.NO_VALIDATED_OFFER)
         elif not any(g["nominal_reads_to_current_batch"] is not None for g in targets):
             status = Acquisition.NO_ADMITTED_BATCH
-        elif model_remaining < 2 or not any(g["within_budget"] for g in targets):
-            status = Acquisition.BUDGET_BLOCKED
         else:
             feasible = []
             for g in targets:
                 keys = set(g.get("read_signatures", ()))
                 fits = keys <= admitted if g.get("required_together") else bool(keys & admitted)
-                if keys and fits and g["within_budget"]:
+                if keys and fits and g["nominal_reads_to_current_batch"] is not None:
                     feasible.append(g)
             if not feasible:
-                status = Acquisition.JOINT_BUDGET_BLOCKED
+                status = Acquisition.NOT_IN_ACTION_POOL
             elif all(g["read_scope"]=="identity_discovery" for g in feasible):
                 status = Acquisition.DEPENDENCY_DISCOVERY
             else:
                 status = Acquisition.CURRENT_BATCH_REACHABLE
         obligations[k] = {"acquisition":status.value,"declared_batch_count":len(targets)}
     return {"conditions":obligations,
-            "local_discrimination_read":bool(local.get("candidate")==candidate.identity and plan.get("selected")
-                                             and model_remaining >= 2),
+            "local_discrimination_read":bool(local.get("candidate")==candidate.identity and plan.get("selected")),
             "scope":"current_declared_tests_not_complete_dependency_paths"}
 
 
-def snapshot_state(evaluated, plan, *, tool_remaining, model_remaining):
+def snapshot_state(evaluated, plan, *, tool_remaining=None, model_remaining=None):
     """Keep per-condition proof references separate from batch-level reachability.
 
     Existing validators propose batches, not condition-specific dependency
     graphs. Do not assign a read to a specific B/M/L/X obligation unless a
     validator has established that relation.
     """
-    if min(tool_remaining, model_remaining) < 0:
-        raise ValueError("remaining budgets must be nonnegative")
     rows = []
     for candidate, info in evaluated:
         findings = (candidate.binding,candidate.mechanism,candidate.linkage,candidate.exclusion)
@@ -126,9 +117,8 @@ def snapshot_state(evaluated, plan, *, tool_remaining, model_remaining):
             "conditions":{k:{"verdict":f.verdict.value,"positive":sorted(f.positive),
                              "negative":sorted(f.negative),"source_conflicts":sorted(f.source_conflicts)}
                           for k,f in zip("BMLX",findings)},
-            "acquisition":acquisition(candidate,info,plan,model_remaining).value,
-            "obligations":obligation_state(candidate,info,plan,model_remaining),
+            "acquisition":acquisition(candidate,info,plan).value,
+            "obligations":obligation_state(candidate,info,plan),
             "coverage_limits":list(info.get("coverage_limits",()))})
     return {"scope":"current_observed_candidate_state_not_full_path_guarantee",
-            "remaining":{"tools":tool_remaining,"models":model_remaining},
             "candidates":rows}

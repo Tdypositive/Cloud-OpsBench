@@ -38,7 +38,7 @@ def rank_evidence_actions(known, feasible, relevant, branches, remaining,
             searches+=1
             if searches>MAX_TARGET_SEARCHES:
                 return {"status":"search_limited","searches":searches-1}
-            distance,truncated=completion_distance(known,a,local,(b,),remaining)
+            distance,truncated=completion_distance(known,a,local,(b,),None)
             if truncated:
                 return {"status":"search_limited","searches":searches}
             if distance is None:
@@ -79,10 +79,10 @@ def joint_profiles(known, feasible, relevant, branches, remaining, *, expand):
             ranks[first.signature]=best
             continue
         initial=(frozenset(known|first.outputs),frozenset(known))
-        queue=deque([(initial,1)])
+        queue=deque([initial])
         seen={initial}
         while queue:
-            (full,without),cost=queue.popleft()
+            full,without=queue.popleft()
             states+=1
             if states>MAX_JOINT_STATES:
                 return {"status":"search_limited","states":states-1}
@@ -91,14 +91,12 @@ def joint_profiles(known, feasible, relevant, branches, remaining, *, expand):
             # Deduplicate by obligation, not branch: an alternative
             # completed without first action discharges the same goal.
             best=max(best,tuple(len(a-b) for a,b in zip(full_profile,absent_profile)))
-            if cost>=remaining:
-                continue
             for a in local:
                 if a.signature==first.signature or not a.prerequisites<=full or not a.outputs-full:
                     continue
                 successor=(full|a.outputs,without|a.outputs if a.prerequisites<=without else without)
                 if successor not in seen:
                     seen.add(successor)
-                    queue.append((successor,cost+1))
+                    queue.append(successor)
         ranks[first.signature]=best
     return {"status":"evaluated","states":states,"ranks":ranks}

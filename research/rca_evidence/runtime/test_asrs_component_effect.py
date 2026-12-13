@@ -184,7 +184,7 @@ class ComponentEffectTest(unittest.TestCase):
         self.assertEqual(result["decision"],"abstain")
         self.assertIn("other@node/worker-b",result["material_rivals"])
 
-    def test_component_certificate_plans_complete_batch_with_real_scope_and_budget(self):
+    def test_component_certificate_plans_complete_batch_with_real_scope(self):
         import json
         from pydantic import BaseModel
         from types import SimpleNamespace
@@ -203,9 +203,9 @@ class ComponentEffectTest(unittest.TestCase):
             return snapshot_read_plan(self.evaluate(),proposed,self.ledger,registry,attempted,budget,
                 strategy,investigate_competitors=True,include_material_rivals=True)
         for strategy in ("cdea","direct_fill"):
-            denied, action = plan(0,strategy)
-            self.assertIsNone(action)
-            self.assertEqual(denied["component_certificate_read"]["missing_predicates"],1)
+            planned, first = plan(0,strategy)
+            self.assertEqual((planned, first), plan(1,strategy))
+            self.assertEqual(planned["component_certificate_read"]["missing_predicates"],1)
             admitted, action = plan(1,strategy)
             self.assertEqual(admitted["nominal_calls_to_branch"],1)
             self.assertEqual(action["arguments"]["node_name"],self.node)
@@ -269,7 +269,7 @@ class ComponentEffectTest(unittest.TestCase):
             self.node_read(component)
             self.pod(component)
             rows=self.evaluate(component)
-            self.assertIsNone(candidate_choices(rows,self.ledger,registry,0))
+            self.assertEqual(candidate_choices(rows,self.ledger,registry,0), candidate_choices(rows,self.ledger,registry,1))
             question,checks,refs=candidate_choices(rows,self.ledger,registry,1)
             self.assertEqual(len(checks),1)
             self.assertEqual(checks[0].arguments,{"node_name":self.node,"service_name":peer})

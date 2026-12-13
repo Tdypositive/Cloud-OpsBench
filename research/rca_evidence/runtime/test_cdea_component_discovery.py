@@ -35,7 +35,7 @@ class ComponentDiscoveryTest(unittest.TestCase):
         for service,peer in (("containerd","kubelet"),("kubelet","containerd")):
             self.setUp()
             self.f.pod(service)
-            self.assertEqual(self.offers(0),[])
+            self.assertEqual(self.offers(0),self.offers())
             ((check,refs),)=self.offers()
             self.assertEqual(check.arguments,{"resource_type":"nodes","name":self.f.node})
             self.assertEqual(refs,{1})

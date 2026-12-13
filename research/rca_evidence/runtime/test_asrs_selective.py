@@ -97,7 +97,7 @@ class Selective(unittest.TestCase):
         fx.setUp()
         f=fx.fx
         self.assertTrue(policy.source_review_needed(f.ledger,f.c,f.i,gate,f.plan,"Timeout",2))
-        self.assertFalse(policy.source_review_needed(f.ledger,f.c,f.i,gate,f.plan,"Timeout",1))
+        self.assertTrue(policy.source_review_needed(f.ledger,f.c,f.i,gate,f.plan,"Timeout",0))
         for p in (self.p,f.packet):
             self.assertEqual(json.loads(policy.code_prompt(p).rsplit("\n",1)[-1]),p)
         self.assertIn("undetermined",policy.code_prompt(f.packet))

@@ -42,8 +42,7 @@ class QualityFirstTest(unittest.TestCase):
         self.assertEqual(new["quality_priority"]["scores"]["a-unrelated"],[0,1,1,1])
         self.assertEqual(new["quality_priority"]["scores"]["b-first"],[1,1,1,0])
         _,limited,_=self.run_pair(actions,branches,1)
-        self.assertEqual(limited["selected"],"a-unrelated")
-        self.assertNotIn("b-first",limited["quality_priority"]["scores"])
+        self.assertEqual(limited,new)
 
     def test_duplicate_and_alternative_goals_do_not_multiply_batch_credit(self):
         actions=[action("a",["a","b"]),action("b",["c"])]
@@ -65,15 +64,16 @@ class QualityFirstTest(unittest.TestCase):
         self.assertNotIn("scores",new["quality_priority"])
 
 
-    def test_joint_plan_does_not_sum_incompatible_future_tests(self):
-        # a enables two rivals but only one can complete with two calls.
+    def test_joint_plan_counts_compatible_dependency_tests_independent_of_limit(self):
+        # a enables both tests on the same path even when execution must stop early.
         # b completes both directly. Independent reachability alone ties them.
         from dataclasses import replace
         actions=[action("a",["p"]),action("b",["x","y"]),action("x",["x"],["p"]),action("y",["y"],["p"])]
         branches=[replace(branch("r1",["x"],["M"]),competition_targets=frozenset({("lead","r1")})),
                   replace(branch("r2",["y"],["M"]),competition_targets=frozenset({("lead","r2")}))]
         _,new,direct=self.run_pair(actions,branches,2)
-        self.assertEqual(new["joint_priority"]["scores"]["a"][0],1)
+        self.assertEqual(new["joint_priority"]["scores"]["a"][0],2)
+        self.assertEqual(self.run_pair(actions,branches,0)[1],new)
         self.assertEqual(new["joint_priority"]["scores"]["b"][0],2)
         self.assertEqual(new["selected"],"b")
         self.assertEqual(new["pool"],direct["pool"])

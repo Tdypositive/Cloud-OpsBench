@@ -22,8 +22,6 @@ def dependency_plan(ledger, registry, remaining, *, proactive=False, target_app=
 
     empty={"scope":"conditional_observation_channel_plan_not_causal_proof",
            "decision":None,"wire":None,"basis_refs":[],"deferred_actions":0,"comparison_goal":None}
-    if remaining<=0:
-        return empty
     context=performance_context(ledger,observable=True)
     # Names are taken only from validated actual observations, never case
     # metadata, fault labels or guessed future resource identifiers.

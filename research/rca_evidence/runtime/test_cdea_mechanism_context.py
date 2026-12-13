@@ -50,7 +50,7 @@ class MechanismContextTests(unittest.TestCase):
         batch = group("a", "b")
         a, b, c = check("a", batch, "M"), check("b", batch), check("c", group("c"), "B")
         self.assertEqual([x.signature for x in mechanism_pool([a, b, c], 2)[0]], ["a", "b"])
-        self.assertEqual(mechanism_pool([a, b, c], 1)[0], [a, b, c])
+        self.assertEqual(mechanism_pool([a, b, c], 1), mechanism_pool([a, b, c], 2))
         self.assertEqual(mechanism_pool([a, c], 2)[0], [a, c])
 
     def test_preserve_competition_policy(self):

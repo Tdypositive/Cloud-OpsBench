@@ -83,18 +83,19 @@ class DecisionTest(unittest.TestCase):
         candidates = (replace(BASE, linkage=UNKNOWN),)
         for budget in ({"remaining_tools": 0}, {"remaining_models": 0, "next_action_model_cost": 1}):
             result = self.run_gate(candidates, next_action="audit", **budget)
-            self.assertEqual(result["decision"], "abstain")
-            self.assertEqual(result["blocked_by"], "budget")
+            self.assertEqual(result["decision"], "continue")
+            self.assertEqual(result["next_action"], "audit")
+            self.assertNotIn("blocked_by", result)
             self.assertEqual(result["conditions"]["h1"]["L"], "unknown")
 
     def test_accept_at_zero_budget(self):
         self.assertEqual(self.run_gate(remaining_tools=0, remaining_models=0)["decision"], "accept")
 
-    def test_duplicate_candidate_and_negative_budget_rejected(self):
+    def test_duplicate_candidate_and_empty_scope_rejected(self):
         with self.assertRaises(ValueError):
             self.run_gate((BASE, BASE))
         with self.assertRaises(ValueError):
-            self.run_gate(remaining_tools=-1)
+            self.run_gate(scope="")
 
 
 if __name__ == "__main__":

@@ -73,7 +73,7 @@ class DependencyPlanTests(unittest.TestCase):
 
     def test_budget_and_registered_scope(self):
         alert(self.ledger)
-        self.assertIsNone(dependency_plan(self.ledger,self.registry,0)["wire"])
+        self.assertEqual(dependency_plan(self.ledger,self.registry,0),dependency_plan(self.ledger,self.registry,10))
         self.assertIsNone(dependency_plan(self.ledger,registry("GetServiceDependencies"),10)["wire"])
 
     def test_same_channel_attempt_exhausted(self):
@@ -157,11 +157,18 @@ class DependencyContinuationTests(unittest.TestCase):
         self.assertNotEqual(first["receipt"]["status"],"observed")
         self.assertIsNone(second)
 
-    def test_unaffordable_path_not_started(self):
-        planner,calls,first,second=self.scenario(budget=1)
-        self.assertEqual(calls,[])
-        self.assertIsNone(first)
-        self.assertIsNone(second)
+    def test_same_dependency_plan_only_execution_truncated(self):
+        full,_,_,_=self.scenario(budget=2)
+        for limit in (0,1):
+            planner,calls,first,second=self.scenario(budget=limit)
+            self.assertEqual(calls,["DescribeResource"][:limit])
+            self.assertEqual(len(planner.ledger.entries),1+limit)
+            self.assertEqual(planner.records[0]["dependency_recovery"],full.records[0]["dependency_recovery"])
+            self.assertEqual(planner.records[-1]["dependency_recovery"],full.records[limit]["dependency_recovery"])
+            self.assertEqual(planner.records[-1]["status"],"execution_limit")
+            self.assertIsNone(planner.records[-1]["read"])
+            self.assertEqual(first is None,limit==0)
+            self.assertIsNone(second)
 
     def test_completed_immediate_goal_does_not_force_another_read(self):
         planner,calls,first,second=self.scenario(direct=True)

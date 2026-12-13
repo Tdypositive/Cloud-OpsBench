@@ -208,7 +208,7 @@ class CodeReviewTest(unittest.TestCase):
         for changes in ({"material_rivals":["other"]},{"conflicting_candidates":["other"]},{"blocked_by":"budget"}):
             self.assertEqual(qualify(gate|changes)["decision"],"retain_native_abstention")
         self.assertEqual(qualify(plan={"selected":"pending"})["decision"],"retain_native_abstention")
-        self.assertEqual(qualify(remaining=0)["decision"],"retain_native_abstention")
+        self.assertEqual(qualify(remaining=0), q)
 
     def test_semantic_disagreement_offers_bounded_redraft_only(self):
         self.positive_effect()
@@ -225,7 +225,7 @@ class CodeReviewTest(unittest.TestCase):
         self.assertIs(suggested["native_acceptance_authorized"],False)
         self.assertEqual([c.conditions[k] for k in "MLX"],["unknown"]*3)
         self.assertIsNone(offer(used=[p["packet"]["packet_id"]]))
-        self.assertIsNone(offer(remaining=1))
+        self.assertEqual(offer(remaining=0), suggested)
         self.assertIsNone(offer(g=gate|{"conflicting_candidates":["other"]}))
         self.assertIsNone(offer(g=gate|{"material_rivals":["other"]}))
         self.assertIsNone(offer(plan={"selected":"pending"}))

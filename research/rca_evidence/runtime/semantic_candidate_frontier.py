@@ -22,7 +22,7 @@ def frontier_key(ledger):
 
 
 def candidate_frontier(ledger,registry,remaining):
-    if remaining<=0 or not hasattr(ledger,"semantic_evaluated"):
+    if not hasattr(ledger,"semantic_evaluated"):
         return []
     ids=supported_semantic_ids(ledger)
     rows={}
@@ -41,7 +41,7 @@ def candidate_frontier(ledger,registry,remaining):
             # Require actual declared condition obligations, not discovery
             # or a hypothetical model claim. Respect each complete AND group.
             for label,goal,condition in a.condition_groups:
-                if condition not in unknown or a.signature not in goal or len(goal)>remaining or not goal<=checks.keys():
+                if condition not in unknown or a.signature not in goal or not goal<=checks.keys():
                     continue
                 if not all((label,goal,condition) in checks[s].condition_groups for s in goal):
                     continue
@@ -56,6 +56,6 @@ def candidate_frontier(ledger,registry,remaining):
                 if obligation not in row["goals"]:
                     row["goals"].append(obligation)
     # Qualitative ordering only: direct mechanism/linkage before identity,
-    # then smaller complete batch; no invented success probability.
+    # then canonical identity; no invented success probability.
     return sorted(rows.values(),key=lambda r:(not any(g["condition"] in "ML" for g in r["goals"]),
-                                               r["minimum_batch_reads"],r["tool"],str(r["arguments"])))
+                                               r["tool"],str(r["arguments"])))

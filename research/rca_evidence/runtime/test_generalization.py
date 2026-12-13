@@ -248,7 +248,7 @@ class GeneralizationTest(unittest.TestCase):
             result=select(q,set(),actions,set(),2,"cdea")
             self.assertEqual(result["selected"],first)
             self.assertEqual(result["local_link_test_priority"]["nominal_costs"][first],2)
-            self.assertEqual(select(q,set(),actions,set(),1,"cdea")["selected"],discovery)
+            self.assertEqual(select(q,set(),actions,set(),1,"cdea"),result)
             self.assertEqual(result["verified_slots"],[])
 
     def test_candidate_advisor_ignores_untrusted_case_metadata(self):

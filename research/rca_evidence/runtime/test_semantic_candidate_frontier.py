@@ -56,7 +56,7 @@ class CandidateFrontierTests(unittest.TestCase):
         self.assertEqual(candidate_frontier(self.ledger,self.registry,2),[])
         self.propose()
         self.assertEqual(candidate_frontier(self.ledger,{},2),[])
-        self.assertEqual(candidate_frontier(self.ledger,self.registry,0),[])
+        self.assertEqual(candidate_frontier(self.ledger,self.registry,0),candidate_frontier(self.ledger,self.registry,2))
 
     def test_attempted_and_satisfied_gap_not_reoffered(self):
         self.propose()

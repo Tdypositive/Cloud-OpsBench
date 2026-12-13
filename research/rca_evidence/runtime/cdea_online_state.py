@@ -219,11 +219,9 @@ class OnlineLedger(EvidenceLedger):
     def project(self, acquisition, remaining_models, stalled):
         """Recheck capability on each request. Never freeze a tool or a candidate."""
         tools = acquisition.tools.remaining
-        view = acquisition.material_frontier() if stalled and tools > 0 else None
+        view = acquisition.material_frontier() if stalled and self.entries else None
         if not self.entries:
             mode = "initial"
-        elif min(tools, remaining_models) <= 0:
-            mode = "budget_blocked"
         elif not stalled:
             mode = "monitor"
         elif view["admitted_options"]:
@@ -232,9 +230,9 @@ class OnlineLedger(EvidenceLedger):
             mode = "conditional_offer"
         else:
             mode = "pause_unchanged"
-        self.state["C"] = dict(tools=tools, models=remaining_models, mode=mode, frontier=view,
+        self.state["C"] = dict(mode=mode, frontier=view,
                                registered=sorted(acquisition.registry))
-        self.state["comparisons"] = diagnostic_questions(self, acquisition.registry, tools)
+        self.state["comparisons"] = diagnostic_questions(self, acquisition.registry)
         recent = self.actions[self.previous_request:]
         self.previous_request = len(self.actions)
         body = ""
@@ -304,8 +302,6 @@ class OnlineLedger(EvidenceLedger):
                 body += "\n" + PAUSE
             elif mode in ("material_offer","conditional_offer"):
                 body += acquisition.recovery_frontier()
-            elif mode == "budget_blocked":
-                body += "\nBudget limits are not evidence against any hypothesis."
         self.frames.append(dict(prefix=len(self.entries), mode=mode, projection=body,
                                 remaining_tools=tools, remaining_models=remaining_models,
                                 options=len(view["admitted_options"]) if view else None,
@@ -343,7 +339,7 @@ def verify_delivery(trace, ledger, result, enabled):
         raise ValueError("Evidence before any diagnostic call")
     for step, frame in zip(trace["steps"],audit["frames"],strict=True):
         block, count = frame["projection"], frame["prefix"]
-        if frame["options"] is not None and min(frame["remaining_tools"],frame["remaining_models"])>0:
+        if frame["options"] is not None:
             expected = ("material_offer" if frame["options"] else
                         "conditional_offer" if frame["conditional"] else "pause_unchanged")
             if frame["mode"] != expected:

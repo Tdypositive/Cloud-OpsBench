@@ -36,7 +36,7 @@ class StopBoundaryPressure(unittest.TestCase):
             for fresh,budget in product((True,False),(0,1,2)):
                 result=assess_semantic_stop(f.ledger,c,info,gate,{"selected":None},review,
                     draft_fresh=fresh,remaining_models=budget)
-                expected=findings[0]==yes and all(x in (yes,unknown) for x in findings) and budget>=(1 if fresh else 2)
+                expected=findings[0]==yes and all(x in (yes,unknown) for x in findings)
                 self.assertEqual(result["decision"]=="eligible_for_experimental_review",expected)
                 self.assertFalse(result["native_acceptance_authorized"])
                 count+=1
@@ -128,11 +128,11 @@ class RecoveryFrontierPressure(unittest.TestCase):
             self.assertEqual(read()["admitted_options"],rows)
             self.assertEqual(plan.call_count,1)
             tools.remaining=1
-            self.assertEqual(read()["admitted_options"],[])
-            self.assertEqual(plan.call_count,2)
+            self.assertEqual(read()["admitted_options"],rows)
+            self.assertEqual(plan.call_count,1)
             tools.remaining=0
-            self.assertEqual(read()["admitted_options"],[])
-            self.assertEqual(plan.call_count,2)
+            self.assertEqual(read()["admitted_options"],rows)
+            self.assertEqual(plan.call_count,1)
         tools.execute.assert_not_called()
         self.assertEqual(acq.records,[])
 

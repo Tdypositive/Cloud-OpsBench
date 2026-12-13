@@ -38,12 +38,12 @@ class CandidateValueTests(unittest.TestCase):
         self.values["b"]["L"]="conflict"
         self.assertIsNone(choose(self.pool,self.decision,2,self.values))
 
-    def test_preserve_stronger_nominal_rank_and_cost(self):
+    def test_preserve_stronger_evidence_rank_not_nominal_cost(self):
         self.decision["quality_priority"]["scores"][self.b.signature]=[0,1]
         self.assertIsNone(choose(self.pool,self.decision,2,self.values))
         self.decision["quality_priority"]["scores"][self.b.signature]=[1,1]
         self.decision["nominal_plans"][1]["calls"]=2
-        self.assertIsNone(choose(self.pool,self.decision,2,self.values))
+        self.assertEqual(choose(self.pool,self.decision,0,self.values)["selected"],self.b.signature)
 
     def test_preserve_joint_and_contrast_priority(self):
         self.decision["joint_priority"]=dict(status="evaluated",scores={self.a.signature:[2],self.b.signature:[1]})
@@ -120,7 +120,7 @@ class PlannerCandidateIntegrationTests(unittest.TestCase):
         from candidate_action_value import pair_targets
         b=action("B","h1","M",[self.b.signature,"missing"])
         self.assertEqual(pair_targets(b,[self.a,b],2,self.state),[])
-        self.assertEqual(pair_targets(self.b,self.pool,0,self.state),[])
+        self.assertEqual(pair_targets(self.b,self.pool,0,self.state),pair_targets(self.b,self.pool,3,self.state))
 
     def test_direct_fill_remains_unchanged(self):
         before=self.plan("question",self.pool,2,"direct_fill")

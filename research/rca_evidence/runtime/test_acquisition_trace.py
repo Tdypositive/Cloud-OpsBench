@@ -33,9 +33,9 @@ class AcquisitionTraceTest(unittest.TestCase):
         blocked = advice_decision("fixture", checks, 0)
         self.assertEqual(same["selected"], "a")
         self.assertEqual(same["policy_comparison"]["status"], "same")
-        self.assertEqual(blocked["policy_comparison"]["status"], "no_feasible_action")
+        self.assertEqual(blocked, same)
         self.assertEqual(decision_counts([same, blocked]), {
-            "plans": 2, "same": 1, "no_feasible_action": 1})
+            "plans": 2, "same": 2})
 
     def test_full_plan_history_not_double_counted(self):
         a, b = self.plans()

@@ -50,7 +50,7 @@ class BindingRecoveryTest(unittest.TestCase):
         self.inventory("deployments","NAME READY UP-TO-DATE AVAILABLE AGE\napp 1/1 1 1 2d\n")
         self.assert_read("DescribeResource",resource_type="deployments",namespace="demo",name="app")
         self.assertIsNone(self.plan(graded=False)[1])
-        self.assertIsNone(self.plan(remaining=0)[1])
+        self.assertEqual(self.plan(remaining=0), self.plan())
         self.f.append("deployments","app","Name: app\nNamespace: demo\nNewReplicaSet: app-rs (1/1 replicas created)\n")
         self.assert_read("GetResources",resource_type="pods",namespace="demo")
         self.inventory("pods","NAME READY STATUS RESTARTS AGE\napp-rs-p 1/1 Running 0 2d\nother-rs-p 1/1 Running 0 2d\n")

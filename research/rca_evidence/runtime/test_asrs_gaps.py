@@ -31,13 +31,14 @@ class GapsTest(unittest.TestCase):
         self.assertEqual(plan(goals, {s}, actions, set(), 2, independent_outputs={('new', s)})['selected'], 'new')
         self.assertIsNone(plan(goals, set(), actions, {'new'}, 2, independent_outputs={('new', s)})['selected'])
 
-    def test_budget_and_dependencies(self):
+    def test_dependencies_do_not_require_reserved_future_reads(self):
         s = 'verify:rival:cpu'
         goals = [Gap(s, 'missing')]
         actions = [Action('identity', frozenset({'uid'})), Action('quota', frozenset({s}), frozenset({'uid'}))]
-        self.assertIsNone(plan(goals, set(), actions, set(), 1)['selected'])
-        self.assertEqual(plan(goals, set(), actions, set(), 2)['selected'], 'identity')
-        self.assertIsNone(plan(goals, set(), actions, set(), 0)['selected'])
+        for remaining in (0,1,2,100):
+            result = plan(goals, set(), actions, set(), remaining)
+            self.assertEqual(result['selected'], 'identity')
+            self.assertEqual(result['nominal_calls_to_branch'], 2)
 
     def test_no_goals_no_action(self):
         self.assertIsNone(plan([], set(), [Action('a', frozenset({'x'}))], set(), 3)['selected'])

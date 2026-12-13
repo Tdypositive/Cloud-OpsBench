@@ -76,7 +76,7 @@ class DiagnosticGoalsTests(unittest.TestCase):
         registry={"GetErrorLogs":SimpleNamespace(args_schema=LogArgs)}
         self.assertIsNotNone(semantic_input_choices([],ledger,registry,1,scoped_source_offers=[[offer]]))
         self.assertIsNone(semantic_input_choices([],ledger,{},1,scoped_source_offers=[[offer]]))
-        self.assertIsNone(semantic_input_choices([],ledger,registry,0,scoped_source_offers=[[offer]]))
+        self.assertIsNotNone(semantic_input_choices([],ledger,registry,0,scoped_source_offers=[[offer]]))
         add(ledger,"GetErrorLogs",offer["arguments"],"unavailable",error="failed")
         self.assertEqual(incident_log_offers(ledger),[])
         self.assertEqual(incident_log_offers(self.incident(False)),[])
@@ -106,7 +106,8 @@ class PlacementQuestionTests(unittest.TestCase):
     def test_missing_two_input_batch_budget_and_dynamic_update(self):
         from cdea_diagnostic_goals import placement_offers,placement_context,diagnostic_question_plan,diagnostic_questions
         self.assertEqual(len(placement_offers(self.ledger)),2)
-        self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,1,None))
+        self.assertEqual(diagnostic_question_plan(self.ledger,self.registry,1,None),
+                         diagnostic_question_plan(self.ledger,self.registry,2,None))
         goal,plan=diagnostic_question_plan(self.ledger,self.registry,2,None)
         self.assertEqual(goal,"network_scope_placement")
         group=frozenset(c.signature for c in plan[1])
@@ -250,7 +251,7 @@ class QuestionRankingTests(unittest.TestCase):
             service_name:str
         registry={"GetErrorLogs":SimpleNamespace(args_schema=LogArgs)}
         batch,=rank_question_batches(question_batches(ledger,registry,1))
-        self.assertEqual(batch["rank"],(0,1,-1))
+        self.assertEqual(batch["rank"],(0,1))
         self.assertEqual(batch["plan"][1][0].evidence_refs,(5,6))
         self.assertEqual(batch["plan"][2],[5,6])
         # Duplicate path receipts do not increase the number of distinct
@@ -270,7 +271,7 @@ class NetworkObservabilityTests(unittest.TestCase):
         from cdea_diagnostic_goals import diagnostic_question_prompt
         full=self.assessment()
         self.assertEqual(full["placement_acquisition"],"admissible_missing_context")
-        self.assertEqual(self.assessment(budget=1)["placement_acquisition"],"insufficient_budget")
+        self.assertEqual(self.assessment(budget=1),self.assessment(budget=10))
         self.assertEqual(self.assessment({})["placement_acquisition"],"no_admissible_registered_context_path")
         self.assertEqual(set(full["direct_discriminators"].values()),{"no_validated_acquisition_path"})
         unknown=self.assessment({**self.registry,"UnmodeledNetworkProbe":SimpleNamespace(args_schema=None)})
@@ -353,7 +354,7 @@ class RequestEntryPriorityTests(unittest.TestCase):
     def test_no_retry_after_error_or_observed_return(self):
         from cdea_diagnostic_goals import diagnostic_question_plan,diagnostic_questions
         self.assertIsNone(diagnostic_question_plan(self.ledger,{},10,None))
-        self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,0,None))
+        self.assertIsNotNone(diagnostic_question_plan(self.ledger,self.registry,0,None))
         add(self.ledger,"GetErrorLogs",{"namespace":"boutique","service_name":"gateway-x"},"unavailable",error="failed")
         self.assertIsNone(diagnostic_question_plan(self.ledger,self.registry,10,None))
         self.assertEqual(diagnostic_questions(self.ledger)[0]["log_input_status"],"attempted_unavailable")
@@ -382,7 +383,7 @@ class RequestEntryPriorityTests(unittest.TestCase):
         q,=request_entry_questions(ledger)
         self.assertEqual(q["distinct_request_operations"],1)
         b,=question_batches(ledger,self.registry,1)
-        self.assertEqual(b["rank"],(2,1,-1))
+        self.assertEqual(b["rank"],(2,1))
 
     def test_native_acquire_executes_entry_log_before_next_model(self):
         import sys

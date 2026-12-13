@@ -193,7 +193,7 @@ def assess_merged_incident(state,packet,*,remaining_models,review_tokens,owner,r
 def _assess_incident_packet(state,packet,*,remaining_models,review_tokens,owner,review,prompt,validate,success_status,joint=False):
     """One charged incident comparison, cached by immutable packet identity.
 
-    Reserve a model request for the existing numbered review. Transport and
+    A subsequent numbered review has its own dispatch boundary. Transport and
     format failures are never treated as negative evidence or retried.
     """
     if not isinstance(packet,dict) or not (packet.get("incident",{}).get("incident_path_witnesses") if joint else packet.get("incident_path_witnesses")):
@@ -210,8 +210,7 @@ def _assess_incident_packet(state,packet,*,remaining_models,review_tokens,owner,
     cache=session["cache"]
     if key in cache:
         return dict(deepcopy(cache[key]),model_calls=0,reused=True)
-    minimum=1 if joint else 2
-    if remaining_models<minimum or model.state.max_steps-len(model.records)<minimum:
+    if remaining_models <= 0 or len(model.records) >= model.state.max_steps:
         return dict(result,status="semantic_review_budget_exhausted")
     if type(review_tokens) is not int or review_tokens<=0:
         return dict(result,status="invalid_review_token_limit")

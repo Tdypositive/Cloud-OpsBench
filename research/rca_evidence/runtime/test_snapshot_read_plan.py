@@ -36,7 +36,7 @@ class SnapshotPlanTest(unittest.TestCase):
     def plan(self, rows, budget, strategy="cdea", attempted=()):
         return snapshot_read_plan(rows, "lead", self.ledger, self.registry, attempted, budget, strategy)
 
-    def test_complete_read_sets_distinguish_rankings_with_surplus(self):
+    def test_complete_read_sets_distinguish_rankings(self):
         rows = [self.row("lead", ["node-a", "node-b"], True), self.row("rival", ["node-z"])]
         a, wire = self.plan(rows, 3)
         b, direct = self.plan(rows, 3, "direct_fill")
@@ -47,15 +47,15 @@ class SnapshotPlanTest(unittest.TestCase):
         self.assertEqual(a["verified_slots"], [])
         self.assertEqual(a["read_goal_scope"], "current_validator_batch_not_verified_condition")
 
-    def test_reservation_and_unaffordable_lead(self):
+    def test_counter_does_not_reserve_or_remove_a_lead_batch(self):
         rows = [self.row("lead", ["node-a", "node-b"], True), self.row("rival", ["node-z"])]
         for strategy in ("cdea", "direct_fill"):
-            plan, wire = self.plan(rows, 2, strategy)
-            self.assertTrue(plan["lead_batch_budget_reserved"])
-            self.assertIn(wire["arguments"]["name"], {"node-a", "node-b"})
-            plan, wire = self.plan(rows, 1, strategy)
-            self.assertFalse(plan["lead_batch_within_budget"])
-            self.assertIsNone(wire)
+            reference = self.plan(rows, 10, strategy)
+            for remaining in (0,1,2):
+                plan, wire = self.plan(rows, remaining, strategy)
+                self.assertTrue(plan["lead_batch_admitted"])
+                self.assertEqual(len(plan["pool"]), 3)
+                self.assertEqual((plan, wire), reference)
 
     def test_identical_read_batches_collapse(self):
         rows = [self.row("lead", [self.offer("node-a", kind="pods")]),
@@ -86,7 +86,7 @@ class SnapshotPlanTest(unittest.TestCase):
                 self.row("rival", ["node-z"])]
         plan, wire = self.plan(rows, 3)
         self.assertIsNone(wire)
-        self.assertFalse(plan["lead_batch_within_budget"])
+        self.assertFalse(plan["lead_batch_admitted"])
         self.assertEqual(plan["candidate_read_sets"][0]["rejected_offers"], 1)
 
     def test_attempted_and_conflicting_candidates_are_not_reoffered(self):
@@ -98,16 +98,16 @@ class SnapshotPlanTest(unittest.TestCase):
         plan, wire = self.plan(rows, 2, attempted={signature})
         self.assertIsNone(wire)
 
-    def test_unaffordable_rival_does_not_inflate_nominal_slots(self):
+    def test_shared_rival_batch_is_not_filtered_by_nominal_length(self):
         rows = [self.row("lead", ["node-a"]), self.row("rival", ["node-a", "node-b", "node-z"], True)]
         plan, wire = self.plan(rows, 2)
-        self.assertEqual(len(plan["branches"]), 1)
-        self.assertEqual(plan["shared_read_actions"], 0)
-        self.assertFalse(plan["candidate_read_sets"][1]["within_budget"])
+        self.assertEqual(len(plan["branches"]), 2)
+        self.assertEqual(plan["shared_read_actions"], 1)
+        self.assertTrue(plan["candidate_read_sets"][1]["batch_admitted"])
         self.assertEqual(wire["arguments"]["name"], "node-a")
 
 
-    def test_rival_batch_cannot_spend_reserved_lead_budget(self):
+    def test_two_disjoint_batches_remain_admitted_at_every_counter(self):
         # Lead requires three reads and the rival requires two disjoint reads.
         # Four calls suffice for either batch alone, but not for both.
         self.ledger.steps[0].observation += " node-c node-y"
@@ -115,35 +115,32 @@ class SnapshotPlanTest(unittest.TestCase):
                 self.row("rival", ["node-y", "node-z"], True)]
         for strategy in ("cdea", "direct_fill"):
             plan, wire = self.plan(rows, 4, strategy)
-            self.assertIn(wire["arguments"]["name"], {"node-a", "node-b", "node-c"})
-            self.assertEqual(plan["budget_incompatible_batches"], 1)
+            self.assertEqual((plan,wire), self.plan(rows, 0, strategy))
+            self.assertEqual(len(plan["pool"]), 5)
             rival = next(b for b in plan["distinct_read_batches"] if b["candidates"] == ["rival"])
             self.assertEqual(rival["nominal_joint_calls_with_lead"], 5)
-            self.assertFalse(rival["jointly_within_budget"])
-        plan, wire = self.plan(rows, 5)
-        self.assertEqual(plan["budget_incompatible_batches"], 0)
-        self.assertIn(wire["arguments"]["name"], {"node-y", "node-z"})
+            self.assertEqual(rival["jointly_admitted_reads"], rival["reads"])
+            self.assertEqual((plan,wire), self.plan(rows, 5, strategy))
 
-    def test_shared_batch_read_counts_once_for_joint_budget(self):
+    def test_shared_batch_read_counts_once_in_nominal_metrics(self):
         self.ledger.steps[0].observation += " node-c"
         rows = [self.row("lead", ["node-a", "node-b", "node-c"], True),
                 self.row("rival", ["node-a", "node-z"], True)]
         plan, wire = self.plan(rows, 4)
         rival = next(b for b in plan["distinct_read_batches"] if b["candidates"] == ["rival"])
         self.assertEqual(rival["nominal_joint_calls_with_lead"], 4)
-        self.assertTrue(rival["jointly_within_budget"])
-        self.assertEqual(plan["budget_incompatible_batches"], 0)
+        self.assertEqual(rival["jointly_admitted_reads"], rival["reads"])
         self.assertEqual(plan["shared_read_actions"], 1)
 
 
-    def test_alternative_read_must_individually_fit_joint_budget(self):
+    def test_alternative_reads_are_not_pruned_by_joint_length(self):
         self.ledger.steps[0].observation += " node-c"
         rows = [self.row("lead", ["node-a", "node-b", "node-c"], True),
                 self.row("rival", ["node-a", "node-z"])]
         plan, wire = self.plan(rows, 3)
         rival = next(b for b in plan["distinct_read_batches"] if b["candidates"] == ["rival"])
-        self.assertEqual(len(rival["jointly_admitted_reads"]), 1)
-        self.assertIn("node-a", rival["jointly_admitted_reads"][0])
+        self.assertEqual(len(rival["jointly_admitted_reads"]), 2)
+        self.assertEqual((plan,wire), self.plan(rows,0))
         self.assertEqual(wire["arguments"]["name"], "node-a")
 
 
@@ -151,23 +148,21 @@ class SnapshotPlanTest(unittest.TestCase):
         return snapshot_read_plan(rows, "lead", self.ledger, self.registry, attempted,
                                   budget, strategy, multi_candidate=True)
 
-    def test_recovery_when_lead_has_no_read_or_unaffordable_batch(self):
-        for lead in (self.row("lead", []), self.row("lead", ["node-a","node-b"], True)):
-            for strategy in ("cdea","direct_fill"):
-                with self.subTest(lead=lead[1],strategy=strategy):
-                    rows = [lead,self.row("alternative",["node-z"])]
-                    plan,wire = self.recovery(rows,1,strategy)
-                    self.assertEqual(wire["arguments"]["name"],"node-z")
-                    self.assertEqual(plan["planning_mode"],"alternative_recovery")
-                    self.assertEqual(plan["alternative_reachable_batches"],1)
-                    self.assertFalse(plan["lead_batch_within_budget"])
-                    self.assertEqual(plan["verified_slots"],[])
-                    batch=plan["distinct_read_batches"][0]
-                    self.assertEqual(batch["nominal_independent_calls"],1)
-                    self.assertIsNone(batch["nominal_joint_calls_with_lead"])
-                    self.assertIsNone(self.plan(rows,1,strategy)[1])
+    def test_recovery_when_lead_has_no_admitted_batch(self):
+        rows = [self.row("lead",[]), self.row("alternative",["node-z"])]
+        for strategy in ("cdea","direct_fill"):
+            plan,wire = self.recovery(rows,0,strategy)
+            self.assertEqual(wire["arguments"]["name"],"node-z")
+            self.assertEqual(plan["planning_mode"],"alternative_recovery")
+            self.assertEqual(plan["alternative_reachable_batches"],1)
+            self.assertFalse(plan["lead_batch_admitted"])
+            self.assertEqual(plan["verified_slots"],[])
+            batch=plan["distinct_read_batches"][0]
+            self.assertEqual(batch["nominal_independent_calls"],1)
+            self.assertIsNone(batch["nominal_joint_calls_with_lead"])
+            self.assertIsNone(self.plan(rows,1,strategy)[1])
 
-    def test_recovery_does_not_bypass_admission_conflict_or_budget(self):
+    def test_recovery_does_not_bypass_admission_or_conflict(self):
         rows=[self.row("lead",[]),
               self.row("invalid",[self.offer("node-a",basis=99)]),
               self.row("conflict",["node-b"],mechanism=Finding(source_conflicts=frozenset({1}))),
@@ -179,16 +174,17 @@ class SnapshotPlanTest(unittest.TestCase):
         self.assertEqual(plan["alternative_reachable_batches"],1)
         sig=json.dumps([wire["tool"],wire["arguments"]],sort_keys=True)
         self.assertIsNone(self.recovery(rows,1,attempted={sig})[1])
-        self.assertIsNone(self.recovery(rows,0)[1])
+        self.assertEqual(self.recovery(rows,0),(plan,wire))
 
-    def test_recovery_preserves_joint_reservation_when_lead_reachable(self):
+    def test_complete_lead_is_not_reclassified_as_unreachable(self):
         rows=[self.row("lead",["node-a","node-b"],True),self.row("alternative",["node-z"])]
         for strategy in ("cdea","direct_fill"):
             plan,wire=self.recovery(rows,2,strategy)
             self.assertEqual(plan["planning_mode"],"lead_or_competition")
-            self.assertTrue(plan["lead_batch_budget_reserved"])
-            self.assertIn(wire["arguments"]["name"],{"node-a","node-b"})
-            self.assertEqual(plan["budget_incompatible_batches"],1)
+            self.assertTrue(plan["lead_batch_admitted"])
+            self.assertEqual(len(plan["pool"]),3)
+            for remaining in (0,1,3,100):
+                self.assertEqual(self.recovery(rows,remaining,strategy),(plan,wire))
 
 
     def test_graded_snapshot_quality_precedes_shortest_read_batch(self):

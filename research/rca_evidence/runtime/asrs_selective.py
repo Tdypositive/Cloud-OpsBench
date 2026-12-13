@@ -55,7 +55,7 @@ def clear(gate):
     comp = gate.get("observable_competition")
     return (gate.get("acceptance_policy") == "observable_sufficient"
             and gate.get("material_rivals") == [] and gate.get("conflicting_candidates") == []
-            and gate.get("next_action") is None and gate.get("blocked_by") != "budget"
+            and gate.get("next_action") is None and gate.get("blocked_by") in (None, "no_validated_action")
             and isinstance(comp, dict) and comp.get("positive_or_unassessed_read_rivals") == []
             and comp.get("pending_discriminative_reads") == [])
 
@@ -115,14 +115,14 @@ def comparison_ready(ledger, candidate, info):
     return prepare_packet(ledger,candidate,info)["packet"] is not None
 
 
-def source_review_needed(ledger, candidate, info, gate, plan, symptom, remaining):
+def source_review_needed(ledger, candidate, info, gate, plan, symptom, remaining=None):
     """Source-only inference cannot stop without a further incident test."""
     from asrs_incident_bounded_review import incident_observations
     from incident_dependency_inputs import incident_dependency_inquiries
     from incident_path_witness import witnesses
     if info.get("validator") != "snapshot_code_defect_context":
         return False
-    if (not clear(gate) or plan.get("selected") is not None or remaining < 2
+    if (not clear(gate) or plan.get("selected") is not None
             or candidate.conditions["B"] != "supported"
             or any(v in ("refuted","conflict") for v in candidate.conditions.values())):
         return False

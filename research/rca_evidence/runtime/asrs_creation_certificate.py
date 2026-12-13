@@ -157,10 +157,10 @@ def read_plan(ledger,candidate,info,registry,attempted,remaining,strategy):
         if key not in attempted:
             wires[key] = {"tool":wire["tool"],"arguments":args}
     minimum = info.get("graded_creation_minimum_reads",len(offers))
-    actions = [Action(k,frozenset({k})) for k in sorted(wires)] if len(wires)==len(offers) and remaining>=minimum else []
+    actions = [Action(k,frozenset({k})) for k in sorted(wires)] if len(wires)==len(offers) else []
     plan = select(Question("Read current independent quota or account certificate witnesses",
         (Branch("creation_discrimination",frozenset(wires),"Re-evaluate captured admission predicates",True),)),
-        set(),actions,attempted,remaining,strategy)
+        set(),actions,attempted,None,strategy)
     plan["creation_certificate_read"] = {"offered":len(offers),"admitted":len(wires),"minimum_reads":minimum}
     plan["read_goal_scope"] = "bounded_creation_certificate_batch_not_verified_condition"
     return plan,wires.get(plan["selected"])

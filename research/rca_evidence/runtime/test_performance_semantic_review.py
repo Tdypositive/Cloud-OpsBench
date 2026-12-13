@@ -143,7 +143,7 @@ class SemanticReviewTest(unittest.TestCase):
         self.assertIs(detail["native_acceptance_authorized"],False)
         self.assertEqual(c.conditions,dict(B="supported",M="unknown",L="unknown",X="unknown"))
         self.assertIsNone(offer(used=[version]))
-        self.assertIsNone(offer(remaining=2))
+        self.assertEqual(offer(remaining=0), (version,detail))
         self.assertIsNone(offer(review=r|{"packet_id":"stale"}))
         self.assertIsNone(offer(review=r|{"comparative_verdict":"undetermined"}))
         self.assertIsNone(offer(review=r|{"unknown_source_count":1}))
@@ -186,9 +186,9 @@ class SemanticReviewTest(unittest.TestCase):
             self.assertEqual(action["arguments"],{"app_name":"app","file_path":"helper.go"})
             self.assertEqual(plan["candidate_read_sets"][0]["read_scope"],"semantic_review_input")
             self.assertEqual(plan["candidate_read_sets"][0]["condition_targets"],[])
-            _,blocked=snapshot_read_plan([(c,info)],c.identity,ledger,registry,set(),0,strategy,
+            _,same_action=snapshot_read_plan([(c,info)],c.identity,ledger,registry,set(),0,strategy,
                                          multi_candidate=True)
-            self.assertIsNone(blocked)
+            self.assertEqual(same_action, action)
             disabled,no_action=snapshot_read_plan([(c,info)],c.identity,ledger,registry,set(),1,strategy,
                 multi_candidate=True,include_semantic_sources=False)
             self.assertIsNone(no_action)

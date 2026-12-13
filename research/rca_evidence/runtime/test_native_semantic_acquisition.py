@@ -29,11 +29,11 @@ class SemanticAcquisitionTest(unittest.TestCase):
             self.assertEqual(check.role,"semantic_comparison_input")
             self.assertFalse(check.condition_groups or check.decision_groups or check.competition_groups)
 
-    def test_rejected_incomplete_or_unaffordable_batch_is_not_shortcut(self):
+    def test_rejected_incomplete_batch_is_not_shortcut(self):
         with patch("native_semantic_acquisition.admit_read_batch",return_value=(self.admitted,True)):
             self.assertIsNone(semantic_input_choices(self.evaluated,None,None,2))
         with patch("native_semantic_acquisition.admit_read_batch",return_value=(self.admitted,False)):
-            self.assertIsNone(semantic_input_choices(self.evaluated,None,None,1))
+            self.assertEqual(semantic_input_choices(self.evaluated,None,None,1),semantic_input_choices(self.evaluated,None,None,2))
 
     def test_bound_consistent_candidate_required(self):
         for change in ({"B":"unknown"},{"M":"refuted"},{"L":"conflict"},{"X":"refuted"}):
@@ -131,10 +131,10 @@ class EffectChannelTest(unittest.TestCase):
         self.assertEqual(check.role,"semantic_comparison_input")
         self.assertFalse(check.condition_groups or check.decision_groups or check.competition_groups)
         self.assertIsNone(semantic_input_choices([],ledger,{},1,scoped_source_offers=offers))
-        self.assertIsNone(semantic_input_choices([],ledger,registry,0,scoped_source_offers=offers))
+        self.assertIsNotNone(semantic_input_choices([],ledger,registry,0,scoped_source_offers=offers))
         self.assertEqual(scoped_effect_inquiries(self.complete_oom_source(False)),[])
 
-    def test_early_effect_requires_admitted_source_batch_and_extra_budget(self):
+    def test_early_effect_requires_admitted_source_batch_not_extra_budget(self):
         from native_semantic_acquisition import early_effect_input,semantic_input_choices
         from asrs_code_defect import oom_source_inquiries
         from test_asrs_code_defect import add
@@ -153,7 +153,7 @@ class EffectChannelTest(unittest.TestCase):
         early=early_effect_input(source,ledger,registry,2)
         self.assertIsNotNone(early)
         self.assertEqual([c.tool for c in early[1]],["GetAlerts"])
-        self.assertIsNone(early_effect_input(source,ledger,registry,1))
+        self.assertEqual(early_effect_input(source,ledger,registry,1),early)
         self.assertIsNone(early_effect_input(source,ledger,{},2))
         self.assertIsNone(early_effect_input(None,ledger,registry,2))
         from dataclasses import replace
@@ -199,7 +199,7 @@ class EffectChannelTest(unittest.TestCase):
         self.assertIsNotNone(resumed)
         self.assertEqual([c.arguments["file_path"] for c in resumed[1]],["helper.go"])
         self.assertIsNone(resume_bound_source(("mechanism",[material],[1]),ledger,registry,1,"demo"))
-        self.assertIsNone(resume_bound_source(None,ledger,registry,0,"demo"))
+        self.assertEqual(resume_bound_source(None,ledger,registry,0,"demo"),resumed)
         self.assertIsNone(resume_bound_source(None,ledger,registry,1,"other"))
         add(ledger,"GetSourceCode",{"app_name":"demo","file_path":"helper.go"},"package demo")
         self.assertIsNone(resume_bound_source(None,ledger,registry,1,"demo"))

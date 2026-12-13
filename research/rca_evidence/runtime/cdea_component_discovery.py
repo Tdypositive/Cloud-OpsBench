@@ -12,8 +12,6 @@ from asrs_workload import top_field
 
 
 def component_discovery(ledger, registry, remaining):
-    if remaining<=0:
-        return []
     rows=observed_rows(ledger)
     prior=set()
     for e in ledger.entries:

@@ -105,8 +105,8 @@ class AdaptiveReviewTest(unittest.TestCase):
                                       adaptive_review=True)|kwargs))
         self.assertEqual(select().action,Action.ACCEPT)
         self.assertEqual(select().models,0)
-        self.assertEqual(select(adaptive_review=False).action,Action.ABSTAIN)
-        self.assertEqual(select(read_available=True).action,Action.ABSTAIN)
+        self.assertEqual(select(adaptive_review=False).action,Action.REVIEW)
+        self.assertEqual(select(read_available=True).action,Action.REVIEW)
         self.assertEqual(select(draft_fresh=False,remaining_models=2).action,Action.REDRAFT)
         for state in ("rejected","invalid","changed"):
             self.assertEqual(select(review_state=state).action,Action.ABSTAIN)

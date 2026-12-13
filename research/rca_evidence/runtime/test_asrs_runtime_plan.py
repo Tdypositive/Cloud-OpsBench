@@ -55,9 +55,10 @@ class RuntimePlanTest(unittest.TestCase):
         for k in 'BL': self.details['conditions'][k]['verdict']='unknown'
         self.assertEqual(self.run_plan()['selected_action']['tool'],'GetRequestAudit')
 
-    def test_admissibility_and_budget(self):
+    def test_admissibility_independent_of_executor(self):
         self.details['conditions']['M']['verdict']='unknown'
-        self.assertIsNone(self.run_plan(0)['selected_action'])
+        self.assertEqual(self.run_plan(0), self.run_plan())
+        self.assertEqual(self.run_plan(0)['selected_action']['tool'], 'GetAdmissionAudit')
         self.rejected.add('GetAdmissionAudit')
         self.assertIsNone(self.run_plan()['selected_action'])
 

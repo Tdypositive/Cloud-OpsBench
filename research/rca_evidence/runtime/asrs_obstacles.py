@@ -35,7 +35,7 @@ def competition_pending(gate):
             or not isinstance(comp,dict) or comp.get("positive_or_unassessed_read_rivals")!=[]
             or comp.get("pending_discriminative_reads")!=[])
 
-def code_discrimination(ledger,candidate,info,review,gate,plan,*,remaining_models,used):
+def code_discrimination(ledger,candidate,info,review,gate,plan,*,remaining_models=None,used):
     """A fully reviewed concrete source indication but uncertain effect link.
 
     Admit only previously unattempted inputs of the existing code effect
@@ -48,8 +48,7 @@ def code_discrimination(ledger,candidate,info,review,gate,plan,*,remaining_model
             or gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
             or gate.get("acceptance_policy")!="observable_sufficient"
             or competition_pending(gate) or gate.get("next_action") is not None
-            or gate.get("blocked_by")=="budget" or plan.get("selected") is not None
-            or type(remaining_models) is not int or remaining_models<3
+            or gate.get("blocked_by") not in (None,"no_validated_action") or plan.get("selected") is not None
             or candidate.conditions["B"]!="supported"
             or any(v in {"conflict","refuted"} for v in candidate.conditions.values())
             or not isinstance(review,dict) or review.get("status")!="structurally_valid_code_assessment"
@@ -91,7 +90,7 @@ def code_discrimination(ledger,candidate,info,review,gate,plan,*,remaining_model
     # channel. Reserve the current finite frontier rather than exhausting
     # the entire app. Reopen only after an actual scoped read shrinks it.
     # The stop controller separately guards observed evidence version,
-    # budget, admission and packet freshness before another continuation.
+    # admission and packet freshness before another continuation.
     from observation_helpers import action_key
     key=("code_effect_discrimination",app,tuple(sorted(
         action_key(o["tool"],o["arguments"]) for o in offers)))

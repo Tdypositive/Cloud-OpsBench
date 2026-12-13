@@ -13,8 +13,8 @@ import re
 
 VERDICTS = frozenset(("unknown", "supported", "refuted", "conflict"))
 STATUSES = frozenset(("accept", "abstain", "max_steps", "format_incomplete", "run_failure", "continue"))
-TERMINALS = frozenset(("unresolved", "need_more_evidence", "stalled", "provisionally_resolved", "resolved_strict", "resolved_bounded_local", "resolved_observable_local", "resolved_observable_semantic"))
-REASONS = frozenset(("unique_qualified_proposal", "unique_local_bml_proposal", "multiple_local_bml_candidates",
+TERMINALS = frozenset(("execution_limit", "unresolved", "need_more_evidence", "stalled", "provisionally_resolved", "resolved_strict", "resolved_bounded_local", "resolved_observable_local", "resolved_observable_semantic"))
+REASONS = frozenset(("execution_limit", "unique_qualified_proposal", "unique_local_bml_proposal", "multiple_local_bml_candidates",
     "multiple_qualified_candidates", "proposal_not_qualified_candidate", "invalid_submission_format",
     "evidence_conflict", "no_candidate_in_scope", "incomplete_or_refuted_conditions",
     "local_attribution_residual_uncertainty", "material_rival_or_conflict", "bounded_local_discrimination",
@@ -91,12 +91,11 @@ def plan_summary(plan):
     return {"selected": bool(plan.get("selected")),
             "planning_mode": token(plan.get("planning_mode"), {"alternative_recovery","lead_or_competition"}),
             "alternative_reachable_batches": number(plan.get("alternative_reachable_batches")),
-            "lead_batch_within_budget": flag(plan.get("lead_batch_within_budget")),
+            "lead_batch_admitted": flag(plan.get("lead_batch_admitted")),
             "lead_local_bml_already_supported": flag(plan.get("lead_local_bml_already_supported")),
             "offered_batches": len(groups),
-            "admitted_batches_within_budget": sum(g.get("within_budget") is True for g in groups),
+            "admitted_batches": sum(number(g.get("nominal_reads_to_current_batch")) is not None for g in groups),
             "rejected_offers": sum(number(g.get("rejected_offers")) or 0 for g in groups),
-            "budget_incompatible_batches": number(plan.get("budget_incompatible_batches")),
             "competition_active": flag(competition.get("active")),
             "coverage_read_available": flag(competition.get("coverage_read_available")),
             "rival_states": dict(Counter(token(mapping(r).get("state"), RIVAL_STATES) for r in rivals))}
@@ -183,7 +182,15 @@ def summarize_events(events):
             plans = [event["runtime_plan"]]
         lead = mapping(event.get("lead_candidate"))
         reviewed = mapping(event.get("reviewed_candidate"))
+        limit = mapping(event.get("execution_limit"))
         rounds.append({"round": number(event.get("round")),
+                       "execution_limit": {
+                           "resource": token(limit.get("resource"), {"models","tools"}),
+                           "planned_action": token(limit.get("planned_action"),
+                               {"read","redraft","repair","review","semantic_review","semantic_read",
+                                "incident_review","joint_review","competitive_review","continue"}),
+                           "planned_gate": gate_summary(mapping(event.get("planned_asrs_decision"))),
+                       } if limit else None,
                        "review_phase": token(event.get("review_phase"), {"qualified_stable_evidence",
                            "skipped_independent_gate_stalled", "skipped_provisional_not_native_accept", "deferred_new_observations", "deferred_qualified_alternative"}),
                        "review_attempts": len(sequence(event.get("review_attempts"))),
@@ -194,9 +201,9 @@ def summarize_events(events):
                        "unreviewed_provisional_prediction_present": bool(event.get("unreviewed_provisional_prediction")),
                        "event_decision": token(event.get("decision"), STATUSES),
                        "stop_transitions": [{"action":token(mapping(t).get("action"),
-                            {"read","repair","redraft","review","accept","abstain","provisional"}),
+                            {"read","repair","redraft","review","accept","abstain","provisional","joint_review","incident_review","continue"}),
                             "reason":token(mapping(t).get("reason"), REASONS | {
-                                "admitted_evidence_action","read_budget_or_action_unavailable",
+                                "admitted_evidence_action","read_budget_or_action_unavailable","read_action_unavailable",
                                 "independent_gate_stalled","qualified_stable_evidence"}),
                             "minimum_tools":number(mapping(t).get("minimum_tools")),
                             "minimum_models":number(mapping(t).get("minimum_models"))}

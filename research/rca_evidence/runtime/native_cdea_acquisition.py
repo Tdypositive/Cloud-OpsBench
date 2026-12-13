@@ -82,15 +82,17 @@ class NativeCDEA:
         # source or any other action, including after an unavailable return.
         from native_semantic_acquisition import early_effect_input
         resume_app=None
-        if remaining_models>=1 and self.tools.remaining>=2 and not any(
+        if not any(
                 e["tool"]=="GetAlerts" for e in self.ledger.entries):
             planned,_=self._plan()
-            early=early_effect_input(planned,self.ledger,self.registry,self.tools.remaining)
+            early=early_effect_input(planned,self.ledger,self.registry,None)
             if early is not None:
                 context_record={"source_step":self.last_native_ref,
                     "trigger":"independent_effect_before_source","status":"no_admitted_read","read":None}
                 self.records.append(context_record)
                 read=self._acquire(context_record,remaining_models,recovery=False,early_effect=True)
+                if context_record["status"]=="execution_limit":
+                    return None
                 if read and read.get("status")=="read":
                     resume_app=planned[1][0].arguments["app_name"]
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
@@ -102,7 +104,7 @@ class NativeCDEA:
 
         Re-evaluate after each actual read. Do not continue if a different
         higher-priority validator goal appears or a receipt is not observed.
-        Bound continuation by the displayed source inventory and budget.
+        Bound continuation by the displayed source inventory.
         """
         from performance_semantic_review import MAX_FILES
         if not read or read.get("status")!="read":
@@ -129,8 +131,7 @@ class NativeCDEA:
             from performance_code_scope import ledger_source_scope
             scope=ledger_source_scope(self.ledger,app)
             if (scope["status"] not in {"listed_no_verified_source","partial_listed_sources_observed"}
-                    or type(scope["listed_count"]) is not int or not 0<scope["listed_count"]<=MAX_FILES
-                    or scope["listed_count"]-scope["observed_count"]>self.tools.remaining):
+                    or type(scope["listed_count"]) is not int or not 0<scope["listed_count"]<=MAX_FILES):
                 break
             self.consumed_comparison_receipts.add(latest["step"])
             record={"source_step":self.last_native_ref,"trigger":"selected_comparison_batch_continuation",
@@ -156,7 +157,7 @@ class NativeCDEA:
         if planned is not None and not self.pure_discovery_plan(planned):
             return None
         from cdea_dependency_plan import dependency_plan
-        plan=dependency_plan(self.ledger,self.registry,self.tools.remaining,
+        plan=dependency_plan(self.ledger,self.registry,None,
                              proactive=True,target_app=target_app)
         return plan if plan["wire"] and plan["comparison_goal"] else None
 
@@ -168,7 +169,7 @@ class NativeCDEA:
         a partial/failed batch, reuse a stale completion, or override a typed
         validator or another material source plan. No causal or stop credit.
         """
-        if remaining_models<1 or self.tools.remaining<=0 or not read or not self.ledger.entries:
+        if not read or not self.ledger.entries:
             return None
         first=read.get("receipt",{})
         previous=next((r for r in reversed(self.records) if r.get("read") is read),None)
@@ -205,13 +206,11 @@ class NativeCDEA:
         record={"source_step":self.last_native_ref,"trigger":"completed_source_resource_comparison",
                 "comparison_source_ref":latest["step"],"status":"no_admitted_read","read":None}
         self.records.append(record)
-        return self._dependency_recovery(record,plan=plan)
+        return self._dependency_recovery(record,remaining_models,plan=plan)
 
     def complete_effect_context(self,remaining_models):
         """Acquire at most one fresh missing effect channel, no extra LLM call."""
         from native_semantic_acquisition import scoped_effect_inquiries
-        if remaining_models<1 or self.tools.remaining<=0:
-            return None
         offers=scoped_effect_inquiries(self.ledger)
         if not offers:
             return None
@@ -300,21 +299,21 @@ class NativeCDEA:
         from cdea_mechanism_context import local_evidence_view, local_evidence_prompt
         from cdea_diagnostic_goals import diagnostic_question_prompt
         return (local_evidence_prompt(local_evidence_view(self._evaluated_local(),self.ledger),compact=compact)
-                +diagnostic_question_prompt(self.ledger,self.registry,self.tools.remaining,compact=compact))
+                +diagnostic_question_prompt(self.ledger,self.registry,None,compact=compact))
 
     def _plan(self, *, audit=None):
         evaluated=self._evaluated_local()
         from cdea_workload_discovery import aggregate_only_discovery_targets
         deferred=aggregate_only_discovery_targets(evaluated)
-        planned=candidate_choices(evaluated,self.ledger,self.registry,self.tools.remaining,
+        planned=candidate_choices(evaluated,self.ledger,self.registry,None,
                                   defer_aggregate_only_discovery=True)
         from native_semantic_acquisition import prefer_semantic_inputs
         from asrs_code_defect import listed_source_inquiries,oom_source_inquiries
         from cdea_diagnostic_goals import relevant_listed_sources,diagnostic_question_plan
         listed=relevant_listed_sources(self.ledger,listed_source_inquiries(self.ledger))
-        planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,self.tools.remaining,
+        planned=prefer_semantic_inputs(planned,evaluated,self.ledger,self.registry,None,
                                        scoped_source_offers=listed+oom_source_inquiries(self.ledger))
-        question=diagnostic_question_plan(self.ledger,self.registry,self.tools.remaining,planned,audit=audit)
+        question=diagnostic_question_plan(self.ledger,self.registry,None,planned,audit=audit)
         if question is not None:
             goal,plan=question
             return ("CDEA diagnostic question: "+goal,plan[1],plan[2]),len(deferred)
@@ -324,7 +323,7 @@ class NativeCDEA:
         checks=[c for c in checks if c.condition_groups or c.decision_groups
                 or c.competition_groups or c.role=="semantic_comparison_input"]
         available={c.signature for c in checks}
-        return [c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
+        return [c for c in checks if any(goal and goal<=available
                                         for _,goal in c.read_groups)]
 
     def material_frontier(self):
@@ -336,11 +335,11 @@ class NativeCDEA:
         """
         import json
         from semantic_candidate_frontier import frontier_key, candidate_frontier
-        key=(self.tools.remaining,tuple((e["step"],e["status"],e["observation_sha256"])
+        key=(tuple((e["step"],e["status"],e["observation_sha256"])
                                        for e in self.ledger.entries),frontier_key(self.ledger))
         if self._frontier_cache is not None and self._frontier_cache[0]==key:
             return self._frontier_cache[1]
-        planned,_=self._plan() if self.tools.remaining>0 else (None,0)
+        planned,_=self._plan()
         checks=self._material_recovery_checks(planned[1]) if planned else []
         # Admission already verifies scope, novelty, registry and basis;
         # preserve batch lower bounds and identify only currently viable goals.
@@ -351,9 +350,9 @@ class NativeCDEA:
             rows.append({"tool":c.tool,"arguments":c.arguments,"basis_refs":list(c.evidence_refs),
                          "minimum_batch_reads":min(sizes),"role":c.role})
         conditional=None
-        if not checks and self.tools.remaining>0 and self.ledger.entries:
+        if not checks and self.ledger.entries:
             from cdea_dependency_plan import dependency_plan
-            plan=dependency_plan(self.ledger,self.registry,self.tools.remaining)
+            plan=dependency_plan(self.ledger,self.registry,None)
             if plan["wire"] is not None:
                 conditional={"tool":plan["wire"]["tool"],"arguments":plan["wire"]["arguments"],
                              "basis_refs":plan["basis_refs"],"comparison_goal":plan["comparison_goal"],
@@ -362,12 +361,12 @@ class NativeCDEA:
         if not checks and conditional is None:
             # Do not override any existing admitted material or conditional
             # path. This fallback is advice only, never an automatic plan.
-            suggestions=candidate_frontier(self.ledger,self.registry,self.tools.remaining)
+            suggestions=candidate_frontier(self.ledger,self.registry,None)
             if suggestions:
                 rows=suggestions[:4]
                 total=len(suggestions)
         data={"scope":"current_material_cdea_plan_not_exhaustive_native_action_space",
-              "remaining_tools":self.tools.remaining,"admitted_options":rows,
+              "admitted_options":rows,
               "conditional_comparison_option":conditional,
               "additional_options_not_listed":total-len(rows)}
         self._frontier_cache=(key,data)
@@ -416,7 +415,7 @@ class NativeCDEA:
         no continuation after an immediate goal completion, and no recursive
         execution. Ordinary material validator goals retain priority.
         """
-        if (remaining_models<1 or self.tools.remaining<=0 or not read
+        if (not read
                 or read.get("status")!="read" or not self.ledger.entries):
             return None
         receipt=read.get("receipt",{})
@@ -442,7 +441,7 @@ class NativeCDEA:
         if planned and self._material_recovery_checks(planned[1]):
             return None
         from cdea_dependency_plan import dependency_plan
-        plan=dependency_plan(self.ledger,self.registry,self.tools.remaining)
+        plan=dependency_plan(self.ledger,self.registry,None)
         decision=plan.get("decision") or {}
         chosen=decision.get("selected")
         # Verify that actual new evidence, not a predicted nominal output,
@@ -452,14 +451,32 @@ class NativeCDEA:
         record={"source_step":self.last_native_ref,"trigger":"conditional_dependency_continuation",
                 "prerequisite_receipt":receipt["step"],"status":"no_admitted_read","read":None}
         self.records.append(record)
-        return self._dependency_recovery(record,plan=plan)
+        return self._dependency_recovery(record,remaining_models,plan=plan)
 
-    def _dependency_recovery(self,record,*,plan=None):
+    def _dispatch(self,record,remaining_models,action):
+        """Enforce execution limits only after the intended decision is recorded.
+
+        A denied dispatch is not an attempted observation. Never call the
+        executor, alter the evidence ledger, or emit candidate feedback.
+        """
+        resource = ("tools" if self.tools.remaining <= 0 else
+                    "models" if remaining_models <= 0 else None)
+        if resource is None:
+            from shared_gap_loop import append_observation
+            read = execute_planned_read(self.ledger, self.tools, action, append=append_observation)
+            if read["status"] not in {"budget", "execution_limit"}:
+                return read
+            resource = "tools"
+        record.update(status="execution_limit", read=None,
+                      execution_limit={"resource":resource, "action":action})
+        return None
+
+    def _dependency_recovery(self,record,remaining_models,*,plan=None):
         # The old planner only sees currently admitted validator goals.
         # Reopen a conditional, observation-scoped channel graph when those
         # goals are exhausted. No guessed scope, repeated read or stop gate.
         from cdea_dependency_plan import dependency_plan
-        plan=dependency_plan(self.ledger,self.registry,self.tools.remaining) if plan is None else plan
+        plan=dependency_plan(self.ledger,self.registry,None) if plan is None else plan
         record["dependency_recovery"]=plan
         wire=plan["wire"]
         if wire is None:
@@ -477,32 +494,29 @@ class NativeCDEA:
             "declared_tests":[],"declared_competition_test":False,
             "declared_decision_test":False,"role":"conditional_comparison_input",
             "comparison_goal":plan.get("comparison_goal")}
-        from shared_gap_loop import append_observation
-        read=execute_planned_read(self.ledger,self.tools,{"tool":wire["tool"],"arguments":args},
-                                  append=append_observation)
-        record.update(status=read["status"],read=read,
-                      acquisition_scope="conditional_scoped_comparison_input_not_causal_proof")
+        record["acquisition_scope"]="conditional_scoped_comparison_input_not_causal_proof"
+        read=self._dispatch(record,remaining_models,{"tool":wire["tool"],"arguments":args})
+        if read is None:
+            return None
+        record.update(status=read["status"],read=read)
         from diagnostic_effect import attach_action_feedback
         attach_action_feedback(record,self.ledger)
         return read
 
     def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None):
-        if remaining_models<1 or self.tools.remaining<=0:
-            record["status"]="budget"
-            return None
         plan_audit={}
         planned,deferred=self._plan(audit=plan_audit)
         record["deferred_aggregate_discovery_count"]=deferred
         if resume_app is not None:
             from native_semantic_acquisition import resume_bound_source
-            resumed=resume_bound_source(planned,self.ledger,self.registry,self.tools.remaining,resume_app)
+            resumed=resume_bound_source(planned,self.ledger,self.registry,None,resume_app)
             if resumed is not None:
                 planned=resumed
                 record["resumed_bound_source"]=True
                 record.setdefault("trigger","revalidated_bound_source_after_effect")
         if early_effect:
             from native_semantic_acquisition import early_effect_input
-            planned=early_effect_input(planned,self.ledger,self.registry,self.tools.remaining)
+            planned=early_effect_input(planned,self.ledger,self.registry,None)
             if planned is None:
                 record["status"]="early_effect_not_currently_admitted"
                 return None
@@ -515,14 +529,14 @@ class NativeCDEA:
                 record["status"]="higher_priority_observation_pending"
                 return None
             from native_semantic_acquisition import semantic_input_choices
-            planned=semantic_input_choices([],self.ledger,self.registry,self.tools.remaining,
+            planned=semantic_input_choices([],self.ledger,self.registry,None,
                 scoped_source_offers=effect_context_offers)
         if proactive and not recovery and comparison_app is None and effect_context_offers is None:
             plan=self.proactive_dependency_plan(planned)
             if plan is not None:
                 record["trigger"]="typed_observation_dependency_acquisition"
                 record["preempted_pure_discovery"]=self.pure_discovery_plan(planned)
-                return self._dependency_recovery(record,plan=plan)
+                return self._dependency_recovery(record,remaining_models,plan=plan)
         if question_continuation is not None:
             # Continue only the same freshly re-admitted complete question.
             # Never override a newly appeared native test or broaden a batch.
@@ -531,7 +545,7 @@ class NativeCDEA:
                 record["status"]="question_batch_replanned"
                 return None
         if planned is None:
-            return self._dependency_recovery(record) if recovery else None
+            return self._dependency_recovery(record,remaining_models) if recovery else None
         question,checks,refs=planned
         if comparison_app is not None:
             # Do not bypass a higher-priority native validator plan, and
@@ -539,7 +553,7 @@ class NativeCDEA:
             checks=[c for c in checks if c.role=="semantic_comparison_input"
                     and c.arguments.get("app_name")==comparison_app]
             available={c.signature for c in checks}
-            checks=[c for c in checks if any(goal<=available and len(goal)<=self.tools.remaining
+            checks=[c for c in checks if any(goal and goal<=available
                                             for _,goal in c.read_groups)]
             if not checks:
                 record["status"]="no_reachable_scoped_comparison_batch"
@@ -551,13 +565,13 @@ class NativeCDEA:
                     or c.competition_groups or c.role=="semantic_comparison_input"]
             if not checks:
                 record["status"]="no_material_recovery_goal"
-                return self._dependency_recovery(record)
+                return self._dependency_recovery(record,remaining_models)
             # Removing discovery must not make a joint goal look reachable.
             checks=self._material_recovery_checks(checks)
             if not checks:
                 record["status"]="no_reachable_recovery_batch"
-                return self._dependency_recovery(record)
-        checks, priority = mechanism_pool(checks, self.tools.remaining)
+                return self._dependency_recovery(record,remaining_models)
+        checks, priority = mechanism_pool(checks, None)
         record["mechanism_priority"] = priority
         record["acquisition_scope"]=("semantic_comparison_input_not_causal_proof"
             if all(c.role=="semantic_comparison_input" for c in checks)
@@ -565,7 +579,7 @@ class NativeCDEA:
         candidate_state=(self.ledger.state if hasattr(self.ledger,"semantic_evaluated")
                          and question_continuation is None and comparison_app is None
                          and resume_app is None and not early_effect and effect_context_offers is None else None)
-        decision=advice_decision(question,checks,self.tools.remaining,"cdea",contrast_ledger=self.ledger,
+        decision=advice_decision(question,checks,None,"cdea",contrast_ledger=self.ledger,
                                  candidate_state=candidate_state)
         record["decision"]=decision
         chosen=next((check for check in checks if check.signature==decision.get("selected")),None)
@@ -586,7 +600,7 @@ class NativeCDEA:
         if hasattr(self.ledger,"semantic_evaluated"):
             from candidate_action_value import obligations
             record["selected_basis"]["candidate_obligations"]=[dict(candidate=h,condition=k)
-                for h,k in obligations(chosen,checks,self.tools.remaining)]
+                for h,k in obligations(chosen,checks,None)]
         if decision.get("candidate_value_priority"):
             priority=decision["candidate_value_priority"]
             if "selected_nway_tests" in priority:
@@ -597,20 +611,20 @@ class NativeCDEA:
         if question.startswith("CDEA diagnostic question: "):
             available={c.signature for c in checks}
             groups=[goal for _,goal in chosen.read_groups if chosen.signature in goal
-                    and goal<=available and len(goal)<=self.tools.remaining
+                    and goal and goal<=available
                     and all(goal in {g for _,g in c.read_groups} for c in checks if c.signature in goal)]
             if not groups:
                 record["status"]="question_batch_not_reachable"
                 return None
-            question_group=min(groups,key=lambda g:(len(g),sorted(g)))
+            question_group=min(groups,key=sorted)
             if "entry_comparison" in plan_audit and chosen.tool == "GetErrorLogs":
                 record.update(plan_audit)
             record["diagnostic_question"]=question
             record["question_batch"]=sorted(question_group)
             record["selected_basis"]["diagnostic_question"]=question
-        from shared_gap_loop import append_observation
-        read=execute_planned_read(self.ledger,self.tools,{"tool":chosen.tool,"arguments":args},
-                                  append=append_observation)
+        read=self._dispatch(record,remaining_models,{"tool":chosen.tool,"arguments":args})
+        if read is None:
+            return None
         record.update(status=read["status"],read=read)
         from diagnostic_effect import attach_action_feedback
         attach_action_feedback(record,self.ledger)

@@ -69,9 +69,9 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertEqual(len(decision["branches"]), 2)
         self.assertIn("pod-a", decision["selected"])
 
-    def test_bad_anchor_and_budget_block_entire_joint_batch(self):
+    def test_only_bad_anchor_blocks_entire_joint_batch(self):
         self.assertIsNone(self.choices([self.row(["pod-a", self.offer("pod-b", 99)])]))
-        self.assertIsNone(self.choices([self.row(["pod-a", "pod-b"])], 1))
+        self.assertEqual(len(self.choices([self.row(["pod-a", "pod-b"])], 1)[1]), 2)
 
     def test_advisor_specific_batch_retains_both_read_obligations(self):
         primary = self.offer("pod-a")
@@ -84,7 +84,7 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertEqual(len(decision["branches"]), 1)
         self.assertEqual(decision["nominal_calls_to_branch"], 2)
         self.assertEqual(decision["verified_slots"], [])
-        self.assertIsNone(self.choices([row], 1))
+        self.assertEqual(self.choices([row], 1), self.choices([row], 3))
 
     def test_feasible_local_link_test_precedes_shorter_discovery(self):
         joint = self.row(["pod-b", "pod-c"])
@@ -97,12 +97,12 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertIn("pod-a", direct["selected"])
         priority = cdea["local_link_test_priority"]
         self.assertTrue(priority["priority_changed_selection"])
-        self.assertIn("pod-a", priority["distance_only_selection"])
+        self.assertIn("pod-a", priority["readiness_selection"])
         self.assertEqual(priority["nominal_costs"][cdea["selected"]], 2)
         self.assertEqual(cdea["verified_slots"], [])
         self.assertEqual(cdea["pool"], direct["pool"])
         question, checks, _ = self.choices(rows, 1)
-        self.assertIn("pod-a", advice_decision(question, checks, 1)["selected"])
+        self.assertEqual(advice_decision(question, checks, 1), cdea)
 
     def test_filtered_joint_link_test_does_not_override_feasible_discovery(self):
         joint = self.row(["pod-b", "pod-c"])
@@ -227,7 +227,7 @@ class AdvisorPlanTest(unittest.TestCase):
         info={"competition_scope_key":["effect","demo"],
               "graded_creation_certificate_next_checks":[self.offer("pod-a"),self.offer("pod-b")],
               "graded_creation_minimum_reads":3}
-        self.assertIsNone(self.choices([(lead,info)],2))
+        self.assertEqual(self.choices([(lead,info)],0),self.choices([(lead,info)],3))
         question,checks,_=self.choices([(lead,info)],3)
         plan=advice_decision(question,checks,3)
         self.assertEqual(plan["nominal_calls_to_branch"],2)
@@ -257,7 +257,7 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertEqual(result["nominal_calls_to_branch"], 2)
         self.assertEqual(result["quality_priority"]["selected_score"], [1, 2, 1, 0])
         self.assertEqual(result["verified_slots"], [])
-        self.assertIsNone(self.choices([row], 1))
+        self.assertEqual(self.choices([row], 1), self.choices([row], 3))
         partial = [c for c in checks if "pod-a" not in c.signature]
         self.assertIsNone(advice_decision(question, partial, 3)["selected"])
 
@@ -271,7 +271,7 @@ class AdvisorPlanTest(unittest.TestCase):
         self.assertEqual(len(result["branches"]), 1)
         self.assertEqual(result["nominal_calls_to_branch"], 2)
         self.assertTrue(all("pod-a" not in c.signature for c in checks))
-        self.assertIsNone(self.choices([row], 1))
+        self.assertEqual(self.choices([row], 1), self.choices([row], 3))
 
     def test_alternative_contract_rejects_empty_untyped_and_refuted(self):
         from dataclasses import replace
@@ -291,8 +291,8 @@ class AdvisorPlanTest(unittest.TestCase):
         row = self.alternative_row([[self.offer("pod-a"), self.offer("pod-b")],
                                     [self.offer("pod-c")]])
         question, checks, _ = self.choices([row], 1)
-        self.assertEqual(len(checks), 1)
-        self.assertIn("pod-c", checks[0].signature)
+        self.assertEqual(len(checks), 3)
+        self.assertEqual(self.choices([row], 1), self.choices([row], 3))
         result = advice_decision(question, checks, 1)
         self.assertEqual(result["verified_slots"], [])
         self.assertEqual(result["nominal_calls_to_branch"], 1)

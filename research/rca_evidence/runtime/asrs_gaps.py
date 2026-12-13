@@ -62,5 +62,5 @@ def plan(goals, known, actions, attempted, remaining, *, independent_outputs=(),
                     Branch(slot, frozenset({slot}), 're-evaluate; not an acceptance proof')
                     for slot in sorted(targets)))
     question = Question('Acquire evidence for ASRS open goals', branches)
-    result = select(question, known, filtered, attempted, remaining, strategy)
+    result = select(question, known, filtered, attempted, None, strategy)
     return dict(result, strategy=strategy, required_together=required_together, priority='conflict' if conflicts else 'missing_or_coverage')

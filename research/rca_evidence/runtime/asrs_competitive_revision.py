@@ -14,14 +14,13 @@ UNAVAILABLE={"application_identity_or_consistency_unverified",
              "no_implemented_semantic_comparator"}
 
 
-def choose_ready_alternative(ledger,evaluated,proposed,gate,plan,lead_review,*,remaining_models,used):
+def choose_ready_alternative(ledger,evaluated,proposed,gate,plan,lead_review,*,remaining_models=None,used):
     # One bounded corrective comparison per object/provider in a diagnosis.
     # A future fresh lead still follows the ordinary packet-bound review.
-    if (type(remaining_models) is not int or remaining_models<3
-            or gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
+    if (gate.get("decision")!="abstain" or gate.get("terminal_status")!="stalled"
             or gate.get("acceptance_policy")!="observable_sufficient"
             or gate.get("material_rivals") or gate.get("conflicting_candidates")
-            or gate.get("blocked_by")=="budget" or gate.get("next_action") is not None
+            or gate.get("blocked_by") not in (None,"no_validated_action") or gate.get("next_action") is not None
             or not isinstance(plan,dict) or plan.get("selected") is not None):
         return None
     comp=gate.get("observable_competition")
@@ -55,10 +54,8 @@ def choose_ready_alternative(ledger,evaluated,proposed,gate,plan,lead_review,*,r
     return ready[0] if len(ready)==1 else None
 
 
-def revision_offer(ledger,selected,review,*,remaining_models):
+def revision_offer(ledger,selected,review,*,remaining_models=None):
     key,candidate,info,packet=selected
-    if type(remaining_models) is not int or remaining_models<2:
-        return None
     # Even a valid comparison only opens a new draft. The full native
     # candidate gate, current packet and numbered review remain mandatory.
     current=prepare_packet(ledger,candidate,info)["packet"]

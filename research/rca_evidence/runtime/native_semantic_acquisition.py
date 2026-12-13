@@ -22,7 +22,7 @@ def semantic_input_choices(evaluated,ledger,registry,remaining,*,scoped_source_o
             batches.append(offers)
     for offers in batches:
         current,rejected=admit_read_batch(offers,ledger,registry)
-        if rejected or not current or len(current)>remaining:
+        if rejected or not current:
             continue
         group=frozenset(current)
         for key,(check,basis) in current.items():
@@ -233,12 +233,11 @@ def early_effect_input(planned,ledger,registry,remaining):
     """Optional reordering of the existing independent effect inquiry.
 
     Require a single scoped, complete and admitted source investigation
-    with a positive but nonspecific OOM effect. Preserve a current source
-    batch's budget plus one extra read. No alert prerequisite is imposed
+    with a positive but nonspecific OOM effect. No alert prerequisite is imposed
     on other investigations, and a failed alert does not block source reads.
     No candidate labels, annotated milestones or causal promotion.
     """
-    if not planned or remaining<2 or any(e["tool"]=="GetAlerts" for e in ledger.entries):
+    if not planned or any(e["tool"]=="GetAlerts" for e in ledger.entries):
         return None
     checks=planned[1]
     if not checks or any(c.role!="semantic_comparison_input"
@@ -252,7 +251,7 @@ def early_effect_input(planned,ledger,registry,remaining):
     app=next(iter(apps))
     available={c.signature for c in checks}
     goals={goal for c in checks for _,goal in c.read_groups if goal and goal<=available}
-    if not goals or min(map(len,goals))+1>remaining:
+    if not goals:
         return None
     from asrs_code_defect import app_binding,oom_source_inquiries
     from code_semantic_review import effect_context
@@ -278,7 +277,7 @@ def resume_bound_source(planned,ledger,registry,remaining,app):
     Actual local mechanism/link tests and material competition keep priority.
     Never reuse stale offers: reconstruct the current complete source batch.
     """
-    if not isinstance(app,str) or not app or remaining<=0:
+    if not isinstance(app,str) or not app:
         return None
     if planned and any(c.decision_groups or c.competition_groups
                        or any(k!="B" for _,_,k in c.condition_groups)

@@ -50,7 +50,7 @@ def semantic_recovery_checks(ledger,candidate,info,review):
             for tool,args in options if action_key(tool,args) not in attempted]
 
 
-def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
+def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools=None):
     """Inspect admitted whole batches without ranking or dispatching a tool.
 
     A reachable input is not a promise of a successful result or resolution.
@@ -71,8 +71,7 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
         admitted,rejected=admit_read_batch(offers,ledger,registry)
         count=len(admitted)
         minimum=(count if together else 1) if count and (not together or not rejected) else None
-        state=("no_admitted_complete_batch" if minimum is None else
-               "budget_blocked" if minimum>remaining_tools else "reachable")
+        state=("no_admitted_complete_batch" if minimum is None else "reachable")
         groups.append({"kind":kind,"state":state,"minimum_tools":minimum,
                        "offered":len(offers),"admitted":count})
     def local(detail,kind):
@@ -114,7 +113,6 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
     feasible=[g["minimum_tools"] for g in groups if g["state"]=="reachable"]
     limits={k:v for k,v in (info.get("native_condition_limits") or {}).items() if k in unknown}
     state=("reachable" if feasible else
-           "budget_blocked" if any(g["state"]=="budget_blocked" for g in groups) else
            "no_admitted_complete_batch" if groups else
            "declared_native_path_limit" if limits else "no_current_validated_offer")
     return {"state":state,"minimum_tools":min(feasible) if feasible else None,
@@ -126,9 +124,9 @@ def reachability(evaluated,proposed,ledger,registry,gate,*,remaining_tools):
             **({"incident_association_goals":sorted(set(incident_goals))} if incident_goals else {})}
 
 
-def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
-                 remaining_models,previous_version):
-    if (remaining_tools<0 or remaining_models<3 or gate.get("decision")!="abstain"
+def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools=None,
+                 remaining_models=None,previous_version):
+    if (gate.get("decision")!="abstain"
             or gate.get("terminal_status") not in {"stalled","provisionally_resolved"}):
         return None
     version=evidence_version(ledger)
@@ -140,7 +138,7 @@ def continuation(evaluated,proposed,ledger,registry,gate,*,remaining_tools,
     candidate,info=lead
     if any(v in {"conflict","refuted"} for v in candidate.conditions.values()) or gate.get("conflicting_candidates"):
         return None
-    report=reachability(evaluated,proposed,ledger,registry,gate,remaining_tools=remaining_tools)
+    report=reachability(evaluated,proposed,ledger,registry,gate)
     if report["state"]!="reachable":
         return None
     # Evidence obligations, not CDEA tool selection or ranking.

@@ -75,8 +75,6 @@ def aggregate_only_discovery_targets(evaluated):
 
 
 def workload_discovery(ledger,registry,remaining,*,deferred_performance_targets=()):
-    if remaining<=0:
-        return []
     rows=observed_rows(ledger)
     ns=ledger.namespace
     result={}

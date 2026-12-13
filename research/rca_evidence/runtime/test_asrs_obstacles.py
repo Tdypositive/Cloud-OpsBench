@@ -30,7 +30,7 @@ class ObstacleTest(unittest.TestCase):
         self.assertTrue(all(r["basis"]==5 for r in offers))
         self.assertEqual(classify(self.c,self.i,self.gate,self.review,{"state":"reachable"})["kind"],"semantic_uncertainty")
         self.assertIsNone(self.offers(used={key}))
-        self.assertIsNone(self.offers(remaining_models=2))
+        self.assertEqual(self.offers(remaining_models=0), (key,p,offers))
         self.assertIsNone(self.offers(review=self.review|{"packet_id":"old"}))
         self.assertIsNone(self.offers(review=self.review|{"code_indications":[]}))
         self.assertIsNone(self.offers(gate=self.gate|{"material_rivals":["rival"]}))

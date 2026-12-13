@@ -27,9 +27,10 @@ class RecoveryTest(unittest.TestCase):
                 "supports":"A positive mechanism observation","challenges":"The mechanism is not supported"}
     def report(self,info,budget):
         return reachability([(self.candidate,info)],self.candidate.identity,self.ledger,self.registry,self.gate,remaining_tools=budget)
-    def test_joint_batch_budget_and_rejection(self):
+    def test_joint_batch_admission_and_rejection(self):
         info={"advisor_read_batch":[self.offer("app1"),self.offer("app2")]}
-        self.assertEqual(self.report(info,1)["state"],"budget_blocked")
+        self.assertEqual(self.report(info,0), self.report(info,2))
+        self.assertEqual(self.report(info,1)["state"],"reachable")
         self.assertEqual(self.report(info,2)["minimum_tools"],2)
         info["advisor_read_batch"][1]=self.offer("not_observed")
         self.assertEqual(self.report(info,2)["state"],"no_admitted_complete_batch")
@@ -38,7 +39,7 @@ class RecoveryTest(unittest.TestCase):
               "semantic_source_checks":[self.offer("app1"),self.offer("app2")]}
         report=self.report(info,1)
         self.assertEqual(report["minimum_tools"],1)
-        self.assertEqual([g["state"] for g in report["groups"]],["budget_blocked","reachable","budget_blocked"])
+        self.assertEqual([g["state"] for g in report["groups"]],["reachable"] * 3)
         self.assertNotIn("app3",str(report))
     def test_continuation_exposes_specific_obligation_not_action(self):
         self.candidate.conditions["B"]="unknown"
@@ -48,6 +49,9 @@ class RecoveryTest(unittest.TestCase):
               "advisor_read_alternatives":[[self.offer("app1")]]}
         version,feedback=continuation([(self.candidate,info)],self.candidate.identity,self.ledger,self.registry,self.gate,
             remaining_tools=4,remaining_models=10,previous_version=None)
+        self.assertEqual((version, feedback), continuation([(self.candidate,info)],
+            self.candidate.identity,self.ledger,self.registry,self.gate,
+            remaining_tools=0,remaining_models=0,previous_version=None))
         self.assertEqual(feedback["proposed_object"],"app/app1")
         self.assertEqual([o["condition"] for o in feedback["evidence_obligations"]],["B","semantic_input"])
         self.assertEqual(feedback["evidence_obligations"][1]["observed_files"],1)

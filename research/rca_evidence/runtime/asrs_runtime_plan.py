@@ -1,8 +1,8 @@
 """Plan against the request-window registry, without inventing rival observations.
 
 The archived quota adapter exposes request and admission receipts only. This
-module is a shadow planner: nominal actions do not certify conditions, and the
-frozen execution/stop policy remains unchanged.
+module separates admission and evidence from actual dispatch. A nominal
+read cannot certify a condition, and a hard stop is not a negative finding.
 """
 import json
 
@@ -12,7 +12,7 @@ from cdea import Action
 from cdea_actions import admitted_checks
 
 
-def registered_plan(ledger, quota, registry, finding, details, remaining, *,
+def registered_plan(ledger, quota, registry, finding, details, remaining=None, *,
                     select_check, validated_arguments, action_key):
     goals = gaps(details)
     targets = {goal.slot for goal in goals}
@@ -53,7 +53,7 @@ def registered_plan(ledger, quota, registry, finding, details, remaining, *,
                 continue
             wires[signature] = {'tool': check.tool, 'arguments': args, 'nominal_goals': sorted(outputs)}
             actions.append(Action(signature, frozenset(outputs)))
-    decision = plan(goals, (), actions, (), remaining)
+    decision = plan(goals, (), actions, (), None)
     availability = []
     for goal in goals:
         declared = [tool for tool in sources.get(goal.slot, ()) if tool in registry]
@@ -71,6 +71,35 @@ def registered_plan(ledger, quota, registry, finding, details, remaining, *,
     return {'mode': 'shadow', 'availability': availability, 'decision': decision,
             'selected_action': wires.get(decision['selected'])}
 
+
+def execution_limited(hold, state, step, event, action, resource="models"):
+    """A planned transition could not run. Never expose a provisional gate as Submit."""
+    event["execution_limit"] = {"resource": resource, "planned_action": action,
+                                "native_acceptance_authorized": False}
+    # Preserve the exact decision/plan, but distinguish it from a terminal
+    # evidence judgment. The native harness already recognizes max_steps.
+    if "asrs_decision" in event:
+        planned = event["planned_asrs_decision"] = event["asrs_decision"]
+        event["asrs_decision"] = dict(planned, decision="max_steps", reason="execution_limit",
+                                      terminal_status="execution_limit")
+    return hold(state, step, event, "max_steps", "Execution limit before " + action + ".")
+
+
+def dispatch_review(controller, state, packet, event):
+    """Check this numbered request only. No reservation for a hypothetical future call."""
+    if controller.agent.remaining <= 0:
+        return None
+    return controller.request_review(state, packet, event)
+
+
+def dispatch_continuation(hold, controller, state, step, event, action):
+    """Hand a decided continuation to the native model unless its executor has stopped."""
+    if controller.agent.remaining <= 0:
+        controller.pending = None
+        return execution_limited(hold, state, step, event, action)
+    return hold(state, step, event, "continue", controller.pending["reason"])
+
+
 def execute_planned_read(ledger, tools, action, *, append):
     """Use the existing guarded executor and record only actual new tool reads.
 
@@ -79,7 +108,7 @@ def execute_planned_read(ledger, tools, action, *, append):
     in the follow-up event instead of polluting the native step index.
     """
     if tools.remaining <= 0:
-        return {"status": "budget", "action": action}
+        return {"status": "budget", "action": action, "execution_status": "execution_limit", "resource": "tools"}
     before = tools.calls
     entries_before = len(ledger.entries)
     maps = [(mapping, dict(mapping)) for mapping in (tools.reused, tools.rejected)]

@@ -5,7 +5,7 @@ def obligations(check,pool,remaining):
     result=set()
     for label,goal,h,k in getattr(check,"candidate_groups",()):
         item=(label,goal,h,k)
-        if (check.signature in goal and 0<len(goal)<=remaining and goal<=by_sig.keys()
+        if (check.signature in goal and goal<=by_sig.keys()
                 and all(item in getattr(by_sig[s],"candidate_groups",())
                     and (label,goal) in by_sig[s].read_groups
                     and (label,goal,k) in by_sig[s].condition_groups for s in goal)):
@@ -41,7 +41,7 @@ def choose(checks,decision,remaining,values):
         return None
     eligible=[c for c in checks if c.signature in q and q[c.signature]==q[old]
               and (not joint or (c.signature in j and old in j and j[c.signature]==j[old]))
-              and distances.get(c.signature)==distances[old]]
+              and distances.get(c.signature) is not None]
     ranks={c.signature:profile(c,checks,remaining,values) for c in eligible}
     if old not in ranks or max(ranks.values(),default=0)<=ranks[old]:
         return None
@@ -58,8 +58,9 @@ def apply(checks,decision,remaining,values):
     selected_check=next(c for c in checks if c.signature==selected)
     direct=sorted({repr(sorted(batch)) for batch,goal in selected_check.read_groups if goal=={selected}})
     comparison=dict(decision["policy_comparison"])
-    comparison.update(cdea=selected,status="same" if selected==comparison["direct_fill"] else "different")
-    return dict(decision,selected=selected,nominal_completion=direct,novel_nominal_slots=[selected],
+    distance=next(p["calls"] for p in decision["nominal_plans"] if p["signature"]==selected)
+    comparison.update(cdea=selected,cdea_nominal_calls=distance,status="same" if selected==comparison["direct_fill"] else "different")
+    return dict(decision,selected=selected,nominal_calls_to_branch=distance,nominal_completion=direct,novel_nominal_slots=[selected],
                 candidate_value_priority=pref,policy_comparison=comparison,
                 reason="prefer_current_bound_candidate_key_gap_on_equal_nominal_rank")
 
@@ -90,9 +91,6 @@ def pair_targets(check,pool,remaining,state):
             for pair in live_pairs(state) if any(h in pair for h,k in targets)]
 
 
-MAX_NWAY_BATCH_READS=4
-
-
 def nway_tests(check,pool,remaining,candidate_sets):
     """Require explicit direct, complete validator capabilities, not bare M/L tags.
 
@@ -109,7 +107,6 @@ def nway_tests(check,pool,remaining,candidate_sets):
         if (cap.kind!="direct_discriminator" or axis not in ("M","L")
                 or not cap.predicate or not cap.validator or not cap.basis_refs
                 or check.signature not in goal
-                or not 0<len(goal)<=min(remaining,MAX_NWAY_BATCH_READS)
                 or not goal<=by_sig.keys()
                 or not all(cap in getattr(by_sig[s],"candidate_read_capabilities",())
                     and item in getattr(by_sig[s],"candidate_groups",())
@@ -149,7 +146,7 @@ def nway_tests(check,pool,remaining,candidate_sets):
                     coverage="unknown",relation="may_cooccur_not_assumed_exclusive",
                     interpretation="partial_local_discriminator_not_elimination",
                     priority=2 if known else 1))
-    return sorted(tests,key=lambda r:(-r["priority"],len(r["batch"]),r["scope"],r["condition"],r["targets"],r["batch"]))
+    return sorted(tests,key=lambda r:(-r["priority"],r["scope"],r["condition"],r["targets"],r["batch"]))
 
 
 def rank_typed(checks,state,remaining,eligible,original,distances):
@@ -162,8 +159,7 @@ def rank_typed(checks,state,remaining,eligible,original,distances):
     # Equal priority and absence of an admissible discriminator preserve
     # the prior selection, even if another action covers more candidates.
     if original in opportunities and best>profile(original):
-        selected=min((s for s in opportunities if profile(s)==best),
-                     key=lambda s:(len(opportunities[s][0]["batch"]),distances[s],s))
+        selected=min(s for s in opportunities if profile(s)==best)
     return dict(previous=original,selected=selected,changed=selected!=original,
                 eligible_actions=len(opportunities),typed_set_count=len(population.get("sets",[])),
                 nway_test_opportunities=opportunities,selected_nway_tests=opportunities.get(selected,[]),
@@ -189,13 +185,12 @@ def rank_in_planner(checks,state,remaining,eligible,original,quality,distances):
     ranked={s for s,rows in targets.items() if rows}
     selected=original
     if ranked and original not in ranked:
-        selected=min(ranked,key=lambda s:(distances[s],-profile(
+        selected=min(ranked,key=lambda s:(-profile(
             next(c for c in pool if c.signature==s),checks,remaining,state["V"]),s))
     elif not ranked:
         # Preserve the previous bound-local-gap tie-break, but only on the
         # actual eligible pool and before final selection fields are built.
-        equal=[c for c in pool if quality.get(c.signature)==quality.get(original)
-               and distances[c.signature]==distances[original]]
+        equal=[c for c in pool if quality.get(c.signature)==quality.get(original)]
         scores={c.signature:profile(c,checks,remaining,state["V"]) for c in equal}
         if original in scores and max(scores.values(),default=0)>scores[original]:
             selected=min(s for s,v in scores.items() if v==max(scores.values()))

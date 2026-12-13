@@ -23,7 +23,7 @@ def validator_advice(component, rules, *, observable=False):
 
 def current_choices(state, registry, remaining, *, history=None, discovery=None):
     context = _context.get()
-    if context is None or remaining <= 0:
+    if context is None:
         return None
     from evidence_ledger import EvidenceLedger
     from asrs_snapshot import evaluate_snapshot_candidates
@@ -88,7 +88,7 @@ def component_certificate_check(candidate, info, ledger, registry, remaining):
     anchor, local effect and missing peer. Do not relax select_check for
     arbitrary names. Reject prior attempts, including unavailable returns.
     """
-    if info.get("validator")!="snapshot_component" or remaining<=0:
+    if info.get("validator")!="snapshot_component":
         return None
     from asrs_component_effect import component_certificate_read_plan
     from observation_helpers import action_key
@@ -213,11 +213,8 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
             pairs=set()
         elif certificate_test:
             # Reuse the existing domain-validated certificate offers,
-            # not arbitrary capture context. Respect its discovery lower
-            # bound and conjunctive current-batch requirement.
+            # not arbitrary context. Keep conjunctive requirements intact.
             offers=certificate_offers
-            if remaining < info.get("graded_creation_minimum_reads",len(offers)):
-                continue
             together=True
             declared=()
             identity_discovery=False
@@ -254,7 +251,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                 if not isinstance(alternative, (list, tuple)) or not alternative:
                     continue
                 current, rejected = admit_read_batch(alternative, ledger, registry)
-                if current and not rejected and len(current) <= remaining:
+                if current and not rejected:
                     admitted.append((current, alternative))
             # A common non-action group label ensures equivalent paths do
             # not earn multiple decision/condition rewards in CDEA.
@@ -275,7 +272,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
             if component_check is not None:
                 check, basis = component_check
                 current[check.signature] = (check, basis)
-            if not current or (together and (rejected or len(current) > remaining)):
+            if not current or (together and rejected):
                 continue
             batch = frozenset(current)
             goals = (batch,) if together else tuple(frozenset({key}) for key in sorted(batch))

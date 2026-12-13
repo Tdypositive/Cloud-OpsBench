@@ -270,7 +270,7 @@ def component_certificate_read_plan(ledger, candidate, info, registry, attempted
     # The direct peer is mandatory for the finite runtime-operation domain.
     plan = select(Question("Read the missing same-node direct runtime-operation peer status",
         (Branch("component_discrimination", frozenset(missing), "Re-evaluate explicit running-state counterwitnesses", True),)),
-        set(), actions, attempted, remaining, strategy)
+        set(), actions, attempted, None, strategy)
     plan["component_certificate_read"] = {"missing_predicates": len(missing),
         "admitted_predicates": len(actions), "anchor_count": len(anchors),
         "scope": "captured_runtime_operation_provider_state_predicates"}

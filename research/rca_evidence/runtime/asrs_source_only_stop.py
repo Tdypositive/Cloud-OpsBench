@@ -29,7 +29,7 @@ def terminal_source_inputs(ledger,candidate,info,gate,plan,reachability,*,strict
             or candidate.conditions.get("B")!="supported"
             or any(v in {"conflict","refuted"} for v in candidate.conditions.values())
             or gate.get("material_rivals") or gate.get("conflicting_candidates")
-            or gate.get("next_action") is not None or gate.get("blocked_by")=="budget"
+            or gate.get("next_action") is not None or gate.get("blocked_by") not in (None,"no_validated_action")
             or not isinstance(plan,dict) or plan.get("selected") is not None):
         return None
     competition=gate.get("observable_competition")

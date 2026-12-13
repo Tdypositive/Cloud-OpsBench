@@ -22,7 +22,7 @@ def _signature(checks):
 
 def _valid_group(checks,ledger,registry,remaining):
     """Keep all members of a complete group, never borrow missing members."""
-    if not checks or len(checks)>remaining:
+    if not checks:
         return False
     signatures=frozenset(c.signature for c in checks)
     if len(signatures)!=len(checks):
@@ -85,8 +85,7 @@ def compare(ledger,registry,remaining,planned):
 
     Preserve typed native obligations and discovery fallbacks. All optional
     contextual families share the same tier; the tier is not a family weight.
-    Prefer lower nominal cost within a tier; retain the existing selection
-    on ties. No source-only fallback is removed when another batch is absent.
+    Retain the existing selection on ties. No source-only fallback is removed when another batch is absent.
     """
     old_question=diagnostic_question_plan(ledger,registry,remaining,planned)
     old_plan=old_question[1] if old_question else planned
@@ -114,7 +113,7 @@ def compare(ledger,registry,remaining,planned):
     if not rows or not legacy_rows:
         return {"status":"preserve_unrepresented_plan","changed":False,"rows":[],
                 "selected":legacy,"legacy":legacy}
-    rank=lambda r:(r["tier"],-r["nominal_reads"])
+    rank=lambda r:r["tier"]
     best=max(map(rank,rows))
     winners=[r for r in rows if rank(r)==best]
     winner=next((r for r in winners if legacy in r["signature"]),None)

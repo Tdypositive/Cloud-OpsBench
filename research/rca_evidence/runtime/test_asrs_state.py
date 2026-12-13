@@ -29,9 +29,9 @@ class UnifiedStateTest(unittest.TestCase):
         self.assertEqual(self.state(self.row(),self.plan(admitted=False))["acquisition"],Acquisition.NO_ADMITTED_BATCH)
     def test_budget_and_dependencies_remain_distinct(self):
         row=self.row()
-        self.assertEqual(self.state(row,self.plan(budget=False))["acquisition"],Acquisition.BUDGET_BLOCKED)
-        self.assertEqual(self.state(row,self.plan(),models=1)["acquisition"],Acquisition.BUDGET_BLOCKED)
-        self.assertEqual(self.state(row,self.plan(joint=False))["acquisition"],Acquisition.JOINT_BUDGET_BLOCKED)
+        self.assertEqual(self.state(row,self.plan(budget=False))["acquisition"],Acquisition.CURRENT_BATCH_REACHABLE)
+        self.assertEqual(self.state(row,self.plan(),models=1)["acquisition"],Acquisition.CURRENT_BATCH_REACHABLE)
+        self.assertEqual(self.state(row,self.plan(joint=False))["acquisition"],Acquisition.NOT_IN_ACTION_POOL)
         self.assertEqual(self.state(row,self.plan(discovery=True))["acquisition"],Acquisition.DEPENDENCY_DISCOVERY)
     def test_conflict_and_refutation_not_resolved_by_available_read(self):
         for finding,expected in ((Finding(negative=frozenset({2})),Acquisition.REFUTED),
@@ -52,7 +52,7 @@ class UnifiedStateTest(unittest.TestCase):
         self.assertEqual(result["conditions"]["M"]["verdict"],"unknown")
         plan["pool"]=[]
         self.assertEqual(self.state(self.row(),plan)["obligations"]["conditions"]["M"]["acquisition"],
-                         Acquisition.JOINT_BUDGET_BLOCKED)
+                         Acquisition.NOT_IN_ACTION_POOL)
 
     def test_native_path_limits_are_not_budget_or_logic_verdicts(self):
         row=self.row(info={"native_condition_limits":{"M":"no_validated_native_path",
@@ -75,11 +75,11 @@ class UnifiedStateTest(unittest.TestCase):
         plan["local_discrimination_read"]={"candidate":"test@app/example","kind":"component_state"}
         plan["selected"]="read"
         state=self.state(self.row(),plan)
-        self.assertEqual(state["obligations"]["conditions"]["L"]["acquisition"],Acquisition.JOINT_BUDGET_BLOCKED)
+        self.assertEqual(state["obligations"]["conditions"]["L"]["acquisition"],Acquisition.NOT_IN_ACTION_POOL)
         self.assertEqual(state["obligations"]["conditions"]["X"]["acquisition"],Acquisition.COMPETITION_PENDING)
         self.assertEqual(state["conditions"]["X"]["verdict"],"unknown")
         self.assertTrue(state["obligations"]["local_discrimination_read"])
-        self.assertFalse(self.state(self.row(),plan,models=1)["obligations"]["local_discrimination_read"])
+        self.assertTrue(self.state(self.row(),plan,models=0)["obligations"]["local_discrimination_read"])
 
 
 if __name__=="__main__":

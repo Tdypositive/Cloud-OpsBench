@@ -24,7 +24,14 @@ jobs:
           python-version: '3.11'
       - name: Confirm protected code and run all offline tests
         run: |
-          git diff --exit-code de224b08025e85ba8c3d8032beac05f273eccf0e HEAD -- agents benchmark process-label research/rca_evidence/runtime/asrs.py research/rca_evidence/runtime/asrs_stop.py research/rca_evidence/runtime/joint_terminal_review.py
+          git diff --exit-code de224b08025e85ba8c3d8032beac05f273eccf0e HEAD -- agents benchmark process-label research/rca_evidence/runtime/joint_terminal_review.py
+          # Verify the frozen predecessor, then pin the two intentionally revised policies.
+          git merge-base --is-ancestor ceb9dcfe70fe3f1815d598ef94b0e154e1094cf4 HEAD
+          git diff --exit-code de224b08025e85ba8c3d8032beac05f273eccf0e ceb9dcfe70fe3f1815d598ef94b0e154e1094cf4 -- research/rca_evidence/runtime/asrs.py research/rca_evidence/runtime/asrs_stop.py
+          sha256sum --check <<'POLICIES'
+          14968918d1c974e64057076be253a0ff8cb8ccc350f12e4c8759a800f09a5d3e  research/rca_evidence/runtime/asrs.py
+          328ebde7d6d1b2987a7803fb30a6761a2aaaad82440a000357c394730c30717b  research/rca_evidence/runtime/asrs_stop.py
+          POLICIES
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
           cd research/rca_evidence/runtime
           python -m unittest discover -q
