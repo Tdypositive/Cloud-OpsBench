@@ -1,0 +1,139 @@
+name: Authorized two-case CDEA development run (2M token hard guard)
+on:
+  push:
+    branches: [research/rca-candidate-live-25-27-guarded]
+    paths: ['.github/workflows/rca-candidate-cdea-authorized.yml']
+permissions:
+  contents: write
+concurrency:
+  group: cloud-opsbench-cdea-c0969d3588a2-once
+  cancel-in-progress: false
+jobs:
+  experiment:
+    if: github.run_attempt == 1 && github.event.before == '2c9c1965ac04ec61eab14d872abf6682ef983870'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6d518694719905190b4fb6b29c5bb9192db034d8
+          path: launcher
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5394bfbc6ce1e68a5cabe7531c6feef76af2757c
+          fetch-depth: 0
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Rebuild and confirm exact approved CDEA plan and protected files
+        working-directory: pinned
+        run: |
+          test "$(git rev-parse HEAD)" = 5394bfbc6ce1e68a5cabe7531c6feef76af2757c
+          git diff --exit-code 1092d6353d33ec7523723d914caee2f4452fcbf8 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          umask 077
+          out="$RUNNER_TEMP/cdea-guarded-live"
+          printf 'PILOT_DIR=%s\n' "$out" >> "$GITHUB_ENV"
+          mkdir "$out"
+          printf '%s\n' '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/codedefect/79","boutique/performance/24"]}' > "$out/cohort.json"
+          w=research/rca_evidence/runtime/native_main_experiment.py
+          python "$w" prepare --cohort "$out/cohort.json" --plan "$out/plan.json" --stateful-cdea --arms native_cdea --provider-timeout-seconds 300
+          python "$w" preflight --plan "$out/plan.json"
+          python -c 'import json,sys; assert json.load(open(sys.argv[1]))["plan_id"]=="c0969d3588a272d133c3e197e4002eb8f41ddea6d90e58f8fc88a5e413e8dcf0"' "$out/plan.json"
+      - name: Confirm no existing claim and test encrypted replay before paid access
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          python launcher/.github/rca-candidate-budget/guard.py ensure-empty confirmed
+          umask 077
+          mkdir "$PILOT_DIR/test-encryption"
+          cp "$PILOT_DIR/plan.json" "$PILOT_DIR/test-encryption/plan.json"
+          python pinned/research/rca_evidence/runtime/private_trace_archive.py --runs "$PILOT_DIR/test-encryption" --out "$PILOT_DIR/test-encryption.gpg" > /dev/null
+      - name: Run authorized two diagnoses through the fail-closed budget gate
+        id: paid
+        env:
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          python launcher/.github/rca-candidate-budget/guard.py live pinned "$PILOT_DIR/plan.json" "$PILOT_DIR/runs"
+      - name: Encrypt available replay before producing any public result
+        if: always() && steps.paid.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          test -f "$PILOT_DIR/runs/plan.json"
+          python pinned/research/rca_evidence/runtime/private_trace_archive.py --runs "$PILOT_DIR/runs" --out "$PILOT_DIR/replay.gpg" > "$PILOT_DIR/archive-report.json"
+          cat "$PILOT_DIR/archive-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.paid.outcome != 'skipped'
+        with:
+          name: candidate-cdea-private-replay-encrypted
+          path: |
+            ${{ env.PILOT_DIR }}/replay.gpg
+            ${{ env.PILOT_DIR }}/archive-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score with the unchanged official evaluator and sanitize results
+        if: always() && steps.paid.outcome != 'skipped'
+        id: score
+        run: |
+          umask 077
+          test -f "$PILOT_DIR/replay.gpg"
+          w=pinned/research/rca_evidence/runtime/native_main_experiment.py
+          python "$w" score --output "$PILOT_DIR/runs" --out "$PILOT_DIR/private-score.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=Path(os.environ["PILOT_DIR"])
+          s=json.loads((d/"private-score.json").read_text())
+          b=json.loads((d/"budget-summary.json").read_text())
+          a=json.loads((d/"archive-report.json").read_text())
+          assert a["encrypted"] and b["conservative_tokens"]<=b["limit"]==2_000_000
+          assert s["scope"]=="official_evaluator_unchanged_native_main_traces_development_only"
+          assert s["paired_contrasts"]=={} and s["paired_interaction"] is None
+          assert set(s["metrics_on_common_cases"])=={"native_cdea"}
+          rows=[]
+          complete=[]
+          by_case={q["case"]:q["metrics"] for q in s["per_case_metrics"]}
+          for r in s["diagnostics"]["runs"]:
+              m=r["model_accounting"]
+              valid=(r["status"]!="run_failure" and m["provider_stop"] is None
+                     and m["usage_missing_requests"]==0 and set(m["status_counts"])=={"received"}
+                     and r["case"] in by_case)
+              if valid:
+                  complete.append(r["case"])
+              rows.append(dict(case=r["case"],status=r["status"],verified_diagnosis=valid,
+                  model_calls=r["model_calls"],actual_provider_tokens=m["total_tokens"],
+                  metrics=by_case[r["case"]] if valid else None))
+          full=(len(complete)==2 and a["complete_arms"]==2 and b["requests_reserved"]==b["settled"]
+                and b["requests_reserved"]>0 and s["common_scored_cases"]==2)
+          out=dict(planned=2,verified_completed=len(complete),complete=full,
+              official_metrics=s["metrics_on_common_cases"] if full else None,cases=rows,budget=b)
+          (d/"verified-summary.json").write_text(json.dumps(out))
+          print(json.dumps(out))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.score.outcome == 'success'
+        with:
+          name: candidate-cdea-verified-development-summary
+          path: |
+            ${{ env.PILOT_DIR }}/verified-summary.json
+            ${{ env.PILOT_DIR }}/budget-summary.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Require two scored diagnoses, or leave a partial report
+        if: always() && steps.score.outcome == 'success'
+        run: python -c 'import json,sys; assert json.load(open(sys.argv[1]))["complete"]' "$PILOT_DIR/verified-summary.json"
+      - name: Clear private scratch
+        if: always()
+        run: if [ -n "$PILOT_DIR" ]; then rm -rf "$PILOT_DIR"; fi
