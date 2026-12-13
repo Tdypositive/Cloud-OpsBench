@@ -1,0 +1,62 @@
+name: Verify `CDEA+ASRS`-only review, shared night ledger and strict deadline (offline)
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-night-asrs-guard-offline.yml
+      - research/rca_evidence/preflight/stage_night_joint_guard.py
+      - research/rca_evidence/preflight/night_joint_guard_proof.py
+      - research/rca_evidence/preflight/night_journal.py
+      - research/rca_evidence/preflight/joint_review_wire_proof.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launcher
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: pinned
+          ref: 4b1a49f1294c86921dd746202783fb6b9a15eadc
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-joint-paired-offline-plan
+          run-id: '49177721418'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - name: Verify frozen official inputs and test actual arm interruption with no provider access
+        run: |
+          umask 077
+          git -C launcher diff --exit-code 4b1a49f1294c86921dd746202783fb6b9a15eadc HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
+          python launcher/research/rca_evidence/preflight/stage_night_joint_guard.py staged
+          python -m py_compile staged/*.py
+          python staged/route_cdea_guard_preflight.py --plan frozen-plan/plan.json --out "$RUNNER_TEMP/route-guard.json"
+          python staged/night_joint_guard_proof.py frozen-plan/plan.json launcher/.github/rca-pilot-ledger/night-20261214-0400.json "$RUNNER_TEMP/night-proof.json"
+          (cd staged && sha256sum *.py) > "$RUNNER_TEMP/staged.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: night-joint-verified-guard-offline
+          path: |
+            ${{ runner.temp }}/route-guard.json
+            ${{ runner.temp }}/night-proof.json
+            ${{ runner.temp }}/staged.sha256
+          if-no-files-found: error
+          retention-days: 30
