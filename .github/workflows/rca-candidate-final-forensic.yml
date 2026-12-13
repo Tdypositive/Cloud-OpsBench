@@ -75,7 +75,6 @@ jobs:
           import collections,json,os,re
           from hashlib import sha256
           from pathlib import Path
-          from cdea_online_state import MARKER as STATE_MARKER
           from cdea_scope_comparison import scope_comparison
           from semantic_fact_state import PROMPT_MARKER
           from shared_output_protocol import verify_delivery
