@@ -80,9 +80,10 @@ class LocalFocus(unittest.TestCase):
     def test_only_defer_stale_optional_search(self):
         check = Check("service_workload_discovery", "DescribeResource",
                       dict(resource_type="deployments", name="worker"), evidence_refs=(1,))
-        ledger = SimpleNamespace(state=dict(candidate_sets=self.pop), raw=lambda ref:"unrelated",
+        self.group["scope"] = ["captured_local_route_configuration","ns","app/other","pod","rs"]
+        ledger = SimpleNamespace(namespace="ns", state=dict(candidate_sets=self.pop), raw=lambda ref:"unrelated",
             entries=[dict(step=1, tool="DescribeResource", args=dict(resource_type="svc", name="worker")),
-                     dict(step=2, tool="GetResources", args={})])
+                     dict(step=2, status="observed", tool="GetResources", args={})])
         def defer(c):
             return defer_unrelated_discovery(("q",[c],[1]), ledger)
         self.assertTrue(defer(check))
@@ -90,6 +91,15 @@ class LocalFocus(unittest.TestCase):
         self.assertFalse(defer(replace(check, evidence_refs=(2,))))
         self.assertFalse(defer(replace(check, role="validator_read")))
         ledger.raw = lambda ref:"name: worker"
+        self.assertFalse(defer(check))
+        ledger.raw = lambda ref:"unrelated"
+        ledger.entries.reverse()
+        self.assertTrue(defer(check))
+        self.group["scope"][2] = "app/worker"
+        self.assertFalse(defer(check))
+        self.group["scope"][2] = "app/other"
+        ledger.entries[0].update(tool="GetAlerts")
+        ledger.raw = lambda ref:"worker failed"
         self.assertFalse(defer(check))
         ledger.raw = lambda ref:"unrelated"
         self.pop["sets"].clear()

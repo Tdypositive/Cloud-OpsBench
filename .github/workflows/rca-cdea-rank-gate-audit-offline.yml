@@ -4,6 +4,7 @@ on:
     branches: [research/rca-cdea-evidence-handles]
     paths:
       - .github/workflows/rca-cdea-rank-gate-audit-offline.yml
+      - research/rca_evidence/runtime/cdea_candidate_sets.py
       - research/rca_evidence/audits/cdea_rank_gate_trace_audit.py
       - research/rca_evidence/audits/cdea_request_backend_audit.py
       - research/rca_evidence/audits/test_cdea_request_backend_audit.py
