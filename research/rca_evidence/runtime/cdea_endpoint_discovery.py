@@ -65,7 +65,9 @@ def endpoint_discovery_plan(ledger,registry):
                 continue
             pod=matches[0][0]
             args=dict(resource_type="pods",namespace=ns,name=pod)
-            offer=dict(tool="DescribeResource",arguments=args,basis=route["service_ref"],
+            # The inventory names the Pod; the Service identifies why its
+            # address matters. Keep both rather than using the Service alone.
+            offer=dict(tool="DescribeResource",arguments=args,basis=inventory_ref,
                        supports="This exact Pod description can verify the captured Endpoint identity.",
                        challenges="Missing, conflicting or mismatched Pod details leave the endpoint unbound.")
             _,allowed=select_check([offer],ledger,registry)
