@@ -46,6 +46,23 @@ class TypedCandidateSetTests(unittest.TestCase):
         self.assertEqual(view["sets"][0]["omitted_members"],1)
         self.assertEqual(view["coverage"],"unknown")
 
+    def test_same_axis_contrast_can_be_bound_to_distinct_receipts(self):
+        self.questions[self.b]["conditions"]["M"]=finding("refuted",[6])
+        sets=build_sets(self.ledger,self.questions,[])
+        cohort,=sets["sets"]
+        a,b,c=cohort["members"]
+        self.assertEqual(a["conditions"]["M"]["positive"],[4])
+        self.assertEqual(b["conditions"]["M"]["negative"],[6])
+        self.assertEqual(b["status"],"locally_refuted")
+        self.assertEqual(c["conditions"]["M"]["verdict"],"unknown")
+        self.assertEqual(cohort["coverage"],"unknown")
+        self.assertEqual(cohort["relation"],"may_cooccur_not_assumed_exclusive")
+        read=action("Compare",self.c,"M")
+        declared,=nway_tests(read,[read],2,sets)
+        self.assertEqual(declared["targets"],[self.c])
+        self.assertEqual(declared["other_candidates"],[self.a])
+        self.assertEqual(declared["interpretation"],"partial_local_discriminator_not_elimination")
+
     def test_scope_mismatch_and_unavailability_do_not_create_rivals(self):
         self.ledger.entries[1]["status"]="unknown"
         self.questions[self.c]["scope"]=["another-incident","sandbox","app/demo"]
