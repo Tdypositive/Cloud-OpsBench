@@ -200,7 +200,7 @@ def live(workdir, plan_path, output):
     child_env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","LANG","LC_ALL","TMPDIR")}
     private_console = output.parent/"diagnostic-console.private"
     worker = workdir/"research/rca_evidence/runtime/native_main_experiment.py"
-    with make_client(git) as github, make_client(provider, timeout=290) as cloud:
+    with make_client(git) as github, make_client(provider, timeout=300) as cloud:
         ledger = Ledger(github, os.environ["GITHUB_RUN_ID"])
         ledger.claim()
         def send(payload):
