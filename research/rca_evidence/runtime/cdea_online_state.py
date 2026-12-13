@@ -6,6 +6,7 @@ from native_semantic_acquisition import alert_comparison_context
 from asrs_snapshot import evaluate_snapshot_candidates
 from cdea_route_inventory import add_missing_route_candidates
 from cdea_diagnostic_goals import diagnostic_questions
+from cdea_stagnation import synthesis_handoff
 from evidence_ledger import EvidenceLedger
 from incident_path_witness import directed_paths
 from performance_code_scope import ledger_source_scope
@@ -66,6 +67,7 @@ class OnlineLedger(EvidenceLedger):
                           G=[], V={}, P=None, comparisons=[], conflicts=[],
                           candidate_sets=dict(policy=CANDIDATE_SET_POLICY,sets=[],coverage="unknown",exclusion="not_inferred"))
         self.previous_request = 0
+        self.delivered_synthesis = set()
         from semantic_fact_state import TentativeState
         self.tentative = TentativeState()
         self.candidate_catalog = candidate_catalog
@@ -231,6 +233,7 @@ class OnlineLedger(EvidenceLedger):
         recent = self.actions[self.previous_request:]
         self.previous_request = len(self.actions)
         body = ""
+        handoff = None
         if self.entries:
             summary = dict(recent=[[a["ref"],a["delta"]["kind"]] for a in recent[-6:]],
                            omitted=max(0,len(recent)-6), mode=mode, unchanged_goals=sorted(stalled))
@@ -331,13 +334,19 @@ class OnlineLedger(EvidenceLedger):
                      if a["effect"]["outcome"] in ("receipt_bound_conflict","receipt_bound_local_contrast","receipt_bound_key_verdict")]
             if effects:
                 summary["receipt_bound_diagnostic_changes"]=effects[-4:]
-            body = MARKER + json.dumps(summary, separators=(",",":"))
             if mode == "pause_unchanged":
+                handoff = synthesis_handoff(self.state["comparisons"], stalled, usable_refs(self),
+                                            self.evaluated, self.delivered_synthesis)
+                if handoff is not None:
+                    summary["synthesis_handoff"] = handoff
+            body = MARKER + json.dumps(summary, separators=(",",":"))
+            if handoff is not None:
                 body += "\n" + PAUSE
             elif mode in ("material_offer","conditional_offer"):
                 body += acquisition.recovery_frontier()
         self.frames.append(dict(prefix=len(self.entries), mode=mode, projection=body,
                                 remaining_tools=tools, remaining_models=remaining_models,
+                                synthesis_handoff=handoff is not None,
                                 options=len(view["admitted_options"]) if view else None,
                                 conditional=view["conditional_comparison_option"] is not None if view else None,
                                 state_hash=digest(self.state)))
@@ -391,8 +400,12 @@ def verify_delivery(trace, ledger, result, enabled):
                         "conditional_offer" if frame["conditional"] else "pause_unchanged")
             if frame["mode"] != expected:
                 raise ValueError("Capability mismatch")
+        delivered = frame.get("synthesis_handoff", frame["mode"] == "pause_unchanged")
+        if (type(delivered) is not bool or (delivered and frame["mode"] != "pause_unchanged")
+                or ("synthesis_handoff" in frame and ('"synthesis_handoff":' in block) != delivered)):
+            raise ValueError("Unexpected synthesis handoff")
         if (not last <= count <= len(ledger) or bool(count) != bool(block)
                 or (block and (not block.startswith(MARKER) or block not in step["prompt"]))
-                or (frame["mode"]=="pause_unchanged") != (PAUSE in block)):
+                or delivered != (PAUSE in block)):
             raise ValueError("Online state projection mismatch")
         last = count

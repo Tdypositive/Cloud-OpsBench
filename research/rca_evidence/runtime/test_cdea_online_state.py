@@ -42,6 +42,46 @@ class OnlineStateTests(unittest.TestCase):
         self.assertEqual(self.ledger.state["P"]["kind"],"conflict_present")
         self.assertEqual(len(self.ledger.state["P"]["removed"]),2)
 
+    def test_stalled_hook_delivers_once_without_rearming_on_source_coverage(self):
+        from native_progress import NativeProgress, NO_PROGRESS_INTERVAL
+        progress = NativeProgress()
+        self.alerts()
+        self.acq.ledger = self.ledger
+        self.acq._evaluated_local = lambda:self.ledger.evaluated
+
+        def request(turn, models=8):
+            progress.question_guidance(turn, self.acq)
+            stalled = {key[0] for key, clock in progress.question_clocks.items() if clock[2]}
+            body = self.ledger.project(self.acq, models, stalled)
+            return json.JSONDecoder().raw_decode(body[len(MARKER):])[0]
+
+        clock = NO_PROGRESS_INTERVAL
+        self.assertNotIn("synthesis_handoff", request(1))
+        self.view["conditional_comparison_option"] = {"tool":"read"}
+        self.assertNotIn("synthesis_handoff", request(clock+1))
+        self.view["conditional_comparison_option"] = None
+        row, = request(clock+2, models=0)["synthesis_handoff"]["comparisons"]
+        self.assertEqual(row["basis_refs"], [1])
+        self.assertTrue(row["aggregate_context"]["slow_services"])
+        self.assertEqual(set(row["unavailable_in_validated_planner"]),
+                         {"path_scoped_network_delay","path_scoped_packet_loss_rate","executed_request_path"})
+        self.assertNotIn("synthesis_handoff", request(clock+3))
+        from test_asrs_code_defect import listing
+        slow_app = row["aggregate_context"]["slow_services"][0].partition("/")[2]
+        add(self.ledger,"ListCodeFiles",{"app_name":slow_app},listing())
+        add(self.ledger,"GetSourceCode",{"file_path":"main.go","app_name":slow_app},"package demo")
+        self.assertNotIn("synthesis_handoff", request(clock+4))
+        # Actual placement changes which locations the aggregate observation
+        # can be compared against; let the new question clock age naturally.
+        add(self.ledger,"GetResources",self.fx.labels,self.fx.label_raw)
+        add(self.ledger,"GetResources",self.fx.wide,self.fx.wide_raw)
+        self.assertNotIn("synthesis_handoff", request(clock+5))
+        row, = request(2*clock+5)["synthesis_handoff"]["comparisons"]
+        self.assertEqual(row["displayed_placement"]["refs"], [4,5])
+        self.assertNotIn("synthesis_handoff", request(2*clock+6))
+        self.assertEqual(sum(f["synthesis_handoff"] for f in self.ledger.frames),2)
+        self.assertEqual(len(self.ledger.entries),5)
+
     def test_signal_has_no_threshold_or_mechanism_credit(self):
         self.alerts("8.49")
         def prompt():

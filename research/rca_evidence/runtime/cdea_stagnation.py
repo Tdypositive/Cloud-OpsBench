@@ -1,0 +1,61 @@
+"""One evidence synthesis handoff for an exhausted, unchanged CDEA question."""
+from native_progress import question_signature
+
+TASK = (
+    "In the existing Thought, synthesize this comparison before choosing the next action: "
+    "state what the listed receipts support, which alternatives are still compatible, "
+    "and the missing observation that would distinguish them. If none has a validated path, "
+    "retain that uncertainty. A new unrelated file or inventory is not a discriminator. "
+    "A materially different native check remains available if you can ground it in evidence. "
+    "This does not require, forbid, or validate Submit. Keep the original output protocol."
+)
+
+
+def synthesis_handoff(questions, stalled, observed, evaluated, delivered, *, limit=3):
+    """Recognize a scoped state, not a receipt counter or resource ceiling.
+
+    Re-arm an already delivered scope only on a new substantive comparison
+    state. Repeated/unrelated reads, interleaving or a registry label alone
+    cannot establish a distinction. Bound output without retiring omitted
+    scopes. A caller must have established both stall and empty frontier.
+    """
+    pending = {}
+    # An M/L verdict or a binding conflict can change the comparison.
+    # A new name with only B or Unknown does not resolve a competing cause.
+    materially_evaluated = [(c, info) for c, info in evaluated
+                            if c.binding.verdict == "conflict"
+                            or any(c.conditions[k] != "unknown" for k in "ML")]
+    for q in questions:
+        if q["goal"] not in stalled:
+            continue
+        refs = sorted(set(q.get("basis_refs", ())))
+        if not refs or not set(refs) <= observed:
+            continue
+        scope = {k:q[k] for k in ("goal","window","entry","target","dimension") if q.get(k)}
+        direct = q.get("observability", {}).get("direct_discriminators", {})
+        boundary = {k:v for k,v in direct.items() if v == "no_validated_acquisition_path"}
+        # Listing/source coverage can be useful context but is not a new
+        # discriminating result. Independent scoped B/M/L still counts.
+        state = question_signature({k:v for k,v in q.items() if k != "source_input_status"}, materially_evaluated)
+        key = (tuple(scope.items()), state)
+        if key not in delivered:
+            row = dict(scope=scope, basis_refs=refs,
+                       unavailable_in_validated_planner=boundary or "not_established")
+            # Separate observed aggregate scopes and displayed placement;
+            # none identifies a failed request, a path metric or an origin.
+            if q.get("latency_scopes") or q.get("retransmission_scopes"):
+                row["aggregate_context"] = dict(slow_services=q.get("latency_scopes", []),
+                                                retransmission_signals=q.get("retransmission_scopes", []))
+                placement = q.get("placement", {})
+                placed_refs = set(placement.get("basis_refs", ()))
+                if placed_refs and placed_refs <= observed and not placement.get("conflicting_pod_count"):
+                    row["displayed_placement"] = dict(app_nodes=placement["app_nodes"],
+                                                      refs=sorted(placed_refs))
+            pending[key] = row
+    selected = list(pending.items())[:limit]
+    delivered.update(key for key,_ in selected)
+    if not selected:
+        return None
+    return dict(comparisons=[row for _,row in selected], omitted=len(pending)-len(selected),
+                frontier="no_current_admitted_cdea_option_not_exhaustive_of_native_methods",
+                task=TASK)
