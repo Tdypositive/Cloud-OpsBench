@@ -1,0 +1,179 @@
+name: RCA continuous mechanism-qualified named route CDEA comparison
+on:
+  push:
+    branches: ['research/rca-evidence-validation-2026-12-14']
+    paths: ['.github/workflows/rca-continuous-positive-named-release.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-continuous-20261214-1953
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.run_attempt == 1 && github.event.before == 'b080bc491c5ca178ee3cba8720577a43f646fb2c' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rca-continuous-positive-named-frozen
+          run-id: '49314660631'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - name: Check reviewed release scope and immutable offline evidence
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD^)" = 'b080bc491c5ca178ee3cba8720577a43f646fb2c'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/rca-continuous-positive-named-release.yml'
+          python - <<'PY'
+          import json
+          from hashlib import sha256
+          from pathlib import Path
+          d=Path("frozen-plan")
+          p=json.loads((d/"plan.json").read_bytes())
+          test=json.loads((d/"guard-fixtures.json").read_bytes())
+          cap=json.loads((d/"shared-proof.json").read_bytes())
+          assert p["plan_id"]==test["plan_id"]==cap["plan"]=="9e1eca5650c97d06024a54f1500fda6590ada71bcb1b4503180b8c93bc5c240d"
+          assert p["code_revision"]=="b080bc491c5ca178ee3cba8720577a43f646fb2c" and p["automatic_retries"]==0
+          assert p["stateful_cdea"] and not p.get("selective_asrs") and p["temperature"]==0
+          assert p["model"]=="qwen3.8-flash" and not p["qwen"] and p["shared_output_protocol"]
+          assert p["arms"]==["native_baseline","native_cdea"]
+          assert sorted(x["case"] for x in p["assignments"])==["boutique/service/17","boutique/service/18"]
+          assert p["cohort_sha256"]==sha256((d/"cohort.json").read_bytes()).hexdigest()
+          assert test["provider_calls"]==test["official_cases_scored"]==cap["provider_calls"]==0
+          assert test["all_four"]["native_workers"]==4 and all(x["interrupted_arm_excluded_not_wrong"] for x in test["stop_fixtures"].values())
+          assert cap["cap"]==30000000 and cap["unchanged_prefix"] and cap["only_originally_unstarted_arms"] and cap["mutations_and_unsettled_denied"] and cap["prior_used"]==1973854 and cap["unsettled"]==0 and cap["prior"]=="c8657effdd06dd8b2afb96f9fc358b5cc66d17c883c5c9f18d30211bba0fe4da"
+          PY
+  run:
+    if: github.run_attempt == 1 && github.event.before == 'b080bc491c5ca178ee3cba8720577a43f646fb2c' && !github.event.forced
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    permissions:
+      contents: write
+      actions: read
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      CDEA_AUTHORIZED_BASE: 'b080bc491c5ca178ee3cba8720577a43f646fb2c'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'b080bc491c5ca178ee3cba8720577a43f646fb2c'
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rca-continuous-positive-named-frozen
+          run-id: '49314660631'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - name: Stage precisely the tested guard and confirm pinned diagnostic revision
+        run: |
+          set -eu
+          umask 077
+          test "$(git rev-parse HEAD)" = 'b080bc491c5ca178ee3cba8720577a43f646fb2c'
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/preflight"
+          python research/rca_evidence/preflight/continuous_stage.py stage frozen-plan/plan.json staged rca-continuous-positive-named-release.yml "c8657effdd06dd8b2afb96f9fc358b5cc66d17c883c5c9f18d30211bba0fe4da"
+          (cd staged && sha256sum -c ../frozen-plan/staged.sha256)
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan frozen-plan/plan.json
+          echo "PYTHONPATH=$PYTHONPATH" >> "$GITHUB_ENV"
+          echo "RCA_CONT_OUT=$RUNNER_TEMP/continuous-results" >> "$GITHUB_ENV"
+      - name: Verify separate credentials, encryption, and unchanged cumulative predecessor and remaining balance
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: python staged/route_cdea_authorized_live.py preflight --plan frozen-plan/plan.json --out "$RCA_CONT_OUT"
+      - name: Execute four native diagnoses, two new cases, reserve each request before dispatch
+        id: paid
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: python staged/route_cdea_authorized_live.py live --plan frozen-plan/plan.json --out "$RCA_CONT_OUT"
+      - name: Encrypt complete and interrupted diagnostics before scoring
+        id: archive
+        if: always() && steps.paid.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: python staged/route_cdea_authorized_live.py archive --plan frozen-plan/plan.json --out "$RCA_CONT_OUT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.archive.outcome == 'success'
+        with:
+          name: continuous-native-private-encrypted
+          path: |
+            ${{ env.RCA_CONT_OUT }}/replay-complete.gpg
+            ${{ env.RCA_CONT_OUT }}/replay-interrupted.gpg
+            ${{ env.RCA_CONT_OUT }}/archive-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score CDEA versus the untouched Original Agent
+        id: score
+        if: always() && steps.archive.outcome == 'success'
+        run: |
+          set -eu
+          umask 077
+          python staged/route_cdea_authorized_live.py report --plan frozen-plan/plan.json --out "$RCA_CONT_OUT"
+          python - <<'PY'
+          import hashlib,json,os,re
+          from pathlib import Path
+          from native_main_experiment import arm_path, ROOT
+          out=Path(os.environ["RCA_CONT_OUT"])
+          read=lambda p: json.loads(p.read_bytes())
+          report=read(out/"verified-summary.json")
+          b=report["budget"]
+          print("CONTINUOUS_BATCH_RESULT "+json.dumps(dict(plan=report["plan_id"],complete=report["complete"],
+              execution=report["execution"],case_results=report["outcomes"]["case_statuses"],
+              cdea_vs_original=report["outcomes"]["paired_cases"],joint_vs_cdea=report["outcomes"]["combined_vs_cdea"],
+              usage=b["provider_usage_known"],cumulative=b["night_total"],remaining=b["night_remaining"],
+              unsettled=b["provider_usage_unknown_reservations"]),sort_keys=True))
+          for item in report["execution"]:
+              if item["execution_status"]!="complete":
+                  continue
+              case,arm=item["case"],item["arm"]
+              folder=arm_path(out/"runs",case,arm)
+              result=read(folder/"result.json")
+              trace=read(folder/"trace.json")["steps"]
+              native=read(folder/"ledger.json") if (folder/"ledger.json").is_file() else []
+              events=read(folder/"reviews.json") if (folder/"reviews.json").is_file() else []
+              s=result.get("online_evidence") or {}
+              auto=[e["step"] for e in native if e["step"]<0 and e["status"]=="observed"]
+              frames=s.get("semantic_shadow",{}).get("frames",[])
+              delivered=[i for i in auto if any(i in f["visible_refs"] for f in frames)]
+              cited=sorted(set(auto).intersection(r for u in s.get("semantic_use",[]) for r in u["cited_cdea_refs"]))
+              effect={a["ref"]:a["effect"]["outcome"] for a in s.get("state",{}).get("A",[]) if a["ref"] in auto}
+              advice=read(folder/"advice.json") if (folder/"advice.json").is_file() else []
+              template=[r["read"]["receipt"]["step"] for r in advice
+                        if r.get("trigger")=="scoped_named_service_template_continuation"
+                        and (r.get("read") or {}).get("receipt",{}).get("status")=="observed"]
+              endpoint=[e["step"] for e in native if e["step"]<0 and e["status"]=="observed" and
+                         e["tool"]=="GetResources" and e["args"].get("resource_type")=="endpoints"]
+              safe=lambda x:x if isinstance(x,str) and re.fullmatch(r"[a-zA-Z0-9_]{1,100}",x) else None
+              print("CONTINUOUS_TRAJECTORY "+json.dumps(dict(case=case,arm=arm,status=result["status"],
+                  native_read_sequence=[safe(t["action_name"]) for t in trace if t["action_type"]=="tool"],
+                   automatic_refs=auto,delivered_refs=delivered,cited_refs=cited,read_effects=effect,named_endpoint_receipts=endpoint,named_template_receipts=template,
+                  stalled_requests=sum(f["mode"]=="pause_unchanged" for f in s.get("frames",[])),
+                  gate=[dict(decision=safe(e.get("decision")),phase=safe(e.get("review_phase")),reason=safe((e.get("asrs_decision") or {}).get("reason"))) for e in events]),sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.score.outcome == 'success'
+        with:
+          name: continuous-official-development-summary
+          path: |
+            ${{ env.RCA_CONT_OUT }}/verified-summary.json
+            ${{ env.RCA_CONT_OUT }}/budget-summary.json
+          if-no-files-found: error
+          retention-days: 90
