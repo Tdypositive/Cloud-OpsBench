@@ -1,0 +1,107 @@
+name: Run one exact blinded ASRS evidence comparison on a frozen wrong draft
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-asrs-wrong-draft-release.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-continuous-20261214-1953
+  cancel-in-progress: false
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+  CDEA_LEDGER_TOKEN: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '128d91c3ea7b1ac9aef7b6bade887a8c97af62d8' && !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launch
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '128d91c3ea7b1ac9aef7b6bade887a8c97af62d8'
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rca-wrong-draft-review-frozen-encrypted
+          run-id: '49327209957'
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Check release commit and pin research dependencies
+        run: |
+          set -eu
+          test "$(git -C launch rev-parse HEAD^)" = '128d91c3ea7b1ac9aef7b6bade887a8c97af62d8'
+          test "$(git -C launch rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C pinned rev-parse HEAD)" = '128d91c3ea7b1ac9aef7b6bade887a8c97af62d8'
+          test "$(git -C launch diff --name-only HEAD^ HEAD | sort | paste -sd ' ')" = '.github/workflows/rca-continuous-asrs-wrong-draft-release.yml research/rca_evidence/preflight/asrs_one_exact_comparison.py'
+          git -C launch diff --exit-code HEAD^ HEAD -- agents benchmark process-label
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          echo "PYTHONPATH=$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight" >> "$GITHUB_ENV"
+      - name: Verify the exact packet and exercise fail-closed accounting without provider access
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: python launch/research/rca_evidence/preflight/asrs_one_exact_comparison.py verify --pinned pinned --folder frozen --out "$RUNNER_TEMP/asrs-proof"
+  live:
+    if: github.run_attempt == 1 && github.event.before == '128d91c3ea7b1ac9aef7b6bade887a8c97af62d8' && !github.event.forced && !github.event.deleted
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launch
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '128d91c3ea7b1ac9aef7b6bade887a8c97af62d8'
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rca-wrong-draft-review-frozen-encrypted
+          run-id: '49327209957'
+          github-token: ${{ github.token }}
+          path: frozen
+      - name: Check release commit and pin research dependencies
+        run: |
+          set -eu
+          test "$(git -C launch rev-parse HEAD^)" = '128d91c3ea7b1ac9aef7b6bade887a8c97af62d8'
+          test "$(git -C launch rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C pinned rev-parse HEAD)" = '128d91c3ea7b1ac9aef7b6bade887a8c97af62d8'
+          test "$(git -C launch diff --name-only HEAD^ HEAD | sort | paste -sd ' ')" = '.github/workflows/rca-continuous-asrs-wrong-draft-release.yml research/rca_evidence/preflight/asrs_one_exact_comparison.py'
+          git -C launch diff --exit-code HEAD^ HEAD -- agents benchmark process-label
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          echo "PYTHONPATH=$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight" >> "$GITHUB_ENV"
+      - name: Reserve and send only one frozen Qwen comparison without executing model output
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: python launch/research/rca_evidence/preflight/asrs_one_exact_comparison.py live --pinned pinned --folder frozen --out "$RUNNER_TEMP/asrs-exact-result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rca-asrs-exact-comparison-result
+          path: ${{ runner.temp }}/asrs-exact-result/
+          retention-days: 30
+          if-no-files-found: ignore
