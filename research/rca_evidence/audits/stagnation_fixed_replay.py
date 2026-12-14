@@ -1,5 +1,5 @@
 """Replay the completed, byte-verified pair using only fixed diagnostic replies."""
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from hashlib import sha256
 import json
 import os
@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from cdea_online_state import MARKER
 from native_main_experiment import ROOT
@@ -27,36 +28,105 @@ def run_case(directory, original, case, plan):
     assert all(row["prompt"] == step["prompt"]
                and sha256(row["prompt"].encode()).hexdigest() == row["prompt_sha256"]
                and row["status"] == "received" for row, step in zip(archived, expected, strict=True))
-    prompts = []
+    def replay(suffix, legacy_global_yield_turns=()):
+        prompts=[]
+        def fixed_reply(**kwargs):
+            row=archived[len(prompts)]
+            assert kwargs["model"] == plan["model"] and kwargs["temperature"] == plan["temperature"]
+            assert kwargs["max_tokens"] == plan["settings"]["diagnostic_tokens"]
+            prompts.append(kwargs["messages"][0]["content"])
+            return SimpleNamespace(id=row["response_id"], model=row["model"],
+                choices=[SimpleNamespace(finish_reason=row["finish_reason"],
+                                         message=SimpleNamespace(content=row["text"]))],
+                usage=SimpleNamespace(model_dump=lambda **_: row["usage"]))
 
-    def fixed_reply(**kwargs):
-        row = archived[len(prompts)]
-        assert kwargs["model"] == plan["model"] and kwargs["temperature"] == plan["temperature"]
-        assert kwargs["max_tokens"] == plan["settings"]["diagnostic_tokens"]
-        prompts.append(kwargs["messages"][0]["content"])
-        return SimpleNamespace(id=row["response_id"], model=row["model"],
-            choices=[SimpleNamespace(finish_reason=row["finish_reason"],
-                                     message=SimpleNamespace(content=row["text"]))],
-            usage=SimpleNamespace(model_dump=lambda **_: row["usage"]))
+        # Change just the old scope-mask at the presentation boundary; do not
+        # alter the planner, fixed replies, evidence ledger or native Agent.
+        from cdea_online_state import OnlineLedger
+        original_project=OnlineLedger.project
+        masked=[]
+        def legacy_project(ledger, acquisition, remaining_models, stalled, **kwargs):
+            if kwargs.get("request_step") in legacy_global_yield_turns:
+                if stalled:
+                    masked.append(kwargs["request_step"])
+                stalled=set()
+            return original_project(ledger,acquisition,remaining_models,stalled,**kwargs)
 
-    sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=fixed_reply)))
-    output = directory/"replay"/case
-    with (directory/"native-output.private").open("a") as private, redirect_stdout(private):
-        assert plan.get("stateful_cdea") is True
-        new = execute(ROOT,case,output,cdea=True,asrs=False,settings=plan["settings"],
+        mode_patch=(patch.object(OnlineLedger,"project",legacy_project)
+                    if legacy_global_yield_turns else nullcontext())
+        sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=fixed_reply)))
+        output=directory/("replay"+suffix)/case
+        with (directory/"native-output.private").open("a") as private, redirect_stdout(private), mode_patch:
+            assert plan.get("stateful_cdea") is True
+            result = execute(ROOT,case,output,cdea=True,asrs=False,settings=plan["settings"],
                       model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
                       shared_output_protocol=plan["shared_output_protocol"],stateful_cdea=True)
-    assert new["status"] == old["status"] and new["predictions"] == old["predictions"]
-    assert new["tools"] == old["tools"] and new["model_calls"] == old["model_calls"] == len(prompts)
-    assert archive.read(original/"ledger.json") == archive.read(output/"ledger.json")
-    def actions(steps):
-        return [(s["action_type"],s["action_name"],s["action_input"],s["error"]) for s in steps]
-    assert actions(expected) == actions(archive.read(output/"trace.json")["steps"])
-    assert not archive.read(output/"reviews.json")
-    frames = new["online_evidence"]["frames"]
-    old_frames = old["online_evidence"]["frames"]
-    assert [(f["mode"],f["options"],f["conditional"]) for f in frames] == [
-           (f["mode"],f["options"],f["conditional"]) for f in old_frames]
+        assert result["status"]==old["status"] and result["predictions"]==old["predictions"]
+        assert result["tools"]==old["tools"] and result["model_calls"]==old["model_calls"]==len(prompts)
+        assert archive.read(original/"ledger.json")==archive.read(output/"ledger.json")
+        def actions(steps):
+            return [(f["action_type"],f["action_name"],f["action_input"],f["error"]) for f in steps]
+        assert actions(expected)==actions(archive.read(output/"trace.json")["steps"])
+        assert not archive.read(output/"reviews.json")
+        return result,prompts,masked
+
+    new,prompts,_=replay("")
+    frames=new["online_evidence"]["frames"]
+    old_frames=old["online_evidence"]["frames"]
+    def mode_signature(frame):
+        return frame["mode"],frame["options"],frame["conditional"]
+
+    previous=[mode_signature(frame) for frame in old_frames]
+    scoped=[mode_signature(frame) for frame in frames]
+    assert len(previous)==len(scoped)==len(expected)
+    changed=[i for i,(a,b) in enumerate(zip(previous,scoped,strict=True),1) if a!=b]
+    changes=[]
+    if changed:
+        # A disagreement is allowed only if removing the scoped-yield behavior
+        # alone restores the archive's complete, exact mode signature.
+        assert "/performance/" in case
+        interventions=new["online_evidence"]["interventions"]
+        assert [row["request_step"] for row in interventions]==list(range(1,len(frames)+1))
+        yielded={i for i in changed if interventions[i-1]["mode"]=="yield"}
+        assert yielded==set(changed), "Projection diverged outside a yielded request"
+        control,_,masked=replay("-legacy-yield-mask",yielded)
+        assert masked==changed, "No continuing stalled scope to mask"
+        assert control["online_evidence"]["interventions"]==interventions
+        assert [mode_signature(f) for f in control["online_evidence"]["frames"]]==previous
+        for i in changed:
+            assert previous[i-1]==("monitor",None,None)
+            frame=frames[i-1]
+            state=json.JSONDecoder().raw_decode(frame["projection"][len(MARKER):])[0]
+            assert state["unchanged_goals"] and frame["options"] is not None
+            tier=interventions[i-1].get("tier")
+            assert tier in {"verified","observation"}
+            changes.append(dict(turn=i,previous=previous[i-1],current=scoped[i-1],
+                                continued_stalled_goals=len(state["unchanged_goals"]),yield_tier=tier))
+    print("SCOPED_YIELD_COMPARE "+json.dumps(dict(case=case,changes=changes,
+        first_changed_turn=changed[0] if changed else None,
+        counters_actions_receipts_predictions_unchanged=True,provider_requests=0)),flush=True)
+
+    # A format reoffer is not a second full handoff, nor a retry dispatch.
+    lifecycle=new["online_evidence"].get("handoff_lifecycle",{}).get("events",[])
+    repair_ids=set()
+    repair_turns=[]
+    for i,(prompt,frame) in enumerate(zip(prompts,frames,strict=True),1):
+        if not frame.get("synthesis_format_recovery"):
+            continue
+        assert i>1 and expected[i-2]["action_type"]=="invalid"
+        assert not (expected[i-2].get("error") or "").startswith("ModelRunner error:")
+        summary=json.JSONDecoder().raw_decode(frame["projection"][len(MARKER):])[0]
+        retry=summary["synthesis_format_recovery"]["unresolved"]
+        ids={key for row in retry for key in row["ids"]}
+        assert ids and not repair_ids & ids
+        assert all(set(row)=={"scope","basis_refs","gaps","ids"} for row in retry)
+        assert ids<={e["id"] for e in lifecycle
+                    if e["step"]==i-1 and e["state"]=="needs_format_recovery"}
+        assert ids=={e["id"] for e in lifecycle if e["step"]==i and e["state"]=="format_recovery_sent"}
+        assert frame["projection"] in prompt
+        repair_ids.update(ids)
+        repair_turns.append(i)
+
     reports = []
     for i,(prompt,frame) in enumerate(zip(prompts,frames,strict=True),1):
         assert frame["projection"] in prompt
@@ -99,7 +169,8 @@ def run_case(directory, original, case, plan):
                 same_actions=True,same_fixed_reply_predictions=True,
                 same_window_signals=symmetric_turns,
                 stalled_turns=sum(f["mode"]=="pause_unchanged" for f in frames),
-                synthesis_handoff_turns=[turn for turn,_ in reports],
+                synthesis_handoff_turns=[turn for turn,_ in reports], short_format_recovery_turns=repair_turns,
+                first_scoped_yield_change=changed[0] if changed else None,
                 direct_and_context_separated=direct_and_context_separated,provider_requests=0)
 
 
