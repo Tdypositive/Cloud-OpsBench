@@ -6,7 +6,7 @@ from native_semantic_acquisition import alert_comparison_context
 from asrs_snapshot import evaluate_snapshot_candidates
 from cdea_route_inventory import add_missing_route_candidates
 from cdea_diagnostic_goals import diagnostic_questions
-from cdea_stagnation import scoped_stalls, synthesis_handoff
+from cdea_stagnation import HandoffLifecycle, scoped_stalls, synthesis_handoff
 from native_progress import QUESTION_FIELDS, question_key
 from evidence_ledger import EvidenceLedger
 from incident_path_witness import directed_paths
@@ -68,9 +68,11 @@ class OnlineLedger(EvidenceLedger):
                           G=[], V={}, P=None, comparisons=[], conflicts=[],
                           candidate_sets=dict(policy=CANDIDATE_SET_POLICY,sets=[],coverage="unknown",exclusion="not_inferred"))
         self.previous_request = 0
+        self.delivered_creation_chains = set()
         self.last_matrix_inputs = set()
         self.repeated_matrices = set()
         self.delivered_synthesis = set()
+        self.handoff_lifecycle = HandoffLifecycle()
         from semantic_fact_state import TentativeState
         self.tentative = TentativeState()
         self.candidate_catalog = candidate_catalog
@@ -216,7 +218,7 @@ class OnlineLedger(EvidenceLedger):
         if self.tentative.proposals:
             self.state["semantic"] = semantic
 
-    def project(self, acquisition, remaining_models, stalled):
+    def project(self, acquisition, remaining_models, stalled, *, request_step=None, visible_refs=None):
         """Recheck capability on each request. Never freeze a tool or a candidate."""
         tools = acquisition.tools.remaining
         comparisons = diagnostic_questions(self, acquisition.registry)
@@ -243,7 +245,7 @@ class OnlineLedger(EvidenceLedger):
         recent = self.actions[self.previous_request:]
         self.previous_request = len(self.actions)
         body = ""
-        handoff = None
+        handoff = recovery = None
         if self.entries:
             summary = dict(recent=[[a["ref"],a["delta"]["kind"]] for a in recent[-6:]],
                            omitted=max(0,len(recent)-6), mode=mode,
@@ -267,10 +269,14 @@ class OnlineLedger(EvidenceLedger):
             update = comparison_update(self.state["candidate_sets"], recent, self.evaluated, usable_refs(self))
             if update:
                 summary["candidate_reconsideration"] = update
-            from cdea_creation_contrast import project as creation_time_contrast
-            creation=creation_time_contrast(self,recent)
+            from cdea_creation_contrast import project as creation_time_contrast, local_chain_deltas
+            visible = usable_refs(self) if visible_refs is None else set(visible_refs)
+            creation=creation_time_contrast(self,recent,visible_refs=visible)
             if creation:
                 summary["captured_creation_time_contrast"]=creation
+            chain=local_chain_deltas(self,visible,recent,self.delivered_creation_chains)
+            if chain:
+                summary["local_creation_proof_gains"]=chain
             from cdea_route_comparison import route_comparison_update
             route=route_comparison_update(self.evaluated,recent,usable_refs(self))
             if route:
@@ -356,11 +362,20 @@ class OnlineLedger(EvidenceLedger):
                      if a["effect"]["outcome"] in ("receipt_bound_conflict","receipt_bound_local_contrast","receipt_bound_key_verdict")]
             if effects:
                 summary["receipt_bound_diagnostic_changes"]=effects[-4:]
-            if mode == "pause_unchanged":
-                handoff = synthesis_handoff(self.state["comparisons"], stalled, usable_refs(self),
-                                            self.evaluated, self.delivered_synthesis, facts=self.state["F"])
-                if handoff is not None:
-                    summary["synthesis_handoff"] = handoff
+            if request_step is not None:
+                observed = usable_refs(self)
+                if visible_refs is not None:
+                    observed &= set(visible_refs)
+                handoff, recovery = self.handoff_lifecycle.prepare(
+                    request_step, comparisons, stalled, observed, self.evaluated,
+                    empty_frontier=mode == "pause_unchanged", facts=self.state["F"])
+                if recovery is not None:
+                    summary["synthesis_format_recovery"] = recovery
+            elif mode == "pause_unchanged":
+                handoff = synthesis_handoff(comparisons, stalled, usable_refs(self), self.evaluated,
+                                            self.delivered_synthesis, facts=self.state["F"])
+            if handoff is not None:
+                summary["synthesis_handoff"] = handoff
             body = MARKER + json.dumps(summary, separators=(",",":"))
             if handoff is not None:
                 body += "\n" + PAUSE
@@ -369,6 +384,7 @@ class OnlineLedger(EvidenceLedger):
         self.frames.append(dict(prefix=len(self.entries), mode=mode, projection=body,
                                 remaining_tools=tools, remaining_models=remaining_models,
                                 synthesis_handoff=handoff is not None,
+                                synthesis_format_recovery=recovery is not None,
                                 options=len(view["admitted_options"]) if view else None,
                                 conditional=view["conditional_comparison_option"] is not None if view else None,
                                 state_hash=digest(self.state)))
@@ -427,6 +443,10 @@ def verify_delivery(trace, ledger, result, enabled):
         if (type(delivered) is not bool or (delivered and frame["mode"] != "pause_unchanged")
                 or ("synthesis_handoff" in frame and ('"synthesis_handoff":' in block) != delivered)):
             raise ValueError("Unexpected synthesis handoff")
+        if ("synthesis_format_recovery" in frame
+                and (type(frame["synthesis_format_recovery"]) is not bool
+                     or ('"synthesis_format_recovery":' in block) != frame["synthesis_format_recovery"])):
+            raise ValueError("Unexpected synthesis format recovery")
         if (not last <= count <= len(ledger) or bool(count) != bool(block)
                 or (block and (not block.startswith(MARKER) or block not in step["prompt"]))
                 or delivered != (PAUSE in block)):

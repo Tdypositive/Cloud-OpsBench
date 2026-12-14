@@ -125,6 +125,39 @@ class OnlineStateTests(unittest.TestCase):
             rows[:] = [dict(a, target="app/new")]
             self.assertEqual(project(progress.stalled_questions())["mode"], "monitor")
 
+    def test_request_bound_handoff_recovers_once_and_preserves_native_submit(self):
+        self.alerts()
+        life=self.ledger.handoff_lifecycle
+
+        def request(step, action_kind):
+            body=self.ledger.project(self.acq,8,self.stalled,request_step=step)
+            before=len(life.events)
+            prompt="native tools and Submit kept" + body
+            life.bind_prompt(step,prompt)
+            first=len(life.events)-before
+            life.observe(NS(step_id=step,prompt=prompt,action_type=action_kind))
+            return json.JSONDecoder().raw_decode(body[len(MARKER):])[0], first
+
+        opening,sent=request(8,"invalid")
+        self.assertEqual(sent,3)
+        self.assertIn("synthesis_handoff",opening)
+        # A material offer for a different live question does not cancel the
+        # validated absence of direct network measurement for this scope.
+        self.view["admitted_options"]=[dict(tool="other")]
+        recovery,sent=request(9,"invalid")
+        self.assertEqual(sent,3)
+        self.assertEqual(recovery["mode"],"material_offer")
+        self.assertNotIn("synthesis_handoff",recovery)
+        only,=recovery["synthesis_format_recovery"]["unresolved"]
+        self.assertEqual(set(only["gaps"]),{"path_scoped_network_delay",
+                                         "path_scoped_packet_loss_rate","executed_request_path"})
+        self.assertNotIn("aggregate_context",only)
+        self.assertNotIn("synthesis_format_recovery",request(10,"submit")[0])
+        self.assertEqual(len(life.events),12)
+        self.assertTrue(all(state=="invalid_after_format_recovery" for state in life.records.values()))
+        self.assertEqual(len(self.ledger.entries),1)
+        self.assertEqual({f["prefix"] for f in self.ledger.frames},{1})
+
     def test_signal_has_no_threshold_or_mechanism_credit(self):
         self.alerts("8.49")
         def prompt():

@@ -165,20 +165,15 @@ def finish(engine, read, remaining_models):
                              creation_input=(expected,receipt))
 
 
-def project(ledger,recent):
-    changed={a["ref"] for a in recent}
-    pairs=_active_pairs(ledger,ledger.evaluated)
-    if len(pairs)!=1:
-        return None
-    c,d,r,rd,pattern,refs,scope=pairs[0]
-    observed=usable_refs(ledger)
+def _report(ledger,pair,observed):
+    c,d,r,rd,pattern,refs,scope=pair
     relation=historical_creation_relation(c,d,r,rd)
     if relation:
         refs|=set(relation["refs"])
     certificate=d.get("creation_certificate_context",{})
     if certificate:
         refs|=set(certificate["quota_refs"])|set(certificate["account_refs"])
-    if not refs<=observed or not refs&changed:
+    if not refs<=observed:
         return None
     report=dict(scope=scope, older_observed_mechanism=r.identity,
                 newer_observed_rejection=c.identity,
@@ -192,3 +187,56 @@ def project(ledger,recent):
     if certificate:
         report["captured_quota_signature"]=certificate["signature"]
     return report
+
+
+def project(ledger,recent,*,visible_refs=None):
+    """Preserve the legacy single ready comparison when it is visible."""
+    pairs=_active_pairs(ledger,ledger.evaluated)
+    if len(pairs)!=1:
+        return None
+    observed=usable_refs(ledger)
+    if visible_refs is not None:
+        observed &= set(visible_refs)
+    report=_report(ledger,pairs[0],observed)
+    if report and set(report["refs"]) & {a["ref"] for a in recent}:
+        return report
+    return None
+
+
+def local_chain_deltas(ledger, visible_refs, recent, delivered, *, limit=4):
+    """Report complete current proof gains independently per scoped chain.
+
+    A missing or ambiguous projection is not a refutation or withdrawal.
+    Delivery requires visibility of the *whole* validated chain, not just
+    its last receipt. A changed node in a chain is not in itself a new
+    proof; equivalent conclusions are deduplicated independently of raw
+    receipt IDs. Never use this view as authority for ranking or stopping.
+    """
+    import json
+    visible=set(visible_refs) & usable_refs(ledger)
+    fresh={a["ref"] for a in recent if a["status"]=="observed"
+           and a["effect"]["outcome"] not in {"repeat","unavailable"}}
+    if not fresh:
+        return []
+    rows={}
+    for pair in _active_pairs(ledger,ledger.evaluated):
+        report=_report(ledger,pair,visible)
+        if not (report and report["account_observed_at_capture"]
+                and report["current_displayed_quota_matches_rejection"]):
+            continue
+        support=set(report["refs"])
+        if not support & fresh:
+            continue
+        identity=json.dumps([report[k] for k in (
+            "scope","older_observed_mechanism","newer_observed_rejection",
+            "captured_quota_signature","older_last_displayed_age_seconds",
+            "newer_last_displayed_age_seconds")],sort_keys=True,separators=(",",":"))
+        if identity not in delivered:
+            rows.setdefault(identity,dict(scope=report["scope"],candidate=report["newer_observed_rejection"],
+                compared_with=report["older_observed_mechanism"],proof_refs=sorted(support),
+                new_basis_refs=sorted(support & fresh),
+                extent="captured_local_comparison_not_historical_attempt_or_global_exclusion",
+                stop_or_rank_authority=False))
+    emitted=sorted(rows.items())[:limit]
+    delivered.update(key for key,_ in emitted)
+    return [row for _,row in emitted]

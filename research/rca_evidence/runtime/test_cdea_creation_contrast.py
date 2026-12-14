@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 from asrs_decision import Candidate, Finding
 from cdea_actions import Check
-from cdea_creation_contrast import next_stage, project, readmit, finish
+from cdea_creation_contrast import next_stage, project, readmit, finish, local_chain_deltas
 import test_asrs_creation_certificate as fixture_module
 from asrs_creation_certificate import ACCOUNT
 
@@ -80,6 +80,50 @@ class ScopedCreationContrast(unittest.TestCase):
                 self.engine.ledger.semantic_evaluated=[]
                 finish(self.engine,dict(status="read",receipt=self.controller),200)
                 self.assertFalse(self.engine.records)
+
+
+    def test_complete_chains_independent_and_entire_basis_visible(self):
+        fixture=fixture_module.CreationCertificateTest()
+        fixture.setUp()
+        fixture.derive()
+        info=fixture.info
+        self.ledger.entries=[dict(step=i,status="observed") for i in range(1,11)]
+        def pair(detail, offset=0):
+            local=deepcopy(detail)
+            old=deepcopy(detail)
+            if offset:
+                local["competition_scope_key"]=["creation","demo","other","other-rs"]
+                for event in local["recorded_rejections"]:
+                    event["source"]+=offset
+                local["current_context"]["configured_account_present_refs"]=[3+offset]
+                ctx=local["creation_certificate_context"]
+                for field in ("account_refs","quota_refs"):
+                    ctx[field]=[ref+offset for ref in ctx[field]]
+            old=dict(local,validator="snapshot_account")
+            positive=Finding(frozenset({1+offset,2+offset}))
+            lead=Candidate(fixture.candidate.identity,"snapshot",positive,positive,positive,Finding())
+            rival=Candidate(ACCOUNT+"@app/"+local["competition_scope_key"][2],"snapshot",
+                            positive,positive,Finding(),Finding())
+            return [(lead,local),(rival,old)]
+
+        original=pair(info)
+        self.ledger.evaluated=original
+        tracked=set()
+        rows=[dict(ref=5,status="observed",effect={"outcome":"no_tracked_diagnostic_effect"})]
+        self.assertFalse(local_chain_deltas(self.ledger,{1,2,4,5},rows,tracked))
+        self.assertFalse(local_chain_deltas(self.ledger,set(range(1,6)),[dict(rows[0],status="unavailable")],tracked))
+        self.assertFalse(local_chain_deltas(self.ledger,set(range(1,6)),[dict(rows[0],effect={"outcome":"repeat"})],tracked))
+        first,=local_chain_deltas(self.ledger,set(range(1,6)),rows,tracked)
+        self.assertEqual(first["proof_refs"],[1,2,3,4,5])
+        self.assertEqual(first["new_basis_refs"],[5])
+        self.assertFalse(first["stop_or_rank_authority"])
+        self.ledger.evaluated=original+pair(info,5)
+        self.assertIsNone(project(self.ledger,rows))
+        second,=local_chain_deltas(self.ledger,set(range(1,11)),rows+[dict(rows[0],ref=10)],tracked)
+        self.assertEqual(second["proof_refs"],[6,7,8,9,10])
+        self.assertEqual(second["scope"],("creation","demo","other","other-rs"))
+        self.assertFalse(local_chain_deltas(self.ledger,set(range(1,11)),rows,tracked))
+        self.assertEqual(len(tracked),2)
 
 if __name__=="__main__":
     unittest.main()

@@ -172,6 +172,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     frame=None
                     if semantic_audit is not None and state.history:
                         frame=semantic_audit.consume(state.history[-1])
+                        ledger.handoff_lifecycle.observe(state.history[-1])
                         ledger.update_semantics(frame["proposals"])
                         semantic_use.append(record_semantic_use(frame,ledger,acquisition.records))
                     acquired=None
@@ -204,13 +205,18 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                                 prompt+=acquisition.recovery_frontier()
                         elif state.history and not stateful_cdea:
                             prompt+=acquisition.reuse_investigation_context(state.history[-1])
+                    # A combined-arm automatic read is not a native history
+                    # step; explicitly show the actual observed receipt.
+                    automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
+                                "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
+                    visible=visible_receipts(ledger,view.history,automatic) if semantic_audit is not None else {}
                     if cdea:
                         question_guidance=progress.question_guidance(len(state.history),acquisition)
                         if stateful_cdea:
-                            stalled=progress.stalled_questions()
-                            if intervention["mode"]=="yield":
-                                stalled=set()
-                            prompt+=ledger.project(acquisition,agent.remaining,stalled)
+                            # Yield only defers optional acquisition this turn. The
+                            # per-question clocks, not a global yield, decide what is stale.
+                            prompt+=ledger.project(acquisition,agent.remaining,progress.stalled_questions(),
+                                                   request_step=state.current_step+1,visible_refs=visible.keys())
                         else:
                             prompt+=question_guidance
                         from cdea_prompt_context import render_cdea_context
@@ -219,13 +225,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                             from cdea_focused_progress import render,FRONTIER_MARKER
                             prompt+=render(question_guidance,acquisition,
                                 frontier_already_visible=FRONTIER_MARKER in prompt)
-                    # A combined-arm automatic read is not a native history
-                    # step; explicitly show the actual observed receipt.
-                    automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
-                                "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
                     spans={}
                     if semantic_audit is not None:
-                        visible=visible_receipts(ledger,view.history,automatic)
                         previous=semantic_audit.frames[-1]["visible_refs"] if semantic_audit.frames else []
                         if extraction_due(ledger,visible,previous):
                             spans=offer_spans(visible,previous)
@@ -236,6 +237,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     prompt=add_reminder(prompt,shared_output_protocol)
                     if semantic_audit is not None:
                         semantic_audit.capture(state.current_step+1,prompt,ledger,view.history,automatic,spans=spans)
+                        ledger.handoff_lifecycle.bind_prompt(state.current_step+1,prompt)
                         interventions[-1]["tool_calls_after"]=tools.calls
                     return prompt
             # Reuse is CDEA acquisition control, not ASRS stopping control.
@@ -248,6 +250,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                                          hooks=reuse or boundary).run_case(state)
             if semantic_audit is not None and final.history:
                 frame=semantic_audit.consume(final.history[-1])
+                ledger.handoff_lifecycle.observe(final.history[-1])
                 ledger.update_semantics(frame["proposals"])
                 semantic_use.append(record_semantic_use(frame,ledger,acquisition.records))
         trace_path=output/"native"/(name+".json")
