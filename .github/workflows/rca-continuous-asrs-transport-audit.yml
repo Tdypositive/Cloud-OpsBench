@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '1b5b8a835ed80714631f80b5f1f3b08e9a0095a8' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '19600918effb02d6055336afeef6881752c9884b' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -150,8 +150,8 @@ jobs:
                       validated=validated is not None,validation_error=afail,
                       native_status=safe(result.get("status")),native_pred_matches_control=any(
                           identity(p)==identity(expected) for p in (result.get("predictions") or [])[:1]),
-                      journal_statuses=dict(Counter(safe(r.get("status")) for r in jr)),
-                      request_kinds=dict(Counter(safe(r.get("request_kind")) for r in jr)),
+                      journal_statuses=dict(Counter(safe(r.get("status")) or "unknown" for r in jr)),
+                      request_kinds=dict(Counter(safe(r.get("request_kind")) or "diagnostic" for r in jr)),
                       received_prompt_hashes=sum(isinstance(r.get("prompt"),str) and
                           sha256(r["prompt"].encode()).hexdigest()==r.get("prompt_sha256") for r in jr),
                       event_summary=shadow,provider_calls=0,official_score_created=False))
