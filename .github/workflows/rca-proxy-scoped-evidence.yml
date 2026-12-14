@@ -1,0 +1,126 @@
+name: Validate scoped kube-proxy evidence without inferring a request path
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-proxy-scoped-evidence.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == '016a1cfca61c71434faf65acba2a0bada4b100b4' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check protected files and run research regression suite
+        run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49280785743'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Validate the exact real ledger without re-diagnosis or scores
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,sys,tarfile
+          from native_main_experiment import ROOT
+          from asrs_runtime_audit import summarize_events
+          from asrs_draft_score import terminal_draft
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          from experiment_execution import model_accounting
+          
+          plan_id="ab0fd40467a664a9b11a1e91b14a4116c9787653f37a6e7ca5da2d29510afe16"
+          scope="boutique/infrastructure/13"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def safe(s):
+              return s if isinstance(s,str) and re.fullmatch(r"[A-Za-z0-9_]{1,100}",s) else None
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==6 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          def main():
+              from types import SimpleNamespace as NS
+              from asrs_snapshot import evaluate_snapshot
+              from asrs_proxy_observability import CAUSE
+              assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+              with TemporaryDirectory() as root:
+                  done=extract(Path(root)/"done","replay-complete","205bf309685d695778573246bec71b0a107d7b4e50bedc6dcf26ab26140ac065",2)
+                  folder=done/scope/"native_cdea_asrs"
+                  result,events=read(folder/"result.json"),read(folder/"reviews.json")
+                  pred,problem=terminal_draft(result,events)
+                  assert pred and problem is None and pred["root_cause"]==CAUSE and result["status"]=="abstain"
+                  entries=read(folder/"ledger.json")
+                  observations=read(folder/"observations.json")
+                  for e,o in zip(entries,observations,strict=True):
+                      assert (e["step"],e["tool"],e["args"])==(o["step"],o["tool"],o["arguments"])
+                      assert sha256((o["observation"] or "").encode()).hexdigest()==e["observation_sha256"]
+                  ledger=NS(entries=entries,steps=[NS(observation=o["observation"]) for o in observations],namespace="boutique")
+                  new,info=evaluate_snapshot(ledger,pred,None,{},observable=True)
+                  previous=events[-1]["asrs_decision"]["conditions"][new.identity]
+                  assert previous==dict(B="unknown",M="unknown",L="unknown",X="unknown")
+                  assert dict(new.conditions)==dict(B="supported",M="supported",L="unknown",X="unknown")
+                  assert not info.get("bounded_discrimination")
+                  assert all(i>0 for i in new.binding.positive | new.mechanism.positive)
+                  line("PROXY_EVIDENCE_DELTA",dict(case=scope,before=previous,after=new.conditions,
+                      process_state_refs=sorted(new.mechanism.positive),same_service_cross_node_comparison_refs=info["proxy_probe_refs"],
+                      direct_route_attribution_unverified=True,cache_read_for_candidate=False,score_created=False,provider_calls=0))
+          
+          if __name__=="__main__":
+              try: main()
+              except Exception as e:
+                  import traceback
+                  sys.exit("PROXY_AUDIT_ABORT "+json.dumps(dict(kind=type(e).__name__,frames=[(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(e.__traceback__)])))
+          PY

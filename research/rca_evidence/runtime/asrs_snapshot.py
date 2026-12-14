@@ -342,7 +342,10 @@ def evaluate_snapshot(ledger, proposal, component, rules, *, observable=False):
     from asrs_component_effect import COMPONENT_CAUSES, component_candidate
     from asrs_code_defect import CAUSES as CODE_CAUSES, code_conditions
     cause = proposal["root_cause"]
-    if cause in COMPONENT_CAUSES:
+    from asrs_proxy_observability import CAUSE as PROXY_CAUSE, candidate as proxy_candidate
+    if cause == PROXY_CAUSE and observable:
+        candidate, info = proxy_candidate(ledger, proposal)
+    elif cause in COMPONENT_CAUSES:
         candidate, info = component_candidate(ledger, proposal)
     elif cause in CREATION_CAUSES:
         candidate, info = creation_conditions(ledger, proposal)
@@ -445,6 +448,10 @@ def observed_proposals(ledger, *, observable=False):
         if (entry["tool"] == "CheckNodeServiceStatus" and node and service in COMPONENT_CAUSES.values()
                 and state(raw, node, service) == "stopped"):
             identities.update((cause, "node/" + node) for cause in COMPONENT_CAUSES)
+        if (observable and entry["tool"] == "CheckNodeServiceStatus" and node
+                and service == "kube-proxy" and state(raw, node, service) == "stopped"):
+            from asrs_proxy_observability import CAUSE as PROXY_CAUSE
+            identities.add((PROXY_CAUSE, "node/" + node))
     identities.update((p["root_cause"], p["fault_object"]) for p in performance_proposals(ledger,observable=observable))
     return [{"root_cause": cause, "fault_object": target}
             for cause, target in sorted(identities)]
