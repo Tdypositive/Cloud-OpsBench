@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == 'caa9fde9b1cc1b4516820aec4b4968308a5bdb7e' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '83bd70161ade7714bea9b9dc17903e3d6280d9d5' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -114,7 +114,7 @@ jobs:
                       if i==len(rows) or rows[i]["prompt_sha256"]!=h:
                           stopping.append(dict(index=i+1,had_archived_reply=i<len(rows),
                                       diagnostic=payload.get("max_tokens",payload.get("max_completion_tokens"))==plan["settings"]["diagnostic_tokens"],
-                                      endpoint_receipt_displayed=bool(re.search(r"(?:^|\\s)"+re.escape(target)+r"[ \\t]+<none>[ \\t]+\\d",m["content"],re.M))))
+                                      endpoint_receipt_displayed=bool(re.search(r"(?:^|\s)"+re.escape(target)+r"[ \t]+<none>[ \t]+\d",m["content"],re.M))))
                           raise RuntimeError("No archived response at the exact revised prompt")
                       row=rows[i]
                       cursor[0]+=1
