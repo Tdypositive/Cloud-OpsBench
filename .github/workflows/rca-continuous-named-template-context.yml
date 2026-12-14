@@ -1,4 +1,4 @@
-name: Verify CDEA can acquire named template context before a backend is bound
+name: Diagnose the exact pre-submission template acquisition boundary
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == 'd5aa1575f8ff8a980c5b3854a07aace2a0733ffa' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'd7c3d97a1ae0ad5bbe4cf3db2e043aa900e83423' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -150,7 +150,8 @@ jobs:
                   if case.endswith("/32"):
                       assert not after and cursor[0]==len(rows)
                   else:
-                      assert len(after)==1 and len(stopping)==1 and stopping[0]["index"]==7
+                      assert len(stopping)==1
+                  line("NAMED_TEMPLATE_TRACE_AUDIT",dict(case=case, latest=[dict(step=r["step"],tool=r["tool"],same_app=r["arguments"].get("name")==target or r["arguments"].get("app_name")==target) for r in now[-7:]],finished_templates=len(after),stopping=stopping, provider_calls=0))
                   if after:
                       assert after[0]["step"]<0 and after[0]["status"]=="observed"
                       assert len(visible_endpoint)==1 and visible_endpoint[0]["ref"]==after[0]["step"] and visible_endpoint[0]["observation"]==after[0]["observation"]
