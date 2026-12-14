@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '841dde4d60f0bb80907523ac6b0ae5469a85c548' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '0520eb9ba11b3d03714cff2718ac5657376823b0' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -27,6 +27,7 @@ jobs:
       - run: |
           git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}

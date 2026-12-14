@@ -46,14 +46,21 @@ def contrast_updates(ledger,visible_refs,recent,delivered):
             continue
         # Use source path + bytes, and typed effect content attributes,
         # not receipt numbers or delivery order, to detect material change.
-        material=[app,sorted((rows[r]["args"]["file_path"],rows[r]["observation_sha256"]) for r in sources),
-                  sorted(stable({k:v for k,v in effect_row.items() if k!="ref"}) for effect_row in positive),
+        # Repeated identical reads can create multiple receipt refs for one
+        # file. Keep the earliest visible representative and compare a set
+        # of actual inputs; a new receipt number is not diagnostic progress.
+        source_material={}
+        for r in rows:
+            if r in sources:
+                source_material.setdefault((rows[r]["args"]["file_path"],rows[r]["observation_sha256"]),r)
+        material=[app,sorted(source_material),
+                  sorted({stable({k:v for k,v in effect_row.items() if k!="ref"}) for effect_row in positive}),
                   sorted({rows[r]["observation_sha256"] for r in bound})]
         key=sha256(stable(material).encode()).hexdigest()
         if key in delivered:
             continue
         found.append((key,dict(app=app,identity_refs=sorted(bound),inventory_refs=sorted(listing),
-                               source_refs=sorted(sources),observed_effect_refs=sorted(refs),
+                               source_refs=sorted(source_material.values()),observed_effect_refs=sorted(refs),
                                scope=SCOPE)))
     for key,_ in found:
         delivered.add(key)

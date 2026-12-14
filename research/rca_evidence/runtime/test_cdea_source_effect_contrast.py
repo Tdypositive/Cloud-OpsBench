@@ -51,6 +51,15 @@ class ContrastTest(unittest.TestCase):
         add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package changed")
         self.assertEqual(self.project(),[])
 
+    def test_identical_duplicate_source_never_changes_material_or_multiplies_refs(self):
+        self.effect()
+        row,=self.project()
+        add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package demo\n")
+        self.assertEqual(self.project(),[])
+        self.seen.clear()
+        dup_row,=self.project()
+        self.assertEqual(dup_row,row)
+
     def test_multiple_same_turn_comparison_scopes_do_not_drop_the_third(self):
         self.effect()
         for app in ("another","third"):
