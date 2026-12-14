@@ -1,0 +1,198 @@
+name: Check whether unrelated observations rearm the same ASRS identity obligation
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-binding-continuation-dedup-audit.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '2f29dd764a7c36fdafdbb8c2f339ee8951ad3300' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: frozen-compare-runtime
+          ref: 'e4f1178249723c886fdb6e61b153c6eb69da25a4'
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r frozen-compare-runtime/research/rca_evidence/runtime/requirements.txt
+          cp research/rca_evidence/runtime/native_feedback.py frozen-compare-runtime/research/rca_evidence/runtime/native_feedback.py
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49302401308'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=frozen-compare-runtime/research/rca_evidence/runtime:frozen-compare-runtime/research/rca_evidence/audits:frozen-compare-runtime/research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="c3af4244eab5550eda1220b328624cfdde67fdd0794830922828eef43153298e"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from native_main_experiment import ROOT,arm_record
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary,guarded_completion,verify_isolation
+          from contextlib import redirect_stdout,redirect_stderr
+          from io import StringIO
+          from unittest.mock import patch
+          import native_treatment as native
+          import native_stop_recovery as recovery
+          from evidence_ledger import EvidenceLedger
+          from copy import deepcopy
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          class Boundary(BaseException):
+              pass
+          install_denials(ROOT)
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              archive=extract(d/"complete","replay-complete","8ebf5b5238b41d736e9a438a6bf9deb9b7079743fa018fd2d004210848dfe6b8",4)
+              plan=read(archive/"plan.json")
+              for case in ("boutique/codedefect/32",):
+                  base=archive/case/"native_cdea"
+                  assert arm_record(base,case,"native_cdea",plan)["status"]=="accept"
+                  old=json.loads(read(base/"trace.json")["final_answer"])
+                  learned=read(base/"ledger.json")
+                  records=[json.loads(x) for x in (base/"model.jsonl").read_text().splitlines()]
+                  assert all(r["status"]=="received" and sha256(r["prompt"].encode()).hexdigest()==r["prompt_sha256"] for r in records)
+                  state={"matched_prefix_requests":0,"same_draft":False,"same_observations":False,"first_unequal_or_unanswered":None}
+                  original=native.ExecutionHooks.after_action
+                  original_continuation=recovery.continuation
+                  factory=native.snapshot_hooks
+                  def stop_only(*args,**kwargs):
+                      kwargs["automatic_acquisition"]=False
+                      return factory(*args,**kwargs)
+                  def after(self,state0,step):
+                      if step.action_type=="submit" and not step.error:
+                          state["same_draft"]=step.action_input["top_3_predictions"]==old["top_3_predictions"]
+                          state["same_observations"]=self.hooks.ledger.entries==learned
+                      out=original(self,state0,step)
+                      if step.action_type=="submit" and self.hooks.events:
+                          event=self.hooks.events[-1]
+                          gate=event.get("asrs_decision") or {}
+                          state.update(gate_phase=event.get("review_phase"),gate_decision=gate.get("decision"),
+                              gate_reason=gate.get("reason"),asrs_automatic_read_count=len(event.get("strict_followups") or []),
+                              recorded_numbered_review_count=len(event.get("review_attempts") or []),
+                              conditions=(gate.get("conditions") or {}).get(gate.get("proposed")))
+                      return out
+                  def inspect_continuation(evaluated,proposed,ledger,registry,gate,**opts):
+                      first=original_continuation(evaluated,proposed,ledger,registry,gate,**opts)
+                      if first is None:
+                          return None
+                      old_v,obligation=first
+                      clone=EvidenceLedger(ledger.namespace)
+                      for s in ledger.steps:
+                          clone.append(s)
+                      assert clone.entries==ledger.entries
+                      assert proposed.endswith("@"+old["top_3_predictions"][0]["fault_object"]) or proposed.split("@",1)[1]==old["top_3_predictions"][0]["fault_object"]
+                      new_ref=max(r["step"] for r in clone.entries)+101
+                      clone.append(Step(step_id=new_ref,action_type="tool",action_name="GetRecentLogs",
+                                   action_input=dict(namespace=clone.namespace,service_name="unrelated-observation-control"),
+                                   observation="[]",error=None))
+                      before=recovery.reachability(evaluated,proposed,ledger,registry,gate)
+                      after=recovery.reachability(evaluated,proposed,clone,registry,gate)
+                      extra=original_continuation(evaluated,proposed,clone,registry,gate,previous_version=old_v)
+                      same_obligations=bool(extra and extra[1]["evidence_obligations"]==obligation["evidence_obligations"])
+                      state["synthetic_scope_probe"]=dict(global_receipt_version_changed=recovery.evidence_version(clone)!=old_v,
+                           reachable_obligations_unchanged=before==after,
+                           existing_controller_would_reoffer=extra is not None and before==after and same_obligations,
+                           obligations_identical=same_obligations,reachable_kinds=sorted({g["kind"] for g in before["groups"] if g["state"]=="reachable"}),
+                           actual_native_scope_label_consulted=False,live_action_executed=False)
+                      return first
+                  def complete(**kw):
+                      i=state["matched_prefix_requests"]
+                      if i==len(records) or kw["messages"][0]["content"]!=records[i]["prompt"]:
+                          state["first_unequal_or_unanswered"]=i+1
+                          raise Boundary()
+                      row=records[i]
+                      assert kw["model"]==plan["model"] and kw["temperature"]==plan["temperature"]
+                      state["matched_prefix_requests"]+=1
+                      return Step(id=row["response_id"],model=row["model"],choices=[Step(finish_reason=row["finish_reason"],message=Step(content=row["text"]))],
+                                  usage=Step(model_dump=lambda **unused:row["usage"]))
+                  cfg={"best_effort":plan.get("ranked_asrs",False),"adaptive_review":plan.get("adaptive_asrs",False),
+                       "joint_review":plan.get("joint_asrs",False),"bounded_code_review":plan.get("bounded_asrs",False),
+                       "selective_review":plan.get("selective_asrs",False),"focused_cdea":plan.get("focused_cdea",False),
+                       "stateful_cdea":plan.get("stateful_cdea",False)}
+                  os.environ["RCA_CAPTURE_MODEL_PROMPTS"]="1"
+                  out=d/("fork-"+case.split("/")[-1])
+                  with redirect_stdout(StringIO()),redirect_stderr(StringIO()):
+                      with metadata_canary(ROOT/"benchmark"/case) as isolation:
+                          sdk=Step(chat=Step(completions=Step(create=guarded_completion(complete,isolation))))
+                          try:
+                              with patch.object(native.ExecutionHooks,"after_action",after),patch.object(native,"snapshot_hooks",stop_only),patch.object(recovery,"continuation",inspect_continuation):
+                                  result=native.execute(ROOT,case,out,cdea=True,asrs=True,settings=plan["settings"],
+                                     model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                                     shared_output_protocol=plan.get("shared_output_protocol",False),**cfg)
+                          except Boundary:
+                              result=None
+                      verify_isolation(isolation)
+                  assert not result or not state.get("asrs_automatic_read_count")
+                  matched=bool(state["same_draft"] and state["same_observations"] and state["matched_prefix_requests"]==len(records))
+                  assert state["synthetic_scope_probe"]["existing_controller_would_reoffer"]
+                  line("ASRS_BINDING_RECOVERY_REARM_PROOF",dict(case=case,**state,
+                      exact_same_draft_and_evidence=matched,archived_control_cdea_accepted=True,
+                      observed_offline_native_terminal_status=result["status"] if result else None,
+                      treatment_label_or_score_read=False,shadow_result_not_official=True,new_provider_calls=0))
+          PY
