@@ -87,9 +87,15 @@ def assess_semantic_stop(ledger, candidate, info, gate, plan, review, *, draft_f
     required=1 if draft_fresh else 2
     result["reasons"]=sorted(set(reasons))
     if not reasons:
+        refs = set(packet.get("binding_refs", ()))
+        refs.add(packet.get("signal", {}).get("ref"))
+        for rows in (packet.get("sources", ()), packet.get("effects", ()),
+                     packet.get("optional_context", {}).get("observations", ())):
+            refs.update(row.get("ref") for row in rows)
         result.update(decision="eligible_for_experimental_review",qualification=qualification,
                       required_next_action="numbered_review" if draft_fresh else "redraft_then_numbered_review",
-                      minimum_model_calls=required)
+                      minimum_model_calls=required,
+                      review_basis_refs=sorted(r for r in refs if type(r) is int and r != 0))
     return result
 
 

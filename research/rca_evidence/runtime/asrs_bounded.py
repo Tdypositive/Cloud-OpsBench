@@ -536,8 +536,11 @@ def qualified_alternative(evaluated, proposed, *, observable=False):
                          observable=observable)
     if gate["decision"] != "accept":
         return None
+    from asrs_review_boundary import comparison_refs
     cause, target = candidate.identity.split("@", 1)
+    scope = next(info.get("competition_scope_key") for c, info in evaluated if c is candidate)
     return {"root_cause": cause, "fault_object": target,
-            "qualification": gate["qualification"],
+            "qualification": gate["qualification"], "scope_key": scope,
+            "comparison_refs": sorted(comparison_refs(evaluated, gate)),
             "observation_refs": {k: sorted(f.positive) for k, f in
                                  zip("BML", (candidate.binding, candidate.mechanism, candidate.linkage))}}

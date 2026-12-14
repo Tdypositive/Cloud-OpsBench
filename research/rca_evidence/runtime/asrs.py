@@ -10,6 +10,9 @@ from asrs_runtime_plan import (registered_plan, execute_planned_read, execution_
                                dispatch_review, dispatch_continuation)
 from cdea_actions import select_check, validated_arguments
 from observation_helpers import action_key
+from asrs_review_boundary import (comparison_refs, exact_snapshot, incident_basis_refs,
+                                  numbered_verdict, packet_current, refs_current, review_ticket,
+                                  revision_epoch, stop_review_state)
 
 
 def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False, graded_bounded=False, observable=False, semantic_assisted=False, automatic_acquisition=True, native_isolation=False, best_effort=False, adaptive_review=False, joint_review=False, bounded_code_review=False, selective_review=False):
@@ -54,11 +57,13 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 return step
 
             def request_review(self,state,packet,event,repair=None):
-                # Only already semantically qualified terminal drafts use
-                # the focused protocol. Independent native gates and repair
-                # routes retain their historical review behavior.
-                if (repair is None and event.get("native_gate_before_semantic") is not None
-                        and (event.get("asrs_decision") or {}).get("decision")=="accept"):
+                # Only already qualified terminal drafts use the focused
+                # protocol. Legacy native gates and repair routes retain
+                # their historical review behavior.
+                gate = event.get("asrs_decision") or {}
+                if (repair is None and gate.get("decision") == "accept"
+                        and (event.get("native_gate_before_semantic") is not None
+                             or event.get("bounded_numbered_review") is True)):
                     from focused_numbered_review import FocusedPacket,SCHEMA
                     event["final_review_protocol"]=SCHEMA
                     packet=FocusedPacket(packet)
@@ -93,13 +98,67 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
         def __init__(self, *args, **kwargs):
             view = kwargs.get("review_model")
             self._semantic_review_view = getattr(view, "model", None)
+            self._numbered_review_requests = set()
             super().__init__(*args, **kwargs)
+
+        def assess_numbered_review(self, state, step, packet, event, gate, purpose, refs, draft_snapshot):
+            key, exact = review_ticket(self.ledger, state, step.action_input, packet, gate, purpose, refs)
+            event["numbered_review_boundary"] = {
+                "purpose": purpose, "packet_fingerprint": exact,
+                "scope": gate.get("qualification"), "outcome": "pending",
+                "independent_evidence_added": False,
+            }
+            record = event["numbered_review_boundary"]
+            lead = packet.candidates[packet.lead]
+            if (exact_snapshot(self.ledger, state, step.action_input) != draft_snapshot
+                    or gate.get("proposed") != f"{lead['root_cause']}@{lead['fault_object']}"
+                    or not refs_current(self.ledger, refs)
+                    or not packet_current(packet, ReviewPacket.from_draft(self.ledger, step.action_input))):
+                record["outcome"] = "stale_at_entry"
+                return "stale_at_entry"
+            if key in self._numbered_review_requests:
+                record["outcome"] = "already_assessed"
+                return "already_assessed"
+            # Reserve immediately before the actual request, not before an
+            # executor budget check, and never silently retry a failed check.
+            if self.agent.remaining <= 0:
+                record["outcome"] = "not_dispatched"
+                return None
+            self._numbered_review_requests.add(key)
+            requested = dispatch_review(self, state, packet, event)
+            if requested is None:
+                self._numbered_review_requests.discard(key)
+                record["outcome"] = "not_dispatched"
+                return None
+            reply, _ = requested
+            attempts = event["review_attempts"]
+            fresh = exact == review_ticket(self.ledger, state, step.action_input, packet, gate, purpose, refs)[1]
+            outcome = numbered_verdict(reply, lead_id=packet.lead,
+                attempt=attempts[-1] if attempts else None,
+                transport_failed=state.stop_reason == "run_failure", fresh=fresh)
+            # A valid transport/parse alone is not a usable evidence judgment;
+            # stale replies and failures never become adjudication telemetry.
+            if outcome in {"agrees", "different_candidate", "disagrees", "unresolved"}:
+                reviewed = packet.candidates.get(reply["candidate_id"])
+                if reviewed is None:
+                    outcome = "invalid"
+                else:
+                    event.update(verdict=reply["verdict"], evidence=reply["evidence"],
+                                 reviewed_candidate=reviewed)
+            record["outcome"] = outcome
+            if outcome in {"transport_failure", "incomplete", "invalid"}:
+                event["review_execution_failure"] = {
+                    "status": outcome, "outcome": "run_failure" if outcome == "transport_failure" else "format_incomplete",
+                    "native_acceptance_authorized": False,
+                }
+            return outcome
 
         def after_action(self, state, step):
             if step.action_type != "submit" or step.error:
                 return super().after_action(state, step)
             hold = ClaimHooks.hold
             packet = ReviewPacket.from_draft(self.ledger, step.action_input)
+            draft_snapshot = exact_snapshot(self.ledger, state, step.action_input) if graded_bounded else None
             lead = packet.candidates[packet.lead]
             event = {"round": step.step_id, "draft": step.action_input, "scope": self.settings.goal,
                      "lead_candidate": lead, "review_attempts": [], "asrs_policy": "observable_sufficient" if observable else "graded_bounded" if graded_bounded else "bml_ablation" if bml_ablation else "strict_snapshot",
@@ -135,6 +194,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 def fresh():
                     return (not event["strict_followups"] and not event["review_attempts"]
                             and draft_id == digest(step.action_input)
+                            and draft_snapshot == exact_snapshot(self.ledger, state, step.action_input)
                             and selective.current_identity(step.action_input,lead) == proposed)
                 def finish_selected(reason):
                     event.update(decision="accept",verification=result["qualification"],
@@ -201,11 +261,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                     observable=True))):
                             return finish_selected(selective.DIRECT)
                         from asrs_bounded import qualified_alternative
-                        version = len(self.ledger.entries)
                         repaired = getattr(self,"_graded_repair_versions",set())
                         alternative = (qualified_alternative(evaluated,proposed,observable=observable)
-                            if result["decision"]=="abstain" and result.get("terminal_status")=="stalled"
-                            and version not in repaired else None)
+                                       if result["decision"]=="abstain" and result.get("terminal_status")=="stalled"
+                                       else None)
+                        version = revision_epoch(self.ledger, state, alternative) if alternative else None
                         choice = transition(result,draft_fresh=not event["strict_followups"],
                             alternative=alternative,repair_used=version in repaired,
                             read_available=bool(action is not None and plan.get("selected")
@@ -407,20 +467,25 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     return dispatch_continuation(hold, self, state, step, event, "redraft")
                 if choice.action == Action.REVIEW:
                     event["review_phase"] = "qualified_stable_evidence"
-                    entries_before = len(self.ledger.entries)
-                    requested = dispatch_review(self, state, packet, event)
-                    if requested is None:
+                    # A qualified local certificate is not blanket permission to skip
+                    # review, or to claim global exclusion. Restrict the pending check
+                    # to consistency with the frozen packet, not tool planning.
+                    if (selective_review and result.get("terminal_status") == "resolved_bounded_local"):
+                        event["bounded_numbered_review"] = True
+                    purpose = ("bounded_local_consistency" if event.get("bounded_numbered_review")
+                               else "qualified_draft_consistency")
+                    refs = comparison_refs(evaluated, result,
+                        (event.get("semantic_stop_shadow") or {}).get("review_basis_refs", ()))
+                    outcome = self.assess_numbered_review(
+                        state, step, packet, event, result, purpose, refs, draft_snapshot)
+                    if outcome is None:
                         return execution_limited(hold, state, step, event, "review")
-                    review, _ = requested
-                    if review is None:
-                        review_state = "invalid"
-                    elif len(self.ledger.entries) != entries_before:
-                        review_state = "changed"
-                    else:
-                        event.update(verdict=review["verdict"],evidence=review["evidence"],
-                                     reviewed_candidate=packet.candidates[review["candidate_id"]])
-                        review_state = ("matched" if review["verdict"]=="supported"
-                                        and review["candidate_id"]==lead["id"] else "rejected")
+                    if outcome == "already_assessed":
+                        event["asrs_decision"] = dict(result, decision="abstain",
+                            next_action=None, terminal_status="stalled",
+                            reason="numbered_review_already_assessed")
+                        return hold(state, step, event, "abstain", "This unchanged draft was already reviewed.")
+                    review_state = stop_review_state(outcome)
                     choice = transition(result,draft_fresh=review_state!="changed",review_state=review_state)
                 else:
                     event["review_phase"] = "skipped_independent_gate_stalled"
@@ -658,22 +723,27 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         choice=transition(result,draft_fresh=True)
                                         if choice.action==Action.REVIEW:
                                             event["review_phase"]="ranked_draft_review" if ranking else "qualified_incident_association"
-                                            before=len(self.ledger.entries)
-                                            requested = dispatch_review(self, state, packet, event)
-                                            if requested is None:
+                                            purpose = "ranked_draft_consistency" if ranking else "incident_draft_consistency"
+                                            refs = comparison_refs(evaluated, result, incident_basis_refs(incident_packet))
+                                            outcome = self.assess_numbered_review(
+                                                state, step, packet, event, result, purpose, refs, draft_snapshot)
+                                            if outcome is None:
                                                 return execution_limited(hold, state, step, event, "review")
-                                            review, _ = requested
-                                            review_state="invalid" if review is None else "changed" if len(self.ledger.entries)!=before else "rejected"
-                                            if ranking and review is not None and review_state!="changed":
+                                            if outcome == "already_assessed":
+                                                event["asrs_decision"] = dict(result, decision="abstain",
+                                                    next_action=None, terminal_status="stalled",
+                                                    reason="numbered_review_already_assessed")
+                                                return hold(state, step, event, "abstain",
+                                                            "This unchanged draft was already reviewed.")
+                                            review_state = stop_review_state(outcome)
+                                            if ranking and outcome in {"agrees", "different_candidate", "disagrees", "unresolved"}:
                                                 final_packet=acceptance_input(self.ledger,*lead_row,event["native_gate_before_semantic"],
                                                     plan,event.get("performance_semantic_shadow"),reach,**args)["packet"]
                                                 if final_packet!=incident_packet:
                                                     review_state="changed"
-                                            if review is not None and review_state!="changed":
-                                                event.update(verdict=review["verdict"],evidence=review["evidence"],
-                                                    reviewed_candidate=packet.candidates[review["candidate_id"]])
-                                                if review["verdict"]=="supported" and review["candidate_id"]==lead["id"]:
-                                                    review_state="matched"
+                                                    event["numbered_review_boundary"]["outcome"]="stale"
+                                                    for key in ("verdict","evidence","reviewed_candidate"):
+                                                        event.pop(key,None)
                                             choice=transition(result,draft_fresh=review_state!="changed",review_state=review_state)
                                             if choice.action==Action.ACCEPT:
                                                 event.update(decision="accept",verification=result["qualification"],reason=result["reason"])
@@ -686,7 +756,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                                 return step
                                         event["asrs_decision"]=dict(result,decision="abstain",next_action=None,
                                             terminal_status="stalled",reason=choice.reason)
-                                        status="run_failure" if state.stop_reason=="run_failure" else "format_incomplete" if choice.reason=="numbered_review_unvalidated" else "abstain"
+                                        status=event.get("review_execution_failure",{}).get("outcome","abstain")
                                         return hold(state,step,event,status,"ASRS incident final review: "+choice.reason)
                             terminal_reason={"refuted":"ranked_review_refuted_draft",
                                              "undetermined":"ranked_review_inconclusive"}.get(
@@ -708,8 +778,7 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                     raise ValueError("Unexecuted graded stop transition")
                 event["asrs_decision"] = dict(result,decision="abstain",next_action=None,
                     terminal_status="stalled",reason=choice.reason)
-                status = (("run_failure" if state.stop_reason=="run_failure" else "format_incomplete")
-                    if choice.reason=="numbered_review_unvalidated" else "abstain")
+                status = event.get("review_execution_failure",{}).get("outcome","abstain")
                 return hold(state,step,event,status,"Snapshot ASRS: "+choice.reason)
             if result["decision"] == "accept":
                 if event["strict_followups"]:

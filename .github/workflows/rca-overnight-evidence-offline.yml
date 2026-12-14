@@ -27,28 +27,60 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Protect original Agent, data, official scoring and separately approved ASRS delta
+      - name: Verify historical ASRS replay boundary and protect current reviewed sources
         run: |
-          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f HEAD -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' ':(exclude)research/rca_evidence/runtime/asrs.py' '.github/workflows/*authorized*.yml'
+          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' ':(exclude,literal)research/rca_evidence/runtime/asrs.py' '.github/workflows/*authorized*.yml'
+          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f HEAD -- agents benchmark process-label
+          git diff --exit-code 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 HEAD -- .github ':(exclude,literal).github/workflows/rca-overnight-evidence-offline.yml' research/rca_evidence/preflight ':(glob)research/rca_evidence/**/*authorization*.json'
+          git diff --exit-code 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 HEAD -- ':(glob)research/rca_evidence/runtime/asrs*.py' ':(glob)research/rca_evidence/runtime/test_asrs*.py' \
+            ':(exclude,literal)research/rca_evidence/runtime/asrs.py' \
+            ':(exclude,literal)research/rca_evidence/runtime/asrs_bounded.py' \
+            ':(exclude,literal)research/rca_evidence/runtime/asrs_review_boundary.py' \
+            ':(exclude,literal)research/rca_evidence/runtime/asrs_semantic_stop.py' \
+            ':(exclude,literal)research/rca_evidence/runtime/test_asrs_review_boundary.py'
           python - <<'PY'
           from hashlib import sha256
-          from pathlib import Path
           import subprocess
+
+          def git_output(*args):
+              return subprocess.check_output(["git", *args])
+
+          original = "af12c6bbde71cbf618d48f9d7ffcd7454e0b520f"
+          historical = "2fae15854c7fc1ac7b1d8b971b772cddb7b8a096"
           path = "research/rca_evidence/runtime/asrs.py"
-          previous = subprocess.check_output(["git","show","af12c6bbde71cbf618d48f9d7ffcd7454e0b520f:"+path])
-          updated = Path(path).read_bytes()
+          previous = git_output("show", f"{original}:{path}")
+          historical_asrs = git_output("show", f"{historical}:{path}")
           before, after = previous.split(b"                        offer=revision_offer(self.ledger,selected,rival_review)")
-          assert updated.startswith(before) and updated.endswith(previous[len(before):])
-          delta = updated[len(before):len(updated)-(len(previous)-len(before))]
+          assert historical_asrs.startswith(before) and historical_asrs.endswith(previous[len(before):])
+          delta = historical_asrs[len(before):len(historical_asrs)-(len(previous)-len(before))]
           assert sha256(delta).hexdigest() == "9f5c924d168639ec06a2fd6218e2e8ccc6a5cd14cf1da732c0b467c6d9363604"
-          test = Path("research/rca_evidence/runtime/test_asrs_competitive_execution.py").read_bytes()
+          path = "research/rca_evidence/runtime/test_asrs_competitive_execution.py"
+          test = git_output("show", f"{historical}:{path}")
           assert sha256(test).hexdigest() == "e5b44d2b4399179d369edc89b3235653809b3919b570587bdd4568338bda00d6"
+
+          # Only the reviewed ASRS files may differ from the historical baseline.
+          # Use exact Git blob IDs so unrelated changes, removal or replacement fail.
+          expected = {
+              "research/rca_evidence/runtime/asrs.py": "fa1ae5ba78c7387af368eae494f44ba6ad08d261",
+              "research/rca_evidence/runtime/asrs_bounded.py": "f5f55dbefc07faf959a29a7d6abd4e6ee4c04fe1",
+              "research/rca_evidence/runtime/asrs_review_boundary.py": "77170863d7ad519154b7095dfff2a4ffcfe36093",
+              "research/rca_evidence/runtime/asrs_semantic_stop.py": "8076a6f7b3bd75a3d28d510f5533b406370c94bb",
+              "research/rca_evidence/runtime/test_asrs_review_boundary.py": "bea93142aabaff01e2ded0fdb080eb026955fec3",
+          }
+          for path, reviewed_blob in expected.items():
+              assert git_output("rev-parse", f"HEAD:{path}").decode().strip() == reviewed_blob, path
           PY
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - name: Run full offline regression with no provider
         run: |
           cd research/rca_evidence/runtime
           python -m unittest discover -q
+      - name: Exercise original native harness and selective combined stop with an injected provider stub
+        env:
+          RCA_NATIVE_STATE_FIXTURE: '1'
+          RCA_NATIVE_SELECTIVE_FIXTURE: '1'
+          RCA_NATIVE_FIXTURE_QWEN: '0'
+        run: python research/rca_evidence/runtime/native_treatment_smoke.py combined
       - uses: actions/download-artifact@v4
         with:
           name: focus-paired-cdea-private-replay-encrypted
