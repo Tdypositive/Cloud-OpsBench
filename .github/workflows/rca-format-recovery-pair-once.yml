@@ -1,0 +1,88 @@
+name: Authorized CDEA request nine frozen two-arm probe
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-format-recovery-pair-once.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-performance24-c39394f2-once
+  cancel-in-progress: false
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '3aa0799729ace4224d4eb5909f301282a9a976b7' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Confirm frozen parent, unchanged protected files and exact launcher paths
+        run: |
+          test "$(git rev-parse HEAD^)" = 3aa0799729ace4224d4eb5909f301282a9a976b7
+          test "$(git diff --name-only HEAD^ HEAD | sort | paste -sd ' ')" = ".github/workflows/rca-format-recovery-pair-once.yml research/rca_evidence/audits/overnight_pair_readback.py research/rca_evidence/preflight/format_recovery_pair_once.py"
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label research/rca_evidence/runtime .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python research/rca_evidence/preflight/format_recovery_pair_once.py self-test
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49162267141'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/format-pair-source
+      - name: Reconstruct both SDK payloads offline and verify frozen hashes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python research/rca_evidence/preflight/format_recovery_pair_once.py verify "$RUNNER_TEMP/format-pair-source/replay-complete.gpg"
+  paid:
+    if: github.run_attempt == 1 && github.event.before == '3aa0799729ace4224d4eb5909f301282a9a976b7' && !github.event.forced
+    needs: verify
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49162267141'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/format-pair-source
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Run only the authorized pair after exact packet and journal checks
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+          PAIR_PROVIDER: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          PAIR_GITHUB: ${{ github.token }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python research/rca_evidence/preflight/format_recovery_pair_once.py live "$RUNNER_TEMP/format-pair-source/replay-complete.gpg" "$RUNNER_TEMP/format-pair-output"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: format-recovery-pair-result
+          path: |
+            ${{ runner.temp }}/format-pair-output/summary.json
+            ${{ runner.temp }}/format-pair-output/responses.gpg
+          if-no-files-found: ignore
+          retention-days: 30

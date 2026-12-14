@@ -368,6 +368,7 @@ def verify_live_format_recovery(root, directory, plan):
     emit("FORMAT_REPLAY_VERIFIED", case=case, invalid_native_response_turn=8, recovery_turns=turns,
          fixed_replies=19, added_requests=0, provider_requests=0, label_reads=0,
          same_actions=True, same_receipts=True, same_fixed_reply_predictions=True)
+    return frozen, {"without_recovery": control, "with_recovery": treatment}
 
 
 def main():
