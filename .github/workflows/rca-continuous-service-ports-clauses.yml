@@ -1,4 +1,4 @@
-name: Locate the parsed port predicate behind a Service ASRS abstention
+name: Verify named target readiness from active workload receipts
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == 'c5bff29bb4eaf97b6155dcc27528d1cc01fb735b' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '9be11f1cc941b71b58a5ba9dd8e299ccede0ac45' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -165,6 +165,27 @@ jobs:
                   elif a in ("Readiness","Liveness","Startup"):
                       cats[a+("_grpc" if v.strip().startswith("grpc") else "_tcp" if v.strip().startswith("tcp-socket") else "_http" if v.strip().startswith("http-get") else "_other")]+=1
                       cats[a+("_explicit_numeric" if bool(re.search(r"(?<![\w-]):\d+(?:\b|/)",v)) else "_no_explicit_numeric")]+=1
+              from evidence_ledger import deployment_manifest
+              from observation_helpers import label_map
+              target=top_field(service,"TargetPort") or ""
+              target_name=target.partition("/")[0]
+              specs=[deployment_manifest(raw,ledger.namespace,app) for e,raw in rows
+                     if e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app]
+              shapes=[]
+              for spec in specs:
+                  spec=spec or {}
+                  tmpl=spec.get("template") or {}
+                  containers=(tmpl.get("spec") or {}).get("containers") or []
+                  init=(tmpl.get("spec") or {}).get("initContainers") or []
+                  declared=[port for c in containers+init for port in (c.get("ports") or [])]
+                  labelsets=[f["labels"] for _,f in ledger.facts("pod") if f.get("name")==podname]
+                  template_labels=(tmpl.get("metadata") or {}).get("labels") or {}
+                  shapes.append(dict(template_valid=bool(tmpl),declared_ports=len(declared),
+                      named_ports=sum(bool(a.get("name")) for a in declared),containers=len(containers),init_containers=len(init),
+                      name_matches=sum(a.get("name")==target_name for a in declared),
+                      protocol_matches=sum(a.get("name")==target_name and a.get("protocol","TCP")==target.partition("/")[2] for a in declared),
+                      scope_matches=bool(template_labels and labelsets and all(
+                          all((labelset or {}).get(k)==v for k,v in template_labels.items()) for labelset in labelsets))))
               mapping=service_port(service)
               end=top_field(service,"Endpoints")
               ip=top_field(pod,"IP")
@@ -173,7 +194,8 @@ jobs:
                   service_target_named=bool(re.match(r"^[A-Za-z][A-Za-z0-9-]*/",top_field(service,"TargetPort") or "")),
                   target_matches_endpoint=mapping is not None and bool(ip) and end==f"{ip}:{mapping[1]}",
                   endpoint_same_pod=bool(ip) and any(x.strip().startswith(ip+":") for x in (end or "").split(",")),
-                  declared_ports=len(ports),recognized_probe_ports=len(probes),observed_field_shapes=dict(cats))
+                  declared_ports=len(ports),recognized_probe_ports=len(probes),observed_field_shapes=dict(cats),
+                  endpoint_shape=("structured_numeric" if bool(re.search(r"[:][0-9]+",end or "")) else "none" if (end or "").strip() in {"","<none>"} else "other"),deployment_manifest_shapes=shapes)
           
           assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
           with TemporaryDirectory() as tmp:
