@@ -61,7 +61,7 @@ def classify(prior,numbered):
         if not r["id"] or r["id"] in ids:
             return blocked("malformed_candidate_catalogue")
         ids.add(r["id"])
-    if numbered.get("lead") not in ids:
+    if not isinstance(numbered.get("lead"),str) or numbered["lead"] not in ids:
         return blocked("malformed_candidate_catalogue")
     try:
         expanded=expand_observations(numbered)
