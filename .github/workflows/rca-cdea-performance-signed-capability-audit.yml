@@ -1,0 +1,145 @@
+name: Distinguish the delivered performance evidence from the native acquisition boundary
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-cdea-performance-signed-capability-audit.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    if: github.run_attempt == 1 && github.event.before == '711d0c7ee6662e2f9e28228f9c50632bccd2ea47' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Verify archive and summarize only receipt level diagnostic effects
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import json,os
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as Step
+          import route_paid_readback as archive
+          from diagnostic_isolation_probe import metadata_canary
+          from paired_cdea_development import install_denials
+          from cdea_online_state import OnlineLedger,MARKER
+          from cdea_diagnostic_goals import diagnostic_questions
+          from cdea_stagnation import _handoff_rows
+          from cdea_source_effect_contrast import contrast_updates
+          from native_progress import question_key
+          from native_main_experiment import ROOT
+          from native_baseline import native_module
+          from adapters import engine
+          assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          archive.SEALED_SHA="94dad6bc4f81202fd96f3c23dfcc26b28dc6a1ab7d8c047484752070ad90bdbf"
+          expected={"executed_request_path","path_scoped_network_delay","path_scoped_packet_loss_rate"}
+          projection=lambda frame:json.JSONDecoder().raw_decode(frame["projection"][len(MARKER):])[0] if frame["projection"].startswith(MARKER) else {}
+          with TemporaryDirectory() as tmp:
+              a=archive.unpack(Path(os.environ["RUNNER_TEMP"])/"route-paired-sealed/replay-complete.gpg",Path(tmp),
+                  os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE"))
+              plan=archive.read(a/"plan.json")
+              assert plan["plan_id"]=="249fa654cb4ead07b9f3686c912f02cf995052cca7ed3f19e16f86bb45adda64"
+              assert plan["code_revision"]=="c948df53bb29b5d779a59259ce2ca8e0a9124c04"
+              case="boutique/performance/24"
+              assert any(r["case"]==case and "native_cdea" in r["arms"] for r in plan["assignments"])
+              ap=a/case/"native_cdea"
+              result=archive.read(ap/"result.json")
+              trace=archive.read(ap/"trace.json")
+              obs=archive.read(ap/"observations.json")
+              exact=archive.read(ap/"ledger.json")
+              journal=[json.loads(l) for l in (ap/"model.jsonl").read_text().splitlines()]
+              online=result["online_evidence"]
+              frames=online["frames"]
+              semantics=online["semantic_shadow"]["frames"]
+              actions=online["state"]["A"]
+              assert len(frames)==len(journal)==len(trace["steps"])==len(semantics)==24
+              assert len(actions)==len(obs)==len(exact)
+              for rec,o,action in zip(exact,obs,actions,strict=True):
+                  assert rec["step"]==o["step"]==action["ref"] and rec["tool"]==o["tool"] and rec["args"]==o["arguments"]
+                  assert sha256((o["observation"] or "").encode()).hexdigest()==rec["observation_sha256"]
+              install_denials(ROOT)
+              native=native_module(ROOT)
+              delivered=[]
+              paused=[]
+              report=[]
+              with metadata_canary(ROOT/"benchmark"/case) as canary:
+                  registry=native.build_tool_registry(native.create_k8s_tools(str(ROOT/"benchmark"/case),
+                          system=native.TOOL_SYSTEM["boutique"],fault_category="performance"))
+                  with engine(ROOT) as runtime:
+                      ledger=OnlineLedger(trace["metadata"]["namespace"],runtime.component,runtime.component.load_rules())
+                      used=0
+                      seen=set()
+                      for i,(f,s,q,n) in enumerate(zip(frames,semantics,journal,trace["steps"],strict=True),1):
+                          assert q["status"]=="received" and q["prompt"]==n["prompt"]
+                          assert sha256(q["prompt"].encode()).hexdigest()==q["prompt_sha256"]==s["prompt_sha256"]
+                          assert f["projection"] in q["prompt"]
+                          data=projection(f)
+                          count=f["prefix"]
+                          assert used<=count<=len(obs)
+                          assert all(o["step"]<0 or o["step"]<i for o in obs[:count])
+                          new=obs[used:count]
+                          for o in new:
+                              ledger.append(Step(step_id=o["step"],action_type="tool",action_name=o["tool"],action_input=o["arguments"],observation=o["observation"],error=o["error"]))
+                              assert ledger.entries[-1]==exact[used]
+                              used+=1
+                          visible=set(s["visible_refs"])
+                          assert visible<={e["step"] for e in ledger.entries}
+                          typed=diagnostic_questions(ledger,registry)
+                          capability=[o for o in typed if expected<=set((o.get("observability") or {}).get("direct_discriminators",{}))]
+                          if f["mode"]=="pause_unchanged":
+                              paused.append(i)
+                          historical=data.get("synthesis_handoff") or {}
+                          if historical:
+                              delivered.append(dict(turn=i,raw_prompt_contains_handoff=True,
+                                  direct_unavailability_in_handoff=sorted({key for rr in historical.get("comparisons",[])
+                                           for key in (rr.get("capability_boundary") or {}).get("unavailable_in_validated_planner",[])}),
+                                  accepted_native_format=n["action_type"]!="invalid",native_action=archive.safe(n["action_type"])))
+                          # A current advisory is a shadow over actual receipts only.
+                          # No model reply is treated as an answer to the new advice.
+                          known=[str(q["observability"]["direct_discriminators"][x]) for q in capability for x in expected]
+                          keys={question_key(q) for q in capability}
+                          current=_handoff_rows(typed,keys,visible,ledger.evaluated,facts=ledger.state["F"]) if keys else {}
+                          progress=[dict(condition=condition,verdict=value) for c,_ in ledger.evaluated
+                                    if c.identity.partition("@")[0] in {"pod_network_delay","node_network_delay","pod_network_packet_loss","node_network_packet_loss"}
+                                    for condition in "ML" for value in [c.conditions[condition]] if value=="supported"]
+                          context=contrast_updates(ledger,visible,[dict(ref=o["step"]) for o in new],seen)
+                          if f["mode"]=="pause_unchanged" and capability:
+                              assert all(v=="no_validated_acquisition_path" for v in known)
+                          report.append(dict(turn=i,old_mode=f["mode"],network_questions=len(capability),
+                                 hypothetical_bound_advice=len(current),verified_path_mechanism_or_link=len(progress),
+                                 new_scoped_source_effect_context=len(context["rows"]),
+                                 qualified_visible_interpretations=len(s["proposals"])))
+              assert canary["label_read_attempts"]==canary["canary_leaks"]==canary["prompt_requests"]==0
+              print("CDEA_PERFORMANCE_NATIVE_BOUNDARY "+json.dumps(dict(case=case,actual_requests=24,
+                    pauses=paused,actual_historical_synthesis_delivery=delivered,current_evidence_only_shadow=report,
+                    armed_native_tool_names=sorted(registry),new_tool_dispatch=0,provider_calls=0,
+                    historical_reply_reused_in_changed_prompt=False,official_score_modified=False,
+                    no_validated_path_is_not_benchmark_global_impossibility=True),sort_keys=True))
+          PY
+      - name: Clear sealed scratch copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
