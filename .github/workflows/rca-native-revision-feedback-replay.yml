@@ -1,0 +1,215 @@
+name: Replay a malformed redraft through original and fixed native runtimes
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-native-revision-feedback-replay.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == 'cb35877f7f6e7fe0b762e50e4324bc9ef29084ff' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [past, fixed]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ matrix.version == 'past' && '518d914f7e6ee1dcdefeef5c5a3bcfd51e580d88' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49322628423'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+          EXPECT_REPAIR_PERSISTENCE: ${{ matrix.version }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="655d4e38ed7128c6338e4af15aba65ccc070d15a54e84ff51d5b4a230aee784b"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==2 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from native_main_experiment import ROOT,arm_record
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary,guarded_completion,verify_isolation
+          from contextlib import redirect_stdout,redirect_stderr
+          from io import StringIO
+          from unittest.mock import patch
+          from copy import deepcopy
+          import native_treatment as native
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          class Boundary(BaseException):
+              pass
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              a=extract(d/"complete","replay-complete","ee6c964b7faee78d5d38b691767f488729a47492bcd9c3e655a8b01bfed0e6b3",2)
+              case="boutique/codedefect/21"
+              plan=read(a/"plan.json")
+              ap=a/case/"native_cdea_asrs"
+              cdea=a/case/"native_cdea"
+              install_denials(ROOT)
+              assert arm_record(ap,case,"native_cdea_asrs",plan)["status"]=="accept"
+              assert arm_record(cdea,case,"native_cdea",plan)["status"]=="accept"
+              good=json.loads(read(ap/"trace.json")["final_answer"])
+              wrong=json.loads(read(cdea/"trace.json")["final_answer"])
+              assert identity(good["top_3_predictions"][0])!=identity(wrong["top_3_predictions"][0])
+              assert identity(good["top_3_predictions"][0])[1]==identity(wrong["top_3_predictions"][0])[1]
+              ledger=read(ap/"ledger.json")
+              records=[json.loads(x) for x in (ap/"model.jsonl").read_text().splitlines()]
+              assert len(records)==5 and records[-1]["request_kind"]=="performance_semantic_shadow"
+              assert all(r["status"]=="received" and sha256(r["prompt"].encode()).hexdigest()==r["prompt_sha256"] for r in records)
+              events=read(ap/"reviews.json")
+              assert len(events)==1 and not events[0]["strict_followups"] and events[0]["round"]==4
+              expected_persistent=os.environ["EXPECT_REPAIR_PERSISTENCE"]=="fixed"
+              checked={"pre_submit_prompts":0,"semantic_exact":False,"draft_substitutions":0,"native_events":[],
+                       "synthetic_invalid_replies":0}
+              bef=native.ExecutionHooks.before_action
+              aft=native.ExecutionHooks.after_action
+              def before(self,state,action_name,action_input):
+                  name,inputs=bef(self,state,action_name,action_input)
+                  if name=="Submit" and not checked["draft_substitutions"]:
+                      assert inputs["top_3_predictions"]==good["top_3_predictions"]
+                      assert checked["pre_submit_prompts"]==4 and not checked["semantic_exact"]
+                      assert self.hooks.ledger.entries==ledger
+                      checked["draft_substitutions"]+=1
+                      return name,deepcopy(wrong)
+                  return name,inputs
+              def after(self,state,step):
+                  result=aft(self,state,step)
+                  if step.action_type=="submit" and self.hooks.events:
+                      e=self.hooks.events[-1]
+                      alt=e.get("semantic_redraft") or {}
+                      chosen=good["top_3_predictions"][0]
+                      checked["native_events"].append(dict(deferred=e.get("review_phase")=="deferred_semantic_candidate_revision",
+                          comparison_bound=alt.get("packet_id")==records[-1]["packet_id"],
+                          observed_alt_equals_scored_joint=alt.get("candidate")==chosen["root_cause"]+"@"+chosen["fault_object"],
+                          held_native_not_submitted=getattr(result,"action_type",None)!="submit" or bool(getattr(result,"error",None)),
+                          strict_followups=len(e.get("strict_followups") or []),
+                          numbered_attempts=len(e.get("review_attempts") or []),
+                          case_ledger_still_identical=self.hooks.ledger.entries==ledger))
+                  return result
+              def completion(**kwargs):
+                  assert kwargs.get("model")==plan["model"] and kwargs.get("temperature")==plan["temperature"]
+                  req=kwargs["messages"][0]["content"]
+                  i=checked["pre_submit_prompts"]+int(checked["semantic_exact"])
+                  if i==5:
+                      assert all(req!=r["prompt"] for r in records)
+                      if checked["synthetic_invalid_replies"]==0:
+                          checked["new_prompt_mentions_comparator"]=(
+                              "candidate-blind source/effect comparison favors a different code mechanism" in req)
+                          checked["synthetic_invalid_replies"]=1
+                          synthetic=dict(prompt_tokens=1,completion_tokens=1,total_tokens=2)
+                          return Step(choices=[Step(message=Step(content="Malformed synthetic replay reply; no action block."),
+                                finish_reason="stop")],
+                                usage=Step(prompt_tokens=1,completion_tokens=1,model_dump=lambda **unused:synthetic),
+                                model=plan["model"],id="offline-invalid-redraft-do-not-score")
+                      checked["first_unanswered_request"]=7
+                      checked["historical_repair_still_visible"]=(
+                          "## ASRS held comparison after invalid draft output" in req)
+                      checked["parse_repair_present"]="## ASRS native output protocol" in req
+                      checked["prefix_has_review_not_authorization"]=(
+                          "previous_comparison_not_new_evidence_or_approval" in req)
+                      raise Boundary()
+                  expected=records[i]
+                  if req!=expected["prompt"]:
+                      checked["first_changed_request"]=i+1
+                      checked["changed_at_semantic_comparison"]=i==4
+                      raise Boundary()
+                  if i<4:
+                      checked["pre_submit_prompts"]+=1
+                  else:
+                      checked["semantic_exact"]=True
+                  return Step(choices=[Step(message=Step(content=expected["text"]),finish_reason=expected["finish_reason"])],
+                       usage=Step(prompt_tokens=expected["usage"]["prompt_tokens"],completion_tokens=expected["usage"]["completion_tokens"],
+                                  model_dump=lambda **unused:expected["usage"]),
+                       model=expected["model"],id=expected["response_id"])
+              os.environ["RCA_CAPTURE_MODEL_PROMPTS"]="1"
+              with redirect_stdout(StringIO()),redirect_stderr(StringIO()):
+                  with metadata_canary(ROOT/"benchmark"/case) as isolation:
+                      sdk=Step(chat=Step(completions=Step(create=guarded_completion(completion,isolation))))
+                      try:
+                          with patch.object(native.ExecutionHooks,"before_action",before),patch.object(native.ExecutionHooks,"after_action",after):
+                              result=native.execute(ROOT,case,d/"fork",cdea=True,asrs=True,settings=plan["settings"],
+                                  model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                                  shared_output_protocol=plan.get("shared_output_protocol",False),best_effort=True,
+                                  adaptive_review=True,joint_review=True,bounded_code_review=True,selective_review=True,
+                                  stateful_cdea=plan.get("stateful_cdea",False))
+                      except Boundary:
+                          result=None
+                  verify_isolation(isolation)
+              if "first_changed_request" not in checked:
+                  assert checked["pre_submit_prompts"]==4 and checked["semantic_exact"]
+                  assert checked["draft_substitutions"]==1 and checked["first_unanswered_request"]==7
+                  assert checked["native_events"]==[dict(deferred=True,comparison_bound=True,
+                       observed_alt_equals_scored_joint=True,held_native_not_submitted=True,strict_followups=0,
+                       numbered_attempts=0,case_ledger_still_identical=True)]
+                  assert checked["new_prompt_mentions_comparator"] and checked["synthetic_invalid_replies"]==1
+                  assert checked["historical_repair_still_visible"] is expected_persistent
+                  assert checked["parse_repair_present"] is expected_persistent
+                  assert checked["prefix_has_review_not_authorization"] is expected_persistent
+              line("ASRS_NATIVE_REPAIR_PERSISTENCE",dict(**checked,expected_persistent=expected_persistent,new_provider_calls=0,new_native_submission=False,
+                   altered_draft_is_controlled_counterfactual=True,source_archive_untouched=True))
+          PY
