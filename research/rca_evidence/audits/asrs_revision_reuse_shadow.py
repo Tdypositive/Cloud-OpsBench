@@ -19,9 +19,9 @@ def make_ticket(issued,ledger):
     suggestion=issued.get("semantic_redraft") or {}
     comparison=issued.get("performance_semantic_shadow") or {}
     lead=issued.get("lead_candidate") or {}
-    if not all(isinstance(lead.get(k),str) and lead[k] for k in ("root_cause","fault_object")):
-        return None
     if not all(isinstance(z,dict) for z in (suggestion,comparison,lead)):
+        return None
+    if not all(isinstance(lead.get(k),str) and lead[k] for k in ("root_cause","fault_object")):
         return None
     cause=comparison.get("selected_cause")
     obj=lead["fault_object"]
