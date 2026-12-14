@@ -1,0 +1,177 @@
+name: Reproduce code-defect wire halt without Qwen or duplicate spend
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-unstarted-wire-forensics.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == '34c82b72dd9a4cf4c33a96533ad4b4b1df4e2005' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code 50474b1917c854513edf431d38a2cadcfaeb3b00 HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49286748719'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Replay only archived replies; test the unreserved eighth payload offline
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/preflight
+          python - <<'PY'
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,sys,tarfile
+          from native_main_experiment import ROOT
+          from contextlib import redirect_stdout,redirect_stderr
+          from types import SimpleNamespace as NS
+          from asrs_draft_score import terminal_draft
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          from experiment_execution import model_accounting
+          
+          plan_id="d0bdcee74f98d0d24193744408f46349b49d0b60c902b9d04bd9308903a92027"
+          scope="boutique/codedefect/47"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def safe(s):
+              return s if isinstance(s,str) and re.fullmatch(r"[A-Za-z0-9_]{1,100}",s) else None
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==3 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          from paired_cdea_development import install_denials
+          from native_treatment import execute
+          from continuous_stage import stage,FIRST_TERMINAL_PREFIX
+          
+          def main():
+              assert not any(os.environ.get(v) for v in ("OPENAI_API_KEY","DASHSCOPE_API_KEY","RCA_API_KEY","CDEA_PROVIDER_SECRET"))
+              with TemporaryDirectory() as folder:
+                  tmp=Path(folder)
+                  saved=extract(tmp/"saved","replay-interrupted","3773d0c568ac510f91a5b8c02f269258aafc1c3923888df43eadc556b1b9109c",1)
+                  plan=read(saved/"plan.json")
+                  arm="native_cdea_asrs"
+                  original=saved/scope/arm
+                  recs=[json.loads(l) for l in (original/"model.jsonl").read_text().splitlines()]
+                  assert len(recs)==8 and all(x["status"]=="received" for x in recs[:7]) and recs[-1]["status"]=="api_rejected"
+                  assert recs[-1]["http_status"]==429
+                  ledger_doc=read(ROOT/".github/rca-pilot-ledger/continuous-20261214-1953.json")
+                  batch=ledger_doc["batches"][-1]
+                  assert batch["identity"]["run"]=="49286748719" and len(batch["rows"])==7 and all(r["settled"] for r in batch["rows"])
+                  assert all(row["charge"]==x["usage"]["total_tokens"]+x["usage"]["completion_tokens_details"]["reasoning_tokens"] for row,x in zip(batch["rows"],recs[:7],strict=True))
+                  d=tmp/"staged"
+                  stage(plan,d,"rca-continuous-unstarted-release.yml",FIRST_TERMINAL_PREFIX)
+                  sys.path.insert(0,str(d))
+                  from route_cdea_live_guard import Ledger, FixtureCAS, Denied
+                  from night_asrs_review_wire import normalize
+                  store=FixtureCAS()
+                  ledger=Ledger(store,plan,limit=30_000_000,run="offline",attempt=1)
+                  ledger.claim()
+                  index=ledger.begin((scope,arm))
+                  certified=[]
+                  call_shape=[]
+                  last={}
+                  snames={"Thought","Action","Action Input"}
+                  def fake(**payload):
+                      i=len(call_shape)
+                      if i>=len(recs):
+                          raise Denied("Offline fixture ended")
+                      row=recs[i]
+                      messages=payload.get("messages") or []
+                      assert isinstance(messages,list) and len(messages)==1
+                      prompt=messages[0]["content"]
+                      agrees=sha256(prompt.encode()).hexdigest()==row["prompt_sha256"]
+                      shape=dict(round=i+1,recorded_kind=safe(row.get("request_kind")),recorded_prompt_match=agrees,
+                          fields=sorted(payload),max_tokens=payload.get("max_tokens"),max_completion_tokens=payload.get("max_completion_tokens"),
+                          response_format_json_object=payload.get("response_format")=={"type":"json_object"},size_bytes=len(prompt.encode()))
+                      call_shape.append(shape)
+                      if not agrees:
+                          last.update(outcome="fixed_prefix_diverged")
+                          raise Denied("Offline prefix did not match")
+                      def send(request):
+                          certified.append(i+1)
+                          if row["status"]!="received":
+                              last.update(outcome="static_guard_admitted_no_reproduction",normalized_fields=sorted(request))
+                              raise Denied("Offline boundary, do not bill")
+                          return dict(model=row["model"],usage=row["usage"])
+                      try:
+                          guard_result=ledger.account(index,payload,send,retry_count="0")
+                      except Denied as error:
+                          if not last:
+                              known={"Unrecognized request shape","Request differs from frozen diagnostic route","Review alias rejected before reservation",
+                                  "Identical review request already attempted","Retry, inactive arm, or unresolved request",
+                                  "Incomplete or unexpected usage/response; full reservation retained","Invalid ledger state"}
+                              last.update(outcome="reproduced_guard_denial",reason=str(error) if str(error) in known else type(error).__name__)
+                              try:
+                                  fixed=normalize(payload,arm)
+                                  shape["normalized_fields"]=sorted(fixed)
+                              except ValueError:
+                                  shape["normalized_fields"]=None
+                          raise
+                      return NS(id=row["response_id"],model=row["model"],usage=NS(model_dump=lambda **_:guard_result["usage"]),
+                            choices=[NS(finish_reason=row["finish_reason"],message=NS(content=row["text"]))])
+                  install_denials(ROOT)
+                  with (tmp/"private").open("x") as f,redirect_stdout(f),redirect_stderr(f):
+                      sdk=NS(chat=NS(completions=NS(create=fake)))
+                      result=execute(ROOT,scope,tmp/"out",cdea=True,asrs=True,settings=plan["settings"],model=plan["model"],
+                        temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,shared_output_protocol=plan["shared_output_protocol"],
+                        stateful_cdea=True,best_effort=True,adaptive_review=True,joint_review=True,bounded_code_review=True,selective_review=True)
+                  line("CASE47_WIRE_AUDIT",dict(provider_calls=0,recorded_requests=len(recs),real_reservations=len(batch["rows"]),
+                      prior_append_only=True,last=last,wire=call_shape,fixture_admitted_ordinals=certified,terminal=safe(result["status"])))
+                  assert len(call_shape)==8 and all(row["recorded_prompt_match"] for row in call_shape)
+          
+          if __name__=="__main__":
+              try: main()
+              except Exception as e:
+                  import traceback
+                  sys.exit("CASE47_AUDIT_ABORT "+json.dumps(dict(kind=type(e).__name__,frames=[(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(e.__traceback__)])))
+          PY
