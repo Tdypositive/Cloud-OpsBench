@@ -1,4 +1,4 @@
-name: Check native endpoint and caller evidence reachability for named target mapping
+name: Classify the scoped endpoint snapshot returned by native tools
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '2515aa0c3272240dc500e39bd65e2be88d7bb2f2' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'f505d5555f08272e02e1a05aa06d16b0f8567bfc' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -109,11 +109,21 @@ jobs:
                   for kind in ("endpoints","endpointslices"):
                       get=k.GetResources(kind,namespace=ledger.namespace,name=target)
                       describe=k.DescribeResource(kind,target,ledger.namespace)
+                      def table_state(text):
+                          if base_status(text)!="recorded_text": return "unverified"
+                          lines=text.strip().splitlines()
+                          if not lines or lines[0].split()!=["NAME","ENDPOINTS","AGE"]: return "other_header"
+                          matches=[l.split() for l in lines[1:] if l.split()[:1]==[target]]
+                          if len(matches)!=1 or len(matches[0])!=3: return "unexpected_exact_row"
+                          value=matches[0][1]
+                          if value=="<none>":return "explicit_empty_endpoint_field"
+                          from cdea_backend_routes import endpoint_list
+                          return "numeric_address_field" if endpoint_list(value) else "other_value"
                       scoped_table=lambda text:isinstance(text,str) and any(l.split()[:1]==[target] and len(l.split())>1 for l in text.splitlines())
-                      probes.append(dict(kind=kind,get_status=base_status(get),describe_status=base_status(describe),
+                      probes.append(dict(kind=kind,get_status=base_status(get),describe_status=base_status(describe),endpoint_table_state=table_state(get),
                           table_same_object_row=scoped_table(get) if base_status(get)=="recorded_text" else False,
                           same_object_header=(base_status(describe)=="recorded_text" and
-                              bool(re.search(r"(?m)^Name:\\s+"+re.escape(target)+r"\\s*$",describe)))))
+                              bool(re.search(r"(?m)^Name:\s+"+re.escape(target)+r"\s*$",describe)))))
               result=dict(case=case,provider_calls=0,probes=probes,scope="exact_named_native_queries_not_presence_or_absence_proof")
               line("NAMED_ROUTE_REACHABILITY",result)
           from evidence_ledger import EvidenceLedger
