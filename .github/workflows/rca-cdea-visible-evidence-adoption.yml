@@ -1,0 +1,151 @@
+name: Audit when matched source and runtime evidence reached the diagnostic model
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-cdea-visible-evidence-adoption.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == 'b4aabcc48af043b7307b6cd11459e97c6f3a7a7f' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49322628423'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="655d4e38ed7128c6338e4af15aba65ccc070d15a54e84ff51d5b4a230aee784b"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==2 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from native_main_experiment import ROOT,arm_record
+          from paired_cdea_development import install_denials
+          from cdea_fixed_prefix_replay import verified_receipts
+          from evidence_ledger import EvidenceLedger
+          from asrs_code_defect import code_conditions
+          from code_semantic_review import prepare_packet
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          install_denials(ROOT)
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              a=extract(d/"complete","replay-complete","ee6c964b7faee78d5d38b691767f488729a47492bcd9c3e655a8b01bfed0e6b3",2)
+              case="boutique/codedefect/21"
+              plan=read(a/"plan.json")
+              for arm in ("native_cdea","native_cdea_asrs"):
+                  ap=a/case/arm
+                  assert arm_record(ap,case,arm,plan)["status"]=="accept"
+                  result=read(ap/"result.json")
+                  trace=read(ap/"trace.json")
+                  rows,observations=verified_receipts(ap)
+                  ledger=EvidenceLedger(trace["metadata"]["namespace"])
+                  for row,o in zip(rows,observations,strict=True):
+                      ledger.append(Step(step_id=o["step"],action_type="tool",action_name=o["tool"],
+                                     action_input=o["arguments"],observation=o["observation"],error=o["error"]))
+                      assert ledger.entries[-1]==row
+                  c,info=code_conditions(ledger,result["predictions"][0],observable=True)
+                  packet=prepare_packet(ledger,c,info)["packet"]
+                  assert packet and len(packet["sources"])==2 and len(packet["effects"])==3
+                  src={x["ref"] for x in packet["sources"]}
+                  effect={x["ref"] for x in packet["effects"] if x.get("effect_eligible")}
+                  assert src and effect
+                  journal=[json.loads(s) for s in (ap/"model.jsonl").read_text().splitlines()]
+                  requests=[q for q in journal if q.get("request_kind")!="performance_semantic_shadow"]
+                  frames=result["online_evidence"]["semantic_shadow"]["frames"]
+                  assert len(frames)==len(requests)
+                  trace_steps=trace["steps"]
+                  assert len(trace_steps)==len(frames)
+                  first_all=None
+                  rounds=[]
+                  for f,q,s in zip(frames,requests,trace_steps,strict=True):
+                      assert f["step"]==s["step_id"] and f["prompt_sha256"]==q["prompt_sha256"]==sha256(q["prompt"].encode()).hexdigest()
+                      visible=set(f["visible_refs"])
+                      def material_exact(ref):
+                          raw=ledger.raw(ref)
+                          assert isinstance(raw,str) and raw
+                          content=q["prompt"]
+                          return raw in content or json.dumps(raw,ensure_ascii=False)[1:-1] in content
+                      # Presence of indexed receipts and raw prompt bytes are
+                      # separate checks. Evidence is never inferred from names.
+                      actual_src={ref for ref in src&visible if material_exact(ref)}
+                      actual_effect={ref for ref in effect&visible if material_exact(ref)}
+                      if actual_src==src and actual_effect==effect and first_all is None:
+                          first_all=f["step"]
+                      rounds.append(dict(step=f["step"],action_type=safe(s["action_type"],{"tool","submit","internal","invalid"}),
+                             source_visible=len(src&visible),source_exact_full_payload=len(actual_src),
+                             effect_visible=len(effect&visible),effect_exact_full_payload=len(actual_effect),
+                             offered_handles=f["offered_evidence_spans"],
+                             visible_qualified_proposals=len(f["proposals"]),
+                             proposal_marker=f["proposal_block_present"]))
+                  line("CDEA_MATCHED_VISIBLE_EVIDENCE",dict(arm=arm,comparative_source_refs=len(src),
+                       comparative_eligible_effect_refs=len(effect),first_all_byte_checked=first_all,
+                       model_requests=len(journal),diagnostic_rounds=rounds,
+                       provider_calls=0,model_attribution_not_inferred=True))
+          PY
