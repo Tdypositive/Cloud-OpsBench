@@ -1,0 +1,176 @@
+name: Verify actual source-rule activation and ASRS handling of correct frozen drafts
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-fresh-pair-trigger-joint-audit.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == 'd08a9391e0efc15f0aa8abcad4574962c44b7bd5' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code fc7844f3bdd6cffe6aea3f138454863ffc42fb53 HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49294531557'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Replay both actual CDEA journals and check the joint gate without new model calls
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/preflight
+          python - <<'PY'
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,sys,tarfile
+          from native_main_experiment import ROOT
+          from asrs_runtime_audit import summarize_events
+          from asrs_draft_score import terminal_draft
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          from experiment_execution import model_accounting
+          
+          plan_id="19660618c96846f055d6b9a416996bc024582096c0ece0b37ea990a46907ca75"
+          scope="boutique/codedefect/47"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def safe(s):
+              return s if isinstance(s,str) and re.fullmatch(r"[A-Za-z0-9_]{1,100}",s) else None
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from contextlib import redirect_stdout,redirect_stderr,nullcontext
+          from types import SimpleNamespace as NS
+          from unittest.mock import patch
+          from paired_cdea_development import install_denials
+          from native_treatment import execute
+          
+          def replay(out,case,plan,rows,mode):
+              prompts=[]
+              unscripted=[]
+              maximum=plan["settings"]["diagnostic_tokens"]
+              def fake(**payload):
+                  assert payload["model"]==plan["model"] and payload["temperature"]==plan["temperature"]
+                  ceiling=payload.get("max_tokens",payload.get("max_completion_tokens"))
+                  if ceiling!=maximum or len(prompts)>=len(rows):
+                      unscripted.append("structured_review" if ceiling==plan["settings"]["review_tokens"] else "fresh_diagnostic")
+                      raise RuntimeError("No recorded offline response; not a provider failure")
+                  ordinal=len(prompts)
+                  prompts.append(payload["messages"][0]["content"])
+                  x=rows[ordinal]
+                  return NS(id=x["response_id"],model=x["model"],usage=NS(model_dump=lambda **_:x["usage"]),
+                      choices=[NS(finish_reason=x["finish_reason"],message=NS(content=x["text"]))])
+              sdk=NS(chat=NS(completions=NS(create=fake)))
+              combined=mode=="combined"
+              with (out.parent/"worker.private").open("a") as log,redirect_stdout(log),redirect_stderr(log):
+                  with patch("cdea_diagnostic_goals.local_code_effect_scopes",return_value=set()) if mode=="old" else nullcontext():
+                      result=execute(ROOT,case,out,cdea=True,asrs=combined,settings=plan["settings"],model=plan["model"],
+                          temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,stateful_cdea=True,
+                          shared_output_protocol=plan["shared_output_protocol"],best_effort=combined,adaptive_review=combined,
+                          joint_review=combined,bounded_code_review=combined,selective_review=combined)
+              return result,read(out/"ledger.json"),read(out/"trace.json")["steps"],read(out/"reviews.json"),prompts,unscripted
+          
+          def main():
+              with TemporaryDirectory() as folder:
+                  tmp=Path(folder)
+                  saved=extract(tmp/"done","replay-complete","400ce126b0944aa10bddeb10d53ef5bcd3e7fa315d617a185233a2a7be5b083e",4)
+                  plan=read(saved/"plan.json")
+                  assert {x["case"] for x in plan["assignments"]}=={"boutique/codedefect/10","boutique/codedefect/93"}
+                  install_denials(ROOT)
+                  for assignment in plan["assignments"]:
+                      case=assignment["case"]
+                      d=saved/case/"native_cdea"
+                      rows=[json.loads(l) for l in (d/"model.jsonl").read_text().splitlines()]
+                      trace=read(d/"trace.json")["steps"]
+                      expected_ledger=read(d/"ledger.json")
+                      assert all(row["status"]=="received" and row["prompt"]==step["prompt"] and
+                         sha256(step["prompt"].encode()).hexdigest()==row["prompt_sha256"] for row,step in zip(rows,trace,strict=True))
+                      parent=tmp/case.rsplit("/",1)[1]
+                      parent.mkdir(mode=0o700)
+                      new=replay(parent/"new",case,plan,rows,"new")
+                      old=replay(parent/"old",case,plan,rows,"old")
+                      combined=replay(parent/"combined",case,plan,rows,"combined")
+                      assert new[4]==[r["prompt"] for r in rows] and new[1]==expected_ledger
+                      assert len(old[4])==len(combined[4])==len(rows)
+                      def tools(steps):
+                          return [(t["action_name"],t["action_input"],t["observation"],t["error"]) for t in steps if t["action_type"]=="tool"]
+                      assert tools(new[2])==tools(old[2])==tools(trace)
+                      sig=lambda e:(e["tool"],json.dumps(e["args"],sort_keys=True),e["status"],e["observation_sha256"])
+                      old_source={sig(x) for x in old[1] if x["step"]<0 and x["tool"]=="GetSourceCode"}
+                      new_source={sig(x) for x in new[1] if x["step"]<0 and x["tool"]=="GetSourceCode"}
+                      verdict=summarize_events(combined[3])
+                      expected_identity=new[0]["predictions"][0]
+                      reviewed_draft,_=terminal_draft(combined[0],combined[3])
+                      diagnostic_identity=lambda p:(p.get("root_cause"),p.get("fault_object"))
+                      early=input_changed=len(old[4])!=len(new[4]) or old[4]!=new[4]
+                      line("FRESH_CDEA_CAUSAL_ABLATION",dict(case=case,observed_cdea_prompts_exact=True,old_and_new_same_replies=len(rows),
+                          patched_rule_changed_prompt=input_changed,old_auto_sources=len(old_source),new_auto_sources=len(new_source),
+                          omitted_sources=len(old_source-new_source),added_sources=len(new_source-old_source),
+                          all_auto_receipts_equal=[sig(e) for e in old[1] if e["step"]<0]==[sig(e) for e in new[1] if e["step"]<0],
+                          prompt_byte_delta=sum(len(p.encode()) for p in new[4])-sum(len(p.encode()) for p in old[4]),
+                          no_provider_calls=True,official_score_created=False))
+                      line("FRESH_ASRS_FIXED_DRAFT_TEST",dict(case=case,recorded_cdea_num_replies=len(rows),
+                          initial_tool_actions_same=tools(combined[2])[:len(tools(trace))]==tools(trace),
+                          observed_ledger_same=[sig(e) for e in combined[1] if e["status"]=="observed"]==[sig(e) for e in new[1] if e["status"]=="observed"],
+                          terminal=safe(combined[0].get("status")),blocked_on_unrecorded_followup=combined[5],
+                          accepted_unchanged_lead=bool(combined[0]["predictions"] and diagnostic_identity(combined[0]["predictions"][0])==diagnostic_identity(expected_identity)),
+                          terminal_draft_matches_original=bool(reviewed_draft and diagnostic_identity(reviewed_draft)==diagnostic_identity(expected_identity)),
+                          gate=verdict,last_safe_phase=safe((combined[3][-1] if combined[3] else {}).get("review_phase")),
+                          no_provider_calls=True,official_score_created=False))
+          
+          if __name__=="__main__":
+              try: main()
+              except Exception as e:
+                  import traceback
+                  sys.exit("FRESH_PAIR_AUDIT_ABORT "+json.dumps(dict(kind=type(e).__name__,frames=[(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(e.__traceback__)])))
+          PY
