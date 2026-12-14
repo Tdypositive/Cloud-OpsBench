@@ -1,0 +1,144 @@
+name: Audit the first paired ASRS gain without new model calls
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-asrs-21-mechanism.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '716cca521739094552a77ba99cb1993126ea87f9' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49322628423'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="655d4e38ed7128c6338e4af15aba65ccc070d15a54e84ff51d5b4a230aee784b"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==2 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from native_main_experiment import ROOT, arm_record
+          from paired_cdea_development import install_denials
+          from collections import Counter
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          batch=read(ROOT/".github/rca-pilot-ledger/continuous-20261214-1953.json")["batches"][-1]
+          assert batch["identity"]["plan"]==plan_id and batch["identity"]["run"]=="49322628423"
+          assert len(batch["rows"])==10 and all(r["settled"] is True for r in batch["rows"])
+          assert sum(r["charge"] for r in batch["rows"])==126687
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              a=extract(d/"complete","replay-complete","ee6c964b7faee78d5d38b691767f488729a47492bcd9c3e655a8b01bfed0e6b3",2)
+              case="boutique/codedefect/21"
+              plan=read(a/"plan.json")
+              install_denials(ROOT)
+              baseline=a/case/"native_cdea"
+              combined=a/case/"native_cdea_asrs"
+              accepted={}
+              for ap,arm in [(baseline,"native_cdea"),(combined,"native_cdea_asrs")]:
+                  assert arm_record(ap,case,arm,plan)["status"]=="accept"
+                  accepted[arm]=identity(read(ap/"result.json")["predictions"][0])
+              control=accepted["native_cdea"]
+              correct=accepted["native_cdea_asrs"]
+              assert control!=correct
+              def kind(x):
+                  x=identity(x) if isinstance(x,dict) else (None,None)
+                  return "matches_scored_joint" if x==correct else "matches_scored_cdea" if x==control else "another_candidate" if all(x) else "unavailable"
+              for ap,arm in [(baseline,"native_cdea"),(combined,"native_cdea_asrs")]:
+                  events=read(ap/"reviews.json") if (ap/"reviews.json").is_file() else []
+                  observations=read(ap/"observations.json")
+                  journal=[json.loads(s) for s in (ap/"model.jsonl").read_text().splitlines()]
+                  checks=[]
+                  for e in events:
+                      assert isinstance(e,dict)
+                      shadow=e.get("performance_semantic_shadow") or {}
+                      gate=e.get("asrs_decision") or {}
+                      before=e.get("lead_candidate") or {}
+                      event_key=gate.get("proposed")
+                      conditions=(gate.get("conditions") or {}).get(event_key) or {}
+                      checks.append(dict(round=e.get("round"),phase=safe(e.get("review_phase"),{"reuse_validated_comparison","follow_missing","local_accept","post_followup","submit"}),
+                                  proposal=kind(before),
+                                  matches_native_submit=identity(before)==accepted[arm],
+                                  decision=safe(e.get("decision"),{"accept","abstain","verify","continue","follow_up"}),
+                                  conditions={k:safe(v,{"supported","unknown","conflict","refuted"}) for k,v in conditions.items() if k in "BMLX"},
+                                  comparison=safe(shadow.get("comparative_verdict"),{"code_more_supported","alternative_more_supported","undetermined"}),
+                                  binding_only_refresh=bool(e.get("binding_review_refresh")),
+                                  strict_followups=[safe((r.get("action") or {}).get("tool"),{"DescribeResource","GetRecentLogs","GetSourceCode","GetAppYAML","GetResources","GetErrorLogs"}) for r in e.get("strict_followups") or []],
+                                  numbered_reviews=len(e.get("review_attempts") or [])))
+                  line("ASRS_GAIN_TRACE",dict(arm=arm,final=kind(dict(zip(("root_cause","fault_object"),accepted[arm]))),
+                      matching_object=control[1]==correct[1],
+                      receipt_sequence=[dict(ref=r["step"],tool=safe(r["tool"],{"GetAlerts","DescribeResource","GetRecentLogs","GetSourceCode","GetAppYAML","GetResources","ListCodeFiles","GetErrorLogs"})) for r in observations],
+                      gate_history=checks,
+                      exact_request_hashes=sum(isinstance(r.get("prompt"),str) and sha256(r["prompt"].encode()).hexdigest()==r.get("prompt_sha256") for r in journal),
+                      call_kinds=dict(Counter(safe(r.get("request_kind"),{"performance_semantic_shadow","diagnostic"}) for r in journal)),
+                      provider_calls=0))
+          PY
