@@ -193,6 +193,67 @@ def service_port(raw):
     return int(p[1]), int(t[1]), t[2]
 
 
+
+def declared_named_target(ledger, service, app, pod_labels):
+    """Compare a named Service target to the bound Deployment template only.
+
+    Names resolve against container name+protocol declarations, not the
+    numeric Ready probe. This does not determine effective Pod ports,
+    endpoint membership, listener existence, or incident request impact.
+    """
+    offered = re.fullmatch(r"(?:\S+\s+)?(\d+)/(TCP|UDP|SCTP)", top_field(service, "Port") or "")
+    requested = re.fullmatch(r"([a-z0-9](?:[a-z0-9-]{0,13}[a-z0-9])?)/(TCP|UDP|SCTP)",
+                             top_field(service, "TargetPort") or "")
+    if (not offered or not requested or not 0 < int(offered[1]) <= 65535
+            or offered[2] != requested[2] or not re.search("[a-z]", requested[1])
+            or "--" in requested[1]):
+        return "outside_scope", None
+    manifests = [(e["step"], raw) for e,raw in observed_rows(ledger)
+                 if e["tool"] == "GetAppYAML" and e["args"] == {"app_name": app}]
+    if not manifests:
+        return "deployment_template_unobserved", None
+    ref, raw = same_read(manifests)
+    spec = deployment_manifest(raw, ledger.namespace, app) if isinstance(raw, str) else None
+    template = spec.get("template") if isinstance(spec, dict) else None
+    meta = template.get("metadata") if isinstance(template, dict) else None
+    labels = meta.get("labels") if isinstance(meta, dict) else None
+    p = template.get("spec") if isinstance(template, dict) else None
+    if (not isinstance(labels, dict) or not labels or not pod_labels
+            or not all(isinstance(k,str) and isinstance(v,str) and pod_labels.get(k) == v
+                       for k,v in labels.items()) or not isinstance(p,dict)):
+        return "template_scope_unverified", None
+    containers, init = p.get("containers"), p.get("initContainers", [])
+    if (not isinstance(containers,list) or not containers or not isinstance(init,list)
+            or not all(isinstance(c,dict) for c in containers + init)):
+        return "template_inventory_unverified", None
+    relevant = containers + [c for c in init if c.get("restartPolicy") == "Always"]
+    names, found = set(), False
+    for c in relevant:
+        ports = c.get("ports", [])
+        if not isinstance(ports,list):
+            return "template_inventory_unverified", None
+        for item in ports:
+            if (not isinstance(item,dict) or type(item.get("containerPort")) is not int
+                    or not 0 < item["containerPort"] <= 65535
+                    or item.get("protocol","TCP") not in {"TCP","UDP","SCTP"}):
+                return "template_inventory_unverified", None
+            name = item.get("name", "")
+            if not isinstance(name,str):
+                return "template_inventory_unverified", None
+            if name:
+                if name in names:
+                    return "template_inventory_unverified", None
+                names.add(name)
+            found = found or (name == requested[1] and item.get("protocol","TCP") == requested[2])
+    if found:
+        return "template_name_and_protocol_match", ref
+    # A matching name with another protocol remains a separate protocol
+    # comparison. An empty named-port inventory has no contrasting binding.
+    if requested[1] in names or not names:
+        return "no_distinct_named_port_contrast", ref
+    return "named_target_not_declared_by_template", ref
+
+
 def service_conditions(ledger, proposal):
     cause, target = proposal["root_cause"], proposal["fault_object"]
     ident = f"{cause}@{target}"
@@ -323,6 +384,20 @@ def service_conditions(ledger, proposal):
                                    "captured_configuration_not_request_failure_or_history"]}
             if dst != backend_port:
                 info["link_limit"] = "alternative_target_listener_not_independently_excluded"
+    if cause == PORT and matched:
+        named_status, template_ref = declared_named_target(ledger,service,app,pod_labels)
+        if named_status != "outside_scope":
+            info["named_target_status"] = named_status
+        if named_status == "deployment_template_unobserved" and not any(
+            e["tool"] == "GetAppYAML" and e["args"].get("app_name") == app for e in ledger.entries
+        ):
+            info["next_checks"] = [check("GetAppYAML", {"app_name": app}, service_ref,
+                "The bound workload template lacks the named Service port.",
+                "The template declares the named destination, or does not resolve the claim.")]
+            info["next_check_obligations"] = ["M"]
+        if named_status == "named_target_not_declared_by_template":
+            m = Finding(refs | {template_ref})
+            info["link_limit"] = "named_target_observed_only_at_template_scope"
     if cause in mechanisms:
         m = Finding(refs)
     if cause in linked:

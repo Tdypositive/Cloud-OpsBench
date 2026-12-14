@@ -79,6 +79,59 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(verdicts, dict(B="supported", M="supported", L="unknown", X="unknown"))
         self.assertEqual(info["link_limit"], "alternative_target_listener_not_independently_excluded")
 
+    def named_route(self, *, target="http-main", owner=True):
+        self.append("pods", self.name, self.running)
+        if owner:
+            self.owners()
+        self.append("services", "app",
+            "Name: app\nNamespace: demo\nSelector: app=app\nPort: http 80/TCP\n"
+            f"TargetPort: {target}/TCP\nEndpoints: <unknown>\n")
+
+    def named_template(self, *, name="grpc-main", label="app", sidecar=False):
+        import yaml
+        c = {"name":"main","ports":[{"name":name,"containerPort":8080}]}
+        config = {"containers":[c]}
+        if sidecar:
+            config["initContainers"] = [{"name":"proxy","restartPolicy":"Always",
+                "ports":[{"name":"http-main","containerPort":8081}]}]
+        doc={"kind":"Deployment","metadata":{"name":"app","namespace":"demo"},
+             "spec":{"template":{"metadata":{"labels":{"app":label}},"spec":config}}}
+        self.ledger.append(SimpleNamespace(step_id=len(self.ledger.entries)+1,
+            action_name="GetAppYAML",action_input={"app_name":"app"},
+            observation=yaml.safe_dump(doc),error=None))
+
+    def test_named_service_target_requests_only_the_bound_template(self):
+        self.named_route()
+        verdict,info = self.evaluate(PORT)
+        self.assertEqual(verdict,dict(B="supported",M="unknown",L="unknown",X="unknown"))
+        self.assertEqual(info["next_check_obligations"],["M"])
+        self.assertEqual(info["next_checks"][0]["arguments"],{"app_name":"app"})
+
+    def test_unresolved_named_service_target_supports_only_template_mechanism(self):
+        self.named_route()
+        self.named_template()
+        verdict,info = self.evaluate(PORT)
+        self.assertEqual(verdict,dict(B="supported",M="supported",L="unknown",X="unknown"))
+        self.assertEqual(info["link_limit"],"named_target_observed_only_at_template_scope")
+        self.assertNotIn("bounded_discrimination",info)
+
+    def test_named_service_target_resolved_by_restartable_sidecar_is_not_mismatch(self):
+        self.named_route()
+        self.named_template(sidecar=True)
+        self.assertEqual(self.evaluate(PORT)[0]["M"],"unknown")
+        self.assertEqual(self.evaluate(PORT)[1]["named_target_status"],"template_name_and_protocol_match")
+
+    def test_named_service_target_needs_template_workspace_binding(self):
+        self.named_route()
+        self.named_template(label="different")
+        self.assertEqual(self.evaluate(PORT)[0]["M"],"unknown")
+        self.assertEqual(self.evaluate(PORT)[1]["named_target_status"],"template_scope_unverified")
+
+    def test_named_target_template_does_not_replace_owner_binding(self):
+        self.named_route(owner=False)
+        self.named_template()
+        self.assertEqual(self.evaluate(PORT)[0],dict(B="unknown",M="unknown",L="unknown",X="unknown"))
+
     def test_udp_route_incompatible_with_tcp_ready_probe(self):
         self.append("pods", self.name, self.running)
         self.owners()
