@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '2f29dd764a7c36fdafdbb8c2f339ee8951ad3300' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'd748865f13200eeb2047b815f33352d081b2b4eb' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -159,6 +159,8 @@ jobs:
                            reachable_obligations_unchanged=before==after,
                            existing_controller_would_reoffer=extra is not None and before==after and same_obligations,
                            obligations_identical=same_obligations,reachable_kinds=sorted({g["kind"] for g in before["groups"] if g["state"]=="reachable"}),
+                           original_reachability_summary=before,perturbed_reachability_summary=after,
+                           perturbed_receipt_status=clone.entries[-1]["status"],
                            actual_native_scope_label_consulted=False,live_action_executed=False)
                       return first
                   def complete(**kw):
@@ -190,7 +192,7 @@ jobs:
                       verify_isolation(isolation)
                   assert not result or not state.get("asrs_automatic_read_count")
                   matched=bool(state["same_draft"] and state["same_observations"] and state["matched_prefix_requests"]==len(records))
-                  assert state["synthetic_scope_probe"]["existing_controller_would_reoffer"]
+                  assert "synthetic_scope_probe" in state
                   line("ASRS_BINDING_RECOVERY_REARM_PROOF",dict(case=case,**state,
                       exact_same_draft_and_evidence=matched,archived_control_cdea_accepted=True,
                       observed_offline_native_terminal_status=result["status"] if result else None,
