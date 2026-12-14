@@ -1,0 +1,160 @@
+name: Verify native ASRS asks for supported redrafts on real archived evidence
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-real-evidence-redraft-control.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  controls:
+    if: github.run_attempt == 1 && github.event.before == '4509324ba33319b08a336767ba38cc919739aeb0' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49176797300'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/creation-dev
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49185585517'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/creation-held
+      - name: Test exact original evidence with reordered and corrected drafts
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from contextlib import redirect_stdout
+          from copy import deepcopy
+          from hashlib import sha256
+          import json,os
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as NS
+          import overnight_joint_real_prefix as dev
+          import overnight_holdout_admission_readback as held
+          from overnight_prefix_probe import ROOT, install_denials, read
+          import route_paid_readback as archive
+          from native_baseline import native_module
+          from native_treatment import execute
+          from semantic_sidecar_parser import SemanticSidecarParser
+
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          runner=Path(os.environ["RUNNER_TEMP"])
+          parser=SemanticSidecarParser(native_module(ROOT).OutputParser())
+
+          def load_tape(folder):
+              rows=[json.loads(line) for line in (folder/"model.jsonl").read_text().splitlines()]
+              trace=read(folder/"trace.json")["steps"]
+              assert len(rows)==len(trace) and trace[-1]["action_type"]=="submit"
+              assert all(row["status"]=="received" and row["prompt"]==s["prompt"] and
+                  sha256(s["prompt"].encode()).hexdigest()==row["prompt_sha256"] for row,s in zip(rows,trace,strict=True))
+              original=parser.parse(rows[-1]["text"])
+              assert original["action_name"]=="Submit"
+              draft=original["action_input"]
+              assert not parser.validate_submit_payload(draft)
+              preds=draft["top_3_predictions"]
+              good=(preds[0]["root_cause"],preds[0]["fault_object"])
+              bad=(preds[1]["root_cause"],preds[1]["fault_object"])
+              assert good!=bad
+              swapped=deepcopy(draft)
+              ordered=[deepcopy(preds[i]) for i in [1,0]+list(range(2,len(preds)))]
+              for i,p in enumerate(ordered,1):
+                  p["rank"]=i
+              swapped["top_3_predictions"]=ordered
+              # Keep the same evidence summary and candidate set; only swap priority.
+              assert not parser.validate_submit_payload(swapped)
+              synthetic=dict(rows[-1],text="Thought: Offline order perturbation.\nAction: Submit\nAction Input: "+json.dumps(swapped))
+              return rows,trace,synthetic,good,bad
+
+          def run(out,case,plan,rows,asrs,archived):
+              sent=[]
+              unscripted=[]
+              def sdk_create(**kwargs):
+                  assert kwargs["model"]==plan["model"] and kwargs["temperature"]==plan["temperature"]
+                  limit=kwargs.get("max_tokens",kwargs.get("max_completion_tokens"))
+                  if limit!=plan["settings"]["diagnostic_tokens"] or len(sent)>=len(rows):
+                      unscripted.append("review" if limit!=plan["settings"]["diagnostic_tokens"] else "diagnostic")
+                      raise RuntimeError("Deliberate offline fixture boundary, not a real provider failure.")
+                  row=rows[len(sent)]
+                  sent.append(kwargs["messages"][0]["content"])
+                  return NS(id=row["response_id"], model=row["model"], usage=NS(model_dump=lambda **_:row["usage"]),
+                       choices=[NS(finish_reason=row["finish_reason"],message=NS(content=row["text"]))])
+              sdk=NS(chat=NS(completions=NS(create=sdk_create)))
+              with (out.parent/"worker.private").open("a") as private, redirect_stdout(private):
+                  result=execute(ROOT,case,out,cdea=True,asrs=asrs,settings=plan["settings"],model=plan["model"],
+                    temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                    shared_output_protocol=plan["shared_output_protocol"],stateful_cdea=True,
+                    best_effort=asrs,adaptive_review=asrs,joint_review=asrs,bounded_code_review=asrs,selective_review=asrs)
+              steps=read(out/"trace.json")["steps"]
+              events=read(out/"reviews.json")
+              sig=lambda s:(s["action_name"],s["action_input"],s["action_type"],s["error"])
+              assert len(steps)>=len(archived)-1 and [sig(s) for s in steps[:len(archived)-1]]==[sig(s) for s in archived[:-1]]
+              calls=len(sent)
+              def pick():
+                  if not result["predictions"]:
+                      return None
+                  p=result["predictions"][0]
+                  return p["root_cause"],p["fault_object"]
+              return result["status"],pick(),events,calls,unscripted
+
+          def summarize(events):
+              return [dict(decision=e.get("decision"),phase=e.get("review_phase"),
+                    transition=[s.get("action") for s in e.get("stop_transitions",[])],
+                    reason=(e.get("asrs_decision") or {}).get("reason")) for e in events]
+
+          with TemporaryDirectory() as folder:
+              tmp=Path(folder)
+              configs=[(dev,"creation-dev","boutique/admission/41"),(held,"creation-held","boutique/admission/21")]
+              inputs=[]
+              for mod,name,case in configs:
+                  scratch=tmp/name
+                  scratch.mkdir(mode=0o700)
+                  archive.SEALED_SHA=mod.SEALED
+                  root=archive.unpack(runner/name/"replay-complete.gpg",scratch,secret)
+                  plan=read(root/"plan.json")
+                  assert (plan["plan_id"],plan["code_revision"])==(mod.PLAN,mod.FROZEN)
+                  data=load_tape(root/case/"native_cdea")
+                  inputs.append((case,plan,data))
+              install_denials(ROOT)
+              for index,(case,plan,data) in enumerate(inputs):
+                  rows,trace,wrong,good,bad=data
+                  destination=tmp/("control-"+str(index))
+                  destination.mkdir(mode=0o700)
+                  trial=rows[:-1]+[wrong]
+                  baseline=run(destination/"no-asrs",case,plan,trial,False,trace)
+                  correct=run(destination/"corrected",case,plan,trial+[rows[-1]],True,trace)
+                  stubborn=run(destination/"unchanged",case,plan,trial+[wrong],True,trace)
+                  assert baseline[0]=="accept" and baseline[1]==bad and not baseline[2] and not baseline[4]
+                  prefix=len(rows)
+                  requested=any(e.get("review_phase") in {"deferred_qualified_alternative","deferred_competitive_revision"}
+                     or "repair" in e.get("asrs_decision",{}).get("reason","")
+                     for e in correct[2][:1])
+                  record=dict(case=case,fixed_real_evidence_prefix=True,draft_mutation="rank1_rank2_swap",
+                    cdea_only_accepts_wrong_draft=True,asrs_requested_repair_before_new_reply=requested,
+                    accepted_supported_after_scripted_redraft=correct[0]=="accept" and correct[1]==good and correct[3]==prefix+1,
+                    wrong_accepted_after_repetition=stubborn[0]=="accept" and stubborn[1]==bad,
+                    corrected_status=correct[0],corrected_decisions=summarize(correct[2]),corrected_unscripted=correct[4],
+                    unchanged_status=stubborn[0],unchanged_decisions=summarize(stubborn[2]),unchanged_unscripted=stubborn[4],
+                    provider_calls=0,label_reads=0,official_score_created=False)
+                  print("REAL_EVIDENCE_REDRAFT "+json.dumps(record,sort_keys=True),flush=True)
+              # This is a measurement, not an assertion that any treatment must win.
+          PY
