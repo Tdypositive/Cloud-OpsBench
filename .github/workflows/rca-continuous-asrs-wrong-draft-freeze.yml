@@ -1,0 +1,234 @@
+name: Freeze one unseen candidate-blind review of a wrong draft
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-asrs-wrong-draft-freeze.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == 'b448198ec673878bd774122c7a0cf15e9418e0f4' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49322628423'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="655d4e38ed7128c6338e4af15aba65ccc070d15a54e84ff51d5b4a230aee784b"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==2 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from native_main_experiment import ROOT,arm_record
+          from paired_cdea_development import install_denials
+          from native_baseline import native_module
+          from diagnostic_isolation_probe import metadata_canary
+          from cdea_fixed_prefix_replay import verified_receipts
+          from adapters import engine
+          from evidence_ledger import EvidenceLedger
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              a=extract(d/"complete","replay-complete","ee6c964b7faee78d5d38b691767f488729a47492bcd9c3e655a8b01bfed0e6b3",2)
+              case="boutique/codedefect/21"
+              plan=read(a/"plan.json")
+              install_denials(ROOT)
+              with engine(ROOT) as restored:
+                  from numbered_review import ReviewPacket
+                  from asrs_snapshot import evaluate_snapshot_candidates
+                  from asrs_node_scope import assess_nodes
+                  from asrs_competition_plan import competition_gaps
+                  from asrs_bounded import graded_decide,qualified_alternative
+                  from asrs_stop import choose
+                  from asrs_selective import direct,clear
+                  from code_semantic_review import prepare_packet,compatible_effect
+                  native=native_module(ROOT)
+                  from asrs_semantic_stop import code_redraft_offer,assess_semantic_stop
+                  from asrs_selective import code_prompt
+                  from model_runtime import MODEL,TEMPERATURE
+                  all_drafts={arm:json.loads(read(a/case/arm/"trace.json")["final_answer"]) for arm in ('native_cdea','native_cdea_asrs')}
+                  auth_review=read(a/case/'native_cdea_asrs'/'reviews.json')[-1]['performance_semantic_shadow']
+                  for arm in ["native_cdea","native_cdea_asrs"]:
+                      ap=a/case/arm
+                      assert arm_record(ap,case,arm,plan)["status"]=="accept"
+                      trace=read(ap/"trace.json")
+                      draft=json.loads(trace["final_answer"])
+                      assert draft["top_3_predictions"]==read(ap/"result.json")["predictions"]
+                      old=read(ap/"reviews.json")
+                      if old:
+                          assert len(old)==1 and not old[0]["strict_followups"]
+                          assert old[0]["draft"]["top_3_predictions"]==draft["top_3_predictions"]
+                      entries,observations=verified_receipts(ap)
+                      ledger=EvidenceLedger(trace["metadata"]["namespace"])
+                      for expected,o in zip(entries,observations,strict=True):
+                          ledger.append(Step(step_id=o["step"],action_type="tool",action_name=o["tool"],
+                              action_input=o["arguments"],observation=o["observation"],error=o["error"]))
+                          assert ledger.entries[-1]==expected
+                      packet=ReviewPacket.from_draft(ledger,draft)
+                      lead=packet.candidates[packet.lead]
+                      assert identity(lead)==identity(draft["top_3_predictions"][0])
+                      proposed=lead["root_cause"]+"@"+lead["fault_object"]
+                      rules=restored.component.load_rules()
+                      evaluated=assess_nodes(ledger,evaluate_snapshot_candidates(ledger,packet.candidates.values(),
+                                              restored.component,rules,observable=True),proposed)
+                      with metadata_canary(ROOT/"benchmark"/case) as guard:
+                          registry=native.build_tool_registry(native.create_k8s_tools(str(ROOT/"benchmark"/case),
+                                   system=native.TOOL_SYSTEM["boutique"],fault_category="codedefect"))
+                          competition=competition_gaps(evaluated,proposed,ledger,registry,set(),
+                                         include_material=True,material_only=True)
+                      assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
+                      gate=graded_decide(evaluated,proposed=proposed,format_valid=True,competition=competition,observable=True)
+                      alternative=qualified_alternative(evaluated,proposed,observable=True) if gate["decision"]=="abstain" and gate.get("terminal_status")=="stalled" else None
+                      choice=choose(gate,adaptive_review=True,draft_fresh=True,alternative=alternative,repair_used=False,read_available=False)
+                      c,info=next((c,i) for c,i in evaluated if c.identity==proposed)
+                      code=info.get("validator")=="snapshot_code_defect_context"
+                      semantic=prepare_packet(ledger,c,info)["packet"] if code else None
+                      semantic_effects=(semantic or {}).get("effects",[])
+                      old_compare=(old[-1].get("performance_semantic_shadow") or {}) if old else {}
+                      assert ledger.entries==entries
+                      line("ASRS_FIXED_DRAFT_FRONTIER",dict(arm=arm,new_provider_calls=0,added_receipts=0,
+                           frozen_native_format_outcome="accept",exact_receipt_count=len(entries),
+                           lead_conditions={k:v for k,v in c.conditions.items() if k in "BMLX"},
+                           gate=gate.get("decision"),scope_qualified_direct_acceptance=direct(gate),gate_clear=clear(gate),
+                           material_rivals=len(gate.get("material_rivals",[])),
+                           deterministic_alternative=bool(alternative),transition=choice.action.value,
+                           validator_is_code=code,typed_packet_available=semantic is not None,
+                           typed_positive_effects=sum(e.get("effect_eligible") is True for e in semantic_effects),
+                           effects_compatible_with_draft=sum(compatible_effect(e,lead["root_cause"]) for e in semantic_effects),
+                           original_comparison_packet_matched=bool(semantic and old_compare and semantic["packet_id"]==old_compare["packet_id"]),
+                           semantic_results_not_transferred=True))
+                      for donor,other_draft in all_drafts.items():
+                          other=ReviewPacket.from_draft(ledger,other_draft)
+                          other_lead=other.candidates[other.lead]
+                          subject=other_lead["root_cause"]+"@"+other_lead["fault_object"]
+                          other_candidates=assess_nodes(ledger,evaluate_snapshot_candidates(
+                              ledger,other.candidates.values(),restored.component,rules,observable=True),subject)
+                          with metadata_canary(ROOT/"benchmark"/case) as guard:
+                              other_comp=competition_gaps(other_candidates,subject,ledger,registry,set(),
+                                                include_material=True,material_only=True)
+                          assert guard["label_read_attempts"]==guard["canary_leaks"]==guard["prompt_requests"]==0
+                          other_gate=graded_decide(other_candidates,proposed=subject,format_valid=True,
+                                                   competition=other_comp,observable=True)
+                          cc,ii=next((c,i) for c,i in other_candidates if c.identity==subject)
+                          pp=prepare_packet(ledger,cc,ii)["packet"] if ii.get("validator")=="snapshot_code_defect_context" else None
+                          eligible_exact=bool(pp and pp["packet_id"]==auth_review["packet_id"])
+                          if arm==donor=="native_cdea":
+                              assert pp and not eligible_exact and other_gate["decision"]=="abstain"
+                              prompt=code_prompt(pp)
+                              ph=sha256(prompt.encode()).hexdigest()
+                              journals=[json.loads(line) for source in all_drafts
+                                        for line in (a/case/source/"model.jsonl").read_text().splitlines()]
+                              assert len(journals)==10
+                              assert not any(r.get("prompt_sha256")==ph or r.get("packet_id")==pp["packet_id"] for r in journals)
+                              settings=plan["settings"]
+                              assert MODEL=="qwen3.8-flash" and settings.get("review_tokens")==16384
+                              chosen = {"case":case,"source_plan":plan_id,"packet":pp,"old_draft":other_draft,
+                                  "provider_payload":{"model":MODEL,"temperature":TEMPERATURE,"messages":[{"role":"user","content":prompt}],
+                                    "max_tokens":16384,"enable_thinking":False,"response_format":{"type":"json_object"}}}
+                              raw=json.dumps(chosen,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()
+                              out=run/"frozen-wrong-draft"
+                              out.mkdir(mode=0o700)
+                              sealed=out/"one-comparison.gpg"
+                              crypto=d/"freeze-keyring"
+                              crypto.mkdir(mode=0o700)
+                              plain=d/"fixed-plain.json"
+                              plain.write_bytes(raw)
+                              subprocess.run(["gpg","--homedir",str(crypto),"--batch","--no-tty","--pinentry-mode","loopback",
+                                  "--passphrase-fd","0","--symmetric","--cipher-algo","AES256","--output",str(sealed),str(plain)],
+                                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+                              meta=dict(source_run=49322628423,source_plan=plan_id,packet_id=pp["packet_id"],prompt_sha256=ph,
+                                  plaintext_sha256=sha256(raw).hexdigest(),ciphertext_sha256=sha256(sealed.read_bytes()).hexdigest(),
+                                  wire_sha256=sha256(json.dumps(chosen["provider_payload"],sort_keys=True,separators=(",",":"),
+                                      ensure_ascii=False).encode()).hexdigest(),
+                                  prior_journals_checked=len(journals),projected_requests=1,provider_calls=0,source_tools_executed=0,
+                                  new_artifact_has_no_label=True,no_automatic_retries=True)
+                              (out/"proof.json").write_text(json.dumps(meta,sort_keys=True))
+                              line("ASRS_FIXED_NEW_PACKET",meta)
+                          rr=oo=None
+                          if eligible_exact:
+                              # Never carry a model response over a different packet.
+                              rr=assess_semantic_stop(ledger,cc,ii,other_gate,{"selected":None},auth_review,
+                                                      draft_fresh=True,selective=True)
+                              oo=code_redraft_offer(ledger,cc,ii,other_gate,{"selected":None},auth_review,used_packets=set())
+                          assert ledger.entries==entries
+                          line("ASRS_CROSSED_DRAFT",dict(evidence_origin=arm,draft_origin=donor,
+                              native_gate=other_gate["decision"], archived_response_packet_match=eligible_exact,
+                              model_selected_current_draft=bool(eligible_exact and auth_review["selected_cause"]==other_lead["root_cause"]),
+                              semantic_decision=(rr or {}).get("decision"), semantic_next=(rr or {}).get("required_next_action"),
+                              disagreement_redraft_offer=bool(oo), redraft_points_to_joint_choice=bool(oo and
+                                  oo["candidate"]==auth_review["selected_cause"]+"@"+other_lead["fault_object"]),
+                              independent_causal_findings_changed=False,new_provider_calls=0,new_runtime_submission=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rca-wrong-draft-review-frozen-encrypted
+          path: ${{ runner.temp }}/frozen-wrong-draft/
+          if-no-files-found: error
+          retention-days: 7
