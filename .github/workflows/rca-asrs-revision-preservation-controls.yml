@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '30750afd223a7d3af8ab0038878a73b64871f8d7' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'f0f18b6fdb55d4a73bfeb23b455fed5e1a9c05bc' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
@@ -161,7 +161,7 @@ jobs:
                                   shared_output_protocol=plan.get("shared_output_protocol",False),
                                   stateful_cdea=plan.get("stateful_cdea",False),best_effort=plan.get("ranked_asrs",False),
                                   adaptive_review=plan.get("adaptive_asrs",False),joint_review=plan.get("joint_asrs",False),
-                                  bounded_code_review=plan.get("bounded_code_review",False),selective_review=plan.get("selective_asrs",False))
+                                  focused_cdea=plan.get("focused_cdea",False),bounded_code_review=plan.get("bounded_asrs",False),selective_review=plan.get("selective_asrs",False))
                       verify_isolation(canary)
                   assert len(used)==len(journal)
                   assert ans["predictions"]==read(ap/"result.json")["predictions"]
