@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '83bd70161ade7714bea9b9dc17903e3d6280d9d5' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'a0591489a27ac1d087a9a0a24a4e4ef4380c8e8d' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -106,15 +106,27 @@ jobs:
                       assert row["status"]=="received" and sha256(row["prompt"].encode()).hexdigest()==row["prompt_sha256"]
                   cursor=[0]
                   stopping=[]
+                  visible_endpoint=[]
                   def fake(**payload):
                       i=cursor[0]
                       m,=payload["messages"]
                       assert m["role"]=="user" and isinstance(m["content"],str)
                       h=sha256(m["content"].encode()).hexdigest()
                       if i==len(rows) or rows[i]["prompt_sha256"]!=h:
+                          delim="## Recorded CDEA automatic observations\n"
+                          if delim in m["content"]:
+                              try:
+                                  shown,_=json.JSONDecoder().raw_decode(m["content"].split(delim,1)[1])
+                              except (ValueError,TypeError):
+                                  shown=[]
+                              if isinstance(shown,list):
+                                  visible_endpoint.extend(x for x in shown if isinstance(x,dict)
+                                      and x.get("tool")=="GetResources"
+                                      and (x.get("arguments") or {}).get("resource_type")=="endpoints"
+                                      and (x.get("arguments") or {}).get("name")==target)
                           stopping.append(dict(index=i+1,had_archived_reply=i<len(rows),
                                       diagnostic=payload.get("max_tokens",payload.get("max_completion_tokens"))==plan["settings"]["diagnostic_tokens"],
-                                      endpoint_receipt_displayed=bool(re.search(r"(?:^|\s)"+re.escape(target)+r"[ \t]+<none>[ \t]+\d",m["content"],re.M))))
+                              endpoint_receipt_displayed=bool(visible_endpoint)))
                           raise RuntimeError("No archived response at the exact revised prompt")
                       row=rows[i]
                       cursor[0]+=1
@@ -138,6 +150,7 @@ jobs:
                   if not combined:
                       assert cursor[0]==8 and len(after)==1 and after[0]["step"]<0 and after[0]["status"]=="observed"
                       assert len(stopping)==1 and stopping[0]["index"]==9 and stopping[0]["endpoint_receipt_displayed"]
+                      assert len(visible_endpoint)==1 and visible_endpoint[0]["ref"]==after[0]["step"] and visible_endpoint[0]["observation"]==after[0]["observation"]
                       advice=read(dest/"advice.json")
                       assert sum(a.get("trigger")=="named_route_snapshot_continuation" for a in advice)==1
                   line("NAMED_NATIVE_EXACT_PREFIX",dict(arm=arm,case=case,reused_verified_responses=cursor[0],archived_responses=len(rows),
