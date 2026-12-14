@@ -1,0 +1,81 @@
+name: Verify the first-stall control is already paid and detect any repeated wire request
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-cdea-capability-prior-paid-fingerprint.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+  CDEA_LEDGER_TOKEN: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == 'cd25f90630142b0813493ccddd0746c52c0bf57a' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49146029716'
+          artifact-ids: '16688729083'
+          path: old
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49344508294'
+          artifact-ids: '16788160781'
+          path: current
+      - name: Reconstruct request fingerprints without contacting a provider
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from hashlib import sha256
+          import json,os,subprocess
+          assert not any(os.getenv(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET","CDEA_LEDGER_TOKEN"))
+          old=next(Path("old").rglob("synthesis-prefix-plan.json"))
+          prior=json.loads(old.read_bytes())
+          digest=lambda x:sha256(json.dumps(x,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()).hexdigest()
+          assert digest({k:v for k,v in prior.items() if k!="trial_id"})==prior["trial_id"]=="503477f86440cd2d3c413780373fe3a3f8368390ad9b92e93b6d7a977008406f"
+          assert prior["case"]=="boutique/performance/24" and prior["frozen_turn"]==8
+          known=prior["request_sha256"]
+          assert set(known)=={"control","handoff"} and len(set(known.values()))==2
+          sealed=next(Path("current").rglob("paired-capability-input.gpg"))
+          assert sha256(sealed.read_bytes()).hexdigest()=="b667f2351ddce2cdc47a04795d6f9d8f136984a91dc462fc65b11490402f07cd"
+          with TemporaryDirectory() as tmp:
+              key=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+              body=subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                                   "--decrypt",str(sealed.resolve())],input=(key+"\n").encode(),stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL,check=True,timeout=45).stdout
+          assert sha256(body).hexdigest()=="a06e98b688b1d94da887fbdc2202a58c3788d9f6673653c1718821bab976d59a"
+          frozen=json.loads(body)
+          assert frozen["source_run"]==49138443640 and frozen["turn"]==8 and frozen["model"]=="qwen3.8-flash"
+          control=frozen["historical_control_prompt"]
+          variant=frozen["prospective_variant_prompt"]
+          assert sha256(control.encode()).hexdigest()=="4108a10094a6012aa14c1c6081645dcd6d989ac73ce0f6aa663e1e6b7f81498a"
+          settings=[]
+          for t in (0,0.0):
+              for structured in (False,True):
+                  for stream in (False,True):
+                      for n in (False,True):
+                          w=dict(model=frozen["model"],max_tokens=4096,temperature=t)
+                          if structured:w["response_format"]={"type":"json_object"}
+                          if stream:w["stream"]=False
+                          if n:w["n"]=1
+                          checker=dict(w,messages=[dict(role="user",content=control)])
+                          if digest(checker)==known["control"]:
+                              settings.append(w)
+          assert len(settings)==1, "Original paid control wire format was not reconstructed"
+          new=digest(dict(settings[0],messages=[dict(role="user",content=variant)]))
+          print("CDEA_FIRST_STALL_PRIOR_PAID_PROOF "+json.dumps(dict(old_paid_run=49151367704,
+                control_wire_exactly_repeats_paid_request=True,prospective_variant_repeats_paid_wire=new in set(known.values()),
+                measured_turn=8,provider_calls=0,rerun_control_allowed=False,whole_run_efficiency_or_jra_inferred=False),sort_keys=True))
+          PY
