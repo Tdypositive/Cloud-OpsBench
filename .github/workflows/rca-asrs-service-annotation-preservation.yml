@@ -1,0 +1,166 @@
+name: Verify two untouched Service trajectories under ASRS Service annotation overlay
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-service-annotation-preservation.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '805d056a671d0dccb75f0364fdd4beb896ad05fc' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: frozen-service-runtime
+          ref: 'b080bc491c5ca178ee3cba8720577a43f646fb2c'
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r frozen-service-runtime/research/rca_evidence/runtime/requirements.txt
+          python - <<'PATCH'
+          import re,shutil
+          from pathlib import Path
+          x=Path("research/rca_evidence/runtime")
+          y=Path("frozen-service-runtime")/x
+          shadow=Path("research/rca_evidence/audits/service_annotation_shadow.py")
+          shutil.copyfile(shadow,y/shadow.name)
+          p=y/"asrs_workload.py"
+          native=p.read_text()
+          old="service_ref, service = same_read(services)"
+          assert native.count(old)==1
+          p.write_text(native.replace(old,"service_ref, service = shadow_same_service(services, ns, app)")
+                       +"\nfrom service_annotation_shadow import shadow_same_service\n")
+          assert shadow.read_bytes()==(y/shadow.name).read_bytes()
+          PATCH
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49314966577'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=frozen-service-runtime/research/rca_evidence/runtime:frozen-service-runtime/research/rca_evidence/audits:frozen-service-runtime/research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="9e1eca5650c97d06024a54f1500fda6590ada71bcb1b4503180b8c93bc5c240d"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from native_main_experiment import ROOT,arm_record
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary,guarded_completion,verify_isolation
+          from contextlib import redirect_stdout,redirect_stderr
+          from io import StringIO
+          import native_treatment as native
+          assert ROOT.name=="frozen-service-runtime"
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          install_denials(ROOT)
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              archive=extract(d/"service","replay-complete","e57b13e9ad51cb7e6da0f01412dcfe899f762011ab6f0e4e6d5533a5237859ac",4)
+              plan=read(archive/"plan.json")
+              os.environ["RCA_CAPTURE_MODEL_PROMPTS"]="1"
+              stable_keys=("step_id","action_type","action_name","action_input","observation","error","thought")
+              def stable(trace):
+                  return [{k:row.get(k) for k in stable_keys} for row in trace["steps"]]
+              for assignment in plan["assignments"]:
+                  case=assignment["case"]
+                  assert case in {"boutique/service/17","boutique/service/18"}
+                  arm="native_cdea"
+                  ap=archive/case/arm
+                  r=arm_record(ap,case,arm,plan)
+                  assert r["status"]=="accept"
+                  journal=[json.loads(l) for l in (ap/"model.jsonl").read_text().splitlines()]
+                  assert len(journal)==r["model_calls"] and all(x["status"]=="received" and
+                      sha256(x["prompt"].encode()).hexdigest()==x["prompt_sha256"] for x in journal)
+                  used=[]
+                  def completion(**kwargs):
+                      i=len(used)
+                      assert i<len(journal)
+                      current=kwargs["messages"][0]["content"]
+                      rec=journal[i]
+                      assert kwargs["model"]==plan["model"] and kwargs["temperature"]==plan["temperature"]
+                      assert "visible_source_effect_inputs" not in current and current==rec["prompt"]
+                      used.append(i)
+                      return Step(choices=[Step(message=Step(content=rec["text"]),finish_reason=rec["finish_reason"])],
+                         usage=Step(prompt_tokens=rec["usage"]["prompt_tokens"],completion_tokens=rec["usage"]["completion_tokens"],
+                                     model_dump=lambda **unused:rec["usage"]),model=rec["model"],id=rec["response_id"])
+                  out=d/("replay-"+case.split("/")[-1])
+                  with redirect_stdout(StringIO()),redirect_stderr(StringIO()):
+                      with metadata_canary(ROOT/"benchmark"/case) as canary:
+                          sdk=Step(chat=Step(completions=Step(create=guarded_completion(completion,canary))))
+                          ans=native.execute(ROOT,case,out,cdea=True,asrs=False,settings=plan["settings"],model=plan["model"],
+                                  temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                                  shared_output_protocol=plan.get("shared_output_protocol",False),
+                                  stateful_cdea=plan.get("stateful_cdea",False))
+                      verify_isolation(canary)
+                  assert len(used)==len(journal)
+                  assert ans["predictions"]==read(ap/"result.json")["predictions"]
+                  assert ans["status"]=="accept"
+                  assert read(out/"ledger.json")==read(ap/"ledger.json")
+                  assert read(out/"observations.json")==read(ap/"observations.json")
+                  assert stable(read(out/"trace.json"))==stable(read(ap/"trace.json"))
+                  line("CDEA_SERVICE_NEGATIVE_CONTROL",dict(case=case,exact_diagnostic_requests=len(used),
+                      native_and_automatic_receipts_identical=True,result_unchanged=True,
+                      new_source_effect_groups=0,provider_calls=0,official_rescore=False))
+          PY
