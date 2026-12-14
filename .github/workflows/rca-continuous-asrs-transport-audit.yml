@@ -1,4 +1,4 @@
-name: Reconstruct the exact ASRS arm validation failure from authenticated artifacts
+name: Locate the ASRS freshness verifier mismatch in the finalized draft
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '19600918effb02d6055336afeef6881752c9884b' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'aacadb22ab8c614a16d1cfa9d7d445b35364b387' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -101,7 +101,7 @@ jobs:
                        "Provider returned an unexpected model identifier","Stopping disabled but ASRS artifacts present",
                        "Native and automatic read accounting mismatch","Missing observation receipt",
                        "Raw observation receipt mismatch","Accepted result has a validator error",
-                       "ASRS-only automatic follow-up","ASRS acceptance missing matched stopping event"}
+                       "ASRS-only automatic follow-up","ASRS acceptance missing matched stopping event","Selective ASRS stop did not reproduce"}
               return str(e) if str(e) in allowed else None
           def safe(v):
               return v if isinstance(v,str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,100}",v) else None
@@ -145,7 +145,10 @@ jobs:
                           draft_matches_scored_control=identity(draft)==identity(expected),
                           last_verdict=safe(gate.get("decision")),reason=safe(gate.get("reason")),
                           semantic_status=safe(review.get("status")),comparative_verdict=safe(review.get("comparative_verdict")),
-                          provider_event_present=review.get("request_round") is not None))
+                          provider_event_present=review.get("request_round") is not None,
+                followups=len(e.get("strict_followups") or []),binding_refresh=bool(e.get("binding_review_refresh")),
+                numbered_attempts=len(e.get("review_attempts") or []),authoritative_decision_event=bool(e.get("selective_stop")),
+                draft_matches_final_pred=result.get("predictions")==((e.get("draft") or {}).get("top_3_predictions") or [])))
                   line("ASRS_QUARANTINE_AUDIT",dict(case=case,arm=arm,available_files=found,
                       validated=validated is not None,validation_error=afail,
                       native_status=safe(result.get("status")),native_pred_matches_control=any(
