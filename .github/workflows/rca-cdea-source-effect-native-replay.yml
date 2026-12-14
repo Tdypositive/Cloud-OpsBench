@@ -1,0 +1,163 @@
+name: Verify visible source/effect comparison inputs reach the original CDEA diagnostic prefix
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-cdea-source-effect-native-replay.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '0f78c34ee38e51a1d3b88db0bc29303f9e71f62f' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49322628423'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="655d4e38ed7128c6338e4af15aba65ccc070d15a54e84ff51d5b4a230aee784b"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==2 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from native_main_experiment import ROOT,arm_record
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary,guarded_completion,verify_isolation
+          from cdea_online_state import MARKER
+          from contextlib import redirect_stdout,redirect_stderr
+          from io import StringIO
+          import native_treatment as native
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          class Boundary(BaseException): pass
+          install_denials(ROOT)
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              a=extract(d/"complete","replay-complete","ee6c964b7faee78d5d38b691767f488729a47492bcd9c3e655a8b01bfed0e6b3",2)
+              case="boutique/codedefect/21"
+              plan=read(a/"plan.json")
+              ap=a/case/"native_cdea"
+              ar=arm_record(ap,case,"native_cdea",plan)
+              assert ar["status"]=="accept"
+              records=[json.loads(x) for x in (ap/"model.jsonl").read_text().splitlines()]
+              assert len(records)==5 and all(r["status"]=="received"
+                  and sha256(r["prompt"].encode()).hexdigest()==r["prompt_sha256"] for r in records)
+              result=read(ap/"result.json")
+              frames=result["online_evidence"]["semantic_shadow"]["frames"]
+              obs={o["step"]:o for o in read(ap/"observations.json")}
+              checked={"previous_byte_exact_diagnostic_requests":0,"changed_request":None}
+              def changed(prompt,old,idx):
+                  obj=prompt.split(MARKER,1)[1].split("\n",1)[0]
+                  before=old.split(MARKER,1)[1].split("\n",1)[0]
+                  current=json.loads(obj)
+                  group,=current.pop("visible_source_effect_inputs")["rows"]
+                  instruction=current.pop("source_effect_comparison_task")
+                  assert current==json.loads(before)
+                  refs=set(group["identity_refs"]+group["inventory_refs"]+group["source_refs"]+group["observed_effect_refs"])
+                  assert refs<=set(frames[idx]["visible_refs"]) and refs<=obs.keys()
+                  for ref in refs:
+                      raw=obs[ref]["observation"]
+                      assert raw in prompt or json.dumps(raw,ensure_ascii=False)[1:-1] in prompt
+                  assert all(obs[r]["tool"]=="GetSourceCode" for r in group["source_refs"])
+                  assert len(group["source_refs"])==2 and len(group["observed_effect_refs"])==1
+                  assert group["scope"]=="same_app_inputs_not_execution_or_causality"
+                  minimal=prompt.replace(MARKER+obj,MARKER+before,1)
+                  assert minimal==old
+                  assert "do not prove execution, timing or causation" in instruction
+                  checked.update(changed_request=idx+1,unchanged_other_prompt_bytes=True,
+                      all_group_receipts_were_already_visible=True,
+                      source_count=len(group["source_refs"]),effect_count=len(group["observed_effect_refs"]),
+                      new_verdict_created=False,forced_read=False)
+              def completion(**kwargs):
+                  i=checked["previous_byte_exact_diagnostic_requests"]
+                  req=kwargs["messages"][0]["content"]
+                  assert i<len(records)
+                  r=records[i]
+                  if req!=r["prompt"]:
+                      changed(req,r["prompt"],i)
+                      raise Boundary()
+                  checked["previous_byte_exact_diagnostic_requests"]+=1
+                  return Step(choices=[Step(message=Step(content=r["text"]),finish_reason=r["finish_reason"])],
+                         usage=Step(prompt_tokens=r["usage"]["prompt_tokens"],completion_tokens=r["usage"]["completion_tokens"],
+                                    model_dump=lambda **unused:r["usage"]),model=r["model"],id=r["response_id"])
+              os.environ["RCA_CAPTURE_MODEL_PROMPTS"]="1"
+              with redirect_stdout(StringIO()),redirect_stderr(StringIO()):
+                  with metadata_canary(ROOT/"benchmark"/case) as isolation:
+                      sdk=Step(chat=Step(completions=Step(create=guarded_completion(completion,isolation))))
+                      try:
+                          native.execute(ROOT,case,d/"replay",cdea=True,asrs=False,settings=plan["settings"],
+                                        model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                                        shared_output_protocol=plan.get("shared_output_protocol",False),
+                                        stateful_cdea=plan.get("stateful_cdea",False))
+                      except Boundary:
+                          pass
+                  verify_isolation(isolation)
+              assert checked["previous_byte_exact_diagnostic_requests"]==4 and checked["changed_request"]==5
+              line("CDEA_SOURCE_EFFECT_NATIVE_DELIVERY",dict(**checked,model_reply_to_altered_prompt_used=False,
+                   new_provider_calls=0,original_archive_unchanged=True,new_official_score=False))
+          PY
