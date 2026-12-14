@@ -13,6 +13,7 @@ CAP=30_000_000
 THIRD_TERMINAL_PREFIX="c03489a894108d221e7c36630fc29027b34c00db79f0909b364b7987b26b7e55"
 FOURTH_TERMINAL_PREFIX="6b6462408abbb296cfb303bb077c55d915dddeaaf5258a874d6b67fecba96ba9"
 FIFTH_TERMINAL_PREFIX="dbd32d78c3f0545dbb58485f80e8c6486e66b49816d22f8b29758a3b4689f658"
+SEVENTH_TERMINAL_PREFIX="c4178eb0085018243b36adededa52c08ac484dd49ccba58344ab8f4f65c0b94c"
 SIXTH_TERMINAL_PREFIX="141add9e8635fb2f05783b18b057ef9e125e05b0d53c4c1b9da6d65e6ccabffa"
 SECOND_TERMINAL_PREFIX="c829d809968c4326774e93f161b3ec81200bd265b16f330f1cf05a22e9a76be7"
 FIRST_TERMINAL_PREFIX="4d1c8a8de26fd6028cdae2a49a8189a1030b8c759edc72ce611b4a6f89f8f52b"
@@ -31,7 +32,7 @@ def read(path):
 def write(path,d):
     path.write_text(json.dumps(d,sort_keys=True,indent=2)+"\n")
 
-def make(out,*,single_code=False,pair_only=False,fresh=False,followups=False,joint=False):
+def make(out,*,single_code=False,pair_only=False,fresh=False,followups=False,joint=False,named_pair=False):
     from native_main_experiment import ROOT, make_plan, verify_plan
     from paired_cdea_development import install_denials
     from route_cdea_paired_preflight import SETTINGS
@@ -95,6 +96,61 @@ def make(out,*,single_code=False,pair_only=False,fresh=False,followups=False,joi
             lanes[lane]=sorted(fresh_cases,key=lambda case:sha256(("asrs-pair-2026-12-14:"+case).encode()).hexdigest())
         picks=[lane[0] for lane in lanes.values()]
         strata={k:len(v) for k,v in lanes.items()}
+
+    if named_pair:
+        from asrs_workload import top_field
+        import re
+        old=read(ROOT/LEDGER)
+        used={arm["pair"][0] for batch in old["batches"] for arm in batch["arms"]}
+        used |= {"boutique/service/25","boutique/service/53","boutique/service/54"}
+        strata={"named_target_with_native_endpoint_channel":[],"numeric_target_with_native_endpoint_channel":[]}
+        base=ROOT/"benchmark/boutique/service"
+        for candidate in sorted(base.iterdir()):
+            case=f"boutique/service/{candidate.name}"
+            if not candidate.name.isdigit() or case in used or not (candidate/"metadata.json").is_file() or not (candidate/"tool_cache.json").is_file():
+                continue
+            raw=read(candidate/"tool_cache.json")
+            endpoints=set()
+            for key,value in raw.items():
+                if not key.startswith("GetResources:") or not isinstance(value,str):
+                    continue
+                try: args=json.loads(key.partition(":")[2])
+                except ValueError: continue
+                name,ns=args.get("name"),args.get("namespace")
+                if (args.get("resource_type") in ("endpoint","endpoints","ep")
+                        and isinstance(ns,str)
+                        and (value.splitlines() or [""])[0].split()==["NAME","ENDPOINTS","AGE"]):
+                    # Eligibility uses only recorded channel schema, not empty/nonempty result.
+                    if isinstance(name,str):
+                        endpoints.add((name,ns))
+                    else:
+                        for line in value.splitlines()[1:]:
+                            fields=line.split()
+                            if len(fields)==3:
+                                endpoints.add((fields[0],ns))
+            channels=set()
+            for key,value in raw.items():
+                if not key.startswith("DescribeResource:") or not isinstance(value,str):
+                    continue
+                try: args=json.loads(key.partition(":")[2])
+                except ValueError: continue
+                name,ns=args.get("name"),args.get("namespace")
+                if args.get("resource_type") not in ("service","services","svc") or (name,ns) not in endpoints:
+                    continue
+                target=top_field(value,"TargetPort") or ""
+                if re.fullmatch(r"\d+/(TCP|UDP|SCTP)",target):
+                    channels.add("numeric_target_with_native_endpoint_channel")
+                if re.fullmatch(r"(?=[a-z0-9-]*[a-z])[a-z0-9-]+/(TCP|UDP|SCTP)",target):
+                    channels.add("named_target_with_native_endpoint_channel")
+            for lane in sorted(channels):
+                strata[lane].append(case)
+        lane_rank=lambda case:sha256(("service-route-cdea-holdout-2026-12-14:"+case).encode()).hexdigest()
+        named=sorted(strata["named_target_with_native_endpoint_channel"],key=lane_rank)
+        numeric=sorted(strata["numeric_target_with_native_endpoint_channel"],key=lane_rank)
+        assert named and len(set(named+numeric))>=2
+        picks=[named[0],next(c for c in numeric+named if c!=named[0])]
+        strata={k:len(v) for k,v in strata.items()}
+        pair_only=True
     out.mkdir(mode=0o700)
     cohort=dict(cases=picks,eligible_count={k:len(v) for k,v in pools.items()},seed=SEED,known_repeats_excluded=sorted(EXCLUDE),
           purpose="prospective_development_not_population_or_label_selected",replacement_after_results=False)
@@ -104,6 +160,10 @@ def make(out,*,single_code=False,pair_only=False,fresh=False,followups=False,joi
     if joint:
         cohort["selection_strata"]=strata
         cohort["matched_conditions"]="native_service_configuration_or_listed_source_opportunity_no_labels"
+    if named_pair:
+        cohort["selection_strata"]=strata
+        cohort["matched_conditions"]="target_value_syntax_and_native_endpoint_table_contract_not_ground_truth"
+        cohort["selected_from_prior_paid_runs"]=False
     write(out/"cohort.json",cohort)
     plan=make_plan(ROOT,picks,cohort_digest=sha256((out/"cohort.json").read_bytes()).hexdigest(),
           model="qwen3.8-flash",temperature=0.0,qwen=False,settings=SETTINGS,seed=SEED,
@@ -157,7 +217,7 @@ def stage(plan,dest,workflow,prior):
     s=fix(s,'END = int(datetime(2026,12,14,4,tzinfo=timezone.utc).timestamp())','END = float("inf")')
     s=fix(s,'START = int(datetime(2026,12,13,20,39,tzinfo=timezone.utc).timestamp())','START = 1797249187')
     s=fix(s,'night-20261214-0400.json',Path(LEDGER).name)
-    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX,THIRD_TERMINAL_PREFIX,FOURTH_TERMINAL_PREFIX,FIFTH_TERMINAL_PREFIX,SIXTH_TERMINAL_PREFIX):
+    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX,THIRD_TERMINAL_PREFIX,FOURTH_TERMINAL_PREFIX,FIFTH_TERMINAL_PREFIX,SIXTH_TERMINAL_PREFIX,SEVENTH_TERMINAL_PREFIX):
         s=fix(s,'    batches = document["batches"]','    from continuous_closed_prefix import prior_closed\n    batches = document["batches"]')
         s=fix(s,'len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))):',
             '(len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))\n'
@@ -271,12 +331,12 @@ def shared_proof(plan,staged,out,prior=PREFIX):
 
 if __name__=="__main__":
     mode=sys.argv[1]
-    if mode in ("plan","resume-plan","remaining-pair-plan","fresh-plan","followup-plan","joint-plan"):
-        make(Path(sys.argv[2]),single_code=mode=="resume-plan",pair_only=mode=="remaining-pair-plan",fresh=mode=="fresh-plan",followups=mode=="followup-plan",joint=mode=="joint-plan")
-    elif mode in ("resume-proof","remaining-pair-proof","fresh-proof","joint-proof"):
+    if mode in ("plan","resume-plan","remaining-pair-plan","fresh-plan","followup-plan","joint-plan","named-pair-plan"):
+        make(Path(sys.argv[2]),single_code=mode=="resume-plan",pair_only=mode=="remaining-pair-plan",fresh=mode=="fresh-plan",followups=mode=="followup-plan",joint=mode=="joint-plan",named_pair=mode=="named-pair-plan")
+    elif mode in ("resume-proof","remaining-pair-proof","fresh-proof","joint-proof","named-pair-proof"):
         sys.path.insert(0,str(Path(sys.argv[3]).resolve()))
-        from continuous_closed_prefix import verify,verify_remaining,verify_fresh,verify_joint
-        check={"resume-proof":verify,"remaining-pair-proof":verify_remaining,"fresh-proof":verify_fresh,"joint-proof":verify_joint}[mode]
+        from continuous_closed_prefix import verify,verify_remaining,verify_fresh,verify_joint,verify_named_pair
+        check={"resume-proof":verify,"remaining-pair-proof":verify_remaining,"fresh-proof":verify_fresh,"joint-proof":verify_joint,"named-pair-proof":verify_named_pair}[mode]
         check(read(Path(sys.argv[2])),read(Path(sys.argv[4])),Path(sys.argv[5]))
     elif mode=="stage": stage(read(Path(sys.argv[2])),Path(sys.argv[3]),sys.argv[4],sys.argv[5])
     elif mode=="proof": shared_proof(read(Path(sys.argv[2])),Path(sys.argv[3]).resolve(),Path(sys.argv[4]))
