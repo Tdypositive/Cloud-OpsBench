@@ -1,0 +1,220 @@
+name: Measure exact overlap compaction on real numbered ASRS prompts
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-numbered-lossless-overlap.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.run_attempt == 1 && github.event.before == '88d1e02f0e4ac85fa85022843e7174681c2e601c' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      EXPECTED_ARMS: '16'
+      EXPECTED_SHA: 1c2fda5b042f96710496483ee93ab8dbc31993a12a40bc4bd002760013a83a82
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: old
+          ref: a3e5d2e8e7d245f1131d05ecf5019231a1a4345f
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install -r old/research/rca_evidence/runtime/requirements.txt
+          PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python -m unittest discover -s research/rca_evidence/audits -p 'test_asrs_numbered_lossless_overlap.py'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48792719080
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round20-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48792719080
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round20-audit/aggregate
+      - name: Verify encrypted archive and restore private original records
+        id: restore
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round20-audit"
+          expected=int(os.environ["EXPECTED_ARMS"])
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==expected and report["planned_arms"]==16
+          assert report["missing_arms"]==0 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==expected and manifest["planned_arms"]==16 and len(manifest["missing"])==0
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          assert json.loads((runs/"plan.json").read_text())==json.loads((base/"aggregate/plan.json").read_text())
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":expected,"new_model_requests":0}))
+          PY
+      - name: Compare immutable draft and actual numbered replies without replaying any request
+        env:
+          CDEA_PROVIDER_SECRET: ''
+          CDEA_LEDGER_TOKEN: ''
+        run: |
+          umask 077
+          python - <<'PY'
+          import json,os,sys
+          sys.path[:0]=["old/research/rca_evidence/runtime","research/rca_evidence/audits"]
+          from asrs_residual_review_preservation import preservation_plan
+          from asrs_numbered_lossless_overlap import trial,unpack
+          from focused_numbered_review import expand_observations,SCHEMA
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])/"round20-audit"
+          runs=root/"runs"
+          read=lambda p:json.loads(p.read_bytes())
+          plan=read(runs/"plan.json")
+          score=read(root/"aggregate"/"score.json")
+          metrics={(r["case"],r["arm"]):r["metrics"] for r in score["per_case_metrics"]}
+          def identity(p):
+              if not isinstance(p,dict):
+                  return None
+              key=tuple(p.get(k) for k in ("root_cause","fault_object"))
+              return key if all(isinstance(k,str) and k for k in key) else None
+          def lead(e):
+              return identity(e.get("lead_candidate"))
+          terminal_count=0
+          dual=[]
+          for a in plan["assignments"]:
+              for arm in a["arms"]:
+                  if arm not in {"native_asrs","native_cdea_asrs"}:
+                      continue
+                  case=a["case"]
+                  path=runs/case/arm
+                  result=read(path/"result.json")
+                  events=read(path/"reviews.json")
+                  records=[json.loads(l) for l in (path/"model.jsonl").read_text().splitlines() if l.strip()]
+                  journal={r["round"]:r for r in records}
+                  assert len(journal)==len(records)==result["model_calls"]
+                  assert all(sha256(r["prompt"].encode()).hexdigest()==r["prompt_sha256"] for r in records)
+                  if not events:
+                      continue
+                  terminal_count+=1
+                  for idx,e in enumerate(events):
+                      comp=e.get("performance_semantic_shadow") or {}
+                      attempts=e.get("review_attempts") or []
+                      if not attempts or comp.get("comparative_verdict") not in {"code_more_supported","resource_pressure_more_supported"}:
+                          continue
+                      assert comp["status"] in {"structurally_valid_code_assessment","structurally_valid_semantic_assessment"}
+                      calls=[x["model_call"] for x in attempts if type(x.get("model_call")) is int]
+                      assert calls and len(set(calls))==len(calls)
+                      sr=comp["request_round"]
+                      assert sr in journal and all(n in journal and sr<n for n in calls)
+                      same=lead(e) is not None and lead(e)==identity(e.get("reviewed_candidate"))
+                      assert all(journal[n]["status"]=="received" for n in [sr]+calls)
+                      related={r["round"] for r in records if sr<r["round"]<calls[-1] and
+                               r["request_kind"]=="native_diagnostic"}
+                      revised=bool(idx and lead(events[idx-1]) and lead(events[idx-1])!=lead(e))
+                      explicit_prior_revision=idx>0 and bool(events[idx-1].get("semantic_redraft"))
+                      terminal=idx==len(events)-1
+                      nusage=[journal[n].get("usage",{}).get("total_tokens") for n in calls]
+                      candidate=lead(e)
+                      result_match=bool(terminal and result.get("predictions") and
+                          candidate==identity(result["predictions"][0]))
+                      row=dict(case=case,arm=arm,review_same_candidate=same,terminal_native_status=result["status"],
+                          final_native_prediction_is_same=result_match,official_jra=metrics.get((case,arm),{}).get("JRA"),
+                          support=e.get("verdict")=="supported",numbered_reply_seen=len(calls),
+                          numbered_usage=sum(nusage) if all(type(x) is int for x in nusage) else None,
+                          initial_comparison_usage=journal[sr].get("usage",{}).get("total_tokens"),
+                          diagnostic_round_between=len(related),controller_followups=len(e.get("strict_followups") or []),
+                          first_comp_and_numbered_same_event=True,distinct_judgments_not_independent_model=True,
+                          lead_differs_from_previous_draft=revised,
+                          prior_actual_semantic_redraft=explicit_prior_revision)
+                      row["lossless_diagnostic_trial"]=[]
+                      for n in calls:
+                          context=json.loads(journal[n]["prompt"].rsplit("\n",1)[-1])
+                          assert context["schema"]==SCHEMA
+                          proposal,stats=trial(context)
+                          reviewed=json.loads(journal[n]["text"])
+                          visible={s["id"]:s["text"] for o in expand_observations(context) for s in o["spans"]}
+                          restored={s["id"]:s["text"] for o in unpack(proposal)["observations"] for s in o["spans"]}
+                          assert all(k in restored and restored[k]==visible[k] for k in reviewed["evidence_ids"])
+                          stats["real_review_citations_preserved"]=len(reviewed["evidence_ids"])
+                          row["lossless_diagnostic_trial"].append(stats)
+                      # Restrict byte-comparability to code comparison
+                      # packets with explicitly quoted source/effect bodies.
+                      packet=json.loads(journal[sr]["prompt"].rsplit("\n",1)[-1])
+                      if packet.get("schema")=="code_comparison_v2":
+                          text_by_ref={s["ref"]:["\n".join(pair[1] for pair in s["lines"])] for s in packet["sources"]}
+                          for effect in packet["effects"]:
+                              text_by_ref.setdefault(effect["ref"],[]).append(effect["text"])
+                          paired_citations=[]
+                          for n in calls:
+                              record=journal[n]
+                              context=json.loads(record["prompt"].rsplit("\n",1)[-1])
+                              assert context["schema"]==SCHEMA
+                              spans={s["id"]:(o["step"],o["tool"],s["text"]) for o in expand_observations(context) for s in o["spans"]}
+                              answer=json.loads(record["text"])
+                              assert answer["verdict"]=="supported" and answer["candidate_id"]==context["lead"]
+                              assert isinstance(answer["evidence_ids"],list) and all(k in spans for k in answer["evidence_ids"])
+                              consult=preservation_plan(packet,context,json.loads(journal[sr]["text"]))
+                              kept=set(consult.get("protected_native_review_span_ids",[]))
+                              omitted=set(consult.get("potential_compaction_span_ids",[]))
+                              row["residual_preservation"]=dict(status=consult["status"],protected=len(kept),experimental_compactable=len(omitted),
+                                  native_cited_spans=len(answer["evidence_ids"]),cited_spans_held=len(set(answer["evidence_ids"])&kept),
+                                  output_candidates_unchanged=(consult.get("candidate_catalogue")==context["candidates"]),
+                                  prompt_modified=consult["actual_prompt_modified"],acceptance_authorized=consult["acceptance_authorized"])
+                              for k in answer["evidence_ids"]:
+                                  ref,tool,value=spans[k]
+                                  normalized=value.strip()
+                                  overlap=bool(normalized and any(normalized in body for body in text_by_ref.get(ref,[])))
+                                  paired_citations.append(dict(tool=tool,exact_substring_present_at_same_ref=overlap,
+                                      same_ref_in_prior_comparator=ref in text_by_ref,ref_is_prior_binding=ref in packet["binding_refs"],
+                                      ref_is_prior_inventory=ref in packet["listing_refs"]))
+                          row["code_numbered_citations"]=paired_citations
+                      dual.append(row)
+                      print("ASRS_HISTORICAL_NUMBERED_CHAIN "+json.dumps(row,sort_keys=True),flush=True)
+          stats=dict(plan=plan["plan_id"],terminal_reviewed_trajectories=terminal_count,dual_stage_rows=len(dual),
+                     accepted_same=sum(r["review_same_candidate"] and r["final_native_prediction_is_same"] for r in dual),
+                     after_bounded_semantic_redraft=sum(r["prior_actual_semantic_redraft"] for r in dual),
+                     same_scope_wrong_case=sum(r["official_jra"]==0 and r["final_native_prediction_is_same"] for r in dual),
+                     new_model_calls=0,original_score_changed=False)
+          assert len(dual)==4
+          assert sum("code_numbered_citations" in r for r in dual)==2
+          print("ASRS_HISTORICAL_NUMBERED_SUMMARY "+json.dumps(stats,sort_keys=True),flush=True)
+          PY
