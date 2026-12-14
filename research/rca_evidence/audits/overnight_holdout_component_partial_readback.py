@@ -122,6 +122,8 @@ def check_folder(root,arm):
                  received=sum(row["status"]=="received" for row in traj),
                  reported_tokens=sum(((row.get("usage") or {}).get("total_tokens") or 0) for row in traj),
                  terminal_request_status=safe(terminal["status"]),provider_status=terminal.get("provider_status"),
+                 worker_seen_http_status=terminal.get("http_status") if type(terminal.get("http_status")) is int else None,
+                 worker_status_source="guarded_loopback_not_a_confirmed_upstream_status",
                  error_status_code=terminal.get("status_code") if type(terminal.get("status_code")) is int else None,
                  error_meta_fields=sorted(k for k in terminal if "error" in k or "status" in k),
                  native_status=outcome["status"],observed_tools=tools,node_component_observations=status(l),
