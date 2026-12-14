@@ -208,8 +208,18 @@ class NativeCDEA:
         args=receipt.get("args",{})
         app=args.get("name")
         namespace=self.ledger.namespace
-        if (args.get("namespace")!=namespace or args.get("resource_type") not in {"service","services","svc"}
-                or not scoped_named_service_anchor(self.ledger.raw(receipt["step"]),namespace,app)):
+        from observation_helpers import resource_type,named
+        if (args.get("namespace")!=namespace
+                or resource_type(args) not in {"service","services","svc","deployments"}
+                or not isinstance(app,str) or not app
+                or not named(self.ledger.raw(receipt["step"]),namespace,app)):
+            return None
+        anchor_refs={e["step"] for e in self.ledger.entries if e["tool"]=="DescribeResource"
+                     and e["status"]=="observed" and not e.get("error")
+                     and e["args"].get("name")==app and e["args"].get("namespace")==namespace
+                     and resource_type(e["args"]) in {"service","services","svc"}
+                     and scoped_named_service_anchor(self.ledger.raw(e["step"]),namespace,app)}
+        if not anchor_refs:
             return None
         identity=PORT+"@app/"+app
         offers=[]
@@ -217,7 +227,7 @@ class NativeCDEA:
             if (c.identity==identity and i.get("cdea_named_template_context")
                     and all(c.conditions[k]=="unknown" for k in "BMLX")):
                 offers.extend(o for o in i.get("named_route_template_prerequisite",())
-                              if o.get("basis")==receipt["step"] and o.get("tool")=="GetAppYAML"
+                              if o.get("basis") in anchor_refs and o.get("tool")=="GetAppYAML"
                               and o.get("arguments")=={"app_name":app})
         admitted,rejected=admit_read_batch(offers,self.ledger,self.registry)
         if len(offers)!=1 or len(admitted)!=1 or rejected:
@@ -227,7 +237,7 @@ class NativeCDEA:
                       trigger="scoped_named_service_template_continuation",status="no_admitted_read",read=None,
                       acquisition_scope="same_service_template_context_not_backend_identity",
                       selected_signature=check.signature,
-                      selected_basis=dict(basis_refs=sorted(refs),role="scoped_template_prerequisite"))
+                      selected_basis=dict(basis_refs=sorted(set(refs)|{receipt["step"]}),role="scoped_template_prerequisite"))
         self.records.append(recorded)
         found=self._dispatch(recorded,remaining_models,dict(tool=check.tool,arguments=check.arguments))
         if found is None:
