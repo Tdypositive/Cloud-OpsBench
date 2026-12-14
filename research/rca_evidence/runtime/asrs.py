@@ -196,6 +196,13 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             and draft_id == digest(step.action_input)
                             and draft_snapshot == exact_snapshot(self.ledger, state, step.action_input)
                             and selective.current_identity(step.action_input,lead) == proposed)
+                binding_refresh_snapshot = None
+                def fresh_for_semantic():
+                    return (fresh() or (
+                        binding_refresh_snapshot is not None and not event["review_attempts"]
+                        and draft_id == digest(step.action_input)
+                        and binding_refresh_snapshot == exact_snapshot(self.ledger, state, step.action_input)
+                        and selective.current_identity(step.action_input,lead) == proposed))
                 def finish_selected(reason):
                     event.update(decision="accept",verification=result["qualification"],
                                  reason=result["reason"],review_phase=reason)
@@ -305,13 +312,19 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                     and not any(v in {"conflict","refuted"} for v in candidate.conditions.values())):
                                 from asrs_selective import comparison_ready
                                 if comparison_ready(self.ledger,candidate,info):
-                                    event["review_phase"]="deferred_before_stale_comparison"
-                                    event["asrs_decision"]=dict(result,decision="continue",next_action=None,
-                                        terminal_status="need_more_evidence",reason="fresh_comparison_draft_required")
-                                    event["stop_transitions"].append(dict(action="redraft",reason="fresh_comparison_draft_required",
-                                        minimum_tools=0,minimum_models=2))
-                                    self.pending={"reason":"New observations require a fresh draft before comparison. Inspect the new evidence and revise if warranted."}
-                                    return dispatch_continuation(hold, self, state, step, event, "redraft")
+                                    from asrs_binding_review_refresh import binding_review_refresh
+                                    refresh = binding_review_refresh(self.ledger,candidate,info,result,event["strict_followups"])
+                                    if refresh is not None:
+                                        binding_refresh_snapshot=exact_snapshot(self.ledger,state,step.action_input)
+                                        event["binding_review_refresh"]=refresh
+                                    else:
+                                        event["review_phase"]="deferred_before_stale_comparison"
+                                        event["asrs_decision"]=dict(result,decision="continue",next_action=None,
+                                            terminal_status="need_more_evidence",reason="fresh_comparison_draft_required")
+                                        event["stop_transitions"].append(dict(action="redraft",reason="fresh_comparison_draft_required",
+                                            minimum_tools=0,minimum_models=2))
+                                        self.pending={"reason":"New observations require a fresh draft before comparison. Inspect the new evidence and revise if warranted."}
+                                        return dispatch_continuation(hold, self, state, step, event, "redraft")
                             source_enabled=bool(semantic_assisted and native_isolation)
                             if selective_review:
                                 source_enabled=selective.source_review_needed(self.ledger,candidate,info,
@@ -339,10 +352,11 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         "scope":"source_hypotheses_without_runtime_effect_not_accepted",
                                         "native_acceptance_authorized":False}
                                 from asrs_semantic_stop import assess_semantic_stop
+                                semantic_ready = fresh_for_semantic() if selective_review else not event["strict_followups"]
                                 qualification = assess_semantic_stop(
                                     self.ledger,candidate,info,result,plan,shadow,
-                                    draft_fresh=not event["strict_followups"],
-                                    **({"selective":True} if selective_review and fresh() else {}))
+                                    draft_fresh=(not event["strict_followups"] or semantic_ready),
+                                    **({"selective":True} if selective_review and semantic_ready else {}))
                                 event["semantic_stop_shadow"] = qualification
                                 if native_isolation and semantic_assisted:
                                     from review_execution_policy import failure_status
@@ -367,9 +381,9 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                                         reason="observable_semantic_assisted",terminal_status="resolved_observable_semantic",
                                         qualification=qualification["qualification"])
                                     event["asrs_decision"] = result
-                                    if selective_review and qualification["required_next_action"]==selective.REUSE and fresh():
+                                    if selective_review and qualification["required_next_action"]==selective.REUSE and fresh_for_semantic():
                                         return finish_selected(selective.REUSE)
-                                    choice = transition(result,draft_fresh=not event["strict_followups"])
+                                    choice = transition(result,draft_fresh=(not event["strict_followups"] or semantic_ready))
                                 elif semantic_assisted and native_isolation:
                                     from asrs_semantic_stop import code_redraft_offer
                                     used=getattr(self,"_semantic_redraft_packets",set())
