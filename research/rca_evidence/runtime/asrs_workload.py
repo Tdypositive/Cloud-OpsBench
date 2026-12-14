@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from asrs_decision import Candidate, Finding
 from asrs_competitors import exclusion
+from asrs_service_read_equivalence import same_service_route_read
 from observation_helpers import field, named, label_map
 from evidence_ledger import deployment_manifest
 from asrs_scheduling import observed_rows, descriptions, same_read, check
@@ -315,7 +316,7 @@ def service_conditions(ledger, proposal):
     services = [ (e["step"], raw) for e, raw in rows
                 if e["tool"] == "DescribeResource" and e["args"].get("resource_type") in {"service", "services", "svc"}
                 and e["args"].get("namespace") == ns and e["args"].get("name") == app]
-    service_ref, service = same_read(services)
+    service_ref, service = same_service_route_read(services, ns, app)
     if len(services) > 1 and service is None:
         b = Finding(source_conflicts=frozenset(ref for ref, _ in services))
         return finish()
