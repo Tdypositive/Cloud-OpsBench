@@ -290,11 +290,15 @@ def verify_live_format_recovery(root, directory, plan):
     assert '"synthesis_handoff":' in received[7]["prompt"]
     assert plan["stateful_cdea"] is True
     prompts = []
+    captures = {}
     def fixed_reply(**kwargs):
         row = received[len(prompts)]
         assert kwargs["model"] == plan["model"] and kwargs["temperature"] == plan["temperature"]
         assert kwargs["max_tokens"] == plan["settings"]["diagnostic_tokens"]
         prompts.append(kwargs["messages"][0]["content"])
+        if len(prompts) == 9:
+            from copy import deepcopy
+            captures[9] = deepcopy(kwargs)
         return SimpleNamespace(id=row["response_id"], model=row["model"],
             choices=[SimpleNamespace(finish_reason=row["finish_reason"],
                                      message=SimpleNamespace(content=row["text"]))],
@@ -327,6 +331,40 @@ def verify_live_format_recovery(root, directory, plan):
     sent = json.JSONDecoder().raw_decode(opening[len(MARKER):])[0]["synthesis_handoff"]["comparisons"]
     sent_ids = {i for row in sent for i in row["ids"]}
     assert ids and ids <= sent_ids
+    # Isolate the recovery instruction, rather than comparing two versions
+    # with unrelated changes in receipt display or prompt structure.
+    from copy import deepcopy
+    assert prompts[8].count(body) == 1 and body.startswith(MARKER)
+    raw_body = body[len(MARKER):]
+    exact_summary, end = json.JSONDecoder().raw_decode(raw_body)
+    assert json.dumps(exact_summary, separators=(",", ":")) == raw_body[:end]
+    without = dict(exact_summary)
+    assert without.pop("synthesis_format_recovery")["unresolved"] == fallback
+    assert exact_summary == dict(without, synthesis_format_recovery=exact_summary["synthesis_format_recovery"])
+    reduced = MARKER + json.dumps(without, separators=(",", ":")) + raw_body[end:]
+    assert reduced != body
+    assert json.JSONDecoder().raw_decode(reduced[len(MARKER):])[0] == without
+    treatment = captures[9]
+    assert treatment["messages"][0]["content"] == prompts[8]
+    control = deepcopy(treatment)
+    control["messages"][0]["content"] = prompts[8].replace(body, reduced, 1)
+    restored = deepcopy(control)
+    restored["messages"][0]["content"] = restored["messages"][0]["content"].replace(reduced, body, 1)
+    assert restored == treatment and control != treatment
+    def payload_digest(payload):
+        return sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    frozen = dict(version="native_recovery_request_pair_v1", case=case, request_step=9,
+        input_archive_sha256=SEALED, source_plan=PLAN,
+        common_prefix_sha256=payload_digest(received[:8]),
+        variants={"without_recovery":payload_digest(control),"with_recovery":payload_digest(treatment)},
+        prompt_bytes={"without_recovery":len(control["messages"][0]["content"].encode()),
+                      "with_recovery":len(treatment["messages"][0]["content"].encode())},
+        model=treatment["model"],temperature=treatment["temperature"],
+        max_completion_tokens=treatment["max_tokens"],provider_requests=0,
+        execute_returned_actions=False,automatic_retries=0,
+        exact_difference="synthesis_format_recovery only",
+        endpoints_and_billing_not_validated=True)
+    emit("FORMAT_DECISION_PAIR_FROZEN", **frozen, pair_id=payload_digest(frozen))
     emit("FORMAT_REPLAY_VERIFIED", case=case, invalid_native_response_turn=8, recovery_turns=turns,
          fixed_replies=19, added_requests=0, provider_requests=0, label_reads=0,
          same_actions=True, same_receipts=True, same_fixed_reply_predictions=True)
