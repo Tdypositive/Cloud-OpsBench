@@ -50,6 +50,13 @@ def decide(ledger, history):
 def run_ordinary_acquisition(acquisition,history,remaining_models,decision):
     """Gate the entire optional pre-request chain, not just advance()."""
     if decision["mode"]=="yield":
+        # Preserve the yield for general investigation. A newly verified
+        # named port mismatch can complete its own one-receipt context before
+        # the model's next decision, without exploring another scope.
+        if decision.get("tier")=="verified":
+            follow=getattr(acquisition,"continue_named_endpoint_on_yield",None)
+            if follow:
+                return follow(history,remaining_models,decision)
         return None
     expire=getattr(acquisition,"expire_placement_prerequisite",None)
     if expire:

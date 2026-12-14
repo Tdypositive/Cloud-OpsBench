@@ -72,6 +72,22 @@ class InterventionTests(unittest.TestCase):
         self.assertEqual(use["scope"],"citation_use_not_entailment_or_causal_benefit")
 
 
+    def test_verified_yield_can_complete_only_the_named_endpoint_callback(self):
+        class Acq:
+            def continue_named_endpoint_on_yield(_,history,remaining,decision):
+                return ("named_endpoint",history,remaining)
+            def advance(_,remaining):
+                raise AssertionError("Yield must not start ordinary reads")
+        self.assertEqual(run_ordinary_acquisition(Acq(),[self.step],4,{"mode":"yield","tier":"verified"}),
+                         ("named_endpoint",[self.step],4))
+
+    def test_observation_yield_never_invokes_the_endpoint_callback(self):
+        class Acq:
+            def continue_named_endpoint_on_yield(_,history,remaining,decision):
+                raise AssertionError("Only verified mechanism progress can open endpoint continuation")
+        self.assertIsNone(run_ordinary_acquisition(Acq(),[self.step],4,{"mode":"yield","tier":"observation"}))
+
+
 class LayeredTests(unittest.TestCase):
     def setUp(self):
         from adaptive_intervention import layered_decide

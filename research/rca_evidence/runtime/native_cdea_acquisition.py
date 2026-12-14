@@ -194,6 +194,61 @@ class NativeCDEA:
             finish_creation(self,read,remaining_models)
         return read
 
+
+    def continue_named_endpoint_on_yield(self,history,remaining_models,decision):
+        """One bound endpoint receipt, not a general override of native yield."""
+        from asrs_workload import PORT
+        from advisor_plan import admit_read_batch
+        latest=self.ledger.entries[-1] if self.ledger.entries else None
+        if (not history or not latest or history[-1].step_id!=latest["step"]
+                or latest["step"]<=0 or latest["tool"]!="GetAppYAML"
+                or latest["status"]!="observed" or latest.get("error")):
+            return None
+        ref=latest["step"]
+        if any(record.get("source_step")==ref and record.get("trigger")=="named_route_snapshot_continuation"
+               for record in self.records):
+            return None
+        app=latest["args"].get("app_name")
+        if not isinstance(app,str) or not app:
+            return None
+        identity=PORT+"@app/"+app
+        if not any(w.get("candidate")==identity and w.get("condition")=="M"
+                   and w.get("verdict")=="supported" and w.get("ref")==ref
+                   for w in decision.get("witnesses",())):
+            return None
+        exact=[]
+        for candidate,info in self._evaluated_local():
+            if (candidate.identity!=identity or ref not in candidate.mechanism.positive
+                    or any(v in {"conflict","refuted"} for v in candidate.conditions.values())
+                    or candidate.conditions["B"]!="supported"
+                    or info.get("named_target_status")!="named_target_not_declared_by_template"
+                    or (info.get("named_route_endpoint_capture") or {}).get("state")!="unread"):
+                continue
+            for offer in info.get("next_checks",()):
+                if (offer.get("tool")=="GetResources" and offer.get("arguments")=={
+                    "resource_type":"endpoints","namespace":self.ledger.namespace,"name":app}):
+                    exact.append(offer)
+        selected,rejected=admit_read_batch(exact,self.ledger,self.registry)
+        if len(exact)!=1 or len(selected)!=1 or rejected:
+            return None
+        check,basis=next(iter(selected.values()))
+        record=dict(source_step=ref,trigger="named_route_snapshot_continuation",
+                    status="no_admitted_read",read=None,
+                    acquisition_scope="bound_snapshot_route_availability_not_causal_proof",
+                    selected_signature=check.signature,
+                    selected_basis=dict(basis_refs=sorted(set(basis)|{ref}),
+                        role="scoped_named_route_context",declared_tests=[],
+                        declared_competition_test=False,declared_decision_test=False))
+        self.records.append(record)
+        self.last_native_ref=ref
+        read=self._dispatch(record,remaining_models,dict(tool=check.tool,arguments=check.arguments))
+        if read is None:
+            return None
+        record.update(status=read["status"],read=read)
+        from diagnostic_effect import attach_action_feedback
+        attach_action_feedback(record,self.ledger)
+        return read
+
     def complete_comparison_batch(self,read,remaining_models):
         """Finish one selected same-app displayed-source batch, without a model reread.
 
