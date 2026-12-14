@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == 'd748865f13200eeb2047b815f33352d081b2b4eb' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '80d9bbbaa2b101ebd492aa8e4a1766888a5bd438' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -142,25 +142,30 @@ jobs:
                       if first is None:
                           return None
                       old_v,obligation=first
-                      clone=EvidenceLedger(ledger.namespace)
-                      for s in ledger.steps:
-                          clone.append(s)
-                      assert clone.entries==ledger.entries
-                      assert proposed.endswith("@"+old["top_3_predictions"][0]["fault_object"]) or proposed.split("@",1)[1]==old["top_3_predictions"][0]["fault_object"]
-                      new_ref=max(r["step"] for r in clone.entries)+101
-                      clone.append(Step(step_id=new_ref,action_type="tool",action_name="GetRecentLogs",
-                                   action_input=dict(namespace=clone.namespace,service_name="unrelated-observation-control"),
-                                   observation="[]",error=None))
+                      assert proposed.split("@",1)[1]==old["top_3_predictions"][0]["fault_object"]
+                      ns=ledger.namespace
                       before=recovery.reachability(evaluated,proposed,ledger,registry,gate)
-                      after=recovery.reachability(evaluated,proposed,clone,registry,gate)
-                      extra=original_continuation(evaluated,proposed,clone,registry,gate,previous_version=old_v)
-                      same_obligations=bool(extra and extra[1]["evidence_obligations"]==obligation["evidence_obligations"])
-                      state["synthetic_scope_probe"]=dict(global_receipt_version_changed=recovery.evidence_version(clone)!=old_v,
-                           reachable_obligations_unchanged=before==after,
-                           existing_controller_would_reoffer=extra is not None and before==after and same_obligations,
-                           obligations_identical=same_obligations,reachable_kinds=sorted({g["kind"] for g in before["groups"] if g["state"]=="reachable"}),
-                           original_reachability_summary=before,perturbed_reachability_summary=after,
-                           perturbed_receipt_status=clone.entries[-1]["status"],
+                      kind_rows={}
+                      for tag,tool,args,raw in [
+                          ("unrelated_empty_log","GetRecentLogs",dict(namespace=ns,service_name="unrelated-observation-control"),"[]"),
+                          ("unrelated_exact_manifest","GetAppYAML",{"app_name":"unrelated-observation-control"},
+                           "kind: Deployment\nmetadata:\n  name: unrelated-observation-control\n  namespace: "+ns+"\nspec:\n  replicas: 1\n")]:
+                          clone=EvidenceLedger(ns)
+                          for step0 in ledger.steps:
+                              clone.append(step0)
+                          assert clone.entries==ledger.entries
+                          new_ref=max(r["step"] for r in clone.entries)+101
+                          clone.append(Step(step_id=new_ref,action_type="tool",action_name=tool,action_input=args,observation=raw,error=None))
+                          after=recovery.reachability(evaluated,proposed,clone,registry,gate)
+                          extra=original_continuation(evaluated,proposed,clone,registry,gate,previous_version=old_v)
+                          same_obligations=bool(extra and extra[1]["evidence_obligations"]==obligation["evidence_obligations"])
+                          kind_rows[tag]=dict(global_receipt_version_changed=recovery.evidence_version(clone)!=old_v,
+                               reachable_obligations_unchanged=before==after,
+                               existing_controller_would_reoffer=extra is not None and before==after and same_obligations,
+                               obligations_identical=same_obligations,perturbed_reachability_summary=after,
+                               perturbed_receipt_status=clone.entries[-1]["status"])
+                      state["synthetic_scope_probe"]=dict(variants=kind_rows,original_reachability_summary=before,
+                           reachable_kinds=sorted({g["kind"] for g in before["groups"] if g["state"]=="reachable"}),
                            actual_native_scope_label_consulted=False,live_action_executed=False)
                       return first
                   def complete(**kw):
