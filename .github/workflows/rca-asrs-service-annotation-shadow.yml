@@ -1,0 +1,170 @@
+name: Test a conservative annotation-only Service evidence projection
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-asrs-service-annotation-shadow.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    if: github.run_attempt == 1 && github.event.before == '19a22eb0addca1574fc379e217c39b2a02fd2e13' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Verify archive and summarize only receipt level diagnostic effects
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import json,os,re
+          from hashlib import sha256
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as Step
+          import route_paid_readback as archive
+          from diagnostic_isolation_probe import metadata_canary
+          from paired_cdea_development import install_denials
+          from evidence_ledger import EvidenceLedger
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from service_annotation_shadow import shadow_same_service, route_view
+          from unittest.mock import patch
+          import asrs_workload
+          from snapshot_read_plan import snapshot_read_plan
+          from asrs_bounded import graded_decide
+          from asrs_stop import choose
+          from native_main_experiment import ROOT
+          from native_baseline import native_module
+          from adapters import engine
+          assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY"))
+          archive.SEALED_SHA="94dad6bc4f81202fd96f3c23dfcc26b28dc6a1ab7d8c047484752070ad90bdbf"
+          def add(ledger, row):
+              ledger.append(Step(step_id=row["step"],action_type="tool",action_name=row["tool"],
+                  action_input=row["arguments"],observation=row["observation"],error=row["error"]))
+          
+          with TemporaryDirectory() as tmp:
+              a=archive.unpack(Path(os.environ["RUNNER_TEMP"])/"route-paired-sealed/replay-complete.gpg",Path(tmp),
+                  os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE"))
+              plan=archive.read(a/"plan.json")
+              assert plan["plan_id"]=="249fa654cb4ead07b9f3686c912f02cf995052cca7ed3f19e16f86bb45adda64"
+              case="boutique/service/53"
+              ar=a/case/"native_cdea"
+              result,trace,obs,exact=[archive.read(ar/n) for n in ("result.json","trace.json","observations.json","ledger.json")]
+              journal=[json.loads(l) for l in (ar/"model.jsonl").read_text().splitlines()]
+              online=result["online_evidence"]
+              frame=online["frames"][-1]
+              semantic=online["semantic_shadow"]["frames"][-1]
+              prefix=obs[:frame["prefix"]]
+              assert len(obs)==len(exact)
+              assert frame["projection"] in journal[-1]["prompt"]==trace["steps"][-1]["prompt"]
+              assert sha256(journal[-1]["prompt"].encode()).hexdigest()==journal[-1]["prompt_sha256"]==semantic["prompt_sha256"]
+              assert all(o["step"]<0 or o["step"]<trace["steps"][-1]["step_id"] for o in prefix)
+              for o,e in zip(obs,exact,strict=True):
+                  assert e["step"]==o["step"] and e["tool"]==o["tool"] and e["args"]==o["arguments"]
+                  assert sha256((o["observation"] or "").encode()).hexdigest()==e["observation_sha256"]
+              draft=json.loads(trace["final_answer"])
+              choices=draft["top_3_predictions"]
+              top=choices[0]
+              app=top["fault_object"].partition("app/")[2]
+              assert app and top["rank"]==1
+              lead=top["root_cause"]+"@"+top["fault_object"]
+              basis=[o for o in prefix if o["tool"]=="DescribeResource" and not o["error"]
+                     and o["arguments"].get("resource_type") in {"svc","services","service"}
+                     and o["arguments"].get("name")==app
+                     and o["step"] in semantic["visible_refs"]
+                     and re.search(r"(?m)^Selector:\s*\S",o["observation"] or "")]
+              assert basis,"No admitted target Service receipt"
+              original=basis[-1]
+              raw,n=re.subn(r"(?m)^Selector:[^\r\n]+","Selector: rca-counterfactual=distinct",original["observation"])
+              assert n==1 and raw!=original["observation"]
+              delta=dict(original,step=max(o["step"] for o in prefix)+1,observation=raw)
+              other="rca-foreign-control"
+              foreign_raw,n=re.subn(r"(?m)^Name:\s*"+re.escape(app)+r"(?=\s*$)","Name: "+other,raw)
+              assert n==1 and not any(o["arguments"].get("name")==other for o in prefix)
+              cosmetic=dict(original,step=delta["step"],observation=original["observation"].rstrip()+"\nRCA Audit Display Note: formatting-only control\n")
+              base_text=original["observation"]
+              anno="Annotations: research.example/note: revised-display"
+              if re.search(r"(?m)^Annotations:",base_text):
+                  annotated=re.sub(r"(?m)^Annotations:[^\r\n]*",anno,base_text,count=1)
+              else:
+                  annotated=base_text.rstrip()+"\n"+anno+"\n"
+              annotation=dict(original,step=delta["step"],observation=annotated)
+              fixture="Name: svc\nNamespace: ns\nSelector: a=b\nPort: 80/TCP\nTargetPort: 8080/TCP\nEndpoints: 10.0.0.1:8080\n"
+              conform=fixture+"Annotations: team.example/note: text\n"
+              assert shadow_same_service([(1,fixture),(2,conform)],"ns","svc")== (2,conform)
+              for changed in (conform.replace("a=b","a=z"),conform.replace("8080/TCP","9090/TCP"),
+                              conform.replace("10.0.0.1","10.0.0.2"),conform+"Selector: a=b\n",
+                              conform.replace("TargetPort: 8080/TCP\n",""),conform+"  unknown continuation\n",
+                              conform+"ResourceVersion: 12\n",conform+"Annotation-like output: changed\n"):
+                  assert shadow_same_service([(1,fixture),(2,changed)],"ns","svc")==(None,None)
+              variants={"authentic_prefix":None,"same_scope_supported_annotation":annotation,"same_scope_display_only":cosmetic,"same_scope_exact_repeat":dict(original,step=delta["step"]),"same_scope_selector_conflict":delta,
+                        "foreign_scope_selector_control":dict(delta,arguments=dict(delta["arguments"],name=other),observation=foreign_raw)}
+              install_denials(ROOT)
+              native=native_module(ROOT)
+              rows={}
+              with metadata_canary(ROOT/"benchmark"/case) as canary:
+                  registry=native.build_tool_registry(native.create_k8s_tools(str(ROOT/"benchmark"/case),
+                      system=native.TOOL_SYSTEM["boutique"],fault_category="service"))
+                  with engine(ROOT) as runtime:
+                      rules=runtime.component.load_rules()
+                      for name,extra in variants.items():
+                          ledger=EvidenceLedger(trace["metadata"]["namespace"])
+                          for o,e in zip(prefix,exact[:len(prefix)],strict=True):
+                              add(ledger,o)
+                              assert ledger.entries[-1]==e
+                          if extra is not None:
+                              add(ledger,extra)
+                          # Apply the candidate only at the Service call site.
+                          original_service=asrs_workload.service_conditions
+                          def shadow(led,proposal):
+                              def local(rows):
+                                  return shadow_same_service(rows,led.namespace,app)
+                              # Rewrite this single function into an ephemeral module
+                              # namespace to leave its other same_read callers untouched.
+                              return service_override(led,proposal)
+                          import inspect
+                          src=inspect.getsource(original_service)
+                          old_line="service_ref, service = same_read(services)"
+                          assert src.count(old_line)==1
+                          env=dict(vars(asrs_workload),shadow_same_service=shadow_same_service)
+                          exec(src.replace(old_line,"service_ref, service = shadow_same_service(services, ns, app)"),env)
+                          service_override=env["service_conditions"]
+                          import asrs_snapshot as snapshot_module
+                          assert snapshot_module.service_conditions is original_service
+                          with patch.object(snapshot_module,"service_conditions",shadow):
+                              evaluated=evaluate_snapshot_candidates(ledger,choices,runtime.component,rules,observable=True)
+                          p,wire=snapshot_read_plan(evaluated,lead,ledger,registry,(),None,"cdea",
+                              investigate_competitors=True,include_material_rivals=True,multi_candidate=True,material_only=True)
+                          gate=graded_decide(evaluated,proposed=lead,format_valid=True,next_action=wire,
+                              competition=p.get("competition_gaps"),observable=True)
+                          action=choose(gate,draft_fresh=True,read_available=bool(wire and p["selected"]))
+                          rows[name]=dict(BMLX=gate["conditions"][lead],conflicts=len(gate["conflicting_candidates"]),
+                              gate=gate["decision"],terminal=gate["terminal_status"],admitted_read=bool(wire),
+                              read_tool=wire["tool"] if wire else None,transition=action.action.value,added_receipts=int(extra is not None))
+              assert canary["label_read_attempts"]==canary["canary_leaks"]==canary["prompt_requests"]==0
+              print("ASRS_SERVICE_CONFLICT_SCOPED "+json.dumps(dict(rows=rows,authentic_prefix_receipts=len(prefix),
+                  supported_archive_shape=route_view(original["observation"],trace["metadata"]["namespace"],app) is not None, synthetic_outputs_not_model_responses=True,provider_calls=0,tool_dispatches=0,official_scores=0),sort_keys=True))
+          PY
+      - name: Clear sealed scratch copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
