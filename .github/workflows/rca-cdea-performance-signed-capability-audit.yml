@@ -13,7 +13,7 @@ env:
   DASHSCOPE_API_KEY: ''
 jobs:
   verified-audit:
-    if: github.run_attempt == 1 && github.event.before == '711d0c7ee6662e2f9e28228f9c50632bccd2ea47' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '2079ee382f08554541ae8850e565e906faa53606' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -126,12 +126,17 @@ jobs:
                           progress=[dict(condition=condition,verdict=value) for c,_ in ledger.evaluated
                                     if c.identity.partition("@")[0] in {"pod_network_delay","node_network_delay","pod_network_packet_loss","node_network_packet_loss"}
                                     for condition in "ML" for value in [c.conditions[condition]] if value=="supported"]
-                          context=contrast_updates(ledger,visible,[dict(ref=o["step"]) for o in new],seen)
+                          context=contrast_updates(ledger,visible,[dict(ref=o["step"]) for o in new],seen,questions=typed)
+                          assert all(group["scope"]=="same_app_inputs_not_execution_or_causality" for group in context["rows"])
+                          limits=[limit for group in context["rows"] for limit in group.get("does_not_resolve_path_questions",[])]
+                          assert all(limit["scope"]=="shared_alert_context_not_a_direct_path_measurement_or_refutation"
+                                     and set(limit["shared_alert_refs"])<=visible for limit in limits)
                           if f["mode"]=="pause_unchanged" and capability:
                               assert all(v=="no_validated_acquisition_path" for v in known)
                           report.append(dict(turn=i,old_mode=f["mode"],network_questions=len(capability),
                                  hypothetical_bound_advice=len(current),verified_path_mechanism_or_link=len(progress),
                                  new_scoped_source_effect_context=len(context["rows"]),
+                                 scoped_path_limits_delivered_in_shadow=len(limits),
                                  qualified_visible_interpretations=len(s["proposals"])))
               assert canary["label_read_attempts"]==canary["canary_leaks"]==canary["prompt_requests"]==0
               print("CDEA_PERFORMANCE_NATIVE_BOUNDARY "+json.dumps(dict(case=case,actual_requests=24,
