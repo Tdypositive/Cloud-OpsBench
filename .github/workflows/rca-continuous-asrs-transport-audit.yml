@@ -1,0 +1,159 @@
+name: Reconstruct the exact ASRS arm validation failure from authenticated artifacts
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-asrs-transport-audit.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '1b5b8a835ed80714631f80b5f1f3b08e9a0095a8' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49319941833'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="65ac568c554d7cc512c76e449adde4f0b8a99016c943a0dcd71b29ca299d52e3"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          import traceback
+          from collections import Counter
+          from native_main_experiment import ROOT, arm_record
+          from asrs_runtime_audit import summarize_events
+          from experiment_execution import model_accounting
+          from paired_cdea_development import install_denials
+          def category(e):
+              allowed={"Native arm provenance mismatch","Native ASRS stopping policy differs from frozen assignment",
+                       "Native CDEA policy differs from frozen assignment","Native arm settings differ",
+                       "Original native trace identity mismatch","Native submission status mismatch",
+                       "Native prediction changed","Native shared budget or journal mismatch",
+                       "Acquisition disabled but CDEA artifacts present","Missing or altered private model prompt",
+                       "Provider returned an unexpected model identifier","Stopping disabled but ASRS artifacts present",
+                       "Native and automatic read accounting mismatch","Missing observation receipt",
+                       "Raw observation receipt mismatch","Accepted result has a validator error",
+                       "ASRS-only automatic follow-up","ASRS acceptance missing matched stopping event"}
+              return str(e) if str(e) in allowed else None
+          def safe(v):
+              return v if isinstance(v,str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,100}",v) else None
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          prefix=read(ROOT/".github/rca-pilot-ledger/continuous-20261214-1953.json")
+          batch=prefix["batches"][-1]
+          assert batch["identity"]["plan"]==plan_id and batch["identity"]["run"]=="49319941833"
+          assert len(batch["rows"])==10 and all(r["settled"] is True for r in batch["rows"])
+          assert sum(r["charge"] for r in batch["rows"])==91758
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              control=extract(d/"complete","replay-complete","43f7cfa8a73eec63a8943f65e3a31f3b2666b399eb28d6771c2c61f22db8ad8c",1)
+              interrupted=extract(d/"interrupted","replay-interrupted","2e41fb356eace7ee0e22fa688f01eb076069290e3219cc0585b9c89cc6f6e0d0",1)
+              assert read(control/"plan.json")==read(interrupted/"plan.json")
+              case="boutique/codedefect/96"
+              expected=read(control/case/"native_cdea"/"result.json")["predictions"][0]
+              dest=interrupted/case/"native_cdea_asrs"
+              plan=read(interrupted/"plan.json")
+              install_denials(ROOT)
+              for path,arm in [(control/case/"native_cdea","native_cdea"),(dest,"native_cdea_asrs")]:
+                  found=sorted(f.name for f in path.iterdir() if f.is_file())
+                  result=read(path/"result.json") if "result.json" in found else {}
+                  events=read(path/"reviews.json") if "reviews.json" in found else []
+                  mbytes=path/"model.jsonl"
+                  account=model_accounting(mbytes) if mbytes.is_file() else {}
+                  jr=[json.loads(s) for s in mbytes.read_text().splitlines()] if mbytes.is_file() else []
+                  afail=None
+                  try:
+                      validated=arm_record(path,case,arm,plan)
+                  except (ValueError,KeyError,TypeError,OSError) as exc:
+                      validated=None
+                      afail=dict(type=type(exc).__name__,known_reason=category(exc),
+                          frames=[dict(file=Path(f.filename).name,name=f.name,line=f.lineno)
+                                  for f in traceback.extract_tb(exc.__traceback__)])
+                  shadow=[]
+                  for e in events:
+                      review=e.get("performance_semantic_shadow") or {}
+                      gate=e.get("asrs_decision") or {}
+                      draft=e.get("lead_candidate") or {}
+                      shadow.append(dict(round=e.get("round"),phase=safe(e.get("review_phase")),
+                          draft_matches_scored_control=identity(draft)==identity(expected),
+                          last_verdict=safe(gate.get("decision")),reason=safe(gate.get("reason")),
+                          semantic_status=safe(review.get("status")),comparative_verdict=safe(review.get("comparative_verdict")),
+                          provider_event_present=review.get("request_round") is not None))
+                  line("ASRS_QUARANTINE_AUDIT",dict(case=case,arm=arm,available_files=found,
+                      validated=validated is not None,validation_error=afail,
+                      native_status=safe(result.get("status")),native_pred_matches_control=any(
+                          identity(p)==identity(expected) for p in (result.get("predictions") or [])[:1]),
+                      journal_statuses=dict(Counter(safe(r.get("status")) for r in jr)),
+                      request_kinds=dict(Counter(safe(r.get("request_kind")) for r in jr)),
+                      received_prompt_hashes=sum(isinstance(r.get("prompt"),str) and
+                          sha256(r["prompt"].encode()).hexdigest()==r.get("prompt_sha256") for r in jr),
+                      event_summary=shadow,provider_calls=0,official_score_created=False))
+          
+          PY
