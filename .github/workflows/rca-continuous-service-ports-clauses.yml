@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == 'b52509e73c1509dd12e56a3111bb08d97874d15f' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'c5bff29bb4eaf97b6155dcc27528d1cc01fb735b' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -150,13 +150,13 @@ jobs:
           def probe_ports(ledger,p):
               app=p["fault_object"].removeprefix("app/")
               rows=observed_rows(ledger)
-              rs=[(e["step"],raw) for e,raw in rows if e["tool"]=="DescribeResource" and resource_type(e["args"])=="services" and e["args"].get("name")==app and e["args"].get("namespace")==ledger.namespace]
+              rs=[(e["step"],raw) for e,raw in rows if e["tool"]=="DescribeResource" and resource_type(e["args"]) in {"service","services","svc"} and e["args"].get("name")==app and e["args"].get("namespace")==ledger.namespace]
               _,service=same_read(rs)
               _,info=service_conditions(ledger,p)
               podname=info.get("pod")
               _,pod=same_read([(e["step"],raw) for e,raw in rows if e["tool"]=="DescribeResource" and resource_type(e["args"])=="pods" and e["args"].get("name")==podname and e["args"].get("namespace")==ledger.namespace])
               if not (pod and service):
-                  return {"precise_reads_found":False}
+                  return {"precise_reads_found":False,"service_bound":service is not None,"pod_bound":pod is not None}
               raw_ports=[l for l in pod.splitlines() if re.match(r"\s+(Ports?|Readiness|Liveness|Startup):",l)]
               cats=Counter()
               for l in raw_ports:
