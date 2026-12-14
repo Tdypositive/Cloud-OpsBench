@@ -11,7 +11,7 @@ env:
   DASHSCOPE_API_KEY: ''
 jobs:
   offline:
-    if: github.run_attempt == 1 && github.event.before == 'feb775f590cdd3b4585bc4ef004a2ae944938c70' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'c3acae632d62aabcf4ee4c0d5e78d960be986859' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: |
-          test "$(git rev-parse HEAD^)" = 'b1ff4374b663fea687eef00b345f3e9631189a5a'
+          test "$(git rev-parse HEAD^)" = 'c3acae632d62aabcf4ee4c0d5e78d960be986859'
           git diff --exit-code HEAD^ HEAD -- agents benchmark process-label research/rca_evidence/runtime .github/rca-pilot-ledger
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - name: Evaluate exact native packet readiness, without scoring or Qwen
