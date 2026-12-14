@@ -1,0 +1,191 @@
+name: Separate CDEA prerequisites from direct alternatives on recorded prefixes
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-cdea-prerequisite-and-direct-alternative.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  OPENAI_API_KEY: ''
+jobs:
+  check:
+    if: github.run_attempt == 1 && github.event.before == '4bca89fb2a0b66699519e49aa88196fcd4dcb6db' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Retrieve archived encrypted artifacts against pinned GitHub SHA256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          umask 077
+          fetch() {
+            curl --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-filesize 8000000 \
+              -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$2/zip" \
+              -o "$RUNNER_TEMP/$1.zip"
+            printf '%s  %s\n' "$3" "$RUNNER_TEMP/$1.zip" | sha256sum -c -
+          }
+          fetch 49294531557 16754134041 'd5157c62bfdf32476a42628247f2c0af5b71cb63741beec9e0c39d461a099f9d'
+          fetch 49310303067 16763119734 '3f1c669aa579affd0c37da5cf5262b336f0c829cd803a1c99cb66ba4666f0029'
+          fetch 49314966577 16767022827 '2ffa8f690bef8b3b3482febfbd645fd3b32b02adf413147c0f076d929f547960'
+      - name: Evaluate original declarations and read-only alternatives
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import hashlib,json,os,subprocess,tarfile,zipfile
+          from pathlib import Path,PurePosixPath
+          from collections import Counter
+          from types import SimpleNamespace as Step
+          from native_main_experiment import ROOT
+          from native_baseline import native_module
+          from adapters import engine
+          from diagnostic_isolation_probe import metadata_canary
+          from paired_cdea_development import install_denials
+          from cdea_online_state import OnlineLedger
+          from native_cdea_acquisition import NativeCDEA
+          from cdea_actions import validated_arguments
+          from observation_helpers import action_key
+          install_denials(ROOT)
+          native=native_module(ROOT)
+          class NoDispatch:
+              remaining=1000
+              def execute(self,*a,**k):
+                  raise AssertionError("Planner must not dispatch")
+          from tempfile import TemporaryDirectory
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          read=lambda p:json.loads(p.read_bytes())
+          base=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY"))
+          def inspect(run):
+              with TemporaryDirectory(dir=base) as tmp:
+                  loc=Path(tmp)
+                  sealed=loc/"sealed.gpg"
+                  with zipfile.ZipFile(base/(str(run)+".zip")) as z:
+                      entries=[x for x in z.infolist() if PurePosixPath(x.filename).name=="replay-complete.gpg"]
+                      assert len(entries)==1 and entries[0].file_size<=100_000_000
+                      sealed.write_bytes(z.read(entries[0]))
+                  plain=loc/"verified.tgz"
+                  subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback",
+                                  "--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                                 input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                 check=True,timeout=60)
+                  fs={}
+                  with tarfile.open(plain,"r:gz") as t:
+                      ms=t.getmembers()
+                      assert len(ms)<250 and sum(m.size for m in ms)<100_000_000
+                      for m in ms:
+                          p=PurePosixPath(m.name)
+                          assert m.isfile() and p.parts and not p.is_absolute() and ".." not in p.parts and m.name not in fs
+                          fs[m.name]=t.extractfile(m).read()
+                  manifest=json.loads(fs["archive-manifest.json"])
+                  assert manifest["sha256"]=={p:sha(x) for p,x in fs.items() if p!="archive-manifest.json"}
+                  plan=json.loads(fs["plan.json"])
+                  for assignment in plan["assignments"]:
+                      arms=assignment["arms"]
+                      if not ("native_cdea" in arms and "native_baseline" in arms):
+                          continue
+                      case=assignment["case"]
+                      def load(name):
+                          return json.loads(fs[case+"/native_cdea/"+name])
+                      result=load("result.json")
+                      data=result.get("online_evidence") or {}
+                      records=load("advice.json")
+                      L={e["step"]:e for e in load("ledger.json")}
+                      O={o["step"]:o for o in load("observations.json")}
+                      assert set(L)==set(O)
+                      for k,e in L.items():
+                          o=O[k]
+                          assert e["tool"]==o["tool"] and e["args"]==o["arguments"]
+                          assert sha((o["observation"] or "").encode())==e["observation_sha256"]
+                      assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY"))
+                      counts=Counter()
+                      out=[]
+                      with metadata_canary(ROOT/"benchmark"/case) as canary:
+                          kind=case.split("/")[1]
+                          registry=native.build_tool_registry(native.create_k8s_tools(str(ROOT/"benchmark"/case),
+                              system=native.TOOL_SYSTEM["boutique"],fault_category=kind))
+                          with engine(ROOT) as runtime:
+                              rules=runtime.component.load_rules()
+                              ordered=list(L)
+                              for rec in records:
+                                  receipt=(rec.get("read") or {}).get("receipt")
+                                  if not receipt:
+                                      continue
+                                  ref=receipt["step"]
+                                  assert ref<0 and L[ref]==receipt and registry.get(receipt["tool"]) is not None
+                                  i=ordered.index(ref)
+                                  # Exclude this response and all later responses, including
+                                  # automatic steps whose IDs run backwards.
+                                  before=ordered[:i]
+                                  l=OnlineLedger(
+                                      load("trace.json")["metadata"]["namespace"],runtime.component,rules)
+                                  for k in before:
+                                      o=O[k]
+                                      l.append(Step(step_id=k,action_type="tool",action_name=o["tool"],action_input=o["arguments"],
+                                                    observation=o["observation"],error=o["error"]))
+                                      assert l.entries[-1]==L[k]
+                                  basis=rec.get("selected_basis") or {}
+                                  declared=rec.get("observation_contract") or {}
+                                  refs=set(basis.get("basis_refs",()))
+                                  seen={e["step"] for e in l.entries if e["status"]=="observed" and not e.get("error")}
+                                  reg=NativeCDEA(l,NoDispatch(),registry,runtime.component,rules)
+                                  plan,_=reg._plan()
+                                  checks=plan[1] if plan else []
+                                  available={c.signature for c in checks}
+                                  attempted=set()
+                                  for e in l.entries:
+                                      args=validated_arguments(e["tool"],e["args"],registry,l.namespace)
+                                      if args is not None:
+                                          attempted.add(action_key(e["tool"],args))
+                                  scopes={tuple(x.get("scope") or []) for x in basis.get("scoped_capabilities",[]) if x.get("scope")}
+                                  pri=any(t.get("prerequisite_receipt")==ref and ref in (t.get("selected_basis") or {}).get("basis_refs",[])
+                                          and (t.get("read") or {}).get("receipt",{}).get("status")=="observed" for t in records)
+                                  direct=set()
+                                  same_scope=set()
+                                  selected=action_key(receipt["tool"],receipt["args"])
+                                  for c in checks:
+                                      args=validated_arguments(c.tool,c.arguments,registry,l.namespace)
+                                      if args is None or not c.evidence_refs or not set(c.evidence_refs)<=seen:
+                                          continue
+                                      signature=action_key(c.tool,args)
+                                      if signature in attempted or signature==selected:
+                                          continue
+                                      for cap in c.candidate_read_capabilities:
+                                          if (cap.kind!="direct_discriminator" or cap.condition not in {"M","L"}
+                                              or cap.goal!=frozenset({c.signature}) or not cap.scope
+                                              or not cap.predicate or not cap.basis_refs or not set(cap.basis_refs)<=seen
+                                              or c.signature not in available):
+                                              continue
+                                          direct.add(c.signature)
+                                          if tuple(cap.scope) in scopes:
+                                              same_scope.add(c.signature)
+                                  out.append(dict(index=i,recorded_tool=receipt["tool"],
+                                      declared=declared.get("declaration","not_recorded"),outcome=declared.get("outcome","not_recorded"),
+                                      original_basis_refs_observed=bool(refs and refs<=seen),explicit_successor=pri,
+                                      original_typed_scopes=len(scopes),current_direct_ml_alternatives=len(direct),
+                                      current_same_scope_direct_ml_alternatives=len(same_scope)))
+                      assert canary["label_read_attempts"]==canary["canary_leaks"]==canary["prompt_requests"]==0
+                      print("CDEA_ALTERNATIVE_PREFIX_AUDIT "+json.dumps(dict(run=run,case=case,rows=out,
+                           alternative_scope="current_receipt_only_planner_not_historical_availability_proof",
+                           ground_truth_read=False,new_tool_dispatch=0,new_provider_calls=0),sort_keys=True),flush=True)
+          for id in (49294531557,49310303067,49314966577):
+              inspect(id)
+          PY
+      - name: Remove downloaded artifacts
+        if: always()
+        run: rm -f "$RUNNER_TEMP/49294531557.zip" "$RUNNER_TEMP/49310303067.zip" "$RUNNER_TEMP/49314966577.zip"
