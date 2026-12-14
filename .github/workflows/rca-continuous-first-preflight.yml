@@ -1,0 +1,49 @@
+name: RCA continuous first three-arm plan and guard preflight
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-first-preflight.yml']
+permissions:
+  contents: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == 'b748859ce0a7b1865f4a2ff19ae94caaedfd555f' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          test "$(git rev-parse HEAD^)" = 'b748859ce0a7b1865f4a2ff19ae94caaedfd555f'
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Freeze the selection without labels and exercise all three original entry points
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/preflight"
+          script=research/rca_evidence/preflight/continuous_stage.py
+          f="$RUNNER_TEMP/continuous-packet"
+          stage="$RUNNER_TEMP/continuous-staged-offline"
+          python "$script" plan "$f"
+          python "$script" stage "$f/plan.json" "$stage" rca-continuous-first-release.yml "$(printf '[]' | sha256sum | cut -d' ' -f1)"
+          (cd "$stage" && sha256sum *.py) > "$f/staged.sha256"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$f/plan.json"
+          python "$stage/route_cdea_guard_preflight.py" --plan "$f/plan.json" --out "$f/guard-fixtures.json"
+          python "$script" proof "$f/plan.json" "$stage" "$f/shared-proof.json"
+          sha256sum "$f/plan.json" "$f/cohort.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rca-continuous-first-frozen-preflight
+          path: ${{ runner.temp }}/continuous-packet
+          if-no-files-found: error
+          retention-days: 30

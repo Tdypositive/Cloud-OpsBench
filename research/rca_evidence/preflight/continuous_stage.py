@@ -1,0 +1,178 @@
+"""Assemble a pinned, three-arm RCA batch and test its credential-free execution."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+
+ARMS=["native_baseline","native_cdea","native_cdea_asrs"]
+LEDGER=".github/rca-pilot-ledger/continuous-20261214-1953.json"
+BRANCH="research/rca-evidence-validation-2026-12-14"
+WINDOW="owner_stop_or_cumulative_cap"
+PREFIX=sha256(b"[]").hexdigest()
+CAP=30_000_000
+SEED=202612141953
+EXCLUDE={"boutique/codedefect/79","boutique/codedefect/92","boutique/infrastructure/3","boutique/infrastructure/38"}
+SOURCE=Path(__file__).resolve().parent
+
+def fix(s,a,b):
+    if s.count(a)!=1:
+        raise ValueError("An audited staging seam changed")
+    return s.replace(a,b)
+
+def read(path):
+    return json.loads(path.read_text())
+
+def write(path,d):
+    path.write_text(json.dumps(d,sort_keys=True,indent=2)+"\n")
+
+def make(out):
+    from native_main_experiment import ROOT, make_plan, verify_plan
+    from paired_cdea_development import install_denials
+    from route_cdea_paired_preflight import SETTINGS
+    install_denials(ROOT)
+    pools={}
+    for lane in ("codedefect","infrastructure"):
+        base=ROOT/"benchmark/boutique"/lane
+        cases=["boutique/"+lane+"/"+p.name for p in base.iterdir() if p.name.isdigit() and
+               (p/"metadata.json").is_file() and (p/"tool_cache.json").is_file()]
+        pools[lane]=sorted(set(cases)-EXCLUDE, key=lambda c:sha256((str(SEED)+":"+c).encode()).hexdigest())
+    picks=[cases[0] for cases in pools.values()]
+    out.mkdir(mode=0o700)
+    cohort=dict(cases=picks,eligible_count={k:len(v) for k,v in pools.items()},seed=SEED,known_repeats_excluded=sorted(EXCLUDE),
+          purpose="prospective_development_not_population_or_label_selected",replacement_after_results=False)
+    write(out/"cohort.json",cohort)
+    plan=make_plan(ROOT,picks,cohort_digest=sha256((out/"cohort.json").read_bytes()).hexdigest(),
+          model="qwen3.8-flash",temperature=0.0,qwen=False,settings=SETTINGS,seed=SEED,
+          selected_arms=ARMS,stateful_cdea=True,selective_asrs=True,provider_timeout_seconds=300)
+    verify_plan(ROOT,plan)
+    write(out/"plan.json",plan)
+    print("CONTINUOUS_PLAN "+json.dumps(dict(plan=plan["plan_id"],frozen=plan["code_revision"],cohort=cohort,arms=ARMS,provider_calls=0),sort_keys=True))
+
+def stage(plan,dest,workflow,prior):
+    import re
+    from night_asrs_review_wire import adapt_staged_guard
+    from stage_night_joint_guard import isolate_review
+    assert re.fullmatch(r"[a-z0-9.-]+\.yml",workflow) and re.fullmatch(r"[a-f0-9]{64}",prior)
+    assert re.fullmatch(r"[a-f0-9]{64}",plan["plan_id"]) and re.fullmatch(r"[a-f0-9]{40}",plan["code_revision"])
+    cases=sorted(r["case"] for r in plan["assignments"])
+    assert len(set(cases))==2 and all(re.fullmatch(r"boutique/[a-z_]+/[0-9]+",c) for c in cases)
+    assert plan["arms"]==ARMS and plan["automatic_retries"]==0
+    dest.mkdir(mode=0o700)
+    def source(name): return (SOURCE/name).read_text()
+    def save(name,s): (dest/name).write_text(s)
+    s=source("route_cdea_live_guard.py")
+    s=fix(s,'"090682ed711677a07c7eb65609395ad97ef978e8"',repr(plan["code_revision"]))
+    s=fix(s,'"1bb7ca6c56c7ec546d2f179db7a9b6cc7078082e83968df2e9b591300d6fe0ec"',repr(plan["plan_id"]))
+    s=fix(s,'"research/rca-cdea-evidence-handles"',repr(BRANCH))
+    s=fix(s,'["boutique/service/53","boutique/service/54"]',repr(cases))
+    s=fix(s,"{PLAN}.json",Path(LEDGER).name)
+    s=isolate_review(s)
+    s=fix(s,'plan.get("arms")!=["native_cdea","native_cdea_asrs"]','plan.get("arms")!='+repr(ARMS))
+    s=fix(s,'plan.get("arm_flags")!={"native_cdea":{"cdea":True,"asrs":False},"native_cdea_asrs":{"cdea":True,"asrs":True}}',
+          'plan.get("arm_flags")!='+repr(plan["arm_flags"]))
+    s=adapt_staged_guard(s)
+    save("route_cdea_live_guard.py",s)
+    save("night_asrs_review_wire.py",source("night_asrs_review_wire.py"))
+    s=source("night_journal.py")
+    s=fix(s,'EXPIRES = "2026-12-14T04:00:00Z"','EXPIRES = '+repr(WINDOW))
+    s=fix(s,'END = int(datetime(2026,12,14,4,tzinfo=timezone.utc).timestamp())','END = float("inf")')
+    s=fix(s,'START = int(datetime(2026,12,13,20,39,tzinfo=timezone.utc).timestamp())','START = 1797249187')
+    s=fix(s,'night-20261214-0400.json',Path(LEDGER).name)
+    save("night_journal.py",s)
+    save("night_anchor.py","PRIOR = "+repr(prior)+"\n")
+    s=source("route_cdea_authorized_live.py")
+    s=fix(s,"from route_cdea_live_reporting import summarize",
+          "from route_cdea_live_reporting import summarize\nfrom night_journal import SharedStore, NightLedger, CAP, room\nfrom night_anchor import PRIOR")
+    s=fix(s,"LIMIT = 5_000_000","LIMIT = CAP")
+    s=fix(s,"rca-cdea-route-paired-authorized.yml",workflow)
+    s=fix(s,'if GitHubCAS(client).read()!=(0,None):\n            raise Denied("An execution claim already exists; do not launch")',
+          "SharedStore(GitHubCAS(client), PRIOR).ready()")
+    s=fix(s,"ledger=Ledger(GitHubCAS(github),plan,limit=LIMIT","ledger=NightLedger(SharedStore(GitHubCAS(github), PRIOR),plan,limit=LIMIT")
+    s=fix(s,'"cap":LIMIT,"planned":4','"cap":LIMIT,"planned":6')
+    s=fix(s,'complete=(executed==4)','complete=(executed==6)')
+    s=fix(s,'if budget["plan_id"]!=PLAN',
+        'if budget["night_total"]!=budget["night_prior"]+budget["conservative_tokens"] or budget["night_total"]>LIMIT:\n'
+        '        raise Denied("Cumulative accounting differs from durable journal")\n    if budget["plan_id"]!=PLAN')
+    s=fix(s,"        response.raise_for_status()",
+        '        if response.status_code!=200:\n'
+        '            print(json.dumps(dict(provider_http_status=response.status_code,billing_unknown=True)),flush=True)\n'
+        '            raise Denied("Provider returned non-200")')
+    save("route_cdea_authorized_live.py",s)
+    s=source("route_cdea_live_reporting.py")
+    s=fix(s,'ARMS=("native_baseline","native_cdea")','ARMS='+repr(tuple(ARMS)))
+    s=fix(s,'len(expected)!=4','len(expected)!=6')
+    s=fix(s,'return dict(plan_id=plan["plan_id"],planned=4','return dict(plan_id=plan["plan_id"],planned=6')
+    s=fix(s,'    paired={}\n    table=[]','    paired={}\n    joint={}\n    table=[]')
+    s=fix(s,'        if all(r["state"] in ("correct","incorrect") for r in pair.values()):',
+          '        if all(pair[a]["state"] in ("correct","incorrect") for a in ARMS[:2]):')
+    s=fix(s,'    arm_summary={}',
+        '        if all(pair[a]["state"] in ("correct","incorrect") for a in ARMS[1:]):\n'
+        '            delta=pair[ARMS[2]]["official_metrics"]["JRA"]-pair[ARMS[1]]["official_metrics"]["JRA"]\n'
+        '            joint[case]="gain" if delta==1 else "loss" if delta==-1 else "same"\n    arm_summary={}')
+    s=fix(s,'paired_cases=paired,case_statuses=table','paired_cases=paired,combined_vs_cdea=joint,case_statuses=table')
+    save("route_cdea_live_reporting.py",s)
+    s=source("route_cdea_guard_preflight.py")
+    for a,b in [
+        ('summarized["planned"]==4','summarized["planned"]==6'),('pending==4-i-1','pending==6-i-1'),
+        ('delivered=4 if','delivered=6 if'),('assert len(ordered)==4','assert len(ordered)==6'),
+        ('for arm in ("native_baseline","native_cdea"):','for arm in '+repr(tuple(ARMS))+':'),
+        ('all_four["native_workers"]==4','all_four["native_workers"]==6'),
+        ('row["status"]=="accept"','row["status"]==("abstain" if arm=="native_cdea_asrs" else "accept")')]:
+        s=fix(s,a,b)
+    assert s.count("{PLAN}.json")==2
+    s=s.replace("{PLAN}.json",Path(LEDGER).name)
+    save("route_cdea_guard_preflight.py",s)
+
+def shared_proof(plan,staged,out,prior=PREFIX):
+    sys.path.insert(0,str(staged))
+    from route_cdea_live_guard import Denied, FixtureCAS, RESERVE, digest
+    from night_journal import CAP, EXPIRES, PATH, NightLedger, SharedStore, audit
+    from night_asrs_review_wire import normalize
+    from route_cdea_guard_preflight import reply_fixture
+    class Store(FixtureCAS):
+        url="fixture/contents/"+PATH
+    def expect_denial(call):
+        try: call()
+        except Denied: return
+        raise AssertionError("Expected guard denial")
+    doc=lambda batches: dict(version=1,limit=CAP,expires=EXPIRES,batches=batches)
+    empty=Store()
+    expect_denial(lambda:SharedStore(empty,prior).ready())
+    historical=[]
+    if prior!=PREFIX:
+        raise ValueError("Use first-batch proof snapshot")
+    fixture=Store()
+    fixture.save(0,doc(historical))
+    shared=SharedStore(fixture,prior)
+    shared.ready()
+    ledger=NightLedger(shared,plan,limit=CAP,run="1",attempt=1)
+    ledger.claim()
+    expect_denial(lambda:NightLedger(SharedStore(fixture,prior),plan,limit=CAP,run="2",attempt=1).claim())
+    index=ledger.begin(ledger.order[0])
+    request=dict(model="qwen3.8-flash",max_tokens=4096,temperature=0,messages=[dict(role="user",content="offline")])
+    def lost(_):
+        _,state=fixture.read()
+        assert state["batches"][-1]["rows"][-1]["charge"]==RESERVE
+        raise Denied("Offline simulated provider response lost")
+    expect_denial(lambda: ledger.account(index,request,lost,retry_count="0"))
+    expect_denial(lambda: ledger.account(index,request,lambda _:reply_fixture(),retry_count="0"))
+    assert ledger.summary()["night_total"]==RESERVE
+    historical=[dict(identity=dict(plan="a"*64,run="42",limit=CAP,attempt=1,expected_arms=1),
+                 arms=[dict(pair=["fixture","fixture"],state="complete")],rows=[
+                 dict(arm=0,charge=RESERVE,settled=True) for _ in range((CAP-1)//RESERVE)]+
+                 [dict(arm=0,charge=(CAP-1)%RESERVE,settled=True)])]
+    fixture2=Store()
+    fixture2.save(0,doc(historical))
+    expect_denial(lambda:SharedStore(fixture2,digest(historical)).ready())
+    assert normalize(dict(max_completion_tokens=16384,response_format={"type":"json_object"}),"native_cdea_asrs")["max_tokens"]==16384
+    result=dict(provider_calls=0,cap=CAP,no_implicit_bootstrap=True,duplicate_claim_denied=True,
+        prior_near_cap_blocks=True,uncertain_charge_retained=True,shared_path=PATH,plan=plan["plan_id"])
+    write(out,result)
+    print("CONTINUOUS_CAP_PROOF "+json.dumps(result,sort_keys=True))
+
+if __name__=="__main__":
+    mode=sys.argv[1]
+    if mode=="plan": make(Path(sys.argv[2]))
+    elif mode=="stage": stage(read(Path(sys.argv[2])),Path(sys.argv[3]),sys.argv[4],sys.argv[5])
+    elif mode=="proof": shared_proof(read(Path(sys.argv[2])),Path(sys.argv[3]).resolve(),Path(sys.argv[4]))
+    else: raise SystemExit("Unknown offline preflight mode")
