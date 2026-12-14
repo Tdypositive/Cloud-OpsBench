@@ -266,6 +266,70 @@ def inspect(root, case, arm, ids):
     return count
 
 
+
+def verify_live_format_recovery(root, directory, plan):
+    """Replay authenticated replies locally; no provider or scoring."""
+    from contextlib import redirect_stdout
+    from types import SimpleNamespace
+    from native_main_experiment import ROOT
+    from native_treatment import execute
+
+    case = "boutique/performance/24"
+    original = root / case / "native_cdea"
+    prior = read(original / "result.json")
+    steps = read(original / "trace.json")["steps"]
+    received = [json.loads(x) for x in (original / "model.jsonl").read_text().splitlines() if x.strip()]
+    assert len(received) == len(steps) == prior["model_calls"] == 19
+    assert all(item["status"] == "received" and item["prompt"] == step["prompt"]
+               and sha256(item["prompt"].encode()).hexdigest() == item["prompt_sha256"]
+               for item, step in zip(received, steps, strict=True))
+    before = steps[7]
+    assert before["action_type"] == "invalid"
+    assert not (before.get("error") or "").startswith("ModelRunner error:")
+    assert received[7]["text"].strip()
+    assert '"synthesis_handoff":' in received[7]["prompt"]
+    assert plan["stateful_cdea"] is True
+    prompts = []
+    def fixed_reply(**kwargs):
+        row = received[len(prompts)]
+        assert kwargs["model"] == plan["model"] and kwargs["temperature"] == plan["temperature"]
+        assert kwargs["max_tokens"] == plan["settings"]["diagnostic_tokens"]
+        prompts.append(kwargs["messages"][0]["content"])
+        return SimpleNamespace(id=row["response_id"], model=row["model"],
+            choices=[SimpleNamespace(finish_reason=row["finish_reason"],
+                                     message=SimpleNamespace(content=row["text"]))],
+            usage=SimpleNamespace(model_dump=lambda **_: row["usage"]))
+
+    sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=fixed_reply)))
+    out = directory / "single-format-recovery"
+    with (directory / "format-replay.private").open("w") as private, redirect_stdout(private):
+        new = execute(ROOT,case,out,cdea=True,asrs=False,settings=plan["settings"],model=plan["model"],
+            temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+            shared_output_protocol=plan["shared_output_protocol"],stateful_cdea=True)
+    def actions(trace):
+        return [(s["action_type"],s["action_name"],s["action_input"],s["error"]) for s in trace]
+    assert actions(read(out / "trace.json")["steps"]) == actions(steps)
+    assert new["status"] == prior["status"] and new["predictions"] == prior["predictions"]
+    assert new["tools"] == prior["tools"] and len(prompts) == new["model_calls"] == 19
+    assert read(out / "ledger.json") == read(original / "ledger.json") and not read(out / "reviews.json")
+    frames = new["online_evidence"]["frames"]
+    turns = [i for i, f in enumerate(frames, 1) if f.get("synthesis_format_recovery")]
+    emit("FORMAT_REPLAY_POSITION", opening=[i for i,f in enumerate(frames,1) if f.get("synthesis_handoff")],
+         recoveries=turns, fixed_replies=len(prompts))
+    assert turns == [9] and frames[7]["synthesis_handoff"] and not frames[8]["synthesis_handoff"]
+    body = frames[8]["projection"]
+    assert body in prompts[8]
+    fallback = json.JSONDecoder().raw_decode(body[len(MARKER):])[0]["synthesis_format_recovery"]["unresolved"]
+    assert fallback and all(set(row) == {"scope","basis_refs","gaps","ids"} for row in fallback)
+    ids = {i for row in fallback for i in row["ids"]}
+    events = new["online_evidence"]["handoff_lifecycle"]["events"]
+    assert ids == {e["id"] for e in events if e["step"]==9 and e["state"]=="format_recovery_sent"}
+    assert ids <= {e["id"] for e in events if e["step"]==8 and e["state"]=="needs_format_recovery"}
+    emit("FORMAT_REPLAY_VERIFIED", case=case, invalid_native_response_turn=8, recovery_turns=turns,
+         fixed_replies=19, added_requests=0, provider_requests=0, label_reads=0,
+         same_actions=True, same_receipts=True, same_fixed_reply_predictions=True)
+
+
 def main():
     audit.SEALED_SHA=SEALED
     with TemporaryDirectory() as directory:
@@ -278,6 +342,7 @@ def main():
             ids={}
             for arm in audit.ARMS:
                 total.update(inspect(root,case,arm,ids))
+        verify_live_format_recovery(root,Path(directory),plan)
         emit("NIGHT_PROOF",revision=FROZEN,plan=PLAN,manifest_hashes=len(read(root/"archive-manifest.json")["sha256"]),
              provider_calls=0,label_reads=0,all_turns_verified=True,total_tokens=total["all_tokens"])
 
