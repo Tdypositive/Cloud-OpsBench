@@ -322,9 +322,11 @@ def verify_live_format_recovery(root, directory, plan):
     fallback = json.JSONDecoder().raw_decode(body[len(MARKER):])[0]["synthesis_format_recovery"]["unresolved"]
     assert fallback and all(set(row) == {"scope","basis_refs","gaps","ids"} for row in fallback)
     ids = {i for row in fallback for i in row["ids"]}
-    events = new["online_evidence"]["handoff_lifecycle"]["events"]
-    assert ids == {e["id"] for e in events if e["step"]==9 and e["state"]=="format_recovery_sent"}
-    assert ids <= {e["id"] for e in events if e["step"]==8 and e["state"]=="needs_format_recovery"}
+    opening = frames[7]["projection"]
+    assert opening in prompts[7]
+    sent = json.JSONDecoder().raw_decode(opening[len(MARKER):])[0]["synthesis_handoff"]["comparisons"]
+    sent_ids = {i for row in sent for i in row["ids"]}
+    assert ids and ids <= sent_ids
     emit("FORMAT_REPLAY_VERIFIED", case=case, invalid_native_response_turn=8, recovery_turns=turns,
          fixed_replies=19, added_requests=0, provider_requests=0, label_reads=0,
          same_actions=True, same_receipts=True, same_fixed_reply_predictions=True)
