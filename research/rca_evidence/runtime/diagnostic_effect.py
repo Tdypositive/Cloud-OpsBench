@@ -112,6 +112,78 @@ def attach_action_feedback(record, ledger):
         declared_condition_type_matches=matched,
         declaration_scope="condition_type_only_not_candidate_resolution",
         comparison_is_not_exclusion=True)
+    if hasattr(ledger,"entries"):
+        record["observation_contract"]=observation_contract(record,ledger,effect)
+
+
+def observation_contract(record, ledger, effect):
+    """Reconcile a returned receipt against its original scoped declaration.
+
+    Direct potential, verified local state change and a prerequisite actually
+    used by a later admitted read are different events. No result from this
+    audit selects an action, asserts complete coverage, or permits stopping.
+    """
+    basis=record.get("selected_basis",{})
+    kinds=basis.get("cdea_read_capability_kinds",())
+    role=basis.get("role")
+    declared=("direct" if "direct_discriminator" in kinds else
+              "prerequisite_or_conditional_input" if ("prerequisite_context" in kinds or
+                 role in {"conditional_comparison_input","scoped_template_prerequisite"}) else
+              "context_or_untyped")
+    read=record.get("read") or {}
+    receipt=read.get("receipt") or {}
+    ref=receipt.get("step")
+    outcome=dict(declaration=declared,receipt_ref=ref,scope_matches=[],
+         outcome="receipt_not_bound",basis_status="unverified",
+         batch_or_successor_requires_re_admission=(
+             declared=="prerequisite_or_conditional_input" or
+             any(c["batch_members"]>1 for c in basis.get("scoped_capabilities",()))),
+         stop_rank_or_exclusion_authority=False)
+    entries=ledger.entries
+    matches=[i for i,e in enumerate(entries) if e["step"]==ref]
+    if (read.get("status")!="read" or len(matches)!=1 or entries[matches[0]]!=receipt
+            or read.get("action")!={"tool":receipt["tool"],"arguments":receipt["args"]}
+            or effect.get("receipt")!=ref):
+        return outcome
+    if receipt.get("error") or receipt.get("status")!="observed":
+        return dict(outcome,outcome="return_unavailable")
+    prior={e["step"] for e in entries[:matches[0]] if e["status"]=="observed" and not e.get("error")}
+    anchors=set(basis.get("basis_refs",()))
+    required=basis.get("prerequisite_receipt",record.get("prerequisite_receipt"))
+    if not anchors or not anchors<=prior or (required is not None and required not in anchors):
+        return dict(outcome,outcome="basis_not_observed_before_action")
+    outcome["basis_status"]="observed_before_action"
+    if effect["outcome"]=="repeat":
+        return dict(outcome,outcome="repeat_not_progress")
+    if effect["outcome"]=="receipt_bound_conflict":
+        return dict(outcome,outcome="receipt_bound_conflict_not_progress")
+    if declared!="direct":
+        return dict(outcome,outcome="usable_input_not_declared_direct")
+    current=getattr(ledger,"state",{}).get("Q",{})
+    attributed={(a["candidate"],a["condition"]):a for a in effect["attributed"]}
+    for cap in basis.get("scoped_capabilities",()):
+        if cap["kind"]!="direct_discriminator" or cap["batch_members"]!=1 or cap["condition"] not in {"M","L"}:
+            continue
+        cap_refs=set(cap["basis_refs"])
+        if not cap_refs or not cap_refs<=anchors:
+            continue
+        candidate,axis=cap["candidate"],cap["condition"]
+        change=attributed.get((candidate,axis))
+        actual=current.get(candidate,{})
+        conditions=actual.get("conditions",{})
+        finding=conditions.get(axis,{})
+        if (not change or not cap["scope"] or tuple(actual.get("scope") or ())!=tuple(cap["scope"])
+                or actual.get("validator")!=cap["validator"] or not cap["predicate"]
+                or conditions.get("B",{}).get("verdict")!="supported"
+                or any(f.get("verdict")=="conflict" or f.get("source_conflicts") for f in conditions.values())
+                or finding.get("verdict")!=change["after"] or ref not in change["refs"]
+                or ref not in finding.get("positive" if change["after"]=="supported" else "negative",())):
+            continue
+        outcome["scope_matches"].append(dict(scope=cap["scope"],validator=cap["validator"],
+                    predicate=cap["predicate"],candidate=candidate,condition=axis,
+                    verdict=change["after"],basis_refs=cap["basis_refs"]))
+    return dict(outcome,outcome=("receipt_bound_declared_local_axis_change" if outcome["scope_matches"]
+                                 else "usable_return_no_declared_local_axis_change"))
 
 
 def contribution(effect, dependent_refs=()):

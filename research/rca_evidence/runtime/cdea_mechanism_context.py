@@ -51,7 +51,16 @@ def acquisition_basis(check):
     """Record intended test types and actual admitted source references."""
     capabilities=getattr(check,"candidate_read_capabilities",())
     kinds=sorted({c.kind for c in capabilities})
+    # Keep typed scope and obligation provenance after admission. These are
+    # declarations from the validator, not an outcome or a new priority.
+    scoped=sorted((dict(scope=list(c.scope),validator=c.validator,predicate=c.predicate,
+                        candidate=c.candidate,condition=c.condition,kind=c.kind,
+                        basis_refs=list(c.basis_refs),batch_members=len(c.goal))
+                   for c in capabilities if check.signature in c.goal),
+                  key=lambda d:(d["scope"],d["validator"],d["predicate"],d["candidate"],
+                                d["condition"],d["kind"],d["basis_refs"],d["batch_members"]))
     return {"basis_refs": list(check.evidence_refs),
+            "scoped_capabilities": scoped,
             "declared_tests": sorted({kind for _, _, kind in check.condition_groups}),
             "cdea_read_capability_kinds": kinds or ["unknown"],
             "declared_competition_test": bool(check.competition_groups),

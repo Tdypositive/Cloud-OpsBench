@@ -73,3 +73,44 @@ class EffectTests(unittest.TestCase):
         r=record["actual_diagnostic_effect"]
         self.assertEqual(r["declared_condition_type_matches"],["M"])
         self.assertEqual(r["declaration_scope"],"condition_type_only_not_candidate_resolution")
+
+    def test_scoped_action_contract_counts_verified_axis_only(self):
+        from cdea_actions import Check, CandidateReadCapability
+        from cdea_mechanism_context import acquisition_basis
+
+        def setup(*, scope=("local","obj"), batch=False, seen=True):
+            check=Check("validator_read","DescribeResource",{"name":"demo"},evidence_refs=(1,))
+            goal=frozenset({check.signature,"follow_up"} if batch else {check.signature})
+            from dataclasses import replace
+            check=replace(check,candidate_read_capabilities=(CandidateReadCapability(
+                goal,goal,"h","M",("local","obj"),"direct_discriminator","predicate","test_validator",(1,)),))
+            q=dict(question(finding("supported",[-1]),scope),validator="test_validator")
+            effect=receipt_effect({},{"h":q},progress([["h","M","unknown","supported"]]),-1,True,"observed")
+            receipt=dict(step=-1,tool=check.tool,args=check.arguments,status="observed")
+            entries=[dict(step=1,status="observed"),receipt] if seen else [receipt,dict(step=1,status="observed")]
+            ledger=SimpleNamespace(entries=entries,state={"Q":{"h":q}},actions=[dict(ref=-1,effect=effect)])
+            return ledger, dict(read=dict(status="read",action=dict(tool=check.tool,arguments=check.arguments),
+                                         receipt=receipt),selected_basis=acquisition_basis(check))
+
+        for flags,expected in [
+            ({}, "receipt_bound_declared_local_axis_change"),
+            ({"scope":("foreign","obj")}, "usable_return_no_declared_local_axis_change"),
+            ({"batch":True}, "usable_return_no_declared_local_axis_change"),
+            ({"seen":False}, "basis_not_observed_before_action"),
+        ]:
+            with self.subTest(flags=flags):
+                ledger,record=setup(**flags)
+                attach_action_feedback(record,ledger)
+                contract=record["observation_contract"]
+                self.assertEqual(contract["outcome"],expected)
+                self.assertFalse(contract["stop_rank_or_exclusion_authority"])
+                self.assertEqual(bool(contract["scope_matches"]),not flags)
+                self.assertEqual(contract["batch_or_successor_requires_re_admission"],flags.get("batch",False))
+        ledger,record=setup()
+        record["read"]["action"]["arguments"]={"name":"foreign"}
+        attach_action_feedback(record,ledger)
+        self.assertEqual(record["observation_contract"]["outcome"],"receipt_not_bound")
+        ledger,record=setup()
+        record["read"]["receipt"]["status"]="unknown"
+        attach_action_feedback(record,ledger)
+        self.assertEqual(record["observation_contract"]["outcome"],"return_unavailable")

@@ -114,6 +114,14 @@ class PlacementContinuationTests(unittest.TestCase):
             self.assertEqual(out["receipt"]["tool"],"DescribeResource")
             self.assertEqual(eng.records[-1]["trigger"],"scoped_placement_prerequisite_continuation")
             self.assertEqual(eng.records[-1]["continuation_after_step"],4)
+            contract=eng.records[-1]["observation_contract"]
+            self.assertEqual(contract["declaration"],"prerequisite_or_conditional_input")
+            self.assertEqual(contract["receipt_ref"],out["receipt"]["step"])
+            self.assertEqual(contract["basis_status"],"observed_before_action")
+            self.assertEqual(contract["outcome"],"usable_input_not_declared_direct")
+            self.assertTrue(contract["batch_or_successor_requires_re_admission"])
+            self.assertFalse(contract["stop_rank_or_exclusion_authority"])
+            self.assertFalse(contract["scope_matches"])
             data=parsed(eng)
             self.assertIsNone(data["scoped_pending_input"])
             contrast,=data["comparisons"]
