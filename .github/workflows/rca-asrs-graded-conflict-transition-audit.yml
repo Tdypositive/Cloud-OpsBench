@@ -1,0 +1,75 @@
+name: Audit strict and graded ASRS at the conflict and read boundary
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-graded-conflict-transition-audit.yml']
+permissions:
+  contents: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  matrix:
+    if: github.run_attempt == 1 && github.event.before == '777416b7fb0bbbdf43cb792baec40b7d4e49d441' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Compare existing gate and controller using nine fixed validator inputs
+        working-directory: research/rca_evidence/runtime
+        run: |
+          python -m unittest -q test_asrs_bounded test_asrs_stop test_asrs_selective
+          python - <<'PY'
+          from asrs_decision import Candidate, Finding, decide
+          from asrs_bounded import graded_decide
+          from asrs_stop import choose
+          from dataclasses import replace
+          import json,os
+          assert not any(os.environ.get(x) for x in ("RCA_API_KEY","DASHSCOPE_API_KEY","OPENAI_API_KEY"))
+          pos=lambda n: Finding(positive=frozenset({n}))
+          neg=lambda n: Finding(negative=frozenset({n}))
+          both=Finding(positive=frozenset({7}),negative=frozenset({8}))
+          unknown=Finding()
+          lead=Candidate("lead_mechanism@app/alpha","snapshot",pos(1),pos(2),pos(3),pos(4))
+          rival=Candidate("rival_mechanism@app/alpha","snapshot",pos(5),both,unknown,unknown)
+          base=dict(validator="synthetic_typed_validator_interface",competition_scope_key=["app","alpha"],candidate_source="draft")
+          other=dict(base,competition_scope_key=["app","beta"])
+          probe={"tool":"synthetic_validated_read","arguments":{"target":"alpha"}}
+          scenarios=[
+           ("clean_all_supported",lead,[],None),
+           ("lead_refuted",replace(lead,mechanism=neg(7)),[],None),
+           ("lead_unknown_link",replace(lead,linkage=unknown),[],None),
+           ("rival_same_conflict",lead,[(rival,base)],None),
+           ("rival_same_conflict_has_current_read",lead,[(rival,base)],probe),
+           ("rival_same_conflict_unknown_X_has_current_read",replace(lead,exclusion=unknown),[(rival,base)],probe),
+           ("rival_other_scope_conflict",lead,[(replace(rival,identity="rival_mechanism@app/beta"),other)],None),
+           ("rival_same_incomplete",lead,[(replace(rival,mechanism=unknown),base)],None),
+           ("rival_same_refuted",lead,[(replace(rival,mechanism=neg(7)),base)],None),
+          ]
+          rows={}
+          for name,specific,others,read in scenarios:
+              evaluated=[(specific,base),*others]
+              args=dict(proposed=lead.identity,format_valid=True,next_action=read)
+              strict=decide([x for x,_ in evaluated],scope="snapshot",**args)
+              graded=graded_decide(evaluated,observable=True,**args)
+              status=choose(graded,draft_fresh=True,read_available=bool(read))
+              assert graded["decision"]=="accept" or status.action.value!="accept"
+              data=dict(strict=strict["decision"],graded=graded["decision"],stop=status.action.value,
+                graded_reason=graded["reason"],grade_terminal=graded["terminal_status"],
+                candidate_conflicts=len(graded["conflicting_candidates"]),read_supplied=bool(read))
+              rows[name]=data
+          assert rows["clean_all_supported"]["graded"]=="accept"
+          assert rows["lead_refuted"]["graded"]=="abstain"
+          assert rows["rival_same_conflict"]["graded"]=="abstain"
+          assert rows["rival_other_scope_conflict"]["graded"]=="abstain"
+          assert rows["rival_same_refuted"]["graded"]=="accept"
+          print("ASRS_CONFLICT_TRANSITION_MATRIX "+json.dumps(dict(rows=rows,source="synthetic_validator_outputs_no_native_dispatch",
+                provider_calls=0,tool_dispatches=0,official_scores=0),sort_keys=True))
+          PY
