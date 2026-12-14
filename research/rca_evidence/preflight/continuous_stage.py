@@ -13,6 +13,7 @@ CAP=30_000_000
 THIRD_TERMINAL_PREFIX="c03489a894108d221e7c36630fc29027b34c00db79f0909b364b7987b26b7e55"
 FOURTH_TERMINAL_PREFIX="6b6462408abbb296cfb303bb077c55d915dddeaaf5258a874d6b67fecba96ba9"
 FIFTH_TERMINAL_PREFIX="dbd32d78c3f0545dbb58485f80e8c6486e66b49816d22f8b29758a3b4689f658"
+TENTH_TERMINAL_PREFIX="45bc306b53caba15809d1fdc8f465de18b5d0948c744bf56ee91b85f786aabd6"
 NINTH_TERMINAL_PREFIX="200883054c7c3281a0eb23f08aace8f9d57c55395b60720015519170cb60adce"
 EIGHTH_TERMINAL_PREFIX="c8657effdd06dd8b2afb96f9fc358b5cc66d17c883c5c9f18d30211bba0fe4da"
 SEVENTH_TERMINAL_PREFIX="c4178eb0085018243b36adededa52c08ac484dd49ccba58344ab8f4f65c0b94c"
@@ -34,7 +35,7 @@ def read(path):
 def write(path,d):
     path.write_text(json.dumps(d,sort_keys=True,indent=2)+"\n")
 
-def make(out,*,single_code=False,pair_only=False,fresh=False,followups=False,joint=False,named_pair=False,positive_pair=False,asrs_code_pair=False):
+def make(out,*,single_code=False,pair_only=False,fresh=False,followups=False,joint=False,named_pair=False,positive_pair=False,asrs_code_pair=False,asrs_unstarted=False):
     from native_main_experiment import ROOT, make_plan, verify_plan
     from paired_cdea_development import install_denials
     from route_cdea_paired_preflight import SETTINGS
@@ -180,6 +181,11 @@ def make(out,*,single_code=False,pair_only=False,fresh=False,followups=False,joi
         second=next(v for v in general+typed+rest if v["case"]!=one["case"])
         picks=[one["case"],second["case"]]
         strata=dict(typed_scoped_effect=len(typed),structured_local_log_effect=len(general),other_scoped_effect=len(rest))
+
+    if asrs_unstarted:
+        history=read(ROOT/LEDGER)
+        assert len(history["batches"])==10 and history["batches"][-1]["identity"]["run"]=="49319941833"
+        picks=["boutique/codedefect/21"]
     out.mkdir(mode=0o700)
     cohort=dict(cases=picks,eligible_count={k:len(v) for k,v in pools.items()},seed=SEED,known_repeats_excluded=sorted(EXCLUDE),
           purpose="prospective_development_not_population_or_label_selected",replacement_after_results=False)
@@ -205,7 +211,7 @@ def make(out,*,single_code=False,pair_only=False,fresh=False,followups=False,joi
     write(out/"cohort.json",cohort)
     plan=make_plan(ROOT,picks,cohort_digest=sha256((out/"cohort.json").read_bytes()).hexdigest(),
           model="qwen3.8-flash",temperature=0.0,qwen=False,settings=SETTINGS,seed=SEED,
-          selected_arms=ARMS[1:] if joint or asrs_code_pair else ARMS[2:] if followups else ARMS[:2] if pair_only else ARMS,stateful_cdea=True,selective_asrs=not pair_only,provider_timeout_seconds=300)
+          selected_arms=ARMS[1:] if joint or asrs_code_pair or asrs_unstarted else ARMS[2:] if followups else ARMS[:2] if pair_only else ARMS,stateful_cdea=True,selective_asrs=not pair_only,provider_timeout_seconds=300)
     verify_plan(ROOT,plan)
     write(out/"plan.json",plan)
     print("CONTINUOUS_PLAN "+json.dumps(dict(plan=plan["plan_id"],frozen=plan["code_revision"],cohort=cohort,arms=plan["arms"],provider_calls=0),sort_keys=True))
@@ -222,11 +228,11 @@ def stage(plan,dest,workflow,prior):
     assert arms in (ARMS,ARMS[:2],ARMS[2:],ARMS[1:]) and plan["automatic_retries"]==0
     if arms==ARMS[1:]:
         lanes={c.split("/")[1] for c in cases}
-        assert (prior==SIXTH_TERMINAL_PREFIX and lanes=={"service","codedefect"}) or (prior==NINTH_TERMINAL_PREFIX and lanes=={"codedefect"})
+        assert (prior==SIXTH_TERMINAL_PREFIX and lanes=={"service","codedefect"}) or (prior==NINTH_TERMINAL_PREFIX and lanes=={"codedefect"}) or (prior==TENTH_TERMINAL_PREFIX and cases==["boutique/codedefect/21"])
     if arms==ARMS[2:]:
         assert prior in (FOURTH_TERMINAL_PREFIX,FIFTH_TERMINAL_PREFIX) and set(cases)=={"boutique/codedefect/10","boutique/codedefect/93"}
     planned=len(cases)*len(arms)
-    if len(cases)==1:
+    if len(cases)==1 and prior!=TENTH_TERMINAL_PREFIX:
         assert cases==["boutique/codedefect/47"] and prior==(SECOND_TERMINAL_PREFIX if arms==ARMS[:2] else FIRST_TERMINAL_PREFIX)
     dest.mkdir(mode=0o700)
     def source(name): return (SOURCE/name).read_text()
@@ -256,7 +262,7 @@ def stage(plan,dest,workflow,prior):
     s=fix(s,'END = int(datetime(2026,12,14,4,tzinfo=timezone.utc).timestamp())','END = float("inf")')
     s=fix(s,'START = int(datetime(2026,12,13,20,39,tzinfo=timezone.utc).timestamp())','START = 1797249187')
     s=fix(s,'night-20261214-0400.json',Path(LEDGER).name)
-    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX,THIRD_TERMINAL_PREFIX,FOURTH_TERMINAL_PREFIX,FIFTH_TERMINAL_PREFIX,SIXTH_TERMINAL_PREFIX,SEVENTH_TERMINAL_PREFIX,EIGHTH_TERMINAL_PREFIX,NINTH_TERMINAL_PREFIX):
+    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX,THIRD_TERMINAL_PREFIX,FOURTH_TERMINAL_PREFIX,FIFTH_TERMINAL_PREFIX,SIXTH_TERMINAL_PREFIX,SEVENTH_TERMINAL_PREFIX,EIGHTH_TERMINAL_PREFIX,NINTH_TERMINAL_PREFIX,TENTH_TERMINAL_PREFIX):
         s=fix(s,'    batches = document["batches"]','    from continuous_closed_prefix import prior_closed\n    batches = document["batches"]')
         s=fix(s,'len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))):',
             '(len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))\n'
@@ -370,12 +376,12 @@ def shared_proof(plan,staged,out,prior=PREFIX):
 
 if __name__=="__main__":
     mode=sys.argv[1]
-    if mode in ("plan","resume-plan","remaining-pair-plan","fresh-plan","followup-plan","joint-plan","named-pair-plan","positive-named-pair-plan","asrs-code-pair-plan"):
-        make(Path(sys.argv[2]),single_code=mode=="resume-plan",pair_only=mode=="remaining-pair-plan",fresh=mode=="fresh-plan",followups=mode=="followup-plan",joint=mode=="joint-plan",named_pair=mode=="named-pair-plan",positive_pair=mode=="positive-named-pair-plan",asrs_code_pair=mode=="asrs-code-pair-plan")
-    elif mode in ("resume-proof","remaining-pair-proof","fresh-proof","joint-proof","named-pair-proof","positive-named-pair-proof","asrs-code-pair-proof"):
+    if mode in ("plan","resume-plan","remaining-pair-plan","fresh-plan","followup-plan","joint-plan","named-pair-plan","positive-named-pair-plan","asrs-code-pair-plan","asrs-unstarted-plan"):
+        make(Path(sys.argv[2]),single_code=mode=="resume-plan",pair_only=mode=="remaining-pair-plan",fresh=mode=="fresh-plan",followups=mode=="followup-plan",joint=mode=="joint-plan",named_pair=mode=="named-pair-plan",positive_pair=mode=="positive-named-pair-plan",asrs_code_pair=mode=="asrs-code-pair-plan",asrs_unstarted=mode=="asrs-unstarted-plan")
+    elif mode in ("resume-proof","remaining-pair-proof","fresh-proof","joint-proof","named-pair-proof","positive-named-pair-proof","asrs-code-pair-proof","asrs-unstarted-proof"):
         sys.path.insert(0,str(Path(sys.argv[3]).resolve()))
-        from continuous_closed_prefix import verify,verify_remaining,verify_fresh,verify_joint,verify_named_pair,verify_positive_named_pair,verify_asrs_code_pair
-        check={"resume-proof":verify,"remaining-pair-proof":verify_remaining,"fresh-proof":verify_fresh,"joint-proof":verify_joint,"named-pair-proof":verify_named_pair,"positive-named-pair-proof":verify_positive_named_pair,"asrs-code-pair-proof":verify_asrs_code_pair}[mode]
+        from continuous_closed_prefix import verify,verify_remaining,verify_fresh,verify_joint,verify_named_pair,verify_positive_named_pair,verify_asrs_code_pair,verify_asrs_unstarted_code
+        check={"resume-proof":verify,"remaining-pair-proof":verify_remaining,"fresh-proof":verify_fresh,"joint-proof":verify_joint,"named-pair-proof":verify_named_pair,"positive-named-pair-proof":verify_positive_named_pair,"asrs-code-pair-proof":verify_asrs_code_pair,"asrs-unstarted-proof":verify_asrs_unstarted_code}[mode]
         check(read(Path(sys.argv[2])),read(Path(sys.argv[4])),Path(sys.argv[5]))
     elif mode=="stage": stage(read(Path(sys.argv[2])),Path(sys.argv[3]),sys.argv[4],sys.argv[5])
     elif mode=="proof": shared_proof(read(Path(sys.argv[2])),Path(sys.argv[3]).resolve(),Path(sys.argv[4]))

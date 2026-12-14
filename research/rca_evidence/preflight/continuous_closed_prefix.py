@@ -26,6 +26,8 @@ def first_closed(batch,history,target):
         and sum(r["charge"] for r in rows)==349945)
 
 def prior_closed(batch,history,target):
+    if len(history)==10:
+        return code_transport_batch_closed(batch,history,target)
     if len(history)==1:
         return first_closed(batch,history,target)
     if (len(history)!=2 or history[-1]!=batch or digest(history)!=SECOND or target in (PLAN,SECOND_PLAN)
@@ -299,3 +301,50 @@ def verify_asrs_code_pair(plan,history,out):
         unchanged_prefix=True,only_originally_unstarted_arms=True,mutations_and_unsettled_denied=True)
     out.write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
     print("CONTINUOUS_ASRS_CODE_PAIR_PROOF "+json.dumps(result,sort_keys=True))
+
+LATEST_PARTIAL = "45bc306b53caba15809d1fdc8f465de18b5d0948c744bf56ee91b85f786aabd6"
+LATEST_PARTIAL_PLAN = "65ac568c554d7cc512c76e449adde4f0b8a99016c943a0dcd71b29ca299d52e3"
+
+def code_transport_batch_closed(batch,history,target):
+    if len(history)!=10 or batch!=history[-1] or target==LATEST_PARTIAL_PLAN or digest(history)!=LATEST_PARTIAL:
+        return False
+    return (batch["identity"]==dict(plan=LATEST_PARTIAL_PLAN,limit=CAP,run="49319941833",attempt=1,expected_arms=4)
+            and batch["arms"]==[dict(pair=["boutique/codedefect/96","native_cdea"],state="complete"),
+                                dict(pair=["boutique/codedefect/96","native_cdea_asrs"],state="execution_transport_failure")]
+            and len(batch["rows"])==10 and Counter(r["arm"] for r in batch["rows"])=={0:4,1:6}
+            and all(r["settled"] is True and type(r["charge"]) is int and r["charge"]>0 for r in batch["rows"])
+            and sum(r["charge"] for r in batch["rows"])==91758)
+
+def verify_asrs_unstarted_code(plan,history,out):
+    from route_cdea_live_guard import Denied, FixtureCAS, RESERVE, freeze_identity
+    from night_journal import audit, SharedStore, NightLedger, PATH
+    pairs=freeze_identity(plan)
+    cases={c for c,_ in pairs}
+    assert cases=={"boutique/codedefect/21"} and len(pairs)==2 and set(plan["arms"])=={"native_cdea","native_cdea_asrs"}
+    assert {c.split("/")[1] for c in cases}=={"codedefect"}
+    pid=plan["plan_id"]
+    prior,current=audit(history,LATEST_PARTIAL,plan=pid)
+    assert current is None and len(prior)==10 and prior_closed(prior[1],prior[:2],pid)
+    assert prior[-1]["identity"]["run"]=="49319941833" and code_transport_batch_closed(prior[-1],prior,pid)
+    assert all(row["settled"] for batch in prior for row in batch["rows"]) and sum(row["charge"] for batch in prior for row in batch["rows"])==2391021
+    assert cases.isdisjoint({row["pair"][0] for batch in prior for row in batch["arms"]})
+    altered=deepcopy(history)
+    altered["batches"][-1]["rows"][-1].update(settled=False,charge=RESERVE)
+    try: audit(altered,LATEST_PARTIAL,plan=pid)
+    except Denied: pass
+    else: raise AssertionError("Uncertain prior settlement allowed")
+    class Store(FixtureCAS):
+        url="fixture/contents/"+PATH
+    store=Store()
+    store.save(0,history)
+    shared=SharedStore(store,LATEST_PARTIAL)
+    shared.ready()
+    ledger=NightLedger(shared,plan,limit=CAP,run="99999",attempt=1)
+    ledger.claim()
+    assert ledger.summary()["night_prior"]==ledger.summary()["night_total"]==2391021
+    _,document=store.read()
+    assert document["batches"][:-1]==history["batches"]
+    result=dict(provider_calls=0,cap=CAP,plan=pid,prior=LATEST_PARTIAL,prior_used=2391021,unsettled=0,
+        unchanged_prefix=True,only_originally_unstarted_arms=True,mutations_and_unsettled_denied=True)
+    out.write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
+    print("CONTINUOUS_ASRS_UNSTARTED_PROOF "+json.dumps(result,sort_keys=True))
