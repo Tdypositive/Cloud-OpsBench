@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from asrs_snapshot import evaluate_snapshot_candidates
-from asrs_workload import SERVICE_CAUSES, SELECTOR
+from asrs_workload import SERVICE_CAUSES, SELECTOR, PORT
 from cdea_online_state import OnlineLedger
 from native_cdea_acquisition import NativeCDEA
 import test_asrs_workload as workload
@@ -122,3 +122,32 @@ class CDEARouteInventoryTests(unittest.TestCase):
         self.inventory(f, SERVICE.replace("app ", "other "))
         self.assertFalse(self.route_rows(f))
         self.assertFalse(self.checks(f))
+
+    def test_named_service_context_uses_exact_selector_without_granting_a_finding(self):
+        from pydantic import BaseModel
+        class AppYaml(BaseModel):
+            app_name:str
+        f=self.fixture(pods=0,owners=False)
+        f.append("services","app","Name: app\nNamespace: demo\nType: ClusterIP\n"
+                 "Selector: app=app\nPort: api 80/TCP\nTargetPort: api/TCP\nEndpoints: <none>\n")
+        registry={"GetAppYAML":NS(args_schema=AppYaml)}
+        plan,_=NativeCDEA(f.ledger,NS(remaining=100),registry,None,{})._plan()
+        [row]=[c for c in plan[1] if c.tool=="GetAppYAML"]
+        self.assertEqual(row.arguments,{"app_name":"app"})
+        self.assertFalse(row.condition_groups or row.decision_groups or row.competition_groups)
+        [candidate]=[c for c,i in self.route_rows(f) if c.identity==PORT+"@app/app"]
+        self.assertEqual(candidate.conditions,dict(B="unknown",M="unknown",L="unknown",X="unknown"))
+        self.assertFalse(evaluate_snapshot_candidates(f.ledger,[],None,{},observable=True))
+        f.named_template()
+        plan,_=NativeCDEA(f.ledger,NS(remaining=100),registry,None,{})._plan()
+        self.assertFalse(plan and any(c.tool=="GetAppYAML" for c in plan[1]))
+
+    def test_named_service_context_does_not_guess_app_or_retry_ambiguous_evidence(self):
+        for kind,selector in [("ExternalName","app=app"),("ClusterIP","app=other"),
+                              ("ClusterIP","role=app")]:
+            with self.subTest(kind=kind,selector=selector):
+                f=self.fixture(pods=0,owners=False)
+                f.append("services","app","Name: app\nNamespace: demo\n"
+                         f"Type: {kind}\nSelector: {selector}\nPort: api 80/TCP\n"
+                         "TargetPort: api/TCP\nEndpoints: <none>\n")
+                self.assertFalse(self.route_rows(f))

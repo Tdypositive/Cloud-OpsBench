@@ -1,7 +1,7 @@
 """CDEA-only admission of a missing Service route check from scoped receipts."""
 from asrs_snapshot import evaluate_snapshot
 from asrs_workload import (SERVICE_CAUSES, app_pods, bound_pod, ready_pod,
-                           service_inventory_refs)
+                           service_inventory_refs, PORT, scoped_named_service_anchor)
 from asrs_scheduling import observed_rows
 from observation_helpers import action_key
 
@@ -33,8 +33,6 @@ def add_missing_route_candidates(evaluated, ledger, component, rules):
     existing = {candidate.identity for candidate,_ in evaluated}
     apps = {app for _,pod in ledger.facts("pod") if pod["status"]=="Running"
             and isinstance(app := (pod.get("labels") or {}).get("app"), str)}
-    if not apps:
-        return evaluated
     rows = observed_rows(ledger)
     for app in sorted(apps):
         # The detail-backed path already exists. Do not replace its findings.
@@ -60,4 +58,22 @@ def add_missing_route_candidates(evaluated, ledger, component, rules):
                    for check in info["next_checks"]) and c.binding.verdict=="unknown":
                 evaluated.append((c,dict(info,candidate_source="observed",
                                          cdea_route_inventory_refs=refs)))
+
+    # A typed named Service and its explicit same-app selector can propose a
+    # template comparison before any backend is bound. Keep it separate
+    # from candidate conditions and decline any contradictory Service views.
+    anchors = {e["args"].get("name") for e,raw in rows
+               if e["tool"]=="DescribeResource" and e["args"].get("namespace")==ledger.namespace
+               and e["args"].get("resource_type") in {"service","services","svc"}
+               and scoped_named_service_anchor(raw,ledger.namespace,e["args"].get("name"))}
+    for app in sorted(anchors):
+        if any(c.identity==PORT+"@app/"+app for c,_ in evaluated):
+            continue
+        c,info=evaluate_snapshot(ledger,dict(root_cause=PORT,fault_object="app/"+app),
+                                 component,rules,observable=True)
+        offers=info.get("named_route_template_prerequisite")
+        if (offers and not info.get("next_checks")
+                and all(c.conditions[k]=="unknown" for k in "BMLX")):
+            evaluated.append((c,dict(info,candidate_source="observed",cdea_named_template_context=True,
+                                     next_checks=offers,next_check_obligations=[])))
     return evaluated

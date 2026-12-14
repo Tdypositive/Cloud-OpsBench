@@ -1,0 +1,157 @@
+name: Verify CDEA can acquire named template context before a backend is bound
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-named-template-context.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '47895a9764521e38beda331c93b3ca11dd61685e' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49310303067'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="3f3e3820afeecf5e78163aa64dec899b01ff0a5d7916e343fe638f9cf7d33a82"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          from contextlib import redirect_stdout, redirect_stderr
+          from types import SimpleNamespace as NS
+          from native_treatment import execute
+          from native_main_experiment import ROOT
+          from paired_cdea_development import install_denials
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              saved=extract(d/"audit","replay-complete","68739c639065b2aa2da282be7427554420b21f8a5686faa992f15bb035826bf4",4)
+              plan=read(saved/"plan.json")
+              install_denials(ROOT)
+              arm="native_cdea"
+              for case in ("boutique/service/22","boutique/service/32"):
+                  original=saved/case/arm
+                  rows=[json.loads(x) for x in (original/"model.jsonl").read_text().splitlines()]
+                  control=read(original/"observations.json")
+                  target=identity(read(saved/case/"native_cdea"/"result.json")["predictions"][0])[1].removeprefix("app/")
+                  for row in rows:
+                      assert row["status"]=="received" and sha256(row["prompt"].encode()).hexdigest()==row["prompt_sha256"]
+                  cursor=[0]
+                  stopping=[]
+                  visible_endpoint=[]
+                  def fake(**payload):
+                      i=cursor[0]
+                      m,=payload["messages"]
+                      assert m["role"]=="user" and isinstance(m["content"],str)
+                      h=sha256(m["content"].encode()).hexdigest()
+                      if i==len(rows) or rows[i]["prompt_sha256"]!=h:
+                          delim="## Recorded CDEA automatic observations\n"
+                          if delim in m["content"]:
+                              try:
+                                  shown,_=json.JSONDecoder().raw_decode(m["content"].split(delim,1)[1])
+                              except (ValueError,TypeError):
+                                  shown=[]
+                              if isinstance(shown,list):
+                                  visible_endpoint.extend(x for x in shown if isinstance(x,dict)
+                                      and x.get("tool")=="GetAppYAML"
+                                      and (x.get("arguments") or {}).get("app_name")==target)
+                          stopping.append(dict(index=i+1,had_archived_reply=i<len(rows),
+                                      diagnostic=payload.get("max_tokens",payload.get("max_completion_tokens"))==plan["settings"]["diagnostic_tokens"],
+                              endpoint_receipt_displayed=bool(visible_endpoint)))
+                          raise RuntimeError("No archived response at the exact revised prompt")
+                      row=rows[i]
+                      cursor[0]+=1
+                      return NS(id=row["response_id"],model=row["model"],usage=NS(model_dump=lambda **_:row["usage"]),
+                          choices=[NS(finish_reason=row["finish_reason"],message=NS(content=row["text"]))])
+                  sdk=NS(chat=NS(completions=NS(create=fake)))
+                  combined=arm=="native_cdea_asrs"
+                  dest=d/case.rsplit("/",1)[1]
+                  with (d/"private.log").open("a") as log,redirect_stdout(log),redirect_stderr(log):
+                      result=execute(ROOT,case,dest,cdea=True,asrs=combined,settings=plan["settings"],model=plan["model"],
+                          temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,stateful_cdea=True,
+                          shared_output_protocol=plan["shared_output_protocol"],best_effort=combined,adaptive_review=combined,
+                          joint_review=combined,bounded_code_review=combined,selective_review=combined)
+                  now=read(dest/"observations.json")
+                  def exact(r):
+                      a=r["arguments"]
+                      return r["tool"]=="GetAppYAML" and a.get("app_name")==target
+                  before=sum(exact(r) for r in control)
+                  after=[r for r in now if exact(r)]
+                  assert before==0 and len(after)<=1 and len(stopping)<=1
+
+                  if case.endswith("/32"):
+                      assert not after and cursor[0]==len(rows)
+                  if after:
+                      assert after[0]["step"]<0 and after[0]["status"]=="observed"
+                      assert len(visible_endpoint)==1 and visible_endpoint[0]["ref"]==after[0]["step"] and visible_endpoint[0]["observation"]==after[0]["observation"]
+                  line("NAMED_TEMPLATE_CONTEXT_REPLAY",dict(arm=arm,case=case,reused_verified_responses=cursor[0],archived_responses=len(rows),
+                       first_unmatched_request=stopping,template_reads=len(after),provider_calls=0,official_score_created=False))
+          PY

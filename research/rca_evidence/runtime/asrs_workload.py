@@ -194,6 +194,18 @@ def service_port(raw):
 
 
 
+
+def named_service_target(service):
+    """A single observed route with a valid named destination and protocol."""
+    offered = re.fullmatch(r"(?:\S+\s+)?(\d+)/(TCP|UDP|SCTP)", top_field(service, "Port") or "")
+    requested = re.fullmatch(r"([a-z0-9](?:[a-z0-9-]{0,13}[a-z0-9])?)/(TCP|UDP|SCTP)",
+                             top_field(service, "TargetPort") or "")
+    if (not offered or not requested or not 0 < int(offered[1]) <= 65535
+            or offered[2] != requested[2] or not re.search("[a-z]", requested[1])
+            or "--" in requested[1]):
+        return None
+    return requested[1],requested[2]
+
 def declared_named_target(ledger, service, app, pod_labels):
     """Compare a named Service target to the bound Deployment template only.
 
@@ -201,13 +213,10 @@ def declared_named_target(ledger, service, app, pod_labels):
     numeric Ready probe. This does not determine effective Pod ports,
     endpoint membership, listener existence, or incident request impact.
     """
-    offered = re.fullmatch(r"(?:\S+\s+)?(\d+)/(TCP|UDP|SCTP)", top_field(service, "Port") or "")
-    requested = re.fullmatch(r"([a-z0-9](?:[a-z0-9-]{0,13}[a-z0-9])?)/(TCP|UDP|SCTP)",
-                             top_field(service, "TargetPort") or "")
-    if (not offered or not requested or not 0 < int(offered[1]) <= 65535
-            or offered[2] != requested[2] or not re.search("[a-z]", requested[1])
-            or "--" in requested[1]):
+    destination = named_service_target(service)
+    if destination is None:
         return "outside_scope", None
+    target_name, target_protocol = destination
     manifests = [(e["step"], raw) for e,raw in observed_rows(ledger)
                  if e["tool"] == "GetAppYAML" and e["args"] == {"app_name": app}]
     if not manifests:
@@ -244,12 +253,12 @@ def declared_named_target(ledger, service, app, pod_labels):
                 if name in names:
                     return "template_inventory_unverified", None
                 names.add(name)
-            found = found or (name == requested[1] and item.get("protocol","TCP") == requested[2])
+            found = found or (name == target_name and item.get("protocol","TCP") == target_protocol)
     if found:
         return "template_name_and_protocol_match", ref
     # A matching name with another protocol remains a separate protocol
     # comparison. An empty named-port inventory has no contrasting binding.
-    if requested[1] in names or not names:
+    if target_name in names or not names:
         return "no_distinct_named_port_contrast", ref
     return "named_target_not_declared_by_template", ref
 
@@ -273,6 +282,19 @@ def recorded_endpoints_table(ledger, app):
                 return ("explicit_empty" if fields[1] == "<none>" else "not_explicitly_empty"), ref, exact
     return ("unverified" if attempted else "unread"), None, exact
 
+
+
+def scoped_named_service_anchor(raw, namespace, app):
+    """A Service's explicit same-app selector names a safe template lookup.
+
+    This binds the request scope, not ownership, readiness, or a finding.
+    """
+    if not isinstance(app,str) or not app or not named(raw,namespace,app):
+        return False
+    if top_field(raw,"Type") not in {"ClusterIP","NodePort","LoadBalancer"} or not named_service_target(raw):
+        return False
+    selector=label_map(top_field(raw,"Selector") or "")
+    return bool(selector and selector.get("app")==app)
 
 def service_conditions(ledger, proposal):
     cause, target = proposal["root_cause"], proposal["fault_object"]
@@ -305,6 +327,16 @@ def service_conditions(ledger, proposal):
         if not names:
             discover_pod_checks(ledger, app, info,
                                 additional_read_anchors=service_inventory_refs(ledger,app))
+            # A named Service can expose a useful next comparison before
+            # the Pod/owner chain is visible. Fetch exactly its explicit app
+            # template as context; no B/M/L credit from the offer or alone.
+            if (cause == PORT and service_ref is not None and service is not None
+                    and scoped_named_service_anchor(service,ns,app)
+                    and not any(e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app
+                                for e in ledger.entries)):
+                info["named_route_template_prerequisite"]=[check("GetAppYAML",{"app_name":app},service_ref,
+                    "The same-app template might distinguish a declared named destination from a name mismatch.",
+                    "An unrelated, unavailable or inconclusive template leaves the route unbound.")]
         return finish()
     backend, pod = bound_pod(ledger, app, names[0], rows, info)
     if not backend.positive:
