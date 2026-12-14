@@ -1,0 +1,84 @@
+name: Verify real GitHub CAS readback with a synthetic reserve and zero model calls
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-cas-github-fixture.yml']
+permissions:
+  contents: write
+concurrency:
+  group: rca-continuous-20261214-1953
+  cancel-in-progress: false
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  fixture:
+    if: github.run_attempt == 1 && github.event.before == 'cdcac07f8b7f66f73a17924466df4e0be03a3a65' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check fixture paths and install runner dependency with no credentials
+        run: |
+          test "$(git rev-parse HEAD^)" = 'cdcac07f8b7f66f73a17924466df4e0be03a3a65'
+          test "$(git diff --name-only HEAD^ HEAD | sort | paste -sd ' ')" = '.github/rca-audit-fixtures/cas-readback-20261214.json .github/workflows/rca-continuous-cas-github-fixture.yml'
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label research/rca_evidence/runtime .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Verify the reserve is remotely visible before the offline callback
+        env:
+          FIXTURE_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/preflight
+          python - <<'PY'
+          import json,os,re
+          import httpx
+          from continuous_cas_wire import DurableCAS, reason
+          class Denied(RuntimeError): pass
+          assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          assert os.environ["GITHUB_REPOSITORY"]=="Tdypositive/Cloud-OpsBench"
+          assert os.environ["GITHUB_REF"]=="refs/heads/research/rca-evidence-validation-2026-12-14"
+          git=os.environ.pop("FIXTURE_GITHUB_TOKEN")
+          run=os.environ["GITHUB_RUN_ID"]
+          assert re.fullmatch("[0-9]+",run)
+          branch="research/rca-evidence-validation-2026-12-14"
+          url="https://api.github.com/repos/Tdypositive/Cloud-OpsBench/contents/"
+          try:
+              with httpx.Client(headers=dict(Authorization="Bearer "+git),timeout=12,follow_redirects=False,
+                   trust_env=False,transport=httpx.HTTPTransport(retries=0)) as client:
+                  active=DurableCAS(client,url+".github/rca-audit-fixtures/cas-readback-20261214.json",branch,Denied)
+                  paid=DurableCAS(client,url+".github/rca-pilot-ledger/continuous-20261214-1953.json",branch,Denied)
+                  journal_before, _=paid.read()
+                  version, seed=active.read()
+                  assert seed==dict(kind="synthetic_cas_probe_not_billing",state="seed")
+                  staged=dict(seed,state="reserved",fixture_run=run,synthetic_units=1)
+                  active.save(version,staged)
+                  reservation,value=active.read()
+                  assert value==staged and reservation!=version
+                  callback_calls=1
+                  try:
+                      active.save(version,dict(staged,state="must_not_write"))
+                  except Denied as e:
+                      assert reason(e,Denied)=="ledger_write_readback_mismatch"
+                  else:
+                      raise AssertionError("stale write was not blocked")
+                  settled=dict(staged,state="settled")
+                  active.save(reservation,settled)
+                  final,durable=active.read()
+                  assert durable==settled and final!=reservation
+                  journal_after, _=paid.read()
+                  assert journal_before==journal_after
+                  print("CAS_GITHUB_FIXTURE "+json.dumps(dict(immutable_paid_ledger=True,exact_blob_readback=True,
+                      callback_calls=callback_calls,provider_calls=0,fixture_state="settled",repeated_write_requests=0)),flush=True)
+          except Exception as e:
+              raise SystemExit("CAS fixture not verified: "+reason(e,Denied))
+          PY
