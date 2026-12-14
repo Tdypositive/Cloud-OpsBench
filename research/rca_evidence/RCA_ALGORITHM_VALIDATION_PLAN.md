@@ -1,0 +1,26 @@
+# CDEA and ASRS: decision-level validation plan
+
+## Research questions
+
+- R1: does adding CDEA to the original Agent help obtain and use more discriminating evidence and improve official joint root-cause accuracy (JRA)?
+- R2: after CDEA, does adding ASRS improve whether the Agent submits, revises, or withholds a draft, and improve official JRA over both CDEA and the original Agent? Measure the incremental and overall contrasts separately.
+
+The original Agent, benchmark inputs and official evaluator are fixed. The interventions are in research adapters. No case-specific rule, label-based evidence selection, or resource-budget signal in the action or stopping policy. The shared execution ledger is separate from the algorithm.
+
+## Mechanisms and current evidence
+
+| Mechanism | Verified | Not yet established |
+|---|---|---|
+| CDEA groups complete, already visible same-app source and effect inputs from independent native receipts. No new reads or cause labels are added. | /21 both original diagnostic trajectories had the same material inputs before their final drafts. The CDEA proposal was not structurally grounded in the final diagnostic response. The new CDEA group is the only changed section at request 5 in the replay; all earlier requests remain byte-identical. [Visibility audit](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/49330542208), [native delivery](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/49331156094). | Whether a fresh model response adopts the group, changes evidence use, or improves JRA. Scoped effects and displayed source are not execution, causal timing, or proof of a defect. |
+| ASRS checks a distinct alternative and can withhold a wrong draft for revision. Keeps the same verified comparison after an unexecuted parser-invalid reply, provided the receipt view has not changed. | In a controlled fork of /21 using the exact already-settled comparison, the native controller withheld the substituted old wrong draft and delivered the redraft suggestion. The fix keeps the comparison visible on retrying output format without changing evidence or acceptance. [Authentic handoff replay](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/49329537995), [before/after format replay](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/49330136105). | A real revised draft actually submitted and became correct. The synthetic malformed response is not a provider response and the altered prompt has not been answered. |
+| Official development contrast on /21. | Two scored live arms: Original+CDEA JRA 0; Original+CDEA+ASRS JRA 1. The joint first draft was already correct and was accepted unchanged. [Run](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/49322628423), [draft lineage](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/49325635699). | A causal correction by ASRS or generalizable benefit. /96 was a separate archival rescore, not a rewrite of the original incomplete run. |
+
+## Next controlled tests
+
+1. **CDEA paired comparison:** Original Agent vs Original+CDEA on a predeclared group of untouched cases. Select by initial available snapshot evidence and registered tool capability only, never by answer labels. Include examples that can exercise the comparison inputs and preservation controls. Record the original native proposals, actual receipts, prompt delivery, structured evidence use and scoring. For any changed prompt do not reuse an old response. Evidence delivery is mechanistic support, not an accuracy gain.
+2. **ASRS same-draft fork:** take an authenticated pre-submit CDEA prefix and record exact draft, scope and receipt identities. Compare format-only acceptance to the actual ASRS controller. When the verified comparator differs, the Agent must author the decision or fresh draft; never insert a replacement label or simulate official acceptance. Track correct draft retained, wrong draft corrected, wrong draft accepted, abstained, and execution or format failure separately. Score only actual native submissions using the unchanged official evaluator.
+3. **Prospective end-to-end contrasts:** after both isolated pathways can be exercised, run small paired cohorts under the same Qwen settings and benchmark conditions, retaining all failures. Predeclare exact hypotheses and stopping criteria. Report paired case counts and denominators before percentages; do not infer stability from one pair. Incomplete pairs, conditional draft correctness and token use are supplementary, not substitutions for official comparisons.
+
+## Current execution restriction
+
+One auxiliary semantic request returned a response whose usage contract could not be verified; the ledger conservatively retained its reservation. No new paid requests or retry are allowed until that request can be matched to independently verifiable provider usage. The response-preservation fix [passed a zero-provider test](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/49329131210) and will keep an encrypted body for future post-return verification failures without changing acceptance or billing validation. Continue independent replay, source/effect capability assessment, and pre-registration meanwhile.
