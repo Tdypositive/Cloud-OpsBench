@@ -11,7 +11,7 @@ env:
   DASHSCOPE_API_KEY: ''
 jobs:
   offline:
-    if: github.run_attempt == 1 && github.event.before == '3e266fccac97fdb6f1646c33941fcc005ae83e5f' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'b92f67e42d9fb55afc6f6e09e458135637db7508' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: |
-          test "$(git rev-parse HEAD^)" = '3e266fccac97fdb6f1646c33941fcc005ae83e5f'
+          test "$(git rev-parse HEAD^)" = 'b92f67e42d9fb55afc6f6e09e458135637db7508'
           git diff --exit-code HEAD^ HEAD -- agents benchmark process-label research/rca_evidence/runtime .github/rca-pilot-ledger
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - name: Exercise the previously unstarted arms and authenticate the settled predecessor
