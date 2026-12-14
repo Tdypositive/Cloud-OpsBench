@@ -586,14 +586,22 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                             event["post_discrimination_reachability"]=report
                             recovery_evaluated=evaluated
                             discrimination=None
+                    from asrs_binding_obligation_epoch import binding_epoch
+                    binding_key=binding_epoch(self.ledger,recovery_evaluated,proposed,self.registry,report)
+                    binding_used=getattr(self,"_binding_obligation_epochs",set())
+                    repeat_binding=binding_key is not None and binding_key in binding_used
                     zero_key=zero_read_reconsideration_key(self.ledger,recovery_evaluated,proposed,report)
                     zero_used=getattr(self,"_zero_read_reconsideration_used",set())
-                    recovery=(None if zero_key is not None and zero_key in zero_used else
+                    recovery=(None if repeat_binding or (zero_key is not None and zero_key in zero_used) else
                         continuation(recovery_evaluated,proposed,self.ledger,self.registry,result,
                         previous_version=getattr(self,"_native_recovery_version",None)))
                     if zero_key is not None and zero_key in zero_used:
                         event["material_recovery_suppressed"]="unchanged_ready_comparison_content"
+                    if repeat_binding:
+                        event["material_recovery_suppressed"]="unchanged_same_scope_identity_read_offer"
                     if recovery is not None:
+                        if binding_key is not None:
+                            self._binding_obligation_epochs=binding_used | {binding_key}
                         if zero_key is not None:
                             self._zero_read_reconsideration_used=zero_used | {zero_key}
                         self._native_recovery_version,self.pending=recovery
