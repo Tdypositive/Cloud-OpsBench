@@ -1,0 +1,194 @@
+name: Audit request-side evidence independent of source and endpoint snapshots
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-request-evidence-audit.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '63f3a70cbb2e66becdebd563ee73125d2d1b01fb' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49302401308'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="c3af4244eab5550eda1220b328624cfdde67fdd0794830922828eef43153298e"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          from collections import Counter
+          from contextlib import redirect_stdout
+          from io import StringIO
+          import importlib.util
+          from types import SimpleNamespace as NS
+          from observation_helpers import decode_log, resource_type
+          from code_semantic_review import effect_context
+          from incident_path_witness import request_rows, directed_paths
+          from evidence_ledger import EvidenceLedger
+          from asrs_workload import top_field
+          
+          NETWORK = re.compile(r"\b(connection refused|no such host|no healthy upstream|no endpoints available|i/o timeout|context deadline exceeded|upstream connect error|connection reset by peer)\b",re.I)
+          def text_results(raw):
+              data=decode_log(raw)
+              if isinstance(data,dict):
+                  return [r["sample"] for r in data.get("patterns") or [] if isinstance(r,dict) and isinstance(r.get("sample"),str)] if isinstance(data.get("patterns"),list) else []
+              return [x for x in data if isinstance(x,str)] if isinstance(data,list) else []
+          def resolve(app, namespace):
+              alt=r"(?:\."+re.escape(namespace)+r"(?:\.svc(?:\.cluster\.local)?)?|\.svc(?:\.cluster\.local)?)?"
+              return re.compile(r"(?<![\w.-])"+re.escape(app)+alt+r"(?::(\d{1,5}))?(?![\w.-])",re.I)
+          def spans(raw, pattern, known_port):
+              counts=Counter()
+              for line in raw:
+                  if len(line)>12000:
+                      counts["long_rows_unexamined"]+=1
+                      continue
+                  hits=list(pattern.finditer(line))
+                  network=list(NETWORK.finditer(line))
+                  if hits:
+                      counts["target_mention"]+=1
+                  if network:
+                      counts["explicit_network_failure_phrase"]+=1
+                  if hits and network:
+                      counts["target_and_network_failure_same_report"]+=1
+                  if network and known_port and any(m[1]==known_port for m in hits):
+                      counts["target_and_public_port_with_network_failure"]+=1
+              return dict(counts)
+          def build(snapshot):
+              path=Path("agents/cloudops_skill_agent/tools/snapshot.py")
+              spec=importlib.util.spec_from_file_location("native_capture",path)
+              module=importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(module)
+              return module.KubernetesTools(case_path=str(Path("benchmark")/snapshot),system="boutique")
+          def per_case(case,arm,root):
+              cur=root/case/arm
+              lead=read(root/case/"native_cdea"/"result.json")["predictions"][0]
+              app=lead["fault_object"].removeprefix("app/")
+              assert lead["fault_object"].startswith("app/")
+              k=build(case)
+              namespace=read(Path('benchmark')/case/'metadata.json').get('namespace') or k.default_namespace
+              tape=read(cur/"observations.json")
+              l=EvidenceLedger(namespace)
+              for r in tape:
+                  assert sha256(r["observation"].encode()).hexdigest()==r["observation_sha256"]
+                  l.append(NS(step_id=r["step"],action_name=r["tool"],action_input=r["arguments"],
+                      error=r["error"],observation=r["observation"]))
+              assert l.entries==read(cur/"ledger.json")
+              known_port=None
+              for r in tape:
+                  a=r["arguments"]
+                  if r["status"]=="observed" and r["tool"]=="DescribeResource" and a.get("namespace")==namespace and a.get("resource_type") in {"service","services","svc"} and a.get("name")==app:
+                      m=re.fullmatch(r"(?:\S+[ \t]+)?(\d+)/(TCP|UDP|SCTP)",top_field(r["observation"],"Port") or "")
+                      known_port=(m[1] if m else None)
+              pattern=resolve(app,namespace)
+              alert=[r["observation"] for r in tape if r["tool"]=="GetAlerts" and r["arguments"]=={} and r["status"]=="observed"]
+              assert len(set(alert))<=1
+              requests=request_rows(alert[-1]) if alert else []
+              entry_counts=Counter(r["entry_service"] for r in requests)
+              known_topology={r["arguments"].get("service_name"):r["observation"] for r in tape
+                              if r["tool"]=="GetServiceDependencies" and r["status"]=="observed"}
+              requests_result=dict(total_rows=len(requests),entry_is_target=entry_counts.get(app,0),
+                                   raw_errors=spans([r["raw_error"] for r in requests],pattern,known_port),
+                                   target_is_url_authority=0)
+              from urllib.parse import urlsplit
+              for r in requests:
+                  try:
+                      u=urlsplit(r["url"])
+                  except ValueError:
+                      continue
+                  if u.hostname and pattern.fullmatch(u.hostname):
+                      requests_result["target_is_url_authority"]+=1
+              summary=[]
+              with redirect_stdout(StringIO()):
+                  for entry in sorted(entry_counts)[:10]:
+                      if entry not in k.app_services or entry==app: continue
+                      raw=known_topology.get(entry)
+                      fetched=raw is None
+                      if raw is None:
+                          raw=k.GetServiceDependencies(entry)
+                      paths=directed_paths(raw,entry) if isinstance(raw,str) else []
+                      if not any(path[-1]==app for path in paths):
+                          summary.append(dict(entry_topology_fetched=fetched,target_in_displayed_dependency=False))
+                          continue
+                      err=k.GetErrorLogs(namespace,entry) if entry in k.log_services else ''
+                      entries_from_error=text_results(err)
+                      summary.append(dict(entry_topology_fetched=fetched,target_in_displayed_dependency=True,
+                          structured_entry_error_samples=len(entries_from_error),scoped_notes=spans(entries_from_error,pattern,known_port)))
+              effect=effect_context(l,app)
+              line("REQUEST_SIDE_EFFECT_AUDIT",dict(case=case,arm=arm,request_rows=requests_result,
+                     target_effect_status=effect["status"],independent_effects=len(effect["effects"]),
+                     displayed_entry_routes=summary,scope="captured_possible_paths_and_text_not_executed_calls",provider_calls=0))
+          with TemporaryDirectory() as tmp:
+              root=extract(Path(tmp)/"audit","replay-complete","8ebf5b5238b41d736e9a438a6bf9deb9b7079743fa018fd2d004210848dfe6b8",4)
+              for case in ("boutique/service/20","boutique/codedefect/32"):
+                  for arm in ("native_cdea","native_cdea_asrs"):
+                      per_case(case,arm,root)
+          
+          PY
