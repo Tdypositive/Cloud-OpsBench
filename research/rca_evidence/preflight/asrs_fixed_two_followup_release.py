@@ -42,9 +42,9 @@ def packet_set(folder,archive_secret):
         payload=packet["packets"][case]
         allow(payload,arm)
         meta=proof["packets"][case]
-        assert digest(payload)==meta["payload_sha256"] and meta["recorded_preceding_replies"]==4
-        assert meta["kind"]==("fresh_diagnostic" if case.endswith("/10") else "structured_review")
-        assert payload["max_tokens"]==meta["max_tokens"]==(4096 if case.endswith("/10") else 16384)
+        assert digest(payload)==meta["payload_sha256"] and meta["recorded_preceding_replies"]==(4 if case.endswith("/10") else 5)
+        assert meta["kind"]==("structured_review" if case.endswith("/10") else "fresh_diagnostic")
+        assert payload["max_tokens"]==meta["max_tokens"]==(16384 if case.endswith("/10") else 4096)
     return plan,order,packet["packets"],proof
 
 def run_fixed(ledger,order,packets,send,on_response):
@@ -73,7 +73,7 @@ def classify_response(case,response):
     raw=row.get("message",{}).get("content")
     if row.get("finish_reason")!="stop" or not isinstance(raw,str):
         return dict(classification="unfinished_or_empty",finish_length=row.get("finish_reason")=="length")
-    if case.endswith("/93"):
+    if case.endswith("/10"):
         try:
             value=json.loads(raw)
             return dict(classification="structured_response" if isinstance(value,dict) else "not_json_object")

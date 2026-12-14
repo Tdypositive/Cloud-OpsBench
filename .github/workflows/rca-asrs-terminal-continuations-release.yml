@@ -1,0 +1,120 @@
+name: Run exactly two terminal-stage ASRS follow-ups with no returned action execution
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-terminal-continuations-release.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-continuous-20261214-1953
+  cancel-in-progress: false
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_AUTHORIZED_BASE: 'fad3c4646e18990fed120b8d8115ec5d1db2265c'
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == 'fad3c4646e18990fed120b8d8115ec5d1db2265c' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launch
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fad3c4646e18990fed120b8d8115ec5d1db2265c'
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rca-asrs-terminal-frozen
+          run-id: '49300022934'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - name: Check release paths, artifact identity, and offline double-call guard
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          test "$(git -C launch rev-parse HEAD^)" = 'fad3c4646e18990fed120b8d8115ec5d1db2265c'
+          test "$(git -C launch diff --name-only HEAD^ HEAD | sort | paste -sd ' ')" = '.github/workflows/rca-asrs-terminal-continuations-release.yml research/rca_evidence/preflight/asrs_fixed_two_followup_release.py'
+          test "$(git -C pinned rev-parse HEAD)" = 'fad3c4646e18990fed120b8d8115ec5d1db2265c'
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          export TMP_PLAN="$PWD/frozen-plan" STAGE="$PWD/staged"
+          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
+          python pinned/research/rca_evidence/preflight/continuous_stage.py stage "$TMP_PLAN/plan.json" "$STAGE" rca-asrs-terminal-continuations-release.yml 'dbd32d78c3f0545dbb58485f80e8c6486e66b49816d22f8b29758a3b4689f658'
+          (cd "$STAGE" && sha256sum -c "$TMP_PLAN/staged.sha256")
+          export PYTHONPATH="$STAGE:$PYTHONPATH"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from hashlib import sha256
+          raw=Path("frozen-plan/followup-proof.json").read_bytes()
+          assert sha256(raw).hexdigest()=="c5b853441419bd907a235911b282b5ef438d92bd2f81abb9c33916cdcf9fdc80"
+          proof=json.loads(raw)
+          assert proof["plan"]=="23dd3878d154f99f5aac63f1a38955050a7a85a1f8cd3f9f4dc2c25173e4eafa" and proof["provider_calls"]==0
+          assert set(proof["packets"])=={"boutique/codedefect/10","boutique/codedefect/93"}
+          PY
+          cp launch/research/rca_evidence/preflight/asrs_fixed_two_followup_release.py staged/
+          python staged/asrs_fixed_two_followup_release.py verify --folder "$TMP_PLAN" --out "$RUNNER_TEMP/scratch"
+  live:
+    if: github.run_attempt == 1 && github.event.before == 'fad3c4646e18990fed120b8d8115ec5d1db2265c' && !github.event.forced
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: launch
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fad3c4646e18990fed120b8d8115ec5d1db2265c'
+          path: pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rca-asrs-terminal-frozen
+          run-id: '49300022934'
+          github-token: ${{ github.token }}
+          path: frozen-plan
+      - name: Install pinned dependencies and reconstruct exact tested stage
+        run: |
+          set -eu
+          python -m pip install -r pinned/research/rca_evidence/runtime/requirements.txt
+          export PYTHONPATH="$PWD/pinned/research/rca_evidence/runtime:$PWD/pinned/research/rca_evidence/preflight"
+          python pinned/research/rca_evidence/preflight/continuous_stage.py stage frozen-plan/plan.json staged rca-asrs-terminal-continuations-release.yml 'dbd32d78c3f0545dbb58485f80e8c6486e66b49816d22f8b29758a3b4689f658'
+          (cd staged && sha256sum -c ../frozen-plan/staged.sha256)
+          cp launch/research/rca_evidence/preflight/asrs_fixed_two_followup_release.py staged/
+          echo "PYTHONPATH=$PWD/staged:$PYTHONPATH" >> "$GITHUB_ENV"
+          echo "FOLLOWUP_OUT=$RUNNER_TEMP/asrs-fresh-output" >> "$GITHUB_ENV"
+      - name: Run only the two pinned requests under the cumulative cap; do not execute returned actions
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: python staged/asrs_fixed_two_followup_release.py live --folder frozen-plan --out "$FOLLOWUP_OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rca-asrs-terminal-result
+          path: |
+            ${{ env.FOLLOWUP_OUT }}/responses.gpg
+            ${{ env.FOLLOWUP_OUT }}/summary.json
+          if-no-files-found: ignore
+          retention-days: 30
