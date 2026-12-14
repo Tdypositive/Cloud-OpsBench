@@ -1,0 +1,40 @@
+name: Verify durable RCA ledger readback and phase diagnostics without provider
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-cas-hardening-offline.yml']
+permissions:
+  contents: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '123bb0973ec8ca530622356afd15d956a332a856' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check protected inputs and simulate read failures, uncertain writes, and original guard integration
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD^)" = '123bb0973ec8ca530622356afd15d956a332a856'
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label research/rca_evidence/runtime .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/preflight"
+          python -m unittest discover -s research/rca_evidence/preflight -p test_continuous_cas_wire.py -v
+          p="$RUNNER_TEMP/cas-check"
+          s="$RUNNER_TEMP/cas-staged"
+          script=research/rca_evidence/preflight/continuous_stage.py
+          python "$script" plan "$p"
+          python "$script" stage "$p/plan.json" "$s" rca-continuous-cas-check-never-release.yml "$(printf '[]' | sha256sum | cut -d ' ' -f 1)"
+          python "$s/route_cdea_guard_preflight.py" --plan "$p/plan.json" --out "$p/synthetic.json"
+          python "$script" proof "$p/plan.json" "$s" "$p/shared.json"

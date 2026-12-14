@@ -80,6 +80,9 @@ def stage(plan,dest,workflow,prior):
     s=adapt_staged_guard(s)
     from continuous_closed_prefix import add_gate_telemetry
     s=add_gate_telemetry(s)
+    from continuous_cas_wire import adapt
+    s=adapt(s)
+    save("continuous_cas_wire.py",source("continuous_cas_wire.py"))
     save("route_cdea_live_guard.py",s)
     save("night_asrs_review_wire.py",source("night_asrs_review_wire.py"))
     s=source("night_journal.py")
@@ -141,6 +144,13 @@ def stage(plan,dest,workflow,prior):
         s=fix(s,a,b)
     assert s.count("{PLAN}.json")==2
     s=s.replace("{PLAN}.json",Path(LEDGER).name)
+    s=fix(s,"import argparse","import argparse\nfrom continuous_cas_wire import blob_sha")
+    s=fix(s,"def get(self,url,*,params):","def get(self,url,*,params,headers):")
+    s=fix(s,'sha=f"{self.version:040x}"','sha=blob_sha(self.body)')
+    s=fix(s,'f"{self.version:040x}"','blob_sha(self.body)')
+    s=fix(s,'return SimpleNamespace(status_code=201 if create else 200)',
+          'return SimpleNamespace(status_code=201 if create else 200,json=lambda:{"content":{"sha":blob_sha(self.body)}})')
+    s=fix(s,'assert store.read()[0]==f"{5:040x}"','assert repo.version==5 and store.read()[0]==blob_sha(repo.body)')
     save("route_cdea_guard_preflight.py",s)
 
 def shared_proof(plan,staged,out,prior=PREFIX):
