@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '47895a9764521e38beda331c93b3ca11dd61685e' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'd5aa1575f8ff8a980c5b3854a07aace2a0733ffa' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -149,6 +149,8 @@ jobs:
 
                   if case.endswith("/32"):
                       assert not after and cursor[0]==len(rows)
+                  else:
+                      assert len(after)==1 and len(stopping)==1 and stopping[0]["index"]==7
                   if after:
                       assert after[0]["step"]<0 and after[0]["status"]=="observed"
                       assert len(visible_endpoint)==1 and visible_endpoint[0]["ref"]==after[0]["step"] and visible_endpoint[0]["observation"]==after[0]["observation"]

@@ -195,6 +195,48 @@ class NativeCDEA:
         return read
 
 
+
+    def complete_named_service_template(self,read,remaining_models):
+        """Finish one specifically re-admitted named route comparison input."""
+        from asrs_workload import PORT, scoped_named_service_anchor
+        from advisor_plan import admit_read_batch
+        receipt=(read or {}).get("receipt") or {}
+        if (not self.ledger.entries or receipt!=self.ledger.entries[-1]
+                or receipt.get("tool")!="DescribeResource" or receipt.get("status")!="observed"
+                or receipt.get("error") or receipt["step"]>=0):
+            return None
+        args=receipt.get("args",{})
+        app=args.get("name")
+        namespace=self.ledger.namespace
+        if (args.get("namespace")!=namespace or args.get("resource_type") not in {"service","services","svc"}
+                or not scoped_named_service_anchor(self.ledger.raw(receipt["step"]),namespace,app)):
+            return None
+        identity=PORT+"@app/"+app
+        offers=[]
+        for c,i in self._evaluated_local():
+            if (c.identity==identity and i.get("cdea_named_template_context")
+                    and all(c.conditions[k]=="unknown" for k in "BMLX")):
+                offers.extend(o for o in i.get("named_route_template_prerequisite",())
+                              if o.get("basis")==receipt["step"] and o.get("tool")=="GetAppYAML"
+                              and o.get("arguments")=={"app_name":app})
+        admitted,rejected=admit_read_batch(offers,self.ledger,self.registry)
+        if len(offers)!=1 or len(admitted)!=1 or rejected:
+            return None
+        check,refs=next(iter(admitted.values()))
+        recorded=dict(source_step=self.last_native_ref,prerequisite_receipt=receipt["step"],
+                      trigger="scoped_named_service_template_continuation",status="no_admitted_read",read=None,
+                      acquisition_scope="same_service_template_context_not_backend_identity",
+                      selected_signature=check.signature,
+                      selected_basis=dict(basis_refs=sorted(refs),role="scoped_template_prerequisite"))
+        self.records.append(recorded)
+        found=self._dispatch(recorded,remaining_models,dict(tool=check.tool,arguments=check.arguments))
+        if found is None:
+            return None
+        recorded.update(status=found["status"],read=found)
+        from diagnostic_effect import attach_action_feedback
+        attach_action_feedback(recorded,self.ledger)
+        return found
+
     def continue_named_endpoint_on_yield(self,history,remaining_models,decision):
         """One bound endpoint receipt, not a general override of native yield."""
         from asrs_workload import PORT

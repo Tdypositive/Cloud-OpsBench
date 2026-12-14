@@ -64,6 +64,9 @@ def run_ordinary_acquisition(acquisition,history,remaining_models,decision):
     acquired=acquisition.advance(remaining_models)
     if acquired is None and history:
         acquired=acquisition.advance_reused_comparison(history[-1],remaining_models)
+    named_template=getattr(acquisition,"complete_named_service_template",None)
+    if named_template:
+        named_template(acquired,remaining_models)
     acquisition.complete_comparison_batch(acquired,remaining_models)
     resource_read=acquisition.complete_resource_comparison(acquired,remaining_models)
     effect_read=acquisition.complete_effect_context(remaining_models)
