@@ -437,11 +437,16 @@ def verify_selective(path, event, result):
     gate = event["asrs_decision"]
     record = event["selective_stop"]
     reason = record["reason"]
+    followups = event.get("strict_followups")
+    refresh = event.get("binding_review_refresh")
+    require(isinstance(followups,list) and (
+        (not followups and refresh is None)
+        or (reason==REUSE and len(followups)==1 and isinstance(refresh,dict))))
     require(proposed and proposed == gate.get("proposed") and reason in (DIRECT, REUSE)
             and event.get("decision") == gate.get("decision") == "accept"
             and event.get("verification") == gate.get("qualification")
             and event.get("review_phase") == reason and record == receipt(event, reason)
-            and event.get("strict_followups") == [] and event.get("review_attempts") == []
+            and event.get("review_attempts") == []
             and not event.get("review_execution_failure") and not event.get("review_waiver")
             and not event.get("joint_terminal_review") and not event.get("bounded_incident_review")
             and event["runtime_plan"].get("selected") is None
@@ -455,9 +460,42 @@ def verify_selective(path, event, result):
         ledger.append(SimpleNamespace(step_id=r["step"], action_name=r["tool"],
             action_input=r["arguments"], observation=r["observation"], error=r["error"]))
     with engine(ROOT) as runtime:
-        rows = evaluate_snapshot_candidates(ledger, result["predictions"], runtime.component,
-                                             runtime.component.load_rules(), observable=True)
-        rows = assess_nodes(ledger, rows, proposed)
+        rules=runtime.component.load_rules()
+        def evaluated(current):
+            return assess_nodes(current,evaluate_snapshot_candidates(current,result["predictions"],
+                runtime.component,rules,observable=True),proposed)
+        rows = evaluated(ledger)
+        if followups:
+            # A semantic reuse may cross one independently checked, exact
+            # identity-only receipt. Rebuild the earlier verdict from its
+            # own evidence prefix; never trust a logged freshness flag alone.
+            from asrs_binding_review_refresh import binding_review_refresh
+            readback,=followups
+            entry=readback.get("receipt") or {}
+            require(bool(ledger.entries) and entry==ledger.entries[-1]
+                    and isinstance(readback.get("action"),dict)
+                    and readback["action"].get("tool")==entry.get("tool")
+                    and readback["action"].get("arguments")==entry.get("args"))
+            plans=event.get("runtime_plans")
+            prior=readback.get("decision_before") or {}
+            current_before=event.get("native_gate_before_semantic") or {}
+            action=prior.get("next_action")
+            require(isinstance(plans,list) and len(plans)==2 and plans[-1]==event["runtime_plan"]
+                    and bool(plans[0].get("selected")) and isinstance(action,dict)
+                    and all(action.get(k)==readback["action"].get(k) for k in ("tool","arguments")))
+            earlier=EvidenceLedger(ledger.namespace)
+            for step in ledger.steps[:-1]:
+                earlier.append(step)
+            old=graded_decide(evaluated(earlier),proposed=proposed,format_valid=True,
+                next_action=action,competition=plans[0].get("competition_gaps"),observable=True)
+            require(all(old.get(k)==prior.get(k) for k in (
+                "decision","proposed","conditions","eligible","local_bml_candidates",
+                "material_rivals","unresolved_rivals","conflicting_candidates",
+                "acceptance_policy","terminal_status","bounded_certificate")))
+            matches=[(c,i) for c,i in rows if c.identity==proposed]
+            require(len(matches)==1)
+            candidate,info=matches[0]
+            require(binding_review_refresh(ledger,candidate,info,current_before,followups)==refresh)
         # A validator's possible read is not always an admitted action.
         # Reconstruct observed obligations using the original planner report.
         # A direct stop must additionally reproduce without that report.
