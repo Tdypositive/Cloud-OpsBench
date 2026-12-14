@@ -1,0 +1,150 @@
+name: Audit whether CDEA separates an unobservable gap from other admissible checks
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-cdea-mixed-frontier-shadow.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    if: github.run_attempt == 1 && github.event.before == '0c5b0c648d12d1dbcaad842d074413262aa52624' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: focus-paired-cdea-private-replay-encrypted
+          run-id: '49138443640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Verify archive and summarize only receipt level diagnostic effects
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import json,os
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as Step
+          import route_paid_readback as archive
+          from diagnostic_isolation_probe import metadata_canary
+          from paired_cdea_development import install_denials
+          from cdea_online_state import OnlineLedger,MARKER
+          from cdea_diagnostic_goals import diagnostic_questions
+          from cdea_stagnation import _handoff_rows
+          from cdea_source_effect_contrast import contrast_updates
+          from native_cdea_acquisition import NativeCDEA
+          from cdea_diagnostic_goals import independently_grounded_comparison
+          from native_progress import question_key
+          from native_main_experiment import ROOT
+          from native_baseline import native_module
+          from adapters import engine
+          assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          archive.SEALED_SHA="94dad6bc4f81202fd96f3c23dfcc26b28dc6a1ab7d8c047484752070ad90bdbf"
+          expected={"executed_request_path","path_scoped_network_delay","path_scoped_packet_loss_rate"}
+          projection=lambda frame:json.JSONDecoder().raw_decode(frame["projection"][len(MARKER):])[0] if frame["projection"].startswith(MARKER) else {}
+          class NoDispatch:
+              remaining=100
+              def execute(self,*args,**kwargs):
+                  raise AssertionError("Read-only frontier tried dispatch")
+          
+          with TemporaryDirectory() as tmp:
+              a=archive.unpack(Path(os.environ["RUNNER_TEMP"])/"route-paired-sealed/replay-complete.gpg",Path(tmp),
+                  os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE"))
+              plan=archive.read(a/"plan.json")
+              assert plan["plan_id"]=="249fa654cb4ead07b9f3686c912f02cf995052cca7ed3f19e16f86bb45adda64"
+              assert plan["code_revision"]=="c948df53bb29b5d779a59259ce2ca8e0a9124c04"
+              known={"boutique/performance/24","boutique/service/53"}
+              cases={r["case"] for r in plan["assignments"] if "native_cdea" in r["arms"]}
+              assert known<=cases
+              install_denials(ROOT)
+              native=native_module(ROOT)
+              for case in sorted(known):
+                  ap=a/case/"native_cdea"
+                  result,trace,obs,exact=[archive.read(ap/name) for name in ("result.json","trace.json","observations.json","ledger.json")]
+                  journal=[json.loads(l) for l in (ap/"model.jsonl").read_text().splitlines()]
+                  online=result["online_evidence"]
+                  frames=online["frames"]
+                  semantics=online["semantic_shadow"]["frames"]
+                  assert len(frames)==len(journal)==len(trace["steps"])==len(semantics)
+                  assert len(obs)==len(exact)
+                  for rec,o in zip(exact,obs,strict=True):
+                      assert rec["step"]==o["step"] and rec["tool"]==o["tool"] and rec["args"]==o["arguments"]
+                      assert sha256((o["observation"] or "").encode()).hexdigest()==rec["observation_sha256"]
+                  rows=[]
+                  with metadata_canary(ROOT/"benchmark"/case) as canary:
+                      with engine(ROOT) as runtime:
+                          registry=native.build_tool_registry(native.create_k8s_tools(str(ROOT/"benchmark"/case),
+                              system=native.TOOL_SYSTEM["boutique"],fault_category=case.split("/")[1]))
+                          ledger=OnlineLedger(trace["metadata"]["namespace"],runtime.component,runtime.component.load_rules())
+                          frontier=NativeCDEA(ledger,NoDispatch(),registry,runtime.component,runtime.component.load_rules())
+                          used=0
+                          for i,(f,s,q,n) in enumerate(zip(frames,semantics,journal,trace["steps"],strict=True),1):
+                              assert q["status"]=="received" and q["prompt"]==n["prompt"]
+                              assert sha256(q["prompt"].encode()).hexdigest()==q["prompt_sha256"]==s["prompt_sha256"]
+                              assert f["projection"] in q["prompt"]
+                              assert used<=f["prefix"]<=len(obs)
+                              for o in obs[used:f["prefix"]]:
+                                  assert o["step"]<0 or o["step"]<i
+                                  ledger.append(Step(step_id=o["step"],action_type="tool",action_name=o["tool"],
+                                      action_input=o["arguments"],observation=o["observation"],error=o["error"]))
+                                  assert ledger.entries[-1]==exact[used]
+                                  used+=1
+                              visible=set(s["visible_refs"])
+                              assert visible<={e["step"] for e in ledger.entries}
+                              typed=diagnostic_questions(ledger,registry)
+                              path_questions=[o for o in typed if set(o["basis_refs"])<=visible and all(
+                                  o.get("observability",{}).get("direct_discriminators",{}).get(x)=="no_validated_acquisition_path"
+                                  for x in expected)]
+                              data=projection(f)
+                              # A legacy name is ambiguous across multiple scopes; we do
+                              # not treat an unrelated scope as stalled.
+                              marked={question_key(x) for x in data.get("unchanged_scopes",[])}
+                              for goal in data.get("unchanged_goals",[]):
+                                  same={question_key(x) for x in typed if x["goal"]==goal}
+                                  if len(same)==1:
+                                      marked.update(same)
+                              blocked=[x for x in path_questions if question_key(x) in marked]
+                              shadow=frontier.material_frontier()
+                              choices=list(shadow["admitted_options"])
+                              if shadow["conditional_comparison_option"]:
+                                  choices.append(shadow["conditional_comparison_option"])
+                              # Options outside the validated path contract never fill
+                              # the gap. Count only visible-receipt options as actionable
+                              # inputs and only explicitly grounded exact app alternatives.
+                              choices=[x for x in choices if x["basis_refs"] and set(x["basis_refs"])<=visible]
+                              scoped=[]
+                              for choice in choices:
+                                  app=choice["arguments"].get("app_name")
+                                  if isinstance(app,str) and app and independently_grounded_comparison(ledger,app):
+                                      scoped.append(choice["tool"])
+                              rows.append(dict(turn=i,archived_mode=f["mode"],archived_options=f.get("options"),
+                                   archived_conditional=f.get("conditional"),shadow_visible_choices=len(choices),
+                                   shadow_independently_grounded_exact_app=len(scoped),
+                                   unresolved_path_scopes=len(path_questions), confirmed_stalled_path_scopes=len(blocked),
+                                   had_archived_handoff=bool(data.get("synthesis_handoff")),
+                                   mixed_gap_and_shadow_offer=bool(blocked and choices)))
+                  assert canary["label_read_attempts"]==canary["canary_leaks"]==canary["prompt_requests"]==0
+                  print("CDEA_MIXED_FRONTIER "+json.dumps(dict(case=case,requests=len(rows),rows=rows,
+                       provider_calls=0,tool_dispatch=0,labels=0,original_replies_not_reused_on_new_inputs=True),sort_keys=True))
+          PY
+      - name: Clear sealed scratch copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
