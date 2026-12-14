@@ -1,0 +1,136 @@
+name: Freeze an observability-balanced R1 development design without model calls
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-r1-observability-balanced-prospective.yml']
+permissions:
+  contents: read
+env:
+  CDEA_PROVIDER_SECRET: ''
+  CDEA_LEDGER_TOKEN: ''
+  RCA_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  OPENAI_API_KEY: ''
+jobs:
+  prepare:
+    if: github.run_attempt == 1 && github.event.before == 'be8f1b2e60dbece9314f3c3f9780ce8469b7d134' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Blind native-channel screening and immutable selection
+        run: |
+          set -eu
+          umask 077
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/preflight:research/rca_evidence/audits
+          python - <<'PY'
+          from hashlib import sha256
+          import json,os
+          from pathlib import Path
+          from contextlib import redirect_stdout
+          from io import StringIO
+          from collections import Counter
+          from types import SimpleNamespace as Step
+          from diagnostic_isolation_probe import metadata_canary
+          from paired_cdea_development import install_denials
+          from code_review_capture_opportunities import per_case
+          from cdea_diagnostic_goals import diagnostic_questions
+          from evidence_ledger import EvidenceLedger
+          from native_baseline import native_module
+          from native_main_experiment import ROOT,case_fingerprint
+          assert not any(os.getenv(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET","CDEA_LEDGER_TOKEN"))
+          # Exposure exclusion only. No outcome, draft accuracy or label is a filter.
+          prior={"boutique/codedefect/"+x for x in ["9","10","13","21","24","32","38","45","47","79","92","93","96"]}
+          prior.update({"boutique/performance/"+x for x in ["9","24"]})
+          journal=json.loads((ROOT/".github/rca-pilot-ledger/continuous-20261214-1953.json").read_bytes())
+          assert sum(not r["settled"] for b in journal["batches"] for r in b["rows"])==1
+          prior.update(a["pair"][0] for b in journal["batches"] for a in b["arms"])
+          del journal
+          install_denials(ROOT)
+          native=native_module(ROOT)
+          buckets={"multiple_ready_code_scopes":[],"single_ready_code_scope":[],"no_qualified_code_source_effect":[],"network_discriminator_unavailable":[]}
+          checked=Counter()
+          def run(path,category):
+              if not path.is_dir() or not path.name.isdigit() or not (path/"tool_cache.json").is_file() or not (path/"metadata.json").is_file():
+                  return
+              cid=f"boutique/{category}/{path.name}"
+              if cid in prior:
+                  checked["prior_exposure_excluded"]+=1
+                  return
+              with metadata_canary(path) as mask,redirect_stdout(StringIO()):
+                  if category=="codedefect":
+                      outcomes,rows=per_case(path)
+                      if len(rows)>1:
+                          b="multiple_ready_code_scopes"
+                      elif len(rows)==1:
+                          b="single_ready_code_scope"
+                      elif outcomes and set(outcomes)=={"no_positive_scoped_effect"}:
+                          b="no_qualified_code_source_effect"
+                      else:
+                          b=None
+                  else:
+                      m=json.loads((path/"metadata.json").read_bytes())
+                      namespace=m.get("namespace") or "default"
+                      ledger=EvidenceLedger(namespace)
+                      tools=native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category="performance")
+                      registry=native.build_tool_registry(tools)
+                      result=tools.GetAlerts()
+                      raw=result if isinstance(result,str) else json.dumps(result,ensure_ascii=False)
+                      ledger.append(Step(step_id=1,action_name="GetAlerts",action_input={},observation=raw,error=None))
+                      required={"executed_request_path","path_scoped_network_delay","path_scoped_packet_loss_rate"}
+                      rows=[q for q in diagnostic_questions(ledger,registry)
+                            if q.get("goal")=="explain_network_scope_and_mechanism"]
+                      b="network_discriminator_unavailable" if rows and all(all(
+                            (q.get("observability") or {}).get("direct_discriminators",{}).get(k)=="no_validated_acquisition_path"
+                             for k in required) for q in rows) else None
+                  assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+                  assert mask["metadata_reads_intercepted"]>0
+              checked[category]+=1
+              if b:
+                  buckets[b].append(cid)
+          for category in ("codedefect","performance"):
+              for path in sorted((ROOT/"benchmark"/"boutique"/category).iterdir()):
+                  run(path,category)
+          # The ranking seed is fixed before looking at any bucket or outcome.
+          seed="CDEA-r1-observability-2026-12-14-v1-headed-after-88d1e02"
+          ranking=lambda c:sha256((seed+"|"+c).encode()).hexdigest()
+          for name,items in buckets.items():
+              assert items, "An explicit stratum is empty; no automatic substitutions"
+          chosen={name:min(items,key=ranking) for name,items in buckets.items()}
+          assert len(set(chosen.values()))==len(chosen) and not prior.intersection(chosen.values())
+          cohorts=[dict(scope="ready_local_comparison_and_incomplete_local_control",
+                     strata=["single_ready_code_scope","no_qualified_code_source_effect"]),
+                   dict(scope="coexisting_local_alternatives_and_unavailable_network_control",
+                     strata=["multiple_ready_code_scopes","network_discriminator_unavailable"])]
+          for cohort in cohorts:
+              cohort["cases"]=[dict(case=chosen[b],stratum=b,files_sha256=case_fingerprint(ROOT,chosen[b])) for b in cohort["strata"]]
+              cohort["arms"]=["native_baseline","native_cdea"]
+          plan=dict(scope="prospective_offline_skeleton_not_yet_run_or_uncorrelated_holdout",
+              known_exposure_exclusion_size=len(prior),candidate_bucket_sizes={k:len(v) for k,v in buckets.items()},
+              checked=dict(checked),ranking_seed=seed,label_reads=0,provider_calls=0,cohorts=cohorts,
+              not_proven_unseen_in_all_prior_experiments=True,launch_authorized_by_this_packet=False,
+              scoring="unchanged official JRA on actual native submissions; report all paired denominators and unscored",
+              unchanged_provider_settings_between_arms=True,no_internal_budget_criterion=True,
+              safety_pause="existing owner ledger has one outstanding unresolved reservation")
+          raw=json.dumps(plan,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()
+          plan["plan_sha256"]=sha256(raw).hexdigest()
+          out=Path(os.environ["RUNNER_TEMP"])/"r1-prospective-blind-skeleton.json"
+          out.write_text(json.dumps(plan,ensure_ascii=False,sort_keys=True,indent=2))
+          print("CDEA_R1_BLIND_SKELETON "+json.dumps(dict(screened=dict(checked),stratum_pool_sizes=plan["candidate_bucket_sizes"],
+                planned_cohorts=len(cohorts),planned_cases=len(chosen),plan_sha256=plan["plan_sha256"],new_provider_calls=0,
+                label_reads=0,exposure_known_subset_only=True,release_not_authorized=True),sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdea-r1-blind-prospective-skeleton
+          path: ${{ runner.temp }}/r1-prospective-blind-skeleton.json
+          if-no-files-found: error
+          retention-days: 30
