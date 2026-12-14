@@ -121,3 +121,38 @@ def verify_remaining(plan,history,out):
         unchanged_prefix=True,only_originally_unstarted_arms=True,mutations_and_unsettled_denied=True)
     out.write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
     print("CONTINUOUS_REMAINING_PAIR_PROOF "+json.dumps(result,sort_keys=True))
+
+THIRD="c03489a894108d221e7c36630fc29027b34c00db79f0909b364b7987b26b7e55"
+def verify_fresh(plan,history,out):
+    from route_cdea_live_guard import Denied, FixtureCAS, RESERVE, freeze_identity
+    from night_journal import audit, SharedStore, NightLedger, PATH
+    targets=freeze_identity(plan)
+    cases={c for c,_ in targets}
+    assert len(cases)==2 and len(targets)==4 and set(plan["arms"])=={"native_baseline","native_cdea"}
+    assert all(c.startswith("boutique/codedefect/") and c!="boutique/codedefect/47" for c in cases)
+    pid=plan["plan_id"]
+    prior,current=audit(history,THIRD,plan=pid)
+    assert current is None and len(prior)==3 and prior_closed(prior[1],prior[:2],pid)
+    assert prior[2]["identity"]["run"]=="49290533765" and all(x["state"]=="complete" for x in prior[2]["arms"])
+    assert all(row["settled"] for batch in prior for row in batch["rows"]) and sum(row["charge"] for batch in prior for row in batch["rows"])==687971
+    altered=deepcopy(history)
+    altered["batches"][-1]["rows"][-1].update(settled=False,charge=RESERVE)
+    try: audit(altered,THIRD,plan=pid)
+    except Denied: pass
+    else: raise AssertionError("Uncertain prior decision allowed")
+    assert set(targets).isdisjoint({tuple(row["pair"]) for batch in prior for row in batch["arms"]})
+    class Store(FixtureCAS):
+        url="fixture/contents/"+PATH
+    store=Store()
+    store.save(0,history)
+    shared=SharedStore(store,THIRD)
+    shared.ready()
+    ledger=NightLedger(shared,plan,limit=CAP,run="99999",attempt=1)
+    ledger.claim()
+    assert ledger.summary()["night_prior"]==687971 and ledger.summary()["night_total"]==687971
+    _,document=store.read()
+    assert document["batches"][:-1]==history["batches"]
+    result=dict(provider_calls=0,cap=CAP,plan=pid,prior=THIRD,prior_used=687971,unsettled=0,
+        unchanged_prefix=True,only_originally_unstarted_arms=True,mutations_and_unsettled_denied=True)
+    out.write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
+    print("CONTINUOUS_FRESH_SOURCE_PROOF "+json.dumps(result,sort_keys=True))

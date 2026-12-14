@@ -10,6 +10,7 @@ BRANCH="research/rca-evidence-validation-2026-12-14"
 WINDOW="owner_stop_or_cumulative_cap"
 PREFIX=sha256(b"[]").hexdigest()
 CAP=30_000_000
+THIRD_TERMINAL_PREFIX="c03489a894108d221e7c36630fc29027b34c00db79f0909b364b7987b26b7e55"
 SECOND_TERMINAL_PREFIX="c829d809968c4326774e93f161b3ec81200bd265b16f330f1cf05a22e9a76be7"
 FIRST_TERMINAL_PREFIX="4d1c8a8de26fd6028cdae2a49a8189a1030b8c759edc72ce611b4a6f89f8f52b"
 SEED=202612141953
@@ -27,7 +28,7 @@ def read(path):
 def write(path,d):
     path.write_text(json.dumps(d,sort_keys=True,indent=2)+"\n")
 
-def make(out,*,single_code=False,pair_only=False):
+def make(out,*,single_code=False,pair_only=False,fresh=False):
     from native_main_experiment import ROOT, make_plan, verify_plan
     from paired_cdea_development import install_denials
     from route_cdea_paired_preflight import SETTINGS
@@ -42,9 +43,37 @@ def make(out,*,single_code=False,pair_only=False):
     if single_code or pair_only:
         assert picks==["boutique/codedefect/47","boutique/infrastructure/13"]
         picks=picks[:1]
+    strata={}
+    if fresh:
+        strata={"one_service_log_channel":[],"multiple_service_log_channels":[]}
+        prior={"boutique/codedefect/47","boutique/codedefect/9","boutique/codedefect/24"}
+        for case in pools["codedefect"]:
+            if case in prior:
+                continue
+            sources=set()
+            raw=read(ROOT/"benchmark"/case/"tool_cache.json")
+            for key,value in raw.items():
+                if not key.startswith("GetErrorLogs:") or not isinstance(value,(list,dict)) or not value:
+                    continue
+                try:
+                    args=json.loads(key.split(":",1)[1])
+                except ValueError:
+                    continue
+                service=args.get("service_name")
+                if args.get("namespace")=="boutique" and isinstance(service,str) and service:
+                    sources.add(service)
+            if sources:
+                lane="one_service_log_channel" if len(sources)==1 else "multiple_service_log_channels"
+                strata[lane].append(case)
+        assert all(strata.values())
+        picks=[strata[lane][0] for lane in sorted(strata)]
+        pair_only=True
     out.mkdir(mode=0o700)
     cohort=dict(cases=picks,eligible_count={k:len(v) for k,v in pools.items()},seed=SEED,known_repeats_excluded=sorted(EXCLUDE),
           purpose="prospective_development_not_population_or_label_selected",replacement_after_results=False)
+    if fresh:
+        cohort["selection_strata"]={k:len(v) for k,v in strata.items()}
+        cohort["matched_conditions"]="number_of_nonempty_native_log_channels_only_not_root_cause_labels"
     write(out/"cohort.json",cohort)
     plan=make_plan(ROOT,picks,cohort_digest=sha256((out/"cohort.json").read_bytes()).hexdigest(),
           model="qwen3.8-flash",temperature=0.0,qwen=False,settings=SETTINGS,seed=SEED,
@@ -94,7 +123,7 @@ def stage(plan,dest,workflow,prior):
     s=fix(s,'END = int(datetime(2026,12,14,4,tzinfo=timezone.utc).timestamp())','END = float("inf")')
     s=fix(s,'START = int(datetime(2026,12,13,20,39,tzinfo=timezone.utc).timestamp())','START = 1797249187')
     s=fix(s,'night-20261214-0400.json',Path(LEDGER).name)
-    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX):
+    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX,THIRD_TERMINAL_PREFIX):
         s=fix(s,'    batches = document["batches"]','    from continuous_closed_prefix import prior_closed\n    batches = document["batches"]')
         s=fix(s,'len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))):',
             '(len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))\n'
@@ -206,12 +235,12 @@ def shared_proof(plan,staged,out,prior=PREFIX):
 
 if __name__=="__main__":
     mode=sys.argv[1]
-    if mode in ("plan","resume-plan","remaining-pair-plan"):
-        make(Path(sys.argv[2]),single_code=mode=="resume-plan",pair_only=mode=="remaining-pair-plan")
-    elif mode in ("resume-proof","remaining-pair-proof"):
+    if mode in ("plan","resume-plan","remaining-pair-plan","fresh-plan"):
+        make(Path(sys.argv[2]),single_code=mode=="resume-plan",pair_only=mode=="remaining-pair-plan",fresh=mode=="fresh-plan")
+    elif mode in ("resume-proof","remaining-pair-proof","fresh-proof"):
         sys.path.insert(0,str(Path(sys.argv[3]).resolve()))
-        from continuous_closed_prefix import verify,verify_remaining
-        check=verify_remaining if mode=="remaining-pair-proof" else verify
+        from continuous_closed_prefix import verify,verify_remaining,verify_fresh
+        check={"resume-proof":verify,"remaining-pair-proof":verify_remaining,"fresh-proof":verify_fresh}[mode]
         check(read(Path(sys.argv[2])),read(Path(sys.argv[4])),Path(sys.argv[5]))
     elif mode=="stage": stage(read(Path(sys.argv[2])),Path(sys.argv[3]),sys.argv[4],sys.argv[5])
     elif mode=="proof": shared_proof(read(Path(sys.argv[2])),Path(sys.argv[3]).resolve(),Path(sys.argv[4]))
