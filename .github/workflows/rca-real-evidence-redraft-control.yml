@@ -12,7 +12,7 @@ env:
   DASHSCOPE_API_KEY: ''
 jobs:
   controls:
-    if: github.run_attempt == 1 && github.event.before == '2a7f4137288d192ec7230dc5eb0b3b02f93137ad' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '559588dce596f480684b9e7f4155fd21ade4132a' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -184,5 +184,40 @@ jobs:
                     variants=dict(neutral_reconsideration=sha(control),qualified_alternative_guidance=sha(treatment)),
                     comparison="ASRS feedback only; all diagnostic observations and the held draft remain identical")
                   print("REAL_REDRAFT_PAIR_FROZEN "+json.dumps(dict(frozen,pair_id=sha(frozen)),sort_keys=True),flush=True)
+                  if case=="boutique/admission/21":
+                      assert sha(frozen)=="3d55d5a3ae1607639fecb27ed92b17e6afcaa3d721cd4c48c2bdd1b87fc70021"
+                      assert frozen["variants"]=={
+                          "neutral_reconsideration":"7660f67aee68a3db35292a7e3fe24cafc6407f37cdcec1877a23cf05ccacb78b",
+                          "qualified_alternative_guidance":"70ac54dec1b7d61f5885effa8d9027c941194e42fbba1aa24c00b5e414d57c32"}
+                      assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY"))
+                      import subprocess
+                      out=runner/"sealed-redraft"
+                      out.mkdir(mode=0o700)
+                      sealed=out/"admission21-redraft.gpg"
+                      clear=json.dumps({"pair":frozen,"pair_id":sha(frozen),
+                          "packets":{"neutral_reconsideration":control,"qualified_alternative_guidance":treatment}},
+                          sort_keys=True,separators=(",",":")).encode()
+                      with TemporaryDirectory() as crypto:
+                          gpg=["gpg","--homedir",crypto,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0"]
+                          passwd=(secret+"\n").encode()
+                          source=Path(crypto)/"packet"
+                          source.write_bytes(clear)
+                          subprocess.run(gpg+["--symmetric","--cipher-algo","AES256","--output",str(sealed),str(source)],
+                              input=passwd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=45)
+                          check=subprocess.run(gpg+["--decrypt",str(sealed)],input=passwd,stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL,check=True,timeout=45).stdout
+                          assert check==clear
+                      receipt=dict(pair_id=sha(frozen),ciphertext_sha256=sha256(sealed.read_bytes()).hexdigest(),
+                          plaintext_sha256=sha256(clear).hexdigest(),packet_sha256=frozen["variants"],provider_requests=0)
+                      (out/"receipt.json").write_text(json.dumps(receipt,sort_keys=True)+"\n")
+                      print("REAL_REDRAFT_PACKETS_SEALED "+json.dumps(receipt,sort_keys=True),flush=True)
               # This is a measurement, not an assertion that any treatment must win.
           PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admission21-redraft-pair-sealed
+          path: |
+            ${{ runner.temp }}/sealed-redraft/admission21-redraft.gpg
+            ${{ runner.temp }}/sealed-redraft/receipt.json
+          if-no-files-found: error
+          retention-days: 30
