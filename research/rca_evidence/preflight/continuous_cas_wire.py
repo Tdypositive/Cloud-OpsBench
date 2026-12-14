@@ -133,7 +133,7 @@ def adapt(text):
     def save(self,expected,value):
         return self.adapter().save(expected,value)"""
     patched=text[:a]+replacement+text[b:]
-    a=patched.index("                known={")
+    a=patched.index("                reasons={")
     b=patched.index("                try:",a)
     return patched[:a]+"""                from continuous_cas_wire import reason
                 print("CONTINUOUS_GUARD_FAILURE "+json.dumps(dict(arm_index=index,cause=reason(exc,Denied))),flush=True)
