@@ -56,13 +56,15 @@ def assess(control,treatment,*,origin):
                         acceptance_authorized=False,paired_official_jra_delta=None,
                         accuracy_gain_inferred=False,held_wrong_draft_is_not_correction=True,
                         post_submission_read_count=None,transition=None,why=[])
-    if origin not in ORIGINS:
+    if not isinstance(origin,str) or origin not in ORIGINS:
         return dict(interpretation,why=["origin_unattested"],paired=False)
     if (not isinstance(control,dict) or not isinstance(treatment,dict)
             or control.get("profile")!=FORMAT or treatment.get("profile")!=TREATMENT):
         return dict(interpretation,why=["missing_or_invalid_profiles"],paired=False,origin=origin)
     c,t=_arm_state(control),_arm_state(treatment)
-    interpretation.update(control_state=c,treatment_state=t,origin=origin)
+    interpretation.update(control_state=c,treatment_state=t,origin=origin,
+          original_reported_jra={k:r.get("official_jra") if _binary_score(r.get("official_jra")) else None
+                                for k,r in (("control",control),("treatment",treatment))})
     why=[]
     for k in PAIR_FIELDS:
         x,y=control.get(k),treatment.get(k)
