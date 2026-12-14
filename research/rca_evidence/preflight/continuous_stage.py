@@ -10,6 +10,7 @@ BRANCH="research/rca-evidence-validation-2026-12-14"
 WINDOW="owner_stop_or_cumulative_cap"
 PREFIX=sha256(b"[]").hexdigest()
 CAP=30_000_000
+SECOND_TERMINAL_PREFIX="c829d809968c4326774e93f161b3ec81200bd265b16f330f1cf05a22e9a76be7"
 FIRST_TERMINAL_PREFIX="4d1c8a8de26fd6028cdae2a49a8189a1030b8c759edc72ce611b4a6f89f8f52b"
 SEED=202612141953
 EXCLUDE={"boutique/codedefect/79","boutique/codedefect/92","boutique/infrastructure/3","boutique/infrastructure/38"}
@@ -26,7 +27,7 @@ def read(path):
 def write(path,d):
     path.write_text(json.dumps(d,sort_keys=True,indent=2)+"\n")
 
-def make(out,*,single_code=False):
+def make(out,*,single_code=False,pair_only=False):
     from native_main_experiment import ROOT, make_plan, verify_plan
     from paired_cdea_development import install_denials
     from route_cdea_paired_preflight import SETTINGS
@@ -38,7 +39,7 @@ def make(out,*,single_code=False):
                (p/"metadata.json").is_file() and (p/"tool_cache.json").is_file()]
         pools[lane]=sorted(set(cases)-EXCLUDE, key=lambda c:sha256((str(SEED)+":"+c).encode()).hexdigest())
     picks=[cases[0] for cases in pools.values()]
-    if single_code:
+    if single_code or pair_only:
         assert picks==["boutique/codedefect/47","boutique/infrastructure/13"]
         picks=picks[:1]
     out.mkdir(mode=0o700)
@@ -47,10 +48,10 @@ def make(out,*,single_code=False):
     write(out/"cohort.json",cohort)
     plan=make_plan(ROOT,picks,cohort_digest=sha256((out/"cohort.json").read_bytes()).hexdigest(),
           model="qwen3.8-flash",temperature=0.0,qwen=False,settings=SETTINGS,seed=SEED,
-          selected_arms=ARMS,stateful_cdea=True,selective_asrs=True,provider_timeout_seconds=300)
+          selected_arms=ARMS[:2] if pair_only else ARMS,stateful_cdea=True,selective_asrs=not pair_only,provider_timeout_seconds=300)
     verify_plan(ROOT,plan)
     write(out/"plan.json",plan)
-    print("CONTINUOUS_PLAN "+json.dumps(dict(plan=plan["plan_id"],frozen=plan["code_revision"],cohort=cohort,arms=ARMS,provider_calls=0),sort_keys=True))
+    print("CONTINUOUS_PLAN "+json.dumps(dict(plan=plan["plan_id"],frozen=plan["code_revision"],cohort=cohort,arms=plan["arms"],provider_calls=0),sort_keys=True))
 
 def stage(plan,dest,workflow,prior):
     import re
@@ -60,10 +61,11 @@ def stage(plan,dest,workflow,prior):
     assert re.fullmatch(r"[a-f0-9]{64}",plan["plan_id"]) and re.fullmatch(r"[a-f0-9]{40}",plan["code_revision"])
     cases=sorted(r["case"] for r in plan["assignments"])
     assert len(cases) in (1,2) and len(set(cases))==len(cases) and all(re.fullmatch(r"boutique/[a-z_]+/[0-9]+",c) for c in cases)
-    assert plan["arms"]==ARMS and plan["automatic_retries"]==0
-    planned=len(cases)*len(ARMS)
+    arms=plan["arms"]
+    assert arms in (ARMS,ARMS[:2]) and plan["automatic_retries"]==0
+    planned=len(cases)*len(arms)
     if len(cases)==1:
-        assert cases==["boutique/codedefect/47"] and prior==FIRST_TERMINAL_PREFIX
+        assert cases==["boutique/codedefect/47"] and prior==(SECOND_TERMINAL_PREFIX if arms==ARMS[:2] else FIRST_TERMINAL_PREFIX)
     dest.mkdir(mode=0o700)
     def source(name): return (SOURCE/name).read_text()
     def save(name,s): (dest/name).write_text(s)
@@ -74,9 +76,11 @@ def stage(plan,dest,workflow,prior):
     s=fix(s,'["boutique/service/53","boutique/service/54"]',repr(cases))
     s=fix(s,"{PLAN}.json",Path(LEDGER).name)
     s=isolate_review(s)
-    s=fix(s,'plan.get("arms")!=["native_cdea","native_cdea_asrs"]','plan.get("arms")!='+repr(ARMS))
+    s=fix(s,'plan.get("arms")!=["native_cdea","native_cdea_asrs"]','plan.get("arms")!='+repr(arms))
     s=fix(s,'plan.get("arm_flags")!={"native_cdea":{"cdea":True,"asrs":False},"native_cdea_asrs":{"cdea":True,"asrs":True}}',
           'plan.get("arm_flags")!='+repr(plan["arm_flags"]))
+    if arms==ARMS[:2]:
+        s=fix(s,'or not plan.get("selective_asrs")','or plan.get("selective_asrs")')
     s=adapt_staged_guard(s)
     from continuous_closed_prefix import add_gate_telemetry
     s=add_gate_telemetry(s)
@@ -90,7 +94,7 @@ def stage(plan,dest,workflow,prior):
     s=fix(s,'END = int(datetime(2026,12,14,4,tzinfo=timezone.utc).timestamp())','END = float("inf")')
     s=fix(s,'START = int(datetime(2026,12,13,20,39,tzinfo=timezone.utc).timestamp())','START = 1797249187')
     s=fix(s,'night-20261214-0400.json',Path(LEDGER).name)
-    if prior==FIRST_TERMINAL_PREFIX:
+    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX):
         s=fix(s,'    batches = document["batches"]','    from continuous_closed_prefix import prior_closed\n    batches = document["batches"]')
         s=fix(s,'len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))):',
             '(len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))\n'
@@ -117,7 +121,7 @@ def stage(plan,dest,workflow,prior):
         '            raise Denied("Provider returned non-200")')
     save("route_cdea_authorized_live.py",s)
     s=source("route_cdea_live_reporting.py")
-    s=fix(s,'ARMS=("native_baseline","native_cdea")','ARMS='+repr(tuple(ARMS)))
+    s=fix(s,'ARMS=("native_baseline","native_cdea")','ARMS='+repr(tuple(arms)))
     s=fix(s,'len(expected)!=4','len(expected)!='+str(planned))
     s=fix(s,'len(plan["assignments"])!=2','len(plan["assignments"])!='+str(len(cases)))
     s=fix(s,'return dict(plan_id=plan["plan_id"],planned=4','return dict(plan_id=plan["plan_id"],planned='+str(planned))
@@ -125,7 +129,7 @@ def stage(plan,dest,workflow,prior):
     s=fix(s,'        if all(r["state"] in ("correct","incorrect") for r in pair.values()):',
           '        if all(pair[a]["state"] in ("correct","incorrect") for a in ARMS[:2]):')
     s=fix(s,'    arm_summary={}',
-        '        if all(pair[a]["state"] in ("correct","incorrect") for a in ARMS[1:]):\n'
+        '        if len(ARMS)==3 and all(pair[a]["state"] in ("correct","incorrect") for a in ARMS[1:]):\n'
         '            delta=pair[ARMS[2]]["official_metrics"]["JRA"]-pair[ARMS[1]]["official_metrics"]["JRA"]\n'
         '            joint[case]="gain" if delta==1 else "loss" if delta==-1 else "same"\n    arm_summary={}')
     s=fix(s,'paired_cases=paired,case_statuses=table','paired_cases=paired,combined_vs_cdea=joint,case_statuses=table')
@@ -138,7 +142,7 @@ def stage(plan,dest,workflow,prior):
         ('summarized["planned"]==4','summarized["planned"]=='+str(planned)),('pending==4-i-1','pending=='+str(planned)+'-i-1'),
         ('delivered=4 if','delivered='+str(planned)+' if'),('assert len(ordered)==4','assert len(ordered)=='+str(planned)),
         ('len(summarized["case_statuses"])==2','len(summarized["case_statuses"])=='+str(len(cases))),
-        ('for arm in ("native_baseline","native_cdea"):','for arm in '+repr(tuple(ARMS))+':'),
+        ('for arm in ("native_baseline","native_cdea"):','for arm in '+repr(tuple(arms))+':'),
         ('all_four["native_workers"]==4','all_four["native_workers"]=='+str(planned)),
         ('row["status"]=="accept"','row["status"]==("abstain" if arm=="native_cdea_asrs" else "accept")')]:
         s=fix(s,a,b)
@@ -202,11 +206,13 @@ def shared_proof(plan,staged,out,prior=PREFIX):
 
 if __name__=="__main__":
     mode=sys.argv[1]
-    if mode in ("plan","resume-plan"): make(Path(sys.argv[2]),single_code=mode=="resume-plan")
-    elif mode=="resume-proof":
+    if mode in ("plan","resume-plan","remaining-pair-plan"):
+        make(Path(sys.argv[2]),single_code=mode=="resume-plan",pair_only=mode=="remaining-pair-plan")
+    elif mode in ("resume-proof","remaining-pair-proof"):
         sys.path.insert(0,str(Path(sys.argv[3]).resolve()))
-        from continuous_closed_prefix import verify
-        verify(read(Path(sys.argv[2])),read(Path(sys.argv[4])),Path(sys.argv[5]))
+        from continuous_closed_prefix import verify,verify_remaining
+        check=verify_remaining if mode=="remaining-pair-proof" else verify
+        check(read(Path(sys.argv[2])),read(Path(sys.argv[4])),Path(sys.argv[5]))
     elif mode=="stage": stage(read(Path(sys.argv[2])),Path(sys.argv[3]),sys.argv[4],sys.argv[5])
     elif mode=="proof": shared_proof(read(Path(sys.argv[2])),Path(sys.argv[3]).resolve(),Path(sys.argv[4]))
     else: raise SystemExit("Unknown offline preflight mode")
