@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from native_feedback import HeldFeedback,MARKER,FORMAT_MARKER,SCOPE,invalid_reason
+from native_feedback import HeldFeedback,MARKER,FORMAT_MARKER,SCOPE,REPAIR_MARKER,invalid_reason
 from evidence_ledger import EvidenceLedger
 
 class HeldFeedbackTest(unittest.TestCase):
@@ -73,6 +73,68 @@ class HeldFeedbackTest(unittest.TestCase):
         self.assertEqual(facts["prerequisite_state"],"semantic_inputs_ready_not_acceptance")
         self.assertEqual(facts["conditions"],dict(B="supported",M="unknown",L="unknown",X="unknown"))
         self.assertIsNone(local_facts(ledger,{"root_cause":"some_other_cause","fault_object":"app/app"}))
+
+    def comparison(self):
+        self.events=[dict(lead_candidate=dict(root_cause="code_a",fault_object="app/demo"),
+                         review_phase="deferred_semantic_candidate_revision")]
+        alt=dict(candidate="code_b@app/demo",packet_id="9"*64,effect_ref=1,
+                 source_indications=[dict(ref=2,line_start=1,line_end=2)],native_acceptance_authorized=False)
+        self.events[-1]["semantic_redraft"]=dict(alt)
+        self.events[-1]["performance_semantic_shadow"]=dict(status="structurally_valid_code_assessment",
+              comparative_verdict="code_more_supported",selected_cause="code_b",packet_id=alt["packet_id"],
+              native_acceptance_authorized=False)
+        return dict(reason="The comparison suggested revising",semantic_alternative=alt)
+
+    def invalidate(self):
+        self.state.history.append(SimpleNamespace(action_type="invalid",
+                  error="Expected exactly one Action and Action Input block"))
+
+    def test_verified_repair_survives_unexecuted_invalid_output(self):
+        p=self.comparison()
+        original=self.feedback.render(self.state,self.ledger,self.events,p)
+        self.assertIn("semantic_alternative",original)
+        self.assertNotIn(REPAIR_MARKER,original)
+        self.invalidate()
+        repeated=self.feedback.render(self.state,self.ledger,self.events,None)
+        self.assertIn(REPAIR_MARKER,repeated)
+        self.assertIn(FORMAT_MARKER,repeated)
+        self.assertIn("code_b@app/demo",repeated)
+        self.assertIn("not_new_evidence_or_approval",repeated)
+
+    def test_changed_receipt_clears_repair_context(self):
+        p=self.comparison()
+        self.feedback.render(self.state,self.ledger,self.events,p)
+        self.ledger.append(SimpleNamespace(step_id=1,action_name="GetAlerts",action_input={},
+                           observation="new information",error=None))
+        self.invalidate()
+        self.assertEqual(self.feedback.render(self.state,self.ledger,self.events,None),"")
+
+    def test_new_draft_retires_repair(self):
+        self.feedback.render(self.state,self.ledger,self.events,self.comparison())
+        self.events.append(dict(decision="continue"))
+        self.invalidate()
+        self.assertEqual(self.feedback.render(self.state,self.ledger,self.events,None),"")
+
+    def test_successful_action_or_provider_error_do_not_revive_repair(self):
+        for kind,error in [("internal",None),("invalid","ModelRunner error: transport")]:
+            with self.subTest(kind=kind):
+                self.feedback=HeldFeedback()
+                self.feedback.render(self.state,self.ledger,self.events,self.comparison())
+                self.state.history.append(SimpleNamespace(action_type=kind,error=error))
+                self.assertEqual(self.feedback.render(self.state,self.ledger,self.events,None),"")
+                self.invalidate()
+                self.assertEqual(self.feedback.render(self.state,self.ledger,self.events,None),"")
+
+    def test_nonmatching_packet_or_invalid_assessment_is_one_shot(self):
+        for field,new in [("packet_id","8"*64),("comparative_verdict","undetermined"),
+                          ("selected_cause","code_a"),("native_acceptance_authorized",True)]:
+            with self.subTest(field=field):
+                self.feedback=HeldFeedback()
+                p=self.comparison()
+                self.events[-1]["performance_semantic_shadow"][field]=new
+                self.feedback.render(self.state,self.ledger,self.events,p)
+                self.invalidate()
+                self.assertEqual(self.feedback.render(self.state,self.ledger,self.events,None),"")
 
     def test_other_feedback_remains_one_shot(self):
         self.feedback.render(self.state,self.ledger,self.events,{"reason":"candidate repair"})
