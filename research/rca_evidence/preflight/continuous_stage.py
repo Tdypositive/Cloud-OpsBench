@@ -12,6 +12,7 @@ PREFIX=sha256(b"[]").hexdigest()
 CAP=30_000_000
 THIRD_TERMINAL_PREFIX="c03489a894108d221e7c36630fc29027b34c00db79f0909b364b7987b26b7e55"
 FOURTH_TERMINAL_PREFIX="6b6462408abbb296cfb303bb077c55d915dddeaaf5258a874d6b67fecba96ba9"
+FIFTH_TERMINAL_PREFIX="dbd32d78c3f0545dbb58485f80e8c6486e66b49816d22f8b29758a3b4689f658"
 SECOND_TERMINAL_PREFIX="c829d809968c4326774e93f161b3ec81200bd265b16f330f1cf05a22e9a76be7"
 FIRST_TERMINAL_PREFIX="4d1c8a8de26fd6028cdae2a49a8189a1030b8c759edc72ce611b4a6f89f8f52b"
 SEED=202612141953
@@ -96,7 +97,7 @@ def stage(plan,dest,workflow,prior):
     arms=plan["arms"]
     assert arms in (ARMS,ARMS[:2],ARMS[2:]) and plan["automatic_retries"]==0
     if arms==ARMS[2:]:
-        assert prior==FOURTH_TERMINAL_PREFIX and set(cases)=={"boutique/codedefect/10","boutique/codedefect/93"}
+        assert prior in (FOURTH_TERMINAL_PREFIX,FIFTH_TERMINAL_PREFIX) and set(cases)=={"boutique/codedefect/10","boutique/codedefect/93"}
     planned=len(cases)*len(arms)
     if len(cases)==1:
         assert cases==["boutique/codedefect/47"] and prior==(SECOND_TERMINAL_PREFIX if arms==ARMS[:2] else FIRST_TERMINAL_PREFIX)
@@ -128,7 +129,7 @@ def stage(plan,dest,workflow,prior):
     s=fix(s,'END = int(datetime(2026,12,14,4,tzinfo=timezone.utc).timestamp())','END = float("inf")')
     s=fix(s,'START = int(datetime(2026,12,13,20,39,tzinfo=timezone.utc).timestamp())','START = 1797249187')
     s=fix(s,'night-20261214-0400.json',Path(LEDGER).name)
-    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX,THIRD_TERMINAL_PREFIX,FOURTH_TERMINAL_PREFIX):
+    if prior in (FIRST_TERMINAL_PREFIX,SECOND_TERMINAL_PREFIX,THIRD_TERMINAL_PREFIX,FOURTH_TERMINAL_PREFIX,FIFTH_TERMINAL_PREFIX):
         s=fix(s,'    batches = document["batches"]','    from continuous_closed_prefix import prior_closed\n    batches = document["batches"]')
         s=fix(s,'len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))):',
             '(len(arms) != who["expected_arms"] or any(a["state"] != "complete" for a in arms))\n'
