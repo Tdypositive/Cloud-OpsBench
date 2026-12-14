@@ -1,0 +1,153 @@
+name: Audit observed evidence and actual CDEA receipt use in score-tied pairs
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-cdea-process-funnel-audit.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  OPENAI_API_KEY: ''
+jobs:
+  check:
+    if: github.run_attempt == 1 && github.event.before == 'd75c21d9e4faf16ef5279206f5c5bff2ba43a467' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Retrieve archived encrypted artifacts against pinned GitHub SHA256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          umask 077
+          fetch() {
+            curl --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-filesize 8000000 \
+              -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$2/zip" \
+              -o "$RUNNER_TEMP/$1.zip"
+            printf '%s  %s\n' "$3" "$RUNNER_TEMP/$1.zip" | sha256sum -c -
+          }
+          fetch 49294531557 16754134041 'd5157c62bfdf32476a42628247f2c0af5b71cb63741beec9e0c39d461a099f9d'
+          fetch 49310303067 16763119734 '3f1c669aa579affd0c37da5cf5262b336f0c829cd803a1c99cb66ba4666f0029'
+          fetch 49314966577 16767022827 '2ffa8f690bef8b3b3482febfbd645fd3b32b02adf413147c0f076d929f547960'
+      - name: Compare actual automatic reads, delivered receipts, and model citations
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import hashlib,json,os,subprocess,tarfile,zipfile
+          from pathlib import Path,PurePosixPath
+          from collections import Counter
+          from tempfile import TemporaryDirectory
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          read=lambda p:json.loads(p.read_bytes())
+          base=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY"))
+          def inspect(run):
+              with TemporaryDirectory(dir=base) as tmp:
+                  loc=Path(tmp)
+                  sealed=loc/"sealed.gpg"
+                  with zipfile.ZipFile(base/(str(run)+".zip")) as z:
+                      entries=[x for x in z.infolist() if PurePosixPath(x.filename).name=="replay-complete.gpg"]
+                      assert len(entries)==1 and entries[0].file_size<=100_000_000
+                      sealed.write_bytes(z.read(entries[0]))
+                  plain=loc/"verified.tgz"
+                  subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback",
+                                  "--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                                 input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                 check=True,timeout=60)
+                  fs={}
+                  with tarfile.open(plain,"r:gz") as t:
+                      ms=t.getmembers()
+                      assert len(ms)<250 and sum(m.size for m in ms)<100_000_000
+                      for m in ms:
+                          p=PurePosixPath(m.name)
+                          assert m.isfile() and p.parts and not p.is_absolute() and ".." not in p.parts and m.name not in fs
+                          fs[m.name]=t.extractfile(m).read()
+                  manifest=json.loads(fs["archive-manifest.json"])
+                  assert manifest["sha256"]=={p:sha(x) for p,x in fs.items() if p!="archive-manifest.json"}
+                  plan=json.loads(fs["plan.json"])
+                  for assignment in plan["assignments"]:
+                      arms=assignment["arms"]
+                      if not ("native_cdea" in arms and "native_baseline" in arms):
+                          continue
+                      case=assignment["case"]
+                      def load(name):
+                          return json.loads(fs[case+"/native_cdea/"+name])
+                      result=load("result.json")
+                      data=result.get("online_evidence") or {}
+                      records=load("advice.json")
+                      L={e["step"]:e for e in load("ledger.json")}
+                      O={o["step"]:o for o in load("observations.json")}
+                      assert set(L)==set(O)
+                      for k,e in L.items():
+                          o=O[k]
+                          assert e["tool"]==o["tool"] and e["args"]==o["arguments"]
+                          assert sha((o["observation"] or "").encode())==e["observation_sha256"]
+                      actions={a["ref"]:a for a in data.get("state",{}).get("A",[])}
+                      frames=(data.get("semantic_shadow") or {}).get("frames") or []
+                      model=[json.loads(l) for l in fs[case+"/native_cdea/model.jsonl"].splitlines()]
+                      received={m["prompt_sha256"]: m["prompt"] for m in model
+                                if m["status"]=="received" and isinstance(m.get("prompt"),str)}
+                      assert all(sha(v.encode())==k for k,v in received.items())
+                      prefix="## Recorded CDEA automatic observations\n"
+                      refs={}
+                      for r in records:
+                          receipt=(r.get("read") or {}).get("receipt")
+                          if not receipt:
+                              continue
+                          ref=receipt["step"]
+                          assert ref<0 and L[ref]==receipt and ref not in refs
+                          refs[ref]=receipt
+                      counts=Counter()
+                      counts["exact_prompt_frames"]=sum(f.get("prompt_sha256") in received for f in frames)
+                      counts["semantic_frames"]=len(frames)
+                      for ref,receipt in refs.items():
+                          counts["automatic_attempts_with_receipt"]+=1
+                          if receipt["status"]!="observed" or receipt.get("error"):
+                              continue
+                          counts["observed_automatic"]+=1
+                          a=actions.get(ref,{})
+                          effect=a.get("effect") or {}
+                          attr=[i for i in effect.get("attributed",[]) if ref in i.get("refs",[])]
+                          if any(i["condition"]=="B" for i in attr):
+                              counts["bound_identity"]+=1
+                          if any(i["condition"] in {"M","L"} for i in attr):
+                              counts["verified_mechanism_or_link_delta"]+=1
+                          if any(x.get("current_ref_bound") for x in effect.get("new_local_contrasts",[])):
+                              counts["verified_local_contrast"]+=1
+                          exposed,explicit=set(),set()
+                          for frame in frames:
+                              prompt=received.get(frame.get("prompt_sha256"))
+                              if not prompt or prefix not in prompt:
+                                  continue
+                              raw=prompt.rsplit(prefix,1)[1]
+                              block=json.JSONDecoder().raw_decode(raw)[0]
+                              o=O[ref]
+                              match=[x for x in block if x["ref"]==ref and x["tool"]==o["tool"]
+                                     and x["arguments"]==o["arguments"] and x["observation"]==o["observation"]]
+                              if len(match)!=1:
+                                  continue
+                              exposed.add(frame["step"])
+                              if ref in frame["visible_refs"] and any(c["ref"]==ref
+                                          for p in frame["proposals"] for c in p["citations"]):
+                                  explicit.add(frame["step"])
+                          if exposed: counts["exact_automatic_receipt_delivered"]+=1
+                          if explicit: counts["explicitly_cited_by_model"]+=1
+                          if any(ref in (r.get("selected_basis") or {}).get("basis_refs",[]) and
+                                 r.get("prerequisite_receipt")==ref and (r.get("read") or {}).get("receipt")
+                                 for r in records):
+                              counts["explicit_prerequisite_for_later_read"]+=1
+                      print("CDEA_PROCESS_FUNNEL "+json.dumps(dict(run=run,case=case,counts=dict(counts),
+                             online_coverage=bool(data),ground_truth_read=False,causal_adoption_inferred=False,
+                             new_provider_calls=0),sort_keys=True),flush=True)
+          for id in (49294531557,49310303067,49314966577):
+              inspect(id)
+          PY
+      - name: Remove downloaded artifacts
+        if: always()
+        run: rm -f "$RUNNER_TEMP/49294531557.zip" "$RUNNER_TEMP/49310303067.zip" "$RUNNER_TEMP/49314966577.zip"
