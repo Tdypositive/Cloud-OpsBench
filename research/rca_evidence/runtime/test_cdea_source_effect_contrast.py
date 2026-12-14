@@ -51,6 +51,21 @@ class ContrastTest(unittest.TestCase):
         add(self.ledger,"GetSourceCode",{"app_name":"demo","file_path":"main.go"},"package changed")
         self.assertEqual(self.project(),[])
 
+    def test_multiple_same_turn_comparison_scopes_do_not_drop_the_third(self):
+        self.effect()
+        for app in ("another","third"):
+            add(self.ledger,"GetAppYAML",{"app_name":app},manifest(app))
+            add(self.ledger,"ListCodeFiles",{"app_name":app},listing(app))
+            add(self.ledger,"GetSourceCode",{"app_name":app,"file_path":"main.go"},"package "+app+"\n")
+            add(self.ledger,"GetSourceCode",{"app_name":app,"file_path":"helper.go"},"package "+app+"\n// helper\n")
+            self.effect(app)
+        refs=[e["step"] for e in self.ledger.entries]
+        groups=contrast_updates(self.ledger,refs,[dict(ref=r) for r in refs],self.seen)
+        self.assertEqual([x["app"] for x in groups["rows"]],["another","demo","third"])
+        self.assertEqual(groups["omitted"],0)
+        self.assertEqual(len(self.seen),3)
+        self.assertEqual(contrast_updates(self.ledger,refs,[dict(ref=r) for r in refs],self.seen)["rows"],[])
+
     def test_unrelated_new_read_is_not_fresh_source_or_effect(self):
         self.effect()
         add(self.ledger,"GetRecentLogs",{"namespace":"boutique","service_name":"other"},"[]")

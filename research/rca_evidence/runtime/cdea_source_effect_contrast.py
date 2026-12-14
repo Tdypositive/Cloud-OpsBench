@@ -8,7 +8,7 @@ SCOPE="same_app_inputs_not_execution_or_causality"
 
 
 def contrast_updates(ledger,visible_refs,recent,delivered):
-    """Offer at most two new complete visible groups, keyed by material content.
+    """Offer all new complete visible groups, keyed by material content.
 
     No source reads, candidate types or rankings are created here. A source
     group comes from an explicit inventory, not from the fault label or the
@@ -55,6 +55,6 @@ def contrast_updates(ledger,visible_refs,recent,delivered):
         found.append((key,dict(app=app,identity_refs=sorted(bound),inventory_refs=sorted(listing),
                                source_refs=sorted(sources),observed_effect_refs=sorted(refs),
                                scope=SCOPE)))
-    for key,_ in found[:2]:
+    for key,_ in found:
         delivered.add(key)
-    return {"rows":[r for _,r in found[:2]],"omitted":max(0,len(found)-2)}
+    return {"rows":[r for _,r in found],"omitted":0}
