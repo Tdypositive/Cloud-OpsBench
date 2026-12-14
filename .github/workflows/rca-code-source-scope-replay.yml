@@ -1,0 +1,161 @@
+name: Regress evidence-scoped source acquisition against the actual CDEA trajectory
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-code-source-scope-replay.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == 'b617493a2c6cb7b461d4da978b19fd61f84d7211' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run all diagnosis and acquisition tests with protected inputs unchanged
+        run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49290533765'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Compare old and new source actions using exactly the archived real replies
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,sys,tarfile
+          from native_main_experiment import ROOT
+          from asrs_runtime_audit import summarize_events
+          from asrs_draft_score import terminal_draft
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          from experiment_execution import model_accounting
+          
+          plan_id="d7f7db00a95c9b3b245a0e7f1dec4dd1b026877a1d51c124ec937cf299d8f5c5"
+          scope="boutique/codedefect/47"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def safe(s):
+              return s if isinstance(s,str) and re.fullmatch(r"[A-Za-z0-9_]{1,100}",s) else None
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==2 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          from contextlib import redirect_stdout,redirect_stderr,nullcontext
+          from types import SimpleNamespace as NS
+          from unittest.mock import patch
+          from paired_cdea_development import install_denials
+          from native_treatment import execute
+          from cdea_diagnostic_goals import local_code_effect_scopes
+          
+          def replay(root,plan,rows,archived,control):
+              prompts=[]
+              def sdk_create(**payload):
+                  i=len(prompts)
+                  if i>=len(rows):
+                      raise RuntimeError("Offline fixture reply not available")
+                  assert payload["model"]==plan["model"] and payload["temperature"]==plan["temperature"]
+                  assert payload["max_tokens"]==plan["settings"]["diagnostic_tokens"]
+                  prompt=payload["messages"][0]["content"]
+                  prompts.append(prompt)
+                  row=rows[i]
+                  return NS(id=row["response_id"],model=row["model"],usage=NS(model_dump=lambda **_:row["usage"]),
+                      choices=[NS(finish_reason=row["finish_reason"],message=NS(content=row["text"]))])
+              sdk=NS(chat=NS(completions=NS(create=sdk_create)))
+              with (root.parent/"worker.private").open("a") as fd,redirect_stdout(fd),redirect_stderr(fd):
+                  with patch("cdea_diagnostic_goals.local_code_effect_scopes",return_value=set()) if control else nullcontext():
+                      result=execute(ROOT,scope,root,cdea=True,asrs=False,settings=plan["settings"],model=plan["model"],
+                          temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,shared_output_protocol=plan["shared_output_protocol"],stateful_cdea=True)
+              trace=read(root/"trace.json")["steps"]
+              ledger=read(root/"ledger.json")
+              steps=lambda trace:[(e["action_type"],e["action_name"],e["action_input"],e["error"]) for e in trace]
+              assert len(prompts)==len(rows) and steps(trace)==steps(archived)
+              return result,ledger,prompts
+          
+          def main():
+              with TemporaryDirectory() as folder:
+                  temp=Path(folder)
+                  root=extract(temp/"done","replay-complete","231e5d876d6abbc7e66aa8fc660955ba8e7cb949a56cec608277bfa0fce6b1ef",2)
+                  source=root/scope/"native_cdea"
+                  plan=read(root/"plan.json")
+                  rows=[json.loads(l) for l in (source/"model.jsonl").read_text().splitlines()]
+                  original=read(source/"trace.json")["steps"]
+                  assert all(row["status"]=="received" and row["prompt"]==step["prompt"] and
+                      sha256(step["prompt"].encode()).hexdigest()==row["prompt_sha256"] for row,step in zip(rows,original,strict=True))
+                  install_denials(ROOT)
+                  old_plan,old_ledger,old_prompts=replay(temp/"old",plan,rows,original,True)
+                  new_plan,new_ledger,new_prompts=replay(temp/"new",plan,rows,original,False)
+                  assert old_prompts==[r["prompt"] for r in rows]
+                  assert old_ledger==read(source/"ledger.json")
+                  assert new_plan["status"]==old_plan["status"]=="accept"
+                  assert new_plan["predictions"]==old_plan["predictions"]
+                  old_auto=[e for e in old_ledger if e["step"]<0 and e["tool"]=="GetSourceCode"]
+                  new_auto=[e for e in new_ledger if e["step"]<0 and e["tool"]=="GetSourceCode"]
+                  signature=lambda e:(e["args"].get("app_name"),e["args"].get("file_path"),e["observation_sha256"])
+                  old_set,new_set={signature(e) for e in old_auto},{signature(e) for e in new_auto}
+                  winner=old_plan["predictions"][0]["fault_object"].removeprefix("app/")
+                  relevant={s for s in old_set if s[0]==winner}
+                  comparison=next(e for e in old_auto if e["step"]==-11)
+                  line("CDEA_SCOPED_SOURCE_REPLAY",dict(case=scope,old_prompts_exact=True,provider_calls=0,labels_read=0,fixed_native_replies=len(rows),
+                      original_automatic_source_reads=len(old_auto),patched_automatic_source_reads=len(new_auto),
+                      original_reported_scope_reads=len(relevant),patched_reported_scope_reads=len(new_set & relevant),
+                      cited_filename_read_preserved=signature(comparison) in new_set,
+                      omitted_outside_report_scope=len({s for s in old_set-new_set if s[0]!=winner}),
+                      new_source_reads=len(new_set-old_set),relative_prompt_byte_delta=sum(len(s.encode()) for s in new_prompts)-sum(len(s.encode()) for s in old_prompts),
+                      native_tool_actions_equal=True,causal_or_official_jra_claim=False))
+          if __name__=="__main__":
+              try: main()
+              except Exception as e:
+                  import traceback
+                  sys.exit("CDEA_SCOPED_ABORT "+json.dumps(dict(kind=type(e).__name__,frames=[(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(e.__traceback__)])))
+          PY

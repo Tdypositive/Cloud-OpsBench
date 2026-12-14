@@ -194,15 +194,28 @@ def network_observability(ledger,question,registry,remaining):
             "scope":"validated_planner_capability_not_proof_of_absence"}
 
 
-def relevant_listed_sources(ledger,batches):
-    """Do not automatically expand a listing-only inquiry during a network
-    scope comparison without separate resource or typed local code evidence.
+def local_code_effect_scopes(ledger):
+    """Same-service abnormal logs are investigation anchors, not causes."""
+    scoped={entry["args"].get("service_name") for entry,_ in observed_rows(ledger)
+            if entry["tool"] in {"GetErrorLogs","GetRecentLogs"}
+            and entry["args"].get("namespace")==ledger.namespace}
+    return {app for app in scoped if isinstance(app,str) and app and any(
+        effect.get("effect_eligible") and effect.get("source") in {"GetErrorLogs","GetRecentLogs"}
+        for effect in effect_context(ledger,app)["effects"])}
 
-    Only speculative listing-triggered batches are filtered here. Keep
-    independent validator paths, OOM paths and every native model action.
-    Generic latency alone cannot distinguish code from network mechanisms.
+
+def relevant_listed_sources(ledger,batches):
+    """Defer listing-only expansion outside current scoped evidence.
+
+    An inventory can be opened while exploring a competing application.
+    When there is an actual local abnormal effect elsewhere, the inventory
+    alone does not justify draining every source file. Keep same-service
+    effect scopes, independent typed comparisons, and native model actions.
+    Neither this preference nor a nonlocal error establishes causal scope.
     """
-    if not any(q["retransmission_scopes"] for q in network_questions(ledger)):
+    network=any(q["retransmission_scopes"] for q in network_questions(ledger))
+    local=local_code_effect_scopes(ledger) if batches else set()
+    if not network and not local:
         return batches
     kept=[]
     for batch in batches:
@@ -211,7 +224,7 @@ def relevant_listed_sources(ledger,batches):
             kept.append(batch)
             continue
         app=next(iter(apps))
-        if independently_grounded_comparison(ledger,app):
+        if independently_grounded_comparison(ledger,app) or (not network and app in local):
             kept.append(batch)
     return kept
 
