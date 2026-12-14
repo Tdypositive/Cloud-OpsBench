@@ -1,0 +1,162 @@
+name: Offline forensics on first continuous RCA run
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-first-forensic.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  audit:
+    if: github.run_attempt == 1 && github.event.before == '3f2daaba84195ddf54aef1c6e69a44e3b576c728' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49280785743'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Authenticate traces and separate model failure, gate behavior, and evidence gaps
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,sys,tarfile
+          from native_main_experiment import ROOT
+          from asrs_runtime_audit import summarize_events
+          from asrs_draft_score import terminal_draft
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          from experiment_execution import model_accounting
+          
+          plan_id="ab0fd40467a664a9b11a1e91b14a4116c9787653f37a6e7ca5da2d29510afe16"
+          scope="boutique/infrastructure/13"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def safe(s):
+              return s if isinstance(s,str) and re.fullmatch(r"[A-Za-z0-9_]{1,100}",s) else None
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==6 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          def rows(path,arm):
+              folder=path/scope/arm
+              trace=read(folder/"trace.json")["steps"]
+              recs=[json.loads(l) for l in (folder/"model.jsonl").read_text().splitlines()]
+              parser=SemanticSidecarParser(native_module(ROOT).OutputParser())
+              payload=[]
+              for x in recs:
+                  if "prompt" in x:
+                      assert sha256(x["prompt"].encode()).hexdigest()==x["prompt_sha256"]
+                  p=parser.parse(x.get("text") or "") if x.get("status")=="received" else {}
+                  payload.append(dict(step=x.get("round"),status=safe(x.get("status")),provider_status=x.get("http_status"),
+                    request_kind=safe(x.get("request_kind")),error_type=safe(x.get("error_type")),cause=safe(x.get("cause")),
+                    action=safe(p.get("action_name")),finish=safe(x.get("finish_reason"))))
+              status=model_accounting(folder/"model.jsonl")
+              return folder,trace,recs,payload,status
+          
+          def main():
+              assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+              escrow=read(ROOT/".github/rca-pilot-ledger/continuous-20261214-1953.json")["batches"]
+              assert len(escrow)==1
+              ledger,=escrow
+              assert ledger["identity"]["run"]=="49280785743" and ledger["identity"]["plan"]==plan_id
+              assert len(ledger["rows"])==27 and all(r["settled"] for r in ledger["rows"])
+              with TemporaryDirectory() as root:
+                  temp=Path(root)
+                  complete=extract(temp/"done","replay-complete","205bf309685d695778573246bec71b0a107d7b4e50bedc6dcf26ab26140ac065",2)
+                  stopped=extract(temp/"halt","replay-interrupted","4adad663f0fd49cfa77ffc07acc421f003c62a68043a74e421744a0931bb6530",1)
+                  for arm,archive in (("native_cdea",stopped),("native_baseline",complete),("native_cdea_asrs",complete)):
+                      folder,trace,recs,payload,account=rows(archive,arm)
+                      index=next(i for i,x in enumerate(ledger["arms"]) if x["pair"]==[scope,arm])
+                      settled=[r for r in ledger["rows"] if r["arm"]==index and r["settled"]]
+                      known=[r for r in recs if r["status"]=="received"]
+                      assert len(known)==len(settled)
+                      assert all(r["charge"]==m["usage"]["total_tokens"]+m["usage"]["completion_tokens_details"]["reasoning_tokens"]
+                                 for r,m in zip(settled,known,strict=True))
+                      tools=[dict(name=safe(x["action_name"]),kind=safe(x["action_input"].get("resource_type")),
+                                   error=bool(x.get("error"))) for x in trace if x.get("action_type")=="tool" and isinstance(x.get("action_input"),dict)]
+                      stages=[dict(action=safe(x["action_name"]),type=safe(x["action_type"]),error=bool(x.get("error"))) for x in trace]
+                      line("CONTINUOUS_FORENSIC_ARM",dict(arm=arm,case=scope,tokens=account["total_tokens"],provider_stop=account["provider_stop"],
+                          return_counts=account["status_counts"],durable_receipts=len(settled),recorded_requests=len(recs),requests=payload,native_steps=stages,reads=tools))
+                      if arm=="native_cdea":
+                          result=read(folder/"result.json")
+                          line("CONTINUOUS_FORENSIC_HALT",dict(native_status=result.get("status"),no_unsettled_reservations=True,
+                              last_received=next((p for p in reversed(payload) if p["status"]=="received"),None),
+                              last_request=payload[-1],read_tools_before_halt=len(tools)))
+                      if arm=="native_cdea_asrs":
+                          result=read(folder/"result.json")
+                          events=read(folder/"reviews.json")
+                          pred,reason=terminal_draft(result,events)
+                          # Official labels are strictly post hoc. No model call, no benchmark trial or official scoring run.
+                          sys.path.insert(0,str(ROOT/"agents/cloudops_skill_agent"))
+                          from evaluation import load_ground_truth,prediction_scores
+                          truth=load_ground_truth(ROOT/"process-label/boutique/infrastructure","13")
+                          metrics=prediction_scores([pred],truth) if pred else None
+                          cond=summarize_events(events)
+                          e=events[-1]
+                          gate=e.get("asrs_decision") or {}
+                          detail=next((x for x in e.get("asrs_conditions",[]) if x.get("candidate")==gate.get("proposed")),{})
+                          preds=(e.get("draft") or {}).get("top_3_predictions",[])
+                          pair_rank=next((i for i,p in enumerate(preds,1) if prediction_scores([p],truth)["JRA"]==1),None)
+                          line("CONTINUOUS_FORENSIC_GATE",dict(terminal=draft_result(pred,reason,metrics),exact_pair_rank=pair_rank,
+                              runtime=cond,validator=safe(detail.get("validator")),scope_limit=safe(detail.get("link_limit")),
+                              refs_for_candidate={k:[i for i in v if type(i) is int] for k,v in (detail.get("observation_refs") or {}).items() if k in "BMLX" and isinstance(v,list)},
+                              provider_calls=0,official_score_created=False))
+          
+          def draft_result(pred,reason,metrics):
+              return dict(reason=reason,mechanism=safe(pred["root_cause"]) if pred else None,
+                  object_kind=safe(pred["fault_object"].split("/")[0]) if pred else None,
+                  descriptive_only_metrics={k:metrics[k] for k in ("CA","FA","JRA")} if metrics else None)
+          
+          if __name__=="__main__":
+              try: main()
+              except Exception as e:
+                  import traceback
+                  sys.exit("FORENSIC_ABORT "+json.dumps(dict(kind=type(e).__name__,frames=[(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(e.__traceback__)])))
+          PY
