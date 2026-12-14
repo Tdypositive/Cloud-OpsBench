@@ -1,0 +1,160 @@
+name: Audit why the prospective Service CDEA contrast did not trigger named recovery
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-named-pair-mechanism-audit.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '6c6d69280e92723eafd034618664b22506851cdf' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49310303067'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="3f3e3820afeecf5e78163aa64dec899b01ff0a5d7916e343fe638f9cf7d33a82"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          from collections import Counter
+          from contextlib import redirect_stdout
+          from io import StringIO
+          from types import SimpleNamespace as NS
+          import importlib.util
+          from evidence_ledger import EvidenceLedger
+          from asrs_workload import (service_conditions, top_field, SERVICE_CAUSES,
+                                     PORT, app_pods)
+          from observation_helpers import resource_type
+          def classify_target(raw):
+              if not isinstance(raw,str): return "unverified"
+              token=top_field(raw,"TargetPort") or ""
+              if re.fullmatch(r"\d+/(?:TCP|UDP|SCTP)",token):return "numeric"
+              if re.fullmatch(r"(?=[a-z0-9-]*[a-z])[a-z0-9-]+/(?:TCP|UDP|SCTP)",token):return "named"
+              return "unverified"
+          def reconstruct(d,case):
+              tape=read(d/"observations.json")
+              observed_namespaces={r["arguments"].get("namespace") for r in tape if r["arguments"].get("namespace")}
+              namespace=read(Path("benchmark")/case/"metadata.json").get("namespace")
+              if not namespace:
+                  assert len(observed_namespaces)==1
+                  namespace=next(iter(observed_namespaces))
+              ledger=EvidenceLedger(namespace)
+              for r in tape:
+                  assert sha256(r["observation"].encode()).hexdigest()==r["observation_sha256"]
+                  ledger.append(NS(step_id=r["step"],action_name=r["tool"],action_input=r["arguments"],
+                                   observation=r["observation"],error=r["error"]))
+              assert ledger.entries==read(d/"ledger.json")
+              return ledger,tape
+          def optional_snapshot(case, namespace, target):
+              path=Path("agents/cloudops_skill_agent/tools/snapshot.py")
+              spec=importlib.util.spec_from_file_location("readonly_scope_snapshot",path)
+              module=importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(module)
+              k=module.KubernetesTools(case_path=str(Path("benchmark")/case),system="boutique",namespace=namespace)
+              with redirect_stdout(StringIO()):
+                  description=k.DescribeResource("services",target,namespace)
+              return classify_target(description)
+          def valid_hashes(out):
+              rows=[json.loads(x) for x in (out/"model.jsonl").read_text().splitlines()]
+              assert all(r["status"]=="received" and sha256(r["prompt"].encode()).hexdigest()==r["prompt_sha256"] for r in rows)
+              return len(rows)
+          with TemporaryDirectory() as tmp:
+              saved=extract(Path(tmp)/"audit","replay-complete","68739c639065b2aa2da282be7427554420b21f8a5686faa992f15bb035826bf4",4)
+              for case in ("boutique/service/22","boutique/service/32"):
+                  c=saved/case/"native_cdea"
+                  base=saved/case/"native_baseline"
+                  cl,bl=read(c/"result.json"),read(base/"result.json")
+                  assert cl["status"]==bl["status"]=="accept"
+                  proposal=cl["predictions"][0]
+                  same=identity(proposal)==identity(bl["predictions"][0])
+                  assert proposal["fault_object"].startswith("app/")
+                  target=proposal["fault_object"].removeprefix("app/")
+                  ledger,tape=reconstruct(c,case)
+                  candidate,info=service_conditions(ledger,proposal)
+                  port_candidate,pi=service_conditions(ledger,{"root_cause":PORT,"fault_object":"app/"+target})
+                  focus=[r for r in tape if r["tool"]=="DescribeResource" and r["status"]=="observed" and
+                      r["arguments"].get("name")==target and r["arguments"].get("namespace")==ledger.namespace
+                      and resource_type(r["arguments"]) in {"service","services","svc"}]
+                  sources=Counter(r["tool"] for r in tape if r["step"]<0 and r["status"]=="observed")
+                  advice=read(c/"advice.json")
+                  line("NAMED_PAIR_MECHANISM_AUDIT",dict(case=case,paired_top_lead_matches=same,
+                      proposed_mechanism=proposal["root_cause"] if proposal["root_cause"] in SERVICE_CAUSES else "other",baseline_prompt_hashes=valid_hashes(base),cdea_prompt_hashes=valid_hashes(c),
+                      observed_target_service_descriptions=len(focus),observed_target_port_syntax=sorted({classify_target(r["observation"]) for r in focus}),
+                      observed_bound_running_backends=len(app_pods(ledger,target,state="Running")),
+                      scoped_target_yaml_observed=any(r["tool"]=="GetAppYAML" and r["arguments"].get("app_name")==target and r["status"]=="observed" for r in tape),
+                      port_candidate_conditions=port_candidate.conditions,lead_conditions=candidate.conditions,
+                      port_validator_offer_count=len(pi.get("next_checks") or []),automatic_tools=dict(sources),
+                      named_continuations=sum(r.get("trigger")=="named_route_snapshot_continuation" for r in advice),
+                      target_service_syntax_available_offline=optional_snapshot(case,ledger.namespace,target),
+                      selected_before_labels=True,provider_calls=0,scope="post_run_trigger_coverage_not_outcome_attribution"))
+          
+          PY
