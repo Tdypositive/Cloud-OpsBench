@@ -69,6 +69,7 @@ class OnlineLedger(EvidenceLedger):
                           candidate_sets=dict(policy=CANDIDATE_SET_POLICY,sets=[],coverage="unknown",exclusion="not_inferred"))
         self.previous_request = 0
         self.delivered_creation_chains = set()
+        self.delivered_source_effect_contrasts = set()
         self.last_matrix_inputs = set()
         self.repeated_matrices = set()
         self.delivered_synthesis = set()
@@ -277,6 +278,15 @@ class OnlineLedger(EvidenceLedger):
             chain=local_chain_deltas(self,visible,recent,self.delivered_creation_chains)
             if chain:
                 summary["local_creation_proof_gains"]=chain
+            from cdea_source_effect_contrast import contrast_updates
+            contrast=contrast_updates(self, visible, recent, self.delivered_source_effect_contrasts)
+            if contrast["rows"]:
+                summary["visible_source_effect_inputs"]=contrast
+                summary["source_effect_comparison_task"]=(
+                    "Compare the displayed operations and their execution prerequisites against the "
+                    "already observed effect and plausible competing explanations. These receipts "
+                    "share a bound application, but do not prove execution, timing or causation. "
+                    "Do not conclude a fault or add a read just because the inputs are grouped.")
             from cdea_route_comparison import route_comparison_update
             route=route_comparison_update(self.evaluated,recent,usable_refs(self))
             if route:
