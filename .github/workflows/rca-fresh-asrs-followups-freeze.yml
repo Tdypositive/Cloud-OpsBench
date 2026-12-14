@@ -1,0 +1,198 @@
+name: Freeze exactly two ASRS next requests from real CDEA drafts without provider calls
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-fresh-asrs-followups-freeze.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == '83941590a100bf5ee7368732a5a6f919154f6853' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label research/rca_evidence/runtime .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49294531557'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Derive and encrypt only the exact fixed-prefix next requests
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          stage="$RUNNER_TEMP/asrs-stage"
+          pos="$RUNNER_TEMP/asrs-frozen"
+          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/preflight"
+          helper=research/rca_evidence/preflight/continuous_stage.py
+          python "$helper" followup-plan "$pos"
+          python "$helper" stage "$pos/plan.json" "$stage" rca-fresh-asrs-followups-release.yml '6b6462408abbb296cfb303bb077c55d915dddeaaf5258a874d6b67fecba96ba9'
+          (cd "$stage" && sha256sum *.py) > "$pos/staged.sha256"
+          export PYTHONPATH="$stage:$PYTHONPATH"
+          python - <<'PY'
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,sys,tarfile
+          from native_main_experiment import ROOT
+          from asrs_runtime_audit import summarize_events
+          from asrs_draft_score import terminal_draft
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          from experiment_execution import model_accounting
+          
+          plan_id="19660618c96846f055d6b9a416996bc024582096c0ece0b37ea990a46907ca75"
+          scope="boutique/codedefect/47"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def safe(s):
+              return s if isinstance(s,str) and re.fullmatch(r"[A-Za-z0-9_]{1,100}",s) else None
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from contextlib import redirect_stdout,redirect_stderr,nullcontext
+          from types import SimpleNamespace as NS
+          from unittest.mock import patch
+          from paired_cdea_development import install_denials
+          from native_treatment import execute
+          
+          def replay(out,case,plan,rows,mode):
+              prompts=[]
+              unscripted=[]
+              planned_payloads=[]
+              maximum=plan["settings"]["diagnostic_tokens"]
+              def fake(**payload):
+                  assert payload["model"]==plan["model"] and payload["temperature"]==plan["temperature"]
+                  ceiling=payload.get("max_tokens",payload.get("max_completion_tokens"))
+                  if ceiling!=maximum or len(prompts)>=len(rows):
+                      unscripted.append("structured_review" if ceiling==plan["settings"]["review_tokens"] else "fresh_diagnostic")
+                      planned_payloads.append(payload)
+                      raise RuntimeError("No recorded offline response; not a provider failure")
+                  ordinal=len(prompts)
+                  prompts.append(payload["messages"][0]["content"])
+                  x=rows[ordinal]
+                  return NS(id=x["response_id"],model=x["model"],usage=NS(model_dump=lambda **_:x["usage"]),
+                      choices=[NS(finish_reason=x["finish_reason"],message=NS(content=x["text"]))])
+              sdk=NS(chat=NS(completions=NS(create=fake)))
+              combined=mode=="combined"
+              with (out.parent/"worker.private").open("a") as log,redirect_stdout(log),redirect_stderr(log):
+                  with patch("cdea_diagnostic_goals.local_code_effect_scopes",return_value=set()) if mode=="old" else nullcontext():
+                      result=execute(ROOT,case,out,cdea=True,asrs=combined,settings=plan["settings"],model=plan["model"],
+                          temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,stateful_cdea=True,
+                          shared_output_protocol=plan["shared_output_protocol"],best_effort=combined,adaptive_review=combined,
+                          joint_review=combined,bounded_code_review=combined,selective_review=combined)
+              return result,read(out/"ledger.json"),read(out/"trace.json")["steps"],read(out/"reviews.json"),prompts,unscripted,planned_payloads
+          
+          
+          def main():
+              from continuous_stage import FOURTH_TERMINAL_PREFIX
+              from route_cdea_live_guard import allow, freeze_identity
+              from night_asrs_review_wire import normalize
+              from night_journal import audit
+              p=run/"asrs-frozen"
+              target=read(p/"plan.json")
+              prior,current=audit(read(ROOT/".github/rca-pilot-ledger/continuous-20261214-1953.json"),FOURTH_TERMINAL_PREFIX,plan=target["plan_id"])
+              assert current is None and sum(x["charge"] for b in prior for x in b["rows"])==960661
+              approved_pairs=freeze_identity(target)
+              assert len(approved_pairs)==2 and {arm for _,arm in approved_pairs}=={"native_cdea_asrs"}
+              with TemporaryDirectory() as folder:
+                  tmp=Path(folder)
+                  saved=extract(tmp/"done","replay-complete","400ce126b0944aa10bddeb10d53ef5bcd3e7fa315d617a185233a2a7be5b083e",4)
+                  plan=read(saved/"plan.json")
+                  install_denials(ROOT)
+                  packets={}
+                  records={}
+                  assert {a["case"] for a in plan["assignments"]}=={case for case,_ in approved_pairs}
+                  for case,arm in approved_pairs:
+                      d=saved/case/"native_cdea"
+                      rows=[json.loads(l) for l in (d/"model.jsonl").read_text().splitlines()]
+                      trace=read(d/"trace.json")["steps"]
+                      assert all(row["status"]=="received" and row["prompt"]==step["prompt"] and
+                         sha256(step["prompt"].encode()).hexdigest()==row["prompt_sha256"] for row,step in zip(rows,trace,strict=True))
+                      parent=tmp/case.rsplit("/",1)[1]
+                      parent.mkdir(mode=0o700)
+                      combined=replay(parent/"combined",case,plan,rows,"combined")
+                      kinds,raw=combined[5],combined[6]
+                      assert len(raw)==len(kinds)==1 and len(combined[4])==4
+                      payload=normalize(raw[0],arm)
+                      allow(payload,arm)
+                      assert payload["model"]==target["model"] and payload["temperature"]==target["temperature"]
+                      assert len(payload["messages"])==1 and payload["messages"][0]["role"]=="user"
+                      expected="fresh_diagnostic" if case.endswith("/10") else "structured_review"
+                      assert kinds[0]==expected
+                      payload_sha=sha256(json.dumps(payload,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+                      records[case]=dict(payload_sha256=payload_sha,kind=kinds[0],max_tokens=payload["max_tokens"],
+                          input_bytes=len(payload["messages"][0]["content"].encode()),recorded_preceding_replies=len(rows))
+                      packets[case]=payload
+                  clear=json.dumps(dict(plan=target["plan_id"],packets=packets),sort_keys=True,separators=(",",":")).encode()
+                  src=tmp/"private.json"
+                  src.write_bytes(clear)
+                  dest=p/"asrs-payloads.gpg"
+                  gpg=["gpg","--homedir",str(tmp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0"]
+                  pwd=(secret+"\n").encode()
+                  subprocess.run(gpg+["--symmetric","--cipher-algo","AES256","--output",str(dest),str(src)],input=pwd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+                  assert subprocess.run(gpg+["--decrypt",str(dest)],input=pwd,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=60).stdout==clear
+                  proof=dict(plan=target["plan_id"],prior=FOURTH_TERMINAL_PREFIX,packets=records,provider_calls=0,tool_execution_from_new_responses=0,
+                             ciphertext_sha256=sha256(dest.read_bytes()).hexdigest(),plaintext_sha256=sha256(clear).hexdigest())
+                  (p/"followup-proof.json").write_text(json.dumps(proof,sort_keys=True)+"\n")
+                  line("ASRS_FOLLOWUP_FROZEN",proof)
+          
+          if __name__=="__main__":
+              try: main()
+              except Exception as e:
+                  import traceback
+                  sys.exit("ASRS_FOLLOWUP_FREEZE_ABORT "+json.dumps(dict(kind=type(e).__name__,frames=[(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(e.__traceback__)])))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rca-fresh-asrs-two-frozen
+          path: ${{ runner.temp }}/asrs-frozen
+          if-no-files-found: error
+          retention-days: 30
