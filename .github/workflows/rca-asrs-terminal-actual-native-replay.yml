@@ -1,0 +1,221 @@
+name: Audit the final effect and identity paths with all available real replies
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-terminal-actual-native-replay.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '8bcc73c7c418d683f0051ee4d9706edc0c3ff6ee' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code d27fdd10330d9edb81ae28dc93bedf6ccc34383a HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49294531557'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49297503747'
+          name: rca-fresh-asrs-two-result
+          path: ${{ runner.temp }}/first
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49300531695'
+          name: rca-asrs-terminal-result
+          path: ${{ runner.temp }}/second
+      - name: Reuse only the two recorded model responses at the verified payload hashes
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,sys,tarfile
+          from native_main_experiment import ROOT
+          from asrs_runtime_audit import summarize_events
+          from asrs_draft_score import terminal_draft
+          from native_baseline import native_module
+          from semantic_sidecar_parser import SemanticSidecarParser
+          from experiment_execution import model_accounting
+          
+          plan_id="19660618c96846f055d6b9a416996bc024582096c0ece0b37ea990a46907ca75"
+          scope="boutique/codedefect/47"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def safe(s):
+              return s if isinstance(s,str) and re.fullmatch(r"[A-Za-z0-9_]{1,100}",s) else None
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from contextlib import redirect_stdout,redirect_stderr,nullcontext
+          from types import SimpleNamespace as NS
+          from unittest.mock import patch
+          from paired_cdea_development import install_denials
+          from native_treatment import execute
+          
+          
+          from night_asrs_review_wire import normalize
+          SECOND_RUN="49300531695"
+          
+          
+          FIRST_PLAN="0b9fbb74093ca20186f992db51ee6d318ed55fd4ac4bf26f31a05d0c6c94b125"
+          SECOND_PLAN="23dd3878d154f99f5aac63f1a38955050a7a85a1f8cd3f9f4dc2c25173e4eafa"
+          EXPECTED={
+              "boutique/codedefect/10":["8ea6048fcf90f253258a58acd3f8be04db996c25a8d8aec69d180101b9568a67"],
+              "boutique/codedefect/93":["f7f171a71325185310a583639e57e0e69a60a4617707cc26daf509736fd10cbc",
+                  "c62db1288c81ae339233d277fccdc5e6c2f80be9288d3a14066f2956e91252de"]}
+          def decrypt(root,label,ledger,want_run,want_plan):
+              folder=run/label
+              summary=read(folder/"summary.json")
+              assert summary["plan"]==want_plan and summary["returned_actions_executed"]==summary["official_submissions"]==0
+              batch=next(b for b in ledger["batches"] if b["identity"]["plan"]==want_plan)
+              assert batch["identity"]["run"]==want_run
+              tmp=root/label
+              tmp.mkdir(mode=0o700)
+              raw=subprocess.run(["gpg","--homedir",str(tmp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--decrypt",str(folder/"responses.gpg")],
+                                 input=(secret+"\n").encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=True).stdout
+              records=json.loads(raw)
+              assert set(records)=={r["case"] for r in summary["outcomes"]}
+              for case,response in records.items():
+                  i=next(i for i,x in enumerate(batch["arms"]) if x["pair"]==[case,"native_cdea_asrs"])
+                  [row]=[x for x in batch["rows"] if x["arm"]==i]
+                  usage=response["usage"]
+                  assert row["settled"] and row["charge"]==usage["total_tokens"]+usage["completion_tokens_details"]["reasoning_tokens"]
+              return records
+          
+          def trial(out,case,plan,rows,actual):
+              cursor=0
+              i=0
+              missing=[]
+              max_diag=plan["settings"]["diagnostic_tokens"]
+              def fake(**payload):
+                  nonlocal cursor,i
+                  ceiling=payload.get("max_tokens",payload.get("max_completion_tokens"))
+                  if cursor<len(rows) and ceiling==max_diag:
+                      row=rows[cursor]
+                      cursor+=1
+                      return NS(id=row["response_id"],model=row["model"],usage=NS(model_dump=lambda **_:row["usage"]),
+                          choices=[NS(finish_reason=row["finish_reason"],message=NS(content=row["text"]))])
+                  request=normalize(payload,"native_cdea_asrs")
+                  h=sha256(json.dumps(request,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+                  if i>=len(actual) or h!=EXPECTED[case][i]:
+                      missing.append(dict(kind="structured_review" if ceiling==16384 else "fresh_diagnostic",prior_payload_repeated=h in EXPECTED[case][:i]))
+                      raise RuntimeError("No additional response in offline fixture")
+                  row=actual[i]
+                  i+=1
+                  choice,=row["choices"]
+                  return NS(id=row["id"],model=row["model"],usage=NS(model_dump=lambda **_:row["usage"]),
+                      choices=[NS(finish_reason=choice["finish_reason"],message=NS(content=choice["message"]["content"]))])
+              sdk=NS(chat=NS(completions=NS(create=fake)))
+              with (out.parent/"worker.private").open("a") as log,redirect_stdout(log),redirect_stderr(log):
+                  result=execute(ROOT,case,out,cdea=True,asrs=True,settings=plan["settings"],model=plan["model"],
+                      temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,stateful_cdea=True,
+                      shared_output_protocol=plan["shared_output_protocol"],best_effort=True,adaptive_review=True,
+                      joint_review=True,bounded_code_review=True,selective_review=True)
+              assert cursor==len(rows) and i==len(actual)
+              return result,read(out/"reviews.json"),missing,None
+          
+          def main():
+              assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+              ledger=read(ROOT/".github/rca-pilot-ledger/continuous-20261214-1953.json")
+              with TemporaryDirectory() as folder:
+                  tmp=Path(folder)
+                  one=decrypt(tmp,"first",ledger,"49297503747",FIRST_PLAN)
+                  two=decrypt(tmp,"second",ledger,SECOND_RUN,SECOND_PLAN)
+                  saved=extract(tmp/"done","replay-complete","400ce126b0944aa10bddeb10d53ef5bcd3e7fa315d617a185233a2a7be5b083e",4)
+                  plan=read(saved/"plan.json")
+                  install_denials(ROOT)
+                  for case in sorted(EXPECTED):
+                      if case not in two or (case.endswith("/93") and case not in one):
+                          continue
+                      d=saved/case/"native_cdea"
+                      rows=[json.loads(l) for l in (d/"model.jsonl").read_text().splitlines()]
+                      trace=read(d/"trace.json")["steps"]
+                      assert all(row["status"]=="received" and row["prompt"]==step["prompt"] and
+                          sha256(step["prompt"].encode()).hexdigest()==row["prompt_sha256"] for row,step in zip(rows,trace,strict=True))
+                      actual=[two[case]] if case.endswith("/10") else [one[case],two[case]]
+                      if case.endswith("/93"):
+                          reply=actual[-1]
+                          choice,=reply["choices"]
+                          p=SemanticSidecarParser(native_module(ROOT).OutputParser())
+                          parsed=p.parse(choice["message"].get("content") or "")
+                          if not isinstance(parsed,dict) or parsed.get("action_name")!="Submit" or p.validate_submit_payload(parsed.get("action_input")):
+                              tool=parsed.get("action_name") if isinstance(parsed,dict) else None
+                              known={"GetAlerts","GetErrorLogs","GetRecentLogs","GetSourceCode","ListCodeFiles","GetResources","DescribeResource","GetServiceDependencies","CheckServiceConnectivity","GetAppYAML","CheckNodeServiceStatus","SelectSymptom"}
+                              line("ASRS_TERMINAL_ACTUAL_REPLAY",dict(case=case,outcome="returned_non_submit_not_executed",proposed_read=tool if tool in known else None,provider_calls=0))
+                              continue
+                      result,events,missing,_=trial(tmp/case.rsplit("/",1)[1],case,plan,rows,actual)
+                      lead=read(d/"result.json")["predictions"][0]
+                      preds=result.get("predictions") or []
+                      identity=lambda p:(p.get("root_cause"),p.get("fault_object"))
+                      last=events[-1] if events else {}
+                      latest=(last.get("asrs_decision") or {}).get("proposed")
+                      shadow=last.get("performance_semantic_shadow") or {}
+                      line("ASRS_TERMINAL_ACTUAL_REPLAY",dict(case=case,result=safe(result.get("status")),provider_calls=0,
+                          official_score_created=False,frozen_paid_followups_consumed=len(actual),blocked_on_additional_missing_requests=missing,
+                          accepted_same_lead=bool(preds and identity(preds[0])==identity(lead)),
+                          last_held_lead_matches_cdea=(latest==lead["root_cause"]+"@"+lead["fault_object"]),
+                          last_review_status=safe(shadow.get("status")),last_review_phase=safe(last.get("review_phase")),
+                          actual_stage_trace=[dict(phase=safe(e.get("review_phase")),decision=safe(e.get("decision")),
+                              review=safe((e.get("performance_semantic_shadow") or {}).get("status")),
+                              binding_refresh=bool(e.get("binding_review_refresh"))) for e in events]))
+          if __name__=="__main__":
+              try:main()
+              except Exception as e:
+                  import traceback
+                  sys.exit("ASRS_TERMINAL_REPLAY_ABORT "+json.dumps(dict(kind=type(e).__name__,frames=[(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(e.__traceback__)])))
+          PY
