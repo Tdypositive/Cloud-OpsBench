@@ -254,6 +254,26 @@ def declared_named_target(ledger, service, app, pod_labels):
     return "named_target_not_declared_by_template", ref
 
 
+
+def recorded_endpoints_table(ledger, app):
+    """Read back one exact scoped Endpoints table; never infer cache misses."""
+    exact = {"namespace": ledger.namespace, "resource_type": "endpoints", "name": app}
+    def scope(e):
+        a = e["args"]
+        return (e["tool"] == "GetResources" and a.get("namespace") == ledger.namespace
+                and a.get("resource_type") in {"endpoint", "endpoints", "ep"} and a.get("name") == app
+                and not any(a.get(k) for k in ("show_labels", "output_wide", "output_yaml", "label_selector")))
+    attempted = any(scope(e) for e in ledger.entries)
+    ref, raw = same_read([(e["step"],raw) for e,raw in observed_rows(ledger) if scope(e)])
+    if isinstance(raw, str):
+        lines = raw.strip().splitlines()
+        if len(lines) == 2 and lines[0].split() == ["NAME", "ENDPOINTS", "AGE"]:
+            fields = lines[1].split()
+            if len(fields) == 3 and fields[0] == app and re.fullmatch(r"(?:\d+[smhdy])+", fields[2]):
+                return ("explicit_empty" if fields[1] == "<none>" else "not_explicitly_empty"), ref, exact
+    return ("unverified" if attempted else "unread"), None, exact
+
+
 def service_conditions(ledger, proposal):
     cause, target = proposal["root_cause"], proposal["fault_object"]
     ident = f"{cause}@{target}"
@@ -398,6 +418,14 @@ def service_conditions(ledger, proposal):
         if named_status == "named_target_not_declared_by_template":
             m = Finding(refs | {template_ref})
             info["link_limit"] = "named_target_observed_only_at_template_scope"
+            endpoint_state, endpoint_ref, endpoint_args = recorded_endpoints_table(ledger,app)
+            info["named_route_endpoint_capture"] = {"state": endpoint_state,
+                "endpoint_ref": endpoint_ref, "scope": "snapshot_route_availability_not_incident_causation"}
+            if endpoint_state == "unread":
+                info["next_checks"] = [check("GetResources", endpoint_args, service_ref,
+                    "A scoped Endpoints table shows the route has no captured addresses.",
+                    "A captured endpoint address or unavailable return leaves linkage unestablished.")]
+                info["next_check_obligations"] = ["L"]
     if cause in mechanisms:
         m = Finding(refs)
     if cause in linked:

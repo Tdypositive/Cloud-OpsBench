@@ -114,6 +114,42 @@ class WorkloadTest(unittest.TestCase):
         self.assertEqual(verdict,dict(B="supported",M="supported",L="unknown",X="unknown"))
         self.assertEqual(info["link_limit"],"named_target_observed_only_at_template_scope")
         self.assertNotIn("bounded_discrimination",info)
+        self.assertEqual(info["next_check_obligations"],["L"])
+        self.assertEqual(info["next_checks"][0]["arguments"],
+                         {"namespace":"demo","resource_type":"endpoints","name":"app"})
+
+    def named_endpoint(self, result, *, name="app", namespace="demo"):
+        self.ledger.append(SimpleNamespace(step_id=len(self.ledger.entries)+1,
+            action_name="GetResources",
+            action_input={"namespace":namespace,"resource_type":"endpoints","name":name},
+            observation=result,error=None))
+
+    def test_exact_empty_endpoint_is_availability_not_causation(self):
+        self.named_route()
+        self.named_template()
+        self.named_endpoint("NAME ENDPOINTS AGE\napp <none> 6h3m\n")
+        verdict,info=self.evaluate(PORT)
+        self.assertEqual(verdict,dict(B="supported",M="supported",L="unknown",X="unknown"))
+        self.assertEqual(info["named_route_endpoint_capture"]["state"],"explicit_empty")
+        self.assertEqual(info["next_checks"],[])
+
+    def test_endpoint_miss_does_not_support_absence_and_is_not_repeated(self):
+        self.named_route()
+        self.named_template()
+        self.named_endpoint('Error from server (NotFound): endpoints "app" not found')
+        verdict,info=self.evaluate(PORT)
+        self.assertEqual(verdict["L"],"unknown")
+        self.assertEqual(info["named_route_endpoint_capture"]["state"],"unverified")
+        self.assertIsNone(info["named_route_endpoint_capture"]["endpoint_ref"])
+        self.assertEqual(info["next_checks"],[])
+
+    def test_other_endpoint_row_does_not_claim_target_empty(self):
+        self.named_route()
+        self.named_template()
+        self.named_endpoint("NAME ENDPOINTS AGE\nother <none> 8m\n")
+        verdict,info=self.evaluate(PORT)
+        self.assertEqual(verdict["L"],"unknown")
+        self.assertEqual(info["named_route_endpoint_capture"]["state"],"unverified")
 
     def test_named_service_target_resolved_by_restartable_sidecar_is_not_mismatch(self):
         self.named_route()

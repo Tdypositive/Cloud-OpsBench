@@ -1,0 +1,241 @@
+name: Test registered scoped Endpoints acquisition with no causal promotion
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-named-route-receipt.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == 'b5a0a9d6fe37bcafc9cb7cf7c0ac997cc4028933' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49302401308'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Verify sealed trajectory and compare draft identities in the runner
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="c3af4244eab5550eda1220b328624cfdde67fdd0794830922828eef43153298e"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==4 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          from contextlib import redirect_stdout
+          from io import StringIO
+          import importlib.util
+          from collections import Counter
+          def check_native_paths(case,ledger,proposal):
+              module_path=Path("agents/cloudops_skill_agent/tools/snapshot.py")
+              spec=importlib.util.spec_from_file_location("verified_cloudops_snapshot",module_path)
+              snapshot=importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(snapshot)
+              target=proposal["fault_object"].removeprefix("app/")
+              assert target and proposal["fault_object"].startswith("app/")
+              def base_status(text):
+                  if not isinstance(text,str) or not text.strip(): return "empty_or_untyped"
+                  if text.startswith("Error from server (NotFound)"): return "native_not_found_or_snapshot_miss"
+                  if text.startswith(("Error:", "An unexpected error", "No resources found")):
+                      return "unverified_response"
+                  return "recorded_text"
+              isolated=StringIO()
+              with redirect_stdout(isolated):
+                  k=snapshot.KubernetesTools(case_path=str(Path("benchmark")/case),
+                         system="boutique",namespace=ledger.namespace)
+                  probes=[]
+                  for kind in ("endpoints","endpointslices"):
+                      get=k.GetResources(kind,namespace=ledger.namespace,name=target)
+                      describe=k.DescribeResource(kind,target,ledger.namespace)
+                      def table_state(text):
+                          if base_status(text)!="recorded_text": return "unverified"
+                          lines=text.strip().splitlines()
+                          if not lines or lines[0].split()!=["NAME","ENDPOINTS","AGE"]: return "other_header"
+                          matches=[l.split() for l in lines[1:] if l.split()[:1]==[target]]
+                          if len(matches)!=1 or len(matches[0])!=3: return "unexpected_exact_row"
+                          value=matches[0][1]
+                          if value=="<none>":return "explicit_empty_endpoint_field"
+                          from cdea_backend_routes import endpoint_list
+                          return "numeric_address_field" if endpoint_list(value) else "other_value"
+                      scoped_table=lambda text:isinstance(text,str) and any(l.split()[:1]==[target] and len(l.split())>1 for l in text.splitlines())
+                      probes.append(dict(kind=kind,get_status=base_status(get),describe_status=base_status(describe),endpoint_table_state=table_state(get),
+                          table_same_object_row=scoped_table(get) if base_status(get)=="recorded_text" else False,
+                          same_object_header=(base_status(describe)=="recorded_text" and
+                              bool(re.search(r"(?m)^Name:\s+"+re.escape(target)+r"\s*$",describe)))))
+              result=dict(case=case,provider_calls=0,probes=probes,scope="exact_named_native_queries_not_presence_or_absence_proof")
+              line("NAMED_ROUTE_REACHABILITY",result)
+          from evidence_ledger import EvidenceLedger
+          from asrs_workload import service_conditions, SERVICE_CAUSES
+          from asrs_code_defect import code_conditions, CAUSES as CODE_CAUSES
+          from code_semantic_review import prepare_packet
+          from observation_helpers import resource_type, action_key
+          def reproduce(d, case):
+              rows=read(d/"observations.json")
+              entries=read(d/"ledger.json")
+              targets={x["arguments"].get("namespace") for x in rows if x["arguments"].get("namespace")}
+              metadata=read(Path("benchmark")/case/"metadata.json")
+              namespace=metadata.get("namespace") or (next(iter(targets)) if len(targets)==1 else None)
+              assert isinstance(namespace,str) and namespace
+              ledger=EvidenceLedger(namespace)
+              for r in rows:
+                  assert sha256(r["observation"].encode()).hexdigest()==r["observation_sha256"]
+                  ledger.append(Step(step_id=r["step"],action_name=r["tool"],action_input=r["arguments"],
+                                     observation=r["observation"],error=r["error"]))
+              assert ledger.entries==entries
+              return ledger,rows
+          def summarize(ledger,proposal):
+              result,info=(service_conditions(ledger,proposal) if proposal["root_cause"] in SERVICE_CAUSES
+                           else code_conditions(ledger,proposal,observable=True))
+              if proposal["root_cause"] in SERVICE_CAUSES:
+                  return dict(conditions=result.conditions,reason=safe(info.get("reason"),{
+                      "single_running_backend_not_bound","backend_readiness_unverified"}),
+                      selector_matches=info.get("selector_matches_backend"),endpoints=safe(info.get("endpoint_field"),{"empty","populated"}),
+                      bounded_certificate=bool(info.get("bounded_discrimination")),
+                      link_limit=safe(info.get("link_limit"),{"alternative_target_listener_not_independently_excluded","named_target_observed_only_at_template_scope"}),
+                      local_offers=len(info.get("next_checks") or []))
+              packet=prepare_packet(ledger,result,info)
+              scope=info.get("code_source_scope") or {}
+              return dict(conditions=result.conditions,code_effect=safe(info.get("code_effect_context_status"),{
+                          "no_positive_scoped_effect","positive_scoped_effect","conflicting_scope"}),
+                          display_scope=safe(scope.get("status"),{"all_listed_sources_observed","conflicting_listing","conflicting_source","missing_source_listing","partial_displayed_sources","listed_sources_incomplete"}),
+                          packet_ready=packet.get("packet") is not None,
+                          packet_status=safe(packet.get("status"),{"reviewable","ready","packet_ready","ready_not_causal_proof",
+                              "no_positive_scoped_effect","displayed_source_scope_incomplete","bound_source_and_effect_context",
+                              "scope_unbound","effect_context_available","source_display_available","ready_for_code_comparison","ready_for_source_hypothesis"}),
+                          local_offers=len(info.get("next_checks") or []))
+          def compare_right(ledger,rows,control,proposal):
+              app=proposal["fault_object"].removeprefix("app/")
+              assert app and proposal["fault_object"].startswith("app/")
+              used={action_key(r["tool"],r["arguments"]) for r in rows}
+              allowed={"GetAlerts","GetRecentLogs","GetErrorLogs","GetAppYAML","DescribeResource","GetResources","ListCodeFiles","GetSourceCode"}
+              ways=Counter()
+              for r in control:
+                  tool,args=r["tool"],r["arguments"]
+                  if r["status"]!="observed" or tool not in allowed or action_key(tool,args) in used:
+                      continue
+                  kind=resource_type(args)
+                  scoped=(args.get("app_name")==app or args.get("service_name")==app or
+                      (args.get("namespace")==ledger.namespace and kind in {"service","services","deployment","deployments"} and args.get("name")==app))
+                  if not scoped:
+                      continue
+                  used.add(action_key(tool,args))
+                  ways[tool]+=1
+                  ledger.append(Step(step_id=1000+sum(ways.values()),action_name=tool,action_input=args,
+                      observation=r["observation"],error=r["error"]))
+              return dict(added_scoped_observed_control_inputs=dict(ways),after=summarize(ledger,proposal))
+          
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET"))
+          with TemporaryDirectory() as tmp:
+              saved=extract(Path(tmp)/"audit","replay-complete","8ebf5b5238b41d736e9a438a6bf9deb9b7079743fa018fd2d004210848dfe6b8",4)
+              for case in ("boutique/service/20","boutique/codedefect/32"):
+                  control=saved/case/"native_cdea"
+                  joint=saved/case/"native_cdea_asrs"
+                  cr,jr=read(control/"result.json"),read(joint/"result.json")
+                  assert cr["status"]=="accept" and jr["status"]=="abstain"
+                  p,err=terminal_draft(jr,read(joint/"reviews.json"))
+                  assert p and identity(cr["predictions"][0])==identity(p)
+                  assert p["root_cause"] in SERVICE_CAUSES | CODE_CAUSES
+                  cleft,leftrows=reproduce(control,case)
+                  jright,rightrows=reproduce(joint,case)
+                  a,b=summarize(cleft,p),summarize(jright,p)
+                  if case=="boutique/service/20":
+                      assert a["conditions"]==b["conditions"]==dict(B="supported",M="supported",L="unknown",X="unknown")
+                      assert not a["bounded_certificate"] and not b["bounded_certificate"]
+                      assert a["local_offers"]==b["local_offers"]==1
+                      import sys
+                      sys.path.insert(0,str(Path("agents/cloudops_skill_agent").resolve()))
+                      from tools.cloudops import create_k8s_tools
+                      from advisor_plan import admit_read_batch
+                      from asrs_workload import recorded_endpoints_table
+                      native_tools=create_k8s_tools(str(Path("benchmark")/case),system="boutique",fault_category="service")
+                      registry={t.name:t for t in native_tools}
+                      _,detail=service_conditions(jright,p)
+                      checks,rejected=admit_read_batch(detail["next_checks"],jright,registry)
+                      assert len(checks)==1 and not rejected
+                      wire=detail["next_checks"][0]
+                      assert wire["tool"]=="GetResources"
+                      spec=importlib.util.spec_from_file_location("verified_cloudops_snapshot",Path("agents/cloudops_skill_agent/tools/snapshot.py"))
+                      native=importlib.util.module_from_spec(spec)
+                      spec.loader.exec_module(native)
+                      with redirect_stdout(StringIO()):
+                          k=native.KubernetesTools(case_path=str(Path("benchmark")/case),system="boutique",namespace=jright.namespace)
+                          output=k.GetResources(**wire["arguments"])
+                      jright.append(Step(step_id=900,action_name=wire["tool"],action_input=wire["arguments"],observation=output,error=None))
+                      n,new=service_conditions(jright,p)
+                      state,ref,_=recorded_endpoints_table(jright,p["fault_object"].removeprefix("app/"))
+                      assert state=="explicit_empty" and ref==900
+                      assert n.conditions==b["conditions"] and not new["next_checks"] and not new.get("bounded_discrimination")
+                      line("NAMED_ENDPOINT_READ_VALIDATION",dict(case=case,registered_scope_admitted=True,official_submission_created=False,
+                           state=state,reference_present=ref==900,conditions=n.conditions,provider_calls=0))
+                  else:
+                      assert b["conditions"]==dict(B="supported",M="unknown",L="unknown",X="unknown")
+                      assert not b["packet_ready"]
+                  line("SCOPED_EVIDENCE_DIFFERENTIAL",dict(case=case,mechanism=p["root_cause"],
+                      cdea_observation_count=len(leftrows),combined_observation_count=len(rightrows),cdea=a,combined=b,
+                      frozen_tool_input_test=compare_right(jright,rightrows,leftrows,p),acceptance_modified=False,provider_calls=0,
+                      scope="post_run_readiness_test_not_official_counterfactual"))
+          
+          PY
