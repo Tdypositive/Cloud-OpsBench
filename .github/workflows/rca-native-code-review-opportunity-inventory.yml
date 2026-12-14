@@ -11,7 +11,7 @@ env:
   DASHSCOPE_API_KEY: ''
 jobs:
   offline:
-    if: github.run_attempt == 1 && github.event.before == 'b1ff4374b663fea687eef00b345f3e9631189a5a' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'feb775f590cdd3b4585bc4ef004a2ae944938c70' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -54,7 +54,7 @@ jobs:
           touched={a["pair"][0] for b in usage["batches"] for a in b["arms"]}
           touched|={"boutique/codedefect/9","boutique/codedefect/24","boutique/codedefect/79","boutique/codedefect/92"}
           def add(ledger,name,args,raw):
-              ledger.append(NS(step_id=len(ledger.entries)+1,action_name=name,action_input=args,observation=raw,error=None))
+              ledger.append(NS(step_id=len(ledger.entries)+1,action_name=name,action_input=args,observation=raw if isinstance(raw,str) else json.dumps(raw,ensure_ascii=False),error=None))
           def per_case(path):
               meta=read(path/"metadata.json")
               ns=meta.get("namespace") or native.SYSTEM_CONFIG["boutique"]["default_namespace"]
