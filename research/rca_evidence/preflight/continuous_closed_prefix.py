@@ -156,3 +156,38 @@ def verify_fresh(plan,history,out):
         unchanged_prefix=True,only_originally_unstarted_arms=True,mutations_and_unsettled_denied=True)
     out.write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
     print("CONTINUOUS_FRESH_SOURCE_PROOF "+json.dumps(result,sort_keys=True))
+
+SIXTH="141add9e8635fb2f05783b18b057ef9e125e05b0d53c4c1b9da6d65e6ccabffa"
+def verify_joint(plan,history,out):
+    from route_cdea_live_guard import Denied, FixtureCAS, RESERVE, freeze_identity
+    from night_journal import audit, SharedStore, NightLedger, PATH
+    pairs=freeze_identity(plan)
+    cases={c for c,_ in pairs}
+    assert len(cases)==2 and len(pairs)==4 and set(plan["arms"])=={"native_cdea","native_cdea_asrs"}
+    assert {c.split("/")[1] for c in cases}=={"service","codedefect"}
+    pid=plan["plan_id"]
+    prior,current=audit(history,SIXTH,plan=pid)
+    assert current is None and len(prior)==6 and prior_closed(prior[1],prior[:2],pid)
+    assert prior[-1]["identity"]["run"]=="49300531695"
+    assert all(row["settled"] for batch in prior for row in batch["rows"]) and sum(row["charge"] for batch in prior for row in batch["rows"])==1038470
+    assert cases.isdisjoint({row["pair"][0] for batch in prior for row in batch["arms"]})
+    altered=deepcopy(history)
+    altered["batches"][-1]["rows"][-1].update(settled=False,charge=RESERVE)
+    try: audit(altered,SIXTH,plan=pid)
+    except Denied: pass
+    else: raise AssertionError("Uncertain prior settlement allowed")
+    class Store(FixtureCAS):
+        url="fixture/contents/"+PATH
+    store=Store()
+    store.save(0,history)
+    shared=SharedStore(store,SIXTH)
+    shared.ready()
+    ledger=NightLedger(shared,plan,limit=CAP,run="99999",attempt=1)
+    ledger.claim()
+    assert ledger.summary()["night_prior"]==ledger.summary()["night_total"]==1038470
+    _,document=store.read()
+    assert document["batches"][:-1]==history["batches"]
+    result=dict(provider_calls=0,cap=CAP,plan=pid,prior=SIXTH,prior_used=1038470,unsettled=0,
+        unchanged_prefix=True,only_originally_unstarted_arms=True,mutations_and_unsettled_denied=True)
+    out.write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
+    print("CONTINUOUS_JOINT_PROOF "+json.dumps(result,sort_keys=True))

@@ -1,0 +1,48 @@
+name: RCA preflight for the prospective incremental ASRS comparison
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-continuous-joint-fresh-preflight.yml']
+permissions:
+  contents: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == '4ff78c4cd192224431c539d443f67994c47113d7' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          test "$(git rev-parse HEAD^)" = '4ff78c4cd192224431c539d443f67994c47113d7'
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label research/rca_evidence/runtime .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Exercise the previously unstarted arms and authenticate the settled predecessor
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/preflight"
+          script=research/rca_evidence/preflight/continuous_stage.py
+          f="$RUNNER_TEMP/continuous-packet"
+          stage="$RUNNER_TEMP/continuous-staged-offline"
+          python "$script" joint-plan "$f"
+          python "$script" stage "$f/plan.json" "$stage" rca-continuous-joint-fresh-release.yml '141add9e8635fb2f05783b18b057ef9e125e05b0d53c4c1b9da6d65e6ccabffa'
+          (cd "$stage" && sha256sum *.py) > "$f/staged.sha256"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$f/plan.json"
+          python "$stage/route_cdea_guard_preflight.py" --plan "$f/plan.json" --out "$f/guard-fixtures.json"
+          python "$script" joint-proof "$f/plan.json" "$stage" .github/rca-pilot-ledger/continuous-20261214-1953.json "$f/shared-proof.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rca-continuous-joint-fresh-frozen
+          path: ${{ runner.temp }}/continuous-packet
+          if-no-files-found: error
+          retention-days: 30
