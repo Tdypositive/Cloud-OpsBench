@@ -12,7 +12,7 @@ env:
   DASHSCOPE_API_KEY: ''
 jobs:
   controls:
-    if: github.run_attempt == 1 && github.event.before == '4509324ba33319b08a336767ba38cc919739aeb0' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '2a7f4137288d192ec7230dc5eb0b3b02f93137ad' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -95,7 +95,7 @@ jobs:
                       unscripted.append("review" if limit!=plan["settings"]["diagnostic_tokens"] else "diagnostic")
                       raise RuntimeError("Deliberate offline fixture boundary, not a real provider failure.")
                   row=rows[len(sent)]
-                  sent.append(kwargs["messages"][0]["content"])
+                  sent.append(deepcopy(kwargs))
                   return NS(id=row["response_id"], model=row["model"], usage=NS(model_dump=lambda **_:row["usage"]),
                        choices=[NS(finish_reason=row["finish_reason"],message=NS(content=row["text"]))])
               sdk=NS(chat=NS(completions=NS(create=sdk_create)))
@@ -114,7 +114,7 @@ jobs:
                       return None
                   p=result["predictions"][0]
                   return p["root_cause"],p["fault_object"]
-              return result["status"],pick(),events,calls,unscripted
+              return result["status"],pick(),events,calls,unscripted,sent
 
           def summarize(events):
               return [dict(decision=e.get("decision"),phase=e.get("review_phase"),
@@ -156,5 +156,33 @@ jobs:
                     unchanged_status=stubborn[0],unchanged_decisions=summarize(stubborn[2]),unchanged_unscripted=stubborn[4],
                     provider_calls=0,label_reads=0,official_score_created=False)
                   print("REAL_EVIDENCE_REDRAFT "+json.dumps(record,sort_keys=True),flush=True)
+                  if not requested or len(correct[5])<=prefix:
+                      continue
+                  # Hold both variants at the same real evidence and wrong draft.
+                  # Both ask for a new decision; only the directed version exposes
+                  # ASRS's qualified alternative in its feedback.
+                  treatment=correct[5][prefix]
+                  content=treatment["messages"][0]["content"]
+                  marker="\n\n## ASRS diagnostic feedback\n"
+                  assert content.count(marker)==1
+                  left,right=content.split(marker,1)
+                  feedback, end=json.JSONDecoder().raw_decode(right)
+                  original=right[:end]
+                  assert json.dumps(feedback,ensure_ascii=False)==original and "qualified_candidate" in feedback
+                  neutral=dict(feedback)
+                  neutral.pop("qualified_candidate")
+                  neutral["reason"]="Reconsider the held proposal using the same recorded observations. Submit a fresh diagnosis only if justified."
+                  # The evidence and all text outside the single feedback JSON block are byte-identical.
+                  control=deepcopy(treatment)
+                  control["messages"][0]["content"]=left+marker+json.dumps(neutral,ensure_ascii=False)+right[end:]
+                  assert control!=treatment
+                  def sha(value):
+                      return sha256(json.dumps(value,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+                  frozen=dict(case=case,step=prefix+1,model=treatment["model"],temperature=treatment["temperature"],
+                    max_tokens=treatment["max_tokens"],common_fixed_evidence_and_wrong_draft=sha(trial),
+                    source_plan=plan["plan_id"],authorized_provider_calls=0,
+                    variants=dict(neutral_reconsideration=sha(control),qualified_alternative_guidance=sha(treatment)),
+                    comparison="ASRS feedback only; all diagnostic observations and the held draft remain identical")
+                  print("REAL_REDRAFT_PAIR_FROZEN "+json.dumps(dict(frozen,pair_id=sha(frozen)),sort_keys=True),flush=True)
               # This is a measurement, not an assertion that any treatment must win.
           PY
