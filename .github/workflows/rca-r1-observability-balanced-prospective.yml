@@ -13,7 +13,7 @@ env:
   OPENAI_API_KEY: ''
 jobs:
   prepare:
-    if: github.run_attempt == 1 && github.event.before == 'be8f1b2e60dbece9314f3c3f9780ce8469b7d134' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '7e313218e67f6456991113cd496e7169c3a593d5' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -41,7 +41,7 @@ jobs:
           from types import SimpleNamespace as Step
           from diagnostic_isolation_probe import metadata_canary
           from paired_cdea_development import install_denials
-          from code_review_capture_opportunities import per_case
+          from code_review_capture_opportunities import per_case, native as snapshot
           from cdea_diagnostic_goals import diagnostic_questions
           from evidence_ledger import EvidenceLedger
           from native_baseline import native_module
@@ -78,11 +78,11 @@ jobs:
                           b=None
                   else:
                       m=json.loads((path/"metadata.json").read_bytes())
-                      namespace=m.get("namespace") or "default"
+                      namespace=m.get("namespace") or snapshot.SYSTEM_CONFIG["boutique"]["default_namespace"]
                       ledger=EvidenceLedger(namespace)
                       tools=native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category="performance")
                       registry=native.build_tool_registry(tools)
-                      result=tools.GetAlerts()
+                      result=snapshot.KubernetesTools(str(path),system="boutique",namespace=namespace).GetAlerts()
                       raw=result if isinstance(result,str) else json.dumps(result,ensure_ascii=False)
                       ledger.append(Step(step_id=1,action_name="GetAlerts",action_input={},observation=raw,error=None))
                       required={"executed_request_path","path_scoped_network_delay","path_scoped_packet_loss_rate"}
@@ -103,7 +103,7 @@ jobs:
           seed="CDEA-r1-observability-2026-12-14-v1-headed-after-88d1e02"
           ranking=lambda c:sha256((seed+"|"+c).encode()).hexdigest()
           for name,items in buckets.items():
-              assert items, "An explicit stratum is empty; no automatic substitutions"
+              assert items, "An explicit stratum is empty; no automatic substitutions: "+name
           chosen={name:min(items,key=ranking) for name,items in buckets.items()}
           assert len(set(chosen.values()))==len(chosen) and not prior.intersection(chosen.values())
           cohorts=[dict(scope="ready_local_comparison_and_incomplete_local_control",
