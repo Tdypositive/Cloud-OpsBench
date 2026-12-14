@@ -1,0 +1,122 @@
+name: Read back the two authorized format-recovery replies without model calls
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-format-recovery-pair-readback.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  readback:
+    if: github.run_attempt == 1 && github.event.before == '578b6ea165249a84f6e109b3970e32473b07dfd6' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: format-recovery-pair-result
+          run-id: '49253665849'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/format-pair-result
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49162267141'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/format-pair-source
+      - name: Verify and summarize proposed actions without executing any
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import json,os,re,subprocess,sys
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from overnight_pair_readback import audit,SEALED,PLAN,FROZEN,read
+          from format_recovery_pair_once import HASHES,PAIR,known_charge
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from semantic_sidecar_parser import SemanticSidecarParser
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          temporary=Path(os.environ["RUNNER_TEMP"])
+          replies=temporary/"format-pair-result"
+          summary=read(replies/"summary.json")
+          durable=read(ROOT/".github/rca-pilot-ledger/performance24-request9-c39394f2-once.json")
+          assert summary["status"]=="complete" and summary["retries"]==summary["submissions"]==summary["executed_actions"]==0
+          assert summary["identity"]==durable["identity"] and summary["journal_rows"]==durable["rows"]
+          assert summary["identity"]["run"]=="49253665849" and summary["identity"]["pair_id"]==PAIR and summary["identity"]["hashes"]==HASHES
+          with TemporaryDirectory() as scratch:
+              original=Path(scratch)/"source"
+              original.mkdir(mode=0o700)
+              audit.SEALED_SHA=SEALED
+              frozen=audit.unpack(temporary/"format-pair-source"/"replay-complete.gpg",original,secret)
+              plan=read(frozen/"plan.json")
+              assert plan["plan_id"]==PLAN and plan["code_revision"]==FROZEN
+              trace=frozen/"boutique/performance/24/native_cdea"
+              model=[json.loads(x) for x in (trace/"model.jsonl").read_text().splitlines() if x.strip()]
+              old=read(trace/"trace.json")["steps"]
+              assert len(model)==len(old)==19 and old[7]["action_type"]=="invalid" and model[7]["status"]=="received"
+              before=[dict(step=s["step_id"],action=s["action_name"]) for s in old[:8] if s["action_type"]=="tool"]
+              decoded=subprocess.run(["gpg","--homedir",scratch,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--decrypt",str(replies/"responses.gpg")],input=(secret+"\n").encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=45).stdout
+              results=json.loads(decoded)
+          assert set(results)==set(HASHES)
+          parser=SemanticSidecarParser(native_module(ROOT).OutputParser())
+          actions={}
+          for row in durable["rows"]:
+              tag=row["arm"]
+              response=results[tag]
+              assert row["state"]=="settled" and known_charge(response["usage"])["actual"]==row["actual"]
+              choose,=response["choices"]
+              assert choose["finish_reason"]=="stop"
+              parsed=parser.parse(choose["message"]["content"])
+              assert parsed["type"]=="tool"
+              actions[tag]=(parsed["action_name"],parsed["action_input"])
+          control,args=actions["without_recovery"]
+          treatment,draft=actions["with_recovery"]
+          assert control=="GetServiceDependencies" and treatment=="Submit" and not parser.validate_submit_payload(draft)
+          target=args.get("app_name",args.get("service_name",args.get("name")))
+          public_app=target if isinstance(target,str) and re.fullmatch(r"(?:app/)?[a-z][a-z0-9-]{1,30}",target) else None
+          # Official label is consulted here only for post-hoc comparison of a draft, never for replay or an official score.
+          sys.path.insert(0,str(ROOT/"agents/cloudops_skill_agent"))
+          from evaluation import load_ground_truth,prediction_scores
+          truth=load_ground_truth(ROOT/"process-label/boutique/performance","24")
+          typed=[]
+          allowed={"node_network_delay","node_network_packet_loss","pod_network_delay","pod_network_packet_loss","pod_cpu_overload",
+                   "code_busy_loop","code_artificial_delay","code_memory_leak"}
+          for i,p in enumerate(draft["top_3_predictions"],1):
+              t=p.get("root_cause")
+              obj=p.get("fault_object")
+              typ="node" if isinstance(obj,str) and re.fullmatch(r"(?:node/)?worker-[0-9]{2}",obj) else "workload_or_other"
+              compared=prediction_scores([p],truth)
+              typed.append({"rank":i,"mechanism":t if t in allowed else "other","object_class":typ,
+                    "matches_label_object":bool(compared["CA"]),"matches_label_mechanism":bool(compared["FA"]),
+                    "matches_exact_label_pair":bool(compared["JRA"])})
+          e=draft.get("key_evidence_summary","")
+          summary=str(e).lower()
+          mentions={name:bool(re.search(pattern,summary)) for name,pattern in {
+              "retransmission":r"retransmi|重传",
+              "latency":r"latency|rtt|delay|时延|延迟",
+              "packet_loss":r"packet.loss|丢包",
+              "placement":r"placement|部署|placed|schedul|located",
+              "explicit_uncertainty_marker":r"unknown|uncertain|cannot|not enough|unverified|not (?:prove|confirm)|insufficient|not (?:direct|causal)|likely|疑似|未知|不足|无法|尚未|不确定"
+          }.items()}
+          print("FORMAT_PAIR_DECISION_AUDIT "+json.dumps({
+              "case":"boutique/performance/24","run":"49253665849","provider_requests":0,"executed_actions":0,
+              "before_request_9_native_tools":before,"control_tool":control,"control_public_app":public_app,
+              "treatment_draft":typed,"draft_evidence_keyword_indicators":mentions,"official_score_created":False
+          },sort_keys=True),flush=True)
+          PY
