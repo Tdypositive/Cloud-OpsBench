@@ -7,7 +7,32 @@ from code_semantic_review import effect_context
 SCOPE="same_app_inputs_not_execution_or_causality"
 
 
-def contrast_updates(ledger,visible_refs,recent,delivered):
+def path_limits(app,positive_effects,questions):
+    """Warn only on the same app, captured alert and aggregate window.
+
+    A shared observation can anchor both comparisons but never turns a
+    local source/effect pair into RTT, packet loss or an executed path.
+    No claim is made about the timing of code execution.
+    """
+    relevant={"path_scoped_network_delay","path_scoped_packet_loss_rate","executed_request_path"}
+    rows=[]
+    for q in questions:
+        if (q.get("goal")!="explain_network_scope_and_mechanism"
+                or "app/"+app not in q.get("latency_scopes",())
+                or not isinstance(q.get("window"),str) or not q["window"]):
+            continue
+        refs={e["ref"] for e in positive_effects
+              if e.get("source")=="GetAlerts" and e.get("window")==q["window"]
+              and e.get("ref") in q.get("basis_refs",())}
+        direct=(q.get("observability") or {}).get("direct_discriminators") or {}
+        unavailable=sorted(k for k in relevant if direct.get(k)=="no_validated_acquisition_path")
+        if refs and unavailable:
+            rows.append(dict(aggregate_window=q["window"],shared_alert_refs=sorted(refs),unmeasured=unavailable,
+                scope="shared_alert_context_not_a_direct_path_measurement_or_refutation"))
+    return rows
+
+
+def contrast_updates(ledger,visible_refs,recent,delivered,*,questions=()):
     """Offer all new complete visible groups, keyed by material content.
 
     No source reads, candidate types or rankings are created here. A source
@@ -53,15 +78,18 @@ def contrast_updates(ledger,visible_refs,recent,delivered):
         for r in rows:
             if r in sources:
                 source_material.setdefault((rows[r]["args"]["file_path"],rows[r]["observation_sha256"]),r)
+        limits=path_limits(app,positive,questions)
         material=[app,sorted(source_material),
                   sorted({stable({k:v for k,v in effect_row.items() if k!="ref"}) for effect_row in positive}),
-                  sorted({rows[r]["observation_sha256"] for r in bound})]
+                  sorted({rows[r]["observation_sha256"] for r in bound}),
+                  sorted({stable([x["aggregate_window"],x["unmeasured"]]) for x in limits})]
         key=sha256(stable(material).encode()).hexdigest()
         if key in delivered:
             continue
         found.append((key,dict(app=app,identity_refs=sorted(bound),inventory_refs=sorted(listing),
                                source_refs=sorted(source_material.values()),observed_effect_refs=sorted(refs),
-                               scope=SCOPE)))
+                               scope=SCOPE,
+                               **({"does_not_resolve_path_questions":limits} if limits else {}))))
     for key,_ in found:
         delivered.add(key)
     return {"rows":[r for _,r in found],"omitted":0}

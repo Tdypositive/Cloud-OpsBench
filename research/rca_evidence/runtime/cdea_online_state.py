@@ -279,7 +279,7 @@ class OnlineLedger(EvidenceLedger):
             if chain:
                 summary["local_creation_proof_gains"]=chain
             from cdea_source_effect_contrast import contrast_updates
-            contrast=contrast_updates(self, visible, recent, self.delivered_source_effect_contrasts)
+            contrast=contrast_updates(self, visible, recent, self.delivered_source_effect_contrasts,questions=comparisons)
             if contrast["rows"]:
                 summary["visible_source_effect_inputs"]=contrast
                 summary["source_effect_comparison_task"]=(

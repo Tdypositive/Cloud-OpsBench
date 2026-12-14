@@ -1,6 +1,6 @@
 import json
 import unittest
-from cdea_source_effect_contrast import contrast_updates,SCOPE
+from cdea_source_effect_contrast import contrast_updates,SCOPE,path_limits
 from evidence_ledger import EvidenceLedger
 from test_asrs_code_defect import add,listing,manifest
 
@@ -74,6 +74,21 @@ class ContrastTest(unittest.TestCase):
         self.assertEqual(groups["omitted"],0)
         self.assertEqual(len(self.seen),3)
         self.assertEqual(contrast_updates(self.ledger,refs,[dict(ref=r) for r in refs],self.seen)["rows"],[])
+
+    def test_path_warning_requires_same_app_alert_and_exact_aggregate_window(self):
+        effect=dict(ref=5,source="GetAlerts",window="declared-window")
+        q=dict(goal="explain_network_scope_and_mechanism",latency_scopes=["app/demo","app/peer"],
+           window="declared-window",basis_refs=[5],
+           observability=dict(direct_discriminators=dict(executed_request_path="no_validated_acquisition_path",
+                                                        path_scoped_packet_loss_rate="available")))
+        row,=path_limits("demo",[effect],[q])
+        self.assertEqual(row["unmeasured"],["executed_request_path"])
+        self.assertEqual(row["shared_alert_refs"],[5])
+        self.assertIn("not_a_direct_path_measurement",row["scope"])
+        for mutant in [dict(q,latency_scopes=["app/peer"]),dict(q,window="other-window"),
+                       dict(q,basis_refs=[8]),dict(q,goal="unrelated"),dict(q,observability={})]:
+            self.assertEqual(path_limits("demo",[effect],[mutant]),[])
+        self.assertEqual(path_limits("demo",[dict(effect,source="GetRecentLogs")],[q]),[])
 
     def test_unrelated_new_read_is_not_fresh_source_or_effect(self):
         self.effect()
