@@ -1,0 +1,294 @@
+name: Offline ASRS check of the actual two admission21 redrafts
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-admission21-actual-redraft-offline.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  PAIR_PROVIDER: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == 'c6111daa77520082af1e93efaa7e07015fbd2184' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify only offline workflow changed
+        run: |
+          test "$(git rev-parse HEAD^)" = 'c6111daa77520082af1e93efaa7e07015fbd2184'
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/rca-admission21-actual-redraft-offline.yml'
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49185585517'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/held
+      - uses: actions/download-artifact@v4
+        with:
+          name: admission21-redraft-pair-sealed
+          run-id: '49257356637'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/sealed-request
+      - uses: actions/download-artifact@v4
+        with:
+          name: admission21-redraft-pair-result
+          run-id: '49257607992'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/paid-output
+      - name: Replay recorded responses through native ASRS with no provider or official scorer
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from contextlib import redirect_stdout, redirect_stderr
+          from copy import deepcopy
+          from hashlib import sha256
+          import json,os,re,subprocess,sys
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as NS
+          import overnight_holdout_admission_readback as held
+          from overnight_prefix_probe import ROOT, install_denials, read
+          import route_paid_readback as archive
+          from native_baseline import native_module
+          from native_treatment import execute
+          from semantic_sidecar_parser import SemanticSidecarParser
+          from admission21_redraft_pair_once import PAIR, HASHES, PREFIX, prepare, digest, known_charge, LEDGER
+          from asrs_workload import top_field
+          from observation_helpers import named
+          
+          parser=SemanticSidecarParser(native_module(ROOT).OutputParser())
+          
+          def load_tape(folder):
+              rows=[json.loads(line) for line in (folder/"model.jsonl").read_text().splitlines()]
+              trace=read(folder/"trace.json")["steps"]
+              assert len(rows)==len(trace) and trace[-1]["action_type"]=="submit"
+              assert all(row["status"]=="received" and row["prompt"]==s["prompt"] and
+                  sha256(s["prompt"].encode()).hexdigest()==row["prompt_sha256"] for row,s in zip(rows,trace,strict=True))
+              original=parser.parse(rows[-1]["text"])
+              assert original["action_name"]=="Submit"
+              draft=original["action_input"]
+              assert not parser.validate_submit_payload(draft)
+              preds=draft["top_3_predictions"]
+              good=(preds[0]["root_cause"],preds[0]["fault_object"])
+              bad=(preds[1]["root_cause"],preds[1]["fault_object"])
+              assert good!=bad
+              swapped=deepcopy(draft)
+              ordered=[deepcopy(preds[i]) for i in [1,0]+list(range(2,len(preds)))]
+              for i,p in enumerate(ordered,1):
+                  p["rank"]=i
+              swapped["top_3_predictions"]=ordered
+              # Keep the same evidence summary and candidate set; only swap priority.
+              assert not parser.validate_submit_payload(swapped)
+              synthetic=dict(rows[-1],text="Thought: Offline order perturbation.\nAction: Submit\nAction Input: "+json.dumps(swapped))
+              return rows,trace,synthetic,good,bad
+          
+          def run(out,case,plan,rows,asrs,archived):
+              sent=[]
+              unscripted=[]
+              def sdk_create(**kwargs):
+                  assert kwargs["model"]==plan["model"] and kwargs["temperature"]==plan["temperature"]
+                  limit=kwargs.get("max_tokens",kwargs.get("max_completion_tokens"))
+                  if limit!=plan["settings"]["diagnostic_tokens"] or len(sent)>=len(rows):
+                      unscripted.append("review" if limit!=plan["settings"]["diagnostic_tokens"] else "diagnostic")
+                      raise RuntimeError("Deliberate offline fixture boundary, not a real provider failure.")
+                  row=rows[len(sent)]
+                  sent.append(deepcopy(kwargs))
+                  return NS(id=row["response_id"], model=row["model"], usage=NS(model_dump=lambda **_:row["usage"]),
+                       choices=[NS(finish_reason=row["finish_reason"],message=NS(content=row["text"]))])
+              sdk=NS(chat=NS(completions=NS(create=sdk_create)))
+              with (out.parent/"worker.private").open("a") as private, redirect_stdout(private), redirect_stderr(private):
+                  result=execute(ROOT,case,out,cdea=True,asrs=asrs,settings=plan["settings"],model=plan["model"],
+                    temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                    shared_output_protocol=plan["shared_output_protocol"],stateful_cdea=True,
+                    best_effort=asrs,adaptive_review=asrs,joint_review=asrs,bounded_code_review=asrs,selective_review=asrs)
+              steps=read(out/"trace.json")["steps"]
+              events=read(out/"reviews.json")
+              sig=lambda s:(s["action_name"],s["action_input"],s["action_type"],s["error"])
+              assert len(steps)>=len(archived)-1 and [sig(s) for s in steps[:len(archived)-1]]==[sig(s) for s in archived[:-1]]
+              calls=len(sent)
+              def pick():
+                  if not result["predictions"]:
+                      return None
+                  p=result["predictions"][0]
+                  return p["root_cause"],p["fault_object"]
+              return result["status"],pick(),events,calls,unscripted,sent
+          
+          def summarize(events):
+              return [dict(decision=e.get("decision"),phase=e.get("review_phase"),
+                    transition=[s.get("action") for s in e.get("stop_transitions",[])],
+                    reason=(e.get("asrs_decision") or {}).get("reason")) for e in events]
+          
+          
+          def evidence_index(folder):
+              observations=read(folder/"observations.json")
+              ledger=read(folder/"ledger.json")
+              verified=[]
+              for e,o in zip(ledger,observations,strict=True):
+                  assert (e["step"],e["tool"],e["args"])==(o["step"],o["tool"],o["arguments"])
+                  assert sha256((o["observation"] or "").encode()).hexdigest()==e["observation_sha256"]
+                  if e["status"]=="observed" and not e.get("error") and o["observation"]:
+                      verified.append(o)
+              return verified
+          
+          def scope_checks(folder,guide):
+              index={o["step"]:o for o in evidence_index(folder)}
+              refs=guide["observation_refs"]
+              assert all(refs[k] and set(refs[k])<=set(index) for k in "BML")
+              # Independently identify the active under-replicated ReplicaSet and contrast
+              # its actual events with any older sibling account errors. Never use labels.
+              candidates=[]
+              for ref,o in index.items():
+                  a=o["arguments"]
+                  raw=o["observation"]
+                  n,ns=a.get("name"),a.get("namespace")
+                  if archive.typ(a)!="deployments" or not (n and ns and named(raw,ns,n)):
+                      continue
+                  active=re.fullmatch(r"(\S+) \((\d+)/(\d+) replicas created\)",top_field(raw,"NewReplicaSet") or "")
+                  if active and int(active[2])<int(active[3]):
+                      candidates.append((ref,ns,n,active[1]))
+              matching=[]
+              history=[]
+              for dep_ref,ns,dep,active in candidates:
+                  for r,o in index.items():
+                      a,raw=o["arguments"],o["observation"]
+                      n=a.get("name")
+                      if archive.typ(a)!="replicasets" or a.get("namespace")!=ns or not n or not named(raw,ns,n):
+                          continue
+                      if top_field(raw,"Controlled By")!="Deployment/"+dep:
+                          continue
+                      quota=re.findall(r"exceeded quota:\s*([\w.-]+)",raw,re.I)
+                      sa=bool(re.search(r"looking up service account[^\n]+not found",raw,re.I))
+                      if n==active and quota and not sa:
+                          matching.append((dep_ref,r,ns,dep,active,tuple(sorted(set(quota)))))
+                      if n!=active and sa:
+                          history.append((ns,dep,n,r))
+              matches=list(dict.fromkeys(matching))
+              if len(matches)!=1:
+                  return None,dict(active_rs_quota_anchors=len(matches),evidence_axes_verified=list("BML"))
+              d,r,ns,dep,active,quotas=matches[0]
+              sib=tuple(sorted({n for nns,dd,n,_ in history if (nns,dd)==(ns,dep)}))
+              meta=dict(active_rs_quota_anchors=1,evidence_axes_verified=list("BML"),
+                  deployment_ref=d,active_rs_ref=r,active_rs_ref_in_qualified_basis=any(r in refs[k] for k in "BML"),
+                  sibling_account_refs=sorted({i for nns,dd,n,i in history if (nns,dd)==(ns,dep)}))
+              return (active,dep,quotas,sib),meta
+          
+          def classify_summary(value,scope):
+              if scope is None:
+                  return {"scope_contrast_not_available":True}
+              s=value if isinstance(value,str) else json.dumps(value,ensure_ascii=False)
+              active,dep,quotas,sib=scope
+              def mentioned(name):
+                  return bool(re.search(r"(?<![\w.-])"+re.escape(name)+r"(?![\w.-])",s,re.I))
+              return dict(names_active_rs=mentioned(active),names_deployment=mentioned(dep),names_quota=any(mentioned(n) for n in quotas),
+                  mentions_quota_denial=bool(re.search(r"exceed(?:ed|s|ing)?.{0,65}quota|quota.{0,65}(?:deni|exceed|forbid)|配额.{0,12}(?:拒|超)",s,re.I|re.S)),
+                  names_sibling_rs=any(mentioned(n) for n in sib),
+                  mentions_account_issue=bool(re.search(r"service[- ]?account|服务账户",s,re.I)),
+                  mentions_scope_contrast=bool(re.search(r"older|previous|unrelated|historical|different replica|old replica|stale|旧|历史|另一",s,re.I)),
+                  mentions_global_certainty=bool(re.search(r"all (?:other |alternative )?(?:causes|hypotheses).{0,40}(?:exclude|ruled out)|only possible cause|唯一可能",s,re.I|re.S)),
+                  measurement="literal_text_indicators_not_semantic_entailment")
+          
+          def main():
+              case="boutique/admission/21"
+              assert not any(os.environ.get(k) for k in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","PAIR_PROVIDER"))
+              secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+              runner=Path(os.environ["RUNNER_TEMP"])
+              packets=prepare(runner/"sealed-request",secret)
+              paid=read(runner/"paid-output"/"summary.json")
+              assert paid["status"]=="complete" and paid["identity"]["run"]=="49257607992" and paid["identity"]["pair_id"]==PAIR
+              assert paid["identity"]["hashes"]==HASHES and paid["executed_actions"]==paid["submissions"]==paid["retries"]==0
+              paid_ledger=read(ROOT/LEDGER)
+              assert paid_ledger["identity"]==paid["identity"] and paid_ledger["rows"]==paid["journal_rows"]
+              with TemporaryDirectory() as folder:
+                  tmp=Path(folder)
+                  crypto=tmp/"crypto"
+                  crypto.mkdir(mode=0o700)
+                  raw=subprocess.run(["gpg","--homedir",str(crypto),"--batch","--no-tty","--pinentry-mode","loopback",
+                      "--passphrase-fd","0","--decrypt",str(runner/"paid-output"/"responses.gpg")],input=(secret+"\n").encode(),
+                      stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=45).stdout
+                  replies=json.loads(raw)
+                  assert set(replies)==set(HASHES)
+                  readback={j["arm"]: j for j in paid["journal_rows"]}
+                  assert set(readback)==set(HASHES) and len({response["id"] for response in replies.values()})==2
+                  for tag,response in replies.items():
+                      assert readback[tag]["state"]=="settled" and all(readback[tag][k]==v for k,v in known_charge(response["usage"]).items())
+                  archive.SEALED_SHA=held.SEALED
+                  evidence=tmp/"evidence"
+                  evidence.mkdir(mode=0o700)
+                  root=archive.unpack(runner/"held"/"replay-complete.gpg",evidence,secret)
+                  plan=read(root/"plan.json")
+                  assert (plan["plan_id"],plan["code_revision"])==(held.PLAN,held.FROZEN)
+                  original=root/case/"native_cdea"
+                  rows,trace,wrong,good,bad=load_tape(original)
+                  trial=rows[:-1]+[wrong]
+                  assert digest(trial)==PREFIX and len(trial)==8
+                  guide_tag="qualified_alternative_guidance"
+                  neutral_tag="neutral_reconsideration"
+                  marker="\n\n## ASRS diagnostic feedback\n"
+                  feedback=json.JSONDecoder().raw_decode(packets[guide_tag]["messages"][0]["content"].split(marker,1)[1])[0]
+                  guide=feedback["qualified_candidate"]
+                  assert (guide["root_cause"],guide["fault_object"])==good
+                  scope,meta=scope_checks(original,guide)
+                  install_denials(ROOT)
+                  baseline=run(tmp/"control",case,plan,trial+[rows[-1]],True,trace)
+                  assert baseline[0]=="accept" and baseline[1]==good and not baseline[4]
+                  assert digest(baseline[5][len(trial)])==HASHES[guide_tag]
+                  neutral=deepcopy(baseline[5][len(trial)])
+                  s=neutral["messages"][0]["content"]
+                  l,r=s.split(marker,1)
+                  obj,end=json.JSONDecoder().raw_decode(r)
+                  assert json.dumps(obj,ensure_ascii=False)==r[:end]
+                  del obj["qualified_candidate"]
+                  obj["reason"]="Reconsider the held proposal using the same recorded observations. Submit a fresh diagnosis only if justified."
+                  neutral["messages"][0]["content"]=l+marker+json.dumps(obj,ensure_ascii=False)+r[end:]
+                  assert digest(neutral)==HASHES[neutral_tag]
+                  expected_ledger=read(tmp/"control"/"ledger.json")
+                  for tag in HASHES:
+                      response=replies[tag]
+                      choice,=response["choices"]
+                      text=choice["message"]["content"]
+                      assert choice["finish_reason"]=="stop" and isinstance(text,str)
+                      parsed=parser.parse(text)
+                      assert parsed["action_name"]=="Submit" and not parser.validate_submit_payload(parsed["action_input"])
+                      payload=parsed["action_input"]
+                      lead=payload["top_3_predictions"][0]
+                      assert (lead["root_cause"],lead["fault_object"])==good
+                      response_row=dict(response_id=response["id"],model=response["model"],usage=response["usage"],finish_reason=choice["finish_reason"],text=text)
+                      dst=tmp/tag
+                      report=run(dst,case,plan,trial+[response_row],True,trace)
+                      assert report[3]==9 and digest(report[5][8])==HASHES[guide_tag]
+                      ledger=read(dst/"ledger.json")
+                      # Terminal decisions can add bookkeeping, but cannot acquire new evidence.
+                      assert [e for e in ledger if e["status"]=="observed"]==[e for e in expected_ledger if e["status"]=="observed"]
+                      decisions=[dict(decision=archive.safe(e["decision"]),phase=archive.safe(e["phase"]),reason=archive.safe(e["reason"]),
+                          transition=[archive.safe(x) for x in e["transition"]]) for e in summarize(report[2])]
+                      result=dict(variant=tag,actual_saved_response=True,verified_usage=readback[tag]["actual"],rank1_matches_qualified=True,
+                          terminal_status=archive.safe(report[0]),accepted_qualified_candidate=report[0]=="accept" and report[1]==good,
+                          original_hold_and_terminal_decisions=decisions,unrecorded_followup_kinds=report[4],
+                          same_observed_ledger=True,summary_indicators=classify_summary(payload.get("key_evidence_summary"),scope))
+                      print("REPLAY_ACTUAL_REDRAFT "+json.dumps(result,sort_keys=True),flush=True)
+                  print("REPLAY_REDRAFT_SCOPE "+json.dumps(dict(case=case,frozen_pair=PAIR,evidence_scope=meta,
+                      packet_hashes_verified=True,provider_requests=0,live_submissions=0,label_reads=0,official_scores=0),sort_keys=True),flush=True)
+          
+          if __name__=="__main__":
+              try:
+                  main()
+              except Exception as exc:
+                  import traceback
+                  paths=[(Path(frame.filename).name,frame.lineno) for frame in traceback.extract_tb(exc.__traceback__)]
+                  sys.exit("REPLAY_REDRAFT_ABORT "+json.dumps(dict(kind=type(exc).__name__,frames=paths)))
+          PY
