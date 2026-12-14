@@ -1,0 +1,33 @@
+name: Verify encrypted response escrow before billing settlement
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-provider-reply-escrow-offline.yml']
+permissions:
+  contents: read
+env:
+  CDEA_PROVIDER_SECRET: ''
+  CDEA_LEDGER_TOKEN: ''
+  RCA_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  OPENAI_API_KEY: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '16606350ed9220ef91c2b4233354e015a3cbd78d' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test evidence retention without relaxing billing or replaying the live trial
+        run: |
+          set -eu
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
+          export PYTHONPATH=research/rca_evidence/preflight
+          python -m unittest discover -v -s research/rca_evidence/preflight -p 'test_provider_reply_escrow.py'
+          printf 'ASRS_ESCROW_OFFLINE provider_calls=0 historical_ledger_untouched=true\n'
