@@ -1,6 +1,1 @@
-{
-  "version": 1,
-  "limit": 30000000,
-  "expires": "owner_stop_or_cumulative_cap",
-  "batches": []
-}
+{"batches": [{"arms": [], "identity": {"attempt": 1, "expected_arms": 6, "limit": 30000000, "plan": "ab0fd40467a664a9b11a1e91b14a4116c9787653f37a6e7ca5da2d29510afe16", "run": "49280785743"}, "rows": []}], "expires": "owner_stop_or_cumulative_cap", "limit": 30000000, "version": 1}
