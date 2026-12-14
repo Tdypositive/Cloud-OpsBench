@@ -1,0 +1,160 @@
+name: Check real evidence-bound submit controls without a model
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-format-recovery-native-submit-controls.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  evidence-controls:
+    if: github.run_attempt == 1 && github.event.before == 'eb755aeb6f38bb9ca3842db9f183d2926524125a' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: format-recovery-pair-result
+          run-id: '49253665849'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pair
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49162267141'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/negative
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49176797300'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/positive
+      - name: Reconstruct both original evidence prefixes and evaluate the native submit gate
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from contextlib import redirect_stdout
+          from hashlib import sha256
+          import json, os, subprocess
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as NS
+          from native_main_experiment import ROOT
+          from native_treatment import execute
+          from cdea_online_state import MARKER
+          from overnight_prefix_probe import install_denials
+          from overnight_pair_readback import audit, SEALED, PLAN, FROZEN, read
+          import overnight_joint_real_prefix as positive
+          from format_recovery_pair_once import known_charge, PAIR
+
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runner=Path(os.environ["RUNNER_TEMP"])
+          seal=runner/"pair"
+          summary=read(seal/"summary.json")
+          assert summary["status"]=="complete" and summary["identity"]["pair_id"]==PAIR
+          assert summary["executed_actions"]==summary["submissions"]==summary["retries"]==0
+
+          def tape(folder):
+              replies=[json.loads(line) for line in (folder/"model.jsonl").read_text().splitlines()]
+              steps=read(folder/"trace.json")["steps"]
+              assert len(replies)==len(steps) and all(r["status"]=="received"
+                     and r["prompt"]==s["prompt"]
+                     and r["prompt_sha256"]==sha256(s["prompt"].encode()).hexdigest()
+                     for r,s in zip(replies,steps,strict=True))
+              return replies,steps
+
+          def criteria(case,out,plan,rows,expected):
+              calls=[]
+              stopped=[]
+              def mock(**kw):
+                  assert kw["model"]==plan["model"] and kw["temperature"]==plan["temperature"]
+                  limit=kw.get("max_tokens",kw.get("max_completion_tokens"))
+                  if limit!=plan["settings"]["diagnostic_tokens"] or len(calls)>=len(rows):
+                      stopped.append("unseen_review" if limit!=plan["settings"]["diagnostic_tokens"] else "unseen_diagnostic")
+                      raise RuntimeError("No archived reply for this step; offline boundary.")
+                  reply=rows[len(calls)]
+                  calls.append(kw["messages"][0]["content"])
+                  return NS(id=reply["response_id"],model=reply["model"],usage=NS(model_dump=lambda **_:reply["usage"]),
+                      choices=[NS(finish_reason=reply["finish_reason"],message=NS(content=reply["text"]))])
+              sdk=NS(chat=NS(completions=NS(create=mock)))
+              with (out.parent/"native.private").open("a") as f,redirect_stdout(f):
+                  result=execute(ROOT,case,out,cdea=True,asrs=True,settings=plan["settings"],
+                      model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                      shared_output_protocol=plan["shared_output_protocol"],stateful_cdea=True,
+                      best_effort=True,adaptive_review=True,joint_review=True,bounded_code_review=True,selective_review=True)
+              events=read(out/"reviews.json")
+              steps=read(out/"trace.json")["steps"]
+              def act(step):
+                  return (step["action_type"],step["action_name"],step["action_input"],step["error"])
+              assert len(calls)==len(rows) and [act(s) for s in steps[:len(expected)]]==[act(s) for s in expected]
+              return result,events,calls,stopped
+
+          def summarize(events):
+              def one(event):
+                  gate=event.get("asrs_decision") or {}
+                  return dict(decision=event.get("decision"),verification=event.get("verification"),
+                              gate=gate.get("reason"),terminal=gate.get("terminal_status"),
+                              closure=event.get("evidence_state"),numbered=event.get("review_phase"))
+              return [one(e) for e in events]
+
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              capsule=subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback",
+                  "--passphrase-fd","0","--decrypt",str(seal/"responses.gpg")],input=(secret+"\n").encode(),
+                  stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=45).stdout
+              raw=json.loads(capsule)["with_recovery"]
+              recorded=next(r for r in summary["journal_rows"] if r["arm"]=="with_recovery")
+              assert known_charge(raw["usage"])["actual"]==recorded["actual"] and raw["choices"][0]["finish_reason"]=="stop"
+              for name in ("negative","positive"):
+                  (d/name).mkdir(mode=0o700)
+              audit.SEALED_SHA=SEALED
+              neg=audit.unpack(runner/"negative"/"replay-complete.gpg",d/"negative",secret)
+              nplan=read(neg/"plan.json")
+              assert nplan["plan_id"]==PLAN and nplan["code_revision"]==FROZEN
+              audit.SEALED_SHA=positive.SEALED
+              pos=audit.unpack(runner/"positive"/"replay-complete.gpg",d/"positive",secret)
+              pplan=read(pos/"plan.json")
+              assert pplan["plan_id"]==positive.PLAN and pplan["code_revision"]==positive.FROZEN
+              neg_case="boutique/performance/24"
+              nrows,nsteps=tape(neg/neg_case/"native_cdea")
+              assert nsteps[6]["action_name"]=="GetServiceDependencies" and nsteps[7]["action_type"]=="invalid"
+              nrows=nrows[:8]+[dict(response_id=raw["id"],model=raw["model"],usage=raw["usage"],
+                    finish_reason="stop",text=raw["choices"][0]["message"]["content"])]
+              pos_case="boutique/admission/41"
+              posdir=pos/pos_case/"native_cdea"
+              prows,psteps=tape(posdir)
+              assert psteps[-1]["action_type"]=="submit"
+              install_denials(ROOT)
+              nr,ne,ncalls,nb=criteria(neg_case,d/"neg-out",nplan,nrows,nsteps[:8])
+              frame=nr["online_evidence"]["frames"][8]
+              assert frame["projection"] in ncalls[8]
+              obj=json.JSONDecoder().raw_decode(frame["projection"][len(MARKER):])[0]
+              gaps={gap for row in obj["synthesis_format_recovery"]["unresolved"] for gap in row["gaps"]}
+              assert gaps=={"path_scoped_network_delay","path_scoped_packet_loss_rate","executed_request_path"}
+              pr,pe,pcalls,pb=criteria(pos_case,d/"pos-out",pplan,prows,psteps[:-1])
+              pm=read(posdir/"result.json")
+              ngood=bool(ne) and nr["status"]!="accept" and not nr["predictions"]
+              pgood=bool(pe) and pr["status"]=="accept" and pr["predictions"]==pm["predictions"] and not pb
+              print("REAL_SUBMIT_CONTROLS "+json.dumps(dict(negative=neg_case,negative_pass=ngood,
+                    negative_status=nr["status"],negative_decisions=summarize(ne),negative_provider_boundary=nb,
+                    negative_static_topology_did_not_close_gaps=True,
+                    positive=pos_case,positive_pass=pgood,positive_status=pr["status"],positive_decisions=summarize(pe),
+                    positive_provider_boundary=pb,benchmark_labels_read=0,provider_requests=0,official_score_created=False)),flush=True)
+              assert ngood and pgood
+          PY
