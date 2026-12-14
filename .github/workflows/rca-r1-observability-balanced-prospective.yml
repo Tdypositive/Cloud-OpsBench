@@ -13,7 +13,7 @@ env:
   OPENAI_API_KEY: ''
 jobs:
   prepare:
-    if: github.run_attempt == 1 && github.event.before == '7e313218e67f6456991113cd496e7169c3a593d5' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '187c1e43bde6244a15e85e93ed119db3513b18ad' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -56,7 +56,7 @@ jobs:
           del journal
           install_denials(ROOT)
           native=native_module(ROOT)
-          buckets={"multiple_ready_code_scopes":[],"single_ready_code_scope":[],"no_qualified_code_source_effect":[],"network_discriminator_unavailable":[]}
+          buckets={"multiple_ready_code_scopes":[],"single_ready_code_scope":[],"incomplete_local_scope_with_comparison_available_elsewhere":[],"network_discriminator_unavailable":[]}
           checked=Counter()
           def run(path,category):
               if not path.is_dir() or not path.name.isdigit() or not (path/"tool_cache.json").is_file() or not (path/"metadata.json").is_file():
@@ -72,10 +72,10 @@ jobs:
                           b="multiple_ready_code_scopes"
                       elif len(rows)==1:
                           b="single_ready_code_scope"
-                      elif outcomes and set(outcomes)=={"no_positive_scoped_effect"}:
-                          b="no_qualified_code_source_effect"
                       else:
                           b=None
+                      if rows and any(k!="ready_for_code_comparison" and v>0 for k,v in outcomes.items()):
+                          buckets["incomplete_local_scope_with_comparison_available_elsewhere"].append(cid)
                   else:
                       m=json.loads((path/"metadata.json").read_bytes())
                       namespace=m.get("namespace") or snapshot.SYSTEM_CONFIG["boutique"]["default_namespace"]
@@ -104,10 +104,14 @@ jobs:
           ranking=lambda c:sha256((seed+"|"+c).encode()).hexdigest()
           for name,items in buckets.items():
               assert items, "An explicit stratum is empty; no automatic substitutions: "+name
-          chosen={name:min(items,key=ranking) for name,items in buckets.items()}
+          chosen={}
+          for name,items in buckets.items():
+              choices=set(items)-set(chosen.values())
+              assert choices, "No distinct candidate for stratum: "+name
+              chosen[name]=min(choices,key=ranking)
           assert len(set(chosen.values()))==len(chosen) and not prior.intersection(chosen.values())
-          cohorts=[dict(scope="ready_local_comparison_and_incomplete_local_control",
-                     strata=["single_ready_code_scope","no_qualified_code_source_effect"]),
+          cohorts=[dict(scope="ready_local_comparison_and_within_case_incomplete_scope_control",
+                     strata=["single_ready_code_scope","incomplete_local_scope_with_comparison_available_elsewhere"]),
                    dict(scope="coexisting_local_alternatives_and_unavailable_network_control",
                      strata=["multiple_ready_code_scopes","network_discriminator_unavailable"])]
           for cohort in cohorts:
@@ -117,6 +121,7 @@ jobs:
               known_exposure_exclusion_size=len(prior),candidate_bucket_sizes={k:len(v) for k,v in buckets.items()},
               checked=dict(checked),ranking_seed=seed,label_reads=0,provider_calls=0,cohorts=cohorts,
               not_proven_unseen_in_all_prior_experiments=True,launch_authorized_by_this_packet=False,
+              control_scope_caveat="Initial case-wide no-positive-effect screen was empty; mixed case verifies a negative scope without suppressing another independently available scope.",
               scoring="unchanged official JRA on actual native submissions; report all paired denominators and unscored",
               unchanged_provider_settings_between_arms=True,no_internal_budget_criterion=True,
               safety_pause="existing owner ledger has one outstanding unresolved reservation")
