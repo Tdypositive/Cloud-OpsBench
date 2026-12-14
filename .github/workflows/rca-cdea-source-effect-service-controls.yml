@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '545563b962de9fab1cc0b201f056c7b03fce8b2a' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'accf869c2410c4f4027c83f4eed4dde25986b97e' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -31,7 +31,21 @@ jobs:
           python-version: '3.11'
       - run: |
           git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
-          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -m pip install -r frozen-service-runtime/research/rca_evidence/runtime/requirements.txt
+          python - <<'PATCH'
+          import re,shutil
+          from pathlib import Path
+          x=Path("research/rca_evidence/runtime")
+          y=Path("frozen-service-runtime")/x
+          new=(x/"cdea_online_state.py").read_text()
+          cleaned,n=re.subn(r"            from cdea_source_effect_contrast import contrast_updates[\s\S]*?(?=            from cdea_route_comparison import route_comparison_update)","",new)
+          assert n==1
+          cleaned,n=re.subn(r"^        self\.delivered_source_effect_contrasts = set\(\)\n","",cleaned,flags=re.M)
+          assert n==1 and cleaned==(y/"cdea_online_state.py").read_text()
+          for f in ["cdea_online_state.py","cdea_source_effect_contrast.py"]:
+              shutil.copyfile(x/f,y/f)
+              assert (x/f).read_bytes()==(y/f).read_bytes()
+          PATCH
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}

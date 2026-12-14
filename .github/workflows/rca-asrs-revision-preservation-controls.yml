@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == 'f0f18b6fdb55d4a73bfeb23b455fed5e1a9c05bc' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'accf869c2410c4f4027c83f4eed4dde25986b97e' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
@@ -47,7 +47,19 @@ jobs:
           python-version: '3.11'
       - run: |
           git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
-          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -m pip install -r frozen-service-runtime/research/rca_evidence/runtime/requirements.txt
+          python - <<'PATCH'
+          import shutil
+          from pathlib import Path
+          from hashlib import sha1
+          x=Path("research/rca_evidence/runtime/native_feedback.py")
+          y=Path("frozen-service-runtime")/x
+          z=y.read_bytes()
+          assert sha1(b"blob "+str(len(z)).encode()+b"\x00"+z).hexdigest()=="6f74d01258d63e37b401b2b1a9bebd6f90b62c8f"
+          assert "def packet_bound_repair(" in x.read_text()
+          shutil.copyfile(x,y)
+          assert x.read_bytes()==y.read_bytes()
+          PATCH
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -172,13 +184,4 @@ jobs:
                   line("ASRS_FORMAT_PRESERVATION",dict(case=case,exact_requests=len(used),
                       native_and_automatic_receipts_identical=True,result_unchanged=True,native_status=want,
                       extra_repair_context=False,provider_calls=0,official_rescore=False))
-          PY          import shutil
-          from pathlib import Path
-          x=Path("research/rca_evidence/runtime/native_feedback.py")
-          y=Path("frozen-service-runtime")/x
-          z=y.read_bytes()
-          from hashlib import sha1
-          assert sha1(b"blob "+str(len(z)).encode()+b"\x00"+z).hexdigest()=="6f74d01258d63e37b401b2b1a9bebd6f90b62c8f"
-          assert "def packet_bound_repair(" in x.read_text()
-          shutil.copyfile(x,y)
           PY
