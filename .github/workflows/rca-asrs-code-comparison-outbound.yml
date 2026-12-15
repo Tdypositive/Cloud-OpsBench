@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.event.before == 'b1ef29c999ff2a4ad6b360e4efcc0ee1d4f6ea1d' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'a1bc1765bfa588a831beff8373361bd3046b793f' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -173,7 +173,7 @@ jobs:
                               continue
                           sources=packet.get("sources") or []
                           effects=packet.get("effects") or []
-                          app=event["lead_candidate"]["fault_object"].partition("@app/")[2]
+                          app=event["lead_candidate"]["fault_object"].removeprefix("app/")
                           output.append(dict(schema=schema,source_count=len(sources),same_application=packet.get("app")==app,
                                source_refs=sorted(s.get("ref") for s in sources),
                                plain_effect_count=len(effects),
@@ -408,6 +408,12 @@ jobs:
                          probe(runtime,native,case,path,meta,ns,registry,first_steps,hist,event,"partial_with_native_read"),
                          probe(runtime,native,case,path,meta,ns,registry,at_completion,hist,event,"complete_before_fixed_draft"),
                          probe(runtime,native,case,path,meta,ns,registry,list(ledger.steps),hist,event,"complete_with_real_scoped_logs")]
+                      assert not experiments[0]["review"] and not experiments[1]["review"]
+                      assert experiments[1]["transitions"][-1]=="redraft"
+                      for verdict,count in zip(experiments[2:],(2,5),strict=True):
+                          wire,= [q for q in verdict["review"] if q.get("schema")=="code_comparison_v2"]
+                          assert wire["same_application"] and wire["source_count"]==3 and wire["positive_effect_count"]==count
+                          assert verdict["BMLX"]["X"]=="unknown" and verdict["provider_calls"]==0
                       emit("ASRS_CODE_OUTBOUND",dict(case=case,experiments=experiments,official_score=False))
                       out.update(runtime_tools_executed=tools.calls,after_first_draft=actual,before_source=before_source,
                           after_source=after_source,channels=channels,after_channels=final,
