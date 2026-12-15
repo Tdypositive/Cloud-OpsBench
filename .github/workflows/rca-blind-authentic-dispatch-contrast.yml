@@ -1,4 +1,4 @@
-name: Compare native CDEA dispatch at frozen blind evidence boundaries
+name: Isolate the remaining CDEA gate after a frozen bound source batch
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
@@ -14,7 +14,7 @@ env:
   CDEA_LEDGER_TOKEN: ''
 jobs:
   offline:
-    if: github.run_attempt == 1 && github.event.before == 'f88f5c87c79df7ddd379dfb7f8798ff5a16a42a5' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'e3e3afbffce9b13db050eb90d6ba2c78d4d7c45c' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -68,7 +68,8 @@ jobs:
           from native_treatment import execute
           from observation_helpers import action_key,response_status
           from code_semantic_review import effect_context
-          from asrs_code_defect import app_binding
+          from asrs_code_defect import app_binding,code_conditions,CAUSES
+          from native_semantic_acquisition import scoped_effect_inquiries
           from performance_code_scope import ledger_source_scope
           H=lambda x:hashlib.sha256(x).hexdigest()
           sha=lambda v:H((v or "").encode())
@@ -299,6 +300,69 @@ jobs:
                       return dict(read_observed=response_status(bound)=="observed" and not r.get("error"),
                                   typed_scope_delta=bool({x for x in ta-a if x[-1]==-1 and (not scope_app or x[0]==scope_app)}),
                                   comparison_completed=bool(tb-b),local_ml_delta=bool(tc-c))
+                  def source_followup(current,ns,registry):
+                      l=current["l"]
+                      source_apps=sorted({e["args"].get("app_name") for e in current["dispatch"]
+                                          if e["tool"]=="GetSourceCode" and e["status"]=="observed" and not e.get("error")})
+                      events=[]
+                      for app in source_apps:
+                          if not isinstance(app,str) or not app:
+                              continue
+                          def assessment(ledger,app):
+                              b,_=app_binding(ledger,app)
+                              scope=ledger_source_scope(ledger,app)
+                              ef=effect_context(ledger,app)
+                              return dict(binding=b.verdict.value,source_status=scope["status"],source_count=len(scope["source_refs"]),
+                                          listed_count=scope.get("listed_count"),effect_status=ef["status"],
+                                          typed_effects=sum(bool(x.get("effect_eligible") and x.get("compatible_code_causes")) for x in ef["effects"]),
+                                          complete_comparison=b.verdict.value=="supported" and scope["status"]=="all_listed_sources_observed"
+                                                  and ef["status"]=="positive_scoped_effect")
+                          before=assessment(l,app)
+                          seen={action_key(e["tool"],e["args"]) for e in l.entries}
+                          after_plan=affordances(l,registry)  # Same current all-production plan.
+                          offered=set()
+                          for cause in sorted(CAUSES):
+                              _,details=code_conditions(l,dict(root_cause=cause,fault_object="app/"+app),observable=True)
+                              for o in details.get("next_checks",[]):
+                                  a=validated_arguments(o["tool"],o["arguments"],registry,ns)
+                                  if a and (a.get("app_name")==app or a.get("service_name")==app or a.get("name")==app or o["tool"]=="GetAlerts"):
+                                      offered.add((o["tool"],json.dumps(a,sort_keys=True)))
+                          offers={}
+                          for tool,key in sorted(offered):
+                              a=json.loads(key)
+                              if not allowed(tool,a) or not name_scope(a,l) or action_key(tool,a) in seen:continue
+                              if tool not in {"GetAppYAML","DescribeResource","GetAlerts","GetErrorLogs","GetRecentLogs"}:
+                                  continue
+                              if tool=="DescribeResource" and a.get("resource_type") not in {"deployment","deployments"}:
+                                  continue
+                              offers[action_key(tool,a)]=(tool,a)
+                          report=dict(before=before,conditional_verifier_offers=sorted(o[0] for o in offers.values()),
+                                      current_plan_overlap=sorted(o[0] for k,o in offers.items() if k in after_plan),
+                                      current_next_plan=sorted(ch.tool for ch,a in after_plan.values()),
+                                      fresh_optional_current_effect_paths=sum(len(v) for v in scoped_effect_inquiries(l)))
+                          # Test no more than one missing conditional path from the frozen preceding
+                          # validator. Prefer identity if absent, else same-app error summaries to
+                          # generic logs; this order is fixed before observing any return.
+                          order={"GetAppYAML":0,"DescribeResource":1,"GetAlerts":2,"GetErrorLogs":3,"GetRecentLogs":4}
+                          absent=[(tool,a) for key,(tool,a) in offers.items() if key not in after_plan]
+                          if absent:
+                              tool,args=min(absent,key=lambda row:(order[row[0]],json.dumps(row[1],sort_keys=True)))
+                              with redirect_stdout(StringIO()):
+                                  result=native.ToolExecutor(registry).execute(tool,args)
+                              raw=result.get("observation")
+                              report["test_read"]=dict(tool=tool,observed=response_status(raw)=="observed" and not result.get("error"))
+                              n=min(0,*(e["step"] for e in l.entries))-1
+                              follow=display(l.steps,ns)
+                              follow.append(NS(step_id=n,action_type="tool",action_name=tool,action_input=args,observation=raw,error=result.get("error")))
+                              report["after"]=assessment(follow,app)
+                              report["absolute_local_progress"]={
+                                  "binding_met":before["binding"]!="supported" and report["after"]["binding"]=="supported",
+                                  "typed_effect":report["after"]["typed_effects"]>before["typed_effects"],
+                                  "comparison_opened":not before["complete_comparison"] and report["after"]["complete_comparison"]}
+                              if report["test_read"]["observed"] and "case" in report:
+                                  raise Guard("private case identifier must not be emitted")
+                          events.append(report)
+                      return events
                   for i,(case,group) in enumerate(picked,1):
                       cat=case.split("/")[1]
                       path=ROOT/"benchmark"/case
@@ -335,7 +399,9 @@ jobs:
                                   choice,args=qualified[0]
                                   alt=alt_observation(withheld["l"],choice,args,registry,ns)
                                   alt.update(tool=choice.tool,role=classify(choice))
-                              a=current["dispatch"]
+                              for report in source_followup(current,ns,registry):
+                              print("BLIND_CDEA_POST_BATCH "+json.dumps(dict(slot=i,category=cat,group=group,**report)))
+                          a=current["dispatch"]
                               cur=dict(tools=[e["tool"] for e in a],successful=sum(e["status"]=="observed" and not e.get("error") for e in a),
                                   typed_delta=len(current["typed_delta"]),complete_local_comparison_delta=len(current["comparison_delta"]),
                                   ml_delta=len(current["mechanism_delta"]),exact_delivered=len(a))
