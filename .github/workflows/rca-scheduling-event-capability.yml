@@ -13,7 +13,7 @@ env:
   RCA_OVERNIGHT_LEDGER: ''
 jobs:
   replay:
-    if: github.run_attempt == 1 && github.event.before == 'bad945928efbe895d5c1969cb5f279b9c546948d' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'd3887b9a8102c1acbe6ef5ce1aa8846970707eed' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -109,7 +109,7 @@ jobs:
               r=native.ToolExecutor(registry).execute("GetResources",args)
               value=r.get("observation")
               status="error" if r.get("error") else response_status(value)
-              lines=(value or "").splitlines()
+              lines=(value or "").splitlines() if isinstance(value,str) else []
               matches=[l for l in lines if "FailedScheduling" in l and
                        re.search(r"(?<![a-zA-Z0-9._-])(?:Pod/|pod/)?"+re.escape(pod_name)+r"(?![a-zA-Z0-9._-])",l)]
               valid_json=None
@@ -126,7 +126,7 @@ jobs:
                           and ident.get("namespace")==ns and item.get("reason")=="FailedScheduling":
                       bound.append((item,ident))
               print("SCHEDULING_EVENT_CAPABILITY "+json.dumps(dict(pod_control_pending=True,
-                  positive_control_failed_scheduling_rows=len(pod["scheduling_events"]),
+                  positive_control_failed_scheduling_rows=len(pod["scheduler_events"]),
                   positive_control_uid_declared=len(uid)==1,registered_schema_accepts_namespace_events=True,
                   snapshot_status=status,returns_text=bool(value),text_named_scheduling_rows=len(matches),
                   structured_named_scheduling_rows=len(bound),structured_uid_bound_rows=sum(len(uid)==1 and
