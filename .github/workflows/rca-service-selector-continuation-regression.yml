@@ -1,0 +1,269 @@
+name: Verify installed native CDEA selector continuation with matched controls
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-service-selector-continuation-regression.yml']
+permissions:
+  contents: read
+env:
+  CDEA_PROVIDER_SECRET: ''
+  CDEA_LEDGER_TOKEN: ''
+  RCA_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  OPENAI_API_KEY: ''
+jobs:
+  prepare:
+    if: github.run_attempt == 1 && github.event.before == 'a2823ea65865e00af2ab4c25fd2e95c598d3c460' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Replay actual read-only Service evidence chains
+        run: |
+          set -eu
+          umask 077
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/preflight:research/rca_evidence/audits
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as S
+          from contextlib import redirect_stdout
+          from io import StringIO
+          import json,os
+          from unittest.mock import patch
+          import cdea_selector_continuation as continuation
+          from diagnostic_isolation_probe import metadata_canary
+          from paired_cdea_development import install_denials
+          from native_baseline import native_module
+          from native_main_experiment import ROOT,case_fingerprint
+          from evidence_ledger import EvidenceLedger
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from snapshot_read_plan import snapshot_read_plan
+          from asrs_workload import SELECTOR,PORT,PROTOCOL,service_inventory_refs
+          from asrs_bounded import graded_decide
+          from adapters import engine
+          from adaptive_intervention import layered_decide, run_ordinary_acquisition
+          from cdea_online_state import OnlineLedger
+          from native_cdea_acquisition import NativeCDEA
+          from native_treatment import ChargedNativeTools
+          assert not any(os.getenv(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET","CDEA_LEDGER_TOKEN"))
+          # Distinct development snapshots, never the frozen code/performance prospective set.
+          j=json.loads((ROOT/".github/rca-pilot-ledger/continuous-20261214-1953.json").read_bytes())
+          excluded={a["pair"][0] for b in j["batches"] for a in b["arms"]}
+          excluded|={f"boutique/service/{x}" for x in (17,18,20,22,25,32,53,54)}
+          seed="rca_native_service_path_development_20261214_v1"
+          cases=sorted(("boutique/service/"+p.name for p in (ROOT/"benchmark/boutique/service").iterdir()
+                       if p.is_dir() and p.name.isdigit() and (p/"metadata.json").is_file()
+                       and (p/"tool_cache.json").is_file() and "boutique/service/"+p.name not in excluded),
+                       key=lambda cid:sha256((seed+"|"+cid).encode()).hexdigest())[:2]
+          assert len(cases)==2 and set(cases).isdisjoint(excluded)
+          native=native_module(ROOT)
+          install_denials(ROOT)
+          def emit(key,x):
+              print(key+" "+json.dumps(x,sort_keys=True),flush=True)
+          emit("CDEA_MULTISTEP_FROZEN_DEVELOPMENT",dict(cases=[dict(case=c,sha256=case_fingerprint(ROOT,c))
+               for c in cases],selection="hash_and_known_exclusion_only_not_all_prior_exposure",provider_calls=0))
+          def observe(ledger,executor,tool,args):
+              with redirect_stdout(StringIO()):
+                  ans=executor.execute(tool,args)
+              assert "observation" in ans
+              ref=len(ledger.entries)+1
+              ledger.append(S(step_id=ref,action_type="tool",action_name=tool,action_input=args,
+                              observation=ans["observation"],error=ans.get("error")))
+              return ledger.entries[-1]["status"]=="observed" and not ledger.entries[-1].get("error")
+          for case in cases:
+              path=ROOT/"benchmark"/case
+              summary=[]
+              with metadata_canary(path) as mask:
+                  metadata=json.loads((path/"metadata.json").read_bytes())
+                  ns=metadata.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+                  registry=native.build_tool_registry(native.create_k8s_tools(str(path),
+                      system=native.TOOL_SYSTEM["boutique"],fault_category="service"))
+                  executor=native.ToolExecutor(registry)
+                  first=EvidenceLedger(ns)
+                  args=dict(resource_type="services",namespace=ns)
+                  ok=observe(first,executor,"GetResources",args)
+                  assert ok
+                  names=[]
+                  for line in first.raw(1).splitlines():
+                      fields=line.split()
+                      if fields and (fields[0].isalnum() or "-" in fields[0]):
+                          token=fields[0]
+                          if service_inventory_refs(first,token):
+                              names.append(token)
+                  names=sorted(set(names))
+                  assert 0<len(names)<=32
+                  with engine(ROOT) as runtime:
+                      rules=runtime.component.load_rules()
+                      from runtime.contracts import root_cause_list_str, VALID_NODES, SYSTEM_VALID_SERVICES, SYSTEM_VALID_NAMESPACES
+                      from semantic_candidate_check import public_catalog
+                      system_key=native.TOOL_SYSTEM["boutique"]
+                      catalog=public_catalog(root_cause_list_str,VALID_NODES,SYSTEM_VALID_SERVICES[system_key],SYSTEM_VALID_NAMESPACES[system_key])
+                      for app in names:
+                          if names.index(app)+1 not in ({1,4} if case.endswith("/50") else {1}):
+                              continue
+                          ledger=EvidenceLedger(ns)
+                          ledger.append(first.steps[0])
+                          ok=observe(ledger,executor,"DescribeResource",dict(resource_type="services",namespace=ns,name=app))
+                          proposals=[dict(root_cause=c,fault_object="app/"+app) for c in (SELECTOR,PORT,PROTOCOL)]
+                          proposed=SELECTOR+"@app/"+app
+                          def snapshot():
+                              return evaluate_snapshot_candidates(ledger,proposals,runtime.component,rules,observable=True)
+                          def scoped(rows):
+                              return {c.identity.partition("@")[0]:[c.conditions[k].value for k in "BMLX"]
+                                      for c,_ in rows if c.identity.partition("@")[2]=="app/"+app
+                                      and c.identity.partition("@")[0] in {SELECTOR,PORT,PROTOCOL}}
+                          chain=[]
+                          attempted=set()
+                          before=scoped(snapshot())
+                          dispositions=[]
+                          for _ in range(8):
+                              rows=snapshot()
+                              plan,wire=snapshot_read_plan(rows,proposed,ledger,registry,attempted,None,"cdea",
+                                investigate_competitors=True,include_material_rivals=True,multi_candidate=True,material_only=False)
+                              if not wire:
+                                  break
+                              if wire["tool"] not in {"DescribeResource","GetResources","GetAppYAML"}:
+                                  dispositions.append("other_read_not_in_development_protocol")
+                                  break
+                              assert plan["selected"] not in attempted
+                              attempted.add(plan["selected"])
+                              args=wire["arguments"]
+                              assert args.get("namespace",ns)==ns
+                              current=scoped(rows)
+                              observed=observe(ledger,executor,wire["tool"],args)
+                              e=ledger.entries[-1]
+                              now=scoped(snapshot())
+                              changed=[]
+                              for cand in sorted(set(current)&set(now)):
+                                  for i in (1,2):
+                                      if current[cand][i]==now[cand][i] or now[cand][i] not in {"supported","refuted"}:
+                                          continue
+                                      finding=next(c for c,_ in snapshot() if c.identity==cand+"@app/"+app)
+                                      field=finding.mechanism if i==1 else finding.linkage
+                                      if e["step"] in (field.positive | field.negative):
+                                          changed.append(dict(condition="ML"[i-1],after=now[cand][i],candidate=cand))
+                              chain.append(dict(tool=wire["tool"],resource=args.get("resource_type","manifest"),observed=observed,
+                                                ref=e["step"],sha=e["observation_sha256"],local_axis_changes=changed))
+                              if not observed:
+                                  dispositions.append("tool_return_unavailable")
+                          rows=snapshot()
+                          verdict=scoped(rows)
+                          infos={c.identity.partition("@")[0]:i for c,i in rows if c.identity.partition("@")[2]=="app/"+app}
+                          # This is a local counterwitness for the selector comparison only.
+                          control=infos.get(SELECTOR,{}).get("capture_counterwitness",{})
+                          if case.endswith("/50") and names.index(app)==3:
+                              assert chain and chain[-1]["resource"]=="replicasets" and any(
+                                  d["condition"]=="L" and d["after"]=="supported" for d in chain[-1]["local_axis_changes"])
+                          else:
+                              assert control.get("kind")=="service_selector_matches_bound_backend"
+                          modes=("without_new_hook","installed","foreign","duplicate","conflict","inventory_error","execution_limit")
+                          for variant in modes:
+                              online=OnlineLedger(ns,runtime.component,rules,candidate_catalog=catalog)
+                              history=list(ledger.steps[:1 if variant=="no_service_anchor" else 2])
+                              for step in history:
+                                  online.append(step)
+                              tools=ChargedNativeTools(native.ToolExecutor(registry),64)
+                              acquisition=NativeCDEA(online,tools,registry,runtime.component,rules)
+                              timeline=[]
+                              last_decision=None
+                              dispositions_runtime=[]
+                              if variant=="inventory_error":
+                                  native_execute=tools.executor.execute
+                                  def refused(tool,args):
+                                      if tool=="GetResources" and args.get("resource_type")=="pods":
+                                          return dict(observation=None,error="injected offline tool error",latency=None)
+                                      return native_execute(tool,args)
+                                  tools.executor.execute=refused
+                              for turn in range(2):
+                                  if turn==1 and variant=="foreign_service_after_first_turn":
+                                      other=next(a for a in names if a!=app)
+                                      observe(online,executor,"DescribeResource",dict(resource_type="services",namespace=ns,name=other))
+                                      history.append(online.steps[-1])
+                                      # Native ids count native history only, independently of
+                                      # the automatic receipts. Keep the actual fetched bytes.
+                                      assert history[-1].observation
+                                  planned,_=acquisition._plan()
+                                  n=len(online.entries)
+                                  start_records=len(acquisition.records)
+                                  decision=layered_decide(online,history,previous_intervention=last_decision)
+                                  if variant in {"installed","inventory_error"}:
+                                      acquired=run_ordinary_acquisition(acquisition,history,32,decision)
+                                  else:
+                                      with patch.object(continuation,"finish",return_value=None):
+                                          acquired=run_ordinary_acquisition(acquisition,history,32,decision)
+                                  if turn==0 and variant in {"foreign","duplicate","conflict","execution_limit"}:
+                                      if variant in {"foreign","duplicate","conflict"}:
+                                          other=next(a for a in names if a!=app) if variant=="foreign" else app
+                                          args=dict(resource_type="services",namespace=ns,name=other)
+                                          if variant=="conflict":
+                                              import re
+                                              changed,n_sub=re.subn(r"(?m)^Selector:[^\n]*","Selector: simulated-disagreement=yes",history[1].observation)
+                                              assert n_sub==1 and changed!=history[1].observation
+                                              online.append(S(step_id=len(online.entries)+1,action_type="tool",
+                                                  action_name="DescribeResource",action_input=args,observation=changed,error=None))
+                                              assert any(c["verdict"]=="conflict" for q in online.state["Q"].values()
+                                                         for c in q["conditions"].values())
+                                          else:
+                                              observe(online,executor,"DescribeResource",args)
+                                          history.append(online.steps[-1])
+                                      before=tools.calls
+                                      result=continuation.finish(acquisition,acquired,0 if variant=="execution_limit" else 32)
+                                      dispositions_runtime.append(result)
+                                      assert before==tools.calls
+                                  last_decision=decision
+                                  new=[]
+                                  for e in online.entries[n:]:
+                                      if e["step"]>0:
+                                          continue
+                                      observed=next((z for z in ledger.entries[2:]
+                                          if z["tool"]==e["tool"] and z["args"]==e["args"]),None)
+                                      if observed and e["status"]=="observed":
+                                          assert e["observation_sha256"]==observed["observation_sha256"]
+                                      new.append(dict(ref=e["step"],tool=e["tool"],resource=e["args"].get("resource_type",""),
+                                                      matches_chain_ref=observed["step"] if observed else None,
+                                                      status=e["status"]))
+                                  timeline.append(dict(turn=turn+1,decision=decision["mode"],why=decision["reason"],
+                                      plan=[dict(tool=c.tool,resource=c.arguments.get("resource_type",""),role=c.role,
+                                          typed=bool(c.condition_groups or c.decision_groups or c.competition_groups))
+                                          for c in (planned[1] if planned else [])],
+                                      automatic=new,events=[dict(status=r["status"],trigger=r.get("trigger"))
+                                      for r in acquisition.records[start_records:]]))
+                              assert sum(len(t["automatic"]) for t in timeline)==tools.calls
+                              result=scoped(evaluate_snapshot_candidates(online,proposals,runtime.component,rules,observable=True))
+                              is_positive=case.endswith("/50") and names.index(app)==3
+                              reads=[z for t in timeline for z in t["automatic"]]
+                              if variant=="installed":
+                                  assert [z["matches_chain_ref"] for z in reads]==([3,4,5,6] if is_positive else [3])
+                                  assert result.get(SELECTOR)==(["supported","supported","supported","unknown"] if is_positive
+                                                               else ["unknown"]*4)
+                              if variant=="without_new_hook":
+                                  assert [z["matches_chain_ref"] for z in reads]==[3]
+                              if variant=="inventory_error":
+                                  assert [z["matches_chain_ref"] for z in reads]==([3,4] if is_positive else [3])
+                                  if is_positive:
+                                      assert reads[-1]["status"]=="error" and result.get(SELECTOR)==["unknown"]*4
+                              if variant=="execution_limit" and is_positive:
+                                  assert any(e["status"]=="execution_limit" for t in timeline for e in t["events"])
+                              emit("CDEA_SELECTOR_INSTALLED",dict(case=case,ordinal=names.index(app)+1,variant=variant,
+                                  native_refs=[step.step_id for step in history],timeline=timeline,shadow=dispositions_runtime,
+                                  selector=result.get(SELECTOR),official_score=False,provider_calls=0))
+                          summary.append(dict(ordinal=names.index(app)+1,after_anchor=before,final=verdict,steps=chain,
+                             selector_match_control=control.get("kind")=="service_selector_matches_bound_backend",
+                             dispositions=dispositions))
+              assert mask["label_read_attempts"]==mask["prompt_requests"]==mask["canary_leaks"]==0
+              positives=[r for r in summary if any(x["local_axis_changes"] for x in r["steps"])]
+              controls=[r for r in summary if r["selector_match_control"]]
+              emit("CDEA_MULTISTEP_NATIVE_CASE",dict(case=case,scopes=len(summary),scopes_with_local_axis_change=len(positives),
+                   scopes_with_selector_counterwitness=len(controls),planned_snapshot_reads=sum(len(r["steps"]) for r in summary),
+                   first_positive=positives[0] if positives else None,first_selector_control=controls[0] if controls else None,no_model_calls=True,
+                   no_label_access=True,all_tool_returns_from_snapshot=True,no_official_scoring=True,
+                   fixed_seed_not_a_holdout=True,scope="native_validators_and_snapshot_read_planner_not_end_to_end_cdea"))
+          PY

@@ -192,6 +192,8 @@ class NativeCDEA:
             from cdea_creation_contrast import finish as finish_creation
             finish_route(self,read,remaining_models)
             finish_creation(self,read,remaining_models)
+            from cdea_selector_continuation import finish as finish_selector
+            finish_selector(self,read,remaining_models)
         return read
 
 
