@@ -1,0 +1,161 @@
+name: Audit ASRS admission scope under authentic sibling-controller controls
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-asrs-admission-bound-controller.yml
+      - research/rca_evidence/audits/overnight_holdout_admission_readback.py
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    if: github.run_attempt == 1 && github.event.before == '4f96e3387eafe48d7255f38fc62601bd544881ce' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare offline replay
+        run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49185585517'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Compare receipt-identical evidence except controller scope
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import json,os,re
+          from hashlib import sha256
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as S
+          from overnight_holdout_admission_readback import SEALED, PLAN, FROZEN, CASES
+          from route_paid_readback import read,typ
+          import route_paid_readback as archive
+          from native_main_experiment import ROOT
+          from native_baseline import native_module
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from evidence_ledger import EvidenceLedger
+          from adapters import engine
+          from asrs_workload import top_field
+          from observation_helpers import named
+          from asrs_snapshot import evaluate_snapshot_candidates,ACCOUNT_CAUSE,QUOTA_CAUSES,event_age_interval
+          from asrs_relations import assess_relations
+          from snapshot_read_plan import snapshot_read_plan
+          from asrs_bounded import graded_decide
+          from asrs_stop import choose
+          archive.SEALED_SHA=SEALED
+          native=native_module(ROOT)
+          install_denials(ROOT)
+          archive_path=Path(os.environ["RUNNER_TEMP"])/"route-paired-sealed/replay-complete.gpg"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          def emit(row):
+              print("ASRS_ADMISSION_SCOPE "+json.dumps(row,sort_keys=True),flush=True)
+          with TemporaryDirectory() as tmp,engine(ROOT) as rt:
+              root=archive.unpack(archive_path,Path(tmp),secret)
+              p=read(root/"plan.json")
+              assert p["plan_id"]==PLAN and p["code_revision"]==FROZEN
+              assert set(CASES)=={a["case"] for a in p["assignments"]}
+              rules=rt.component.load_rules()
+              for case in CASES:
+                  folder=root/case/"native_cdea"
+                  trace=read(folder/"trace.json")["steps"]
+                  terminal=trace[-1]
+                  assert terminal["action_type"]=="submit" and not terminal.get("error")
+                  journal=[json.loads(s) for s in (folder/"model.jsonl").read_text().splitlines()]
+                  match=[r for r in journal if r.get("prompt")==terminal.get("prompt") and r.get("status")=="received"]
+                  assert len(match)==1 and sha256(terminal["prompt"].encode()).hexdigest()==match[0]["prompt_sha256"]
+                  obs=read(folder/"observations.json")
+                  entries=read(folder/"ledger.json")
+                  assert len(obs)==len(entries)
+                  selected=[]
+                  for o,e in zip(obs,entries,strict=True):
+                      assert (o["step"],o["tool"],o["arguments"])==(e["step"],e["tool"],e["args"])
+                      assert sha256((o["observation"] or "").encode()).hexdigest()==e["observation_sha256"]
+                      assert e["step"]<terminal["step_id"]
+                      selected.append((e,o["observation"]))
+                  assert [e["step"] for e,_ in selected if e["step"]>0]==[
+                      z["step_id"] for z in trace if z["action_type"]=="tool"]
+                  path=ROOT/"benchmark"/case
+                  with metadata_canary(path) as mask:
+                      meta=read(path/"metadata.json")
+                      ns=meta.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(path),
+                         system=native.TOOL_SYSTEM["boutique"],fault_category="admission"))
+                      def all_desc(kind):
+                          return [(e,raw) for e,raw in selected
+                                  if e["tool"]=="DescribeResource" and e["status"]=="observed" and not e.get("error")
+                                  and typ(e["args"])==kind and e["args"].get("namespace")==ns
+                                  and named(raw,ns,e["args"].get("name"))]
+                      by_dep={}
+                      for e,raw in all_desc("deployments"):
+                          active=re.fullmatch(r"(\S+) \((\d+)/(\d+) replicas created\)",top_field(raw,"NewReplicaSet") or "")
+                          if active and int(active[2])<int(active[3]) and "FailedCreate" in raw:
+                              by_dep[e["args"]["name"]]=(e["step"],active[1])
+                      controls=[]
+                      for e,raw in all_desc("replicasets"):
+                          owner=(top_field(raw,"Controlled By") or "").removeprefix("Deployment/")
+                          if owner in by_dep and by_dep[owner][1]==e["args"]["name"]:
+                              controls.append((owner,by_dep[owner][0],e["step"],e["args"]["name"]))
+                      assert len({(x[0],x[3]) for x in controls})==1
+                      app,dep_ref,active_ref,active=controls[0]
+                      sibling={e["step"] for e,raw in all_desc("replicasets") if e["args"]["name"]!=active
+                              and top_field(raw,"Controlled By")=="Deployment/"+app
+                              and "looking up service account" in raw and "not found" in raw}
+                      active_raw=next(raw for e,raw in selected if e["step"]==active_ref)
+                      account_on_active=sum("looking up service account" in l and "not found" in l and event_age_interval(l) is not None
+                                            for l in active_raw.splitlines())
+                      scope_notes=dict(deployment_ref=dep_ref,active_controller_ref=active_ref,
+                          sibling_historical_account_refs=sorted(sibling),active_account_display_rows=account_on_active,
+                          signed_wire=True,automatic_refs_with_verbatim_evidence=sum(
+                              e["step"]<0 and bool(raw) and raw in terminal["prompt"] for e,raw in selected),
+                          header_scope="captured_controller_not_same_admission_attempt")
+                      proposals=[dict(root_cause=k,fault_object="namespace/"+ns) for k in sorted(QUOTA_CAUSES)]
+                      proposals.append(dict(root_cause=ACCOUNT_CAUSE,fault_object="app/"+app))
+                      for mode,omit in [("all_observed",set()),("without_sibling_history",sibling),
+                                        ("without_active_controller",{active_ref})]:
+                          ledger=EvidenceLedger(ns)
+                          for e,raw in selected:
+                              if e["step"] not in omit:
+                                  ledger.append(S(step_id=e["step"],action_type="tool",action_name=e["tool"],
+                                        action_input=e["args"],observation=raw,error=e.get("error")))
+                          rows=evaluate_snapshot_candidates(ledger,proposals,rt.component,rules,observable=True)
+                          out={}
+                          for draft in proposals:
+                              name=draft["root_cause"]
+                              lead=name+"@"+draft["fault_object"]
+                              candidate,info=next((c,i) for c,i in rows if c.identity==lead)
+                              plan,action=snapshot_read_plan(rows,lead,ledger,registry,(),None,"cdea",
+                                  investigate_competitors=True,include_material_rivals=True,multi_candidate=True,material_only=True)
+                              gate=graded_decide(rows,proposed=lead,format_valid=True,next_action=action,
+                                  competition=plan.get("competition_gaps"),observable=True)
+                              state=choose(gate,draft_fresh=True,adaptive_review=True,read_available=bool(action and plan["selected"]))
+                              rel=assess_relations(rows,candidate,info)
+                              out[name]=dict(BMLX=dict(candidate.conditions),action=state.action.value,qualification=gate.get("qualification"),
+                                  gate_reason=gate["reason"],relations=[list((a.relation.value,a.obligation.value,a.reason)) for a in rel],
+                                  read_tool=action["tool"] if action else None,
+                                  BML_refs=sorted(candidate.binding.positive|candidate.mechanism.positive|candidate.linkage.positive))
+                          emit(dict(case=case,mode=mode,omitted=sorted(omit),scope=scope_notes,results=out,
+                              no_labels=True,no_provider=True,no_model_or_native_submit=True))
+                  assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          PY
+      - name: Clear encrypted scratch copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
