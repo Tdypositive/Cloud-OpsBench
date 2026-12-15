@@ -1,0 +1,148 @@
+name: Audit one Round 12 paired diagnosis on signed historical evidence
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-round12-performance-evidence.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  historical-readback:
+    if: github.run_attempt == 1 && github.event.before == '6b4c95cfa2eb4801f26ca68ef98f300fe6cf2be9' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: '48320520490'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round12-private
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: '48320520490'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round12-scores
+      - name: Audit without a provider or a scorer
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          python3 - <<'PY'
+          import json, os, subprocess, tarfile
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          BASE=Path(os.environ["RUNNER_TEMP"])
+          SEALED_SHA="6567a1dcf83d406bc717619726defe677b499ca30f5436a09cb75a9d02c1188e"
+          PLAN="6d922dc77d9fbacdd360446a2709694630b2510e510d88552c8a13acd61f3087"
+          FROZEN="3760a813c1f06a46d46a65c85c058f88bc3c2980"
+          CASE="boutique/performance/11"
+          MARKER="\n\n## Recorded CDEA automatic observations\n"
+          def read(p):
+              return json.loads(p.read_bytes())
+          def unpack(sealed,tmp,secret):
+              assert sha256(sealed.read_bytes()).hexdigest()==SEALED_SHA
+              assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+              archive=tmp/"trace.tar.gz"
+              subprocess.run(["gpg","--homedir",str(tmp),"--batch","--no-tty","--pinentry-mode","loopback",
+                  "--passphrase-fd","0","--output",str(archive),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=50)
+              dest=tmp/"verified"
+              dest.mkdir()
+              with tarfile.open(archive,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert len(members)<140 and sum(m.size for m in members)<100_000_000
+                  for m in members:
+                      path=PurePosixPath(m.name)
+                      assert m.isfile() and not path.is_absolute() and ".." not in path.parts
+                      out=dest/path
+                      out.parent.mkdir(parents=True,exist_ok=True)
+                      with out.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+              manifest=read(dest/"archive-manifest.json")
+              measured={p.relative_to(dest).as_posix():sha256(p.read_bytes()).hexdigest()
+                        for p in dest.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert measured==manifest["sha256"]
+              assert manifest["complete_arms"]==manifest["planned_arms"]==12 and not manifest["missing"]
+              return dest
+          
+          def signature(tool,args):
+              return str(tool),json.dumps(args,sort_keys=True)
+          def digest(raw):
+              return sha256((raw or "").encode()).hexdigest()
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          with TemporaryDirectory() as d:
+              root=unpack(BASE/"round12-private/replay.gpg",Path(d),secret)
+              plan=read(root/"plan.json")
+              assert plan["plan_id"]==PLAN and plan["code_revision"]==FROZEN
+              frozen_scores=read(BASE/"round12-scores/score.json")
+              scores={r["arm"]:r["metrics"] for r in frozen_scores["per_case_metrics"] if r["case"]==CASE}
+              assert set(scores)==set(plan["arms"])
+              native={}
+              requests={}
+              for arm in plan["arms"]:
+                  p=root/CASE/arm
+                  j=[json.loads(x) for x in (p/"model.jsonl").read_text().splitlines()]
+                  assert all(r.get("status")=="received" and digest(r["prompt"])==r["prompt_sha256"] for r in j)
+                  tr=read(p/"trace.json")
+                  native[arm]=[x for x in tr["steps"] if x["action_type"]=="tool"]
+                  requests[arm]=[x["prompt"] for x in j]
+                  r=read(p/"result.json")
+                  u=[x.get("usage") or {} for x in j]
+                  print("ROUND12_SCORE "+json.dumps(dict(arm=arm,jra=scores[arm].get("jra",scores[arm].get("JRA")),
+                      status=r["status"],models=len(j),tools=r["tools"],
+                      tokens=sum(x.get("total_tokens",0) or 0 for x in u),
+                      usage_complete=all(isinstance(x.get("total_tokens"),int) for x in u),
+                      signed_prompts=True,native_tool_counts=dict(Counter(x["action_name"] for x in native[arm]))),sort_keys=True))
+              p=root/CASE/"native_cdea"
+              led=read(p/"ledger.json")
+              obs=read(p/"observations.json")
+              refs={}
+              for e,o in zip(led,obs,strict=True):
+                  assert (e["step"],e["tool"],e["args"])==(o["step"],o["tool"],o["arguments"])
+                  assert digest(o["observation"])==e["observation_sha256"]
+                  if e["step"]<0:
+                      refs[e["step"]]=({"ref":e["step"],"tool":e["tool"],"arguments":e["args"],"observation":o["observation"]},e)
+              assert len(refs)==6
+              first={}
+              last={}
+              for i,pr in enumerate(requests["native_cdea"],1):
+                  if MARKER not in pr:
+                      continue
+                  assert pr.count(MARKER)==1
+                  part=pr.split(MARKER,1)[1].lstrip()
+                  rows,_=json.JSONDecoder().raw_decode(part)
+                  assert len({a["ref"] for a in rows})==len(rows)
+                  for a in rows:
+                      ref=a["ref"]
+                      assert refs[ref][0]==a
+                      first.setdefault(ref,i)
+                      last[ref]=i
+              base=native["native_baseline"]
+              (base_sigs,base_obs)=(set(),set())
+              for x in base:
+                  base_sigs.add(signature(x["action_name"],x.get("action_input") or {}))
+                  if isinstance(x.get("observation"),str) and x["observation"]:
+                      base_obs.add(digest(x["observation"]))
+              assert len(first)==6
+              for ref,(a,e) in refs.items():
+                  raw=a["observation"]
+                  print("ROUND12_AUTO "+json.dumps(dict(ref=ref,tool=a["tool"],
+                      resource_kind=a["arguments"].get("resource_type"),
+                      visible_first=first[ref],visible_last=last[ref],
+                      status=e["status"],baseline_exact_action=signature(a["tool"],a["arguments"]) in base_sigs,
+                      baseline_exact_nonempty_return=bool(raw) and digest(raw) in base_obs,
+                      baseline_return_hashes_count=len(base_obs)),sort_keys=True))
+              print("ROUND12_ADOPTION_LIMIT identical requests not replayed; evidence delivery is not model adoption")
+          PY
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/round12-private" "$RUNNER_TEMP/round12-scores"
