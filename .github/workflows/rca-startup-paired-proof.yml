@@ -1,4 +1,4 @@
-name: Identify the missing local startup predicate on the same frozen receipts
+name: Test whether sealed startup failure differs only by HTTP status wording
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
@@ -13,7 +13,7 @@ env:
   RCA_OVERNIGHT_LEDGER: ''
 jobs:
   replay:
-    if: github.run_attempt == 1 && github.event.before == '54a55be798ff425a50a9be2ae80cc2a6cac8333e' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '3cf0691c4f7cebc85b64e5c72970efa7522b8d6c' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -162,7 +162,7 @@ jobs:
                           admitted_tool=action["tool"] if action else None,admitted_kind=resource_type(action.get("arguments") or {}) if action else None))
                   print("STARTUP_PROOF "+json.dumps(dict(mode=name,receipt_count=len(rows),candidates=values)))
                   return list(available.values())
-          
+
               import re
               from asrs_workload import PULL_SECRET, startup_conditions, image_failure
               from evidence_ledger import deployment_manifest
@@ -201,6 +201,26 @@ jobs:
                   counters["matched_image"]+=1
                   counters["anonymous"]+=int(bool(re.search(r"\bfailed to fetch anonymous token\b",m[2],re.I)))
                   counters["unauthorized"]+=int(bool(re.search(r"\b401 Unauthorized\b",m[2],re.I)))
+                  if re.search(r"\bfailed to fetch anonymous token\b",m[2],re.I):
+                      # Numeric class and same-origin predicates only. No request is sent or reconstructed.
+                      suffix=m[2].rsplit("failed to fetch anonymous token",1)[-1]
+                      match=re.search(r"\bunexpected status from GET request to (https?://\S+):\s*([1-5]\d{2})(?:\s.*)?$",suffix,re.I)
+                      codes=re.findall(r"(?:[: ]|^)([1-5]\d{2})(?=[ ,;.]|$)",suffix)
+                      flags={"one_http_status":len(codes)==1,
+                             "reason_401":len(codes)==1 and codes[0]=="401",
+                             "reason_403":len(codes)==1 and codes[0]=="403",
+                             "other_4xx":len(codes)==1 and codes[0][0]=="4" and codes[0] not in ("401","403"),
+                             "other_5xx":len(codes)==1 and codes[0][0]=="5",
+                             "same_explicit_origin":False,"get_status_form":bool(match),
+                             "authorization_stage":bool(re.search(r"\bfailed to authorize:\s*failed to fetch anonymous token:",m[2],re.I)),
+                             "network_or_timeout":bool(re.search(r"timeout|timed out|connection refused|no such host|network unreachable|context deadline exceeded",suffix,re.I))}
+                      if match:
+                          try:
+                              u=urlsplit(match[1])
+                              flags["same_explicit_origin"]=bool(u.scheme=="https" and u.netloc.lower()==images[0].split("/",1)[0].lower() and not u.username and not u.password)
+                          except ValueError:
+                              pass
+                      print("STARTUP_STATUS "+json.dumps(flags))
                   a=re.search(r"\bfailed to authorize:\s*failed to fetch anonymous token:\s*unexpected status from GET request to (https?://\S+): 401 Unauthorized\s*$",m[2],re.I)
                   if a:
                       counters["exact_status"]+=1
