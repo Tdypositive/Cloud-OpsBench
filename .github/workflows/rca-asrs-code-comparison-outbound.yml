@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.event.before == '4fecf371763945279cf1653f780e47e21e0e26a8' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '3ab0b9e024fe74c268a9fa92f68f0625561444ae' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -188,7 +188,7 @@ jobs:
               socket=S(chat=S(completions=S(create=capture)))
               diag=S(chat=S(completions=S(create=forbidden)))
               with TemporaryDirectory() as tmp,semantic_shadow(),redirect_stdout(StringIO()):
-                  owner=BudgetModel(r.with_token_limit(diag,4096),state,Path(tmp)/"private-model.jsonl")
+                  owner=BudgetModel(r.with_token_limit(diag,4096),state,Path(tmp)/"model.jsonl")
                   agent=runtime.kernel.core.CaseBudgetModel(owner,state)
                   hook=asrs.snapshot_hooks(runtime,observable=True,semantic_assisted=True,
                        automatic_acquisition=True,native_isolation=True,best_effort=True,
@@ -209,7 +209,8 @@ jobs:
               return dict(mode=variant,stop=stop,review=output,tools=tools.calls,provider_calls=0,
                           admitted_followups=[x.get("status") for x in e.get("strict_followups",[])],
                           transitions=[x["action"] for x in e["stop_transitions"]],event_decision=e.get("decision"),
-                          semantic_state=(e.get("semantic_stop_shadow") or {}).get("status"),
+                          semantic_state=(e.get("performance_semantic_shadow") or {}).get("status"),
+                          semantic_stop=(e.get("semantic_stop_shadow") or {}).get("decision"),
                           review_phase=e.get("review_phase"),read_gate_state=g["decision"],
                           qualification=g.get("qualification"),BMLX=g["conditions"][g["proposed"]],
                           evidence_changed=before!=exact_snapshot(ledger,state,draft.action_input))
