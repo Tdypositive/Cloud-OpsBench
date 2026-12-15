@@ -1,0 +1,393 @@
+name: Audit explicit log severity in native RCA review requests
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-code-effect-severity-shadow.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.run_attempt == 1 && github.event.before == '52d006464e1dce91feb51598cc3dce88859851b6' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      EXPECTED_ARMS: '16'
+      EXPECTED_SHA: 1c2fda5b042f96710496483ee93ab8dbc31993a12a40bc4bd002760013a83a82
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48792719080
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round20-audit/sealed
+      - name: Verify encrypted archive and restore private original records
+        id: restore
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round20-audit"
+          expected=int(os.environ["EXPECTED_ARMS"])
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report["complete_arms"]==expected and report["planned_arms"]==16
+          assert report["missing_arms"]==0 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==expected and manifest["planned_arms"]==16 and len(manifest["missing"])==0
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":expected,"new_model_requests":0}))
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: continuous-native-private-encrypted
+          run-id: '49319941833'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/code96
+      - uses: actions/download-artifact@v4
+        with:
+          name: continuous-native-private-encrypted
+          run-id: '49294531557'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/code93
+      - name: Test native dispatch and source-specific evidence status using fixed real receipts
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import os,re,json,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from hashlib import sha256
+          from tempfile import TemporaryDirectory
+          from contextlib import redirect_stdout,nullcontext
+          from io import StringIO
+          from types import SimpleNamespace as S
+          from dataclasses import dataclass
+          from collections import Counter
+          from unittest.mock import patch
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from evidence_ledger import EvidenceLedger
+          from performance_code_scope import ledger_source_scope,semantic_source_checks
+          from snapshot_read_plan import snapshot_read_plan
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from asrs_code_defect import CAUSES
+          from asrs_review_boundary import exact_snapshot
+          from cdea_actions import validated_arguments
+          from observation_helpers import decode_log,response_status
+          from native_treatment import ChargedNativeTools
+          from model_runtime import BudgetModel
+          from semantic_shadow import semantic_shadow
+          from review_execution_policy import review_parameters
+          import code_semantic_review as code
+          import asrs
+          H=lambda x:sha256(x).hexdigest()
+          sha=lambda x:H((x or "").encode())
+          read=lambda p:json.loads(p.read_bytes())
+          def emit(k,v): print(k+" "+json.dumps(v,sort_keys=True),flush=True)
+          root=Path(os.environ["RUNNER_TEMP"])
+          native=native_module(ROOT)
+          install_denials(ROOT)
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          def restore(tmp, cohort, stem, expected, plan_id, complete):
+              sealed=root/cohort/(stem+".gpg")
+              assert H(sealed.read_bytes())==expected
+              out=tmp/cohort
+              out.mkdir(mode=0o700)
+              plain=out/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",str(out),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(plain),"--decrypt",str(sealed)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=70)
+              folder=out/"verified"
+              folder.mkdir(mode=0o700)
+              with tarfile.open(plain,"r:gz") as bundle:
+                  files=bundle.getmembers()
+                  assert len(files)<100 and len({m.name for m in files})==len(files)
+                  for m in files:
+                      q=PurePosixPath(m.name)
+                      assert m.isfile() and q.parts and not q.is_absolute() and ".." not in q.parts and m.size < 100_000_000
+                      p=folder/q
+                      p.parent.mkdir(parents=True,exist_ok=True)
+                      with p.open("xb") as dst:
+                          dst.write(bundle.extractfile(m).read())
+              manifest=read(folder/"archive-manifest.json")
+              assert manifest["planned_arms"]==4 and manifest["complete_arms"]==complete
+              assert manifest["sha256"]=={p.relative_to(folder).as_posix():H(p.read_bytes()) for p in folder.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(folder/"plan.json")["plan_id"]==plan_id
+              return folder
+          
+          @dataclass
+          class Draft:
+              step_id:int
+              action_type:str
+              action_name:str
+              action_input:dict
+              error:object=None
+              observation:object=None
+              thought:str=""
+              final_answer:object=None
+              prompt:str=""
+              latency:object=None
+          class Boundary(BaseException): pass
+          def packet_from(prompt):
+              try:
+                  p=json.loads(prompt.strip().split("\n")[-1])
+              except (AttributeError,TypeError,json.JSONDecodeError):
+                  return None
+              return p if isinstance(p,dict) and p.get("schema") in {"code_comparison_v2","code_source_hypothesis_v1","focused_numbered_review_v1"} else None
+          def history(rows):
+              return [S(**t) for t in rows]
+          def auth(f, *, joint=False):
+              trace=read(f/"trace.json")["steps"]
+              journal=[json.loads(l) for l in (f/"model.jsonl").read_text().splitlines()]
+              assert all(j["status"]=="received" and sha(j["prompt"])==j["prompt_sha256"] for j in journal)
+              events=[e for e in read(f/"reviews.json") if e.get("draft") and e.get("asrs_decision")]
+              if events:
+                  draft=events[0]["draft"]
+                  number=events[0]["round"]
+              else:
+                  t=next(t for t in trace if t["action_type"]=="submit")
+                  number=t["step_id"]
+                  draft=t["action_input"]
+              predictions=draft["top_3_predictions"]
+              assert len(predictions)>0 and predictions[0]["fault_object"].startswith("app/")
+              app=predictions[0]["fault_object"].split("/",1)[1]
+              statement=next(t for t in trace if t["step_id"]==number)
+              assert sum(j["prompt"]==statement["prompt"] for j in journal)==1
+              refs={}
+              for e,o in zip(read(f/"ledger.json"),read(f/"observations.json"),strict=True):
+                  assert (e["step"],e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],sha(o["observation"]))
+                  assert e["step"] not in refs
+                  refs[e["step"]]=S(step_id=e["step"],action_type="tool",action_name=e["tool"],action_input=e["args"],observation=o["observation"],error=e.get("error"))
+              positive=[refs[t["step_id"]] for t in trace if 0<t["step_id"]<number and t["action_type"]=="tool"]
+              assert all(sha(s.observation)==sha(t.get("observation")) and s.action_name==t["action_name"] and s.action_input==(t.get("action_input") or {})
+                   for s,t in zip(positive,[t for t in trace if 0<t["step_id"]<number and t["action_type"]=="tool"],strict=True))
+              marker="## Recorded CDEA automatic observations\n"
+              negative=[]
+              if marker in statement["prompt"]:
+                  data=json.JSONDecoder().raw_decode(statement["prompt"].split(marker,1)[1].lstrip())[0]
+                  for v in data:
+                      t=refs[v["ref"]]
+                      assert t.step_id<0 and (t.action_name,t.action_input,t.observation)==(v["tool"],v["arguments"],v["observation"])
+                      negative.append(t.step_id)
+              p=[v for j in journal if (v:=packet_from(j["prompt"])) and v["schema"]=="code_comparison_v2"]
+              if joint:
+                  assert len(p)==1
+                  packet=p[0]
+                  assert packet["app"]==app
+                  for v in packet["sources"]:
+                      assert v["source_sha256"]==sha(refs[v["ref"]].observation)
+                  related=set(packet["binding_refs"]+packet["listing_refs"]+[v["ref"] for v in packet["effects"]]+[v["ref"] for v in packet["sources"]])
+                  assert related<=set(refs)
+                  negative.extend(ref for ref in related if ref<0 and ref not in negative)
+              orig=set(t.step_id for t in positive)
+              source=[t for i,t in refs.items() if i in orig or i in negative]
+              return draft,app,source,history([t for t in trace if 0<t["step_id"]<number]),refs
+          
+          raw_effect=code.effect_context
+          def structured(raw):
+              if not isinstance(raw,str): return None
+              row=decode_log(re.sub(r"^\s*\d{4}-\d{2}-\d{2}T\S+\s+","",raw,count=1))
+              return row if isinstance(row,dict) else None
+          def severity(raw):
+              row=structured(raw)
+              if row is not None:
+                  names=[str(row[k]).casefold() for k in ("level","severity") if k in row and isinstance(row[k],str)]
+                  if len(set(names))==1 and names[0] in {"debug","trace","info","warn","warning","error","fatal","critical"}:
+                      return names[0]
+              return "unclassified"
+          def shadow_effect(l,app):
+              current=raw_effect(l,app)
+              # Shadow only. Demote explicit telemetry, never drop text or reinterpret unknown severity.
+              effects=[dict(e,effect_eligible=False)
+                  if e["source"] in {"GetErrorLogs","GetRecentLogs"} and severity(e["text"]) in {"info","debug","trace"} else e
+                  for e in current["effects"]]
+              if current["status"]!="positive_scoped_effect":
+                  return dict(current,effects=effects)
+              return dict(current,effects=effects,status="positive_scoped_effect" if any(e["effect_eligible"] for e in effects) else "no_positive_scoped_effect")
+          def signature(effects):
+              return Counter((e["source"],severity(e["text"]),bool(e["effect_eligible"]),bool(e.get("compatible_code_causes"))) for e in effects)
+          def compat(effects):
+              return {h:sum(code.compatible_effect(e,h) for e in effects) for h in CAUSES}
+          def compare_case(mode,l,app):
+              base=raw_effect(l,app)
+              shadow=shadow_effect(l,app)
+              assert [(e["ref"],e["source"],sha(e["text"])) for e in base["effects"]]==[(e["ref"],e["source"],sha(e["text"])) for e in shadow["effects"]]
+              def view(ctx):
+                  return dict(status=ctx["status"],compatible=sum(v>0 for v in compat(ctx["effects"]).values()),
+                      severity=[dict(source=k[0],severity=k[1],eligible=k[2],typed=k[3],count=n)
+                                for k,n in sorted(signature(ctx["effects"]).items())])
+              diff=sum(bool(compat(base["effects"])[x])!=bool(compat(shadow["effects"])[x]) for x in CAUSES)
+              emit("CODE_SEVERITY_COMPARE",dict(mode=mode,native=view(base),shadow=view(shadow),changed_first_compatible_candidates=diff))
+          
+          def native_probe(runtime,ns,meta,registry,path,source,hist,draft,app,variant):
+              l=EvidenceLedger(ns)
+              for t in source: l.append(t)
+              idx=path.name
+              state=native.init_case_state(case_id=idx,system_name="boutique",question="Offline comparative eligibility probe.",
+                    case_path=str(path),max_steps=32,metadata=dict(namespace=ns,query=meta.get("query",""),model_name="offline",fault_category="codedefect"))
+              state.history.extend(hist)
+              step=Draft(max(t.step_id for t in hist)+1,"submit","Submit",draft)
+              tools=ChargedNativeTools(native.ToolExecutor(registry),24)
+              r=runtime.kernel.r
+              options=r.Settings(acquisition="cdea",tools=24,models=32,diagnostic_tokens=4096,review_tokens=16384)
+              result={}
+              def capture(**kwargs):
+                  req=review_parameters(kwargs,"offline",True)
+                  packets=[p for m in req["messages"] if (p:=packet_from(m["content"]))]
+                  if len(packets)!=1:
+                      raise Boundary("unrecognized_structured_request")
+                  p=packets[0]
+                  effects=p.get("effects",[])
+                  result.update(schema=p["schema"],effects=len(effects),source_count=len(p.get("sources",[])),
+                                typed_eligible=sum(bool(e.get("compatible_code_causes") and e.get("effect_eligible")) for e in effects),
+                                compatible=sum(v>0 for v in compat(effects).values()),
+                                explicit_info_visible=sum(severity(e.get("text"))=="info" for e in effects),
+                                explicit_info_eligible=sum(severity(e.get("text"))=="info" and bool(e.get("effect_eligible")) for e in effects))
+                  if p["schema"]=="code_comparison_v2":
+                      assert p["app"]==app
+                      # A synthetic response tests structural authorization only. No historical
+                      # model reply, no diagnosis, no grade, and nothing is sent outside the runner.
+                      accepted=set()
+                      info_accepted=0
+                      for h in CAUSES:
+                          for ef in effects:
+                              if not code.compatible_effect(ef,h): continue
+                              files=[dict(ref=s["ref"],status="no_specific_mechanism",cause=None,line_start=None,line_end=None,reason="offline schema control") for s in p["sources"]]
+                              loc=next((line[0] for line in p["sources"][0]["lines"] if line[1].strip()),None)
+                              assert loc is not None
+                              files[0].update(status="mechanism_indicated",cause=h,line_start=loc,line_end=loc)
+                              reply=dict(packet_id=p["packet_id"],verdict="code_more_supported",selected_cause=h,files=files,
+                                         effect_id=ef["id"],effect_quote=ef["text"],rationale="offline schema control; not a diagnosis")
+                              accepted_result=code.validate_response(p,reply)
+                              if accepted_result is not None:
+                                  accepted.add(h)
+                                  info_accepted+=severity(ef["text"])=="info"
+                      result["synthetic_structural_candidates"]=len(accepted)
+                      result["synthetic_info_effect_citations_admitted"]=info_accepted
+                  raise Boundary("captured_native_dispatch_before_sdk")
+              def block(*args,**kwargs): raise Boundary("additional_read_intercepted")
+              def forbidden(**kwargs): raise Boundary("diagnostic_sdk_intercepted")
+              empty=S(chat=S(completions=S(create=forbidden)))
+              socket=S(chat=S(completions=S(create=capture)))
+              with TemporaryDirectory() as tmp,semantic_shadow(),redirect_stdout(StringIO()),patch.object(asrs,"execute_planned_read",side_effect=block):
+                  owner=BudgetModel(r.with_token_limit(empty,4096),state,Path(tmp)/"model.jsonl")
+                  agent=runtime.kernel.core.CaseBudgetModel(owner,state)
+                  hook=asrs.snapshot_hooks(runtime,observable=True,semantic_assisted=True,automatic_acquisition=True,native_isolation=True,
+                        best_effort=True,adaptive_review=True,joint_review=True,bounded_code_review=True,selective_review=True)(
+                        l,tools,agent,registry,native.render_tools_description(registry),settings=options,review_model=r.ReviewView(owner,socket,options))
+                  before=exact_snapshot(l,state,step.action_input)
+                  with (patch.object(code,"effect_context",side_effect=shadow_effect) if variant=="info_as_context" else nullcontext()):
+                      try:
+                          answer=hook.after_action(state,step)
+                          boundary="draft_not_executed" if answer is step else "withheld_before_submit"
+                      except Boundary as b:
+                          boundary=str(b)
+                  assert before==exact_snapshot(l,state,step.action_input) and tools.calls==0
+              emit("CODE_SEVERITY_DISPATCH",dict(mode=variant,boundary=boundary,packet=result,model=0,submit=0))
+          
+          def run_case(name,f,path,runtime, *, known=None, do_native=False):
+              draft,app,steps,hist,refs=auth(f,joint=do_native)
+              with metadata_canary(path) as mask:
+                  meta=read(path/"metadata.json")
+                  ns=meta.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+                  reg=native.build_tool_registry(native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category="codedefect"))
+                  def l_for(source):
+                      l=EvidenceLedger(ns)
+                      for t in source:l.append(t)
+                      return l
+                  def local(tool,args,ref,expected=None):
+                      a=validated_arguments(tool,args,reg,ns)
+                      assert a
+                      with redirect_stdout(StringIO()):
+                          result=native.ToolExecutor(reg).execute(tool,a)
+                      raw=result.get("observation")
+                      assert response_status(raw)=="observed" and not result.get("error")
+                      if expected and sha(raw)!=expected: raise ValueError("previously verified snapshot observation changed")
+                      return S(step_id=ref,action_type="tool",action_name=tool,action_input=a,observation=raw,error=None)
+                  if known=="92":
+                      l=l_for(steps)
+                      b=-1
+                      eligible=[x for x in semantic_source_checks(l,app,min(t.step_id for t in steps)) if x["tool"]=="GetSourceCode"]
+                      assert len(eligible)==1
+                      steps+=[local("GetSourceCode",eligible[0]["arguments"],b,"b77ef10bda79f27c2a4d0011cf51ba7a50a511db9084368009128142131a48af")]
+                      steps+=[local("GetErrorLogs",dict(namespace=ns,service_name=app),-2,"c61db9ba87798e6a6146a7fbb7d9d88350c848d0c8c37129221467193d8d7778")]
+                      steps+=[local("GetRecentLogs",dict(namespace=ns,service_name=app),-3,"3032af0329ab5b6a91ce70aba9082e1bc4d50752b9d8dde59fa1f7f71aaa1ee6")]
+                      error=Counter(json.dumps(v,sort_keys=True) for e in raw_effect(l_for(steps),app)["effects"]
+                                   if e["source"]=="GetErrorLogs" and (v:=structured(e["text"])) is not None)
+                      recent=Counter(json.dumps(v,sort_keys=True) for line in decode_log(steps[-1].observation) if (v:=structured(line)) is not None)
+                      emit("CODE_SEVERITY_OVERLAP",dict(mode=name,summary_structured=sum(error.values()),
+                            same_content_in_recent=sum((error & recent).values())))
+                  if do_native:
+                      assert ledger_source_scope(l_for(steps),app)["status"]=="all_listed_sources_observed"
+                  typed=lambda t:t.action_name=="GetErrorLogs" and t.action_input.get("service_name")==app and t.action_input.get("namespace")==ns
+                  if not any(typed(t) for t in steps) and known!="92":
+                      # The exact first-draft application came from the authenticated run, not a label.
+                      steps+=[local("GetErrorLogs",dict(namespace=ns,service_name=app),min(0,*(t.step_id for t in steps))-1)]
+                      emit("CODE_SEVERITY_SCOPED_SNAPSHOT",dict(mode=name,only_read_type="GetErrorLogs",derived_scope=True))
+                  compare_case(name+"_no_summary",l_for([t for t in steps if not typed(t)]),app)
+                  compare_case(name+"_with_summary",l_for(steps),app)
+                  if do_native:
+                      for variant in ("current","info_as_context"):
+                          native_probe(runtime,ns,meta,reg,path,steps,hist,draft,app,variant)
+                  assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          with TemporaryDirectory() as tmp,engine(ROOT) as runtime:
+              temp=Path(tmp)
+              a96=restore(temp,"code96","replay-interrupted","2e41fb356eace7ee0e22fa688f01eb076069290e3219cc0585b9c89cc6f6e0d0",
+                  "65ac568c554d7cc512c76e449adde4f0b8a99016c943a0dcd71b29ca299d52e3",1)
+              a93=restore(temp,"code93","replay-complete","400ce126b0944aa10bddeb10d53ef5bcd3e7fa315d617a185233a2a7be5b083e",
+                  "19660618c96846f055d6b9a416996bc024582096c0ece0b37ea990a46907ca75",4)
+              del secret
+              for name,source,arm,known,run_hook in (
+                  ("96",a96,"native_cdea_asrs",None,True),
+                  ("92",root/"round20-audit"/"runs","native_asrs","92",False),
+                  ("93",a93,"native_cdea",None,False)):
+                  scope="boutique/codedefect/"+name
+                  run_case(name,source/scope/arm,ROOT/"benchmark"/scope,runtime,known=known,do_native=run_hook)
+          print("CODE_SEVERITY_ISOLATED model=0 labels=0 submit=0")
+          PY
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/round20-audit" "$RUNNER_TEMP/code96" "$RUNNER_TEMP/code93"
