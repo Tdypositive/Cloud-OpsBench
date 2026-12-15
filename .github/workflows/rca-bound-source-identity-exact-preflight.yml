@@ -1,8 +1,12 @@
-name: Preflight only the reviewed visible source identity prerequisite
+name: Verify integrated CDEA identity continuation and protected scope
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
-    paths: [.github/workflows/rca-bound-source-identity-exact-preflight.yml]
+    paths:
+      - research/rca_evidence/runtime/cdea_bound_source_identity.py
+      - research/rca_evidence/runtime/native_cdea_acquisition.py
+      - research/rca_evidence/runtime/native_treatment.py
+      - research/rca_evidence/runtime/test_cdea_bound_source_identity.py
 permissions:
   contents: read
   actions: read
@@ -14,7 +18,7 @@ env:
   CDEA_LEDGER_TOKEN: ''
 jobs:
   offline:
-    if: github.run_attempt == 1 && github.event.before == 'ad6412c294c4e7bc22c97c3c90fb98a63f4f2073' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.head_commit.message == 'Complete same-scope object identity after a visible CDEA source batch' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -28,24 +32,22 @@ jobs:
       - run: |
           git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
-      - name: Verify and overlay detached identity-only bytes
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify exact checked-out reviewed files without an overlay
         run: |
           set -eu
           umask 077
           python - <<'PY'
-          import hashlib,os,urllib.request
+          import hashlib,subprocess
           from pathlib import Path
-          ref="4959705aa6bf3142bf2961bade8f283102613296"
-          repo=os.environ["GITHUB_REPOSITORY"]
-          for path,blob in [["research/rca_evidence/runtime/cdea_bound_source_identity.py","2594a7f60a6a106aa56c27a6c60645f0d82ffee5"],["research/rca_evidence/runtime/native_cdea_acquisition.py","dcc8fa04e672718292bb1033f24a23eeda7618f0"],["research/rca_evidence/runtime/native_treatment.py","e4dea9527ee1d069ccb328e5e3896048bec292d9"],["research/rca_evidence/runtime/test_cdea_bound_source_identity.py","c1016f9e6d738e6b0aaed52a4fe62f0280d37b2d"]]:
-              req=urllib.request.Request(f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}",headers={"Accept":"application/vnd.github.raw+json","Authorization":"Bearer "+os.environ["GH_TOKEN"]})
-              with urllib.request.urlopen(req,timeout=20) as r:
-                  raw=r.read(300000)
-              assert hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()==blob
-              Path(path).write_bytes(raw)
-          print("BLIND_CDEA_EXACT_OVERLAY runtime_files=3 focused_test_files=1 merged=0")
+          expected=dict([["research/rca_evidence/runtime/cdea_bound_source_identity.py","2594a7f60a6a106aa56c27a6c60645f0d82ffee5"],["research/rca_evidence/runtime/native_cdea_acquisition.py","dcc8fa04e672718292bb1033f24a23eeda7618f0"],["research/rca_evidence/runtime/native_treatment.py","e4dea9527ee1d069ccb328e5e3896048bec292d9"],["research/rca_evidence/runtime/test_cdea_bound_source_identity.py","c1016f9e6d738e6b0aaed52a4fe62f0280d37b2d"]])
+          names=set(subprocess.check_output(["git","diff","--name-only","HEAD^","HEAD"]).decode().splitlines())
+          assert names==set(expected)
+          for path,blob in expected.items():
+              raw=Path(path).read_bytes()
+              actual=hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()
+              assert actual==blob, "checked out blob differs from independently reviewed bytes"
+              assert subprocess.check_output(["git","rev-parse","HEAD:"+path]).decode().strip()==blob
+          print("BLIND_CDEA_INTEGRATED_EXACT checked_out_integrated=1 exact_files=4 protected_scope=unchanged")
           PY
           git diff --exit-code -- agents benchmark process-label .github/rca-pilot-ledger
       - name: Run targeted and full offline guard suites
