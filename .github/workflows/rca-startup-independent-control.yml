@@ -1,0 +1,167 @@
+name: Check independent sealed startup observations without opening labels
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-startup-independent-control.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  replay:
+    if: github.run_attempt == 1 && github.event.before == '91ae0904a20735ebc50382ffcdec65e82d5f571b' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: updated
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r updated/research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: qwen38-seventh-private-replay-encrypted
+          run-id: '48113053980'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/startup-independent-sealed
+      - name: Verify only startup receipt pairs in the archived cohort
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH="$PWD/updated/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/audits:$PWD/updated/research/rca_evidence/preflight"
+          python - <<'PY'
+          import os,json,re,hashlib,tarfile,subprocess
+          from tempfile import TemporaryDirectory
+          from pathlib import Path,PurePosixPath
+          from types import SimpleNamespace as S
+          from collections import Counter
+          from urllib.parse import urlsplit
+          from evidence_ledger import EvidenceLedger
+          from asrs_workload import app_pods,bound_pod,captured_credential_failure,secret_context,image_failure
+          from asrs_scheduling import observed_rows
+          from asrs_snapshot import observed_proposals
+          from observation_helpers import resource_type
+          from diagnostic_isolation_probe import metadata_canary
+          from native_main_experiment import ROOT
+          def digest(raw):
+              return hashlib.sha256(raw).hexdigest()
+          def one_row(raw):
+              return json.loads(raw)
+          def cls(pod):
+              images=re.findall(r"(?m)^[ \t]+Image:[ \t]*(\S+)[ \t]*$",pod)
+              if len(images)!=1:
+                  return "unbound_image"
+              matches=[]
+              limits=image_failure(pod)[1]
+              for line in pod.splitlines():
+                  if not re.match(r"\s*Warning\s+Failed\s+",line):
+                      continue
+                  m=re.search(r'Failed to pull image "([^"]+)": (.+)',line)
+                  if not m:
+                      continue
+                  if m[1]!=images[0]:
+                      matches.append("foreign_image"); continue
+                  a=re.search(r"\bfailed to authorize:\s*failed to fetch anonymous token:\s*unexpected status from GET request to (https?://\S+):\s*([1-5]\d{2})(?:\s.*)?$",m[2],re.I)
+                  if not a:
+                      matches.append("other_pull_failure"); continue
+                  try:
+                      u=urlsplit(a[1])
+                      same=u.scheme=="https" and u.netloc.lower()==images[0].split("/",1)[0].lower() and not u.username and not u.password
+                  except ValueError:
+                      same=False
+                  matches.append(("same_origin_"+a[2]) if same and a[2] in ("401","403") else ("same_origin_other_status" if same else "different_origin"))
+              return matches[0] if matches and len(set(matches))==1 else ("mixed" if matches else "no_explicit_pull_error")
+          base=Path(os.environ["RUNNER_TEMP"])/"startup-independent-sealed"
+          sealed=base/"replay.gpg"
+          assert digest(sealed.read_bytes())=="36cf6977a476dc09d206f7e1cfb2fdf587cf9f5475e5271d8b923ba7ff9d11d4"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          with TemporaryDirectory(dir=base) as temp:
+              local=Path(temp)/"data.tar.gz"
+              subprocess.run(["gpg","--homedir",temp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(local),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(local,"r:gz") as t:
+                  members=t.getmembers()
+                  names=[m.name for m in members]
+                  assert len(set(names))==len(names)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts and m.size < 350_000_000 for m in members)
+                  manifest=json.load(t.extractfile("archive-manifest.json"))
+                  assert (manifest["planned_arms"],manifest["complete_arms"],manifest["missing"])==(48,48,[])
+                  assert set(names)==set(manifest["sha256"])|{"archive-manifest.json"}
+                  def verified(p):
+                      raw=t.extractfile(p).read()
+                      if digest(raw)!=manifest["sha256"][p]:
+                          raise ValueError("selected member hash mismatch")
+                      return raw
+                  counts=Counter()
+                  unique={}
+                  plan=one_row(verified("plan.json"))
+                  cases=[row for row in plan["assignments"] if "/startup/" in row["case"] and row["case"]!="boutique/startup/59"]
+                  assert len(cases)>0 and all(re.fullmatch(r"[\w-]+/startup/\d+",row["case"]) for row in cases)
+                  for item in cases:
+                      case=item["case"]
+                      scope=ROOT/"benchmark"/case
+                      with metadata_canary(scope) as mask:
+                          meta=one_row((scope/"metadata.json").read_bytes())
+                          ns=meta.get("namespace") or "online-boutique"
+                          assert ns
+                          for arm in item["arms"]:
+                              pair=[n for n in names if n.endswith("/"+case+"/"+arm+"/observations.json") or n==case+"/"+arm+"/observations.json"]
+                              assert len(pair)==1
+                              path=pair[0].rsplit("/",1)[0]
+                              obs=one_row(verified(path+"/observations.json"))
+                              index=one_row(verified(path+"/ledger.json"))
+                              # No full body, labels, drafts, scores, model requests, or Secret data reads.
+                              # Retain only already witnessed scoped Pod/owner metadata and Deployment template.
+                              ledger=EvidenceLedger(ns)
+                              for o,e in zip(obs,index,strict=True):
+                                  raw=o["observation"] or ""
+                                  assert (e["step"],e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],digest(raw.encode()))
+                                  if (e["tool"]=="DescribeResource" and resource_type(e["args"]) in {"pods","replicasets","deployments"}
+                                          and e["args"].get("namespace")==ns) or e["tool"]=="GetAppYAML":
+                                      ledger.append(S(step_id=o["step"],action_name=o["tool"],action_input=o["arguments"],observation=raw,error=o["error"]))
+                              targets={p["fault_object"][4:] for p in observed_proposals(ledger,observable=True)
+                                  if p["root_cause"]=="missing_image_pull_secret" and p["fault_object"].startswith("app/")}
+                              counts["sealed_arms"]+=1
+                              counts["arms_with_waiting_target"]+=bool(targets)
+                              for app in targets:
+                                  pods=app_pods(ledger,app,state="Pending")
+                                  if len(pods)!=1:
+                                      counts["ambiguous_target"]+=1
+                                      continue
+                                  info={}
+                                  b,pod=bound_pod(ledger,app,pods[0],observed_rows(ledger),info)
+                                  if not b.positive:
+                                      counts["unbound_arms"]+=1
+                                      continue
+                                  h=(case,digest(pod.encode()))
+                                  d=secret_context(ledger,app,pod,b,info)
+                                  val=dict(error_class=cls(pod),local_path_supported=captured_credential_failure(pod,d),
+                                      template_retrieval_match=bool(d["template_warning_match"]))
+                                  if h in unique:
+                                      unique[h].append(val)
+                                  else:
+                                      unique[h]=[val]
+                          assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+                  proof=Counter()
+                  for alternatives in unique.values():
+                      classes={v["error_class"] for v in alternatives}
+                      assert len(classes)==1
+                      proof[f"bound_{classes.pop()}"]+=1
+                      proof["bound_with_matching_template"]+=any(v["template_retrieval_match"] for v in alternatives)
+                      proof["qualifies_current_local_credential_test"]+=any(v["local_path_supported"] for v in alternatives)
+                  print("STARTUP_INDEPENDENT "+json.dumps(dict(cases=len(cases),archive_arms=48,
+                      selected=counts,unique_bound_pod_returns=len(unique),proof=proof,
+                      labels=0,new_tool_reads=0,new_model_calls=0)));
+          PY
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/startup-independent-sealed"
