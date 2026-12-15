@@ -1,0 +1,294 @@
+name: Verify paired native outbound ASRS feedback without dispatch
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-paired-outbound-request.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == '05f9cfa1c9b52c86ebde8ceba79585704171d27e' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49322628423'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Capture only matched requests backed by authenticated fixed observations and review
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,subprocess,tarfile
+          from asrs_draft_score import terminal_draft
+          from asrs_runtime_audit import summarize_events, mapping, sequence, token
+          plan_id="655d4e38ed7128c6338e4af15aba65ccc070d15a54e84ff51d5b4a230aee784b"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==2 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          from native_main_experiment import ROOT
+          from native_baseline import native_module
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary,guarded_completion,verify_isolation
+          from contextlib import redirect_stdout,redirect_stderr
+          from io import StringIO
+          from unittest.mock import patch
+          from copy import deepcopy
+          import native_treatment as native
+          from native_feedback import HeldFeedback,packet_bound_repair
+          from code_semantic_review import CAUSES
+          
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY",
+                                                    "CDEA_PROVIDER_SECRET","CDEA_LEDGER_TOKEN"))
+          class Boundary(BaseException):
+              pass
+          
+          def wire(value):
+              return json.dumps(value,ensure_ascii=False,separators=(",",":"),sort_keys=True)
+          def digest(value):
+              return sha256(value.encode()).hexdigest()
+          def refs(value):
+              return {v["ref"] for v in value}
+          marker="\n\n## ASRS diagnostic feedback\n"
+          neutral=dict(reason="Re-examine the held draft against the observations already shown. Revise the diagnosis only if warranted. This message supplies no additional evidence and does not authorize submission without normal verification.")
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              a=extract(d/"complete","replay-complete","ee6c964b7faee78d5d38b691767f488729a47492bcd9c3e655a8b01bfed0e6b3",2)
+              case="boutique/codedefect/21"
+              plan=read(a/"plan.json")
+              assert any(t["case"]==case and set(t["arms"])=={"native_cdea","native_cdea_asrs"} for t in plan["assignments"])
+              ap=a/case/"native_cdea_asrs"
+              other=a/case/"native_cdea"
+              install_denials(ROOT)
+              unmodified=native_module(ROOT)
+              draft_rows=[next(t for t in read(p/"trace.json")["steps"] if t["action_type"]=="submit" and not t["error"]) for p in (ap,other)]
+              orig,held_draft=[row["action_input"] for row in draft_rows]
+              assert identity(orig["top_3_predictions"][0])!=identity(held_draft["top_3_predictions"][0])
+              assert identity(orig["top_3_predictions"][0])[1]==identity(held_draft["top_3_predictions"][0])[1]
+              ledger=read(ap/"ledger.json")
+              journal=[json.loads(s) for s in (ap/"model.jsonl").read_text().splitlines()]
+              assert len(journal)==5 and journal[-1]["request_kind"]=="performance_semantic_shadow"
+              assert all(j["status"]=="received" and digest(j["prompt"])==j["prompt_sha256"] for j in journal)
+              assert all(sum(j["prompt"]==row["prompt"] for j in [json.loads(s) for s in (p/"model.jsonl").read_text().splitlines()])==1
+                         for p,row in zip((ap,other),draft_rows,strict=True))
+              before_archive={k:digest(wire(v)) for k,v in dict(draft=held_draft,receipts=ledger).items()}
+              observations={}
+              recorded={}
+              for e,o in zip(ledger,read(ap/"observations.json"),strict=True):
+                  assert (e["step"],e["tool"],e["args"],e["observation_sha256"])==(
+                         o["step"],o["tool"],o["arguments"],digest(o["observation"] or ""))
+                  assert e["step"] not in observations
+                  observations[e["step"]]=(e,o)
+                  key=(e["tool"],wire(e["args"]))
+                  found=dict(observation=o["observation"],error=e.get("error"),latency=0)
+                  assert key not in recorded or found==recorded[key]
+                  recorded[key]=found
+              archived_review=journal[-1]
+              packet=json.loads(archived_review["prompt"].strip().split("\n")[-1])
+              assert packet["schema"]=="code_comparison_v2" and packet["packet_id"]==archived_review["packet_id"]
+              basis=set(packet["binding_refs"]+packet["listing_refs"])|refs(packet["sources"])|refs(packet["effects"])
+              assert basis and basis<=observations.keys()
+              assert all(r["source_sha256"]==observations[r["ref"]][0]["observation_sha256"] for r in packet["sources"])
+          
+              def one(side):
+                  tally={"prior_diagnostic_matches":0,"prior_comparison_matches":0,"outbound_revision":0,
+                         "native_held_drafts":0,"read_from_sealed_receipts":0,"actual_tools":0,"live_calls":0,
+                         "committed_submits":0,"role":side}
+                  captured={}
+                  original_build=HeldFeedback.render
+                  original_before=native.ExecutionHooks.before_action
+                  original_after=native.ExecutionHooks.after_action
+                  def sealed_tool(self,name,args):
+                      # No execution, not even native snapshot reads. Restore only the
+                      # already-authenticated observation for this exact invocation.
+                      reply=recorded.get((name,wire(args)))
+                      if reply is None:
+                          raise Boundary("unavailable_sealed_tool_receipt")
+                      tally["read_from_sealed_receipts"]+=1
+                      return deepcopy(reply)
+                  def before(self,state,name,args):
+                      name,args=original_before(self,state,name,args)
+                      if name=="Submit":
+                          assert len(state.history)==3 and tally["prior_diagnostic_matches"]==4
+                          assert args==orig and not tally["native_held_drafts"] and not state.finished and state.final_answer is None
+                          assert self.hooks.ledger.entries==ledger
+                          return name,deepcopy(held_draft)
+                      return name,args
+                  def after(self,state,step):
+                      result=original_after(self,state,step)
+                      if step.action_type=="submit":
+                          assert not state.finished and state.final_answer is None
+                          assert not (result.action_type=="submit" and not result.error)
+                          tally["native_held_drafts"]+=1
+                      return result
+                  def feedback(self,state,current_ledger,events,pending):
+                      rendered=original_build(self,state,current_ledger,events,pending)
+                      if not pending: return rendered
+                      event=events[-1]
+                      if not packet_bound_repair(pending,event):
+                          raise Boundary("current_hook_did_not_issue_a_verified_comparison")
+                      assert tally["native_held_drafts"]==1 and tally["prior_comparison_matches"]==1
+                      assert current_ledger.entries==ledger
+                      alt=pending["semantic_alternative"]
+                      assert set(alt)=={"candidate","packet_id","source_indications","effect_ref","scope","native_acceptance_authorized"}
+                      kind,sep,object_id=alt["candidate"].partition("@")
+                      assert kind in CAUSES and sep and object_id==held_draft["top_3_predictions"][0]["fault_object"]
+                      assert kind!=held_draft["top_3_predictions"][0]["root_cause"]
+                      assert alt["packet_id"]==archived_review["packet_id"]
+                      assert alt["scope"]=="comparative_model_judgment_not_causal_proof" and alt["native_acceptance_authorized"] is False
+                      assert pending.keys()=={"reason","semantic_alternative"}
+                      assert "not causal proof" in pending["reason"]
+                      # The feedback contains a model judgement about an existing
+                      # candidate. Its references must match the archived comparison
+                      # input; it may not introduce a new observation/identity.
+                      assert alt["effect_ref"]==event["performance_semantic_shadow"]["effect_ref"]
+                      assert alt["source_indications"]==event["performance_semantic_shadow"]["code_indications"]
+                      assert alt["source_indications"]
+                      support=set()
+                      for signal in alt["source_indications"]:
+                          assert isinstance(signal,dict)
+                          assert set(signal)=={"ref","cause","line_start","line_end","source_span_sha256"} and signal["cause"]==kind
+                          ref=signal["ref"]
+                          matched=[r for r in packet["sources"] if r["ref"]==ref]
+                          assert len(matched)==1
+                          start,end=signal["line_start"],signal["line_end"]
+                          lines=(observations[ref][1]["observation"] or "").splitlines()
+                          assert 1<=start<=end<=len(lines)
+                          assert digest("\n".join(lines[start-1:end]))==signal["source_span_sha256"]
+                          support.add(ref)
+                      effect=alt["effect_ref"]
+                      assert type(effect) is int and effect in refs(packet["effects"])
+                      support.add(effect)
+                  captured.update(real_segment=rendered,segment=rendered if side=="directed" else marker+json.dumps(neutral,ensure_ascii=False),
+                                      feedback_support=support,validated_local_comparison=True)
+                      assert rendered.startswith(marker) and rendered.count(marker)==1
+                      return captured["segment"]
+                  def completion(**kwargs):
+                      message=kwargs["messages"][0]["content"]
+                      i=tally["prior_diagnostic_matches"]+tally["prior_comparison_matches"]
+                      assert kwargs["model"]==plan["model"] and kwargs["temperature"]==plan["temperature"]
+                      if i==5:
+                          assert captured.get("validated_local_comparison") and tally["native_held_drafts"]==1
+                          assert message.count(captured["segment"])==1 and message.count(marker)==1
+                          assert message.count(captured["real_segment"])==int(side=="directed")
+                          pre,suffix=message.split(captured["segment"])
+                          equivalent=pre+suffix
+                          # Every source used by the current feedback must exist in
+                          # the common native prompt independently of either feedback.
+                          for ref in captured["feedback_support"]:
+                              raw=observations[ref][1]["observation"]
+                              assert raw and (raw in equivalent or json.dumps(raw,ensure_ascii=False) in equivalent)
+                          captured.update(options={k:v for k,v in kwargs.items() if k!="messages"},
+                              pre=pre,common_suffix=suffix,prompt_digest=digest(message), common_digest=digest(equivalent))
+                          tally["outbound_revision"]+=1
+                          raise Boundary("revision_captured_before_transport")
+                      if message!=journal[i]["prompt"]:
+                          tally["first_different_historical_request"]=i+1
+                          raise Boundary("current_prefix_drift_before_eligible_review")
+                      prior=journal[i]
+                      if i<4:tally["prior_diagnostic_matches"]+=1
+                      else:tally["prior_comparison_matches"]+=1
+                      return Step(choices=[Step(message=Step(content=prior["text"]),finish_reason=prior["finish_reason"])],
+                             usage=Step(prompt_tokens=prior["usage"]["prompt_tokens"],completion_tokens=prior["usage"]["completion_tokens"],
+                                        model_dump=lambda **unused:prior["usage"]),
+                             model=prior["model"],id=prior["response_id"])
+                  os.environ["RCA_CAPTURE_MODEL_PROMPTS"]="1"
+                  with redirect_stdout(StringIO()),redirect_stderr(StringIO()):
+                      with metadata_canary(ROOT/"benchmark"/case) as isolation:
+                          sdk=Step(chat=Step(completions=Step(create=guarded_completion(completion,isolation))))
+                          try:
+                              with patch.object(native.ExecutionHooks,"before_action",before),patch.object(native.ExecutionHooks,"after_action",after), \
+                                   patch.object(HeldFeedback,"render",feedback),patch.object(unmodified.ToolExecutor,"execute",sealed_tool):
+                                  final=native.execute(ROOT,case,d/side,cdea=True,asrs=True,settings=plan["settings"],
+                                        model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                                        shared_output_protocol=plan.get("shared_output_protocol",False),best_effort=True,
+                                        adaptive_review=True,joint_review=True,bounded_code_review=True,selective_review=True,
+                                        stateful_cdea=plan.get("stateful_cdea",False))
+                              raise AssertionError("a frozen arm unexpectedly ran past the reply barrier")
+                          except Boundary as barrier:
+                              tally["stop"]=str(barrier)
+                      assert not (isolation["label_read_attempts"] or isolation["canary_leaks"])
+                      if isolation["prompt_requests"]:
+                          verify_isolation(isolation)
+                  return tally,captured
+          
+              arms=[one(side) for side in ("neutral","directed")]
+              for status,c in arms:
+                  line("ASRS_MATCHED_OUTBOUND_ARM",status)
+              ready=all(s["stop"]=="revision_captured_before_transport" for s,_ in arms)
+              result=dict(run_type="exact_current_native_revision_boundary",pair_capture=ready,new_model_calls=0,
+                          real_tool_dispatches=0,actual_submits=0,grade_performed=False,only_a_first_response_opportunity=True)
+              if ready:
+                  n,t=(c for _,c in arms)
+                  assert n["real_segment"]==t["real_segment"]==t["segment"] and n["segment"]!=t["segment"]
+                  assert n["pre"]==t["pre"] and n["common_suffix"]==t["common_suffix"]
+                  assert n["options"]==t["options"] and n["common_digest"]==t["common_digest"]
+                  assert n["prompt_digest"]!=t["prompt_digest"] and n["feedback_support"]==t["feedback_support"]
+                  assert n["options"]["max_tokens"]==plan["settings"]["diagnostic_tokens"]
+                  assert all(s["outbound_revision"]==1 and s["prior_comparison_matches"]==1 for s,_ in arms)
+                  assert n["common_suffix"] # Feedback not literally last if native suffix follows.
+                  result.update(same_native_request_parameters=True,same_common_request_bytes=True,only_feedback_slot_changed=True,
+                                verified_support_visible_in_both=len(t["feedback_support"]),live_outcomes_measured=False)
+              assert before_archive=={k:digest(wire(v)) for k,v in dict(draft=held_draft,receipts=ledger).items()}
+              line("ASRS_MATCHED_OUTBOUND_RESULT",result)
+          PY
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/raw"
