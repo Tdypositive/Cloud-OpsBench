@@ -1,0 +1,184 @@
+name: Check whether actual code-review evidence can distinguish rival fault types
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-code-effect-candidate-scope.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.run_attempt == 1 && github.event.before == 'c0857e9a5245bda01c309e9137ce913536ba3483' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      EXPECTED_ARMS: '16'
+      EXPECTED_SHA: 1c2fda5b042f96710496483ee93ab8dbc31993a12a40bc4bd002760013a83a82
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48792719080
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round20-audit/sealed
+      - name: Verify encrypted archive and restore private original records
+        id: restore
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round20-audit"
+          expected=int(os.environ["EXPECTED_ARMS"])
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report["complete_arms"]==expected and report["planned_arms"]==16
+          assert report["missing_arms"]==0 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==expected and manifest["planned_arms"]==16 and len(manifest["missing"])==0
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":expected,"new_model_requests":0}))
+          PY
+      - name: Compare generic and cause-compatible effects before the authenticated first draft
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from hashlib import sha256
+          from types import SimpleNamespace as S
+          from collections import Counter
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from evidence_ledger import EvidenceLedger
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from asrs_code_defect import CAUSES
+          from code_semantic_review import effect_context,prepare_packet,compatible_effect
+          from observation_helpers import resource_type
+          from cdea_actions import validated_arguments
+          read=lambda p:json.loads(p.read_bytes())
+          root=Path(os.environ["RUNNER_TEMP"])/"round20-audit"/"runs"
+          plan=read(root/"plan.json")
+          native=native_module(ROOT)
+          install_denials(ROOT)
+          counts=Counter()
+          with engine(ROOT) as runtime:
+              rules=runtime.component.load_rules()
+              for row in plan["assignments"]:
+                  case=row["case"]
+                  system,category,ident=case.split("/")
+                  if category!="codedefect" or "native_asrs" not in row["arms"]:
+                      continue
+                  counts["sealed_independent_code_cases"]+=1
+                  arm=root/case/"native_asrs"
+                  journal=[json.loads(l) for l in (arm/"model.jsonl").read_text().splitlines()]
+                  trace=read(arm/"trace.json")["steps"]
+                  stored=read(arm/"ledger.json")
+                  receipts={}
+                  for e,o in zip(stored,read(arm/"observations.json"),strict=True):
+                      assert (e["step"],e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],sha256((o["observation"] or "").encode()).hexdigest())
+                      assert e["step"] not in receipts
+                      receipts[e["step"]]=(e,o["observation"])
+                  gates=[v for v in read(arm/"reviews.json") if v.get("draft") and v.get("asrs_decision")]
+                  if not gates:
+                      counts["no_recorded_first_draft"]+=1
+                      continue
+                  # Only the genuine model request carrying the first draft; no substitute reply or scoring.
+                  turn=gates[0]["round"]
+                  signed=next(s for s in trace if s["step_id"]==turn)
+                  rowwire=[j for j in journal if j.get("status")=="received" and j["prompt"]==signed.get("prompt")]
+                  assert len(rowwire)==1 and rowwire[0]["prompt_sha256"]==sha256(signed["prompt"].encode()).hexdigest()
+                  assert not any(ref<=0 for ref in receipts)
+                  prefix=[]
+                  for s in trace:
+                      if s["step_id"]>=turn:
+                          break
+                      if s["action_type"]=="tool":
+                          assert s["step_id"] in receipts
+                          e,raw=receipts[s["step_id"]]
+                          assert e["tool"]==s["action_name"] and e["args"]==(s["action_input"] or {})
+                          assert sha256((s.get("observation") or "").encode()).hexdigest()==e["observation_sha256"]
+                          if (e["tool"]=="DescribeResource" and resource_type(e["args"]) not in {"pods","replicasets","deployments"}): continue
+                          if e["tool"] not in {"GetAlerts","DescribeResource","GetAppYAML","GetErrorLogs","GetRecentLogs","ListCodeFiles","GetSourceCode","GetResources"} or (e["tool"]=="GetResources" and resource_type(e["args"]) in {"secret","secrets"}):
+                              continue
+                          prefix.append(S(step_id=e["step"],action_type="tool",action_name=e["tool"],action_input=e["args"],observation=raw,error=e.get("error")))
+                  path=ROOT/"benchmark"/case
+                  with metadata_canary(path) as mask:
+                      meta=read(path/"metadata.json")
+                      ns=meta.get("namespace") or native.DEFAULT_NAMESPACE[system]
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM[system],fault_category=category))
+                      ledger=EvidenceLedger(ns)
+                      for p in prefix:
+                          ledger.append(p)
+                      apps=sorted({t.action_input["app_name"] for t in prefix if t.action_name=="ListCodeFiles" and t.action_input.get("app_name") and not t.error})
+                      for app in apps:
+                          checked=evaluate_snapshot_candidates(ledger,[dict(root_cause=c,fault_object="app/"+app) for c in sorted(CAUSES)],runtime.component,rules,observable=True)
+                          checked=[(c,d) for c,d in checked if c.identity.endswith("@app/"+app) and c.identity.split("@",1)[0] in CAUSES]
+                          effect=effect_context(ledger,app)
+                          available=0
+                          for tool in ("GetErrorLogs","GetRecentLogs"):
+                              args=validated_arguments(tool,dict(namespace=ns,service_name=app),registry,ns)
+                              if args and not any(t.action_name==tool and t.action_input==args for t in prefix):
+                                  available+=1
+                          results=Counter()
+                          for c,d in checked:
+                              cause=c.identity.split("@",1)[0]
+                              packet=prepare_packet(ledger,c,d)
+                              exact=sum(compatible_effect(e,cause) for e in effect["effects"])
+                              generic=sum(compatible_effect(e,cause) and "compatible_code_causes" not in e for e in effect["effects"])
+                              results[packet["status"]]+=1
+                              results["candidate_compatible_effect"]+=bool(exact)
+                              results["candidate_generic_only"]+=bool(exact and exact==generic)
+                              results["ready_without_candidate_compatible_effect"]+=bool(packet["packet"] and not exact)
+                              results["no_effect_offer_when_incompatible_ready"]+=bool(packet["packet"] and not exact and available and not d.get("next_checks"))
+                          print("CODE_EFFECT_ROUTE "+json.dumps(dict(case=case,source_app_appraised=True,choices=results,
+                              validated_unattempted_log_channels=available,receipts=len(prefix),new_model=0,new_tool=0,
+                              control_scope="sealed_first_draft_no_label_or_changed_reply")))
+                      if not apps:
+                          counts["no_scoped_source_listing_at_first_draft"]+=1
+                      assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          print("CODE_EFFECT_COVERAGE "+json.dumps(counts))
+          PY
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/round20-audit"
