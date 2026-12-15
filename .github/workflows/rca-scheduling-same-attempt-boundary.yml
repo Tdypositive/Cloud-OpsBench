@@ -1,0 +1,165 @@
+name: Trace current scheduling decisions around a real placement proof
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-scheduling-same-attempt-boundary.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  replay:
+    if: github.run_attempt == 1 && github.event.before == '323d2c31de13f83c3120f618fd45f41d94188b0b' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: updated
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: frozen
+          ref: 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare the frozen archive verifier and current runtime
+        run: |
+          test "$(git -C frozen rev-parse HEAD)" = 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          python -m pip install -r updated/research/rca_evidence/runtime/requirements.txt
+          echo "REPLAY_DIR=$RUNNER_TEMP/placement-continuation" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-private-replay-encrypted
+          run-id: '49103055464'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-refreeze-and-guard-offline-only
+          run-id: '49102384250'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/frozen
+      - name: Restore and verify exactly the original replay in its frozen source environment
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/frozen/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight" \
+            python updated/research/rca_evidence/audits/paired_cdea_forensic.py restore "$REPLAY_DIR" > "$REPLAY_DIR/restore.private" 2>&1 || rc=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$REPLAY_DIR/restore.private" || true
+          exit "${rc:-0}"
+      - name: Run current validator and planner on the fixed evidence contrast
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH="$PWD/updated/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/audits:$PWD/updated/research/rca_evidence/preflight"
+          python - <<'PY'
+          import os,json
+          from hashlib import sha256
+          from pathlib import Path
+          from types import SimpleNamespace as S
+          from evidence_ledger import EvidenceLedger
+          from cdea_placement_contrast import comparisons,prerequisites
+          from observation_helpers import resource_type,response_status
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from asrs_bounded import graded_decide
+          from asrs_stop import choose
+          from snapshot_read_plan import snapshot_read_plan
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from cdea_actions import validated_arguments
+          def read(p):
+              return json.loads(p.read_bytes())
+          def sha(s):
+              return sha256((s or "").encode()).hexdigest()
+          base=Path(os.environ["REPLAY_DIR"])/"runs"
+          assert read(base/"plan.json")["plan_id"]=="d492a5740b4c6dad9678381add1b3f0944f17aa4bd86864e295008707ca08779"
+          case="boutique/scheduling/66"
+          historical=base/case/"native_cdea"
+          wire=[json.loads(x) for x in (historical/"model.jsonl").read_text().splitlines()]
+          assert len(wire)==5 and all(r["status"]=="received" and r["prompt_sha256"]==sha(r["prompt"]) for r in wire)
+          steps=read(historical/"trace.json")["steps"]
+          assert steps[-2]["action_type"]=="internal" and steps[-2]["action_name"]=="SelectSymptom"
+          terminal=steps[-1]
+          assert terminal["action_type"]=="submit" and sum(r["prompt"]==terminal["prompt"] for r in wire)==1
+          orig=[]
+          for e,o in zip(read(historical/"ledger.json"),read(historical/"observations.json"),strict=True):
+              assert (e["step"],e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],sha(o["observation"]))
+              assert e["step"]<terminal["step_id"]
+              orig.append(S(step_id=e["step"],action_type="tool",action_name=e["tool"],action_input=e["args"],error=e.get("error"),observation=o["observation"]))
+          apps={s.action_input.get("app_name") for s in orig if s.action_name=="GetAppYAML" and not s.error}
+          assert len(apps)==1 and None not in apps
+          app=next(iter(apps))
+          target="app/"+app
+          proposals=[dict(fault_object=target,root_cause=x) for x in ("node_affinity_mismatch","node_cordon_mismatch")]
+          path=ROOT/"benchmark"/case
+          install_denials(ROOT)
+          native=native_module(ROOT)
+          with metadata_canary(path) as mask,engine(ROOT) as runtime:
+              meta=read(path/"metadata.json")
+              ns=meta.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+              reg=native.build_tool_registry(native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category="scheduling"))
+              rules=runtime.component.load_rules()
+              def ledger(rows):
+                  l=EvidenceLedger(ns)
+                  for s in rows:
+                      l.append(s)
+                  return l
+              def emit_scope(name,rows):
+                  l=ledger(rows)
+                  evaluated=evaluate_snapshot_candidates(l,proposals,runtime.component,rules,observable=True)
+                  contrast=comparisons(l,evaluated)
+                  values=[]
+                  for proposal in proposals:
+                      lead=proposal["root_cause"]+"@"+proposal["fault_object"]
+                      plan,action=snapshot_read_plan(evaluated,lead,l,reg,(),None,"cdea",investigate_competitors=True,
+                             include_material_rivals=True,multi_candidate=True,material_only=True)
+                      g=graded_decide(evaluated,proposed=lead,format_valid=True,next_action=action,
+                                  competition=plan.get("competition_gaps"),observable=True)
+                      state=choose(g,draft_fresh=True,adaptive_review=True,read_available=bool(action and plan["selected"]))
+                      values.append(dict(family=proposal["root_cause"],axes=g["conditions"].get(lead),
+                          stop=state.action.value,reason=g["reason"],
+                          admitted_tool=action["tool"] if action else None,
+                          admitted_kind=resource_type(action.get("arguments") or {}) if action else None))
+                  print("SCHEDULING_BOUNDARY "+json.dumps(dict(mode=name,receipt_count=len(rows),
+                      view_count=len(contrast),relation=[dict(fit=v["incident_trigger_comparison"]["snapshot_fit"],
+                      trigger=v["incident_trigger_comparison"]["trigger_comparison"],
+                      validated_same_attempt=v["same_attempt_linkage_verified"],
+                      ranked_count=len(v["incident_trigger_comparison"]["candidates_ranked_by_incident_evidence"]),
+                      global_exclusion=v["global_exclusion_verified"]) for v in contrast],
+                      decisions=values,provider=0,no_submit=True),sort_keys=True),flush=True)
+                  return l,evaluated
+              l,ev=emit_scope("actual_sealed_before_binding_read",orig)
+              pending=prerequisites(l,ev,reg)
+              assert len(pending)==1
+              d=pending[0].descriptor()
+              assert pending[0].tool=="DescribeResource" and resource_type(d["arguments"])=="deployments"
+              args=validated_arguments(pending[0].tool,d["arguments"],reg,ns)
+              assert args and args["name"]==app and args["namespace"]==ns
+              r=native.ToolExecutor(reg).execute(pending[0].tool,args)
+              assert not r.get("error") and response_status(r["observation"])=="observed"
+              assert sha(r["observation"])=="ca0d01f1bf4f7282939900dd6a1abba3b831d4b63eccfbea9da40bdaae276283"
+              new=S(step_id=min(0,*(s.step_id for s in orig))-1,action_type="tool",action_name=pending[0].tool,
+                    action_input=args,error=None,observation=r["observation"])
+              bound=orig+[new]
+              emit_scope("current_registered_read_complete",bound)
+              owner=[s.step_id for s in orig if s.action_name=="DescribeResource" and resource_type(s.action_input)=="replicasets"]
+              cluster=[s.step_id for s in orig if s.action_name=="GetClusterConfiguration"]
+              assert len(owner)==len(cluster)==1
+              emit_scope("same_read_without_observed_replicaset", [s for s in bound if s.step_id not in owner])
+              emit_scope("same_read_without_cluster_capture", [s for s in bound if s.step_id not in cluster])
+              assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          PY
+      - if: always()
+        run: if [ -n "$REPLAY_DIR" ]; then rm -rf "$REPLAY_DIR"; fi
