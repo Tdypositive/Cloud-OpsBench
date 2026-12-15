@@ -1,0 +1,188 @@
+name: Audit startup evidence boundaries in the sealed native pair
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-startup-paired-proof.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  replay:
+    if: github.run_attempt == 1 && github.event.before == '2f5b8e63a7086a0d8c12ee9c4ef40bbb22f65fcb' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: updated
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: frozen
+          ref: 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare the frozen archive verifier and current runtime
+        run: |
+          test "$(git -C frozen rev-parse HEAD)" = 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          python -m pip install -r updated/research/rca_evidence/runtime/requirements.txt
+          echo "REPLAY_DIR=$RUNNER_TEMP/placement-continuation" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-private-replay-encrypted
+          run-id: '49103055464'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-refreeze-and-guard-offline-only
+          run-id: '49102384250'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/frozen
+      - name: Restore and verify exactly the original replay in its frozen source environment
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/frozen/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight" \
+            python updated/research/rca_evidence/audits/paired_cdea_forensic.py restore "$REPLAY_DIR" > "$REPLAY_DIR/restore.private" 2>&1 || rc=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$REPLAY_DIR/restore.private" || true
+          exit "${rc:-0}"
+      - name: Compare startup real receipts and existing legal boundaries
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH="$PWD/updated/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/audits:$PWD/updated/research/rca_evidence/preflight"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          from hashlib import sha256
+          from types import SimpleNamespace as S
+          from evidence_ledger import EvidenceLedger
+          from observation_helpers import resource_type,response_status
+          from asrs_snapshot import evaluate_snapshot_candidates, observed_proposals
+          from asrs_workload import STARTUP_CAUSES
+          from asrs_bounded import graded_decide
+          from asrs_stop import choose
+          from snapshot_read_plan import snapshot_read_plan
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from cdea_actions import validated_arguments
+          def read(p):
+              return json.loads(p.read_bytes())
+          def sha(s):
+              return sha256((s or "").encode()).hexdigest()
+          def auto(p):
+              marker="## Recorded CDEA automatic observations\n"
+              return json.JSONDecoder().raw_decode(p.split(marker,1)[1].lstrip())[0] if marker in p else []
+          def key(t):
+              return (t.action_name,json.dumps(t.action_input,sort_keys=True),sha(t.observation))
+          def scope(t):
+              return [t.action_name,resource_type(t.action_input) if t.action_name=="DescribeResource" else None]
+          base=Path(os.environ["REPLAY_DIR"])/"runs"
+          assert read(base/"plan.json")["plan_id"]=="d492a5740b4c6dad9678381add1b3f0944f17aa4bd86864e295008707ca08779"
+          case="boutique/startup/59"
+          def recover(arm):
+              p=base/case/arm
+              wire=[json.loads(x) for x in (p/"model.jsonl").read_text().splitlines()]
+              assert len(wire)==5 and all(r["status"]=="received" and r["prompt_sha256"]==sha(r["prompt"]) for r in wire)
+              steps=read(p/"trace.json")["steps"]
+              terminal=steps[-1]
+              assert terminal["action_type"]=="submit" and terminal["prompt"]==wire[-1]["prompt"]
+              native=[S(step_id=t["step_id"],action_type="tool",action_name=t["action_name"],action_input=t.get("action_input") or {},
+                        error=t.get("error"),observation=t.get("observation")) for t in steps[:-1] if t["action_type"]=="tool"]
+              if arm=="native_baseline":
+                  return native
+              rows=[]
+              for e,o in zip(read(p/"ledger.json"),read(p/"observations.json"),strict=True):
+                  assert (e["step"],e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],sha(o["observation"]))
+                  assert e["step"]<terminal["step_id"]
+                  rows.append(S(step_id=e["step"],action_type="tool",action_name=e["tool"],action_input=e["args"],error=e.get("error"),observation=o["observation"]))
+              assert [key(t) for t in native]==[key(t) for t in rows if t.step_id>0]
+              autos=[t for t in rows if t.step_id<0]
+              assert len(autos)==2
+              visible=[]
+              for t in autos:
+                  matches=[i for i,w in enumerate(wire,1) if sum(
+                      (r["ref"],r["tool"],r["arguments"],r["observation"])==(t.step_id,t.action_name,t.action_input,t.observation)
+                      for r in auto(w["prompt"]))==1]
+                  visible.append(dict(scope=scope(t),visible_request_numbers=matches))
+              print("STARTUP_WIRE "+json.dumps(dict(verified_wire_count=10,automatic=visible)))
+              return rows
+          original=recover("native_baseline")
+          cdea=recover("native_cdea")
+          print("STARTUP_PAIR "+json.dumps(dict(original=[scope(t) for t in original],
+              cdea=[dict(scope=scope(t),automatic=t.step_id<0,exact_in_original=key(t) in {key(s) for s in original}) for t in cdea])))
+          path=ROOT/"benchmark"/case
+          install_denials(ROOT)
+          native=native_module(ROOT)
+          with metadata_canary(path) as mask,engine(ROOT) as runtime:
+              meta=read(path/"metadata.json")
+              ns=meta.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+              reg=native.build_tool_registry(native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category="startup"))
+              rules=runtime.component.load_rules()
+              def ledger(rows):
+                  l=EvidenceLedger(ns)
+                  for s in rows:
+                      l.append(s)
+                  return l
+              proposed={(p["root_cause"],p["fault_object"]) for rows in (original,cdea)
+                        for p in observed_proposals(ledger(rows),observable=True) if p["root_cause"] in STARTUP_CAUSES}
+              print("STARTUP_CANDIDATES "+json.dumps(dict(blind_pair_pool=len(proposed))))
+              probes=[dict(root_cause=c,fault_object=t) for c,t in sorted(proposed)]
+              def evaluate(name,rows):
+                  l=ledger(rows)
+                  blind=observed_proposals(l,observable=True)
+                  evaluated=evaluate_snapshot_candidates(l,probes,runtime.component,rules,observable=True)
+                  values=[]
+                  available={}
+                  for proposal in probes:
+                      lead=proposal["root_cause"]+"@"+proposal["fault_object"]
+                      candidate,d=next((c,i) for c,i in evaluated if c.identity==lead)
+                      plan,action=snapshot_read_plan(evaluated,lead,l,reg,(),None,"cdea",investigate_competitors=True,
+                          include_material_rivals=True,multi_candidate=True,material_only=True)
+                      g=graded_decide(evaluated,proposed=lead,format_valid=True,next_action=action,
+                          competition=plan.get("competition_gaps"),observable=True)
+                      state=choose(g,draft_fresh=True,adaptive_review=True,read_available=bool(action and plan["selected"]))
+                      if action and plan["selected"]:
+                          available[json.dumps((action["tool"],action["arguments"]),sort_keys=True)]=action
+                      values.append(dict(family=proposal["root_cause"],blind=any(p["root_cause"]==proposal["root_cause"] and
+                          p["fault_object"]==proposal["fault_object"] for p in blind),axes=g["conditions"].get(lead),
+                          stop=state.action.value,reason=g["reason"],displayed_failure=bool(d.get("displayed_failure_class")),
+                          effective_local=bool(d.get("effective_credential_failure")),retrieval_warning=bool(d.get("secret_retrieval_warning")),
+                          admitted_tool=action["tool"] if action else None,admitted_kind=resource_type(action.get("arguments") or {}) if action else None))
+                  print("STARTUP_PROOF "+json.dumps(dict(mode=name,receipt_count=len(rows),candidates=values)))
+                  return list(available.values())
+              evaluate("original",original)
+              checks=evaluate("cdea",cdea)
+              evaluate("cdea_without_both",[t for t in cdea if t.step_id>0])
+              for x in cdea:
+                  if x.step_id<0:
+                      evaluate("cdea_without_"+str(x.step_id),[t for t in cdea if t.step_id!=x.step_id])
+              # One genuinely admitted, absent owner check only. No retry, secrets, model, or submission.
+              if len(checks)==1 and checks[0]["tool"]=="DescribeResource" and resource_type(checks[0]["arguments"]) in {"deployments","replicasets"}:
+                  args=validated_arguments("DescribeResource",checks[0]["arguments"],reg,ns)
+                  assert args and args["namespace"]==ns
+                  if not any(t.action_name=="DescribeResource" and t.action_input==args for t in cdea):
+                      r=native.ToolExecutor(reg).execute("DescribeResource",args)
+                      ok=not r.get("error") and response_status(r["observation"])=="observed"
+                      print("STARTUP_CHECK "+json.dumps(dict(kind=resource_type(args),observed=ok)))
+                      if ok:
+                          new=S(step_id=min(t.step_id for t in cdea)-1,action_type="tool",action_name="DescribeResource",
+                                action_input=args,error=None,observation=r["observation"])
+                          evaluate("cdea_plus_admitted_owner",cdea+[new])
+              assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          print("STARTUP_ISOLATED labels=0 model=0 submit=0")
+          PY
+      - if: always()
+        run: if [ -n "$REPLAY_DIR" ]; then rm -rf "$REPLAY_DIR"; fi
