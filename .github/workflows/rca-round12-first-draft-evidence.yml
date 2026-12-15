@@ -12,7 +12,7 @@ env:
   DASHSCOPE_API_KEY: ''
 jobs:
   historical-readback:
-    if: github.run_attempt == 1 && github.event.before == '9f2653928cfadeddbb5bd3d4516b0914b136e0dd' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'ae1155076e57601682bb54b03bfdafc6ceb60ce8' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -84,20 +84,51 @@ jobs:
                   jr=[json.loads(x) for x in (p/"model.jsonl").read_text().splitlines()]
                   assert all(r.get("status")=="received" and digest(r["prompt"])==r["prompt_sha256"] for r in jr)
                   submits=[s for s in trace if s["action_type"]=="submit" and isinstance(s.get("prompt"),str)]
-                  assert submits
-                  s=submits[0]
-                  matches=[i for i,row in enumerate(jr) if row["prompt"]==s["prompt"]]
+                  if arm=="native_cdea":
+                      assert submits
+                      s=submits[0]
+                      matches=[i for i,row in enumerate(jr) if row["prompt"]==s["prompt"]]
+                      method="actual_submit_prompt"
+                  else:
+                      import re
+                      event=read(p/"reviews.json")[0]
+                      sn=event["round"]
+                      trace_rows=[z for z in trace if z["step_id"]==sn]
+                      assert len(trace_rows)==1
+                      s=dict(trace_rows[0])
+                      assert isinstance(s.get("prompt"),str)
+                      def identity(rows):
+                          return [(d.get("rank"),d.get("root_cause"),d.get("fault_object")) for d in rows]
+                      expected=identity(event["draft"]["top_3_predictions"])
+                      def draft_match(body):
+                          if not isinstance(body,str):
+                              return False
+                          for m in re.finditer(r'\{',body[:100000]):
+                              try:
+                                  v,_=json.JSONDecoder().raw_decode(body[m.start():])
+                                  if identity(v["top_3_predictions"])==expected:
+                                      return True
+                              except (ValueError,KeyError,TypeError,AttributeError):
+                                  continue
+                          return False
+                      matches=[i for i,row in enumerate(jr) if row["prompt"]==s["prompt"] and draft_match(row.get("text"))]
+                      method="held_event_round_trace_prompt_model_draft"
+                      if len(matches)!=1:
+                          print("ROUND12_HELD_JOIN "+json.dumps(dict(step=sn,trace_action=s.get("action_type"),
+                             prompt_matches=sum(r["prompt"]==s["prompt"] for r in jr),
+                             payload_matches=sum(draft_match(r.get("text")) for r in jr),
+                             schema_coverage=False)),flush=True)
                   assert len(matches)==1 and digest(s["prompt"])==jr[matches[0]]["prompt_sha256"]
                   observed=[z for z in trace if z["action_type"]=="tool" and z["step_id"]<s["step_id"]
                             and not z.get("error") and isinstance(z.get("observation"),str) and len(z["observation"])>0]
-                  return p,s,jr,matches[0],observed
-              p,submit,j,index,native=setup("native_cdea")
+                  return p,s,jr,matches[0],observed,method
+              p,submit,j,index,native,method=setup("native_cdea")
               orig=read(p/"observations.json")
               senior={z["step"]:z for z in orig if z["step"]<0}
               assert len(senior)==6
               shapes={}
               for arm in ("native_cdea","native_cdea_asrs"):
-                  p,submit,j,index,native=setup(arm)
+                  p,submit,j,index,native,method=setup(arm)
                   expected={z["step"]:z for z in read(p/"observations.json") if z["step"]<0}
                   first={}
                   draft_refs=set()
@@ -121,7 +152,7 @@ jobs:
                   native_seen=[dict(step=z["step_id"],tool=z["action_name"],visible_verbatim=z["observation"] in submit["prompt"])
                                for z in native]
                   print("ROUND12_FIRST_DRAFT "+json.dumps(dict(arm=arm,first_submit_native_step=submit["step_id"],
-                      first_submit_signed_request=index+1,first_delivery=first,
+                      first_submit_signed_request=index+1,join_method=method,first_delivery=first,
                       all_six_seen_before_first_draft=set(first)==set(senior),exact_refs_on_draft_request=sorted(draft_refs),native_before_first_draft=native_seen,
                       first_submit_prompt_bytes=len(submit["prompt"].encode())),sort_keys=True),flush=True)
               left,right=(shapes[n] for n in ("native_cdea","native_cdea_asrs"))
