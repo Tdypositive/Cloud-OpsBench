@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.event.before == '988cd1e79a68f3e5e0e579795c647ccc671a3842' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'b0e96504ab2ff1b469c0fac62aa5ee5622403c54' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -53,6 +53,7 @@ jobs:
         run: |
           export PYTHONPATH=research/rca_evidence/runtime
           python -m unittest -v test_code_semantic_review test_asrs_code_defect test_asrs_review_boundary
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
       - uses: actions/download-artifact@v4
         with:
           name: native-hard-private-replay-encrypted
@@ -123,7 +124,7 @@ jobs:
           umask 077
           export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
           python - <<'PY'
-          import os,re,json,subprocess,tarfile,hashlib
+          import os,re,json,subprocess,tarfile,hashlib,importlib.util
           from pathlib import Path,PurePosixPath
           from hashlib import sha256
           from tempfile import TemporaryDirectory
@@ -152,6 +153,11 @@ jobs:
           from review_execution_policy import review_parameters
           import code_semantic_review as code
           import asrs
+          import cdea_diagnostic_goals as cdea_goals
+          import cdea_source_effect_contrast as cdea_contrast
+          baseline_spec=importlib.util.spec_from_file_location("unmodified_code_semantic_review",Path(os.environ["RUNNER_TEMP"])/"before-code-severity.py")
+          old_code=importlib.util.module_from_spec(baseline_spec)
+          baseline_spec.loader.exec_module(old_code)
           H=lambda x:sha256(x).hexdigest()
           sha=lambda x:H((x or "").encode())
           read=lambda p:json.loads(p.read_bytes())
@@ -413,6 +419,27 @@ jobs:
                   compare_case(name+"_no_summary",l_for([t for t in steps if not typed(t)]),app)
                   compare_case(name+"_with_summary",l_for(steps),app)
                   if do_native:
+                      l=l_for(steps)
+                      visible={t.step_id for t in steps}
+                      log_refs={t.step_id for t in steps if typed(t)}
+                      assert len(log_refs)==1
+                      logs=[{"ref":ref} for ref in sorted(log_refs)]
+                      all_fresh=[{"ref":ref} for ref in sorted(visible)]
+                      with patch.object(cdea_goals,"effect_context",side_effect=old_code.effect_context),patch.object(cdea_contrast,"effect_context",side_effect=old_code.effect_context):
+                          old_scope=app in cdea_goals.local_code_effect_scopes(l)
+                          old_effect_refs={ref for row in cdea_contrast.contrast_updates(l,visible,logs,set())["rows"]
+                                           if row["app"]==app for ref in row["observed_effect_refs"]}
+                      new_scope=app in cdea_goals.local_code_effect_scopes(l)
+                      typed_scope=cdea_goals.independently_grounded_comparison(l,app)
+                      new_fresh_only=cdea_contrast.contrast_updates(l,visible,logs,set())["rows"]
+                      new_effect_refs={ref for row in cdea_contrast.contrast_updates(l,visible,all_fresh,set())["rows"]
+                                       if row["app"]==app for ref in row["observed_effect_refs"]}
+                      assert old_scope and log_refs<=old_effect_refs
+                      assert not new_scope and typed_scope and new_effect_refs and not new_effect_refs&log_refs
+                      assert not any(row["app"]==app for row in new_fresh_only)
+                      emit("CODE_SEVERITY_CDEA",dict(log_opened_before=old_scope,log_opens_after=new_scope,
+                           typed_path_survives=typed_scope,before_effect_ref_count=len(old_effect_refs),
+                           after_effect_ref_count=len(new_effect_refs)))
                       for variant in ("current","info_as_context"):
                           native_probe(runtime,ns,meta,reg,path,steps,hist,draft,app,variant)
                   assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
@@ -448,9 +475,9 @@ jobs:
               e92=raw_effect(l92,app92)
               counts92=Counter(e["source"] for e in e92["effects"] if severity(e["text"])=="error" and e["effect_eligible"])
               emit("CODE_SEVERITY_REAL_ERROR_CONTROL",dict(observed=len(l92.steps),eligible_structured_errors=counts92))
-              assert sum(counts92.values())>0
+              assert sum(counts92.values())>0 and app92 in cdea_goals.local_code_effect_scopes(l92)
               assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
           print("CODE_SEVERITY_ISOLATED model=0 labels=0 submit=0")
           PY
       - if: always()
-        run: rm -rf -- "$RUNNER_TEMP/round20-audit" "$RUNNER_TEMP/code96" "$RUNNER_TEMP/code93"
+        run: rm -rf -- "$RUNNER_TEMP/round20-audit" "$RUNNER_TEMP/code96" "$RUNNER_TEMP/code93" "$RUNNER_TEMP/before-code-severity.py"
