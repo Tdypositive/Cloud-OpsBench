@@ -766,7 +766,10 @@ class NativeCDEA:
             from shared_gap_loop import append_observation
             read = execute_planned_read(self.ledger, self.tools, action, append=append_observation)
             if read["status"] not in {"budget", "execution_limit"}:
-                self._open_placement_prerequisite(read,record)
+                # An identity-only continuation may explicitly keep its receipt
+                # out of the separate scheduling follow-up lifecycle.
+                if record.get("allow_placement_continuation") is not False:
+                    self._open_placement_prerequisite(read,record)
                 return read
             resource = "tools"
         record.update(status="execution_limit", read=None,

@@ -176,6 +176,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         ledger.update_semantics(frame["proposals"])
                         semantic_use.append(record_semantic_use(frame,ledger,acquisition.records))
                     acquired=None
+                    reason=None
+                    record_start=len(acquisition.records) if stateful_cdea else 0
                     intervention={"mode":"ordinary"}
                     if acquisition is not None:
                         intervention=intervention_decision(ledger,state.history,frame=frame,
@@ -210,6 +212,19 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
                                 "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
                     visible=visible_receipts(ledger,view.history,automatic) if semantic_audit is not None else {}
+                    if stateful_cdea and reason is None and intervention["mode"]!="yield":
+                        from cdea_bound_source_identity import complete_visible_source_identity
+                        # Native raw bytes must be present in the rendered prompt.
+                        # Automatic refs are the exact objects serialized below.
+                        present={ref for ref,(_,raw) in visible.items() if ref<0 or raw in prompt}
+                        length=len(ledger.entries)
+                        complete_visible_source_identity(acquisition,
+                            fresh_records=acquisition.records[record_start:],visible_refs=present,
+                            request_step=state.current_step+1,remaining_models=agent.remaining)
+                        if len(ledger.entries)!=length:
+                            automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
+                                        "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
+                            visible=visible_receipts(ledger,view.history,automatic)
                     if cdea:
                         question_guidance=progress.question_guidance(len(state.history),acquisition)
                         if stateful_cdea:
