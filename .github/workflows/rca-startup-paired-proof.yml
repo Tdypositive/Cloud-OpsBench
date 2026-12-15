@@ -1,4 +1,4 @@
-name: Audit startup evidence boundaries in the sealed native pair
+name: Identify the missing local startup predicate on the same frozen receipts
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
@@ -13,7 +13,7 @@ env:
   RCA_OVERNIGHT_LEDGER: ''
 jobs:
   replay:
-    if: github.run_attempt == 1 && github.event.before == '2f5b8e63a7086a0d8c12ee9c4ef40bbb22f65fcb' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '54a55be798ff425a50a9be2ae80cc2a6cac8333e' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -66,7 +66,7 @@ jobs:
           from hashlib import sha256
           from types import SimpleNamespace as S
           from evidence_ledger import EvidenceLedger
-          from observation_helpers import resource_type,response_status
+          from observation_helpers import resource_type
           from asrs_snapshot import evaluate_snapshot_candidates, observed_proposals
           from asrs_workload import STARTUP_CAUSES
           from asrs_bounded import graded_decide
@@ -77,7 +77,6 @@ jobs:
           from native_main_experiment import ROOT
           from paired_cdea_development import install_denials
           from diagnostic_isolation_probe import metadata_canary
-          from cdea_actions import validated_arguments
           def read(p):
               return json.loads(p.read_bytes())
           def sha(s):
@@ -163,24 +162,66 @@ jobs:
                           admitted_tool=action["tool"] if action else None,admitted_kind=resource_type(action.get("arguments") or {}) if action else None))
                   print("STARTUP_PROOF "+json.dumps(dict(mode=name,receipt_count=len(rows),candidates=values)))
                   return list(available.values())
-              evaluate("original",original)
-              checks=evaluate("cdea",cdea)
-              evaluate("cdea_without_both",[t for t in cdea if t.step_id>0])
-              for x in cdea:
-                  if x.step_id<0:
-                      evaluate("cdea_without_"+str(x.step_id),[t for t in cdea if t.step_id!=x.step_id])
-              # One genuinely admitted, absent owner check only. No retry, secrets, model, or submission.
-              if len(checks)==1 and checks[0]["tool"]=="DescribeResource" and resource_type(checks[0]["arguments"]) in {"deployments","replicasets"}:
-                  args=validated_arguments("DescribeResource",checks[0]["arguments"],reg,ns)
-                  assert args and args["namespace"]==ns
-                  if not any(t.action_name=="DescribeResource" and t.action_input==args for t in cdea):
-                      r=native.ToolExecutor(reg).execute("DescribeResource",args)
-                      ok=not r.get("error") and response_status(r["observation"])=="observed"
-                      print("STARTUP_CHECK "+json.dumps(dict(kind=resource_type(args),observed=ok)))
-                      if ok:
-                          new=S(step_id=min(t.step_id for t in cdea)-1,action_type="tool",action_name="DescribeResource",
-                                action_input=args,error=None,observation=r["observation"])
-                          evaluate("cdea_plus_admitted_owner",cdea+[new])
+          
+              import re
+              from asrs_workload import PULL_SECRET, startup_conditions, image_failure
+              from evidence_ledger import deployment_manifest
+              from urllib.parse import urlsplit
+              target,=[p for p in probes if p["root_cause"]==PULL_SECRET]
+              app=target["fault_object"].split("/",1)[1]
+              full=ledger(cdea)
+              candidate,d=startup_conditions(full,target,observable=True)
+              assert candidate.binding.positive and d.get("secret_retrieval_warning")
+              current=d.get("secret_context") or {}
+              pod,=[t.observation for t in cdea if t.step_id in candidate.binding.positive
+                    and t.action_name=="DescribeResource" and resource_type(t.action_input)=="pods"]
+              manifests=[t for t in cdea if t.action_name=="GetAppYAML" and t.action_input.get("app_name")==app]
+              doc=deployment_manifest(manifests[0].observation,ns,app) if len(manifests)==1 else None
+              template=(doc or {}).get("template") or {}
+              spec=template.get("spec") or {}
+              containers=spec.get("containers") or []
+              images=re.findall(r"(?m)^[ \t]+Image:[ \t]*(\S+)[ \t]*$",pod)
+              template_images=[item.get("image") for item in containers if isinstance(item,dict)]
+              _,limit=image_failure(pod)
+              # Existing workload validator reads references, not credential contents.
+              # Count local evidence predicates only. Never emit names, messages, URIs or raw observations.
+              counters=dict(failed_warning=0,pull_message=0,matched_image=0,anonymous=0,
+                  exact_status=0,https_same_registry=0,unauthorized=0,ambiguous=0)
+              for line in pod.splitlines():
+                  if not re.match(r"\s*Warning\s+Failed\s+",line):
+                      continue
+                  counters["failed_warning"]+=1
+                  if 'Failed to pull image "' not in line:
+                      continue
+                  counters["pull_message"]+=1
+                  m=re.search(r'Failed to pull image "([^"]+)": (.+)',line)
+                  if not m or [m[1]]!=images:
+                      counters["ambiguous"]+=1
+                      continue
+                  counters["matched_image"]+=1
+                  counters["anonymous"]+=int(bool(re.search(r"\bfailed to fetch anonymous token\b",m[2],re.I)))
+                  counters["unauthorized"]+=int(bool(re.search(r"\b401 Unauthorized\b",m[2],re.I)))
+                  a=re.search(r"\bfailed to authorize:\s*failed to fetch anonymous token:\s*unexpected status from GET request to (https?://\S+): 401 Unauthorized\s*$",m[2],re.I)
+                  if a:
+                      counters["exact_status"]+=1
+                      try:
+                          u=urlsplit(a[1])
+                          counters["https_same_registry"]+=int(u.scheme=="https" and u.netloc.lower()==images[0].split("/",1)[0].lower() and not u.username and not u.password)
+                      except ValueError:
+                          pass
+              print("STARTUP_LOCAL "+json.dumps(dict(warning_count=len(current.get("warning_names") or []),
+                  matching_application_manifests=len(manifests),bound_manifest=bool(doc),containers=len(containers),
+                  displayed_images=len(images),same_single_image=len(images)==1 and template_images==images,
+                  template_reference_count=len(spec.get("imagePullSecrets") or []),
+                  single_matching_reference=bool(current.get("single_referenced_secret")),
+                  warning_template_match=bool(current.get("template_warning_match")),source_conflict=bool(current.get("source_conflicts")),
+                  image_limit=limit,local_effect_supported=bool(d.get("effective_credential_failure")),failure_predicates=counters)))
+              # Control: withhold only the matching real template; do not actually fetch anything.
+              evaluate("sealed_complete",cdea)
+              if manifests:
+                  without=[t for t in cdea if t not in manifests]
+                  missing=evaluate("without_template",without)
+                  print("STARTUP_RECHECK "+json.dumps(dict(registered_template_check=any(a["tool"]=="GetAppYAML" and a["arguments"].get("app_name")==app for a in missing))))
               assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
           print("STARTUP_ISOLATED labels=0 model=0 submit=0")
           PY
