@@ -1,0 +1,532 @@
+name: Preflight only the reviewed visible source identity prerequisite
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-bound-source-identity-exact-preflight.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+  CDEA_LEDGER_TOKEN: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == 'ad6412c294c4e7bc22c97c3c90fb98a63f4f2073' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Verify and overlay detached identity-only bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          umask 077
+          python - <<'PY'
+          import hashlib,os,urllib.request
+          from pathlib import Path
+          ref="4959705aa6bf3142bf2961bade8f283102613296"
+          repo=os.environ["GITHUB_REPOSITORY"]
+          for path,blob in [["research/rca_evidence/runtime/cdea_bound_source_identity.py","2594a7f60a6a106aa56c27a6c60645f0d82ffee5"],["research/rca_evidence/runtime/native_cdea_acquisition.py","dcc8fa04e672718292bb1033f24a23eeda7618f0"],["research/rca_evidence/runtime/native_treatment.py","e4dea9527ee1d069ccb328e5e3896048bec292d9"],["research/rca_evidence/runtime/test_cdea_bound_source_identity.py","c1016f9e6d738e6b0aaed52a4fe62f0280d37b2d"]]:
+              req=urllib.request.Request(f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}",headers={"Accept":"application/vnd.github.raw+json","Authorization":"Bearer "+os.environ["GH_TOKEN"]})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  raw=r.read(300000)
+              assert hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()==blob
+              Path(path).write_bytes(raw)
+          print("BLIND_CDEA_EXACT_OVERLAY runtime_files=3 focused_test_files=1 merged=0")
+          PY
+          git diff --exit-code -- agents benchmark process-label .github/rca-pilot-ledger
+      - name: Run targeted and full offline guard suites
+        run: |
+          export PYTHONPATH=research/rca_evidence/runtime
+          python -m unittest -v test_cdea_bound_source_identity test_asrs_code_defect test_code_semantic_review
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49346040717'
+          name: cdea-r1-blind-prospective-skeleton
+          path: ${{ runner.temp }}/blind-dispatch/r1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '48258036185'
+          name: native-hard-private-replay-encrypted
+          path: ${{ runner.temp }}/blind-dispatch/r9
+      - name: Compare same signed native prefix with and without optional acquisition
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import hashlib,json,os,re,subprocess,tarfile
+          from contextlib import redirect_stdout,nullcontext,ExitStack
+          from dataclasses import fields
+          from io import StringIO
+          from pathlib import Path,PurePosixPath
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as NS
+          from unittest.mock import patch
+          from collections import Counter
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from cdea_actions import validated_arguments
+          from cdea_online_state import OnlineLedger
+          from native_cdea_acquisition import NativeCDEA
+          from native_treatment import execute
+          from observation_helpers import action_key,response_status
+          from code_semantic_review import effect_context
+          from asrs_code_defect import app_binding,code_conditions,CAUSES
+          from native_semantic_acquisition import scoped_effect_inquiries
+          import cdea_bound_source_identity as source_identity
+          from performance_code_scope import ledger_source_scope
+          H=lambda x:hashlib.sha256(x).hexdigest()
+          sha=lambda v:H((v or "").encode())
+          read=lambda p:json.loads(p.read_bytes())
+          runner=Path(os.environ["RUNNER_TEMP"])/"blind-dispatch"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\r" not in secret and "\n" not in secret
+          match_key=lambda v:H(json.dumps(v,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode())
+          plan=read(runner/"r1/r1-prospective-blind-skeleton.json")
+          plan_sha=plan.pop("plan_sha256")
+          assert plan_sha==match_key(plan)=="bdb7acc71d2d42de8555107eb9cd67165edf23b1cb28ad3130129e01f7ccd612"
+          assert plan["label_reads"]==plan["provider_calls"]==0 and not plan["launch_authorized_by_this_packet"]
+          planned={x["case"]:x["stratum"] for c in plan["cohorts"] for x in c["cases"]}
+          assert len(planned)==4
+          install_denials(ROOT)
+          native=native_module(ROOT)
+          from runtime.core import StepRecord
+          from native_progress import NativeProgress
+          from semantic_fact_shadow import SemanticShadow
+          import adaptive_intervention
+          F={f.name for f in fields(StepRecord)}
+          with TemporaryDirectory(dir=runner) as tmp:
+              d=Path(tmp)
+              sealed=runner/"r9/replay.gpg"
+              assert H(sealed.read_bytes())=="2cd05e8739804433e1c3d6f22a7bed6645d41628eb163c52073d391c3ccf4fbe"
+              plain=d/"archive.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                             "--output",str(plain),"--decrypt",str(sealed)],input=(secret+"\n").encode(),
+                             stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL,timeout=90,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as bundle,engine(ROOT) as runtime:
+                  members=bundle.getmembers()
+                  names={m.name for m in members}
+                  assert len(names)==len(members) and sum(m.size for m in members)<500_000_000
+                  assert all(m.isfile() and PurePosixPath(m.name).parts and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  manifest=json.load(bundle.extractfile("archive-manifest.json"))
+                  assert manifest["complete_arms"]==manifest["planned_arms"]==48 and not manifest["missing"]
+                  assert set(manifest["sha256"])|{"archive-manifest.json"}==names
+                  def blob(name):
+                      raw=bundle.extractfile(name).read()
+                      if H(raw)!=manifest["sha256"][name]: raise ValueError("sealed member hash mismatch")
+                      return raw
+                  archive_plan=json.loads(blob("plan.json"))
+                  frozen={x["case"] for x in archive_plan["assignments"] if "native_baseline" in x["arms"]}
+                  assert len(frozen)==12 and all(re.fullmatch(r"boutique/(codedefect|performance)/\d+",c) for c in frozen)
+                  overlap=sorted(set(planned)&frozen)
+                  # Predeclared hash selection on the independently frozen Round-9 archive.
+                  # Its rows are archived development controls, never substituted for prospective R1 outcomes.
+                  already={"boutique/codedefect/"+i for i in ("9","10","13","21","24","32","38","45","47","79","92","93","96")}
+                  already|={"boutique/performance/"+i for i in ("9","11","24")}
+                  token=lambda c:sha("CDEA-initial-dispatch-blind-2026-12-15-v1|"+c)
+                  frozen_controls=[]
+                  for cat in ("codedefect","performance"):
+                      cases=sorted((c for c in frozen-set(planned)-already if "/"+cat+"/" in c),key=token)
+                      frozen_controls.extend(cases[:2] if cat=="codedefect" else cases[:1])
+                  picked=[(c,"prospective_stratum_archive_overlap:"+planned[c]) for c in overlap]
+                  picked.extend((c,"separately_frozen_round9_development_control") for c in frozen_controls)
+                  print("BLIND_R1_AVAILABILITY "+json.dumps(dict(fixed_prospective_count=4,archive_cases=len(frozen),
+                        exact_archive_overlap=len(overlap),separate_frozen_controls=len(frozen_controls),paid_cases_started=0,label_reads=0)))
+                  rules=runtime.component.load_rules()
+                  def fixed_prefix(case):
+                      stem=case+"/native_baseline/"
+                      trace_obj=json.loads(blob(stem+"trace.json"))
+                      t=trace_obj["steps"]
+                      w=[json.loads(l) for l in blob(stem+"model.jsonl").decode().splitlines()]
+                      assert all(row["status"]=="received" and row["prompt_sha256"]==sha(row["prompt"]) for row in w)
+                      verified=[]
+                      for i,record in enumerate(t):
+                          if i>=10 or record.get("action_type")=="submit":
+                              break
+                          assert record["step_id"]==i+1
+                          # Old SDK requests and native history are compared, not answered again.
+                          assert sum(row["prompt"]==record["prompt"] for row in w)==1
+                          if record["action_type"] not in {"tool","internal","invalid"}: break
+                          verified.append(record)
+                      return verified
+                  def display(steps,ns):
+                      l=OnlineLedger(ns,runtime.component,rules)
+                      for t in steps:
+                          if t.action_type=="tool":
+                              l.append(t)
+                      return l
+                  def name_scope(args,ledger):
+                      # Names are not used to discover a capability from a later archive step.
+                      ns=args.get("namespace")
+                      return ns is None or ns==ledger.namespace
+                  def classify(check):
+                      kinds={x.kind for x in getattr(check,"candidate_read_capabilities",())
+                             if x.condition in {"M","L"}}
+                      if "direct_discriminator" in kinds:return "direct"
+                      if check.role=="semantic_comparison_input":return "comparison_input"
+                      groups=bool(check.condition_groups or check.competition_groups or check.decision_groups)
+                      if groups:return "condition_input"
+                      return "context"
+                  def allowed(tool,args):
+                      if tool not in {"GetAlerts","GetAppYAML","GetClusterConfiguration","GetResources","DescribeResource",
+                                      "GetServiceDependencies","GetErrorLogs","GetRecentLogs","ListCodeFiles","GetSourceCode",
+                                      "CheckNodeServiceStatus","CheckServiceConnectivity"}:
+                          return False
+                      if tool in {"GetResources","DescribeResource"}:
+                          kind=str(args.get("resource_type") or "").lower()
+                          return kind not in {"secret","secrets","tokenreview","tokenreviews","credentials","credential"}
+                      return True
+                  def affordances(l,registry):
+                      shadow=NS(remaining=20)
+                      c=NativeCDEA(l,shadow,registry,runtime.component,rules)
+                      plan,_=c._plan()
+                      seen={action_key(x["tool"],x["args"]) for x in l.entries}
+                      admitted={}
+                      for check in plan[1] if plan else ():
+                          a=validated_arguments(check.tool,check.arguments,registry,l.namespace)
+                          if (a is not None and name_scope(a,l) and allowed(check.tool,a)
+                                  and action_key(check.tool,a) not in seen and check.evidence_refs
+                                  and set(check.evidence_refs)<={e["step"] for e in l.entries if e["status"]=="observed" and not e.get("error")}):
+                              admitted[action_key(check.tool,a)]=(check,a)
+                      return admitted
+                  def structured(l,app=None):
+                      # Count only a complete displayed comparison or independent typed effect.
+                      # A new source file alone, a bare app, and shared errors do not qualify.
+                      known={e["args"].get("app_name") for e in l.entries if e.get("status")=="observed"
+                             and e["tool"] in {"GetAppYAML","ListCodeFiles","GetSourceCode"}}
+                      known|={e["args"].get("service_name") for e in l.entries if e.get("status")=="observed"
+                              and e["tool"] in {"GetErrorLogs","GetRecentLogs"}}
+                      typed=set()
+                      ready=set()
+                      for a in sorted(k for k in known|{app} if isinstance(k,str) and k):
+                          binding,_=app_binding(l,a)
+                          if binding.verdict!="supported":continue
+                          effects=effect_context(l,a)
+                          typed.update((a,tuple(sorted(e["compatible_code_causes"])),e["ref"]) for e in effects["effects"]
+                                       if e.get("effect_eligible") and e.get("compatible_code_causes"))
+                          if effects["status"]=="positive_scoped_effect" and ledger_source_scope(l,a)["status"]=="all_listed_sources_observed":
+                              ready.add(a)
+                      ver={(h,k) for h,q in l.state.get("Q",{}).items()
+                           for k,f in q.get("conditions",{}).items()
+                           if k in {"M","L"} and f.get("verdict") in {"supported","refuted"}
+                           and (f.get("positive") or f.get("negative"))}
+                      return typed,ready,ver
+                  class Stop(BaseException): pass
+                  class Guard(BaseException): pass
+                  settings=dict(tools=24,models=48,diagnostic_tokens=4096,review_tokens=16384)
+                  def actual(case,seed,ns,mode,storage):
+                      captured={}
+                      trials=[]
+                      identity_outcomes=[]
+                      in_identity=[False]
+                      author=native.ToolExecutor.execute
+                      original_step=native.CloudOpsHarness._run_agent_step
+                      def safe_dispatch(self,tool,args):
+                          if not allowed(tool,args) or not name_scope(args,NS(namespace=ns)) or len(trials)>=8:
+                              raise Guard("bounded or non-scoped dispatch rejected")
+                          if mode=="identity_return_failure" and tool=="GetAppYAML" and in_identity[0]:
+                              r={"observation":None,"error":"controlled unavailable manifest","success":False,"latency":0}
+                          else:
+                              r=author(self,tool,args)
+                          trials.append((tool,args,sha(r.get("observation")),bool(r.get("error"))))
+                          return r
+                      def stop_at_sdk(**kw):
+                          prompt=kw["messages"][0]["content"]
+                          captured["prompt"]=prompt
+                          raise Stop()
+                      sdk=NS(chat=NS(completions=NS(create=stop_at_sdk)))
+                      def bridge(self,state):
+                          assert state.current_step==0 and not state.history
+                          l=self.hooks.ledger
+                          for t in seed:
+                              if t.action_type=="internal" and t.action_name=="SelectSymptom":
+                                  raw,err=self._execute_internal(t.action_name,t.action_input,state)
+                                  if err or raw!=t.observation:
+                                      raise Guard("archived symptom transition did not reproduce")
+                              result=self.hooks.after_action(state,t)
+                              assert result is t
+                              state.history.append(t)
+                              state.current_step=t.step_id
+                          captured["before"]=structured(l)
+                          original_step(self,state)
+                          raise Guard("native SDK boundary not reached")
+                      consume=SemanticShadow.consume
+                      def consume_first(shadow,step):
+                          # Seed only the authenticated baseline request actually paired
+                          # to this last prefix step. Historical baseline sent no CDEA span menu.
+                          if shadow.pending is None:
+                              assert step is seed[-1] and not shadow.frames
+                              visible=[x for x in seed[:-1] if x.action_type=="tool" and not x.error
+                                       and isinstance(x.observation,str) and x.observation in step.prompt]
+                              shadow.capture(step.step_id,step.prompt,captured["ledger"],visible,[],spans={})
+                          return consume(shadow,step)
+                      with patch.object(native.ToolExecutor,"execute",safe_dispatch),patch.object(SemanticShadow,"consume",consume_first):
+                          if mode=="without_optional_acquisition":
+                              patches=(patch.object(adaptive_intervention,"run_ordinary_acquisition",return_value=None),
+                                       patch.object(NativeProgress,"update",return_value=None))
+                          else:
+                              patches=(nullcontext(),nullcontext())
+                          # Keep native CDEA construction, intervening guidance, actual dispatch and
+                          # Context.build. Only the identical fixed seed and SDK boundary are supplied.
+                          def remember(self,state):
+                              captured["ledger"]=self.hooks.ledger
+                              return bridge(self,state)
+                          extra=[]
+                          real_identity=source_identity.complete_visible_source_identity
+                          def monitor(acq,**kw):
+                              if mode=="without_identity_continuation":
+                                  return
+                              l=acq.ledger
+                              app=l.entries[-1]["args"].get("app_name") if l.entries else None
+                              if mode=="identity_missing_visible_effect" and isinstance(app,str):
+                                  blocked={e["ref"] for e in effect_context(l,app)["effects"] if e.get("effect_eligible")}
+                                  kw["visible_refs"]=set(kw["visible_refs"])-blocked
+                              if mode=="identity_missing_visible_source" and l.entries:
+                                  kw["visible_refs"]=set(kw["visible_refs"])-{l.entries[-1]["step"]}
+                              if mode=="identity_priority_collision":
+                                  gate=patch.object(acq,"_plan",return_value=(("controlled pending plan",(),()),0))
+                              elif mode=="identity_no_registry":
+                                  gate=patch.object(acq,"registry",{k:v for k,v in acq.registry.items() if k!="GetAppYAML"})
+                              else:
+                                  gate=nullcontext()
+                              n=len(acq.records)
+                              with gate:
+                                  in_identity[0]=True
+                                  try: real_identity(acq,**kw)
+                                  finally: in_identity[0]=False
+                              identity_outcomes.extend(r["visible_source_identity"] for r in acq.records[n:] if "visible_source_identity" in r)
+                          extra.append(patch.object(source_identity,"complete_visible_source_identity",monitor))
+                          if mode=="identity_partial_native_sources":
+                              extra.append(patch.object(NativeCDEA,"complete_comparison_batch",return_value=0))
+                          with ExitStack() as stack:
+                              for manager in (patches[0],patches[1],patch.object(native.CloudOpsHarness,"_run_agent_step",remember),
+                                             redirect_stdout(StringIO()),*extra):
+                                  stack.enter_context(manager)
+                              try:
+                                  execute(ROOT,case,storage,cdea=True,asrs=False,settings=settings,
+                                      model="offline-blind-boundary",temperature=0,qwen=False,sdk=sdk,stateful_cdea=True)
+                              except Stop:
+                                  pass
+                      assert "prompt" in captured
+                      l=captured["ledger"]
+                      automatic=[e for e in l.entries if e["step"]<0]
+                      marker="## Recorded CDEA automatic observations\n"
+                      prompt=captured["prompt"]
+                      if automatic:
+                          observed,_=json.JSONDecoder().raw_decode(prompt.split(marker,1)[1].lstrip())
+                          assert len(automatic)==len(observed)==len(trials)
+                          assert [(e["step"],e["tool"],e["args"],e["observation_sha256"]) for e in automatic]==[
+                                 (x["ref"],x["tool"],x["arguments"],sha(x["observation"])) for x in observed]
+                          assert [(e["tool"],e["args"],e["observation_sha256"],bool(e["error"])) for e in automatic]==trials
+                      else:
+                          assert marker not in prompt and not trials
+                      if mode=="without_optional_acquisition":assert not automatic
+                      a,b,c=captured["before"]
+                      ta,tb,tc=structured(l)
+                      auto_refs={x["step"] for x in automatic}
+                      return dict(l=l,dispatch=automatic,identity_outcomes=identity_outcomes,typed_delta={x for x in ta-a if x[-1] in auto_refs},
+                                   comparison_delta=tb-b,mechanism_delta=tc-c)
+                  def alt_observation(l,check,args,registry,ns):
+                      assert allowed(check.tool,args) and name_scope(args,l)
+                      with redirect_stdout(StringIO()):
+                          r=native.ToolExecutor(registry).execute(check.tool,args)
+                      diff=display(l.steps,ns)
+                      bound=r.get("observation")
+                      diff.append(NS(step_id=-1,action_type="tool",action_name=check.tool,action_input=args,observation=bound,error=r.get("error")))
+                      a,b,c=structured(l);ta,tb,tc=structured(diff,args.get("app_name") or args.get("service_name"))
+                      scope_app=args.get("app_name") or args.get("service_name")
+                      return dict(read_observed=response_status(bound)=="observed" and not r.get("error"),
+                                  typed_scope_delta=bool({x for x in ta-a if x[-1]==-1 and (not scope_app or x[0]==scope_app)}),
+                                  comparison_completed=bool(tb-b),local_ml_delta=bool(tc-c))
+                  def source_followup(current,ns,registry):
+                      l=current["l"]
+                      source_apps=sorted({e["args"].get("app_name") for e in current["dispatch"]
+                                          if e["tool"]=="GetSourceCode" and e["status"]=="observed" and not e.get("error")})
+                      events=[]
+                      for app in source_apps:
+                          if not isinstance(app,str) or not app:
+                              continue
+                          def assessment(ledger,app):
+                              b,_=app_binding(ledger,app)
+                              scope=ledger_source_scope(ledger,app)
+                              ef=effect_context(ledger,app)
+                              return dict(binding=b.verdict.value,source_status=scope["status"],source_count=len(scope["source_refs"]),
+                                          listed_count=scope.get("listed_count"),effect_status=ef["status"],
+                                          typed_effects=sum(bool(x.get("effect_eligible") and x.get("compatible_code_causes")) for x in ef["effects"]),
+                                          complete_comparison=b.verdict.value=="supported" and scope["status"]=="all_listed_sources_observed"
+                                                  and ef["status"]=="positive_scoped_effect")
+                          before=assessment(l,app)
+                          seen={action_key(e["tool"],e["args"]) for e in l.entries}
+                          after_plan=affordances(l,registry)  # Same current all-production plan.
+                          offered=set()
+                          for cause in sorted(CAUSES):
+                              _,details=code_conditions(l,dict(root_cause=cause,fault_object="app/"+app),observable=True)
+                              for o in details.get("next_checks",[]):
+                                  a=validated_arguments(o["tool"],o["arguments"],registry,ns)
+                                  if a and (a.get("app_name")==app or a.get("service_name")==app or a.get("name")==app or o["tool"]=="GetAlerts"):
+                                      offered.add((o["tool"],json.dumps(a,sort_keys=True)))
+                          offers={}
+                          for tool,key in sorted(offered):
+                              a=json.loads(key)
+                              if not allowed(tool,a) or not name_scope(a,l) or action_key(tool,a) in seen:continue
+                              if tool not in {"GetAppYAML","DescribeResource","GetAlerts","GetErrorLogs","GetRecentLogs"}:
+                                  continue
+                              if tool=="DescribeResource" and a.get("resource_type") not in {"deployment","deployments"}:
+                                  continue
+                              offers[action_key(tool,a)]=(tool,a)
+                          report=dict(before=before,conditional_verifier_offers=sorted(o[0] for o in offers.values()),
+                                      current_plan_overlap=sorted(o[0] for k,o in offers.items() if k in after_plan),
+                                      current_next_plan=sorted(ch.tool for ch,a in after_plan.values()),
+                                      fresh_optional_current_effect_paths=sum(len(v) for v in scoped_effect_inquiries(l)))
+                          # Test no more than one missing conditional path from the frozen preceding
+                          # validator. Prefer identity if absent, else same-app error summaries to
+                          # generic logs; this order is fixed before observing any return.
+                          order={"GetAppYAML":0,"DescribeResource":1,"GetAlerts":2,"GetErrorLogs":3,"GetRecentLogs":4}
+                          absent=[(tool,a) for key,(tool,a) in offers.items() if key not in after_plan]
+                          if absent:
+                              tool,args=min(absent,key=lambda row:(order[row[0]],json.dumps(row[1],sort_keys=True)))
+                              with redirect_stdout(StringIO()):
+                                  result=native.ToolExecutor(registry).execute(tool,args)
+                              raw=result.get("observation")
+                              report["test_read"]=dict(tool=tool,observed=response_status(raw)=="observed" and not result.get("error"))
+                              n=min(0,*(e["step"] for e in l.entries))-1
+                              follow=display(l.steps,ns)
+                              follow.append(NS(step_id=n,action_type="tool",action_name=tool,action_input=args,observation=raw,error=result.get("error")))
+                              report["after"]=assessment(follow,app)
+                              report["absolute_local_progress"]={
+                                  "binding_met":before["binding"]!="supported" and report["after"]["binding"]=="supported",
+                                  "typed_effect":report["after"]["typed_effects"]>before["typed_effects"],
+                                  "comparison_opened":not before["complete_comparison"] and report["after"]["complete_comparison"]}
+                              if report["test_read"]["observed"] and "case" in report:
+                                  raise Guard("private case identifier must not be emitted")
+                          events.append(report)
+                      return events
+                  for i,(case,group) in enumerate(picked,1):
+                      cat=case.split("/")[1]
+                      path=ROOT/"benchmark"/case
+                      with metadata_canary(path) as mask:
+                          try:
+                              data=read(path/"metadata.json")
+                              ns=data.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+                              registry=native.build_tool_registry(native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category=cat))
+                              prefix=fixed_prefix(case)
+                              records=[StepRecord(**{k:v for k,v in row.items() if k in F}) for row in prefix]
+                              positions=[]
+                              for j in range(1,len(records)):
+                                  if records[j-1].action_type not in {"tool","internal"}: continue
+                                  l=display(records[:j],ns)
+                                  if not l.entries or not any(e["status"]=="observed" for e in l.entries): continue
+                                  afford=affordances(l,registry)
+                                  classes=Counter(classify(ch) for ch,args in afford.values())
+                                  positions.append(dict(ordinal=j,classes=classes,afford=afford))
+                              if not positions:
+                                  print("BLIND_CDEA_NO_PREFIX "+json.dumps(dict(slot=i,category=cat,group=group)))
+                                  continue
+                              viable=[p for p in positions if p["classes"]["direct"] or p["classes"]["comparison_input"] or p["classes"]["condition_input"]]
+                              at=(viable or positions)[0]
+                              cut=records[:at["ordinal"]]
+                              current=actual(case,cut,ns,"without_identity_continuation",d/f"current-{i}")
+                              withheld=actual(case,cut,ns,"without_optional_acquisition",d/f"control-{i}")
+                              attempted={action_key(x["tool"],x["args"]) for x in current["dispatch"]}
+                              qualified=[(ch,args) for key,(ch,args) in at["afford"].items() if key not in attempted and classify(ch)!="context"]
+                              qualified.sort(key=lambda pair:({"direct":0,"comparison_input":1,"condition_input":2}.get(classify(pair[0]),3),
+                                  sha(json.dumps((pair[0].tool,pair[1]),sort_keys=True))))
+                              alt={}
+                              # One countercheck drawn from the same registered, anchored pre-action plan.
+                              if qualified:
+                                  choice,args=qualified[0]
+                                  alt=alt_observation(withheld["l"],choice,args,registry,ns)
+                                  alt.update(tool=choice.tool,role=classify(choice))
+                              after_base=source_followup(current,ns,registry)
+                              for report in after_base:
+                                  print("BLIND_CDEA_POST_BATCH "+json.dumps(dict(slot=i,category=cat,group=group,**report)))
+                              base_wire=[(e["tool"],e["args"],e["observation_sha256"]) for e in current["dispatch"]]
+                              actual_identity=actual(case,cut,ns,"identity_only",d/f"identity-{i}")
+                              identity_wire=[(e["tool"],e["args"],e["observation_sha256"]) for e in actual_identity["dispatch"]]
+                              assert identity_wire[:len(base_wire)]==base_wire
+                              added=identity_wire[len(base_wire):]
+                              expected=any(r.get("test_read",{}).get("tool")=="GetAppYAML" and r.get("absolute_local_progress",{}).get("binding_met")
+                                           and r.get("before",{}).get("effect_status")=="positive_scoped_effect" for r in after_base)
+                              controls={}
+                              if expected:
+                                  assert len(added)==1 and added[0][0]=="GetAppYAML"
+                                  assert actual_identity["comparison_delta"] and not actual_identity["typed_delta"] and not actual_identity["mechanism_delta"]
+                                  record,=actual_identity["identity_outcomes"]
+                                  assert record["outcome"]=="receipt_bound_identity"
+                                  assert record["identity_ref"]==actual_identity["dispatch"][-1]["step"]
+                                  manifest_read=actual_identity["dispatch"][-1]
+                                  app=manifest_read["args"]["app_name"]
+                                  before_binding=app_binding(current["l"],app)[0]
+                                  after_binding=app_binding(actual_identity["l"],app)[0]
+                                  assert before_binding.verdict.value=="unknown" and after_binding.verdict.value=="supported" and manifest_read["step"] in after_binding.positive
+                                  for h in sorted(CAUSES):
+                                      same_scope=dict(root_cause=h,fault_object="app/"+app)
+                                      prior,_=code_conditions(current["l"],same_scope,observable=True)
+                                      new,_=code_conditions(actual_identity["l"],same_scope,observable=True)
+                                      assert all(prior.conditions[k]==new.conditions[k] for k in "MLX")
+                                  print("BLIND_CDEA_PRECISE_BINDING "+json.dumps(dict(before="unknown",after="supported",
+                                        native_request_receipt_digest_verified=True,visible_basis_gate="source_and_same_scope_positive_effect",MLX_unchanged=True)))
+                                  for mode in ("identity_missing_visible_effect","identity_missing_visible_source",
+                                               "identity_priority_collision","identity_no_registry","identity_return_failure","identity_partial_native_sources"):
+                                      z=actual(case,cut,ns,mode,d/f"control-{mode}-{i}")
+                                      wire_control=[(e["tool"],e["args"],e["observation_sha256"]) for e in z["dispatch"]]
+                                      if mode=="identity_return_failure":
+                                          assert wire_control[:-1]==base_wire and wire_control[-1][0]=="GetAppYAML"
+                                          r,=z["identity_outcomes"]
+                                          assert r["outcome"]=="no_identity_effect_established" and r["identity_ref"] is None
+                                          assert not z["comparison_delta"]
+                                          controls[mode]="one_failed_attempt_no_identity_or_comparison_credit"
+                                      elif mode=="identity_partial_native_sources":
+                                          assert len([e for e in z["dispatch"] if e["tool"]=="GetSourceCode"])==1 and not z["identity_outcomes"]
+                                          assert not any(e["tool"]=="GetAppYAML" for e in z["dispatch"])
+                                          controls[mode]="real_partial_batch_no_manifest"
+                                      else:
+                                          assert wire_control==base_wire and not z["identity_outcomes"]
+                                          controls[mode]="no_read_added"
+                              else:
+                                  assert not added and not actual_identity["identity_outcomes"]
+                              print("BLIND_CDEA_IDENTITY_PREFLIGHT "+json.dumps(dict(slot=i,category=cat,group=group,scope_bound_real_positive=expected,
+                                    added_tools=[r[0] for r in added],exact_prompt_extra_receipts=len(added),original_dispatch_unchanged=True,
+                                    complete_comparison_delta=len(actual_identity["comparison_delta"])-len(current["comparison_delta"]),
+                                    candidate_specific_delta=len(actual_identity["typed_delta"])-len(current["typed_delta"]),
+                                    identity_outcomes=actual_identity["identity_outcomes"],controls=controls)))
+                              a=current["dispatch"]
+                              cur=dict(tools=[e["tool"] for e in a],successful=sum(e["status"]=="observed" and not e.get("error") for e in a),
+                                  typed_delta=len(current["typed_delta"]),complete_local_comparison_delta=len(current["comparison_delta"]),
+                                  ml_delta=len(current["mechanism_delta"]),exact_delivered=len(a))
+                              print("BLIND_CDEA_CONTRAST "+json.dumps(dict(slot=i,category=cat,group=group,
+                                   signed_prefix_ordinal=at["ordinal"],catalogue=at["classes"],current=cur,admitted_alternate=alt,
+                                   no_auto_control=not bool(withheld["dispatch"]),
+                                   potential_witness_displacement=bool((alt.get("typed_scope_delta") or alt.get("local_ml_delta"))
+                                       and not (current["typed_delta"] or current["mechanism_delta"])),
+                                   scope="planning_dispatch_delivery_not_model_adoption_or_accuracy")))
+                          except Guard as exc:
+                              print("BLIND_CDEA_CONTROL_BLOCKED "+json.dumps(dict(slot=i,category=cat,group=group,reason=str(exc))))
+                          assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          print("BLIND_CDEA_ISOLATED labels=0 provider=0 submit=0")
+          PY
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/blind-dispatch"
