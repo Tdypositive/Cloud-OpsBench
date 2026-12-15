@@ -1,0 +1,136 @@
+name: Isolate selector continuation from historical replay drift
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-selector-continuation-historical-isolation.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    if: github.run_attempt == 1 && github.event.before == 'c5aa9230af415e94b4c4b381566aceee87bb1195' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare offline replay
+        run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49162267141'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Compare the installed hook with an in-memory no-op at identical native requests
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - "$RUNNER_TEMP/route-paired-sealed/replay-complete.gpg" <<'PY'
+          from overnight_matrix_replay import *
+          from unittest.mock import patch
+          from paired_cdea_development import install_denials
+          import cdea_selector_continuation as hook
+          class ChangedPrompt(BaseException):
+              pass
+          def stable(value):
+              return sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+          def run(original,case,plan,out,enabled):
+              archived=[json.loads(line) for line in (original/"model.jsonl").read_text().splitlines()]
+              old=archive.read(original/"result.json")
+              steps=archive.read(original/"trace.json")["steps"]
+              assert len(archived)==len(steps)==old["model_calls"]
+              assert all(r["status"]=="received" and r["prompt"]==z["prompt"]
+                     and sha256(r["prompt"].encode()).hexdigest()==r["prompt_sha256"]
+                     for r,z in zip(archived,steps,strict=True))
+              def actions(trace):
+                  return [(s["action_type"],s["action_name"],s["action_input"],s["error"]) for s in trace]
+              prompts=[]
+              selector_reads=[]
+              stop=None
+              complete=None
+              original_finish=hook.finish
+              def finish(acquisition,read,remaining_models):
+                  n=len(acquisition.ledger.entries)
+                  res=original_finish(acquisition,read,remaining_models) if enabled else None
+                  selector_reads.extend((e["tool"],e["observation_sha256"],e["status"])
+                             for e in acquisition.ledger.entries[n:])
+                  return res
+              def fixed(**kwargs):
+                  if (len(prompts)>=len(archived) or kwargs["model"]!=plan["model"]
+                      or kwargs["temperature"]!=plan["temperature"]
+                      or kwargs["max_tokens"]!=plan["settings"]["diagnostic_tokens"]):
+                      raise ChangedPrompt("request_contract_changed")
+                  row=archived[len(prompts)]
+                  content=kwargs["messages"][0]["content"]
+                  try:
+                      comparable=reverse_projection(content)
+                  except Exception:
+                      raise ChangedPrompt("projection_cannot_be_reversed")
+                  if comparable!=row["prompt"]:
+                      raise ChangedPrompt("different_prompt_before_reply")
+                  prompts.append(stable(content))
+                  return SimpleNamespace(id=row["response_id"], model=row["model"],
+                     choices=[SimpleNamespace(finish_reason=row["finish_reason"],
+                                      message=SimpleNamespace(content=row["text"]))],
+                     usage=SimpleNamespace(model_dump=lambda **_:row["usage"]))
+              sdk=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=fixed)))
+              log=out.parent/(out.name+".private")
+              with log.open("w") as private,redirect_stdout(private),patch.object(hook,"finish",finish):
+                  try:
+                      complete=execute(ROOT,case,out,cdea=True,asrs=False,settings=plan["settings"],
+                           model=plan["model"],temperature=plan["temperature"],qwen=plan["qwen"],sdk=sdk,
+                           shared_output_protocol=plan["shared_output_protocol"],stateful_cdea=True)
+                  except ChangedPrompt as exc:
+                      stop=str(exc)
+              report=dict(matched_prompts=len(prompts),archive_prompts=len(archived),stop=stop,
+                          hook_reads=len(selector_reads),wire_digest=stable(prompts),backend_calls=0)
+              if complete is not None:
+                  checks={}
+                  now={}
+                  for name in ("ledger.json","observations.json","advice.json","reviews.json"):
+                      before=archive.read(original/name)
+                      after=archive.read(out/name)
+                      now[name]=stable(after)
+                      checks[name]=before==after
+                  act=actions(archive.read(out/"trace.json")["steps"])
+                  checks.update(native_actions=act==actions(steps),status_prediction=
+                     (old["status"],old["predictions"])==(complete["status"],complete["predictions"]))
+                  now.update(act=stable(act),status_predictions=stable([complete["status"],complete["predictions"]]))
+                  report.update(archive_checks=checks,result_digest=stable(now))
+              return report
+          archive.SEALED_SHA=SEALED
+          install_denials(ROOT)
+          with TemporaryDirectory() as tmp:
+              scratch=Path(tmp)
+              original=archive.unpack(Path(sys.argv[1]),scratch,os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE"))
+              plan=archive.read(original/"plan.json")
+              assert plan["plan_id"]==PLAN and plan["code_revision"]==FROZEN and plan["stateful_cdea"] is True
+              assert plan["arms"]==list(archive.ARMS) and {r["case"] for r in plan["assignments"]}==CASES
+              for k,case in enumerate(sorted(CASES)):
+                  old=run(original/case/"native_cdea",case,plan,scratch/f"off-{k}",False)
+                  new=run(original/case/"native_cdea",case,plan,scratch/f"on-{k}",True)
+                  print("CDEA_REPLAY_ISOLATION "+json.dumps(dict(case=case,without=old,installed=new,equal=old==new)),flush=True)
+          PY
+      - name: Run full offline runtime suite
+        if: always()
+        run: |
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'
+      - name: Clear encrypted scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
