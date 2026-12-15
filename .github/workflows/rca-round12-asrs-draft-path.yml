@@ -1,0 +1,137 @@
+name: Distinguish withheld ASRS drafts from upstream candidate divergence
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-round12-asrs-draft-path.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  historical-readback:
+    if: github.run_attempt == 1 && github.event.before == '42c7a8fca4b25747c01f5770bc6e386f4bad1f3d' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: '48320520490'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round12-private
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: '48320520490'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round12-scores
+      - name: Audit without a provider or a scorer
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          python3 - <<'PY'
+          import json, os, subprocess, tarfile
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          BASE=Path(os.environ["RUNNER_TEMP"])
+          SEALED_SHA="6567a1dcf83d406bc717619726defe677b499ca30f5436a09cb75a9d02c1188e"
+          PLAN="6d922dc77d9fbacdd360446a2709694630b2510e510d88552c8a13acd61f3087"
+          FROZEN="3760a813c1f06a46d46a65c85c058f88bc3c2980"
+          CASE="boutique/performance/11"
+          MARKER="\n\n## Recorded CDEA automatic observations\n"
+          def read(p):
+              return json.loads(p.read_bytes())
+          def unpack(sealed,tmp,secret):
+              assert sha256(sealed.read_bytes()).hexdigest()==SEALED_SHA
+              assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+              archive=tmp/"trace.tar.gz"
+              subprocess.run(["gpg","--homedir",str(tmp),"--batch","--no-tty","--pinentry-mode","loopback",
+                  "--passphrase-fd","0","--output",str(archive),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=50)
+              dest=tmp/"verified"
+              dest.mkdir()
+              with tarfile.open(archive,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert len(members)<140 and sum(m.size for m in members)<100_000_000
+                  for m in members:
+                      path=PurePosixPath(m.name)
+                      assert m.isfile() and not path.is_absolute() and ".." not in path.parts
+                      out=dest/path
+                      out.parent.mkdir(parents=True,exist_ok=True)
+                      with out.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+              manifest=read(dest/"archive-manifest.json")
+              measured={p.relative_to(dest).as_posix():sha256(p.read_bytes()).hexdigest()
+                        for p in dest.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert measured==manifest["sha256"]
+              assert manifest["complete_arms"]==manifest["planned_arms"]==12 and not manifest["missing"]
+              return dest
+          
+          def signature(tool,args):
+              return str(tool),json.dumps(args,sort_keys=True)
+          def digest(raw):
+              return sha256((raw or "").encode()).hexdigest()
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          with TemporaryDirectory() as d:
+              root=unpack(BASE/"round12-private/replay.gpg",Path(d),secret)
+              plan=read(root/"plan.json")
+              assert plan["plan_id"]==PLAN and plan["code_revision"]==FROZEN
+              frozen_scores=read(BASE/"round12-scores/score.json")
+              scores={r["arm"]:r["metrics"] for r in frozen_scores["per_case_metrics"] if r["case"]==CASE}
+              assert set(scores)==set(plan["arms"])
+              import re
+              def tag(x):
+                  return x if isinstance(x,str) and re.fullmatch("[a-zA-Z0-9_]{1,100}",x) else None
+              def lead(p):
+                  return tuple(p.get(k) for k in ("root_cause","fault_object")) if isinstance(p,dict) else (None,None)
+              cdea=root/CASE/"native_cdea"
+              good=lead(read(cdea/"result.json")["predictions"][0])
+              assert all(good)
+              o=read(cdea/"observations.json")
+              sample={d["step"]:d for d in o if d["step"]<0}
+              assert len(sample)==6
+              for arm in plan["arms"]:
+                  p=root/CASE/arm
+                  res=read(p/"result.json")
+                  steps=read(p/"trace.json")["steps"]
+                  j=[json.loads(x) for x in (p/"model.jsonl").read_text().splitlines()]
+                  assert all(r.get("status")=="received" and digest(r["prompt"])==r["prompt_sha256"] for r in j)
+                  available=[]
+                  for s in steps:
+                      if s.get("action_type")=="tool":
+                          available.append((s["step_id"],digest(s.get("observation"))))
+                  if (p/"observations.json").is_file():
+                      available.extend((d["step"],digest(d.get("observation"))) for d in read(p/"observations.json") if d["step"]<0)
+                  events=read(p/"reviews.json") if (p/"reviews.json").is_file() else []
+                  links=[dict(cdea_ref=k,matching_action_steps=[i for i,h in available if h==digest(v["observation"])])
+                         for k,v in sample.items()]
+                  decisions=[]
+                  for e in events:
+                      gate=e.get("asrs_decision") or {}
+                      draft=e.get("draft") or {}
+                      rows=draft.get("top_3_predictions",[]) if isinstance(draft,dict) else []
+                      winner=lead(rows[0]) if rows else lead(e.get("lead_candidate"))
+                      related=next((i for i,r in enumerate(rows,1) if lead(r)==good),None)
+                      review_attempts=e.get("review_attempts") or []
+                      decisions.append(dict(round=e.get("round"),decision=tag(e.get("decision")),
+                          gate_decision=tag(gate.get("decision")),reason=tag(gate.get("reason")),
+                          verification=tag(e.get("verification")),terminal=tag(gate.get("terminal_status")),
+                          policy=tag(e.get("asrs_policy")),draft_has_object=bool(winner[1]),matches_cdea_winner=all(winner) and winner==good,
+                          matches_cdea_object=bool(winner[1]) and winner[1]==good[1],
+                          good_rank=related,format_or_validator_error=bool(e.get("asrs_error")),
+                          material_rival_count=len(gate.get("material_rivals") or []),
+                          unresolved_rival_count=len(gate.get("unresolved_rivals") or []),review_attempts=len(review_attempts)))
+                  print("ROUND12_DRAFT_PATH "+json.dumps(dict(arm=arm,status=res["status"],frozen_jra=scores[arm]["JRA"],
+                      accepted_winner_matches_cdea=bool(res.get("predictions")) and lead(res["predictions"][0])==good,
+                      replies_verified=len(j),exact_receipt_overlap=links,decisions=decisions),sort_keys=True),flush=True)
+          PY
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/round12-private" "$RUNNER_TEMP/round12-scores"
