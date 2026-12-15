@@ -1,0 +1,134 @@
+name: Verify escaped CDEA admission receipts on the signed model wire
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/workflows/rca-admission-wire-evidence.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  verified-audit:
+    if: github.run_attempt == 1 && github.event.before == '6d82585ad364dc516524f525627ff08ccca8959d' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare offline replay
+        run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: night-paired-cdea-private-replay-encrypted
+          run-id: '49185585517'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/route-paired-sealed
+      - name: Compare decoded terminal wire observations to signed receipts
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import json,os,re
+          from hashlib import sha256
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from types import SimpleNamespace as S
+          from overnight_holdout_admission_readback import SEALED, PLAN, FROZEN, CASES
+          from route_paid_readback import read,typ
+          import route_paid_readback as archive
+          from native_main_experiment import ROOT
+          from native_baseline import native_module
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from adapters import engine
+          from asrs_workload import top_field
+          from observation_helpers import named
+          archive.SEALED_SHA=SEALED
+          native=native_module(ROOT)
+          install_denials(ROOT)
+          archive_path=Path(os.environ["RUNNER_TEMP"])/"route-paired-sealed/replay-complete.gpg"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          with TemporaryDirectory() as tmp,engine(ROOT) as rt:
+              root=archive.unpack(archive_path,Path(tmp),secret)
+              p=read(root/"plan.json")
+              assert p["plan_id"]==PLAN and p["code_revision"]==FROZEN
+              assert set(CASES)=={a["case"] for a in p["assignments"]}
+              rules=rt.component.load_rules()
+              for case in CASES:
+                  folder=root/case/"native_cdea"
+                  trace=read(folder/"trace.json")["steps"]
+                  terminal=trace[-1]
+                  assert terminal["action_type"]=="submit" and not terminal.get("error")
+                  journal=[json.loads(s) for s in (folder/"model.jsonl").read_text().splitlines()]
+                  match=[r for r in journal if r.get("prompt")==terminal.get("prompt") and r.get("status")=="received"]
+                  assert len(match)==1 and sha256(terminal["prompt"].encode()).hexdigest()==match[0]["prompt_sha256"]
+                  obs=read(folder/"observations.json")
+                  entries=read(folder/"ledger.json")
+                  assert len(obs)==len(entries)
+                  selected=[]
+                  for o,e in zip(obs,entries,strict=True):
+                      assert (o["step"],o["tool"],o["arguments"])==(e["step"],e["tool"],e["args"])
+                      assert sha256((o["observation"] or "").encode()).hexdigest()==e["observation_sha256"]
+                      assert e["step"]<terminal["step_id"]
+                      selected.append((e,o["observation"]))
+                  assert [e["step"] for e,_ in selected if e["step"]>0]==[
+                      z["step_id"] for z in trace if z["action_type"]=="tool"]
+                  path=ROOT/"benchmark"/case
+                  with metadata_canary(path) as mask:
+                      meta=read(path/"metadata.json")
+                      ns=meta.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+                      def all_desc(kind):
+                          return [(e,raw) for e,raw in selected
+                                  if e["tool"]=="DescribeResource" and e["status"]=="observed" and not e.get("error")
+                                  and typ(e["args"])==kind and e["args"].get("namespace")==ns
+                                  and named(raw,ns,e["args"].get("name"))]
+                      by_dep={}
+                      for e,raw in all_desc("deployments"):
+                          active=re.fullmatch(r"(\S+) \((\d+)/(\d+) replicas created\)",top_field(raw,"NewReplicaSet") or "")
+                          if active and int(active[2])<int(active[3]) and "FailedCreate" in raw:
+                              by_dep[e["args"]["name"]]=(e["step"],active[1])
+                      controls=[]
+                      for e,raw in all_desc("replicasets"):
+                          owner=(top_field(raw,"Controlled By") or "").removeprefix("Deployment/")
+                          if owner in by_dep and by_dep[owner][1]==e["args"]["name"]:
+                              controls.append((owner,by_dep[owner][0],e["step"],e["args"]["name"]))
+                      assert len({(x[0],x[3]) for x in controls})==1
+                      app,dep_ref,active_ref,active=controls[0]
+                      marker="\n\n## Recorded CDEA automatic observations\n"
+                      prompt=terminal["prompt"]
+                      assert prompt.count(marker)==1
+                      shown,end=json.JSONDecoder().raw_decode(prompt.split(marker,1)[1])
+                      assert isinstance(shown,list) and all(type(r["ref"]) is int and r["ref"]<0 for r in shown)
+                      assert len({r["ref"] for r in shown})==len(shown)
+                      actual=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],"observation":raw}
+                              for e,raw in selected if e["step"]<0]
+                      expected={r["ref"]:r for r in actual}
+                      sent={r["ref"]:r for r in shown}
+                      mismatched=sorted(k for k in sent.keys() & expected.keys() if sent[k]!=expected[k])
+                      missing=sorted(expected.keys()-sent.keys())
+                      unknown=sorted(sent.keys()-expected.keys())
+                      proof={dep_ref,active_ref} & expected.keys()
+                      print("ADMISSION_WIRE_DELIVERY "+json.dumps(dict(case=case,terminal_step=terminal["step_id"],
+                          expected_auto_count=len(actual),decoded_auto_count=len(shown),proof_auto_refs=sorted(proof),
+                          exact_proof_auto_refs=sorted(k for k in proof if sent.get(k)==expected[k]),
+                          missing=missing,unexpected=unknown,mismatch=mismatched,
+                          raw_literal_count=sum(r["observation"] in prompt for r in actual if r["observation"]),
+                          json_escapes_count=sum("\n" in (r["observation"] or "") for r in actual),
+                          scope="terminal_diagnostic_prompt_only",signed_wire=True,provider=0),sort_keys=True),flush=True)
+                      assert proof and not (mismatched or missing or unknown)
+                  assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          PY
+      - name: Clean temporary archive
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
