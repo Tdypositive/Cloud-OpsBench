@@ -13,7 +13,7 @@ env:
   OPENAI_API_KEY: ''
 jobs:
   prepare:
-    if: github.run_attempt == 1 && github.event.before == 'a36e87018ffc279c508bc2c304688c6ac0d433e8' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'c6b419dfd80fd307de9cf15a69b848bfcc2b965e' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -54,6 +54,19 @@ jobs:
           from native_cdea_acquisition import NativeCDEA
           from native_treatment import ChargedNativeTools
           import asrs
+          from dataclasses import dataclass
+          @dataclass
+          class Draft:
+              step_id:int
+              action_type:str
+              action_name:str
+              action_input:dict
+              error:object
+              observation:object
+              thought:str
+              final_answer:object=None
+              prompt:str=""
+              latency:object=None
           from semantic_shadow import semantic_shadow
           from asrs_review_boundary import comparison_refs, refs_current
           class HookBoundary(BaseException):
@@ -73,7 +86,7 @@ jobs:
               lead=dict(rank=1,root_cause=SELECTOR,fault_object="app/"+app)
               # Fixed hypothesis, not a claim of correct answer. Identical draft
               # on both arms of each scope, qualified by the real runtime.
-              draft=S(step_id=1+max(s.step_id for s in history),action_type="submit",
+              draft=Draft(step_id=1+max(s.step_id for s in history),action_type="submit",
                       action_name="Submit",action_input=dict(top_3_predictions=[lead]),
                       error=None,observation=None,thought="")
               events=[]
@@ -90,7 +103,8 @@ jobs:
                       selective_review=True)(online,tools2,S(remaining=32,model=None),registry,
                       native.render_tools_description(registry),settings=options,review_model=None)
                   hook.request_review=intercepted("numbered_review")
-                  with patch.object(asrs,"execute_planned_read",side_effect=intercepted("read")):
+                  with (patch.object(asrs,"execute_planned_read",side_effect=intercepted("read")),
+                        patch.object(asrs,"dispatch_review",side_effect=intercepted("numbered_review"))):
                       try:
                           got=hook.after_action(state,draft)
                           boundary="accepted_draft_not_executed" if got is draft else "withheld"
