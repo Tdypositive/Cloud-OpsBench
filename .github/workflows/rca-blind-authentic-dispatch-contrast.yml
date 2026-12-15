@@ -14,7 +14,7 @@ env:
   CDEA_LEDGER_TOKEN: ''
 jobs:
   offline:
-    if: github.run_attempt == 1 && github.event.before == '95fa8c50ec751c5c50fad43849ff8a6d682fc9d1' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'f88f5c87c79df7ddd379dfb7f8798ff5a16a42a5' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -87,6 +87,7 @@ jobs:
           native=native_module(ROOT)
           from runtime.core import StepRecord
           from native_progress import NativeProgress
+          from semantic_fact_shadow import SemanticShadow
           import adaptive_intervention
           F={f.name for f in fields(StepRecord)}
           with TemporaryDirectory(dir=runner) as tmp:
@@ -240,7 +241,17 @@ jobs:
                           captured["before"]=structured(l)
                           original_step(self,state)
                           raise Guard("native SDK boundary not reached")
-                      with patch.object(native.ToolExecutor,"execute",safe_dispatch):
+                      consume=SemanticShadow.consume
+                      def consume_first(shadow,step):
+                          # Seed only the authenticated baseline request actually paired
+                          # to this last prefix step. Historical baseline sent no CDEA span menu.
+                          if shadow.pending is None:
+                              assert step is seed[-1] and not shadow.frames
+                              visible=[x for x in seed[:-1] if x.action_type=="tool" and not x.error
+                                       and isinstance(x.observation,str) and x.observation in step.prompt]
+                              shadow.capture(step.step_id,step.prompt,captured["ledger"],visible,[],spans={})
+                          return consume(shadow,step)
+                      with patch.object(native.ToolExecutor,"execute",safe_dispatch),patch.object(SemanticShadow,"consume",consume_first):
                           if mode=="without_optional_acquisition":
                               patches=(patch.object(adaptive_intervention,"run_ordinary_acquisition",return_value=None),
                                        patch.object(NativeProgress,"update",return_value=None))
