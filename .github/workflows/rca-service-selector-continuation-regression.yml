@@ -13,7 +13,7 @@ env:
   OPENAI_API_KEY: ''
 jobs:
   prepare:
-    if: github.run_attempt == 1 && github.event.before == 'a2823ea65865e00af2ab4c25fd2e95c598d3c460' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '43da688f36583e502cc321aed1eb81b0fa47fb7e' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -209,8 +209,9 @@ jobs:
                                               assert n_sub==1 and changed!=history[1].observation
                                               online.append(S(step_id=len(online.entries)+1,action_type="tool",
                                                   action_name="DescribeResource",action_input=args,observation=changed,error=None))
-                                              assert any(c["verdict"]=="conflict" for q in online.state["Q"].values()
-                                                         for c in q["conditions"].values())
+                                              checked=scoped(evaluate_snapshot_candidates(
+                                                  online,proposals,runtime.component,rules,observable=True))
+                                              assert checked[SELECTOR][0]=="conflict"
                                           else:
                                               observe(online,executor,"DescribeResource",args)
                                           history.append(online.steps[-1])
