@@ -1,0 +1,259 @@
+name: Verify ASRS common one-response native Submit preflight
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-one-response-common-boundary.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.event.before == 'acedf339f10fe011317f23d2eea786d7ddd72097' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code e4f1178249723c886fdb6e61b153c6eb69da25a4 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49322628423'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/raw
+      - name: Reuse authenticated fixed evidence; provide only synthetic application responses
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          from hashlib import sha256
+          from types import SimpleNamespace as Step
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          import json,os,re,subprocess,tarfile
+          plan_id="655d4e38ed7128c6338e4af15aba65ccc070d15a54e84ff51d5b4a230aee784b"
+          run=Path(os.environ["RUNNER_TEMP"])
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          read=lambda path:json.loads(path.read_bytes())
+          def line(prefix,obj):
+              print(prefix+" "+json.dumps(obj,sort_keys=True),flush=True)
+          def identity(p):
+              return tuple(p.get(k) for k in ("root_cause","fault_object"))
+          def safe(v,allowed):
+              return v if isinstance(v,str) and v in allowed else "unreported"
+          
+          def extract(temp,stem,expected,complete):
+              temp.mkdir(mode=0o700)
+              gpg=run/"raw"/(stem+".gpg")
+              assert sha256(gpg.read_bytes()).hexdigest()==expected
+              src=temp/"decoded"
+              subprocess.run(["gpg","--homedir",str(temp),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(src),"--decrypt",str(gpg)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=60)
+              dst=temp/"verified"
+              dst.mkdir(mode=0o700)
+              with tarfile.open(src,"r:gz") as bundle:
+                  names=set()
+                  for m in bundle:
+                      p=PurePosixPath(m.name)
+                      assert m.isfile() and m.name not in names and p.parts and not p.is_absolute() and ".." not in p.parts
+                      assert len(names)<100 and m.size<100_000_000
+                      names.add(m.name)
+                      target=dst/p
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:f.write(bundle.extractfile(m).read())
+              man=read(dst/"archive-manifest.json")
+              assert man["planned_arms"]==2 and man["complete_arms"]==complete
+              assert man["sha256"]=={p.relative_to(dst).as_posix():sha256(p.read_bytes()).hexdigest()
+                                      for p in dst.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(dst/"plan.json")["plan_id"]==plan_id
+              return dst
+          
+          
+          
+          
+          from copy import deepcopy
+          from contextlib import redirect_stdout, redirect_stderr
+          from io import StringIO
+          from native_main_experiment import ROOT
+          from native_baseline import native_module
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          import inspect
+          
+          class Stop(BaseException):
+              pass
+          class BrokenBoundary(BaseException):
+              pass
+          
+          assert not any(os.environ.get(v) for v in ("RCA_API_KEY","OPENAI_API_KEY","DASHSCOPE_API_KEY","CDEA_PROVIDER_SECRET","CDEA_LEDGER_TOKEN"))
+          install_denials(ROOT)
+          native=native_module(ROOT)
+          from harness.hooks import HarnessHooks
+          
+          def digest(v):
+              return sha256(v.encode()).hexdigest()
+          def wire(v):
+              return json.dumps(v,ensure_ascii=False,sort_keys=True,separators=(",",":"))
+          def verify_receipts(arm):
+              e=read(arm/"ledger.json")
+              o=read(arm/"observations.json")
+              assert len(e)==len(o)
+              rows=[]
+              for index,row in zip(e,o,strict=True):
+                  raw=row["observation"] or ""
+                  assert (index["step"],index["tool"],index["args"],index["observation_sha256"])==(
+                         row["step"],row["tool"],row["arguments"],digest(raw))
+                  if index["status"]=="observed" and not index["error"]:
+                      rows.append({"ref":index["step"],"tool":index["tool"],"args":index["args"],"observation":raw})
+              assert rows
+              return rows
+          def verify_draft(arm):
+              t=read(arm/"trace.json")
+              steps=t["steps"]
+              drafts=[s for s in steps if s["action_type"]=="submit" and not s["error"]]
+              assert len(drafts)==1
+              draft=drafts[0]
+              journal=[json.loads(l) for l in (arm/"model.jsonl").read_text().splitlines()]
+              assert len([j for j in journal if j["status"]=="received" and j["prompt"]==draft["prompt"]])==1
+              assert all(j["prompt_sha256"]==digest(j["prompt"]) for j in journal)
+              return draft["action_input"]
+          
+          PROTOCOL="Action and Action Input must follow the unmodified native Agent format."
+          COUNTERFACTUAL_MARKER="\n\nOffline feedback slot (synthetic scaffolding; not an ASRS decision):\n"
+          
+          def one(fixture,side,common,generation):
+              # The text below validates native harness boundaries. Neither placeholder is
+              # actual feedback or a claim about the true answer.
+              feedback={"neutral": "Synthetic neutral review placeholder.",
+                        "directed": "Synthetic directed review placeholder. No real evidence claim."}[side]
+              fixed=str(common)+COUNTERFACTUAL_MARKER+feedback
+              log={"requests":0,"responses":0,"generic_format_checks":0,"pre_submit_intercepts":0,
+                   "forbidden_real_tool_calls":0,"persisted":0,"state_finalized":False}
+              accepted={}
+              class Context:
+                  def build(self,state):
+                      if log["requests"]: raise BrokenBoundary("context built again")
+                      return fixed
+              class FixtureRunner:
+                  def generate(self,text):
+                      if text!=fixed or log["requests"]: raise BrokenBoundary("more than one response opportunity")
+                      log["requests"]+=1
+                      if fixture=="no_response":
+                          raise Stop("response_missing")
+                      log["responses"]+=1
+                      return dict(text=generation[fixture],latency=0,input_tokens=0,output_tokens=0)
+              class Parser(native.OutputParser):
+                  def validate_submit_payload(self,action):
+                      log["generic_format_checks"]+=1
+                      actual=super().validate_submit_payload(action)
+                      # Count formats only; never grade candidate correctness in this audit.
+                      log["generic_format_valid"]=actual is None
+                      return actual
+              class Hooks(HarnessHooks):
+                  def before_action(self,state,tool,args):
+                      if tool!="Submit":
+                          raise Stop("tool_request_withheld" if tool!="SelectSymptom" else "internal_request_withheld")
+                      return tool,args
+                  def after_action(self,state,step):
+                      if step.action_type=="submit":
+                          assert step.action_name=="Submit" and log["generic_format_checks"]==1
+                          assert not state.finished and state.final_answer is None
+                          log["pre_submit_intercepts"]+=1
+                          if step.error:
+                              assert not log["generic_format_valid"] and step.final_answer is None
+                              raise Stop("invalid_submit")
+                          answer=json.loads(step.final_answer)
+                          assert answer==step.action_input and log["generic_format_valid"]
+                          accepted["candidate_digest"]=digest(wire(answer))
+                          # In the future this candidate digest is the handoff key for a
+                          # common blind evaluator; this preflight does not call one.
+                          raise Stop("format_valid_submit_candidate_not_committed")
+                      raise BrokenBoundary("unexpected side effect")
+              class ToolGuard:
+                  def execute(self,*args,**kwargs):
+                      log["forbidden_real_tool_calls"]+=1
+                      raise BrokenBoundary("unexpected real tool access")
+              class TraceGuard:
+                  def save_case_state(self,state):
+                      log["persisted"]+=1
+                      # Invalid diagnostic parse is returned before action hooks, so stop
+                      # here before any persistence or any second prompt.
+                      assert not state.finished and state.final_answer is None
+                      if fixture=="malformed":
+                          assert len(state.history)==1 and state.history[-1].action_type=="invalid"
+                          log["persisted"]-=1
+                          raise Stop("malformed_reply")
+                      raise BrokenBoundary("unexpected native state persistence")
+              runner=native.CloudOpsHarness(Context(),FixtureRunner(),Parser(),ToolGuard(),TraceGuard(),None,hooks=Hooks())
+              # There is no tool executor or token client. The matching state is the same
+              # case and symptom in the common payload; native hooks are identical.
+              state=native.init_case_state(case_id="boundary",system_name="boutique",question="Offline common response boundary.",
+                          max_steps=2,metadata={"fault_category":"codedefect","model_name":"offline"})
+              try:
+                  runner.run_case(state)
+                  raise BrokenBoundary("expected intercept never reached")
+              except Stop as s:
+                  route=str(s)
+              log["state_finalized"]=bool(state.finished or state.final_answer is not None)
+              assert log["requests"]==1 and log["responses"]==int(fixture!="no_response")
+              assert not log["forbidden_real_tool_calls"] and not log["persisted"] and not log["state_finalized"]
+              return dict(route=route,**log,**accepted),fixed
+          
+          with TemporaryDirectory() as tmp:
+              d=Path(tmp)
+              a=extract(d/"locked","replay-complete","ee6c964b7faee78d5d38b691767f488729a47492bcd9c3e655a8b01bfed0e6b3",2)
+              case="boutique/codedefect/21"
+              plan=read(a/"plan.json")
+              assert any(t["case"]==case and set(t["arms"])=={"native_cdea","native_cdea_asrs"} for t in plan["assignments"])
+              with metadata_canary(ROOT/"benchmark"/case) as mask,redirect_stdout(StringIO()),redirect_stderr(StringIO()):
+                  seed=verify_draft(a/case/"native_cdea")
+                  receipts=verify_receipts(a/case/"native_cdea_asrs")
+                  context=wire({"protocol":PROTOCOL,
+                      "fixed_draft":seed,"receipts":receipts,
+                      "declared_generation_settings":{"model":plan["model"],"temperature":plan["temperature"],
+                         "output_ceiling":plan["settings"]["diagnostic_tokens"],"qwen":plan["qwen"]}})
+                  bad=deepcopy(seed)
+                  bad["top_3_predictions"][0]["rank"]=0
+                  synth=lambda name,args:"Thought: Protocol plumbing fixture; no diagnostic assertion.\nAction: "+name+"\nAction Input: "+json.dumps(args,ensure_ascii=False)
+                  inputs={"valid_submit":synth("Submit",seed),"invalid_submit":synth("Submit",bad),
+                          "needs_tool":synth("GetAlerts",{}),
+                          "needs_internal":synth("SelectSymptom",{"symptom_id":"offline-boundary"}),
+                          "malformed":"Synthetic malformed reply without a native action.",
+                          "no_response":""}
+                  outcomes=[]
+                  expected={"valid_submit":"format_valid_submit_candidate_not_committed",
+                            "invalid_submit":"invalid_submit","needs_tool":"tool_request_withheld",
+                            "needs_internal":"internal_request_withheld","malformed":"malformed_reply","no_response":"response_missing"}
+                  for name,wanted in expected.items():
+                      n,a_prompt=one(name,"neutral",context,inputs)
+                      t,b_prompt=one(name,"directed",context,inputs)
+                      assert n==t and n["route"]==wanted
+                      assert a_prompt!=b_prompt and a_prompt.split(COUNTERFACTUAL_MARKER)[0]==b_prompt.split(COUNTERFACTUAL_MARKER)[0]==context
+                      # Synthetic fixture returns the same response for both arms. Not a
+                      # claim that a paid model would make the same or a better correction.
+                      extracted=n.pop("candidate_digest",None)
+                      outcomes.append(dict(fixture=name,common_candidate_extracted=extracted is not None,
+                                           same_generic_outcome=True,denominator_each_arm=1,**n))
+                  assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+              line("ASRS_ONE_RESPONSE_PREFLIGHT",dict(native_parser=True,common_inputs_equal=True,
+                  feedback_only_changed=True,blinded_grading_contract="same evaluator later; no label or grade now",
+                  secondary_asrs_gate_executed=False,read_receipts_count=len(receipts),fixtures=outcomes,
+                  new_provider_calls=0,actual_submits=0,wrong_to_correct_measured=False))
+          PY
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/raw"
