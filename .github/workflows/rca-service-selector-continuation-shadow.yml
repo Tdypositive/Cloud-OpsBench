@@ -13,7 +13,7 @@ env:
   OPENAI_API_KEY: ''
 jobs:
   prepare:
-    if: github.run_attempt == 1 && github.event.before == 'e6f6a3d180d31fedfa5aa2ac50b11b985ce98be5' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'd598c3f78044a2643f362a21d117c57d29f9da93' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -125,11 +125,12 @@ jobs:
                   if not p or len(p[1])!=1:
                       return None
                   c,=p[1]
-                  why=dict(exact=c.tool==tool and c.arguments==args,
+                  canonical=validated_arguments(tool,args,acquisition.registry,ns)
+                  why=dict(exact=c.tool==tool and c.arguments==canonical,
                            basis=bool(c.evidence_refs) and set(c.evidence_refs)<=refs,
                            singleton=any(group=={c.signature} for _,group in c.read_groups),
-                           scoped_schema=validated_arguments(tool,args,acquisition.registry,ns)==args,
-                           fresh=not any(action_key(e["tool"],v)==action_key(tool,args) for e in l.entries
+                           scoped_schema=canonical is not None,
+                           fresh=not any(action_key(e["tool"],v)==action_key(tool,canonical or args) for e in l.entries
                              if (v:=validated_arguments(e["tool"],e["args"],acquisition.registry,ns)) is not None),
                            no_priority_override=acquisition.proactive_dependency_plan(p) is None)
                   if not all(why.values()):
@@ -138,7 +139,7 @@ jobs:
                       return None
                   r=dict(trigger="shadow_scoped_selector_chain",stage=stage,basis_refs=sorted(refs),status="not_read")
                   acquisition.records.append(r)
-                  got=acquisition._dispatch(r,32,dict(tool=tool,arguments=args))
+                  got=acquisition._dispatch(r,32,dict(tool=tool,arguments=canonical))
                   if not got or got["status"]!="read":
                       return None
                   e=got["receipt"]
