@@ -13,7 +13,7 @@ env:
   OPENAI_API_KEY: ''
 jobs:
   prepare:
-    if: github.run_attempt == 1 && github.event.before == '31ec846af3a98da9e7791a1e141ab024081e32e1' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'e6f6a3d180d31fedfa5aa2ac50b11b985ce98be5' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -113,7 +113,10 @@ jobs:
               if not active or not ds or not ds.items()<=_template(dep_raw).items():
                   return stop("no_single_displayed_active_workload")
               replica=active[1]
-              refs={svc["step"],dep["step"]}
+              inventory_basis=set(service_inventory_refs(l,app))
+              if len(inventory_basis)!=1 or not inventory_basis<=observed():
+                  return stop("inventory_anchor_not_unique")
+              refs={svc["step"],dep["step"]}|inventory_basis
               accepted=[]
               def follow(tool,args,stage):
                   if not refs<=observed() or conflicting():
@@ -122,12 +125,16 @@ jobs:
                   if not p or len(p[1])!=1:
                       return None
                   c,=p[1]
-                  if (c.tool!=tool or c.arguments!=args or not c.evidence_refs or
-                      not set(c.evidence_refs)<=refs or not any(group=={c.signature} for _,group in c.read_groups)
-                      or validated_arguments(tool,args,acquisition.registry,ns)!=args
-                      or any(action_key(e["tool"],v)==action_key(tool,args) for e in l.entries
-                             if (v:=validated_arguments(e["tool"],e["args"],acquisition.registry,ns)) is not None)
-                      or acquisition.proactive_dependency_plan(p) is not None):
+                  why=dict(exact=c.tool==tool and c.arguments==args,
+                           basis=bool(c.evidence_refs) and set(c.evidence_refs)<=refs,
+                           singleton=any(group=={c.signature} for _,group in c.read_groups),
+                           scoped_schema=validated_arguments(tool,args,acquisition.registry,ns)==args,
+                           fresh=not any(action_key(e["tool"],v)==action_key(tool,args) for e in l.entries
+                             if (v:=validated_arguments(e["tool"],e["args"],acquisition.registry,ns)) is not None),
+                           no_priority_override=acquisition.proactive_dependency_plan(p) is None)
+                  if not all(why.values()):
+                      emit("CDEA_SHADOW_NOT_ADMITTED",dict(stage=stage,criteria=why,
+                          actual_role=c.role,actual_basis=list(c.evidence_refs),current_basis=sorted(refs)))
                       return None
                   r=dict(trigger="shadow_scoped_selector_chain",stage=stage,basis_refs=sorted(refs),status="not_read")
                   acquisition.records.append(r)
