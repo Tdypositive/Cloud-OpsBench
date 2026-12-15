@@ -14,7 +14,7 @@ env:
   CDEA_LEDGER_TOKEN: ''
 jobs:
   offline:
-    if: github.run_attempt == 1 && github.event.before == 'e3e3afbffce9b13db050eb90d6ba2c78d4d7c45c' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'afa844c4d9e6c820fe3ca15deed98de10baaec7d' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -400,8 +400,8 @@ jobs:
                                   alt=alt_observation(withheld["l"],choice,args,registry,ns)
                                   alt.update(tool=choice.tool,role=classify(choice))
                               for report in source_followup(current,ns,registry):
-                              print("BLIND_CDEA_POST_BATCH "+json.dumps(dict(slot=i,category=cat,group=group,**report)))
-                          a=current["dispatch"]
+                                  print("BLIND_CDEA_POST_BATCH "+json.dumps(dict(slot=i,category=cat,group=group,**report)))
+                              a=current["dispatch"]
                               cur=dict(tools=[e["tool"] for e in a],successful=sum(e["status"]=="observed" and not e.get("error") for e in a),
                                   typed_delta=len(current["typed_delta"]),complete_local_comparison_delta=len(current["comparison_delta"]),
                                   ml_delta=len(current["mechanism_delta"]),exact_delivered=len(a))
