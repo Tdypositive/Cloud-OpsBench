@@ -1,0 +1,140 @@
+name: Check exact scheduling-event observability through the native registry
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-scheduling-event-capability.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  RCA_OVERNIGHT_LEDGER: ''
+jobs:
+  replay:
+    if: github.run_attempt == 1 && github.event.before == 'bad945928efbe895d5c1969cb5f279b9c546948d' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: updated
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: frozen
+          ref: 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare the frozen archive verifier and current runtime
+        run: |
+          test "$(git -C frozen rev-parse HEAD)" = 4460b23b2bdb35be3bf81e23d3dc607970412f7d
+          python -m pip install -r updated/research/rca_evidence/runtime/requirements.txt
+          echo "REPLAY_DIR=$RUNNER_TEMP/placement-continuation" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-private-replay-encrypted
+          run-id: '49103055464'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-cdea-refreeze-and-guard-offline-only
+          run-id: '49102384250'
+          github-token: ${{ github.token }}
+          path: ${{ env.REPLAY_DIR }}/frozen
+      - name: Restore and verify exactly the original replay in its frozen source environment
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          PYTHONPATH="$PWD/frozen/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/preflight" \
+            python updated/research/rca_evidence/audits/paired_cdea_forensic.py restore "$REPLAY_DIR" > "$REPLAY_DIR/restore.private" 2>&1 || rc=$?
+          grep -E '^AUDIT_(PUBLIC|ERROR) \{' "$REPLAY_DIR/restore.private" || true
+          exit "${rc:-0}"
+      - name: Check the one admitted namespace events read with a real Pending Pod positive control
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH="$PWD/updated/research/rca_evidence/runtime:$PWD/updated/research/rca_evidence/audits:$PWD/updated/research/rca_evidence/preflight"
+          python - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          from hashlib import sha256
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from observation_helpers import resource_type,named,response_status
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from cdea_actions import validated_arguments
+          from evidence_ledger import described_pod
+          from asrs_scheduling import event_counts
+          def read(path):
+              return json.loads(path.read_bytes())
+          base=Path(os.environ["REPLAY_DIR"])/"runs"
+          assert read(base/"plan.json")["plan_id"]=="d492a5740b4c6dad9678381add1b3f0944f17aa4bd86864e295008707ca08779"
+          case="boutique/scheduling/66"
+          arm=base/case/"native_cdea"
+          trace=read(arm/"trace.json")["steps"]
+          terminal=trace[-1]
+          wire=[json.loads(x) for x in (arm/"model.jsonl").read_text().splitlines()]
+          assert all(r["status"]=="received" and r["prompt_sha256"]==sha256(r["prompt"].encode()).hexdigest() for r in wire)
+          assert sum(r["prompt"]==terminal["prompt"] for r in wire)==1
+          rows=[]
+          for e,o in zip(read(arm/"ledger.json"),read(arm/"observations.json"),strict=True):
+              raw=o["observation"]
+              assert (e["step"],e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],sha256((raw or "").encode()).hexdigest())
+              if (e["tool"]=="DescribeResource" and not e.get("error") and e["status"]=="observed"
+                      and resource_type(e["args"])=="pods" and named(raw,e["args"].get("namespace"),e["args"].get("name"))):
+                  rows.append((e,raw,described_pod(raw)))
+          assert len(rows)==1
+          e,raw,pod=rows[0]
+          assert pod["status"]=="Pending" and pod["owner"].startswith("ReplicaSet/")
+          pod_name=e["args"]["name"]
+          ns=e["args"]["namespace"]
+          uid=re.findall(r"(?mi)^UID:[ \t]*([a-z0-9-]{8,80})[ \t]*$",raw)
+          native=native_module(ROOT)
+          install_denials(ROOT)
+          path=ROOT/"benchmark"/case
+          with metadata_canary(path) as mask:
+              meta=read(path/"metadata.json")
+              assert ns==(meta.get("namespace") or native.DEFAULT_NAMESPACE["boutique"])
+              registry=native.build_tool_registry(native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category="scheduling"))
+              args=validated_arguments("GetResources",dict(resource_type="events",namespace=ns),registry,ns)
+              assert args and args["resource_type"]=="events" and args["namespace"]==ns
+              r=native.ToolExecutor(registry).execute("GetResources",args)
+              value=r.get("observation")
+              status="error" if r.get("error") else response_status(value)
+              lines=(value or "").splitlines()
+              matches=[l for l in lines if "FailedScheduling" in l and
+                       re.search(r"(?<![a-zA-Z0-9._-])(?:Pod/|pod/)?"+re.escape(pod_name)+r"(?![a-zA-Z0-9._-])",l)]
+              valid_json=None
+              try:
+                  valid_json=json.loads(value or "")
+              except (ValueError,TypeError):
+                  pass
+              items=valid_json.get("items",[]) if isinstance(valid_json,dict) else []
+              items=[x for x in items if isinstance(x,dict)]
+              bound=[]
+              for item in items:
+                  ident=item.get("regarding") or item.get("involvedObject") or {}
+                  if isinstance(ident,dict) and ident.get("kind")=="Pod" and ident.get("name")==pod_name \
+                          and ident.get("namespace")==ns and item.get("reason")=="FailedScheduling":
+                      bound.append((item,ident))
+              print("SCHEDULING_EVENT_CAPABILITY "+json.dumps(dict(pod_control_pending=True,
+                  positive_control_failed_scheduling_rows=len(pod["scheduling_events"]),
+                  positive_control_uid_declared=len(uid)==1,registered_schema_accepts_namespace_events=True,
+                  snapshot_status=status,returns_text=bool(value),text_named_scheduling_rows=len(matches),
+                  structured_named_scheduling_rows=len(bound),structured_uid_bound_rows=sum(len(uid)==1 and
+                  ident.get("uid")==uid[0] for _,ident in bound),structured_timestamp_fields=sum(
+                      any(x.get(k) for k in ("eventTime","firstTimestamp","lastTimestamp")) for x,_ in bound),
+                  identity_or_action_not_inferred_from_missing=True,actual_claim="capability_read_not_same_attempt_certification",
+                  provider=0,registered_snapshot_calls=1),sort_keys=True),flush=True)
+              assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          PY
+      - if: always()
+        run: if [ -n "$REPLAY_DIR" ]; then rm -rf "$REPLAY_DIR"; fi
