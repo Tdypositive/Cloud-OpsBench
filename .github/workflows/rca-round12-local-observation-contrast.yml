@@ -1,0 +1,217 @@
+name: Compare only authentic recent-log and topology observations before a draft
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-round12-local-observation-contrast.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  historical-readback:
+    if: github.run_attempt == 1 && github.event.before == 'f2cea1ec9c3c12f5dea80ab3cac5322aaba3c1c1' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: '48320520490'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round12-private
+      - name: Audit without a provider or a scorer
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime
+          python3 - <<'PY'
+          import json, os, subprocess, tarfile
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          BASE=Path(os.environ["RUNNER_TEMP"])
+          SEALED_SHA="6567a1dcf83d406bc717619726defe677b499ca30f5436a09cb75a9d02c1188e"
+          PLAN="6d922dc77d9fbacdd360446a2709694630b2510e510d88552c8a13acd61f3087"
+          FROZEN="3760a813c1f06a46d46a65c85c058f88bc3c2980"
+          CASE="boutique/performance/11"
+          MARKER="\n\n## Recorded CDEA automatic observations\n"
+          def read(p):
+              return json.loads(p.read_bytes())
+          def unpack(sealed,tmp,secret):
+              assert sha256(sealed.read_bytes()).hexdigest()==SEALED_SHA
+              assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+              archive=tmp/"trace.tar.gz"
+              subprocess.run(["gpg","--homedir",str(tmp),"--batch","--no-tty","--pinentry-mode","loopback",
+                  "--passphrase-fd","0","--output",str(archive),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=50)
+              dest=tmp/"verified"
+              dest.mkdir()
+              with tarfile.open(archive,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert len(members)<140 and sum(m.size for m in members)<100_000_000
+                  for m in members:
+                      path=PurePosixPath(m.name)
+                      assert m.isfile() and not path.is_absolute() and ".." not in path.parts
+                      out=dest/path
+                      out.parent.mkdir(parents=True,exist_ok=True)
+                      with out.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+              manifest=read(dest/"archive-manifest.json")
+              measured={p.relative_to(dest).as_posix():sha256(p.read_bytes()).hexdigest()
+                        for p in dest.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert measured==manifest["sha256"]
+              assert manifest["complete_arms"]==manifest["planned_arms"]==12 and not manifest["missing"]
+              return dest
+          
+          def signature(tool,args):
+              return str(tool),json.dumps(args,sort_keys=True)
+          def digest(raw):
+              return sha256((raw or "").encode()).hexdigest()
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          with TemporaryDirectory() as d:
+              root=unpack(BASE/"round12-private/replay.gpg",Path(d),secret)
+              plan=read(root/"plan.json")
+              assert plan["plan_id"]==PLAN and plan["code_revision"]==FROZEN
+              def setup(arm):
+                  p=root/CASE/arm
+                  trace=read(p/"trace.json")["steps"]
+                  jr=[json.loads(x) for x in (p/"model.jsonl").read_text().splitlines()]
+                  assert all(r.get("status")=="received" and digest(r["prompt"])==r["prompt_sha256"] for r in jr)
+                  submits=[s for s in trace if s["action_type"]=="submit" and isinstance(s.get("prompt"),str)]
+                  if arm=="native_cdea":
+                      assert submits
+                      s=submits[0]
+                      matches=[i for i,row in enumerate(jr) if row["prompt"]==s["prompt"]]
+                      method="actual_submit_prompt"
+                  else:
+                      import re
+                      event=read(p/"reviews.json")[0]
+                      sn=event["round"]
+                      trace_rows=[z for z in trace if z["step_id"]==sn]
+                      assert len(trace_rows)==1
+                      s=dict(trace_rows[0])
+                      assert isinstance(s.get("prompt"),str)
+                      def identity(rows):
+                          return [(d.get("rank"),d.get("root_cause"),d.get("fault_object")) for d in rows]
+                      expected=identity(event["draft"]["top_3_predictions"])
+                      def draft_match(body):
+                          if not isinstance(body,str):
+                              return False
+                          for m in re.finditer(r'\{',body[:100000]):
+                              try:
+                                  v,_=json.JSONDecoder().raw_decode(body[m.start():])
+                                  if identity(v["top_3_predictions"])==expected:
+                                      return True
+                              except (ValueError,KeyError,TypeError,AttributeError):
+                                  continue
+                          return False
+                      matches=[i for i,row in enumerate(jr) if row["prompt"]==s["prompt"] and draft_match(row.get("text"))]
+                      method="held_event_round_trace_prompt_model_draft"
+                      if len(matches)!=1:
+                          print("ROUND12_HELD_JOIN "+json.dumps(dict(step=sn,trace_action=s.get("action_type"),
+                             prompt_matches=sum(r["prompt"]==s["prompt"] for r in jr),
+                             payload_matches=sum(draft_match(r.get("text")) for r in jr),
+                             schema_coverage=False)),flush=True)
+                  assert len(matches)==1 and digest(s["prompt"])==jr[matches[0]]["prompt_sha256"]
+                  observed=[z for z in trace if z["action_type"]=="tool" and z["step_id"]<s["step_id"]
+                            and not z.get("error") and isinstance(z.get("observation"),str) and len(z["observation"])>0]
+                  return p,s,jr,matches[0],observed,method
+              from collections import Counter
+              from types import SimpleNamespace as S
+              import re
+              from evidence_ledger import EvidenceLedger
+              from asrs_performance import performance_context,performance_proposals,performance_conditions
+              from cdea_comparison_inputs import comparison_inputs
+              from performance_semantic_review import prepare_packet,observed_context,local_comparison_context
+              def fixed(arm):
+                  p,submit,j,index,native,method=setup(arm)
+                  ledger_rows=read(p/"ledger.json")
+                  raw_rows=read(p/"observations.json")
+                  shown,_=json.JSONDecoder().raw_decode(j[index]["prompt"].split(MARKER,1)[1].lstrip())
+                  visible={row["ref"]:row for row in shown}
+                  wanted={x["step_id"]:x for x in native}
+                  rows=[]
+                  for e,o in zip(ledger_rows,raw_rows,strict=True):
+                      ref=e["step"]
+                      assert (ref,e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],digest(o["observation"]))
+                      if ref in wanted:
+                          assert wanted[ref]["observation"]==o["observation"]
+                          assert o["observation"] in j[index]["prompt"]
+                      elif ref in visible:
+                          assert visible[ref]==dict(ref=ref,tool=e["tool"],arguments=e["args"],observation=o["observation"])
+                      else:
+                          continue
+                      rows.append((e,o["observation"]))
+                  assert {e["step"] for e,_ in rows}==set(wanted)|set(visible)
+                  return rows
+              byarm={a:fixed(a) for a in ("native_cdea","native_cdea_asrs")}
+              fromlog=[(e,raw) for e,raw in byarm["native_cdea"] if e["tool"]=="GetRecentLogs"]
+              fromtopo=[(e,raw) for e,raw in byarm["native_cdea_asrs"] if e["tool"]=="GetServiceDependencies"]
+              assert len(fromlog)==len(fromtopo)==1
+              log,topo=fromlog[0],fromtopo[0]
+              namespaces={e["args"]["namespace"] for rows in byarm.values() for e,_ in rows
+                          if e["tool"]=="DescribeResource" and e["args"].get("namespace")}
+              assert len(namespaces)==1
+              ns=next(iter(namespaces))
+              def compare(rows,addition):
+                  ledger=EvidenceLedger(ns)
+                  for e,raw in rows+([addition] if addition else []):
+                      ref=e["step"] if e["step"] not in {x["step"] for x in ledger.entries} else 1000
+                      ledger.append(S(step_id=ref,action_type="tool",action_name=e["tool"],action_input=e["args"],observation=raw,error=e.get("error")))
+                  targets=performance_proposals(ledger,observable=True)
+                  qualified=performance_context(ledger,observable=True)
+                  checks=[]
+                  packets={}
+                  votes={}
+                  for p in targets:
+                      c,i=performance_conditions(ledger,p,observable=True)
+                      v=prepare_packet(ledger,c,i)
+                      votes[c.identity]=dict(c.conditions)
+                      checks.extend(x.get("tool") for x in i.get("next_checks",[]) if isinstance(x,dict) and isinstance(x.get("tool"),str))
+                      packet=v["packet"]
+                      packets[c.identity]=(v["status"],len(packet["sources"]) if packet else 0,
+                          sorted(r["source"] for r in packet["optional_context"]["observations"]) if packet else [],
+                          packet["packet_id"] if packet else None)
+                  view=comparison_inputs(ledger) or {}
+                  scoped={e["step"]:(e,ledger.raw(e["step"])) for e in ledger.entries}
+                  signals=[]
+                  for app in sorted({p["fault_object"][4:] for p in targets if p["fault_object"].startswith("app/")}):
+                      raw=observed_context(scoped,app,ns)
+                      filtered=local_comparison_context(raw)
+                      signals.extend((a["source"],a["scope"],len(a.get("signals",[]))) for a in filtered["observations"])
+                  return dict(votes=votes,checks=sorted(checks),packets=packets,signals=sorted(signals),view=view,
+                      app_targets=sum(x["target"].startswith("app/") for x in qualified["rows"]),
+                      alert_timezone_unspecified=bool(qualified["rows"]) and all(x.get("timezone")=="unspecified" for x in qualified["rows"]))
+              for arm,rows in byarm.items():
+                  common=[z for z in rows if z[0]["tool"] not in {"GetRecentLogs","GetServiceDependencies"}]
+                  base=compare(common,None)
+                  for mode,value in (("log",log),("topology",topo)):
+                      new=compare(common,value)
+                      print("ROUND12_LOCAL_CONTRAST "+json.dumps(dict(base_arm=arm,add=mode,
+                          same_log_namespace=log[0]["args"].get("namespace")==ns,
+                          log_lines_with_displayed_timestamp=sum(bool(re.search(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d",s)) for s in log[1].splitlines()),
+                          alert_timezone_unspecified=new["alert_timezone_unspecified"],alert_app_rows=new["app_targets"],
+                          candidate_count=len(new["votes"]),votes_changed=base["votes"]!=new["votes"],
+                          suggested_validator_tool_multiset_changed=base["checks"]!=new["checks"],
+                          comparison_projection_changed=base["view"]!=new["view"],
+                          scoped_signal_rows=new["signals"],baseline_scoped_signal_rows=base["signals"],
+                          review_readiness=dict(Counter(v[0] for v in new["packets"].values())),
+                          packet_declarations_changed=base["packets"]!=new["packets"],
+                          scope="fixed_native_observation_projection_not_live_model_or_mechanism_proof",provider=0),sort_keys=True),flush=True)
+          PY
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/round12-private" "$RUNNER_TEMP/round12-scores"
