@@ -2,13 +2,16 @@ name: Preflight exact detached severity patch in isolated checkout
 on:
   push:
     branches: [research/rca-evidence-validation-2026-12-14]
-    paths: ['.github/workflows/rca-code-effect-severity-preflight.yml']
+    paths:
+      - .github/workflows/rca-code-effect-severity-preflight.yml
+      - research/rca_evidence/runtime/code_semantic_review.py
+      - research/rca_evidence/runtime/test_code_semantic_review.py
 permissions:
   contents: read
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.event.before == 'b0e96504ab2ff1b469c0fac62aa5ee5622403c54' && !github.event.forced
+    if: github.run_attempt == 1 && (github.event.before == '11dd6ec8726fe32e9b0c7090cd17071fdc88f743' || github.event.head_commit.message == 'Keep explicit informational log summaries as diagnostic context') && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -21,6 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -28,25 +32,39 @@ jobs:
       - name: Overlay only the two hash-pinned detached review files in CI
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_PARENT: ${{ github.event.before }}
         run: |
           set -eu
+          git diff --exit-code "$EVENT_PARENT" HEAD -- agents benchmark process-label .github/rca-pilot-ledger
           python - <<'PY'
           import hashlib,os,urllib.request
           from pathlib import Path
           repo=os.environ["GITHUB_REPOSITORY"]
-          patch="b869e2ecc6f12b90972e6ccdae036b378c67fd09"
-          expected=[["research/rca_evidence/runtime/code_semantic_review.py","ae927db1c98fee00ff26b26daf05bfab356e24fe"],["research/rca_evidence/runtime/test_code_semantic_review.py","e009d9fc5c1350e14892dc7dc6f13132fb8e2bb2"]]
-          for x,blob in expected:
+          patch="5091770a312d89e98bdedc8595a37e31798aec74"
+          expected=[["research/rca_evidence/runtime/code_semantic_review.py","bdd8f9fd94c09fd2a6d99d2856981cfa419380fd"],["research/rca_evidence/runtime/test_code_semantic_review.py","83389d428625fe583b42ebf1a795c4a164651df1"]]
+          def file_at(x, ref, obj):
               request=urllib.request.Request(
-                  f"https://api.github.com/repos/{repo}/contents/{x}?ref={patch}",
+                  f"https://api.github.com/repos/{repo}/contents/{x}?ref={ref}",
                   headers={"Accept":"application/vnd.github.raw+json","Authorization":"Bearer "+os.environ["GH_TOKEN"]})
               with urllib.request.urlopen(request,timeout=20) as data:
                   raw=data.read(300_000)
               actual=hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()
-              if actual!=blob:
-                  raise ValueError("detached review file hash did not match")
-              Path(x).write_bytes(raw)
-          print("CODE_SEVERITY_OVERLAY exact_files=2 tracked_branch_not_modified=1")
+              if actual!=obj:
+                  raise ValueError("code blob hash did not match")
+              return raw
+          legacy_source=file_at(expected[0][0],"11dd6ec8726fe32e9b0c7090cd17071fdc88f743","ba69d81143d696aed3bf70f677e4f584ceb2d8f7")
+          legacy=Path(os.environ["RUNNER_TEMP"])/"before-code-severity.py"
+          legacy.write_bytes(legacy_source)
+          legacy.chmod(0o600)
+          integrated=0
+          for x,blob in expected:
+              raw=file_at(x,patch,blob)
+              if Path(x).read_bytes()==raw:
+                  integrated+=1
+              else:
+                  Path(x).write_bytes(raw)
+          assert integrated in {0,2}
+          print(f"CODE_SEVERITY_OVERLAY exact_files=2 checked_out_integrated={int(integrated==2)}")
           PY
           git diff --exit-code -- agents benchmark process-label .github/rca-pilot-ledger
       - name: Run targeted severity and existing comparison tests
