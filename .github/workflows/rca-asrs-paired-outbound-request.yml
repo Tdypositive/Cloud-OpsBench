@@ -13,7 +13,7 @@ env:
   CDEA_PROVIDER_SECRET: ''
 jobs:
   verify:
-    if: github.run_attempt == 1 && github.event.before == '05f9cfa1c9b52c86ebde8ceba79585704171d27e' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'ce544f74a4e6d67f22e40ff07d122d45b9ce9614' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -217,8 +217,8 @@ jobs:
                       effect=alt["effect_ref"]
                       assert type(effect) is int and effect in refs(packet["effects"])
                       support.add(effect)
-                  captured.update(real_segment=rendered,segment=rendered if side=="directed" else marker+json.dumps(neutral,ensure_ascii=False),
-                                      feedback_support=support,validated_local_comparison=True)
+                      captured.update(real_segment=rendered,segment=rendered if side=="directed" else marker+json.dumps(neutral,ensure_ascii=False),
+                                          feedback_support=support,validated_local_comparison=True)
                       assert rendered.startswith(marker) and rendered.count(marker)==1
                       return captured["segment"]
                   def completion(**kwargs):
