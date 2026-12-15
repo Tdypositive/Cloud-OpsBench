@@ -1,0 +1,309 @@
+name: Compare equal deletions on a fixed ASRS first draft and alert row
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-asrs-equal-removal-fixed-draft.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+  CDEA_PROVIDER_SECRET: ''
+  CDEA_LEDGER_TOKEN: ''
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == '185ffb85a6424ecf0be774c193d2060ad513297d' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label .github/rca-pilot-ledger
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49319941833'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/code96
+      - name: Authenticate the draft and compare matched evidence masks before any SDK call
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import os,re,json,subprocess,tarfile
+          from pathlib import Path,PurePosixPath
+          from hashlib import sha256
+          from tempfile import TemporaryDirectory
+          from contextlib import redirect_stdout,nullcontext
+          from io import StringIO
+          from types import SimpleNamespace as S
+          from dataclasses import dataclass
+          from collections import Counter
+          from unittest.mock import patch
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from evidence_ledger import EvidenceLedger
+          from performance_code_scope import ledger_source_scope,semantic_source_checks
+          from snapshot_read_plan import snapshot_read_plan
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from asrs_code_defect import CAUSES
+          from asrs_review_boundary import exact_snapshot
+          from cdea_actions import validated_arguments
+          from observation_helpers import decode_log,response_status
+          from asrs_performance import alert_rows
+          from copy import deepcopy
+          from native_treatment import ChargedNativeTools
+          from model_runtime import BudgetModel
+          from semantic_shadow import semantic_shadow
+          from review_execution_policy import review_parameters
+          import code_semantic_review as code
+          import asrs
+          H=lambda x:sha256(x).hexdigest()
+          sha=lambda x:H((x or "").encode())
+          read=lambda p:json.loads(p.read_bytes())
+          def emit(k,v): print(k+" "+json.dumps(v,sort_keys=True),flush=True)
+          root=Path(os.environ["RUNNER_TEMP"])
+          native=native_module(ROOT)
+          install_denials(ROOT)
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          def restore(tmp, cohort, stem, expected, plan_id, complete):
+              sealed=root/cohort/(stem+".gpg")
+              assert H(sealed.read_bytes())==expected
+              out=tmp/cohort
+              out.mkdir(mode=0o700)
+              plain=out/"replay.tar.gz"
+              subprocess.run(["gpg","--homedir",str(out),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0",
+                  "--output",str(plain),"--decrypt",str(sealed)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=70)
+              folder=out/"verified"
+              folder.mkdir(mode=0o700)
+              with tarfile.open(plain,"r:gz") as bundle:
+                  files=bundle.getmembers()
+                  assert len(files)<100 and len({m.name for m in files})==len(files)
+                  for m in files:
+                      q=PurePosixPath(m.name)
+                      assert m.isfile() and q.parts and not q.is_absolute() and ".." not in q.parts and m.size < 100_000_000
+                      p=folder/q
+                      p.parent.mkdir(parents=True,exist_ok=True)
+                      with p.open("xb") as dst:
+                          dst.write(bundle.extractfile(m).read())
+              manifest=read(folder/"archive-manifest.json")
+              assert manifest["planned_arms"]==4 and manifest["complete_arms"]==complete
+              assert manifest["sha256"]=={p.relative_to(folder).as_posix():H(p.read_bytes()) for p in folder.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert read(folder/"plan.json")["plan_id"]==plan_id
+              return folder
+          
+          @dataclass
+          class Draft:
+              step_id:int
+              action_type:str
+              action_name:str
+              action_input:dict
+              error:object=None
+              observation:object=None
+              thought:str=""
+              final_answer:object=None
+              prompt:str=""
+              latency:object=None
+          class Boundary(BaseException): pass
+          def packet_from(prompt):
+              try:
+                  p=json.loads(prompt.strip().split("\n")[-1])
+              except (AttributeError,TypeError,json.JSONDecodeError):
+                  return None
+              return p if isinstance(p,dict) and p.get("schema") in {"code_comparison_v2","code_source_hypothesis_v1","focused_numbered_review_v1"} else None
+          def history(rows):
+              return [S(**t) for t in rows]
+          def auth(f, *, joint=False):
+              trace=read(f/"trace.json")["steps"]
+              journal=[json.loads(l) for l in (f/"model.jsonl").read_text().splitlines()]
+              assert all(j["status"]=="received" and sha(j["prompt"])==j["prompt_sha256"] for j in journal)
+              events=[e for e in read(f/"reviews.json") if e.get("draft") and e.get("asrs_decision")]
+              if events:
+                  draft=events[0]["draft"]
+                  number=events[0]["round"]
+              else:
+                  t=next(t for t in trace if t["action_type"]=="submit")
+                  number=t["step_id"]
+                  draft=t["action_input"]
+              predictions=draft["top_3_predictions"]
+              assert len(predictions)>0 and predictions[0]["fault_object"].startswith("app/")
+              app=predictions[0]["fault_object"].split("/",1)[1]
+              statement=next(t for t in trace if t["step_id"]==number)
+              assert sum(j["prompt"]==statement["prompt"] for j in journal)==1
+              refs={}
+              for e,o in zip(read(f/"ledger.json"),read(f/"observations.json"),strict=True):
+                  assert (e["step"],e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],sha(o["observation"]))
+                  assert e["step"] not in refs
+                  refs[e["step"]]=S(step_id=e["step"],action_type="tool",action_name=e["tool"],action_input=e["args"],observation=o["observation"],error=e.get("error"))
+              positive=[refs[t["step_id"]] for t in trace if 0<t["step_id"]<number and t["action_type"]=="tool"]
+              assert all(sha(s.observation)==sha(t.get("observation")) and s.action_name==t["action_name"] and s.action_input==(t.get("action_input") or {})
+                   for s,t in zip(positive,[t for t in trace if 0<t["step_id"]<number and t["action_type"]=="tool"],strict=True))
+              marker="## Recorded CDEA automatic observations\n"
+              negative=[]
+              if marker in statement["prompt"]:
+                  data=json.JSONDecoder().raw_decode(statement["prompt"].split(marker,1)[1].lstrip())[0]
+                  for v in data:
+                      t=refs[v["ref"]]
+                      assert t.step_id<0 and (t.action_name,t.action_input,t.observation)==(v["tool"],v["arguments"],v["observation"])
+                      negative.append(t.step_id)
+              p=[v for j in journal if (v:=packet_from(j["prompt"])) and v["schema"]=="code_comparison_v2"]
+              if joint:
+                  assert len(p)==1
+                  packet=p[0]
+                  assert packet["app"]==app
+                  for v in packet["sources"]:
+                      assert v["source_sha256"]==sha(refs[v["ref"]].observation)
+                  related=set(packet["binding_refs"]+packet["listing_refs"]+[v["ref"] for v in packet["effects"]]+[v["ref"] for v in packet["sources"]])
+                  assert related<=set(refs)
+                  negative.extend(ref for ref in related if ref<0 and ref not in negative)
+              orig=set(t.step_id for t in positive)
+              source=[t for i,t in refs.items() if i in orig or i in negative]
+              return draft,app,source,history([t for t in trace if 0<t["step_id"]<number]),refs
+          
+          
+          def projection(raw,app):
+              rows=code.scoped_service_alerts(raw,app)
+              assert rows is not None and rows["rows"]
+              d=decode_log(raw)
+              assert isinstance(d,dict)
+              matches=[]
+              for i,r in enumerate(d["alerts"]):
+                  if r.get("type")!="Service" or r.get("name")!=app: continue
+                  ev=r.get("evidence")
+                  if not isinstance(ev,list): continue
+                  decisive=[j for j,line in enumerate(ev) if code.filesystem_write_effect(line)]
+                  local_cpu=[j for j,line in enumerate(ev) if isinstance(line,str) and line.split(" | ",1)[0]=="RESOURCE_SATURATION [cpu]"]
+                  if len(decisive)==len(local_cpu)==1 and len(ev)==2:
+                      affirm=alert_rows(json.dumps(dict(status="has_anomalies",alert_count=1,alerts=[r])))
+                      assert len(affirm)==1 and affirm[0]["target"]=="app/"+app
+                      matches.append((i,decisive[0],local_cpu[0]))
+              assert len(matches)==1
+              i,key,cpu=matches[0]
+              def remove(k):
+                  control=deepcopy(d)
+                  old=control["alerts"][i]["evidence"]
+                  assert len(old)==2
+                  old.pop(k)
+                  row=control["alerts"][i]
+                  assert len(row["evidence"])==1 and all(x==y for j,(x,y) in enumerate(zip(d["alerts"],control["alerts"],strict=True)) if j!=i)
+                  assert {k:v for k,v in row.items() if k!="evidence"}=={k:v for k,v in d["alerts"][i].items() if k!="evidence"}
+                  encoded=json.dumps(control,ensure_ascii=False)
+                  assert code.scoped_service_alerts(encoded,app) is not None
+                  return encoded
+              return dict(exact=raw,rebound=json.dumps(d,ensure_ascii=False),
+                          remove_code_effect=remove(key),remove_cpu_comparator=remove(cpu))
+          def run_mode(runtime,registry,path,ns,meta,draft,app,history,steps,mode):
+              l=EvidenceLedger(ns)
+              for t in steps:l.append(t)
+              lead=draft["top_3_predictions"][0]
+              assert lead["fault_object"]=="app/"+app
+              # Rebuild candidate/rival assessments from current re-bound evidence.
+              rows=evaluate_snapshot_candidates(l,draft["top_3_predictions"],runtime.component,runtime.component.load_rules(),observable=True)
+              ident=lead["root_cause"]+"@"+lead["fault_object"]
+              shape={c.identity:dict(c.conditions) for c,_ in rows}
+              effects=code.effect_context(l,app)
+              assert ledger_source_scope(l,app)["status"]=="all_listed_sources_observed"
+              state=native.init_case_state(case_id=path.name,system_name="boutique",question="Fixed lawful offline ASRS scope-control probe.",
+                  case_path=str(path),max_steps=32,metadata=dict(namespace=ns,query=meta.get("query",""),model_name="offline",fault_category="codedefect"))
+              # Keep true action order while never passing assumed historical thought/replies
+              # or an old prompt body containing withheld material to the new decision.
+              state.history.extend(history)
+              step=Draft(max(x.step_id for x in history)+1,"submit","Submit",deepcopy(draft))
+              tools=ChargedNativeTools(native.ToolExecutor(registry),32)
+              r=runtime.kernel.r
+              options=r.Settings(acquisition="cdea",tools=32,models=32,diagnostic_tokens=4096,review_tokens=16384)
+              wire={}
+              def review(**kwargs):
+                  req=review_parameters(kwargs,"offline",True)
+                  found=[p for m in req["messages"] if (p:=packet_from(m["content"]))]
+                  if len(found)!=1:raise Boundary("unexpected_review_shape")
+                  p=found[0]
+                  wire.update(schema=p["schema"],source_count=len(p.get("sources",[])),
+                              positive_effect_count=sum(bool(e.get("effect_eligible")) for e in p.get("effects",[])),
+                              typed_effect_count=sum(bool(e.get("effect_eligible") and e.get("compatible_code_causes")) for e in p.get("effects",[])),
+                              packet_present=True)
+                  raise Boundary("review_dispatch_intercepted")
+              def block(*args,**kwargs):
+                  action=next((x for x in args if isinstance(x,dict) and "tool" in x and "arguments" in x),None)
+                  if action and action["tool"] in {"DescribeResource","GetAppYAML","GetAlerts","GetErrorLogs","GetRecentLogs","GetSourceCode","ListCodeFiles","GetServiceDependencies"}:
+                      wire["withheld_read_type"]=action["tool"]
+                  raise Boundary("additional_read_intercepted")
+              def forbidden(**kwargs): raise Boundary("diagnostic_sdk_intercepted")
+              diag=S(chat=S(completions=S(create=forbidden)))
+              socket=S(chat=S(completions=S(create=review)))
+              with TemporaryDirectory() as tmp,semantic_shadow(),redirect_stdout(StringIO()),patch.object(asrs,"execute_planned_read",side_effect=block):
+                  owner=BudgetModel(r.with_token_limit(diag,4096),state,Path(tmp)/"model.jsonl")
+                  agent=runtime.kernel.core.CaseBudgetModel(owner,state)
+                  hook=asrs.snapshot_hooks(runtime,observable=True,semantic_assisted=True,
+                       automatic_acquisition=True,native_isolation=True,best_effort=True,adaptive_review=True,
+                       joint_review=True,bounded_code_review=True,selective_review=True)(
+                       l,tools,agent,registry,native.render_tools_description(registry),settings=options,
+                       review_model=r.ReviewView(owner,socket,options))
+                  before=exact_snapshot(l,state,step.action_input)
+                  try:
+                      reply=hook.after_action(state,step)
+                      route="draft_eligible_not_submitted" if reply is step else "held_before_submit"
+                  except Boundary as e:
+                      route=str(e)
+                  assert before==exact_snapshot(l,state,step.action_input) and tools.calls==0
+              e,=hook.events
+              assert "asrs_error" not in e
+              gate=e["asrs_decision"]
+              def frozen(value):
+                  return json.dumps(value,sort_keys=True,ensure_ascii=False)
+              rival_fields={k:frozen(gate.get(k,[])) for k in
+                  ("material_rivals","unresolved_rivals","conflicting_candidates","qualified_candidates","local_bml_candidates")}
+              result=dict(mode=mode,route=route,wire=wire,stop=[v["action"] for v in e.get("stop_transitions",[])],
+                      local_verdict=gate.get("conditions",{}).get(ident),candidate_count=len(shape),review_eligible_effects=sum(e["effect_eligible"] for e in effects["effects"]),
+                      model=0,tool=0,submit=0)
+              return result,shape,rival_fields
+          with TemporaryDirectory() as tmp,engine(ROOT) as runtime:
+              f=restore(Path(tmp),"code96","replay-interrupted","2e41fb356eace7ee0e22fa688f01eb076069290e3219cc0585b9c89cc6f6e0d0",
+                  "65ac568c554d7cc512c76e449adde4f0b8a99016c943a0dcd71b29ca299d52e3",1)
+              del secret
+              scope="boutique/codedefect/96"
+              arm=f/scope/"native_cdea_asrs"
+              draft,app,steps,hist,refs=auth(arm,joint=True)
+              original_alerts=[t for t in steps if t.action_name=="GetAlerts" and not t.action_input and not t.error]
+              alert,=original_alerts
+              flags=projection(alert.observation,app)
+              path=ROOT/"benchmark"/scope
+              with metadata_canary(path) as mask:
+                  meta=read(path/"metadata.json")
+                  ns=meta.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+                  reg=native.build_tool_registry(native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category="codedefect"))
+                  for mode,raw in flags.items():
+                      rebind=[S(**(vars(t)|{"observation":raw})) if t.step_id==alert.step_id else t for t in steps]
+                      assert sum(sha(x.observation)!=sha(y.observation) for x,y in zip(steps,rebind,strict=True))==int(raw!=alert.observation)
+                      if mode in {"remove_code_effect","remove_cpu_comparator"}: assert sha(raw)!=sha(alert.observation)
+                      hist_view=[S(**(vars(t)|dict(prompt="",raw_model_output="",thought="")|({"observation":raw} if t.step_id==alert.step_id else {}))) for t in hist]
+                      r,sh,rv=run_mode(runtime,reg,path,ns,meta,draft,app,hist_view,rebind,mode)
+                      if mode=="exact":reference=(r,sh,rv)
+                      e,b,c=reference
+                      r.update(candidate_set_changed=set(sh)!=set(b),
+                               candidate_condition_changes=sum(sh[k]!=b[k] for k in set(sh)&set(b)),
+                               rival_status_changed_fields=[k for k in rv if rv[k]!=c[k]],
+                               only_same_row_mask=mode.startswith("remove_"),
+                               same_capture_and_same_tool=True,removed_numeric_rows=int(mode.startswith("remove_")))
+                      emit("ASRS_MATCHED_REMOVAL",r)
+                  assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          print("ASRS_EQUAL_REMOVAL_ISOLATED labels=0 model=0 tool=0 submit=0")
+          PY
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/code96"
