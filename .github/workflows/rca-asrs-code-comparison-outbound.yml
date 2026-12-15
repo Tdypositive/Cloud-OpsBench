@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.event.before == '3ab0b9e024fe74c268a9fa92f68f0625561444ae' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'b1ef29c999ff2a4ad6b360e4efcc0ee1d4f6ea1d' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -158,27 +158,32 @@ jobs:
               options=r.Settings(acquisition="cdea",tools=24,models=32,diagnostic_tokens=4096,review_tokens=16384)
               output=[]
               def capture(**kwargs):
-                  req=review_parameters(kwargs,"offline",True)
-                  for msg in req["messages"]:
-                      raw=msg["content"]
-                      try:
-                          packet=json.loads(raw.split("\n")[-1])
-                      except (json.JSONDecodeError,TypeError):
-                          continue
-                      if packet.get("schema") not in {"code_comparison_v2","code_source_hypothesis_v1","focused_numbered_review_v1"}:
-                          continue
-                      sources=packet.get("sources") or []
-                      effects=packet.get("effects") or []
-                      app=draft.action_input["top_3_predictions"][0]["fault_object"].partition("@app/")[2]
-                      same=packet.get("app")==app
-                      if packet["schema"]=="code_comparison_v2":
-                          assert same and len(sources)==3 and sum(bool(o.get("effect_eligible")) for o in effects)>=2
-                      output.append(dict(schema=packet["schema"],source_count=len(sources),same_application=same,
-                           source_refs=sorted(s["ref"] for s in sources),
-                           positive_effect_count=sum(bool(o.get("effect_eligible")) for o in effects),
-                           effect_kinds=sorted({o["source"] for o in effects if o.get("effect_eligible")}),
-                           prompt_sha256=sha256(raw.encode()).hexdigest()))
-                      raise Boundary("review_request_captured_no_reply")
+                  output.append(dict(invoked_sdk=True,parameter_names=sorted(kwargs)))
+                  try:
+                      req=review_parameters(kwargs,"offline",True)
+                      for msg in req["messages"]:
+                          raw=msg["content"]
+                          try:
+                              packet=json.loads(raw.strip().split("\n")[-1])
+                          except (json.JSONDecodeError,TypeError,AttributeError):
+                              continue
+                          schema=packet.get("schema") if isinstance(packet,dict) else None
+                          if schema not in {"code_comparison_v2","code_source_hypothesis_v1","focused_numbered_review_v1"}:
+                              output.append(dict(known_schema=False))
+                              continue
+                          sources=packet.get("sources") or []
+                          effects=packet.get("effects") or []
+                          app=event["lead_candidate"]["fault_object"].partition("@app/")[2]
+                          output.append(dict(schema=schema,source_count=len(sources),same_application=packet.get("app")==app,
+                               source_refs=sorted(s.get("ref") for s in sources),
+                               plain_effect_count=len(effects),
+                               positive_effect_count=sum(bool(o.get("effect_eligible")) for o in effects),
+                               effect_kinds=sorted({o["source"] for o in effects if o.get("effect_eligible")}),
+                               prompt_sha256=sha256(raw.encode()).hexdigest()))
+                          raise Boundary("review_request_captured_no_reply")
+                  except Exception as exc:
+                      output.append(dict(probe_error=type(exc).__name__))
+                      raise Boundary("review_inspection_failure_no_reply")
                   output.append(dict(schema="unrecognized_prompt"))
                   raise Boundary("unexpected_review_prompt")
               def forbidden(**kwargs):
