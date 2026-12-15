@@ -1,0 +1,252 @@
+name: Execute only the admitted first-draft checks in frozen non-network snapshots
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: ['.github/workflows/rca-asrs-first-draft-admitted-read.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.run_attempt == 1 && github.event.before == '914e52b4c5ff93467f506a5a2a180e975b72ae64' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RCA_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      OPENAI_API_KEY: ''
+      EXPECTED_ARMS: '16'
+      EXPECTED_SHA: 1c2fda5b042f96710496483ee93ab8dbc31993a12a40bc4bd002760013a83a82
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: 48792719080
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round20-audit/sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-development-results
+          run-id: 48792719080
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round20-audit/aggregate
+      - name: Verify encrypted archive and restore private original records
+        id: restore
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python - <<'PY'
+          import os, json, hashlib, tarfile, subprocess
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          base=Path(os.environ["RUNNER_TEMP"])/"round20-audit"
+          expected=int(os.environ["EXPECTED_ARMS"])
+          sealed=base/"sealed/replay.gpg"
+          report=json.loads((base/"sealed/archive-report.json").read_text())
+          assert report==json.loads((base/"aggregate/archive-report.json").read_text())
+          assert report["complete_arms"]==expected and report["planned_arms"]==16
+          assert report["missing_arms"]==0 and report["encrypted"] is True
+          assert hashlib.sha256(sealed.read_bytes()).hexdigest()==report["archive_sha256"]==os.environ["EXPECTED_SHA"]
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE","")
+          assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+          runs=base/"runs"
+          runs.mkdir(mode=0o700)
+          with TemporaryDirectory(dir=base) as tmp:
+              plain=Path(tmp)/"private.tar.gz"
+              subprocess.run(["gpg","--homedir",tmp,"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0","--output",str(plain),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              del secret
+              with tarfile.open(plain,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert all(m.isfile() and not PurePosixPath(m.name).is_absolute() and ".." not in PurePosixPath(m.name).parts for m in members)
+                  assert sum(m.size for m in members)<500_000_000
+                  for m in members:
+                      target=runs/m.name
+                      assert target.resolve().is_relative_to(runs.resolve())
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with target.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+          manifest=json.loads((runs/"archive-manifest.json").read_text())
+          assert manifest["complete_arms"]==expected and manifest["planned_arms"]==16 and len(manifest["missing"])==0
+          files={p.relative_to(runs).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in runs.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+          assert files==manifest["sha256"]
+          assert json.loads((runs/"plan.json").read_text())==json.loads((base/"aggregate/plan.json").read_text())
+          print(json.dumps({"archive_hash_verified":True,"restored_files":len(files),"complete_arms":expected,"new_model_requests":0}))
+          PY
+      - name: Re-evaluate only each first draft's original native evidence
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from hashlib import sha256
+          from types import SimpleNamespace as S
+          from collections import Counter
+          from adapters import engine
+          from native_baseline import native_module
+          from native_main_experiment import ROOT
+          from paired_cdea_development import install_denials
+          from diagnostic_isolation_probe import metadata_canary
+          from evidence_ledger import EvidenceLedger
+          from asrs_snapshot import evaluate_snapshot_candidates
+          from asrs_node_scope import assess_nodes
+          from snapshot_read_plan import snapshot_read_plan
+          from asrs_bounded import graded_decide
+          from asrs_stop import choose
+          from asrs_review_boundary import comparison_refs
+          read=lambda p:json.loads(p.read_bytes())
+          def emit(k,row):
+              print(k+" "+json.dumps(row,sort_keys=True),flush=True)
+          root=Path(os.environ["RUNNER_TEMP"])/"round20-audit"/"runs"
+          plan=read(root/"plan.json")
+          native=native_module(ROOT)
+          install_denials(ROOT)
+          counts=Counter()
+          with engine(ROOT) as runtime:
+              rules=runtime.component.load_rules()
+              for row in plan["assignments"]:
+                  case=row["case"]
+                  system,category,_=case.split("/")
+                  if category in {"performance","service"} or "native_asrs" not in row["arms"]:
+                      counts["outside_independent_family"]+=1
+                      continue
+                  arm=root/case/"native_asrs"
+                  reviews=read(arm/"reviews.json")
+                  recorded=[v for v in reviews if v.get("draft") and v.get("asrs_decision")]
+                  if not recorded:
+                      counts["no_gate_logged"]+=1
+                      continue
+                  event=recorded[0]
+                  assert event is reviews[0] and not event.get("strict_followups")
+                  observations=read(arm/"observations.json")
+                  entries=read(arm/"ledger.json")
+                  assert len(entries)==len(observations)
+                  trace=read(arm/"trace.json")["steps"]
+                  journal=[json.loads(l) for l in (arm/"model.jsonl").read_text().splitlines()]
+                  request=next(t for t in trace if t["step_id"]==event["round"])
+                  wire=[m for m in journal if m.get("prompt")==request.get("prompt") and m.get("status")=="received"]
+                  assert len(wire)==1 and sha256(request["prompt"].encode()).hexdigest()==wire[0]["prompt_sha256"]
+                  prefix=[]
+                  for entry,o in zip(entries,observations,strict=True):
+                      assert entry["step"]==o["step"] and entry["tool"]==o["tool"] and entry["args"]==o["arguments"]
+                      assert entry["observation_sha256"]==sha256((o["observation"] or "").encode()).hexdigest()
+                      if 0<entry["step"]<event["round"]:
+                          prefix.append((entry,o))
+                  assert [(e["step"],e["tool"]) for e,_ in prefix]==[
+                      (t["step_id"],t["action_name"]) for t in trace
+                      if t["step_id"]<event["round"] and t["action_type"]=="tool"]
+                  assert all(e["step"]>0 for e in entries)
+                  preds=event["draft"]["top_3_predictions"]
+                  assert 1<=len(preds)<=3
+                  proposed=event["asrs_decision"]["proposed"]
+                  assert proposed==event["lead_candidate"]["root_cause"]+"@"+event["lead_candidate"]["fault_object"]
+                  path=ROOT/"benchmark"/case
+                  with metadata_canary(path) as mask:
+                      meta=read(path/"metadata.json")
+                      ns=meta.get("namespace") or native.DEFAULT_NAMESPACE[system]
+                      registry=native.build_tool_registry(native.create_k8s_tools(str(path),
+                          system=native.TOOL_SYSTEM[system],fault_category=category))
+                      ledger=EvidenceLedger(ns)
+                      for e,o in prefix:
+                          ledger.append(S(step_id=e["step"],action_type="tool",action_name=e["tool"],
+                              action_input=e["args"],observation=o["observation"],error=e.get("error")))
+                      rows=evaluate_snapshot_candidates(ledger,preds,runtime.component,rules,observable=True)
+                      rows=assess_nodes(ledger,rows,proposed)
+                      chosen=next((x for x,info in rows if x.identity==proposed),None)
+                      p,action=snapshot_read_plan(rows,proposed,ledger,registry,(),None,"cdea",
+                          investigate_competitors=True,include_material_rivals=True,multi_candidate=True,material_only=True)
+                      result=graded_decide(rows,proposed=proposed,format_valid=True,next_action=action,
+                          competition=p.get("competition_gaps"),observable=True)
+                      transition=choose(result,draft_fresh=True,adaptive_review=True,
+                          read_available=bool(action and p["selected"]))
+                      refs=comparison_refs(rows,result)
+                      by_ref={e["step"]:e for e,_ in prefix}
+                      assert refs<=set(by_ref), (len(refs),len(by_ref))
+                      evidence={k:dict(support=sorted(f.positive),refutes=sorted(f.negative),conflicting=sorted(f.source_conflicts))
+                                for k,f in zip("BMLX",(chosen.binding,chosen.mechanism,chosen.linkage,chosen.exclusion))} if chosen else {}
+                      out=dict(case=case,draft_ranked=len(preds),native_steps=len(prefix),
+                          original_decision=event.get("decision"),original_review_phase=event.get("review_phase"),
+                          original_evidence_condition=(event["asrs_decision"].get("conditions") or {}).get(proposed),
+                          shadow_gate=result["decision"],shadow_status=result["terminal_status"],
+                          shadow_condition=result["conditions"].get(proposed),evidence=evidence,
+                          shadow_reason=result["reason"],shadow_transition=transition.action.value,
+                          material_rivals=len(result.get("material_rivals",[])),
+                          unresolved_rivals=len(result.get("unresolved_rivals",[])),
+                          conflicts=len(result.get("conflicting_candidates",[])),
+                          draft_or_observed_candidates=len(rows),
+                          qualified_refs=len(refs),raw_visible_refs=sum(bool(ledger.raw(r)) and ledger.raw(r) in request["prompt"] for r in refs),
+                          admitted_tool=action["tool"] if action else None,label_reads=0,provider_calls=0)
+                      actual=[]
+                      from contextlib import redirect_stdout
+                      from io import StringIO
+                      from native_treatment import ChargedNativeTools
+                      from shared_gap_loop import append_observation
+                      from asrs_runtime_plan import execute_planned_read
+                      tools=ChargedNativeTools(native.ToolExecutor(registry),32)
+                      seen=set()
+                      for _ in range(3):  # Test window only; not an algorithmic condition.
+                          if not action or not p.get("selected") or transition.action.value!="read":
+                              break
+                          assert p["selected"] not in seen
+                          seen.add(p["selected"])
+                          if action["tool"] not in {"DescribeResource","GetSourceCode","ListCodeFiles","GetResources","GetAppYAML","GetErrorLogs","GetRecentLogs"}:
+                              break
+                          prior=result["conditions"].get(proposed) or {}
+                          before={c.identity:dict(c.conditions) for c,_ in rows}
+                          with redirect_stdout(StringIO()):
+                              receipt=execute_planned_read(ledger,tools,action,append=append_observation)
+                          if receipt.get("status")!="read":
+                              actual.append(dict(tool=action["tool"],status=receipt.get("status")))
+                              break
+                          observed=receipt["receipt"]
+                          raw=ledger.raw(observed["step"])
+                          assert observed["step"]<0
+                          assert sha256((raw or "").encode()).hexdigest()==observed["observation_sha256"]
+                          rows=evaluate_snapshot_candidates(ledger,preds,runtime.component,rules,observable=True)
+                          rows=assess_nodes(ledger,rows,proposed)
+                          p,action=snapshot_read_plan(rows,proposed,ledger,registry,seen,None,"cdea",
+                              investigate_competitors=True,include_material_rivals=True,multi_candidate=True,material_only=True)
+                          result=graded_decide(rows,proposed=proposed,format_valid=True,next_action=action,
+                              competition=p.get("competition_gaps"),observable=True)
+                          transition=choose(result,draft_fresh=False,adaptive_review=True,
+                              read_available=bool(action and p["selected"]))
+                          lead=next((c for c,_ in rows if c.identity==proposed),None)
+                          after=result["conditions"].get(proposed) or {}
+                          changed=[]
+                          if lead:
+                              for key,f in zip("BMLX",(lead.binding,lead.mechanism,lead.linkage,lead.exclusion)):
+                                  if prior.get(key)!=after.get(key) and observed["step"] in (f.positive|f.negative|f.source_conflicts):
+                                      changed.append(key)
+                          actual.append(dict(tool=observed["tool"],status=observed["status"],
+                            receipt=observed["step"],hash=observed["observation_sha256"],attributed_condition_changes=changed,
+                            before=prior,after=after,other_candidate_change_count=sum(before.get(c.identity)!=dict(c.conditions)
+                                   for c,_ in rows if c.identity!=proposed),
+                            material_rivals=len(result.get("material_rivals",[])),
+                            unresolved_rivals=len(result.get("unresolved_rivals",[])),
+                            decision=result["decision"],transition=transition.action.value,
+                            next_tool=action["tool"] if action else None))
+                          if observed["status"]!="observed" or observed.get("error"):
+                              break
+                      out.update(runtime_tools_executed=tools.calls,after_first_draft=actual,
+                                 experiment_scope="counterfactual_exact_prefix_not_historical_or_new_model")
+                  assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+                  emit("ASRS_FIRST_DRAFT_SHADOW",out)
+                  counts["shadowed"]+=1
+              assert counts["shadowed"] or counts["no_gate_logged"]
+          emit("ASRS_FIRST_DRAFT_COVERAGE",dict(counts))
+          PY
+      - name: Clear sealed scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/round20-audit"
