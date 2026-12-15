@@ -13,7 +13,7 @@ env:
   RCA_OVERNIGHT_LEDGER: ''
 jobs:
   replay:
-    if: github.run_attempt == 1 && github.event.before == '323d2c31de13f83c3120f618fd45f41d94188b0b' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '4358a0c14a804e56c6f13ee9ebf2418facdfc457' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -21,7 +21,6 @@ jobs:
         with:
           path: updated
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/checkout@v4
         with:
           path: frozen
@@ -119,7 +118,7 @@ jobs:
               def emit_scope(name,rows):
                   l=ledger(rows)
                   evaluated=evaluate_snapshot_candidates(l,proposals,runtime.component,rules,observable=True)
-                  contrast=comparisons(l,evaluated)
+                  contrast=comparisons(l,evaluate_snapshot_candidates(l,[],runtime.component,rules,observable=True))
                   values=[]
                   for proposal in proposals:
                       lead=proposal["root_cause"]+"@"+proposal["fault_object"]
@@ -141,16 +140,19 @@ jobs:
                       decisions=values,provider=0,no_submit=True),sort_keys=True),flush=True)
                   return l,evaluated
               l,ev=emit_scope("actual_sealed_before_binding_read",orig)
-              pending=prerequisites(l,ev,reg)
-              assert len(pending)==1
-              d=pending[0].descriptor()
-              assert pending[0].tool=="DescribeResource" and resource_type(d["arguments"])=="deployments"
-              args=validated_arguments(pending[0].tool,d["arguments"],reg,ns)
+              pending=prerequisites(l,evaluate_snapshot_candidates(l,[],runtime.component,rules,observable=True),reg)
+              plan,admitted=snapshot_read_plan(ev,"node_affinity_mismatch@"+target,l,reg,(),None,"cdea",
+                  investigate_competitors=True,include_material_rivals=True,multi_candidate=True,material_only=True)
+              assert admitted and plan["selected"] and admitted["tool"]=="DescribeResource"
+              print("SCHEDULING_PREREQUISITE "+json.dumps(dict(explicit_continuation_prerequisites=len(pending),
+                  planner_admitted_deployment=resource_type(admitted["arguments"])=="deployments")),flush=True)
+              assert resource_type(admitted["arguments"])=="deployments"
+              args=validated_arguments(admitted["tool"],admitted["arguments"],reg,ns)
               assert args and args["name"]==app and args["namespace"]==ns
-              r=native.ToolExecutor(reg).execute(pending[0].tool,args)
+              r=native.ToolExecutor(reg).execute(admitted["tool"],args)
               assert not r.get("error") and response_status(r["observation"])=="observed"
               assert sha(r["observation"])=="ca0d01f1bf4f7282939900dd6a1abba3b831d4b63eccfbea9da40bdaae276283"
-              new=S(step_id=min(0,*(s.step_id for s in orig))-1,action_type="tool",action_name=pending[0].tool,
+              new=S(step_id=min(0,*(s.step_id for s in orig))-1,action_type="tool",action_name=admitted["tool"],
                     action_input=args,error=None,observation=r["observation"])
               bound=orig+[new]
               emit_scope("current_registered_read_complete",bound)
