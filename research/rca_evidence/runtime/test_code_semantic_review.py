@@ -1,5 +1,6 @@
 """Positive source and runtime evidence are both required; comparison isn't proof."""
 from copy import deepcopy
+from unittest.mock import patch
 import json
 import unittest
 from asrs_code_defect import code_conditions
@@ -36,6 +37,62 @@ class CodeReviewTest(unittest.TestCase):
                      "reason":"Controlled fixture."} for s in packet["sources"]],
                 "effect_id":packet["effects"][0]["id"],"effect_quote":"deadline exceeded",
                 "rationale":"Controlled fixture: compare a specific operation with a scoped observed effect."}
+
+    def test_explicit_log_level_cannot_gain_evidentiary_weight_from_error_summary(self):
+        from code_semantic_review import effect_context
+        info='2026-02-03T00:00:00Z {"level":"INFO","message":"telemetry sample"}'
+        detail='2026-02-03T00:00:01Z {"severity":"ERROR","message":"request processing deadline exceeded"}'
+        self.effect.update(total_errors=2,patterns=[{"count":1,"sample":info},{"count":1,"sample":detail}])
+        self.positive_effect()
+        add(self.ledger,"GetRecentLogs",{"namespace":"boutique","service_name":"demo"},
+            json.dumps([info, detail]))
+        c,i,result=self.evaluated()
+        p=result["packet"]
+        self.assertIsNotNone(p)
+        effects=p["effects"]
+        self.assertEqual([(e["source"],e["effect_eligible"]) for e in effects if e["text"]==info],
+                         [("GetErrorLogs",False)])
+        self.assertEqual({e["source"] for e in effects if e["text"]==detail and e["effect_eligible"]},
+                         {"GetErrorLogs","GetRecentLogs"})
+        r=self.response(p)
+        r.update(effect_id=next(e["id"] for e in effects if e["text"]==info),effect_quote="telemetry sample")
+        self.assertIsNone(validate_response(p,r))
+        r.update(effect_id=next(e["id"] for e in effects if e["text"]==detail),effect_quote="deadline exceeded")
+        self.assertIsNotNone(validate_response(p,r))
+        self.assertEqual(effect_context(self.ledger,"foreign")["status"],"no_positive_scoped_effect")
+
+    def test_info_only_remains_context_and_cannot_create_positive_effect(self):
+        from code_semantic_review import effect_context
+        raw='{"severity":"info","level":"INFO","message":"reported status"}'
+        self.effect.update(patterns=[{"count":1,"sample":raw}])
+        self.positive_effect()
+        effect=effect_context(self.ledger,"demo")
+        self.assertEqual(effect["status"],"no_positive_scoped_effect")
+        row,=effect["effects"]
+        self.assertEqual((row["text"],row["effect_eligible"]),(raw,False))
+        self.assertIsNone(self.evaluated()[2]["packet"])
+
+    def test_unknown_or_conflicting_level_never_assumed_informational(self):
+        from code_semantic_review import explicit_context_level
+        for raw in (
+            '{"severity":"error","level":"info","message":"unknown classification"}',
+            '{"severity":3,"level":"info","message":"unknown classification"}',
+            '{"severity":"warning","message":"warning stays eligible"}',
+            '{"severity":"error","severity":"info","message":"duplicate severity"}',
+            '2026-02-03T00:00:03ZERROR {"severity":"info","message":"ambiguous prefix"}',
+            'unstructured log mentioning info',
+            '{"message":"log mentions info but provides no level"}',
+            '{"severity":"info","reading":NaN}',
+            '{"severity":"info","reading":Infinity}',
+            '{"severity":"info","reading":-Infinity}',
+        ):
+            with self.subTest(raw=raw):
+                self.assertFalse(explicit_context_level(raw))
+
+    def test_summary_parser_recursion_failure_retains_unknown(self):
+        from code_semantic_review import explicit_context_level
+        with patch("code_semantic_review.json.loads", side_effect=RecursionError):
+            self.assertFalse(explicit_context_level('{"severity":"info"}'))
 
     def test_bound_container_oom_is_effect_input_not_mechanism_proof(self):
         from code_semantic_review import effect_context

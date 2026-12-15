@@ -92,6 +92,38 @@ def scoped_service_alerts(raw,app):
             "unattributed_request_error_rows":request_summaries}
 
 
+def explicit_context_level(text):
+    """Only a uniquely parsed explicit low level makes a summary sample context-only."""
+    if not isinstance(text, str) or len(text)>MAX_EFFECT_CHARS:
+        return False
+
+    def unique_fields(pairs):
+        row = {}
+        for key, value in pairs:
+            if key in row:
+                raise ValueError("duplicate log key")
+            row[key] = value
+        return row
+
+    def reject_constant(_):
+        raise ValueError("non-finite log constant")
+
+    # Strip only an actual timestamp plus separator, never a severity prefix
+    # stuck to a time-shaped token. Do not infer severity from message text.
+    payload = re.sub(r"^\s*\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})[ \t]+",
+                     "", text, count=1)
+    try:
+        row = json.loads(payload, object_pairs_hook=unique_fields, parse_constant=reject_constant)
+    except (TypeError, ValueError, RecursionError):
+        return False
+    if not isinstance(row, dict):
+        return False
+    levels = [row[key] for key in ("level", "severity") if key in row]
+    return (bool(levels) and all(isinstance(v, str) for v in levels)
+            and len({v.casefold() for v in levels}) == 1
+            and levels[0].casefold() in {"info", "debug", "trace"})
+
+
 def effect_context(ledger,app):
     groups=defaultdict(list)
     for e,raw in observed_rows(ledger):
@@ -156,7 +188,11 @@ def effect_context(ledger,app):
                     if isinstance(level,str) and level.lower() in {"warn","warning","error","fatal","critical"} and isinstance(msg,str) and msg.strip():
                         effects.append({"ref":ref,"source":tool,"text":line})
     unique={json.dumps(e,sort_keys=True,ensure_ascii=False):e for e in effects}
-    effects=[dict(unique[k],effect_eligible=unique[k].get("effect_eligible",True)) for k in sorted(unique)]
+    # Preserve receipt order and display. Aggregated samples with an explicit
+    # informational level remain background, not admissible effect quotations.
+    effects=[dict(unique[k],effect_eligible=unique[k].get("effect_eligible",True) and not (
+        unique[k]["source"]=="GetErrorLogs" and explicit_context_level(unique[k]["text"])))
+        for k in sorted(unique)]
     if len(effects)>MAX_EFFECTS or sum(len(e["text"]) for e in effects)>MAX_EFFECT_CHARS:
         return {"status":"effect_context_limit","effects":[]}
     return {"status":"positive_scoped_effect" if any(e["effect_eligible"] for e in effects) else "no_positive_scoped_effect","effects":effects}
