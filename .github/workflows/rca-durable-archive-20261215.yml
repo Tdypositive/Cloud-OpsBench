@@ -1,0 +1,100 @@
+name: Preserve RCA experiment artifacts in encrypted draft release
+on:
+  push:
+    branches: [research/rca-archive-management]
+    paths: ['.github/workflows/rca-durable-archive-20261215.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: rca-durable-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/research/rca-archive-management'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+    steps:
+      - name: Verify, encrypt, archive and read back in expiry order
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, subprocess, json, hashlib, re, tempfile, pathlib, tarfile, datetime
+          from pathlib import Path
+          repo=os.environ["GH_REPO"]
+          assert repo=="Tdypositive/Cloud-OpsBench"
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE", "")
+          if len(secret)<16 or "\n" in secret or "\r" in secret:
+              raise SystemExit("Archive passphrase unavailable or insufficient; no release created.")
+          assert not any(os.environ.get(k) for k in ("DASHSCOPE_API_KEY","OPENAI_API_KEY","RCA_API_KEY","CDEA_PROVIDER_SECRET"))
+          def gh(*args, **kw):
+              return subprocess.run(["gh",*args],check=True,**kw)
+          def sha(p):
+              h=hashlib.sha256()
+              with p.open("rb") as f:
+                  for b in iter(lambda:f.read(1024*1024),b""): h.update(b)
+              return h.hexdigest()
+          pages=json.loads(gh("api","--paginate","--slurp",f"repos/{repo}/actions/artifacts?per_page=100",stdout=subprocess.PIPE).stdout)
+          rows=sorted({a["id"]:a for page in pages for a in page["artifacts"] if not a["expired"]}.values(),key=lambda a:(a["expires_at"],a["id"]))
+          assert rows and len(rows)<=900, "Unexpected snapshot size; split into batches before proceeding."
+          assert all(re.fullmatch(r"sha256:[0-9a-f]{64}",a.get("digest") or "") for a in rows), "Missing source digest."
+          tag="rca-archive-20261215-"+os.environ["GITHUB_RUN_ID"]
+          gh("release","create",tag,"--repo",repo,"--draft","--target",os.environ["GITHUB_SHA"],"--title","Encrypted RCA experiment backup 2026-12-15","--notes","Private-to-maintainers draft; encrypted backup only. Do not publish. Original Actions artifacts remain untouched.")
+          print(f"ARCHIVE_SNAPSHOT count={len(rows)} bytes={sum(a['size_in_bytes'] for a in rows)} tag={tag}",flush=True)
+          verified=[]; failures=[]
+          batches=[rows[:5]]+[rows[i:i+50] for i in range(5,len(rows),50)]
+          with tempfile.TemporaryDirectory(prefix="rca-backup-",dir=os.environ["RUNNER_TEMP"]) as temp:
+              root=Path(temp); home=root/"gpg"; home.mkdir(mode=0o700)
+              for i,batch in enumerate(batches,1):
+                  with tempfile.TemporaryDirectory(dir=root) as work:
+                      d=Path(work); payload=d/"payload"; payload.mkdir()
+                      records=[]
+                      for a in batch:
+                          aid=a["id"]; target=payload/f"{aid}.zip"
+                          try:
+                              with target.open("wb") as f:
+                                  gh("api","--method","GET",f"repos/{repo}/actions/artifacts/{aid}/zip",stdout=f,stderr=subprocess.DEVNULL)
+                              if sha(target)!=a["digest"].split(":",1)[1]: raise ValueError("source digest mismatch")
+                              records.append({k:a[k] for k in ("id","name","size_in_bytes","digest","created_at","expires_at","workflow_run")})
+                          except (OSError,ValueError,subprocess.CalledProcessError):
+                              target.unlink(missing_ok=True)
+                              failures.append(aid)
+                              print(f"ARCHIVE_SOURCE_UNVERIFIED id={aid}",flush=True)
+                      if not records: continue
+                      (payload/"manifest.json").write_text(json.dumps({"repository":repo,"snapshot_run":os.environ["GITHUB_RUN_ID"],"artifacts":records},sort_keys=True,indent=2))
+                      plain=d/"bundle.tar"
+                      with tarfile.open(plain,"w") as t:
+                          for p in sorted(payload.iterdir()): t.add(p,arcname=p.name,recursive=False)
+                      gpg=["gpg","--homedir",str(home),"--batch","--no-tty","--pinentry-mode","loopback","--passphrase-fd","0"]
+                      sealed=d/"bundle.tar.gpg"
+                      subprocess.run(gpg+["--symmetric","--cipher-algo","AES256","--s2k-digest-algo","SHA512","--s2k-count","65011712","--output",str(sealed),str(plain)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+                      restored=d/"restored.tar"
+                      subprocess.run(gpg+["--output",str(restored),"--decrypt",str(sealed)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+                      assert sha(plain)==sha(restored), "Local encryption roundtrip failed."
+                      digest=sha(sealed)
+                      name=f"rca-part-{i:03d}-{digest[:16]}.tar.gpg"
+                      final=d/name; sealed.rename(final)
+                      gh("release","upload",tag,str(final),"--repo",repo)
+                      back=d/"readback"; back.mkdir()
+                      gh("release","download",tag,"--repo",repo,"--pattern",name,"--dir",str(back))
+                      assert sha(back/name)==digest, "Remote encrypted asset readback failed."
+                      verified.append({"asset":name,"sha256":digest,"artifact_ids":[a["id"] for a in records],"count":len(records)})
+                      print(f"ARCHIVE_VERIFIED part={i} count={len(records)} cumulative={sum(x['count'] for x in verified)} sha256={digest}",flush=True)
+              index=root/"archive-index.json"
+              index.write_text(json.dumps({"repository":repo,"snapshot_run":os.environ["GITHUB_RUN_ID"],"expected_count":len(rows),"verified_count":sum(x["count"] for x in verified),"unresolved_ids":failures,"encrypted_assets":verified},sort_keys=True,indent=2))
+              gh("release","upload",tag,str(index),"--repo",repo)
+              back=root/"index-readback"; back.mkdir()
+              gh("release","download",tag,"--repo",repo,"--pattern","archive-index.json","--dir",str(back))
+              assert sha(index)==sha(back/"archive-index.json")
+          n=sum(x["count"] for x in verified)
+          print(f"ARCHIVE_FINAL verified={n} expected={len(rows)} unresolved={len(failures)} tag={tag}",flush=True)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write(f"Encrypted draft release: {tag}\n\nVerified artifacts: {n}/{len(rows)}. Unresolved: {len(failures)}. No model calls; original artifacts unchanged.\n")
+          assert not failures and n==len(rows), "Incomplete backup; preserve verified release assets."
+          PY
