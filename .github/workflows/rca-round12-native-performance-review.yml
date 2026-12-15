@@ -1,0 +1,328 @@
+name: Trace native selective ASRS dispatch at the historical first performance draft
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/workflows/rca-round12-native-performance-review.yml]
+permissions:
+  contents: read
+  actions: read
+env:
+  RCA_API_KEY: ''
+  OPENAI_API_KEY: ''
+  DASHSCOPE_API_KEY: ''
+jobs:
+  historical-readback:
+    if: github.run_attempt == 1 && github.event.before == '7da4e23981f71fb9dbb3dfaaee5b3f1a58eebc31' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hard-private-replay-encrypted
+          run-id: '48320520490'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/round12-private
+      - name: Audit without a provider or a scorer
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python3 - <<'PY'
+          import json, os, subprocess, tarfile
+          from collections import Counter
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from tempfile import TemporaryDirectory
+          BASE=Path(os.environ["RUNNER_TEMP"])
+          SEALED_SHA="6567a1dcf83d406bc717619726defe677b499ca30f5436a09cb75a9d02c1188e"
+          PLAN="6d922dc77d9fbacdd360446a2709694630b2510e510d88552c8a13acd61f3087"
+          FROZEN="3760a813c1f06a46d46a65c85c058f88bc3c2980"
+          CASE="boutique/performance/11"
+          MARKER="\n\n## Recorded CDEA automatic observations\n"
+          def read(p):
+              return json.loads(p.read_bytes())
+          def unpack(sealed,tmp,secret):
+              assert sha256(sealed.read_bytes()).hexdigest()==SEALED_SHA
+              assert len(secret)>=16 and "\n" not in secret and "\r" not in secret
+              archive=tmp/"trace.tar.gz"
+              subprocess.run(["gpg","--homedir",str(tmp),"--batch","--no-tty","--pinentry-mode","loopback",
+                  "--passphrase-fd","0","--output",str(archive),"--decrypt",str(sealed)],
+                  input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=50)
+              dest=tmp/"verified"
+              dest.mkdir()
+              with tarfile.open(archive,"r:gz") as tar:
+                  members=tar.getmembers()
+                  assert len({m.name for m in members})==len(members)
+                  assert len(members)<140 and sum(m.size for m in members)<100_000_000
+                  for m in members:
+                      path=PurePosixPath(m.name)
+                      assert m.isfile() and not path.is_absolute() and ".." not in path.parts
+                      out=dest/path
+                      out.parent.mkdir(parents=True,exist_ok=True)
+                      with out.open("xb") as f:
+                          f.write(tar.extractfile(m).read())
+              manifest=read(dest/"archive-manifest.json")
+              measured={p.relative_to(dest).as_posix():sha256(p.read_bytes()).hexdigest()
+                        for p in dest.rglob("*") if p.is_file() and p.name!="archive-manifest.json"}
+              assert measured==manifest["sha256"]
+              assert manifest["complete_arms"]==manifest["planned_arms"]==12 and not manifest["missing"]
+              return dest
+          
+          def signature(tool,args):
+              return str(tool),json.dumps(args,sort_keys=True)
+          def digest(raw):
+              return sha256((raw or "").encode()).hexdigest()
+          secret=os.environ.pop("RCA_TRACE_ARCHIVE_PASSPHRASE")
+          with TemporaryDirectory() as d:
+              root=unpack(BASE/"round12-private/replay.gpg",Path(d),secret)
+              plan=read(root/"plan.json")
+              assert plan["plan_id"]==PLAN and plan["code_revision"]==FROZEN
+              def setup(arm):
+                  p=root/CASE/arm
+                  trace=read(p/"trace.json")["steps"]
+                  jr=[json.loads(x) for x in (p/"model.jsonl").read_text().splitlines()]
+                  assert all(r.get("status")=="received" and digest(r["prompt"])==r["prompt_sha256"] for r in jr)
+                  submits=[s for s in trace if s["action_type"]=="submit" and isinstance(s.get("prompt"),str)]
+                  if arm=="native_cdea":
+                      assert submits
+                      s=submits[0]
+                      matches=[i for i,row in enumerate(jr) if row["prompt"]==s["prompt"]]
+                      method="actual_submit_prompt"
+                  else:
+                      import re
+                      event=read(p/"reviews.json")[0]
+                      sn=event["round"]
+                      trace_rows=[z for z in trace if z["step_id"]==sn]
+                      assert len(trace_rows)==1
+                      s=dict(trace_rows[0])
+                      assert isinstance(s.get("prompt"),str)
+                      def identity(rows):
+                          return [(d.get("rank"),d.get("root_cause"),d.get("fault_object")) for d in rows]
+                      expected=identity(event["draft"]["top_3_predictions"])
+                      def draft_match(body):
+                          if not isinstance(body,str):
+                              return False
+                          for m in re.finditer(r'\{',body[:100000]):
+                              try:
+                                  v,_=json.JSONDecoder().raw_decode(body[m.start():])
+                                  if identity(v["top_3_predictions"])==expected:
+                                      return True
+                              except (ValueError,KeyError,TypeError,AttributeError):
+                                  continue
+                          return False
+                      matches=[i for i,row in enumerate(jr) if row["prompt"]==s["prompt"] and draft_match(row.get("text"))]
+                      method="held_event_round_trace_prompt_model_draft"
+                      if len(matches)!=1:
+                          print("ROUND12_HELD_JOIN "+json.dumps(dict(step=sn,trace_action=s.get("action_type"),
+                             prompt_matches=sum(r["prompt"]==s["prompt"] for r in jr),
+                             payload_matches=sum(draft_match(r.get("text")) for r in jr),
+                             schema_coverage=False)),flush=True)
+                  assert len(matches)==1 and digest(s["prompt"])==jr[matches[0]]["prompt_sha256"]
+                  observed=[z for z in trace if z["action_type"]=="tool" and z["step_id"]<s["step_id"]
+                            and not z.get("error") and isinstance(z.get("observation"),str) and len(z["observation"])>0]
+                  return p,s,jr,matches[0],observed,method
+              from collections import Counter
+              from types import SimpleNamespace as S
+              import re
+              from evidence_ledger import EvidenceLedger
+              from asrs_performance import performance_context,performance_proposals,performance_conditions
+              from cdea_comparison_inputs import comparison_inputs
+              from performance_semantic_review import prepare_packet,observed_context,local_comparison_context
+              def fixed(arm):
+                  p,submit,j,index,native,method=setup(arm)
+                  ledger_rows=read(p/"ledger.json")
+                  raw_rows=read(p/"observations.json")
+                  shown,_=json.JSONDecoder().raw_decode(j[index]["prompt"].split(MARKER,1)[1].lstrip())
+                  visible={row["ref"]:row for row in shown}
+                  wanted={x["step_id"]:x for x in native}
+                  rows=[]
+                  for e,o in zip(ledger_rows,raw_rows,strict=True):
+                      ref=e["step"]
+                      assert (ref,e["tool"],e["args"],e["observation_sha256"])==(o["step"],o["tool"],o["arguments"],digest(o["observation"]))
+                      if ref in wanted:
+                          assert wanted[ref]["observation"]==o["observation"]
+                          assert o["observation"] in j[index]["prompt"]
+                      elif ref in visible:
+                          assert visible[ref]==dict(ref=ref,tool=e["tool"],arguments=e["args"],observation=o["observation"])
+                      else:
+                          continue
+                      rows.append((e,o["observation"]))
+                  assert {e["step"] for e,_ in rows}==set(wanted)|set(visible)
+                  return rows
+              import copy
+              from pathlib import Path
+              from types import SimpleNamespace as S
+              from adapters import engine
+              from native_baseline import native_module
+              from native_main_experiment import ROOT
+              from paired_cdea_development import install_denials
+              from diagnostic_isolation_probe import metadata_canary
+              from evidence_ledger import EvidenceLedger
+              from native_treatment import ChargedNativeTools
+              from model_runtime import BudgetModel
+              from semantic_shadow import semantic_shadow
+              from review_execution_policy import review_parameters
+              from asrs_review_boundary import exact_snapshot
+              from asrs_performance import performance_proposals,performance_conditions
+              from performance_semantic_review import prepare_packet
+              from dataclasses import dataclass
+              from contextlib import redirect_stdout,nullcontext
+              from io import StringIO
+              from unittest.mock import patch
+              import asrs
+              @dataclass
+              class Draft:
+                  step_id:int
+                  action_type:str
+                  action_name:str
+                  action_input:dict
+                  error:object=None
+                  observation:object=None
+                  thought:str=""
+                  final_answer:object=None
+                  prompt:str=""
+                  latency:object=None
+          
+              class Boundary(BaseException):
+                  pass
+          
+              def probe(runtime,native,case,path,meta,ns,registry,source,history,event,variant):
+                  system,category,idx=case.split("/")
+                  ledger=EvidenceLedger(ns)
+                  for step in source:
+                      ledger.append(step)
+                  state=native.init_case_state(case_id=idx,system_name=system,
+                        question="Controlled offline source comparison; never dispatch to a provider.",
+                        case_path=str(path),max_steps=32,metadata=dict(namespace=ns,query=meta.get("query",""),
+                        model_name="offline",fault_category=category))
+                  state.history.extend(history)
+                  draft=Draft(max(t.step_id for t in history)+1,"submit","Submit",event["draft"])
+                  tools=ChargedNativeTools(native.ToolExecutor(registry),24)
+                  r=runtime.kernel.r
+                  options=r.Settings(acquisition="cdea",tools=24,models=32,diagnostic_tokens=4096,review_tokens=16384)
+                  output=[]
+                  def capture(**kwargs):
+                      output.append(dict(invoked_sdk=True,parameter_names=sorted(kwargs)))
+                      try:
+                          req=review_parameters(kwargs,"offline",True)
+                          for msg in req["messages"]:
+                              raw=msg["content"]
+                              try:
+                                  packet=json.loads(raw.strip().split("\n")[-1])
+                              except (json.JSONDecodeError,TypeError,AttributeError):
+                                  continue
+                              schema=packet.get("schema") if isinstance(packet,dict) else None
+                              if schema not in {2,3,"code_comparison_v2","code_source_hypothesis_v1","focused_numbered_review_v1"}:
+                                  output.append(dict(known_schema=False))
+                                  continue
+                              sources=packet.get("sources") or []
+                              effects=packet.get("effects") or []
+                              app=event["lead_candidate"]["fault_object"].removeprefix("app/")
+                              output.append(dict(schema=schema,source_count=len(sources),same_application=packet.get("app")==app,
+                                   source_refs=sorted(s.get("ref") for s in sources),
+                                   plain_effect_count=len(effects),
+                                   positive_effect_count=sum(bool(o.get("effect_eligible")) for o in effects),
+                                   effect_kinds=sorted({o["source"] for o in effects if o.get("effect_eligible")}),
+                                   prompt_sha256=sha256(raw.encode()).hexdigest()))
+                              raise Boundary("review_request_captured_no_reply")
+                      except Exception as exc:
+                          output.append(dict(probe_error=type(exc).__name__))
+                          raise Boundary("review_inspection_failure_no_reply")
+                      output.append(dict(schema="unrecognized_prompt"))
+                      raise Boundary("unexpected_review_prompt")
+                  def forbidden(**kwargs):
+                      raise Boundary("unexpected_diagnostic_request")
+                  def block_read(*args,**kwargs):
+                      raise Boundary("admitted_read_before_review")
+                  socket=S(chat=S(completions=S(create=capture)))
+                  diag=S(chat=S(completions=S(create=forbidden)))
+                  with TemporaryDirectory() as tmp,semantic_shadow(),redirect_stdout(StringIO()):
+                      owner=BudgetModel(r.with_token_limit(diag,4096),state,Path(tmp)/"model.jsonl")
+                      agent=runtime.kernel.core.CaseBudgetModel(owner,state)
+                      hook=asrs.snapshot_hooks(runtime,observable=True,semantic_assisted=True,
+                           automatic_acquisition=True,native_isolation=True,best_effort=True,
+                           adaptive_review=True,joint_review=True,bounded_code_review=True,
+                           selective_review=True)(ledger,tools,agent,registry,native.render_tools_description(registry),
+                                                   settings=options,review_model=r.ReviewView(owner,socket,options))
+                      before=exact_snapshot(ledger,state,draft.action_input)
+                      with (patch.object(asrs,"execute_planned_read",side_effect=block_read)
+                             if True else nullcontext()):
+                          try:
+                              verdict=hook.after_action(state,draft)
+                              stop="accepted_draft_not_executed" if verdict is draft else "withheld_or_continue"
+                          except Boundary as exc:
+                              stop=str(exc)
+                  e,=hook.events
+                  assert "asrs_error" not in e,e.get("asrs_error")
+                  g=e.get("asrs_decision") or {}
+                  return dict(mode=variant,stop=stop,review=output,tools=tools.calls,provider_calls=0,
+                              admitted_followups=[x.get("status") for x in e.get("strict_followups",[])],
+                              transitions=[x["action"] for x in e["stop_transitions"]],event_decision=e.get("decision"),
+                              semantic_state=(e.get("performance_semantic_shadow") or {}).get("status"),
+                              semantic_stop=(e.get("semantic_stop_shadow") or {}).get("decision"),
+                              review_phase=e.get("review_phase"),read_gate_state=g.get("decision"),
+                              qualification=g.get("qualification"),BMLX=(g.get("conditions") or {}).get(g.get("proposed")),
+                              evidence_changed=before!=exact_snapshot(ledger,state,draft.action_input))
+              selected=fixed("native_cdea_asrs")
+              p,s,j,index,_native,method=setup("native_cdea_asrs")
+              event=read(p/"reviews.json")[0]
+              assert s["step_id"]==event["round"]
+              history=[]
+              for x in read(p/"trace.json")["steps"]:
+                  if x["step_id"]>=event["round"]:
+                      continue
+                  history.append(Draft(**{k:x[k] for k in Draft.__dataclass_fields__ if k in x}))
+              assert max(t.step_id for t in history)+1==event["round"]
+              source=[Draft(e["step"],"tool",e["tool"],e["args"],error=e.get("error"),observation=raw) for e,raw in selected]
+              path=ROOT/"benchmark"/CASE
+              native=native_module(ROOT)
+              install_denials(ROOT)
+              with metadata_canary(path) as mask,engine(ROOT) as rt:
+                  meta=read(path/"metadata.json")
+                  ns=meta.get("namespace") or native.DEFAULT_NAMESPACE["boutique"]
+                  reg=native.build_tool_registry(native.create_k8s_tools(str(path),system=native.TOOL_SYSTEM["boutique"],fault_category="performance"))
+                  ledger=EvidenceLedger(ns)
+                  for step in source:
+                      ledger.append(step)
+                  ready=[]
+                  for proposal in performance_proposals(ledger,observable=True):
+                      candidate,info=performance_conditions(ledger,proposal,observable=True)
+                      packet=prepare_packet(ledger,candidate,info)["packet"]
+                      if packet:
+                          ready.append((proposal,packet))
+                  assert len(ready)==1
+                  observed,packet=ready[0]
+                  lead=event["lead_candidate"]
+                  other=copy.deepcopy(event)
+                  other["lead_candidate"]=observed
+                  original_preds=event["draft"]["top_3_predictions"]
+                  remaining=[r for r in original_preds if not all(r.get(k)==observed[k] for k in observed)]
+                  chosen=dict(original_preds[0],**observed)
+                  other["draft"]["top_3_predictions"]=[dict(row,rank=i+1)
+                      for i,row in enumerate(([chosen]+remaining)[:3])]
+                  drop=set(s["ref"] for s in packet["sources"])
+                  assert drop and all(ref<0 for ref in drop)
+                  variants=[("actual_first_draft",event,source),("same_prefix_observed_ready_lead",other,source),
+                            ("same_lead_without_displayed_sources",other,[s for s in source if s.step_id not in drop])]
+                  for name,ev,rows in variants:
+                      out=probe(rt,native,CASE,path,meta,ns,reg,rows,history,ev,name)
+                      out["first_history_exact_receipts"]=len(source)
+                      out["same_object_as_ready"]=lead["fault_object"]==observed["fault_object"]
+                      out["actual_draft_is_ready_identity"]=all(lead.get(k)==v for k,v in observed.items())
+                      out["ready_sources"]=len(drop)
+                      out["proof_refs"]=sorted(drop)
+                      out["no_native_submit"]=True
+                      print("ROUND12_NATIVE_REVIEW "+json.dumps(out,sort_keys=True),flush=True)
+                  assert not any(mask[k] for k in ("label_read_attempts","prompt_requests","canary_leaks"))
+          PY
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/round12-private" "$RUNNER_TEMP/round12-scores"
