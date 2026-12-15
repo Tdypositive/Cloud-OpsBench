@@ -14,7 +14,7 @@ env:
   CDEA_LEDGER_TOKEN: ''
 jobs:
   offline:
-    if: github.run_attempt == 1 && github.event.before == '6748bd8ad84188843e038e2d34ec9fd44102e9df' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '95fa8c50ec751c5c50fad43849ff8a6d682fc9d1' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -213,6 +213,7 @@ jobs:
                       captured={}
                       trials=[]
                       author=native.ToolExecutor.execute
+                      original_step=native.CloudOpsHarness._run_agent_step
                       def safe_dispatch(self,tool,args):
                           if not allowed(tool,args) or not name_scope(args,NS(namespace=ns)) or len(trials)>=8:
                               raise Guard("bounded or non-scoped dispatch rejected")
@@ -237,9 +238,9 @@ jobs:
                               state.history.append(t)
                               state.current_step=t.step_id
                           captured["before"]=structured(l)
-                          self._run_agent_step(state)
+                          original_step(self,state)
                           raise Guard("native SDK boundary not reached")
-                      with patch.object(native.CloudOpsHarness,"run_case",bridge),patch.object(native.ToolExecutor,"execute",safe_dispatch):
+                      with patch.object(native.ToolExecutor,"execute",safe_dispatch):
                           if mode=="without_optional_acquisition":
                               patches=(patch.object(adaptive_intervention,"run_ordinary_acquisition",return_value=None),
                                        patch.object(NativeProgress,"update",return_value=None))
@@ -250,7 +251,7 @@ jobs:
                           def remember(self,state):
                               captured["ledger"]=self.hooks.ledger
                               return bridge(self,state)
-                          with patches[0],patches[1],patch.object(native.CloudOpsHarness,"run_case",remember),redirect_stdout(StringIO()):
+                          with patches[0],patches[1],patch.object(native.CloudOpsHarness,"_run_agent_step",remember),redirect_stdout(StringIO()):
                               try:
                                   execute(ROOT,case,storage,cdea=True,asrs=False,settings=settings,
                                       model="offline-blind-boundary",temperature=0,qwen=False,sdk=sdk,stateful_cdea=True)
