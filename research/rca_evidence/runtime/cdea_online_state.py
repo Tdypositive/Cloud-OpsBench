@@ -13,7 +13,8 @@ from incident_path_witness import directed_paths
 from performance_code_scope import ledger_source_scope
 from network_scope import placement_context
 from observation_helpers import action_key
-from cdea_candidate_sets import build_sets, bounded_view, connectivity_readback, POLICY as CANDIDATE_SET_POLICY
+from cdea_candidate_projection import prompt_view
+from cdea_candidate_sets import build_sets, connectivity_readback, POLICY as CANDIDATE_SET_POLICY
 
 POLICY = "online_evidence_v1"
 MARKER = "\n\n## CDEA evidence update\n"
@@ -289,7 +290,7 @@ class OnlineLedger(EvidenceLedger):
                 summary["unchanged_scopes"] = [
                     {k:q[k] for k in QUESTION_FIELDS if q.get(k) is not None}
                     for q in comparisons if question_key(q) in stalled]
-            typed=bounded_view(self.state["candidate_sets"])
+            typed=prompt_view(self.state["candidate_sets"])
             ident=digest(typed)
             if typed["sets"] and ident!=self.last_typed_candidate_view:
                 summary["typed_candidate_sets"]=typed
