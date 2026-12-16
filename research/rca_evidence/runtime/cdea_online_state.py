@@ -56,6 +56,33 @@ def transitions(before, after):
     return changes
 
 
+def scoped_witness_sources(evaluated, entries, ref):
+    """Audit a receipt cited by a local comparison, without changing X or stop policy."""
+    valid={e["step"] for e in entries if e.get("status")=="observed" and not e.get("error")}
+    if ref not in valid:
+        return []
+    rows=[]
+    for candidate,info in evaluated:
+        proof=info.get("bounded_discrimination") or {}
+        domain=proof.get("domain")
+        scope=info.get("competition_scope_key")
+        if (not domain or not scope or candidate.scope!="snapshot"
+                or any(candidate.conditions.get(k)!="supported" for k in "BML")
+                or candidate.conditions.get("X")!="unknown"):
+            continue
+        coverage=set(proof.get("coverage_refs",()))
+        if ref not in coverage or not coverage<=valid:
+            continue
+        for rival,w in proof.get("rival_counterwitnesses",{}).items():
+            if not isinstance(w,dict) or not w.get("predicate"):
+                continue
+            refs=set(w.get("refs",()))
+            if ref in refs and refs<=coverage:
+                rows.append(dict(candidate=candidate.identity,domain=domain,scope=list(scope),
+                                 rival=rival,predicate=w["predicate"],refs=sorted(refs)))
+    return rows
+
+
 class OnlineLedger(EvidenceLedger):
     """Update after each real read, including intermediate automatic batch members."""
     def __init__(self, namespace, component=None, rules=None, candidate_catalog=None):
@@ -202,6 +229,10 @@ class OnlineLedger(EvidenceLedger):
         provenance=connectivity_readback(entry,self.raw(ref))
         if provenance:
             action["measurement_provenance"]=provenance
+        if fresh and not effect["conflicts"] and not effect["lost"]:
+            witnesses=scoped_witness_sources(self.evaluated,self.entries,ref)
+            if witnesses:
+                action["scoped_witness_sources"]=witnesses
         self.actions.append(action)
         # Use the independent evaluator, never the semantic overlay. The
         # same scope may contain several simultaneously possible causes, and

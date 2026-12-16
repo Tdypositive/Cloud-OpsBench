@@ -153,6 +153,55 @@ class NativeCDEA:
         self.pending_placement=None
         self.consumed_placement=set()
 
+    def continue_bound_local_test(self,history,remaining_models,decision):
+        """Allow one fresh local validator test after a positive binding."""
+        from adaptive_intervention import layered_decide
+        if (not history or not self.ledger.entries or decision!=layered_decide(self.ledger,history)
+                or decision.get("reason")!="new_bound_object_finding"
+                or len(decision.get("witnesses",()))!=1):
+            return None
+        w=decision["witnesses"][0]
+        ref=w["ref"]
+        h=w["candidate"]
+        v=self.ledger.state["V"].get(h,{})
+        if (w["verdict"]!="supported" or ref==self.last_native_ref
+                or self.ledger.entries[-1]["step"]!=ref or not new_native_receipt(self.ledger,self.registry)
+                or v.get("B")!="supported" or v.get("X")!="unknown"
+                or any(v.get(k)!="unknown" for k in ("M","L"))):
+            return None
+        plan,_=self._plan()
+        if not plan:
+            return None
+        # Use the same mechanism filter as ordinary planning. Permit only
+        # independent binding-only siblings to fall outside this singleton.
+        selected,_=mechanism_pool(plan[1],None)
+        if len(selected)!=1 or selected[0] not in plan[1]:
+            return None
+        c=selected[0]
+        for other in plan[1]:
+            if other==c:
+                continue
+            if (other.role!="validator_read" or other.competition_groups or other.decision_groups
+                    or other.candidate_read_capabilities or not other.candidate_groups
+                    or not other.condition_groups or any(k!="B" for _,_,k in other.condition_groups)
+                    or any(k!="B" or target==h or goal!={other.signature}
+                           for _,goal,target,k in other.candidate_groups)
+                    or any(goal!={other.signature} for _,goal in other.read_groups)):
+                return None
+        if (c.role!="validator_read" or set(c.evidence_refs)!={ref}
+                or c.competition_groups or not c.candidate_groups
+                or any(target!=h or axis not in ("M","L") or goal!={c.signature}
+                       or (label,goal) not in c.decision_groups
+                       or (label,goal,axis) not in c.condition_groups
+                       for label,goal,target,axis in c.candidate_groups)
+                or any(cap.kind!="direct_discriminator" for cap in c.candidate_read_capabilities)):
+            return None
+        self.last_native_ref=ref
+        record=dict(source_step=ref,trigger="bound_single_local_test",candidate=h,
+                    status="no_admitted_read",read=None)
+        self.records.append(record)
+        return self._acquire(record,remaining_models,recovery=False,proactive=True,bound_plan=(plan[0],tuple(plan[1])))
+
     def advance(self,remaining_models):
         # No acquisition without a new actual native observation. Negative
         # IDs belong to automatic reads, not fresh model-directed steps.
@@ -830,9 +879,12 @@ class NativeCDEA:
                 break
             pending.remove(chosen)
 
-    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None,capacity_continuation=None,route_input=None,creation_input=None):
+    def _acquire(self,record,remaining_models,*,recovery,comparison_app=None,effect_context_offers=None,proactive=False,early_effect=False,resume_app=None,question_continuation=None,capacity_continuation=None,route_input=None,creation_input=None,bound_plan=None):
         plan_audit={}
         planned,deferred=self._plan(audit=plan_audit)
+        if bound_plan is not None and (not planned or (planned[0],tuple(planned[1]))!=bound_plan):
+            record["status"]="bound_test_replanned"
+            return None
         record["deferred_aggregate_discovery_count"]=deferred
         if route_input is not None:
             from cdea_route_continuation import readmit

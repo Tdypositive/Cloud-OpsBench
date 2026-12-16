@@ -50,6 +50,10 @@ def decide(ledger, history):
 def run_ordinary_acquisition(acquisition,history,remaining_models,decision):
     """Gate the entire optional pre-request chain, not just advance()."""
     if decision["mode"]=="yield":
+        if decision.get("reason")=="new_bound_object_finding" and decision.get("tier")=="observation":
+            follow=getattr(acquisition,"continue_bound_local_test",None)
+            if follow:
+                return follow(history,remaining_models,decision)
         # Preserve the yield for general investigation. A newly verified
         # named port mismatch can complete its own one-receipt context before
         # the model's next decision, without exploring another scope.
