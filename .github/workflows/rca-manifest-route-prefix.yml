@@ -1,0 +1,64 @@
+name: Compare manifest route discovery on fixed native responses offline
+on:
+  push:
+    branches: [research/rca-cdea-feedback-2026-12-16]
+    paths: ['.github/workflows/rca-manifest-route-prefix.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prefix:
+    if: github.run_attempt == 1 && github.event.before == '10d9e93023be87a5e2d15ea5265c2dd9bb1c7cff' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      RCA_API_KEY: ''
+      PYTHONPATH: research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check frozen runtime and protected sources
+        run: |
+          git diff --exit-code ${{ github.event.before }} HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest test_cdea_manifest_route test_cdea_link_context
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49131087565'
+          name: route-paired-cdea-private-replay-encrypted
+          path: ${{ runner.temp }}/route-tapes/49131087565
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49169284055'
+          name: night-paired-cdea-private-replay-encrypted
+          path: ${{ runner.temp }}/route-tapes/49169284055
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49310303067'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/route-tapes/49310303067
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49314966577'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/route-tapes/49314966577
+      - name: Verify archive integrity and stop on the first changed request
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python -B research/rca_evidence/audits/manifest_route_prefix.py "$RUNNER_TEMP/route-tapes"
+      - name: Remove encrypted scratch copies
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/route-tapes"
