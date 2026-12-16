@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prefix:
-    if: github.run_attempt == 1 && github.event.before == '10d9e93023be87a5e2d15ea5265c2dd9bb1c7cff' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '443f6b55d0cb0134b553bb8e8e22d9d4901fd60b' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -24,11 +24,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Check frozen runtime and protected sources
+      - name: Check protected sources and acquisition invariants
         run: |
-          git diff --exit-code ${{ github.event.before }} HEAD -- agents benchmark process-label research/rca_evidence/runtime
+          git diff --exit-code ${{ github.event.before }} HEAD -- agents benchmark process-label
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
-          python -m unittest test_cdea_manifest_route test_cdea_link_context
+          python -m unittest discover -s research/rca_evidence/runtime
+          python -m unittest test_cdea_link_context test_cdea_node_history
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}

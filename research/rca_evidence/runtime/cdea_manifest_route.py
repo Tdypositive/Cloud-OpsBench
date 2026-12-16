@@ -82,44 +82,72 @@ def blocked(ledger):
         "conflict" in v.values() for v in state.get("V", {}).values())
 
 
+def _manifest(ledger, name):
+    matches = [e for e in ledger.entries if e["tool"] == "GetAppYAML"
+               and e["args"].get("app_name") == name]
+    if len(matches) != 1:
+        return None
+    entry, = matches
+    if (entry["step"] <= 0 or entry["status"] != "observed" or entry.get("error")
+            or entry["args"] != {"app_name": name}
+            or entry.get("facts", {}).get("manifest", {}).get("name") != name):
+        return None
+    return entry["step"]
+
+
 def discovery(ledger, registry):
+    """Only a fresh member of the three required observations can open this path."""
     entries = ledger.entries
-    if not entries or entries[-1]["tool"] != "GetAppYAML" or not hasattr(ledger, "state"):
+    if not entries or not hasattr(ledger, "state"):
         return None
     last = entries[-1]
     ns = ledger.namespace
-    name = last.get("facts", {}).get("manifest", {}).get("name")
     if (last["step"] <= 0 or last["status"] != "observed" or last.get("error")
-            or not isinstance(name, str) or not re.fullmatch(RESOURCE_NAME, name)
-            or last["args"] != {"app_name": name} or blocked(ledger) or ledger.state.get("H")):
+            or last["tool"] not in {"GetAppYAML", "GetResources"}
+            or blocked(ledger) or ledger.state.get("H")):
         return None
-    for e in entries[:-1]:
-        a = e["args"]
-        if e["tool"] == "GetAppYAML" and a.get("app_name") == name:
-            return None
-        if (e["tool"] == "DescribeResource" and a.get("namespace") == ns
-                and a.get("name") == name and resource_type(a) in {"service", "svc", "services", "deployments"}):
-            return None
-    # A repeated, filtered or inconsistent inventory cannot nominate a new route.
+
     def tables(kinds):
-        return [e["step"] for e in entries if e["tool"] == "GetResources"
+        return [e for e in entries if e["tool"] == "GetResources"
                 and resource_type(e["args"]) in kinds and e["args"].get("namespace") == ns
                 and not e["args"].get("label_selector") and not e["args"].get("name")]
+
     services = tables({"service", "svc", "services"})
     pods = tables({"pods"})
-    if (len(services) != 1 or len(pods) != 1
-            or services[0] not in direct_route_refs(ledger, name, observed_rows(ledger))
-            or not any(e["step"] == pods[0] and e["status"] == "observed" and not e.get("error")
-                       for e in entries)
-            or not inventory(ledger.raw(pods[0])) or not discrepancy(ledger.raw(last["step"]), ns, name)):
+    if (len(services) != 1 or len(pods) != 1 or pods[0]["status"] != "observed"
+            or pods[0].get("error") or not inventory(ledger.raw(pods[0]["step"]))):
         return None
+    service_ref, pod_ref = services[0]["step"], pods[0]["step"]
+    if last["tool"] == "GetAppYAML":
+        names = [last["args"].get("app_name")]
+    elif last["step"] in (service_ref, pod_ref):
+        names = [m["name"] for ref, m in ledger.facts("manifest") if ref > 0]
+    else:
+        return None
+    rows = observed_rows(ledger)
+    options = []
+    for name in names:
+        if not isinstance(name, str) or not re.fullmatch(RESOURCE_NAME, name):
+            continue
+        ref = _manifest(ledger, name)
+        if (ref is None or service_ref not in direct_route_refs(ledger, name, rows)
+                or any(e["tool"] == "DescribeResource" and e["args"].get("namespace") == ns
+                       and e["args"].get("name") == name
+                       and resource_type(e["args"]) in {"service", "svc", "services", "deployments"}
+                       for e in entries)
+                or not discrepancy(ledger.raw(ref), ns, name)):
+            continue
+        options.append((name, ref))
+    if len(options) != 1:
+        return None
+    name, manifest_ref = options[0]
     offer = dict(tool="DescribeResource", arguments=dict(resource_type="services", namespace=ns, name=name),
-                 basis=services[0], supports="The captured Service repeats the displayed route discrepancy.",
+                 basis=service_ref, supports="The captured Service repeats the displayed route discrepancy.",
                  challenges="The actual Service may differ from the manifest.")
     wire, _ = select_check([offer], ledger, registry)
     if not wire:
         return None
-    refs = sorted([last["step"], services[0], pods[0]])
+    refs = sorted([manifest_ref, service_ref, pod_ref])
     check = Check(ROLE, wire["tool"], wire["arguments"], evidence_refs=tuple(refs))
     group = frozenset({check.signature})
     return ("Check the displayed Service route against the observed template.",
@@ -138,7 +166,10 @@ def finish(engine, read, remaining_models):
         return
     entry = read["receipt"]
     name = entry["args"]["name"]
-    expected = discrepancy(ledger.raw(engine.last_native_ref), ns, name)
+    manifest_ref = _manifest(ledger, name)
+    if manifest_ref is None:
+        return
+    expected = discrepancy(ledger.raw(manifest_ref), ns, name)
     raw = ledger.raw(entry["step"])
     if (not expected or top_field(raw, "Name") != name or top_field(raw, "Namespace") != ns
             or top_field(raw, "Type") not in {"ClusterIP", "NodePort", "LoadBalancer"}

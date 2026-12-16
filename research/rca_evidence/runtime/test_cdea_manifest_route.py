@@ -1,8 +1,11 @@
 """Synthetic route discovery through the native acquisition and prompt paths."""
 import sys
+from itertools import permutations
 import unittest
 from types import SimpleNamespace as NS
 from unittest.mock import patch
+
+from pydantic import BaseModel
 
 from asrs_workload import SELECTOR
 from cdea_manifest_route import discovery, discrepancy
@@ -52,11 +55,24 @@ PODS = "NAME READY STATUS RESTARTS AGE\nsample-rs-p 1/1 Running 0 2m"
 SERVICES = "NAME TYPE CLUSTER-IP EXTERNAL-IP PORT(S) AGE\nsample ClusterIP 10.0.0.1 <none> 80/TCP 2m"
 
 
-def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, **overrides):
+class ListResources(BaseModel):
+    resource_type: str
+    namespace: str
+    name: str | None = None
+
+
+def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, order="PSY", **overrides):
     ledger = OnlineLedger("example")
-    for ref, kind, raw in [(1, "pod", pods), (2, "svc", services)]:
-        ledger.append(step(ref, "GetResources", dict(namespace="example", resource_type=kind), raw))
-    ledger.append(step(3, "GetAppYAML", dict(app_name="sample"), config))
+    inputs = {
+        "P": ("GetResources", dict(namespace="example", resource_type="pod"), pods),
+        "S": ("GetResources", dict(namespace="example", resource_type="svc"), services),
+        "Y": ("GetAppYAML", dict(app_name="sample"), config),
+        "W": ("GetAppYAML", dict(app_name="second"), config.replace("sample", "second")),
+        "F": ("GetResources", dict(namespace="foreign", resource_type="svc"), services),
+        "X": ("GetResources", dict(namespace="example", resource_type="svc", name="sample"), services),
+    }
+    for ref, key in enumerate(order, 1):
+        ledger.append(step(ref, *inputs[key]))
     returns = dict(services=overrides.pop("service_response", SERVICE), deployments=DEP, pods=overrides.pop("pods_response", POD), replicasets=RS) | overrides
     attempts = []
     def execute(tool, args):
@@ -64,7 +80,7 @@ def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, **override
         return dict(error=None, observation=returns[attempts[-1]])
     def append(l, tool, args, raw, error):
         l.append(step(-len(attempts), tool, args, raw, error))
-    reg = {"DescribeResource":NS(args_schema=Describe), "GetAppYAML":NS(args_schema=Manifest)}
+    reg = {"GetResources":NS(args_schema=ListResources), "DescribeResource":NS(args_schema=Describe), "GetAppYAML":NS(args_schema=Manifest)}
     engine = NativeCDEA(ledger, ChargedNativeTools(NS(execute=execute), remaining), reg, None, {})
     return engine, attempts, patch.dict(sys.modules, {"shared_gap_loop":NS(append_observation=append)})
 
@@ -131,3 +147,36 @@ class TestRoute(unittest.TestCase):
         self.assertEqual(e.records[-1]["status"], "execution_limit")
         self.assertIn("pods", e.records[-1]["decision"]["selected"])
         self.assertEqual(len(e.ledger.entries), 5)
+
+    def test_any_last_required_input_reopens_the_same_binding(self):
+        outcomes = []
+        for order in permutations("PSY"):
+            with self.subTest(order=order):
+                e, calls, env = fixture(order=order)
+                self.assertEqual(discovery(e.ledger, e.registry)[2], [1, 2, 3])
+                with env:
+                    acquisition(e)
+                self.assertEqual(calls, ["services", "deployments", "pods", "replicasets"])
+                self.assertEqual(e.ledger.state["V"][SELECTOR+"@app/sample"]["L"], "supported")
+                self.assertEqual(e.records[0]["selected_basis"]["basis_refs"], [1, 2, 3])
+                outcomes.append(e.ledger.state["V"])
+        self.assertTrue(all(v == outcomes[0] for v in outcomes))
+
+    def test_partial_repeat_and_unrelated_inputs_do_not_reactivate(self):
+        for order in ("YS", "PY", "PS", "YPSF", "YPF", "YPX", "YPSX", "YYPS", "YPPS", "YSSP"):
+            with self.subTest(order=order):
+                e, _, _ = fixture(order=order)
+                self.assertIsNone(discovery(e.ledger, e.registry))
+
+    def test_delayed_inventory_does_not_choose_between_two_routes(self):
+        services = SERVICES + "\nsecond ClusterIP 10.0.0.2 <none> 80/TCP 2m"
+        for order in ("YWPS", "WYSP"):
+            e, _, _ = fixture(services=services, order=order)
+            self.assertIsNone(discovery(e.ledger, e.registry))
+
+    def test_delayed_inventory_revalidates_the_original_manifest(self):
+        e, calls, env = fixture(order="YPS", service_response=SERVICE.replace("track=old", "track=new"))
+        with env:
+            acquisition(e)
+        self.assertEqual(calls, ["services"])
+        self.assertFalse(e.ledger.state["V"])

@@ -49,8 +49,6 @@ def inputs(ledger):
     rows = observed_rows(ledger)
     result = []
     for ref, manifest in ledger.facts("manifest"):
-        if ref <= 0:
-            continue
         name = manifest["name"]
         seen = [(e, resource_type(e["args"])) for e, _ in rows
                 if e["args"].get("namespace") == ledger.namespace]
@@ -62,7 +60,28 @@ def inputs(ledger):
                             for e, k in seen),
             detail=any(e["tool"] == "DescribeResource" and k in {"services", "service", "svc", "deployments"}
                        and e["args"].get("name") == name for e, k in seen),
-            active=bool(ledger.state["H"])))
+            active=bool(ledger.state["H"]),
+            service_detail=any(e["tool"] == "DescribeResource" and k in {"services", "service", "svc"}
+                               and e["args"].get("name") == name for e,k in seen),
+            deployment_detail=any(e["tool"] == "DescribeResource" and k == "deployments"
+                                  and e["args"].get("name") == name for e,k in seen)))
+    return result
+
+
+def read_path(ledger):
+    """Bounded categories only. Lowercase denotes an automatic tool call."""
+    result = []
+    for e in ledger.entries:
+        k = resource_type(e["args"])
+        kind = {"services":"S", "service":"S", "svc":"S", "pods":"P", "replicasets":"R",
+                "deployments":"D", "endpoints":"E", "ep":"E"}.get(k, "?")
+        code = {"GetResources":"L"+kind, "DescribeResource":"D"+kind, "GetAppYAML":"Y",
+                "CheckServiceConnectivity":"C", "GetErrorLogs":"G", "GetAlerts":"A"}.get(e["tool"], "O")
+        if e["step"] < 0:
+            code = code.lower()
+        if e["status"] != "observed" or e.get("error"):
+            code += "!"
+        result.append(code)
     return result
 
 
@@ -92,7 +111,7 @@ def probe(case, plan, replies, output, control=None):
                             observation=ledger.raw(e["step"])) in automatic
                 visible.append(e["step"])
         local = link_context(ledger)["findings"]
-        frames.append(dict(sha=digest(prompt), size=len(prompt), observed=inputs(ledger),
+        frames.append(dict(sha=digest(prompt), size=len(prompt), observed=inputs(ledger), path=read_path(ledger),
                            trigger=bool(reads), visible=len(visible), mechanisms=len(local),
                            links=sum(bool(v["local_link"]) for v in local.values())))
         if control is not None and (i >= len(control) or control[i]["sha"] != frames[i]["sha"]):
@@ -131,7 +150,8 @@ def compare(case, plan, replies, tmp):
                 visible=test[-1]["visible"], mechanisms=test[-1]["mechanisms"],
                 links=test[-1]["links"], at_manifest=[m for i,f in enumerate(control[:len(test)])
                 for m in f["observed"] if m["step"] == i],
-                final_inputs=test[-1]["observed"])
+                final_inputs=test[-1]["observed"], path=test[-1]["path"],
+                control_mechanisms=control[len(test)-1]["mechanisms"], control_links=control[len(test)-1]["links"])
 
 
 def main(folder):
