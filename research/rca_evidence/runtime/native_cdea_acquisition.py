@@ -236,6 +236,9 @@ class NativeCDEA:
         record={"source_step":self.last_native_ref,"status":"no_admitted_read","read":None}
         self.records.append(record)
         read=self._acquire(record,remaining_models,recovery=False,proactive=True,resume_app=resume_app)
+        if read and (record.get("selected_basis") or {}).get("role") == "manifest_route_discovery":
+            from cdea_manifest_route import finish
+            finish(self, read, remaining_models)
         if read and latest["tool"]=="DescribeResource":
             from cdea_route_continuation import finish as finish_route
             from cdea_creation_contrast import finish as finish_creation
@@ -402,7 +405,7 @@ class NativeCDEA:
         # Only explicitly untyped discovery is lower priority. An unknown
         # role or even an identity-test obligation must retain precedence.
         return bool(planned and planned[1] and all(
-            c.role in {"component_discovery","service_workload_discovery","performance_workload_discovery","endpoint_backend_discovery"}
+            c.role in {"component_discovery","service_workload_discovery","performance_workload_discovery","endpoint_backend_discovery","manifest_route_discovery"}
             and not (c.condition_groups or c.decision_groups or c.competition_groups)
             for c in planned[1]))
 
@@ -667,6 +670,9 @@ class NativeCDEA:
         if planned is None:
             from cdea_endpoint_discovery import endpoint_discovery_plan
             planned=endpoint_discovery_plan(self.ledger,self.registry)
+        if planned is None:
+            from cdea_manifest_route import discovery
+            planned=discovery(self.ledger,self.registry)
         return planned,len(deferred)
 
     def _material_recovery_checks(self,checks):
