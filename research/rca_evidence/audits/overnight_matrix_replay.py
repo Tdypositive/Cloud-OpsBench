@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import re
 
+from replay_difference import require_equal
 from cdea_context_matrix import unfold
 from overnight_pair_readback import FROZEN, PLAN, SEALED, CASES
 from native_main_experiment import ROOT
@@ -75,7 +76,7 @@ def run_case(directory, original, case, plan):
     assert actions(expected) == actions(archive.read(output/"trace.json")["steps"])
     assert not archive.read(output/"reviews.json")
     for name in ("observations.json","advice.json"):
-        assert archive.read(original/name) == archive.read(output/name)
+        require_equal(name, archive.read(original/name), archive.read(output/name))
     actual = archive.read(output/"result.json")["online_evidence"]
     prior = old["online_evidence"]
     changed, invalid = [], []
@@ -98,7 +99,7 @@ def run_case(directory, original, case, plan):
     # Every byte of the old requests, full online ledger, citation visibility,
     # intervention choices and native output recover. This is fixed-response
     # evidence about delivery, not about how a new model will react.
-    assert actual == prior
+    require_equal("online_evidence", prior, actual)
     if "/performance/" in case:
         assert changed and min(changed) >= 3
     else:
