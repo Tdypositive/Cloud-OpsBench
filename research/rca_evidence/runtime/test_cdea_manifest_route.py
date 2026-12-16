@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from pydantic import BaseModel
 
-from asrs_workload import SELECTOR
+from asrs_workload import PORT, SELECTOR
 from cdea_manifest_route import discovery, discrepancy
 from cdea_online_state import OnlineLedger
 from cdea_prompt_context import render_cdea_context
@@ -61,9 +61,14 @@ class ListResources(BaseModel):
     name: str | None = None
 
 
+NAMED = SERVICE.replace(",track=old", "").replace("7070/TCP", "remote/TCP")
+TEMPLATE = CONFIG.replace(", track: old", "").replace("targetPort: 7070", "targetPort: remote")
+
+
 def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, order="PSY", **overrides):
     ledger = OnlineLedger("example")
     inputs = {
+        "D": ("DescribeResource", dict(namespace="example", resource_type="services", name="sample"), NAMED),
         "P": ("GetResources", dict(namespace="example", resource_type="pod"), pods),
         "S": ("GetResources", dict(namespace="example", resource_type="svc"), services),
         "Y": ("GetAppYAML", dict(app_name="sample"), config),
@@ -76,7 +81,7 @@ def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, order="PSY
     returns = dict(services=overrides.pop("service_response", SERVICE), deployments=DEP, pods=overrides.pop("pods_response", POD), replicasets=RS) | overrides
     attempts = []
     def execute(tool, args):
-        attempts.append(args["resource_type"])
+        attempts.append(args.get("resource_type", tool))
         return dict(error=None, observation=returns[attempts[-1]])
     def append(l, tool, args, raw, error):
         l.append(step(-len(attempts), tool, args, raw, error))
@@ -180,3 +185,26 @@ class TestRoute(unittest.TestCase):
             acquisition(e)
         self.assertEqual(calls, ["services"])
         self.assertFalse(e.ledger.state["V"])
+
+    def test_fresh_named_detail_reuses_deployment_and_template(self):
+        e, calls, env = fixture(order="PSD", GetAppYAML=TEMPLATE)
+        with env:
+            acquisition(e)
+            acquisition(e)
+        self.assertEqual(calls, ["deployments", "GetAppYAML", "pods", "replicasets"])
+        self.assertEqual([r.get("prerequisite_receipt") for r in e.records[-2:]], [-2, -3])
+        v = e.ledger.state["V"][PORT+"@app/sample"]
+        self.assertEqual((v["B"], v["M"], v["L"]), ("supported", "supported", "unknown"))
+        self.assertIn(PORT+"@app/sample", render_cdea_context(e.ledger, e))
+
+    def test_named_route_requires_consistent_template_and_unique_pod(self):
+        for opts in (dict(GetAppYAML=TEMPLATE.replace("remote", "rpc")),
+                     dict(GetAppYAML=TEMPLATE.replace("remote", "another")),
+                     dict(GetAppYAML=TEMPLATE.replace("example", "foreign")),
+                     dict(GetAppYAML="No resources found"),
+                     dict(GetAppYAML=TEMPLATE, pods=PODS+"\nsample-rs-q 1/1 Running 0 2m")):
+            e, calls, env = fixture(order="PSD", **opts)
+            with env:
+                acquisition(e)
+            self.assertEqual(calls, ["deployments", "GetAppYAML"])
+            self.assertFalse(any(v["M"] == "supported" for v in e.ledger.state["V"].values()))

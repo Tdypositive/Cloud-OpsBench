@@ -154,40 +154,87 @@ def discovery(ledger, registry):
             [replace(check, read_groups=((group, group),))], refs)
 
 
+def _current(ledger, result):
+    receipt = (result or {}).get("receipt")
+    return (receipt and ledger.entries and receipt == ledger.entries[-1] and receipt["step"] < 0
+            and receipt["status"] == "observed" and not receipt.get("error") and not blocked(ledger))
+
+
+def _matches(raw, ns, name, expected):
+    if (not expected or top_field(raw, "Name") != name or top_field(raw, "Namespace") != ns
+            or top_field(raw, "Type") not in {"ClusterIP", "NodePort", "LoadBalancer"}
+            or top_field(raw, "Endpoints") is None):
+        return False
+    selector, exposed, target, proto = expected
+    if _labels(top_field(raw, "Selector") or "") != selector:
+        return False
+    if type(target) is int:
+        if service_port(raw) != (exposed, target, proto):
+            return False
+    elif (named_service_target(raw) != (target, proto)
+          or (top_field(raw, "Port") or "").split()[-1:] != [f"{exposed}/{proto}"]):
+        return False
+    return True
+
+
 def finish(engine, read, remaining_models):
-    """Stop on disagreement, another scope, another choice or a missing receipt."""
+    """The fresh Service description must confirm the template discrepancy."""
     ledger = engine.ledger
-    ns = ledger.namespace
-    def current(result):
-        receipt = (result or {}).get("receipt")
-        return (receipt and receipt == ledger.entries[-1] and receipt["step"] < 0
-                and receipt["status"] == "observed" and not receipt.get("error") and not blocked(ledger))
-    if not current(read):
+    if not _current(ledger, read):
         return
     entry = read["receipt"]
     name = entry["args"]["name"]
     manifest_ref = _manifest(ledger, name)
     if manifest_ref is None:
         return
-    expected = discrepancy(ledger.raw(manifest_ref), ns, name)
+    expected = discrepancy(ledger.raw(manifest_ref), ledger.namespace, name)
     raw = ledger.raw(entry["step"])
-    if (not expected or top_field(raw, "Name") != name or top_field(raw, "Namespace") != ns
-            or top_field(raw, "Type") not in {"ClusterIP", "NodePort", "LoadBalancer"}
-            or top_field(raw, "Endpoints") is None):
+    if _matches(raw, ledger.namespace, name, expected):
+        _bind(engine, name, raw, remaining_models, include_deployment=True)
+
+
+def finish_named(engine, deployment_read, template_read, remaining_models):
+    """Reuse a fresh named Service -> Deployment -> template path exactly once."""
+    ledger = engine.ledger
+    if (not hasattr(ledger, "state") or len(ledger.entries) < 3 or ledger.state.get("H")
+            or not _current(ledger, template_read)):
         return
-    selector, exposed, target, proto = expected
-    if _labels(top_field(raw, "Selector") or "") != selector:
+    svc, dep, template = ledger.entries[-3:]
+    ns = ledger.namespace
+    name = svc["args"].get("name")
+    if (not name or svc["step"] != engine.last_native_ref or svc["step"] <= 0
+            or dep != (deployment_read or {}).get("receipt") or dep["step"] >= 0
+            or template["tool"] != "GetAppYAML" or template["args"] != {"app_name": name}
+            or resource_type(svc["args"]) not in {"services", "service", "svc"}
+            or resource_type(dep["args"]) != "deployments"
+            or any(e["tool"] != "DescribeResource" or e["args"].get("namespace") != ns
+                   or e["args"].get("name") != name or e["status"] != "observed" or e.get("error")
+                   for e in (svc, dep))):
         return
-    if type(target) is int:
-        if service_port(raw) != (exposed, target, proto):
+    for e in ledger.entries[:-3]:
+        args = e["args"]
+        if (e["tool"] == "GetAppYAML" and args.get("app_name") == name
+                or e["tool"] == "DescribeResource" and args.get("namespace") == ns
+                and args.get("name") == name
+                and resource_type(args) in {"service", "services", "svc", "deployments"}):
             return
-    elif (named_service_target(raw) != (target, proto)
-          or (top_field(raw, "Port") or "").split()[-1:] != [f"{exposed}/{proto}"]):
+    route = ledger.raw(svc["step"])
+    deployment = ledger.raw(dep["step"])
+    expected = discrepancy(ledger.raw(template["step"]), ns, name)
+    if (not expected or not isinstance(expected[2], str) or not _matches(route, ns, name, expected)
+            or top_field(deployment, "Name") != name or top_field(deployment, "Namespace") != ns):
         return
+    _bind(engine, name, deployment, remaining_models, include_deployment=False)
+
+
+def _bind(engine, name, raw, remaining_models, *, include_deployment):
+    ledger = engine.ledger
+    ns = ledger.namespace
     # No extra inventory calls. Re-admit just the ownership path from the
     # current planner and the previous actual response, one edge at a time.
     replica = None
-    for kind in ("deployments", "pods", "replicasets"):
+    stages = ("deployments", "pods", "replicasets") if include_deployment else ("pods", "replicasets")
+    for kind in stages:
         plan, _ = engine._plan()
         if not plan or len(plan[1]) != 1 or (kind != "replicasets" and ledger.state["H"]):
             return
@@ -218,7 +265,7 @@ def finish(engine, read, remaining_models):
                       prerequisite_receipt=ledger.entries[-1]["step"], status="no_admitted_read", read=None)
         engine.records.append(record)
         follow = engine._acquire(record, remaining_models, recovery=False, bound_plan=(plan[0], (check,)))
-        if not current(follow) or follow["receipt"]["args"] != args:
+        if not _current(ledger, follow) or follow["receipt"]["args"] != args:
             return
         raw = ledger.raw(follow["receipt"]["step"])
         if top_field(raw, "Name") != args["name"] or top_field(raw, "Namespace") != ns:

@@ -4,7 +4,7 @@ Both counterfactual arms use today's CDEA. Historical baseline and CDEA tapes
 are separate sources of actions. Stop before consuming a reply to a changed
 request. Never report a counterfactual answer or send a model request.
 """
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import nullcontext, redirect_stdout, redirect_stderr
 from hashlib import sha256
 from io import StringIO
 import json
@@ -23,6 +23,8 @@ from native_baseline import ROOT
 from native_treatment import execute, NativeCDEA
 from observation_helpers import resource_type
 from cdea_link_context import link_context
+from asrs_bounded import graded_decide
+from asrs_snapshot import evaluate_snapshot_candidates
 
 # Pinned, completed development runs. Identifiers are for audit sampling only.
 SOURCES = {
@@ -111,7 +113,17 @@ def probe(case, plan, replies, output, control=None):
                             observation=ledger.raw(e["step"])) in automatic
                 visible.append(e["step"])
         local = link_context(ledger)["findings"]
-        frames.append(dict(sha=digest(prompt), size=len(prompt), observed=inputs(ledger), path=read_path(ledger),
+        # Probe only the snapshot gate for the currently supported mechanisms.
+        # No historical draft, answer label or actual stop is assumed.
+        gates = []
+        for identity in local:
+            cause, target = identity.split("@", 1)
+            proposal = dict(root_cause=cause, fault_object=target)
+            candidates = evaluate_snapshot_candidates(ledger, [proposal], ledger.component, ledger.rules,
+                                                      observable=True)
+            gates.append(graded_decide(candidates, proposed=identity, format_valid=True,
+                                       observable=True)["decision"])
+        frames.append(dict(gate_accepts=gates.count("accept"), sha=digest(prompt), size=len(prompt), observed=inputs(ledger), path=read_path(ledger),
                            trigger=bool(reads), visible=len(visible), mechanisms=len(local),
                            links=sum(bool(v["local_link"]) for v in local.values())))
         if control is not None and (i >= len(control) or control[i]["sha"] != frames[i]["sha"]):
@@ -125,7 +137,8 @@ def probe(case, plan, replies, output, control=None):
 
     sdk = NS(chat=NS(completions=NS(create=fixed)))
     policy = discovery if control is not None else lambda *_: None
-    with patch.object(NativeCDEA, "__init__", capture), patch("cdea_manifest_route.discovery", policy):
+    named = patch("cdea_manifest_route.finish_named", return_value=None) if control is None else nullcontext()
+    with patch.object(NativeCDEA, "__init__", capture), patch("cdea_manifest_route.discovery", policy), named:
         try:
             execute(ROOT, case, output, cdea=True, asrs=False, settings=plan["settings"],
                     model=plan["model"], temperature=plan["temperature"], qwen=plan["qwen"], sdk=sdk,
@@ -148,7 +161,7 @@ def compare(case, plan, replies, tmp):
                 first_changed=None if first is None else first+1,
                 extra_chars=test[-1]["size"]-control[len(test)-1]["size"],
                 visible=test[-1]["visible"], mechanisms=test[-1]["mechanisms"],
-                links=test[-1]["links"], at_manifest=[m for i,f in enumerate(control[:len(test)])
+                links=test[-1]["links"], gate_accepts=test[-1]["gate_accepts"], at_manifest=[m for i,f in enumerate(control[:len(test)])
                 for m in f["observed"] if m["step"] == i],
                 final_inputs=test[-1]["observed"], path=test[-1]["path"],
                 control_mechanisms=control[len(test)-1]["mechanisms"], control_links=control[len(test)-1]["links"])

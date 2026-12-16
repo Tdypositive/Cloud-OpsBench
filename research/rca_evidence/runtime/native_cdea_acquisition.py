@@ -299,6 +299,8 @@ class NativeCDEA:
         recorded.update(status=found["status"],read=found)
         from diagnostic_effect import attach_action_feedback
         attach_action_feedback(recorded,self.ledger)
+        from cdea_manifest_route import finish_named
+        finish_named(self, read, found, remaining_models)
         return found
 
     def continue_named_endpoint_on_yield(self,history,remaining_models,decision):

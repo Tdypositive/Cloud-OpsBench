@@ -66,7 +66,8 @@ def replay(rows, registry, namespace, enabled):
     previous = None
     history, frames = [], []
     control = nullcontext() if enabled else patch("cdea_manifest_route.discovery", return_value=None)
-    with control, patch.dict(sys.modules, {"shared_gap_loop": SimpleNamespace(append_observation=append)}):
+    named = nullcontext() if enabled else patch("cdea_manifest_route.finish_named", return_value=None)
+    with control, named, patch.dict(sys.modules, {"shared_gap_loop": SimpleNamespace(append_observation=append)}):
         for ref, row in enumerate(rows, 1):
             step = native_step(ref, row)
             history.append(step)
