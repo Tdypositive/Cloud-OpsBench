@@ -447,12 +447,16 @@ class OnlineLedger(EvidenceLedger):
                                                          "conditional_local_route_identity"}):
                 dependents.setdefault(source, set()).add(ref)
         from diagnostic_effect import contribution
+        from cdea_binding_followup import binding_followups
+        later = binding_followups(self.actions, observed, self.evaluated)
         actions = []
         for a in self.actions:
             record = origins.get(a["ref"])
             origin = "native" if a["ref"]>0 else "cdea" if record else "other_automatic"
             actions.append(dict(a, origin=origin, goal=(record or {}).get("diagnostic_question"),
                                 contribution=contribution(a["effect"], dependents.get(a["ref"], ()))))
+            if a["ref"] in later:
+                actions[-1]["contribution"]["later_binding_citations"] = later[a["ref"]]
         return dict(policy=POLICY, frames=self.frames, state=dict(self.state, A=actions),
                     semantic_updates=self.semantic_updates)
 
