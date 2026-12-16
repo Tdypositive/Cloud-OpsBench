@@ -10,10 +10,14 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import random
+import re
+import shutil
 
+from native_main_experiment import ARMS, FLAGS, arm_path, arm_record, digest
 from observation_helpers import response_status
+from run_development import validate_configuration
 
-ARMS=("native_baseline","native_cdea","native_asrs","native_cdea_asrs")
+R1_ARMS=ARMS[:2]
 CONDITIONS=("B","M","L","D")
 VERDICTS={"supported","refuted","unknown","conflict"}
 RUBRIC={
@@ -31,6 +35,112 @@ def read(path):
 
 def write(path,value):
     path.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding="utf-8")
+
+
+
+def unique_rows(rows,key,message):
+    if not isinstance(rows,list):
+        raise ValueError(message)
+    result={}
+    for row in rows:
+        identity=key(row) if isinstance(row,dict) else None
+        if identity is None or identity in result:
+            raise ValueError(message)
+        result[identity]=row
+    return result
+
+
+def valid_plan_id(value):
+    return isinstance(value,str) and re.fullmatch(r"[0-9a-f]{64}",value) is not None
+
+
+def case_id(case):
+    return isinstance(case,str) and re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case) is not None
+
+
+def key_for_arm(row):
+    case,arm=row.get("case"),row.get("arm")
+    return (case,arm) if case_id(case) and arm in ARMS else None
+
+
+def allowed_arms(value):
+    # Only the explicitly supported factorial and R1 designs; not every
+    # subset accepted by the experiment runner is an evidence comparison.
+    for arms in (R1_ARMS,ARMS):
+        if isinstance(value,list) and len(value)==len(arms) and all(a in value for a in arms):
+            return arms
+    raise ValueError("Expected native R1 or four factorial arms")
+
+
+def review_key(row):
+    rid=row.get("review_id")
+    return rid if isinstance(rid,str) and re.fullmatch(r"R[0-9]{5,}",rid) else None
+
+
+def planned_keys(plan):
+    fields={k:v for k,v in plan.items() if k!="plan_id"}
+    if (type(plan.get("schema")) is not int or plan["schema"]!=1
+            or plan.get("purpose")!="native_main_development_only_not_confirmatory"
+            or not valid_plan_id(plan.get("plan_id")) or digest(fields)!=plan["plan_id"]):
+        raise ValueError("Invalid native plan identity")
+    if (not isinstance(plan.get("code_revision"),str)
+            or not re.fullmatch(r"[0-9a-f]{40}",plan["code_revision"])
+            or not all(valid_plan_id(plan.get(k)) for k in ("protocol_sha256","cohort_sha256"))
+            or any(not isinstance(plan.get(k),dict) or not plan[k]
+                   for k in ("native_source_fingerprint","research_source_fingerprint"))
+            or type(plan.get("seed")) is not int or type(plan.get("automatic_retries")) is not int
+            or plan["automatic_retries"]!=0 or type(plan.get("provider_timeout_seconds")) is not int
+            or plan["provider_timeout_seconds"]<=0
+            or not isinstance(plan.get("settings"),dict)):
+        raise ValueError("Incomplete native plan provenance or configuration")
+    validate_configuration(plan.get("model"),plan.get("temperature"),plan.get("qwen"),plan["settings"])
+    if (not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*",plan["model"]) or ".." in plan["model"]
+            or plan["settings"]["tools"]!=plan["settings"]["models"]):
+        raise ValueError("Invalid native model path or execution bounds")
+    arms=allowed_arms(plan.get("arms"))
+    flags=plan.get("arm_flags")
+    expected={a:dict(cdea=FLAGS[a][0],asrs=FLAGS[a][1]) for a in arms}
+    if not isinstance(flags,dict) or digest(flags)!=digest(expected):
+        raise ValueError("Native plan arm flags differ")
+    items=unique_rows(plan.get("assignments"),
+        lambda row: row["case"] if case_id(row.get("case")) else None,
+        "Invalid or duplicate native case")
+    if not items:
+        raise ValueError("Native plan has no cases")
+    planned=[]
+    for case,item in items.items():
+        files=item.get("files")
+        if not isinstance(files,dict) or not valid_plan_id(files.get("tool_cache.json")):
+            raise ValueError("Invalid frozen case fingerprint")
+        if allowed_arms(item.get("arms"))!=arms:
+            raise ValueError("Native assignment arms differ from plan")
+        planned.extend(dict(case=case,arm=arm) for arm in item["arms"])
+    return arms,planned
+
+
+def official_scores(official,plan_id,planned,run_records):
+    diagnostics=official.get("diagnostics")
+    if (official.get("scope")!="official_evaluator_unchanged_native_main_traces_development_only"
+            or not isinstance(diagnostics,dict)
+            or diagnostics.get("scope")!="native_main_development_label_free"
+            or diagnostics.get("plan_id")!=plan_id
+            or official.get("planned_cases")!=len({case for case,_ in planned})
+            or diagnostics.get("planned_runs")!=len(planned)):
+        raise ValueError("Official source or plan identity differs")
+    runs=unique_rows(diagnostics.get("runs"),key_for_arm,"Invalid or duplicate official diagnostic run")
+    if {key:(r.get("status"),digest(r)) for key,r in runs.items()}!=run_records:
+        raise ValueError("Official diagnostics differ from validated run records")
+    rows=unique_rows(official.get("per_case_metrics"),key_for_arm,"Invalid or duplicate official score")
+    if not set(rows)<=run_records.keys():
+        raise ValueError("Official score outside verified runs")
+    scored={}
+    for key,row in rows.items():
+        metrics=row.get("metrics")
+        jra=metrics.get("JRA") if isinstance(metrics,dict) else None
+        if type(jra) not in (int,float) or jra not in (0,1) or (jra==1 and run_records[key][0]!="accept"):
+            raise ValueError("Invalid official joint accuracy")
+        scored[key]=jra
+    return scored
 
 
 def receipt(tool,args,raw,error):
@@ -102,40 +212,48 @@ def packet(path,arm,result):
 
 def export(runs,destination,seed=20261208):
     plan=read(runs/"plan.json")
-    candidates,missing,planned=[],[],[]
-    for item in plan["assignments"]:
-        case=item["case"]
-        if set(item["arms"])!=set(ARMS):
-            raise ValueError("Expected four native factorial arms")
-        for arm in item["arms"]:
-            identity={"case":case,"arm":arm}
-            planned.append(identity)
-            path=runs/case/arm
-            if not (path/"result.json").is_file():
-                missing.append(dict(identity,status="missing_run",reason="missing_run"))
-                continue
-            result=read(path/"result.json")
-            if result["case"]!=case:
-                raise ValueError("Result case identity mismatch")
-            identity=dict(identity,status=result["status"])
-            p=packet(path,arm,result)
-            if p is None:
-                missing.append(dict(identity,reason="no_candidate"))
-                continue
-            candidates.append((p,identity))
+    arms,planned=planned_keys(plan)
+    candidates,missing=[],[]
+    for identity in planned:
+        case,arm=identity["case"],identity["arm"]
+        path=arm_path(runs,case,arm)
+        # Validate the archived execution, exact native trace and receipt
+        # journal without requiring this checkout to be the run's old commit.
+        # Use the scorer's label-free arm validation without scoring.
+        record=arm_record(path,case,arm,plan,allow_fixture=False)
+        if record is None:
+            missing.append(dict(identity,status="missing_run",reason="missing_run"))
+            continue
+        if not isinstance(record.get("status"),str) or record["status"] in {"","missing_run"}:
+            raise ValueError("Invalid native run status")
+        identity=dict(identity,status=record["status"],native_record_sha256=digest(record))
+        p=packet(path,arm,read(path/"result.json"))
+        if p is None:
+            missing.append(dict(identity,reason="no_candidate"))
+            continue
+        candidates.append((p,identity))
     random.Random(seed).shuffle(candidates)
     packets,mapping=[],[]
     for i,(p,identity) in enumerate(candidates,1):
         rid=f"R{i:05d}"
         packets.append(dict(p,review_id=rid))
         mapping.append(dict(identity,review_id=rid))
-    destination.mkdir(parents=True,exist_ok=False,mode=0o700)
-    write(destination/"review_packets.json",{"rubric":RUBRIC,"verdicts":sorted(VERDICTS),"packets":packets})
-    write(destination/"private_mapping.json",{"planned":planned,"mapping":mapping,"missing":missing,
-          "plan_id":plan["plan_id"]})
-    write(destination/"review_template.json",{"reviews":[{"review_id":p["review_id"],
+    public={"rubric":RUBRIC,"verdicts":sorted(VERDICTS),"packets":packets}
+    private={"planned":planned,"mapping":mapping,"missing":missing,
+             "plan_id":plan["plan_id"],"arms":list(arms)}
+    private["packet_binding"]=digest({"public":public,"private":private})
+    template={"reviews":[{"review_id":p["review_id"],
         "conditions":{k:{"verdict":None,"references":[],"rationale":""} for k in CONDITIONS},
-        "limitations":""} for p in packets]})
+        "limitations":""} for p in packets]}
+    destination.mkdir(parents=True,exist_ok=False,mode=0o700)
+    try:
+        write(destination/"review_packets.json",public)
+        write(destination/"review_template.json",template)
+        # This private join file is the final publication step.
+        write(destination/"private_mapping.json",private)
+    except BaseException:
+        shutil.rmtree(destination)
+        raise
     return {"exported":len(packets),"planned":len(planned),"missing":len(missing),
             "by_arm":dict(Counter(r["arm"] for r in mapping))}
 
@@ -143,20 +261,47 @@ def export(runs,destination,seed=20261208):
 def assess(directory,ratings,official):
     """All-planned denominators; unreviewed/missing are NOT positive.
 
+    Re-export legacy packets without a private packet binding from their
+    native archive before assessment; the official evaluator is unchanged.
+
     A fully supported local evidence rating is independent of the runtime
     gate. Accepts and rejected drafts are reported separately. Never use
     this score to change the official evaluator or the historical labels.
     """
-    packets={p["review_id"]:p for p in read(directory/"review_packets.json")["packets"]}
+    public=read(directory/"review_packets.json")
     identity=read(directory/"private_mapping.json")
-    mapping={p["review_id"]:p for p in identity["mapping"]}
+    binding=identity.pop("packet_binding",None)
+    if (not valid_plan_id(identity.get("plan_id"))
+            or binding!=digest({"public":public,"private":identity})):
+        raise ValueError("Unbound review package; export again from the native archive")
+    arms=allowed_arms(identity.get("arms"))
+    packets=unique_rows(public.get("packets"),review_key,"Invalid or duplicate blind packet")
+    mapping=unique_rows(identity.get("mapping"),review_key,"Invalid or duplicate review mapping")
     if set(packets)!=set(mapping):
         raise ValueError("Review mapping mismatch")
-    scored={(r["case"],r["arm"]):r["metrics"]["JRA"] for r in official["per_case_metrics"]}
-    planned={(r["case"],r["arm"]) for r in identity["planned"]}
-    if len(planned)!=len(identity["planned"]) or not set(scored)<=planned:
-        raise ValueError("Official score/cohort mismatch")
-    counts={a:Counter() for a in ARMS}
+    planned=unique_rows(identity.get("planned"),key_for_arm,"Invalid or duplicate planned arm")
+    covered=unique_rows([*mapping.values(),*identity["missing"]],key_for_arm,
+                        "Invalid or duplicate review assignment")
+    if (not planned or set(covered)!=set(planned)
+            or set(planned)!={(case,arm) for case,_ in planned for arm in arms}):
+        raise ValueError("Evidence mapping does not cover the frozen design")
+    if any(not isinstance(m.get("status"),str) or not m["status"] for m in covered.values()):
+        raise ValueError("Invalid review run status")
+    run_records={}
+    for key,m in covered.items():
+        status,stamp=m["status"],m.get("native_record_sha256")
+        if status=="missing_run":
+            if stamp is not None:
+                raise ValueError("Unexpected native record for a missing run")
+        else:
+            if not valid_plan_id(stamp):
+                raise ValueError("Missing native run record binding")
+            run_records[key]=(status,stamp)
+    # Compare all diagnostics the official scorer saves. The record has
+    # no authenticated attempt ID or trace hash; identical diagnostic metadata
+    # remains indistinguishable, so use the same frozen archive for both steps.
+    scored=official_scores(official,identity["plan_id"],planned,run_records)
+    counts={a:Counter() for a in arms}
     for c,a in planned:
         counts[a]["planned"]+=1
     seen=set()
