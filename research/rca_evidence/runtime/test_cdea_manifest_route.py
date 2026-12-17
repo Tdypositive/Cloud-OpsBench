@@ -65,9 +65,16 @@ NAMED = SERVICE.replace(",track=old", "").replace("7070/TCP", "remote/TCP")
 TEMPLATE = CONFIG.replace(", track: old", "").replace("targetPort: 7070", "targetPort: remote")
 
 
-def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, order="PSY", **overrides):
+WIDE = PODS.replace(" AGE", " AGE IP NODE") + " 10.2.0.3 worker-a"
+LABELLED = PODS.replace(" AGE", " AGE LABELS") + " app=sample"
+
+
+def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, order="PSY",
+            wide=WIDE, labelled=LABELLED, **overrides):
     ledger = OnlineLedger("example")
     inputs = {
+        "B": ("GetResources", dict(namespace="example", resource_type="pods", output_wide=True), wide),
+        "L": ("GetResources", dict(namespace="example", resource_type="pods", show_labels=True), labelled),
         "D": ("DescribeResource", dict(namespace="example", resource_type="services", name="sample"), NAMED),
         "P": ("GetResources", dict(namespace="example", resource_type="pod"), pods),
         "S": ("GetResources", dict(namespace="example", resource_type="svc"), services),
@@ -208,3 +215,39 @@ class TestRoute(unittest.TestCase):
                 acquisition(e)
             self.assertEqual(calls, ["deployments", "GetAppYAML"])
             self.assertFalse(any(v["M"] == "supported" for v in e.ledger.state["V"].values()))
+
+
+    def test_complementary_views_retain_all_sources_without_granting_linkage(self):
+        for order in ("BLSD", "SLBD", "PSBLD"):
+            with self.subTest(order=order):
+                e, calls, env = fixture(order=order, GetAppYAML=TEMPLATE)
+                with env:
+                    acquisition(e)
+                    acquisition(e)
+                self.assertEqual(calls, ["deployments", "GetAppYAML", "pods", "replicasets"])
+                refs = {i for i, k in enumerate(order, 1) if k != "S"} | {-1, -2}
+                self.assertEqual(set(e.records[2]["selected_basis"]["basis_refs"]), refs)
+                verdict = e.ledger.state["V"][PORT+"@app/sample"]
+                self.assertEqual((verdict["B"], verdict["M"], verdict["L"]),
+                                 ("supported", "supported", "unknown"))
+
+    def test_mixed_views_decline_conflicts_incomplete_rows_and_duplicates(self):
+        for changed in (LABELLED.replace("Running", "Pending"), LABELLED.replace("1/1", "0/1"),
+                        LABELLED.replace("0 2m", "1 2m"), LABELLED.replace("2m", "3m"),
+                        LABELLED.replace("rs-p", "rs-other"), LABELLED + "\n" + LABELLED.splitlines()[1],
+                        LABELLED + "\nother 1/1 Running 0 2m app=other", LABELLED + "\npartial",
+                        LABELLED.replace("app=sample", "app=sample,app=other"), "No resources found"):
+            with self.subTest(response=changed):
+                e, calls, env = fixture(order="BLSD", GetAppYAML=TEMPLATE, labelled=changed)
+                with env:
+                    acquisition(e)
+                self.assertEqual(calls, ["deployments", "GetAppYAML"])
+                self.assertFalse(e.ledger.state["H"])
+
+    def test_mixed_views_never_substitute_for_ownership(self):
+        e, calls, env = fixture(order="BLSD", GetAppYAML=TEMPLATE,
+                                pods_response=POD.replace("ReplicaSet/sample-rs", "ReplicaSet/other"))
+        with env:
+            acquisition(e)
+        self.assertEqual(calls, ["deployments", "GetAppYAML", "pods"])
+        self.assertFalse(any(v["M"] == "supported" for v in e.ledger.state["V"].values()))

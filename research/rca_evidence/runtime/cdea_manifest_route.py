@@ -102,6 +102,8 @@ def discovery(ledger, registry):
         return None
     last = entries[-1]
     ns = ledger.namespace
+    if last["tool"] == "GetAppYAML" and last["step"] < 0:
+        return _aligned_named_plan(ledger, registry)
     if (last["step"] <= 0 or last["status"] != "observed" or last.get("error")
             or last["tool"] not in {"GetAppYAML", "GetResources"}
             or blocked(ledger) or ledger.state.get("H")):
@@ -199,11 +201,23 @@ def finish_named(engine, deployment_read, template_read, remaining_models):
     if (not hasattr(ledger, "state") or len(ledger.entries) < 3 or ledger.state.get("H")
             or not _current(ledger, template_read)):
         return
+    if (ledger.entries[-3]["step"] != engine.last_native_ref
+            or ledger.entries[-2] != (deployment_read or {}).get("receipt")):
+        return
+    context = _named_context(ledger)
+    if context:
+        name, deployment = context
+        _bind(engine, name, deployment, remaining_models, include_deployment=False)
+
+
+def _named_context(ledger):
+    if len(ledger.entries) < 3 or ledger.state.get("H") or blocked(ledger):
+        return
     svc, dep, template = ledger.entries[-3:]
     ns = ledger.namespace
     name = svc["args"].get("name")
-    if (not name or svc["step"] != engine.last_native_ref or svc["step"] <= 0
-            or dep != (deployment_read or {}).get("receipt") or dep["step"] >= 0
+    if (not name or svc["step"] <= 0 or dep["step"] >= 0 or template["step"] >= 0
+            or template["status"] != "observed" or template.get("error")
             or template["tool"] != "GetAppYAML" or template["args"] != {"app_name": name}
             or resource_type(svc["args"]) not in {"services", "service", "svc"}
             or resource_type(dep["args"]) != "deployments"
@@ -224,7 +238,37 @@ def finish_named(engine, deployment_read, template_read, remaining_models):
     if (not expected or not isinstance(expected[2], str) or not _matches(route, ns, name, expected)
             or top_field(deployment, "Name") != name or top_field(deployment, "Namespace") != ns):
         return
-    _bind(engine, name, deployment, remaining_models, include_deployment=False)
+    return name, deployment
+
+
+def _aligned_named_plan(ledger, registry):
+    """Last-resort discovery only when the ordinary planner has no admitted read."""
+    from cdea_pod_views import aligned_pod
+
+    context = _named_context(ledger)
+    if not context:
+        return None
+    _, deployment = context
+    active = (top_field(deployment, "NewReplicaSet") or "").split()
+    if not active:
+        return None
+    match = aligned_pod(ledger, active[0])
+    if not match:
+        return None
+    pod, inventory_refs = match
+    offer = dict(tool="DescribeResource",
+                 arguments=dict(resource_type="pods", namespace=ledger.namespace, name=pod),
+                 basis=inventory_refs[-1],
+                 supports="The Pod description can identify its owner and readiness.",
+                 challenges="The owner or current state may disagree with the proposed route.")
+    wire, _ = select_check([offer], ledger, registry)
+    if not wire:
+        return None
+    refs = sorted(set(inventory_refs) | {e["step"] for e in ledger.entries[-3:]})
+    check = Check("service_workload_discovery", wire["tool"], wire["arguments"], evidence_refs=tuple(refs))
+    group = frozenset({check.signature})
+    return ("Verify the unique Pod shared by the scoped inventory views.",
+            [replace(check, read_groups=((group, group),))], refs)
 
 
 def _bind(engine, name, raw, remaining_models, *, include_deployment):
