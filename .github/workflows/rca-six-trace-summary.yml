@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    if: github.event.before == '86184cb4a035ea0dbd4fd6550b7ec2a3848c9e85' && github.run_attempt == 1
+    if: github.event.before == 'beb4c44c8977cb5df4e029515f109e8ac0360e6a' && github.run_attempt == 1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -37,11 +37,10 @@ jobs:
                   steps=read(d+'trace.json')['steps']
                   print('PATH',[(s['step_id'],safe(s.get('action_name') or s.get('action_type')),safe((s.get('action_input') or {}).get('resource_type')) if isinstance(s.get('action_input'),dict) else '-') for s in steps])
                   if not r.get('online_evidence'):continue
-                  a=r['online_evidence']['state']['A']
-                  entries=read(d+'ledger.json')
-                  for e in entries:
-                      ref=e['step']
-                      item=next((v for v in a if v['ref']==ref),{})
-                      print('READ',ref,safe(e['tool']),safe(e['args'].get('resource_type') or e['args'].get('app_name') or e['args'].get('name')),safe(e['status']),safe(item.get('effect',{}).get('outcome')))
-                  print('MODES',collections.Counter(safe(x.get('mode')) for x in r['online_evidence']['frames']))
+                  for i,(f,step) in enumerate(zip(r['online_evidence']['frames'],steps,strict=True),1):
+                      if f['mode']!='pause_unchanged':continue
+                      p=step['prompt']
+                      assert f['projection'] in p
+                      b=json.JSONDecoder().raw_decode(f['projection'].split('## CDEA evidence update\n')[1])[0]
+                      print('STALL',i,f['prefix'],f['synthesis_handoff'],f['synthesis_format_recovery'],list(map(safe,b['unchanged_goals'])),safe(step.get('action_name')),len(p),p.count('The tracked comparison is unchanged'))
           PY
