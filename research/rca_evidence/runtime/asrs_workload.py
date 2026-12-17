@@ -458,7 +458,10 @@ def service_conditions(ledger, proposal):
                 info["next_checks"] = [check("GetResources", endpoint_args, service_ref,
                     "A scoped Endpoints table shows the route has no captured addresses.",
                     "A captured endpoint address or unavailable return leaves linkage unestablished.")]
-                info["next_check_obligations"] = ["L"]
+                # All outcomes update the captured route context only. None
+                # verifies whether a named port caused the incident failure.
+                info["read_goal_kind"] = "snapshot_route_context"
+                info["next_check_obligations"] = []
     if cause in mechanisms:
         m = Finding(refs)
     if cause in linked:

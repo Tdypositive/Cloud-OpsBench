@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from pydantic import BaseModel
 
+from asrs_bounded import graded_decide
 from asrs_workload import PORT, SELECTOR
 from cdea_manifest_route import discovery, discrepancy
 from cdea_online_state import OnlineLedger
@@ -251,3 +252,39 @@ class TestRoute(unittest.TestCase):
             acquisition(e)
         self.assertEqual(calls, ["deployments", "GetAppYAML", "pods"])
         self.assertFalse(any(v["M"] == "supported" for v in e.ledger.state["V"].values()))
+
+    def test_endpoint_snapshot_is_available_but_not_a_link_test(self):
+        e, calls, env = fixture(order="BLSD", GetAppYAML=TEMPLATE)
+        with env:
+            acquisition(e)
+        identity = PORT+"@app/sample"
+        info = next(data for c, data in e.ledger.evaluated if c.identity == identity)
+        self.assertEqual(info["read_goal_kind"], "snapshot_route_context")
+        plan, _ = e._plan()
+        check, = plan[1]
+        self.assertEqual(check.tool, "GetResources")
+        self.assertEqual(check.arguments["resource_type"], "endpoints")
+        self.assertTrue(check.evidence_refs)
+        self.assertFalse(check.condition_groups or check.candidate_groups or check.decision_groups)
+        self.assertFalse(e._material_recovery_checks([check]))
+
+    def test_endpoint_snapshot_cannot_authorize_a_named_route_draft(self):
+        for value, status in [("<none>", "explicit_empty"), ("10.0.0.2:7070", "not_explicitly_empty"),
+                              ("malformed row", "unverified"), (None, "unverified")]:
+            with self.subTest(status=status, value=value):
+                e, _, env = fixture(order="BLSD", GetAppYAML=TEMPLATE)
+                with env:
+                    acquisition(e)
+                ledger = e.ledger
+                h = PORT+"@app/sample"
+                before = ledger.state["V"][h].copy()
+                raw = "NAME ENDPOINTS AGE\nsample " + value + " 2m" if value else "Error: unavailable"
+                args = dict(resource_type="endpoints", namespace="example", name="sample")
+                ledger.append(step(5, "GetResources", args, raw))
+                info = next(data for c, data in ledger.evaluated if c.identity == h)
+                self.assertEqual(info["named_route_endpoint_capture"]["state"], status)
+                self.assertEqual(ledger.state["V"][h], before)
+                self.assertEqual(before["L"], "unknown")
+                self.assertFalse(info["next_checks"])
+                probe = graded_decide(ledger.evaluated, proposed=h, format_valid=True, observable=True)
+                self.assertEqual(probe["decision"], "abstain")
