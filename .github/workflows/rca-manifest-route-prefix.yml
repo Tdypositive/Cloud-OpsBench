@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prefix:
-    if: github.run_attempt == 1 && github.event.before == 'a1aea433b62ee58449ac8fb0306725ada369dca3' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == 'e4ae3e79987e3d8b2552d0491bbfc712dffff00a' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -63,3 +63,21 @@ jobs:
       - name: Remove encrypted scratch copies
         if: always()
         run: rm -rf "$RUNNER_TEMP/route-tapes"
+  matched-replay:
+    if: github.run_attempt == 1 && github.event.before == 'e4ae3e79987e3d8b2552d0491bbfc712dffff00a' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Freeze both CDEA variants before invoking the official prediction matcher
+        run: |
+          set -eu
+          umask 077
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -B research/rca_evidence/audits/replay_link_context.py > "$RUNNER_TEMP/pairs.jsonl"
+          python -B research/rca_evidence/audits/summarize_route_replay.py "$RUNNER_TEMP/pairs.jsonl"

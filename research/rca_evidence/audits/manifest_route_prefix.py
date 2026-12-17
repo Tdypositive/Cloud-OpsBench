@@ -21,7 +21,7 @@ from cdea_route_inventory import direct_route_refs
 from asrs_scheduling import observed_rows
 from native_baseline import ROOT
 from native_treatment import execute, NativeCDEA
-from observation_helpers import resource_type
+from observation_helpers import resource_type, inventory
 from cdea_link_context import link_context
 from asrs_bounded import graded_decide
 from asrs_snapshot import evaluate_snapshot_candidates
@@ -46,6 +46,20 @@ def digest(prompt):
     return sha256(prompt.encode()).hexdigest()
 
 
+def inventory_evidence(ledger, rows):
+    """Only emit structural facts, never object names or original receipts."""
+    selected = [(e, raw) for e, raw in rows if e["tool"] == "GetResources"
+                and e["args"].get("namespace") == ledger.namespace
+                and resource_type(e["args"]) == "pods" and not e["args"].get("label_selector")
+                and not e["args"].get("name")]
+    parsed = [inventory(raw) for _, raw in selected]
+    return dict(count=len(parsed), distinct_tables=len({raw for _,raw in selected}),
+                same_core=bool(parsed and parsed[0]) and all(t == parsed[0] for t in parsed),
+                wide=sum(bool(e["args"].get("output_wide")) for e,_ in selected),
+                labels=sum(bool(e["args"].get("show_labels")) for e,_ in selected),
+                blocked=bool(ledger.state.get("conflicts") or ledger.state.get("conflicting_pods")))
+
+
 def inputs(ledger):
     """Explain the reachability of the new check without reading any future data."""
     rows = observed_rows(ledger)
@@ -55,7 +69,7 @@ def inputs(ledger):
         seen = [(e, resource_type(e["args"])) for e, _ in rows
                 if e["args"].get("namespace") == ledger.namespace]
         result.append(dict(
-            step=ref, discrepancy=bool(discrepancy(ledger.raw(ref), ledger.namespace, name)),
+            step=ref, inventory=inventory_evidence(ledger, rows), discrepancy=bool(discrepancy(ledger.raw(ref), ledger.namespace, name)),
             service_listing=bool(direct_route_refs(ledger, name, rows)),
             pod_listing=any(e["tool"] == "GetResources" and k == "pods"
                             and not e["args"].get("name") and not e["args"].get("label_selector")
