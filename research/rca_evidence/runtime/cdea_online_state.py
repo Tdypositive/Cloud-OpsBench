@@ -253,6 +253,7 @@ class OnlineLedger(EvidenceLedger):
 
     def project(self, acquisition, remaining_models, stalled, *, request_step=None, visible_refs=None):
         """Recheck capability on each request. Never freeze a tool or a candidate."""
+        self.state["A"] = self.action_contributions(getattr(acquisition, "records", ()))
         tools = acquisition.tools.remaining
         comparisons = diagnostic_questions(self, acquisition.registry)
         stalled = scoped_stalls(comparisons, stalled)
