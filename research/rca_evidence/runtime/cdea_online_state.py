@@ -432,7 +432,8 @@ class OnlineLedger(EvidenceLedger):
                                 state_hash=digest(self.state)))
         return body
 
-    def export(self, advice):
+    def action_contributions(self, advice):
+        """Recompute witnessed action contributions from the current prefix only."""
         origins = {r["read"]["receipt"]["step"]:r for r in advice
                    if (r.get("read") or {}).get("receipt")}
         observed = {e["step"]: e for e in self.entries if e["status"] == "observed" and not e.get("error")}
@@ -458,6 +459,10 @@ class OnlineLedger(EvidenceLedger):
                                 contribution=contribution(a["effect"], dependents.get(a["ref"], ()))))
             if a["ref"] in later:
                 actions[-1]["contribution"]["later_binding_citations"] = later[a["ref"]]
+        return actions
+
+    def export(self, advice):
+        actions = self.action_contributions(advice)
         return dict(policy=POLICY, frames=self.frames, state=dict(self.state, A=actions),
                     semantic_updates=self.semantic_updates)
 
