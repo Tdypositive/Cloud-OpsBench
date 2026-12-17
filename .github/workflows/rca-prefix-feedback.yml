@@ -49,7 +49,7 @@ jobs:
           rows=[json.loads(x) for x in open(os.path.join(os.environ["RUNNER_TEMP"],"ablation.jsonl"))]
           assert len(rows)==len({r["case"] for r in rows})==292
           probes=[a for r in rows for a in r["ablations"]]
-          print(json.dumps(dict(reconstruction_mismatches=sum(a["ref"] is None for a in probes), tested=sum(a["ref"] is not None for a in probes), changed=sum(bool(a.get("changes")) for a in probes))))
+          print(json.dumps(dict(reconstruction_mismatches=sum(a["ref"] is None for a in probes), tested=sum(a["ref"] is not None for a in probes), changed=sum(bool(a.get("changes")) for a in probes), lost_verified_receipts=sum(a.get("lost_verified",0)>0 for a in probes), lost_verified_axes=sum(a.get("lost_verified",0) for a in probes), polarity_reversals=sum(a.get("polarity_reversal",0) for a in probes))))
           PY
       - uses: actions/upload-artifact@v4
         with:
