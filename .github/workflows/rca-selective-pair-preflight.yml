@@ -1,0 +1,39 @@
+name: Selective intervention paired offline preflight
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-selective-pair-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify protected sources and freeze development pairs
+        run: |
+          set -eu
+          git diff --exit-code c76ff14ff95c452042b8d9c98f00aebfb2f6ded1 HEAD -- agents benchmark process-label
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          mkdir -p "$RUNNER_TEMP/selective-pairs"
+          cd "$GITHUB_WORKSPACE"
+          printf '%s\n' '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/scheduling/66","boutique/service/53","boutique/performance/24"]}' > "$RUNNER_TEMP/selective-pairs/cohort.json"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$RUNNER_TEMP/selective-pairs/cohort.json" --plan "$RUNNER_TEMP/selective-pairs/plan.json" --model qwen3.8-flash --temperature 0 --stateful-cdea --arms native_baseline native_cdea
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$RUNNER_TEMP/selective-pairs/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: selective-paired-frozen-plan
+          path: ${{ runner.temp }}/selective-pairs
+          if-no-files-found: error
+          retention-days: 30
