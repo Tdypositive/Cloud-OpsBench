@@ -1,4 +1,4 @@
-name: Stalled comparison controlled live suffix
+name: No reminder controlled live suffix
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pairs:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '1ab3119c515109f5636e8832127fba829b7f93b5' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '6c51e83c3f33c344a199f8fbe4dba123529882a7' && !github.event.forced
     runs-on: ubuntu-24.04
     timeout-minutes: 160
     env:
@@ -36,7 +36,7 @@ jobs:
           git checkout --detach 1ab3119c515109f5636e8832127fba829b7f93b5
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt
           echo "PYTHONPATH=$PWD/research/rca_evidence/runtime" >> "$GITHUB_ENV"
-          echo '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/performance/24"]}' > "$RUNNER_TEMP/pair/cohort.json"
+          echo '{"variant":"matched_control_without_stalled_read_feedback","schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/performance/24"]}' > "$RUNNER_TEMP/pair/cohort.json"
           python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$RUNNER_TEMP/pair/cohort.json" --model qwen3.8-flash --temperature 0 --stateful-cdea --arms native_cdea --plan "$RUNNER_TEMP/pair/plan.json"
           python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$RUNNER_TEMP/pair/plan.json"
       - name: Confirm encryption
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stall-fork-encrypted
+          name: stall-control-encrypted
           path: ${{ runner.temp }}/six.tar.gz.gpg
           if-no-files-found: warn
           retention-days: 30
