@@ -2,7 +2,7 @@ name: Offline CDEA prefix feedback
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
-    paths: ['.github/workflows/rca-prefix-feedback.yml', 'research/rca_evidence/audits/intervention_feedback_audit.py', 'research/rca_evidence/audits/summarize_prefix_feedback.py']
+    paths: ['.github/workflows/rca-prefix-feedback.yml', 'research/rca_evidence/audits/intervention_feedback_audit.py', 'research/rca_evidence/audits/summarize_prefix_feedback.py', 'research/rca_evidence/audits/receipt_ablation.py']
 permissions:
   contents: read
 jobs:
@@ -41,8 +41,20 @@ jobs:
           PY
       - name: Stratify actual interventions by native progress
         run: python research/rca_evidence/audits/summarize_prefix_feedback.py "$RUNNER_TEMP/feedback.jsonl"
+      - name: Receipt removal sensitivity
+        run: |
+          python research/rca_evidence/audits/receipt_ablation.py > "$RUNNER_TEMP/ablation.jsonl"
+          python - <<'PY'
+          import os,json
+          rows=[json.loads(x) for x in open(os.path.join(os.environ["RUNNER_TEMP"],"ablation.jsonl"))]
+          assert len(rows)==len({r["case"] for r in rows})==292
+          probes=[a for r in rows for a in r["ablations"]]
+          print(json.dumps(dict(reconstruction_mismatches=sum(a["ref"] is None for a in probes), tested=sum(a["ref"] is not None for a in probes), changed=sum(bool(a.get("changes")) for a in probes))))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: prefix-feedback-audit
-          path: ${{ runner.temp }}/feedback.jsonl
+          path: |
+            ${{ runner.temp }}/feedback.jsonl
+            ${{ runner.temp }}/ablation.jsonl
           retention-days: 30
