@@ -19,10 +19,16 @@ def audit(rows, registry, namespace):
         result = original(engine, history, remaining, decision)
         added = [a for a in ledger.actions if a["ref"] not in before]
         entries = {e["step"]: e for e in ledger.entries}
+        dispatched = {r["read"]["receipt"]["step"]: r for r in engine.records
+                      if (r.get("read") or {}).get("receipt")}
+        def basis(ref):
+            r = dispatched.get(ref, {})
+            return dict(refs=(r.get("selected_basis") or {}).get("basis_refs", []),
+                        trigger=r.get("trigger"), contract=r.get("observation_contract"))
         frames.append(dict(prefix=history[-1].step_id, decision=decision,
                            native_effect=native["effect"] if native else None,
                            automatic=[dict(ref=a["ref"], tool=entries[a["ref"]]["tool"],
-                                           args=entries[a["ref"]]["args"], effect=a["effect"],
+                                           args=entries[a["ref"]]["args"], basis=basis(a["ref"]), effect=a["effect"],
                                            delta=a.get("delta", {})) for a in added if a["ref"] < 0]))
         return result
 
