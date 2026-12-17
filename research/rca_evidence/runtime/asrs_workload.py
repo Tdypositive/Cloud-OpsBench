@@ -460,8 +460,8 @@ def service_conditions(ledger, proposal):
                     "A captured endpoint address or unavailable return leaves linkage unestablished.")]
                 # All outcomes update the captured route context only. None
                 # verifies whether a named port caused the incident failure.
-                info["read_goal_kind"] = "snapshot_route_context"
-                info["next_check_obligations"] = []
+                info["read_goal_kind"] = "context_only"
+                info["next_check_obligations"] = ["L"]
     if cause in mechanisms:
         m = Finding(refs)
     if cause in linked:

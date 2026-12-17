@@ -9,7 +9,7 @@ are not yet observed are not predicted or admitted here.
 import json
 
 from cdea import Action, Branch, Question, select
-from cdea_actions import select_check, validated_arguments
+from cdea_actions import condition_targets, select_check, validated_arguments
 
 
 def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False, multi_candidate=False, include_semantic_sources=True, material_only=False):
@@ -69,7 +69,7 @@ def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaini
             # The validator declares which conditions a batch may test.
             # Never infer a successful condition from a completed read.
             declared = (info.get("graded_binding_obligations", ()) if read_scope == "identity_discovery"
-                        else info.get("next_check_obligations", ()) if read_scope == "local_condition" else ())
+                        else condition_targets(info) if read_scope == "local_condition" else ())
             targets = [k for k in "BML" if k in declared and k in unknown]
             # A submitted lead can still request its own identity proof;
             # do not automatically sweep unrelated aggregate-only scopes

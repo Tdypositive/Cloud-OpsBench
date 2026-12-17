@@ -48,6 +48,13 @@ class Check:
         return f"{self.tool}:{json.dumps(self.arguments, sort_keys=True)}"
 
 
+def condition_targets(info):
+    """Separate the gap motivating an offer from conditions it can actually test."""
+    if info.get("read_goal_kind") == "context_only":
+        return ()
+    return info.get("next_check_obligations", ())
+
+
 def normalized(text):
     return " ".join(text.split())
 

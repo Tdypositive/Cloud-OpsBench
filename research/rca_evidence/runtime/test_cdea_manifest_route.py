@@ -259,7 +259,15 @@ class TestRoute(unittest.TestCase):
             acquisition(e)
         identity = PORT+"@app/sample"
         info = next(data for c, data in e.ledger.evaluated if c.identity == identity)
-        self.assertEqual(info["read_goal_kind"], "snapshot_route_context")
+        self.assertEqual(info["read_goal_kind"], "context_only")
+        self.assertEqual(info["next_check_obligations"], ["L"])
+        from snapshot_read_plan import snapshot_read_plan
+        branch, action = snapshot_read_plan(e.ledger.evaluated, identity, e.ledger,
+                                            e.registry, set(), None, "cdea", multi_candidate=True)
+        self.assertIsNotNone(action)
+        row, = [x for x in branch["candidate_read_sets"] if x["candidate"] == identity]
+        self.assertIn("L", row["unknown_local_conditions"])
+        self.assertEqual(row["condition_targets"], [])
         plan, _ = e._plan()
         check, = plan[1]
         self.assertEqual(check.tool, "GetResources")

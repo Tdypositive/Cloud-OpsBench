@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
 
-from cdea_actions import CandidateReadCapability, Check, select_check, validated_arguments
+from cdea_actions import condition_targets, CandidateReadCapability, Check, select_check, validated_arguments
 
 _context = ContextVar("snapshot_advisor_context", default=None)
 
@@ -196,7 +196,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
         batch = info.get("advisor_read_batch")
         together = bool(batch or info.get("all_next_checks_required"))
         offers=batch or info.get("next_checks", [])
-        declared=info.get("next_check_obligations", ())
+        declared=condition_targets(info)
         identity_discovery=False
         if ("advisor_read_alternatives" not in info and not offers
                 and info.get("graded_binding_next_checks") and candidate.conditions["B"]=="unknown"):
