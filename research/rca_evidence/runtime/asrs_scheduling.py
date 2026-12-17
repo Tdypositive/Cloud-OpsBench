@@ -136,7 +136,7 @@ def defer_inventory_discovery(events, raw):
 
     Keep explicit selector evidence, counted node restrictions (including
     unfamiliar ones), mixed reasons and changing reports investigable.
-    This only affects advisory acquisition. It supplies no negative evidence.
+    This limits automatic offers only. It supplies no negative evidence.
     """
     if (not events or any(event != events[0] for event in events)
             or displayed_values(raw, "Node-Selectors") != []):
@@ -227,6 +227,15 @@ def scheduling_conditions(ledger, proposal):
     clusters = [(e["step"], text) for e, text in rows if e["tool"] == "GetClusterConfiguration"]
     cluster_ref, cluster_raw = same_read(clusters)
     if not clusters:
+        if "defer_inventory_basis" in info:
+            # No recognized event count can activate a placement test below.
+            # A nonempty cordon would fail count agreement, and with zero
+            # cordons no other blocker can be activated by inventory alone.
+            # Leave the draft unconfirmed and re-evaluate new observations.
+            info["reason"] = "no_event_supported_inventory_test"
+            info["native_condition_limits"] = {
+                axis: "no_validated_native_path" for axis in "ML"}
+            return finish()
         info["next_checks"] = [check("GetClusterConfiguration", {}, pod_ref,
                 "The recorded nodes corroborate this Pod's scheduler restriction.",
                 "The recorded nodes do not establish the proposed restriction.")]

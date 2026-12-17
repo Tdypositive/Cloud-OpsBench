@@ -1,0 +1,68 @@
+name: Check deferred inventory across CDEA and ASRS
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-deferred-inventory.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.before == '23e777d9fc7b850ea2267f28834136ae89c7691a' && !github.event.forced
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [tests, replay, preflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check protected inputs
+        run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label golden-trajectory
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Run regression and audit tests
+        if: matrix.check == 'tests'
+        run: |
+          export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+          python -m unittest discover -s research/rca_evidence/runtime
+          python -m unittest test_cdea_link_context test_cdea_node_history
+      - name: Compare selected reads against actual cached returns on the parent
+        if: matrix.check == 'replay'
+        run: |
+          set -euo pipefail
+          umask 077
+          previous="$RUNNER_TEMP/previous"
+          mkdir -p "$previous"
+          git archive HEAD^ research/rca_evidence | tar -x -C "$previous"
+          for d in agents benchmark golden-trajectory; do ln -s "$PWD/$d" "$previous/$d"; done
+          audit=research/rca_evidence/audits/verify_deferred_inventory.py
+          cp "$audit" "$previous/$audit"
+          (cd "$previous" && python "$audit") > "$RUNNER_TEMP/previous.jsonl"
+          python "$audit" > "$RUNNER_TEMP/current.jsonl"
+          python "$audit" "$RUNNER_TEMP/previous.jsonl" "$RUNNER_TEMP/current.jsonl"
+      - name: Freeze updated development pairs offline
+        if: matrix.check == 'preflight'
+        run: |
+          mkdir -p "$RUNNER_TEMP/pairs"
+          printf '%s\n' '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/scheduling/66","boutique/service/53","boutique/performance/24"]}' > "$RUNNER_TEMP/pairs/cohort.json"
+          runner=research/rca_evidence/runtime/native_main_experiment.py
+          python "$runner" prepare --cohort "$RUNNER_TEMP/pairs/cohort.json" --plan "$RUNNER_TEMP/pairs/plan.json" --model qwen3.8-flash --temperature 0 --stateful-cdea --arms native_baseline native_cdea
+          python "$runner" preflight --plan "$RUNNER_TEMP/pairs/plan.json"
+      - uses: actions/upload-artifact@v4
+        if: matrix.check == 'preflight'
+        with:
+          name: selective-paired-frozen-plan
+          path: ${{ runner.temp }}/pairs
+          if-no-files-found: error
+          retention-days: 30

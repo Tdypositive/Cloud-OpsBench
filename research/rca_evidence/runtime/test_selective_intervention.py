@@ -34,7 +34,7 @@ class SelectiveInventory(unittest.TestCase):
         plan = candidate_choices(self.ledger.evaluated, self.ledger, self.registry, None)
         return {c.tool for c in plan[1]} if plan else set()
 
-    def test_unclassified_keeps_binding_and_explicit_draft_check(self):
+    def test_unclassified_keeps_binding_without_unsupported_inventory_offer(self):
         self.add("pods", "sample-rs-p", UNCLASSIFIED)
         self.assertEqual(self.tools(), {"DescribeResource"})
         self.add("replicasets", "sample-rs", RS)
@@ -43,7 +43,8 @@ class SelectiveInventory(unittest.TestCase):
         for candidate, info in self.ledger.evaluated:
             self.assertEqual(candidate.conditions["B"], "supported")
             self.assertTrue(all(candidate.conditions[k] == "unknown" for k in "MLX"))
-            self.assertEqual(info["next_checks"][0]["tool"], "GetClusterConfiguration")
+            self.assertEqual(info["next_checks"], [])
+            self.assertEqual(set(info["native_condition_limits"]), {"M", "L"})
         self.ledger.append(step(3, "GetClusterConfiguration", {}, cluster()))
         self.assertFalse(any("defer_inventory_basis" in d for _, d in self.ledger.evaluated))
 
@@ -70,6 +71,42 @@ class SelectiveInventory(unittest.TestCase):
         for _, info in self.ledger.evaluated:
             self.assertNotIn("defer_inventory_basis", info)
             self.assertEqual(info["reason"], "cordon_event_count_not_corroborated")
+
+    def test_draft_does_not_reintroduce_unusable_inventory(self):
+        from asrs_snapshot import evaluate_snapshot_candidates
+        from native_stop_recovery import reachability
+        from asrs_state import obligation_state
+        from snapshot_read_plan import snapshot_read_plan
+        from asrs_bounded import graded_decide
+        self.add("pods", "sample-rs-p", UNCLASSIFIED)
+        self.add("replicasets", "sample-rs", RS)
+        for candidate, _ in self.ledger.evaluated:
+            h = candidate.identity
+            cause, target = h.split("@", 1)
+            draft = dict(root_cause=cause, fault_object=target)
+            ev = evaluate_snapshot_candidates(self.ledger, [draft], None, {}, observable=True)
+            plan, action = snapshot_read_plan(ev, h, self.ledger, self.registry, set(), None,
+                "cdea", investigate_competitors=True, include_material_rivals=True,
+                multi_candidate=True, material_only=True)
+            self.assertIsNone(action)
+            status = obligation_state(*ev[0], plan)["conditions"]
+            for axis in "ML":
+                self.assertEqual(status[axis]["acquisition"], "no_validated_native_path")
+            gate = graded_decide(ev, proposed=h, format_valid=True, observable=True,
+                                 competition=plan["competition_gaps"])
+            self.assertEqual(gate["decision"], "abstain")
+            report = reachability(ev, h, self.ledger, self.registry, gate)
+            self.assertEqual(report["state"], "declared_native_path_limit")
+
+    def test_independent_scope_can_still_request_inventory(self):
+        self.add("pods", "sample-rs-p", UNCLASSIFIED)
+        self.add("replicasets", "sample-rs", RS)
+        self.add("pods", "peer-rs-p", POD.replace("sample", "peer"))
+        self.add("replicasets", "peer-rs", RS.replace("sample", "peer"))
+        self.assertIn("GetClusterConfiguration", self.tools())
+        for candidate, info in self.ledger.evaluated:
+            if candidate.identity.endswith("@app/sample"):
+                self.assertEqual(info["next_checks"], [])
 
     def test_guidance_requires_content_in_this_request(self):
         self.add("pods", "sample-rs-p", UNCLASSIFIED)
