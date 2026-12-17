@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event.before == '2bf88739a62dd99455e7b9b695f5cc6a020350fc' && !github.event.forced
+    if: github.event.before == 'ab2e71848fb6282e9c95a483958a3a54d1f5623b' && !github.event.forced
     strategy:
       fail-fast: false
       matrix:

@@ -56,7 +56,11 @@ def main():
               [REPAIR_MARKER in p for p in prompts], flush=True)
         assert len(events) == 1 and events[0]["review_phase"] == "deferred_qualified_alternative"
         assert len(prompts) == 7 and result["status"] != "accept" and not result["predictions"]
-        assert sum(s["action_type"] == "submit" for s in trace["steps"]) == 1
+        # A held Submit becomes the internal ReviewSubmission step. It must
+        # never survive as a terminal submit or be reissued by the reminder.
+        assert [s["action_type"] for s in trace["steps"]] == ["tool"]*3 + ["internal"] + ["invalid"]*3
+        assert trace["steps"][3]["action_name"] == "ReviewSubmission"
+        assert events[0]["draft"] == draft and events[0]["round"] == trace["steps"][3]["step_id"]
         first = json.JSONDecoder().raw_decode(prompts[4].split("## ASRS diagnostic feedback\n")[1])[0]
         retry = json.JSONDecoder().raw_decode(prompts[5].split(REPAIR_MARKER+"\n")[1])[0]
         assert first["qualified_candidate"] == retry["prior_qualified_candidate"]
