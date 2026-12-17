@@ -196,6 +196,13 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
         batch = info.get("advisor_read_batch")
         together = bool(batch or info.get("all_next_checks_required"))
         offers=batch or info.get("next_checks", [])
+        # Keep the ordinary ReplicaSet binding and any other candidate's
+        # independent inventory request. ASRS can still test an actual draft.
+        if (info.get("validator") == "snapshot_scheduling" and not batch
+                and info.get("defer_inventory_basis") is not None
+                and len(offers) == 1 and offers[0].get("tool") == "GetClusterConfiguration"
+                and offers[0].get("basis") == info["defer_inventory_basis"]):
+            continue
         declared=condition_targets(info)
         identity_discovery=False
         if ("advisor_read_alternatives" not in info and not offers

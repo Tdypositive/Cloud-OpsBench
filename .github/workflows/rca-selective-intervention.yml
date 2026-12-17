@@ -1,0 +1,49 @@
+name: Offline CDEA intervention and ASRS first transitions
+on:
+  push:
+    branches: [research/rca-cdea-feedback-2026-12-16]
+    paths: ['.github/workflows/rca-selective-intervention.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.run_attempt == 1 && github.event.before == 'b936698d17d0d471efff14e1a895f5eb53140b7d' && !github.event.forced
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [regression, intervention, placement]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/preflight
+      AUDIT: research/rca_evidence/audits
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify unchanged native code, data and labels
+        run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label golden-trajectory
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Test runtime and offline probes
+        if: matrix.check == 'regression'
+        run: |
+          python -m unittest discover -s research/rca_evidence/runtime
+          python -m unittest test_cdea_link_context test_cdea_node_history
+      - name: Compare frozen read sequences and hypothetical first transitions
+        if: matrix.check == 'intervention'
+        run: |
+          umask 077
+          python "$AUDIT/selective_intervention.py" > "$RUNNER_TEMP/frozen.jsonl"
+          python "$AUDIT/selective_intervention.py" "$RUNNER_TEMP/frozen.jsonl"
+      - name: Verify held joint constraints and isolated node history
+        if: matrix.check == 'placement'
+        run: |
+          umask 077
+          python "$AUDIT/placement_gate_probe.py" > "$RUNNER_TEMP/held.jsonl"
+          python "$AUDIT/placement_gate_probe.py" "$RUNNER_TEMP/held.jsonl"

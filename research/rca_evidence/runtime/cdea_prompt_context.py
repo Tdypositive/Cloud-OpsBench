@@ -45,10 +45,9 @@ def render_cdea_context(ledger,acquisition,*,compact=True):
     if placement is not None:
         blocks+=placement(),
     result="".join(blocks)
-    # The original guidance was present for any successful observed receipt,
-    # even if its pointer list was empty. Retain shared instructions then too.
-    observed=any(e["status"]=="observed" and not e.get("error") for e in ledger.entries)
-    if not compact or not (observed or result):
+    # A raw observation alone does not call for a generic comparison lesson.
+    # Keep the full guidance with any index, question or placement input.
+    if not compact or not result:
         return result
     candidate=GUIDANCE+result
     # On sparse evidence states the original single short instruction may

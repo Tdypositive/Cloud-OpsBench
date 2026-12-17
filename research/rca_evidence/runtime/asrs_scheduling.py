@@ -131,6 +131,25 @@ def check(tool, arguments, basis, support, challenge):
             "supports": support, "challenges": challenge}
 
 
+def defer_inventory_discovery(events, raw):
+    """Defer speculative inventory for a stable, unclassified Pod-level reason.
+
+    Keep explicit selector evidence, counted node restrictions (including
+    unfamiliar ones), mixed reasons and changing reports investigable.
+    This only affects advisory acquisition. It supplies no negative evidence.
+    """
+    if (not events or any(event != events[0] for event in events)
+            or displayed_values(raw, "Node-Selectors") != []):
+        return False
+    reasons = events[0]["restrictions"]
+    counts, _, unknown = event_counts(reasons)
+    if counts or len(unknown) != 1 or len(reasons) != 1:
+        return False
+    reason = unknown[0].strip()
+    return bool(re.match(r"^pod\s+\w", reason, re.I)
+                and not re.search(r"[,;]|\b\d+\b|\bnodes?\b", reason, re.I))
+
+
 def scheduling_conditions(ledger, proposal):
     cause, target = proposal["root_cause"], proposal["fault_object"]
     identity = f"{cause}@{target}"
@@ -179,6 +198,9 @@ def scheduling_conditions(ledger, proposal):
     rs_ref, rs = same_read(rs_reads)
     info["pod"] = name
     info["replicaset"] = replica
+    if (not any(e["tool"] == "GetClusterConfiguration" for e in ledger.entries)
+            and defer_inventory_discovery(pod["scheduler_events"], raw)):
+        info["defer_inventory_basis"] = pod_ref
     if not rs_reads:
         info["next_checks"] = [check("DescribeResource", {"resource_type": "replicaset",
                 "namespace": namespace, "name": replica}, pod_ref,
@@ -188,7 +210,8 @@ def scheduling_conditions(ledger, proposal):
         # Cluster inventory is independently admissible from this Pending Pod.
         # The Advisor can plan both necessary reads together; ASRS retains its
         # conservative sequential binding-first next_checks contract.
-        if not any(e["tool"] == "GetClusterConfiguration" for e in ledger.entries):
+        if ("defer_inventory_basis" not in info
+                and not any(e["tool"] == "GetClusterConfiguration" for e in ledger.entries)):
             info["advisor_read_batch"] = info["next_checks"] + [check(
                 "GetClusterConfiguration", {}, pod_ref,
                 "The captured node inventory corroborates the scheduler event domain.",
