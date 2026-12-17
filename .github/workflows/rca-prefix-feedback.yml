@@ -2,7 +2,7 @@ name: Offline CDEA prefix feedback
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
-    paths: ['.github/workflows/rca-prefix-feedback.yml', 'research/rca_evidence/audits/intervention_feedback_audit.py']
+    paths: ['.github/workflows/rca-prefix-feedback.yml', 'research/rca_evidence/audits/intervention_feedback_audit.py', 'research/rca_evidence/audits/summarize_prefix_feedback.py']
 permissions:
   contents: read
 jobs:
