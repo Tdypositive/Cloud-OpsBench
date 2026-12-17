@@ -77,6 +77,8 @@ def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, order="PSY
         "B": ("GetResources", dict(namespace="example", resource_type="pods", output_wide=True), wide),
         "L": ("GetResources", dict(namespace="example", resource_type="pods", show_labels=True), labelled),
         "D": ("DescribeResource", dict(namespace="example", resource_type="services", name="sample"), NAMED),
+        "E": ("GetResources", dict(namespace="example", resource_type="ep"),
+              overrides.pop("endpoints", "NAME ENDPOINTS AGE\nsample <none> 2m")),
         "P": ("GetResources", dict(namespace="example", resource_type="pod"), pods),
         "S": ("GetResources", dict(namespace="example", resource_type="svc"), services),
         "Y": ("GetAppYAML", dict(app_name="sample"), config),
@@ -99,6 +101,41 @@ def fixture(config=CONFIG, services=SERVICES, pods=PODS, remaining=9, order="PSY
 
 
 class TestRoute(unittest.TestCase):
+    def test_endpoint_anchor_preserves_all_three_original_refs(self):
+        for order in permutations("PEY"):
+            e, calls, env = fixture(order=order)
+            self.assertEqual(discovery(e.ledger, e.registry)[2], [1, 2, 3])
+            self.assertFalse(e.ledger.state["H"])
+            with env:
+                acquisition(e)
+            self.assertEqual(calls, ["services", "deployments", "pods", "replicasets"])
+            self.assertEqual(e.records[0]["selected_basis"]["basis_refs"], [1, 2, 3])
+            self.assertEqual(e.ledger.state["V"][SELECTOR+"@app/sample"]["L"], "supported")
+
+    def test_missing_or_nonempty_endpoints_do_not_open_discovery(self):
+        for data in ("peer <none> 1m", "sample 10.1.1.1:80 2m", "sample <none> ?",
+                     "sample <none> 2m\nsample <none> 2m"):
+            e, _, _ = fixture(order="PYE", endpoints="NAME ENDPOINTS AGE\n"+data)
+            self.assertIsNone(discovery(e.ledger, e.registry))
+        for order in ("PEEY", "PXEY", "PSEY", "PE", "EY"):
+            e, _, _ = fixture(order=order, services=SERVICES.replace("sample", "other"))
+            self.assertIsNone(discovery(e.ledger, e.registry))
+
+    def test_endpoint_anchor_stops_when_details_disagree(self):
+        for raw in (SERVICE.replace("<none>", "10.1.1.1:80"),
+                    SERVICE.replace("track=old", "track=new"), SERVICE.replace("Endpoints:", "Other:")):
+            e, calls, env = fixture(order="PEY", service_response=raw)
+            with env:
+                acquisition(e)
+            self.assertEqual(calls, ["services"])
+            self.assertFalse(any(v["M"] == "supported" for v in e.ledger.state["V"].values()))
+
+    def test_endpoint_alone_cannot_resolve_ambiguous_or_aligned_templates(self):
+        e, _, _ = fixture(order="PEY", config=CONFIG.replace(", track: old", ""))
+        self.assertIsNone(discovery(e.ledger, e.registry))
+        e, _, _ = fixture(order="YWPE", endpoints="NAME ENDPOINTS AGE\nsample <none> 1m\nsecond <none> 1m")
+        self.assertIsNone(discovery(e.ledger, e.registry))
+
     def test_local_read_chain_enters_next_context(self):
         e, calls, env = fixture()
         self.assertFalse(e.ledger.state["H"])

@@ -265,7 +265,7 @@ def declared_named_target(ledger, service, app, pod_labels):
 
 
 
-def endpoint_inventory_context(ledger, app, service):
+def endpoint_inventory_context(ledger, app, service=None):
     """Reuse a displayed endpoint value for context, never for an L finding.
 
     Only the availability column is requested. Keep the actual list refs,
@@ -305,7 +305,7 @@ def endpoint_inventory_context(ledger, app, service):
     value, = values
     # A different, complete address set on the Service calls for a fresh
     # check. An IP without a port is not a resolved endpoint address.
-    displayed = top_field(service, "Endpoints")
+    displayed = top_field(service, "Endpoints") if service is not None else None
     if ((displayed == "<none>" and value != "<none>") or
             (endpoint_list(displayed) and set(endpoint_list(displayed)) != set(endpoint_list(value)))):
         return None

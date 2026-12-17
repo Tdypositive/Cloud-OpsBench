@@ -95,6 +95,28 @@ def _manifest(ledger, name):
     return entry["step"]
 
 
+SERVICE_KINDS = {"service", "services", "svc"}
+ENDPOINT_KINDS = {"endpoint", "endpoints", "ep"}
+
+
+def _route_reads(ledger, kinds):
+    return [e for e in ledger.entries if e["tool"] == "GetResources"
+            and resource_type(e["args"]) in kinds
+            and e["args"].get("namespace") == ledger.namespace]
+
+
+def _empty_endpoint_anchor(ledger, name):
+    """Nominate a detail read only. Never use an endpoint as Service identity."""
+    from asrs_workload import endpoint_inventory_context
+    rows = _route_reads(ledger, ENDPOINT_KINDS)
+    if len(rows) != 1 or rows[0]["step"] <= 0:
+        return None
+    context = endpoint_inventory_context(ledger, name)
+    if context and context["displayed_value"] == "empty":
+        return rows[0]["step"]
+    return None
+
+
 def discovery(ledger, registry):
     """Only a fresh member of the three required observations can open this path."""
     entries = ledger.entries
@@ -114,15 +136,20 @@ def discovery(ledger, registry):
                 and resource_type(e["args"]) in kinds and e["args"].get("namespace") == ns
                 and not e["args"].get("label_selector") and not e["args"].get("name")]
 
-    services = tables({"service", "svc", "services"})
+    services = tables(SERVICE_KINDS)
+    # Never bypass an existing Service inventory that is ambiguous,
+    # filtered, missing the target, or inconsistent with the manifest.
+    fallback = not _route_reads(ledger, SERVICE_KINDS)
+    if fallback:
+        services = tables(ENDPOINT_KINDS)
     pods = tables({"pods"})
     if (len(services) != 1 or len(pods) != 1 or pods[0]["status"] != "observed"
             or pods[0].get("error") or not inventory(ledger.raw(pods[0]["step"]))):
         return None
-    service_ref, pod_ref = services[0]["step"], pods[0]["step"]
+    anchor_ref, pod_ref = services[0]["step"], pods[0]["step"]
     if last["tool"] == "GetAppYAML":
         names = [last["args"].get("app_name")]
-    elif last["step"] in (service_ref, pod_ref):
+    elif last["step"] in (anchor_ref, pod_ref):
         names = [m["name"] for ref, m in ledger.facts("manifest") if ref > 0]
     else:
         return None
@@ -132,7 +159,9 @@ def discovery(ledger, registry):
         if not isinstance(name, str) or not re.fullmatch(RESOURCE_NAME, name):
             continue
         ref = _manifest(ledger, name)
-        if (ref is None or service_ref not in direct_route_refs(ledger, name, rows)
+        anchored = (_empty_endpoint_anchor(ledger, name) == anchor_ref if fallback
+                    else anchor_ref in direct_route_refs(ledger, name, rows))
+        if (ref is None or not anchored
                 or any(e["tool"] == "DescribeResource" and e["args"].get("namespace") == ns
                        and e["args"].get("name") == name
                        and resource_type(e["args"]) in {"service", "svc", "services", "deployments"}
@@ -144,12 +173,12 @@ def discovery(ledger, registry):
         return None
     name, manifest_ref = options[0]
     offer = dict(tool="DescribeResource", arguments=dict(resource_type="services", namespace=ns, name=name),
-                 basis=service_ref, supports="The captured Service repeats the displayed route discrepancy.",
+                 basis=anchor_ref, supports="The captured Service repeats the displayed route discrepancy.",
                  challenges="The actual Service may differ from the manifest.")
     wire, _ = select_check([offer], ledger, registry)
     if not wire:
         return None
-    refs = sorted([manifest_ref, service_ref, pod_ref])
+    refs = sorted([manifest_ref, anchor_ref, pod_ref])
     check = Check(ROLE, wire["tool"], wire["arguments"], evidence_refs=tuple(refs))
     group = frozenset({check.signature})
     return ("Check the displayed Service route against the observed template.",
@@ -191,6 +220,10 @@ def finish(engine, read, remaining_models):
         return
     expected = discrepancy(ledger.raw(manifest_ref), ledger.namespace, name)
     raw = ledger.raw(entry["step"])
+    if not _route_reads(ledger, SERVICE_KINDS):
+        if (_empty_endpoint_anchor(ledger, name) is None
+                or top_field(raw, "Endpoints") not in ("", "<none>")):
+            return
     if _matches(raw, ledger.namespace, name, expected):
         _bind(engine, name, raw, remaining_models, include_deployment=True)
 
