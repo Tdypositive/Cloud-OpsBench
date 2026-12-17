@@ -30,7 +30,12 @@ def probe(ledger):
             if changes:
                 return [dict(ref=None, reconstruction_mismatch=changes)]
             continue
-        results.append(dict(ref=ref, changes=changes))
+        entry = next(e for e in ledger.entries if e["step"] == ref)
+        results.append(dict(ref=ref, tool=entry["tool"], args=entry["args"], changes=changes,
+                            lost_verified=sum(x["before"] in ("supported","refuted") and
+                                              x["after"] not in ("supported","refuted") for x in changes),
+                            polarity_reversal=sum({x["before"],x["after"]} == {"supported","refuted"}
+                                                  for x in changes)))
     return results
 
 
