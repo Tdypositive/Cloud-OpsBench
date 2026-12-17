@@ -39,6 +39,8 @@ jobs:
                       counts["displayed_ref"] += action["ref"] in frame["displayed_refs"]
           print(json.dumps(counts, sort_keys=True))
           PY
+      - name: Stratify actual interventions by native progress
+        run: python research/rca_evidence/audits/summarize_prefix_feedback.py "$RUNNER_TEMP/feedback.jsonl"
       - uses: actions/upload-artifact@v4
         with:
           name: prefix-feedback-audit
