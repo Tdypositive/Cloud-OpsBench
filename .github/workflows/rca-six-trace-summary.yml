@@ -1,0 +1,47 @@
+name: Offline selective six receipt summary
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-six-trace-summary.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    if: github.event.before == '86184cb4a035ea0dbd4fd6550b7ec2a3848c9e85' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50043977224'
+          name: selective-six-encrypted
+      - env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg > "$RUNNER_TEMP/six.tar" 3<<<"$PASS"
+      - run: |
+          python - <<'PY'
+          import tarfile,json,os,re,collections
+          with tarfile.open(os.environ["RUNNER_TEMP"]+"/six.tar") as t:
+              def read(p):return json.load(t.extractfile(p))
+              def safe(x):return x if isinstance(x,str) and re.fullmatch('[a-zA-Z0-9_./-]{1,90}',x) else '?'
+              for p in t.getnames():
+                  if not p.endswith('/result.json') or '/native_' not in p:continue
+                  d=p[:-11]
+                  r=read(p)
+                  if 'predictions' not in r:continue
+                  h=r['predictions'][0]
+                  print("PRED",safe(d),safe(h.get('root_cause')),safe(h.get('fault_object')))
+                  steps=read(d+'trace.json')['steps']
+                  print('PATH',[(s['step_id'],safe(s.get('action_name') or s.get('action_type')),safe((s.get('action_input') or {}).get('resource_type')) if isinstance(s.get('action_input'),dict) else '-') for s in steps])
+                  if not r.get('online_evidence'):continue
+                  a=r['online_evidence']['state']['A']
+                  entries=read(d+'ledger.json')
+                  for e in entries:
+                      ref=e['step']
+                      item=next((v for v in a if v['ref']==ref),{})
+                      print('READ',ref,safe(e['tool']),safe(e['args'].get('resource_type') or e['args'].get('app_name') or e['args'].get('name')),safe(e['status']),safe(item.get('effect',{}).get('outcome')))
+                  print('MODES',collections.Counter(safe(x.get('mode')) for x in r['online_evidence']['frames']))
+          PY
