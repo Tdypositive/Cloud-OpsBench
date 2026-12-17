@@ -13,7 +13,7 @@ def probe(ledger):
     targets = {a["ref"] for a in ledger.actions if a["ref"] < 0
                and a["effect"]["outcome"] == "no_tracked_diagnostic_effect"}
     results = []
-    for ref in sorted(targets):
+    for ref in [None] + sorted(targets):
         reduced = rc.OnlineLedger(ledger.namespace)
         for e in ledger.entries:
             if e["step"] == ref:
@@ -26,6 +26,10 @@ def probe(ledger):
         changes = [dict(candidate=h, axis=k, before=baseline.get((h,k)),
                         after=after.get((h,k))) for h,k in sorted(baseline.keys() | after.keys())
                    if baseline.get((h,k)) != after.get((h,k))]
+        if ref is None:
+            if changes:
+                return [dict(ref=None, reconstruction_mismatch=changes)]
+            continue
         results.append(dict(ref=ref, changes=changes))
     return results
 
