@@ -6,7 +6,7 @@ from native_semantic_acquisition import alert_comparison_context
 from asrs_snapshot import evaluate_snapshot_candidates
 from cdea_route_inventory import add_missing_route_candidates
 from cdea_diagnostic_goals import diagnostic_questions
-from cdea_stagnation import HandoffLifecycle, scoped_stalls, synthesis_handoff
+from cdea_stagnation import StalledReadFeedback, HandoffLifecycle, scoped_stalls, synthesis_handoff
 from native_progress import QUESTION_FIELDS, question_key
 from evidence_ledger import EvidenceLedger
 from incident_path_witness import directed_paths
@@ -102,6 +102,7 @@ class OnlineLedger(EvidenceLedger):
         self.repeated_matrices = set()
         self.delivered_synthesis = set()
         self.handoff_lifecycle = HandoffLifecycle()
+        self.stalled_feedback = StalledReadFeedback()
         from semantic_fact_state import TentativeState
         self.tentative = TentativeState()
         self.candidate_catalog = candidate_catalog
@@ -417,6 +418,13 @@ class OnlineLedger(EvidenceLedger):
             elif mode == "pause_unchanged":
                 handoff = synthesis_handoff(comparisons, stalled, usable_refs(self), self.evaluated,
                                             self.delivered_synthesis, facts=self.state["F"])
+            feedback = self.stalled_feedback.update(
+                self.handoff_lifecycle, comparisons, stalled, visible, self.evaluated, recent,
+                eligible=(request_step is not None and mode == "pause_unchanged"
+                          and not handoff and not recovery and not self.state["conflicts"]
+                          and not self.state.get("conflicting_pods")))
+            if feedback:
+                summary["stalled_read_feedback"] = feedback
             if handoff is not None:
                 summary["synthesis_handoff"] = handoff
             body = MARKER + json.dumps(summary, separators=(",",":"))

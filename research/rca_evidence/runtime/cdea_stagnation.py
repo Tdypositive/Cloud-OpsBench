@@ -254,3 +254,47 @@ class HandoffLifecycle:
                 state = "native_response_unclassified"
             self.records[key] = state
             self.events.append(dict(step=step_id, id=self._ref(key), state=state))
+
+
+class StalledReadFeedback:
+    """One receipt-specific reminder per unchanged, already delivered comparison."""
+
+    def __init__(self):
+        self.previous = None
+        self.sent = set()
+
+    def update(self, life, questions, stalled, observed, evaluated, recent, *, eligible):
+        previous, self.previous = self.previous, None
+        if not eligible or len(recent) != 1 or len(stalled) != 1:
+            return
+        action, = recent
+        effect = action["effect"]
+        outcome = effect["outcome"]
+        if (action["ref"] <= 0 or effect.get("conflicts") or effect.get("lost")
+                or outcome not in {"no_tracked_diagnostic_effect", "unavailable"}
+                or (outcome != "unavailable" and action["ref"] not in observed)):
+            return
+        rows = _handoff_rows(questions, stalled, observed, evaluated)
+        if len(rows) != 1:
+            return
+        (key, row), = rows.items()
+        missing = row["unavailable_in_validated_planner"]
+        if not isinstance(missing, dict) or not missing:
+            return
+        keys = tuple(life._record_key(key, row))
+        if not all(life.records.get(k) == "native_response_gap_not_resolved_by_protocol" for k in keys):
+            return
+        identity = (key, tuple(sorted(missing)))
+        if identity in self.sent:
+            return
+        read = dict(step=action["ref"], tool=action["tool"], outcome=outcome)
+        if not previous or previous[0] != identity or previous[1]["step"] >= read["step"]:
+            self.previous = identity, read
+            return
+        self.sent.add(identity)
+        return dict(scope=row["scope"], checks=[previous[1], read], unresolved=sorted(missing),
+                    task="These checks left the comparison unchanged. Unavailable data exclude nothing. "
+                         "Compare the strongest competing locations and mechanisms using the cited evidence. "
+                         "Before another read, identify a result it can measure that would change that comparison "
+                         "or a separate evidence-backed question. Otherwise synthesize the existing evidence "
+                         "and its limits. Keep the original action protocol.")

@@ -1,0 +1,37 @@
+name: Verify CDEA feedback on recorded native requests
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-stalled-feedback.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    if: github.event.before == '7f315a87854f576c1320a0d8f6118c72d1d60fbc' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check unchanged inputs and regression suite
+        run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label golden-trajectory
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s research/rca_evidence/runtime
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50043977224'
+          name: selective-six-encrypted
+      - env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg > "$RUNNER_TEMP/six.tar" 3<<<"$PASS"
+      - name: Stop at the first changed request
+        run: PYTHONPATH=research/rca_evidence/runtime python research/rca_evidence/audits/replay_stalled_feedback.py "$RUNNER_TEMP/six.tar"
