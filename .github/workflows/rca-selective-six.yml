@@ -1,0 +1,75 @@
+name: Frozen selective six native diagnoses
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-selective-six.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: rca-continuous-20261214-1953
+  cancel-in-progress: false
+jobs:
+  pairs:
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '5f55a2a6fc0c9a539d1eaee2347e81b69d9456b2' && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 160
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50041550921'
+          name: selective-paired-frozen-plan
+          path: ${{ runner.temp }}/pair
+      - name: Verify frozen inputs
+        run: |
+          cp research/rca_evidence/preflight/selective_six.py "$RUNNER_TEMP/launcher.py"
+          git checkout --detach 5f55a2a6fc0c9a539d1eaee2347e81b69d9456b2
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt
+          echo "PYTHONPATH=$PWD/research/rca_evidence/runtime" >> "$GITHUB_ENV"
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$RUNNER_TEMP/pair/plan.json"
+      - name: Confirm encryption
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test "${#PASS}" -ge 16
+          echo test | gpg --batch --pinentry-mode loopback --passphrase-fd 3 -c -o "$RUNNER_TEMP/test.gpg" 3<<<"$PASS"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d "$RUNNER_TEMP/test.gpg" 3<<<"$PASS" | grep -qx test
+      - name: Run six frozen assignments with cumulative reservations
+        env:
+          JOURNAL_TOKEN: ${{ github.token }}
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          RCA_CAPTURE_MODEL_PROMPTS: '1'
+        run: |
+          umask 077
+          python -u "$RUNNER_TEMP/launcher.py" launch
+      - name: Encrypt complete or partial traces
+        if: always()
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          cd "$RUNNER_TEMP"
+          if test -d diagnoses; then
+            test "${#PASS}" -ge 16
+            tar czf - diagnoses | gpg --batch --pinentry-mode loopback --passphrase-fd 3 --cipher-algo AES256 -c -o six.tar.gz.gpg 3<<<"$PASS"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selective-six-encrypted
+          path: ${{ runner.temp }}/six.tar.gz.gpg
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Official offline evaluation
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/diagnoses/plan.json"; then python "$RUNNER_TEMP/launcher.py" score; fi
