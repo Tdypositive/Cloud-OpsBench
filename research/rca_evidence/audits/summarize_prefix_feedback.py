@@ -24,6 +24,12 @@ def summarize(rows):
                     a["effect"]["outcome"] == "no_tracked_diagnostic_effect" for a in automatic)
                 for a in automatic:
                     c["automatic"] += 1
+                    c["tool_effect:" + a["tool"] + ":" + a["effect"]["outcome"]] += 1
+                for i, a in enumerate(automatic):
+                    if a["effect"]["outcome"] == "no_tracked_diagnostic_effect":
+                        later = automatic[i+1:]
+                        c["no_effect_position:" + a["tool"] + ":" + ("followed_by_progress" if any(x["effect"]["outcome"] != "no_tracked_diagnostic_effect" for x in later) else "no_later_progress")] += 1
+                for a in automatic:
                     c["automatic_after:" + native + ":" + a["effect"]["outcome"]] += 1
     return groups
 
