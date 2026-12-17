@@ -17,7 +17,7 @@ jobs:
       github.ref == 'refs/heads/research/rca-evidence-validation-2026-12-14' &&
       github.actor_id == '150166460' &&
       github.run_attempt == 1 &&
-      github.event.before == 'cb99745c4d59ca10acb2b4bd59c8dc1993cfdba9' &&
+      github.event.before == '7ad3fc4febb77ee71595107eaa3da1e66de18fd3' &&
       !github.event.forced && !github.event.created && !github.event.deleted
     permissions:
       contents: write
@@ -30,7 +30,7 @@ jobs:
       OPENAI_API_KEY: ''
       DASHSCOPE_API_KEY: ''
       FROZEN: b02d4f0da77a4efb2886eb9162bc2887e41c0b55
-      BASE: cb99745c4d59ca10acb2b4bd59c8dc1993cfdba9
+      BASE: 7ad3fc4febb77ee71595107eaa3da1e66de18fd3
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12.11'
-      - name: Verify exact B1 parent, B1 proof inputs, and pinned b02d dependencies
+      - name: Verify exact failed-no-call B2 parent, B1 proof inputs, and pinned b02d dependencies
         shell: bash
         run: |
           set -euo pipefail
@@ -59,8 +59,8 @@ jobs:
           dir="$GITHUB_WORKSPACE/release/research/rca_evidence/preflight"
           echo 'e026ff7c13f1738be97644969e067ee0c8f335d288a0850b291f3ddde93ff881  r1_native_wheels.lock' | (cd "$dir" && sha256sum -c -)
           (cd "$dir" && sha256sum -c - <<'RCA_REVIEWED_SOURCES'
-          e34864c6a3985ab865c69374c833c7b548b8a483f3eb8d9271415daadaf04752  r1_b2_authority.py
-          f72c82735e914ea44297b5d19538df5db6a9f690e4b247cd61f357f49bf3a226  r1_b2_entry.py
+          0059d7c696521f7544e6cb9e1a57b40c63eafea81ea84a52c191cc3acb0f17cb  r1_b2_authority.py
+          8da8d5b11698f58b0091f78e90f2d717ed66dcb21800e157f906f6eb29864ed7  r1_b2_entry.py
           16fb7fb74414836dd422c7e3084121f2e62eb09f5277683e201c57fbb59cf6c0  r1_b2_wire.py
           c70f4f70fb32fe4dc5128888b647a42f94bd6d9bc521f2a42c875ae38a53fa03  r1_practical_preflight.py
           a6196cd6b4fed9962cf327a779d03bf17fc9a79fd7b25b6e164b5f7ef87b8800  r1_ruleset_proof.py
@@ -100,9 +100,27 @@ jobs:
           CDEA_LEDGER_TOKEN: ${{ github.token }}
           CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
         run: '"$R1_PY" -P "$R1_ENTRY" live --plan "$R1_PLAN" --out "$R1_OUT"'
+      - name: Check whether a run trace and budget summary exist
+        id: output_state
+        if: always() && steps.live.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "$R1_OUT/runs/plan.json" ]]; then
+            echo archive_ready=true >> "$GITHUB_OUTPUT"
+          else
+            echo archive_ready=false >> "$GITHUB_OUTPUT"
+            echo 'No experiment trace was created; no archive will be produced.'
+          fi
+          if [[ -f "$R1_OUT/budget-summary.json" ]]; then
+            echo score_ready=true >> "$GITHUB_OUTPUT"
+          else
+            echo score_ready=false >> "$GITHUB_OUTPUT"
+            echo 'No confirmed budget summary is available; official scoring will not run.'
+          fi
       - name: Encrypt available completed or interrupted traces
         id: archive
-        if: always() && steps.live.outcome != 'skipped'
+        if: always() && steps.output_state.outputs.archive_ready == 'true'
         env:
           RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
         run: '"$R1_PY" -P "$R1_ENTRY" archive --plan "$R1_PLAN" --out "$R1_OUT"'
@@ -118,7 +136,7 @@ jobs:
           retention-days: 90
       - name: Score completed arms only with unchanged official evaluator
         id: report
-        if: always() && steps.archive.outcome == 'success'
+        if: always() && steps.archive.outcome == 'success' && steps.output_state.outputs.score_ready == 'true'
         run: '"$R1_PY" -P "$R1_ENTRY" report --plan "$R1_PLAN" --out "$R1_OUT"'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.report.outcome == 'success'

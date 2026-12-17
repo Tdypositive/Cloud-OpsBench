@@ -1,7 +1,7 @@
 """GitHub-authenticated first-only R1 release on the reviewed protected ref.
 
 The repository owner/installing reviewer is trusted, not an adversary. The
-single exact B2 tree must be independently compared before advancing B1.
+single corrected release tree must be independently compared before advancing B2.
 Workflow cannot pin its own SHA in itself; authenticated event and API bind
 that SHA after publication, and the exact reviewed path list is immutable.
 """
@@ -15,7 +15,11 @@ from r1_practical_preflight import (API, BRANCH, DETAIL, EFFECTIVE, REF, REPO, R
                                     Read, administrator_digest, validate_current)
 from route_cdea_live_guard import Denied
 
-BASE="cb99745c4d59ca10acb2b4bd59c8dc1993cfdba9"
+BASE="7ad3fc4febb77ee71595107eaa3da1e66de18fd3"
+PROOF_B1="cb99745c4d59ca10acb2b4bd59c8dc1993cfdba9"
+PRIOR_NO_CALL_RUN=50025756296
+PRIOR_NO_CALL_JOB=154210396897
+PRIOR_NO_CALL_TREE="cc2542d69ba1b73177921e6fc30b64acca309d9c"
 ACTOR=("Tdypositive",150166460,"User")
 REPO_ID=1476935458
 WORKFLOW=".github/workflows/rca-r1-conservative-first-release.yml"
@@ -26,7 +30,7 @@ PLAN_ARTIFACT_DIGEST="sha256:6740b46ca6457952b0db189dc8e8bbe2c9bcab6191c3102254d
 PLAN_REPORT_SHA256="262274fee8789480fa16d49cc88828fdd7914e81886c54d008163fb6c45ac7fd"
 POLICY="52c38b8479816c47c236c6defc988c21f833b9082b1df9ae808bb36f4bf376e6"
 THREAT_MODEL="concurrent_or_accidental_git_update_trusted_admin"
-PATHS=tuple([".github/workflows/rca-r1-conservative-first-release.yml","research/rca_evidence/preflight/r1_b2_authority.py","research/rca_evidence/preflight/r1_b2_entry.py","research/rca_evidence/preflight/r1_b2_wire.py","research/rca_evidence/preflight/r1_practical_preflight.py","research/rca_evidence/preflight/r1_ruleset_proof.py","research/rca_evidence/preflight/r1_ruleset_proof_v2.py","research/rca_evidence/preflight/r1_terminal_history.py","research/rca_evidence/preflight/stage_r1_terminal.py"])
+PATHS=tuple([".github/workflows/rca-r1-conservative-first-release.yml","research/rca_evidence/preflight/r1_b2_authority.py","research/rca_evidence/preflight/r1_b2_entry.py"])
 ADMIN={
 "id":29790445,"target":"branch","source_type":"Repository","source":"Tdypositive/Cloud-OpsBench",
 "name":"RCA experiment ledger linear history","enforcement":"active","bypass_actors":[],
@@ -106,12 +110,39 @@ class Authority:
         commit=self.get_full("/commits/"+self.head)
         h.require(commit.get("sha")==self.head and [p["sha"] for p in commit["parents"]]==[BASE])
         seen=tuple(sorted(p["filename"] for p in commit["files"]))
-        h.require(seen==PATHS and all(p["status"]=="added" for p in commit["files"]))
-        pre=self.get_full("/commits/"+BASE)
-        h.require(pre.get("sha")==BASE and [p["sha"] for p in pre["parents"]]==[h.SOURCE] and
+        h.require(seen==PATHS and all(p["status"]=="modified" for p in commit["files"]))
+        previous_tree=self.get_full("/commits/"+BASE)
+        h.require(previous_tree.get("sha")==BASE and
+                  [p["sha"] for p in previous_tree["parents"]]==[PROOF_B1] and
+                  previous_tree["commit"]["tree"]["sha"]==PRIOR_NO_CALL_TREE)
+        dead=self.get_full("/actions/runs/"+str(PRIOR_NO_CALL_RUN))
+        h.require(dead.get("id")==PRIOR_NO_CALL_RUN and dead.get("head_sha")==BASE and
+                  dead.get("status")=="completed" and dead.get("conclusion")=="failure" and
+                  dead.get("run_attempt")==1 and dead.get("event")=="push" and dead.get("path")==WORKFLOW and
+                  is_actor(dead.get("actor")) and is_repo(dead.get("repository")))
+        closed=self.get_full("/actions/runs/"+str(PRIOR_NO_CALL_RUN)+"/jobs?filter=latest&per_page=100")
+        h.require(closed.get("total_count")==1 and len(closed["jobs"])==1)
+        job=closed["jobs"][0]
+        h.require(job.get("id")==PRIOR_NO_CALL_JOB and job.get("run_id")==PRIOR_NO_CALL_RUN and
+                  job.get("status")=="completed" and job.get("conclusion")=="failure" and
+                  job.get("name")=="guarded-r1")
+        relevant={
+            "Authenticate exact launch, live branch protections, untouched ledger and B1 proof":"success",
+            "Execute exactly the frozen four arms with durable per-request 30M journal":"failure",
+            "Score completed arms only with unchanged official evaluator":"skipped",
+        }
+        # GitHub lists both same-named checkout and post-checkout steps.
+        for name, result in relevant.items():
+            h.require([s.get("conclusion") for s in job["steps"] if s.get("name")==name]==[result])
+        old_artifacts=self.get_full("/actions/runs/"+str(PRIOR_NO_CALL_RUN)+"/artifacts?per_page=100")
+        h.require(old_artifacts.get("total_count")==0 and old_artifacts["artifacts"]==[])
+        # A live election also demands the exact pre-B2 ledger bytes, so neither
+        # a prior claim nor any risk from an uncertain provider call can be erased.
+        pre=self.get_full("/commits/"+PROOF_B1)
+        h.require(pre.get("sha")==PROOF_B1 and [p["sha"] for p in pre["parents"]]==[h.SOURCE] and
                   pre["commit"]["tree"]["sha"]=="5909883ef07958cca71529a72ee45ebf2b84a15f")
         earlier=self.get_full("/actions/runs/"+str(PLAN_RUN))
-        h.require(earlier.get("id")==PLAN_RUN and earlier.get("head_sha")==BASE and
+        h.require(earlier.get("id")==PLAN_RUN and earlier.get("head_sha")==PROOF_B1 and
                   earlier.get("status")=="completed" and earlier.get("conclusion")=="success" and
                   earlier.get("event")=="push" and earlier.get("run_attempt")==1 and
                   earlier.get("path")==".github/workflows/rca-r1-native-zero-fee-preflight.yml" and
@@ -128,5 +159,5 @@ class Authority:
                   artifact.get("name")=="first-r1-native-zero-fee-proof" and
                   artifact.get("digest")==PLAN_ARTIFACT_DIGEST and artifact.get("expired") is False and
                   artifact.get("workflow_run",{}).get("id")==PLAN_RUN and
-                  artifact["workflow_run"].get("head_sha")==BASE)
+                  artifact["workflow_run"].get("head_sha")==PROOF_B1)
         self.verify_rule()

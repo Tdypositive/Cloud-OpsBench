@@ -119,13 +119,14 @@ def main():
         shared.ready()
         h.require((out/"encryption-proof").read_text()==h.digest(anchor)+"\n")
         if args.mode=="verify":
-            with (out/"verified-preflight.json").open("x") as stream:
+            with (out/"verified-preflight-receipt.json").open("x") as stream:
                 json.dump(marker(anchor),stream,sort_keys=True)
             print(json.dumps(dict(anchor,preflight="verified",provider_calls=0,ledger_writes=0)))
             return
-        h.require(app.read(out/"verified-preflight.json")==marker(anchor))
+        h.require(app.read(out/"verified-preflight-receipt.json")==marker(anchor))
         # The existing guarded execute has its own exact, separately minimized marker.
-        # This private in-job marker is produced only after a second authenticated preflight.
+        # This different exclusive file is created once after the immutable
+        # richer receipt was validated. Neither is overwritten or created early.
         app.write(out/"verified-preflight.json",dict(anchor,encryption_round_trip=True,
                                                    prior_claim=False,provider_calls=0))
         key=app.require_key("CDEA_PROVIDER_SECRET")
