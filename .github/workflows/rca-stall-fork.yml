@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pairs:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '6c51e83c3f33c344a199f8fbe4dba123529882a7' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '0120aa64cf0fcad142c8105550b5de17fedfde43' && !github.event.forced
     runs-on: ubuntu-24.04
     timeout-minutes: 160
     env:
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 5
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.11'
