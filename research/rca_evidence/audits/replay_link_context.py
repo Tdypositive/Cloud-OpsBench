@@ -54,7 +54,7 @@ def native_step(ref, row):
                   raw, row.get("error"))
 
 
-def replay(rows, registry, namespace, enabled):
+def replay(rows, registry, namespace, enabled, *, observe=None):
     def dispatch(tool, args):
         with redirect_stdout(StringIO()):
             raw = registry[tool]._run(**args)
@@ -81,6 +81,8 @@ def replay(rows, registry, namespace, enabled):
             frames.append(dict(prefix=ref, mode=previous["mode"], context=link_context(ledger),
                                displayed_refs=[int(x) for x in re.findall(r'"receipt":(-\d+)\b', prompt)],
                                visible_candidates=[h for h in ledger.state["H"] if h in prompt+view]))
+    if observe is not None:
+        observe(ledger)
     probes = {}
     for identity in frames[-1]["context"]["findings"]:
         cause, target = identity.split("@", 1)

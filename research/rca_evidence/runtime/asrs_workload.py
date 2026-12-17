@@ -265,6 +265,54 @@ def declared_named_target(ledger, service, app, pod_labels):
 
 
 
+def endpoint_inventory_context(ledger, app, service):
+    """Reuse a displayed endpoint value for context, never for an L finding.
+
+    Only the availability column is requested. Keep the actual list refs,
+    including their original AGE fields. Missing rows carry no information.
+    """
+    from cdea_backend_routes import endpoint_list
+    from observation_helpers import RESOURCE_NAME
+    refs, values = [], set()
+    for e in ledger.entries:
+        a = e["args"]
+        if (e["tool"] != "GetResources" or a.get("namespace") != ledger.namespace
+                or a.get("resource_type") not in {"endpoint", "endpoints", "ep"}
+                or a.get("name")):
+            continue
+        if (e["status"] != "observed" or e.get("error") or not e["step"]
+                or set(a) - {"namespace", "resource_type", "name", "label_selector", "output_wide", "show_labels"}
+                or any(a.get(k) for k in ("label_selector", "output_wide", "show_labels"))):
+            return None
+        raw = ledger.raw(e["step"])
+        lines = raw.strip().splitlines() if isinstance(raw, str) else []
+        if not lines or lines[0].split() != ["NAME", "ENDPOINTS", "AGE"]:
+            return None
+        table = {}
+        for line in lines[1:]:
+            row = line.split()
+            if (len(row) != 3 or not re.fullmatch(RESOURCE_NAME, row[0]) or row[0] in table
+                    or not re.fullmatch(r"(?:[0-9]+[smhdy])+", row[2])
+                    or (row[1] != "<none>" and not endpoint_list(row[1]))):
+                return None
+            table[row[0]] = row[1]
+        if app not in table:
+            return None
+        refs.append(e["step"])
+        values.add(table[app])
+    if len(values) != 1:
+        return None
+    value, = values
+    # A different, complete address set on the Service calls for a fresh
+    # check. An IP without a port is not a resolved endpoint address.
+    displayed = top_field(service, "Endpoints")
+    if ((displayed == "<none>" and value != "<none>") or
+            (endpoint_list(displayed) and set(endpoint_list(displayed)) != set(endpoint_list(value)))):
+        return None
+    return dict(state="inventory_context", inventory_refs=refs,
+                displayed_value="empty" if value == "<none>" else "populated")
+
+
 def recorded_endpoints_table(ledger, app):
     """Read back one exact scoped Endpoints table; never infer cache misses."""
     exact = {"namespace": ledger.namespace, "resource_type": "endpoints", "name": app}
@@ -454,7 +502,10 @@ def service_conditions(ledger, proposal):
             endpoint_state, endpoint_ref, endpoint_args = recorded_endpoints_table(ledger,app)
             info["named_route_endpoint_capture"] = {"state": endpoint_state,
                 "endpoint_ref": endpoint_ref, "scope": "snapshot_route_availability_not_incident_causation"}
-            if endpoint_state == "unread":
+            context = endpoint_inventory_context(ledger, app, service) if endpoint_state == "unread" else None
+            if context:
+                info["named_route_endpoint_capture"].update(context)
+            elif endpoint_state == "unread":
                 info["next_checks"] = [check("GetResources", endpoint_args, service_ref,
                     "A scoped Endpoints table shows the route has no captured addresses.",
                     "A captured endpoint address or unavailable return leaves linkage unestablished.")]

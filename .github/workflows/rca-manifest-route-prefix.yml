@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prefix:
-    if: github.run_attempt == 1 && github.event.before == 'dc4bfaa7aef90d87f5b23501fcc53a5429e06e47' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '0665ebfa62d3431b65b01bf96d3251bfd85bbbba' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -64,7 +64,7 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/route-tapes"
   matched-replay:
-    if: github.run_attempt == 1 && github.event.before == 'dc4bfaa7aef90d87f5b23501fcc53a5429e06e47' && !github.event.forced
+    if: github.run_attempt == 1 && github.event.before == '0665ebfa62d3431b65b01bf96d3251bfd85bbbba' && !github.event.forced
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -81,3 +81,25 @@ jobs:
           python -m pip install -r research/rca_evidence/runtime/requirements.txt
           python -B research/rca_evidence/audits/replay_link_context.py > "$RUNNER_TEMP/pairs.jsonl"
           python -B research/rca_evidence/audits/summarize_route_replay.py "$RUNNER_TEMP/pairs.jsonl"
+  selectivity:
+    if: github.run_attempt == 1 && github.event.before == '0665ebfa62d3431b65b01bf96d3251bfd85bbbba' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Freeze observed candidates and both acquisition variants before scoring
+        run: |
+          set -eu
+          umask 077
+          python -m pip install -r research/rca_evidence/runtime/requirements.txt
+          python -B research/rca_evidence/audits/route_selectivity.py > "$RUNNER_TEMP/selectivity.jsonl"
+          python -B research/rca_evidence/audits/score_route_selectivity.py "$RUNNER_TEMP/selectivity.jsonl"
+      - name: Independently compare inventory values with scoped reads
+        run: python -B research/rca_evidence/audits/check_endpoint_inventory.py
