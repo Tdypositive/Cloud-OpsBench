@@ -468,6 +468,8 @@ def snapshot_hooks(engine, *, strict=False, bml_ablation=False, autonomous=False
                 if choice.action == Action.REPAIR:
                     self._graded_repair_versions = repaired | {version}
                     event["review_phase"] = "deferred_qualified_alternative"
+                    event["qualified_redraft_snapshot"] = exact_snapshot(
+                        self.ledger, state, [event["draft"], alternative])
                     event["asrs_decision"] = dict(result,decision="continue",next_action=None,
                         terminal_status="need_more_evidence",reason=choice.reason)
                     self.pending = {"reason":"Independent evidence qualifies a different candidate. Inspect its observation references and submit a fresh diagnosis if justified.",

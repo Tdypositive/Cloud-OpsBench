@@ -189,7 +189,11 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         acquired=run_ordinary_acquisition(acquisition,state.history,agent.remaining,intervention)
                     view,_=project_state(state,ledger,aggregate_reuses=True,compact_identical_thoughts=True) if cdea else (state,[])
                     prompt=base.build(view)
-                    if held_feedback is not None:
+                    # Only delay the one-shot retry. Recheck its evidence after
+                    # recovery and source-identity reads in this request.
+                    retry_redraft = (held_feedback is not None and held_feedback.redraft is not None
+                                     and not hooks.pending)
+                    if held_feedback is not None and not retry_redraft:
                         prompt+=held_feedback.render(state,ledger,hooks.events,hooks.pending)
                         hooks.pending=None
                     if progress is not None:
@@ -246,6 +250,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         if extraction_due(ledger,visible,previous):
                             spans=offer_spans(visible,previous)
                             prompt+=checkpoint(visible,previous,spans)
+                    if retry_redraft:
+                        prompt+=held_feedback.render(state,ledger,hooks.events,None)
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))

@@ -95,9 +95,26 @@ def format_feedback(reason):
         "This is a format correction, not evidence or authorization to stop.")
 
 
+def current_redraft(ledger, state, event, alternative):
+    """Only the exact historical offer, original draft and unchanged observations."""
+    from asrs_review_boundary import exact_snapshot, refs_current
+    decision = event.get("asrs_decision") or {}
+    if (event.get("review_phase") != "deferred_qualified_alternative"
+            or decision.get("decision") != "continue"
+            or decision.get("reason") != "qualified_alternative_requires_fresh_draft"
+            or not isinstance(alternative, dict) or not event.get("draft")):
+        return False
+    refs = alternative.get("comparison_refs")
+    return bool(isinstance(refs, list) and refs and all(type(x) is int and x for x in refs)
+                and refs_current(ledger, set(refs))
+                and event.get("qualified_redraft_snapshot") == exact_snapshot(
+                    ledger, state, [event["draft"], alternative]))
+
+
 class HeldFeedback:
     def __init__(self):
         self.event_count=0
+        self.redraft=None
         self.original=None
         self.candidate=None
         self.version=None
@@ -110,7 +127,12 @@ class HeldFeedback:
         if len(events)!=self.event_count:
             self.event_count=len(events)
             self.original=self.candidate=self.version=self.last_refresh=self.repair=None
+            self.redraft=None
+        retry, self.redraft = self.redraft, None
         if pending:
+            alternative = pending.get("qualified_candidate")
+            if events and current_redraft(ledger, state, events[-1], alternative):
+                self.redraft = (len(state.history), deepcopy(alternative))
             if events and packet_bound_repair(pending,events[-1]):
                 # Re-expose the exact historical comparison only if the
                 # response could not be parsed and no action/evidence changed.
@@ -125,6 +147,15 @@ class HeldFeedback:
                     self.version=evidence_version(ledger)
             return "\n\n## ASRS diagnostic feedback\n"+json.dumps(pending,ensure_ascii=False)
         reason=invalid_reason(state.history[-1] if state.history else None)
+        if retry and reason and events:
+            length, alternative = retry
+            if len(state.history) == length + 1 and current_redraft(ledger, state, events[-1], alternative):
+                return "\n\n"+REPAIR_MARKER+"\n"+json.dumps({
+                    "prior_qualified_candidate": alternative,
+                    "scope": "previous_comparison_not_new_evidence_or_approval",
+                    "instruction": "Check the cited observations and write a fresh draft only if justified. "
+                                   "This reminder does not authorize submission."
+                }, ensure_ascii=False)+format_feedback(reason)
         if self.repair is not None:
             fingerprint,review=self.repair
             if reason and fingerprint==digest(ledger.entries):
