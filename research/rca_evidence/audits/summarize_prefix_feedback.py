@@ -7,6 +7,19 @@ import sys
 def summarize(rows):
     groups = defaultdict(Counter)
     for row in rows:
+        actions = [a for frame in row["frames"] for a in frame["automatic"]]
+        for group in ("all", row["case"].split("/")[0]):
+            c = groups[group]
+            for i, a in enumerate(actions):
+                if a["effect"]["outcome"] != "no_tracked_diagnostic_effect":
+                    continue
+                successors = [b for b in actions[i+1:] if a["ref"] in b["basis"]["refs"]]
+                c["untracked_with_later_basis_reference" if successors else "untracked_without_later_basis_reference"] += 1
+                c["untracked_with_progress_successor"] += any(
+                    b["effect"]["outcome"] != "no_tracked_diagnostic_effect" for b in successors)
+                c["untracked_with_verified_contract_successor"] += any(
+                    (b["basis"]["contract"] or {}).get("basis_status") == "observed_before_action"
+                    for b in successors)
         for frame in row["frames"]:
             mode = frame["decision"]["mode"]
             reason = frame["decision"].get("reason", "unknown")
