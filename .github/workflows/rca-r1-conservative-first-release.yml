@@ -1,0 +1,129 @@
+# Local candidate; no ref or fee is authorized by the existence of this file.
+name: RCA first R1 protected cumulative experiment
+on:
+  push:
+    branches: ['research/rca-evidence-validation-2026-12-14']
+    paths: ['.github/workflows/rca-r1-conservative-first-release.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-continuous-20261214-1953
+  cancel-in-progress: false
+jobs:
+  guarded-r1:
+    if: >-
+      github.repository == 'Tdypositive/Cloud-OpsBench' &&
+      github.ref == 'refs/heads/research/rca-evidence-validation-2026-12-14' &&
+      github.actor_id == '150166460' &&
+      github.run_attempt == 1 &&
+      github.event.before == 'cb99745c4d59ca10acb2b4bd59c8dc1993cfdba9' &&
+      !github.event.forced && !github.event.created && !github.event.deleted
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      RCA_API_KEY: ''
+      OPENAI_API_KEY: ''
+      DASHSCOPE_API_KEY: ''
+      FROZEN: b02d4f0da77a4efb2886eb9162bc2887e41c0b55
+      BASE: cb99745c4d59ca10acb2b4bd59c8dc1993cfdba9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          path: release
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b02d4f0da77a4efb2886eb9162bc2887e41c0b55
+          persist-credentials: false
+          path: frozen
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.11'
+      - name: Verify exact B1 parent, B1 proof inputs, and pinned b02d dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git -C release rev-list --parents --max-count=1 HEAD)" = "$GITHUB_SHA $BASE"
+          test "$(git -C frozen rev-parse HEAD)" = "$FROZEN"
+          test "$(git -C release rev-parse HEAD:research/rca_evidence/preflight/r1_first_plan.json)" = '9688639c702abed427de8cdc28f0421592aba040'
+          test "$(git -C release rev-parse HEAD:research/rca_evidence/preflight/r1_native_wheels.lock)" = '2c3f650257c1fccc4517df2571b6e9214336dfa6'
+          test "$(git -C release rev-parse HEAD:.github/rca-pilot-ledger/continuous-20261214-1953.json)" = 'ffcc669305be462d6f79c4d45fa898fbb783de76'
+          dir="$GITHUB_WORKSPACE/release/research/rca_evidence/preflight"
+          echo 'e026ff7c13f1738be97644969e067ee0c8f335d288a0850b291f3ddde93ff881  r1_native_wheels.lock' | (cd "$dir" && sha256sum -c -)
+          (cd "$dir" && sha256sum -c - <<'RCA_REVIEWED_SOURCES'
+          e34864c6a3985ab865c69374c833c7b548b8a483f3eb8d9271415daadaf04752  r1_b2_authority.py
+          f72c82735e914ea44297b5d19538df5db6a9f690e4b247cd61f357f49bf3a226  r1_b2_entry.py
+          16fb7fb74414836dd422c7e3084121f2e62eb09f5277683e201c57fbb59cf6c0  r1_b2_wire.py
+          c70f4f70fb32fe4dc5128888b647a42f94bd6d9bc521f2a42c875ae38a53fa03  r1_practical_preflight.py
+          a6196cd6b4fed9962cf327a779d03bf17fc9a79fd7b25b6e164b5f7ef87b8800  r1_ruleset_proof.py
+          bbbabb9a2b6120e0fe7db015b59719ad199dc9ea1218c0ec7f9ee4e63b817415  r1_ruleset_proof_v2.py
+          b5788e3c6f53009fd0b4a572f11fd132befd40aa8e749874f9004d871eab4c08  r1_terminal_history.py
+          9ee8b6d6fa223b06f7016de19b3e26efe4d11384773896ff48ebdd71dc642ec4  stage_r1_terminal.py
+          RCA_REVIEWED_SOURCES
+          )
+          python -m venv "$RUNNER_TEMP/r1-env"
+          "$RUNNER_TEMP/r1-env/bin/python" -m pip --isolated install --disable-pip-version-check \
+            --no-cache-dir --index-url https://pypi.org/simple --require-hashes --no-deps \
+            --only-binary=:all: -r "$dir/r1_native_wheels.lock"
+          "$RUNNER_TEMP/r1-env/bin/python" -m pip --isolated check
+          runtime="$GITHUB_WORKSPACE/frozen/research/rca_evidence/runtime"
+          preflight="$GITHUB_WORKSPACE/frozen/research/rca_evidence/preflight"
+          export PYTHONPATH="$dir:$runtime:$preflight"
+          "$RUNNER_TEMP/r1-env/bin/python" -P "$dir/r1_b2_entry.py" prepare --plan "$dir/r1_first_plan.json" --out "$RUNNER_TEMP/r1-stage"
+          {
+            echo "PYTHONPATH=$RUNNER_TEMP/r1-stage:$PYTHONPATH"
+            echo "R1_STAGE=$RUNNER_TEMP/r1-stage"
+            echo "R1_ENTRY=$dir/r1_b2_entry.py"
+            echo "R1_PLAN=$dir/r1_first_plan.json"
+            echo "R1_OUT=$RUNNER_TEMP/r1-first"
+            echo "R1_PY=$RUNNER_TEMP/r1-env/bin/python"
+          } >> "$GITHUB_ENV"
+      - name: Round-trip encrypted private archive before enabling provider
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: '"$R1_PY" -P "$R1_ENTRY" probe --plan "$R1_PLAN" --out "$R1_OUT"'
+      - name: Authenticate exact launch, live branch protections, untouched ledger and B1 proof
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+        run: '"$R1_PY" -P "$R1_ENTRY" verify --plan "$R1_PLAN" --out "$R1_OUT"'
+      - name: Execute exactly the frozen four arms with durable per-request 30M journal
+        id: live
+        env:
+          CDEA_LEDGER_TOKEN: ${{ github.token }}
+          CDEA_PROVIDER_SECRET: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+        run: '"$R1_PY" -P "$R1_ENTRY" live --plan "$R1_PLAN" --out "$R1_OUT"'
+      - name: Encrypt available completed or interrupted traces
+        id: archive
+        if: always() && steps.live.outcome != 'skipped'
+        env:
+          RCA_TRACE_ARCHIVE_PASSPHRASE: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: '"$R1_PY" -P "$R1_ENTRY" archive --plan "$R1_PLAN" --out "$R1_OUT"'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.archive.outcome == 'success'
+        with:
+          name: first-r1-private-encrypted
+          path: |
+            ${{ env.R1_OUT }}/replay-complete.gpg
+            ${{ env.R1_OUT }}/replay-interrupted.gpg
+            ${{ env.R1_OUT }}/archive-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Score completed arms only with unchanged official evaluator
+        id: report
+        if: always() && steps.archive.outcome == 'success'
+        run: '"$R1_PY" -P "$R1_ENTRY" report --plan "$R1_PLAN" --out "$R1_OUT"'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.report.outcome == 'success'
+        with:
+          name: first-r1-official-summary
+          path: ${{ env.R1_OUT }}/verified-summary.json
+          if-no-files-found: error
+          retention-days: 90
