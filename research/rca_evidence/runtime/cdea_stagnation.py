@@ -263,7 +263,7 @@ class StalledReadFeedback:
         self.previous = None
         self.sent = set()
 
-    def update(self, life, questions, stalled, observed, evaluated, recent, *, eligible):
+    def update(self, life, questions, stalled, observed, evaluated, recent, *, eligible, facts=()):
         previous, self.previous = self.previous, None
         if not eligible or len(recent) != 1 or len(stalled) != 1:
             return
@@ -274,7 +274,7 @@ class StalledReadFeedback:
                 or outcome not in {"no_tracked_diagnostic_effect", "unavailable"}
                 or (outcome != "unavailable" and action["ref"] not in observed)):
             return
-        rows = _handoff_rows(questions, stalled, observed, evaluated)
+        rows = _handoff_rows(questions, stalled, observed, evaluated, facts=facts)
         if len(rows) != 1:
             return
         (key, row), = rows.items()
@@ -292,9 +292,54 @@ class StalledReadFeedback:
             self.previous = identity, read
             return
         self.sent.add(identity)
-        return dict(scope=row["scope"], checks=[previous[1], read], unresolved=sorted(missing),
+        packet = dict(scope=row["scope"], checks=[previous[1], read], unresolved=sorted(missing),
                     task="These checks left the comparison unchanged. Unavailable data exclude nothing. "
                          "Compare the strongest competing locations and mechanisms using the cited evidence. "
                          "Before another read, identify a result it can measure that would change that comparison "
                          "or a separate evidence-backed question. Otherwise synthesize the existing evidence "
                          "and its limits. Keep the original action protocol.")
+        comparison = location_evidence(row)
+        if comparison:
+            packet["location_evidence"] = comparison
+        return packet
+
+
+def location_evidence(row):
+    """Join complete same-window measurements to unambiguous displayed placements."""
+    signals = row.get("same_window_signals") or {}
+    placement = row.get("displayed_placement") or {}
+    if (not signals or signals.get("omitted") or not placement.get("refs")
+            or signals["window"] != row["scope"].get("window")):
+        return
+    groups = {}
+    def group(node):
+        return groups.setdefault(node, dict(service_latency_ms=[], tcp_retransmission=[]))
+
+    latency = signals["service_latency_not_network_rtt"]
+    retrans = signals["node_retransmission_not_loss_rate"]
+    if not latency or not retrans:
+        return
+    measured = {x["target"] for x in latency}
+    if measured != set(row["aggregate_context"]["slow_services"]):
+        return
+    if {x["target"] for x in retrans} != set(row["aggregate_context"]["retransmission_signals"]):
+        return
+    for x in latency:
+        nodes = placement["app_nodes"].get(x["target"], [])
+        if len(nodes) != 1:
+            return
+        group(nodes[0])["service_latency_ms"].append(
+            [x["target"], x["quantile"], x["normal"], x["current"], x["ref"]])
+    for x in retrans:
+        group(x["target"])["tcp_retransmission"].append([x["normal"], x["current"], x["ref"]])
+    if len(groups) < 2:
+        return
+    return dict(placement_refs=placement["refs"], by_node=groups,
+                columns="Service and quantile where applicable, baseline, current, receipt.",
+                limits="An empty list means no indexed measurement, not a healthy node. Placement is a "
+                       "snapshot. Service latency is not RTT. TCP retransmissions can reflect delay or "
+                       "loss and can be observed at the peer. Neither channel identifies the fault origin.",
+                task="For each location compare what delay and loss would explain across both channels. "
+                     "Check whether the retransmitting endpoint could be reacting to a remote impairment. "
+                     "Also test whether a slow workload is downstream of another fault. Do not choose by "
+                     "alert prominence, counts or placement alone. Preserve ambiguity without path evidence.")
