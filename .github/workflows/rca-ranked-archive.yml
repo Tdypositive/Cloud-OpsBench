@@ -1,0 +1,116 @@
+name: Offline paired rank and exposure audit
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-ranked-archive.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.event.before == '8c52ff7c6f4a6ba6d2f0430b4bb61b8ee1ed5047' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49131087565'
+          name: route-paired-cdea-private-replay-encrypted
+          path: ${{ runner.temp }}/archives/49131087565
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49169284055'
+          name: night-paired-cdea-private-replay-encrypted
+          path: ${{ runner.temp }}/archives/49169284055
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49280785743'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/archives/49280785743
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49290533765'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/archives/49290533765
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49294531557'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/archives/49294531557
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49302401308'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/archives/49302401308
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49310303067'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/archives/49310303067
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49314966577'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/archives/49314966577
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49319941833'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/archives/49319941833
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49322628423'
+          name: continuous-native-private-encrypted
+          path: ${{ runner.temp }}/archives/49322628423
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50043977224'
+          name: selective-six-encrypted
+          path: ${{ runner.temp }}/archives/50043977224
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50050648336'
+          name: stall-fork-encrypted
+          path: ${{ runner.temp }}/archives/50050648336
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50051604001'
+          name: stall-control-encrypted
+          path: ${{ runner.temp }}/archives/50051604001
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50283428121'
+          name: stall-location-encrypted
+          path: ${{ runner.temp }}/archives/50283428121
+      - name: Decrypt private records in temporary directory
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for d in "$RUNNER_TEMP"/archives/*; do
+            files=("$d"/*.gpg)
+            test "${#files[@]}" = 1
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d "${files[0]}" > "$d/trace.tar" 3<<<"$PASS"
+          done
+      - name: Report ranks only
+        run: python research/rca_evidence/audits/ranked_archive.py "$RUNNER_TEMP/archives"
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/archives"
