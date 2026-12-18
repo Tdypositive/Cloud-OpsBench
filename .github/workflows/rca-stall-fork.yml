@@ -1,4 +1,4 @@
-name: No reminder controlled live suffix
+name: Matched location evidence controlled live suffix
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pairs:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '0120aa64cf0fcad142c8105550b5de17fedfde43' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'cd0ebd956a7b749ce6510e4196813b79bcda78ad' && !github.event.forced
     runs-on: ubuntu-24.04
     timeout-minutes: 160
     env:
@@ -30,13 +30,20 @@ jobs:
           run-id: '50043977224'
           name: selective-six-encrypted
           path: ${{ runner.temp }}/pair
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50050648336'
+          name: stall-fork-encrypted
+          path: ${{ runner.temp }}/reference
       - name: Verify frozen inputs
         run: |
           cp research/rca_evidence/preflight/stall_fork.py "$RUNNER_TEMP/launcher.py"
-          git checkout --detach 1ab3119c515109f5636e8832127fba829b7f93b5
+          git checkout --detach cd0ebd956a7b749ce6510e4196813b79bcda78ad
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s research/rca_evidence/runtime
           echo "PYTHONPATH=$PWD/research/rca_evidence/runtime" >> "$GITHUB_ENV"
-          echo '{"variant":"matched_control_without_stalled_read_feedback","schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/performance/24"]}' > "$RUNNER_TEMP/pair/cohort.json"
+          echo '{"variant":"same_window_location_evidence","schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/performance/24"]}' > "$RUNNER_TEMP/pair/cohort.json"
           python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$RUNNER_TEMP/pair/cohort.json" --model qwen3.8-flash --temperature 0 --stateful-cdea --arms native_cdea --plan "$RUNNER_TEMP/pair/plan.json"
           python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$RUNNER_TEMP/pair/plan.json"
       - name: Confirm encryption
@@ -47,6 +54,7 @@ jobs:
           echo test | gpg --batch --pinentry-mode loopback --passphrase-fd 3 -c -o "$RUNNER_TEMP/test.gpg" 3<<<"$PASS"
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d "$RUNNER_TEMP/test.gpg" 3<<<"$PASS" | grep -qx test
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d "$RUNNER_TEMP/pair/six.tar.gz.gpg" 3<<<"$PASS" | tar xOz diagnoses/boutique/performance/24/native_cdea/model.jsonl > "$RUNNER_TEMP/history.jsonl"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d "$RUNNER_TEMP/reference/six.tar.gz.gpg" 3<<<"$PASS" | tar xOz diagnoses/boutique/performance/24/native_cdea/model.jsonl > "$RUNNER_TEMP/reference.jsonl"
       - name: Run one controlled suffix with cumulative reservations
         env:
           JOURNAL_TOKEN: ${{ github.token }}
@@ -68,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stall-control-encrypted
+          name: stall-location-encrypted
           path: ${{ runner.temp }}/six.tar.gz.gpg
           if-no-files-found: warn
           retention-days: 30

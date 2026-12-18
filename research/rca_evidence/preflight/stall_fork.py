@@ -8,13 +8,13 @@ import overnight_budget as budget
 
 BR = "research/rca-evidence-validation-2026-12-14"
 URL = "https://api.github.com/repos/Tdypositive/Cloud-OpsBench/contents/.github/rca-pilot-ledger/continuous-20261214-1953.json"
-prefix = "1773f344e4127ad06775d58b53b79ae85a889eb3"
+prefix = "816ddd405b4c0403ffeb32dbadbe919cbf7caf28"
 run = os.environ["GITHUB_RUN_ID"]
 tmp = Path(os.environ["RUNNER_TEMP"])
 out = tmp/"diagnoses"
 plan = n.verify_plan(n.ROOT,n.read(tmp/"pair"/"plan.json"))
 PID=plan["plan_id"]
-assert plan["model"]=="qwen3.8-flash" and plan["temperature"]==0 and plan["stateful_cdea"] and plan["code_revision"] == "1ab3119c515109f5636e8832127fba829b7f93b5"
+assert plan["model"]=="qwen3.8-flash" and plan["temperature"]==0 and plan["stateful_cdea"] and plan["code_revision"] == "cd0ebd956a7b749ce6510e4196813b79bcda78ad"
 pairs = [[a["case"],arm] for a in plan["assignments"] for arm in a["arms"]]
 assert pairs==[["boutique/performance/24","native_cdea"]] and os.environ["GITHUB_RUN_ATTEMPT"]=="1"
 state=tmp/"cas.json"
@@ -50,8 +50,13 @@ def guard(actual,*,endpoint,timeout,payload):
         return NS(id=r["response_id"],model=r["model"],usage=NS(model_dump=lambda **kw:r["usage"]),
                   choices=[NS(finish_reason=r["finish_reason"],message=NS(content=r["text"]))])
     if calls==16:
-        assert digest(p)==history[15]["prompt_sha256"]
-        print("BOUNDARY 16 original request matched",flush=True)
+        marker=',"location_evidence":'
+        assert p.count(marker)==1
+        pos=p.index(marker)
+        view,size=json.JSONDecoder().raw_decode(p[pos+len(marker):])
+        original=json.loads((tmp/"reference.jsonl").read_bytes().splitlines()[15])
+        assert digest(p[:pos]+p[pos+len(marker)+size:])==original["prompt_sha256"]
+        print("BOUNDARY 16 only location comparison added",size+len(marker),len(view["by_node"]),flush=True)
     assert endpoint==budget.ENDPOINT and timeout==180 and payload["model"]==budget.MODEL
     assert not payload.get("stream") and payload.get("n",1)==1
     assert batch["identity"]==identity and batch["arms"][-1]==dict(pair=pairs[i],state="active")
@@ -103,7 +108,7 @@ if sys.argv[1]=="launch":
     response.raise_for_status()
     sha=response.json()["sha"]
     doc=json.loads(base64.b64decode(response.json()["content"]))
-    assert sha==prefix and total()==6343536 and doc["limit"]==30000000
+    assert sha==prefix and total()==6419918 and doc["limit"]==30000000
     assert not any(b["identity"]["plan"]==PID for b in doc["batches"])
     # Preserve every prior debit including both failed runs, without settlement.
     for rid in ("49328186981","50027129582"):
@@ -128,8 +133,6 @@ print("START",i+1,case,arm,flush=True)
 batch["arms"].append(dict(pair=pairs[i],state="active"))
 path=n.arm_path(out,case,arm)
 budget.guard=guard
-from cdea_stagnation import StalledReadFeedback
-StalledReadFeedback.update=lambda *args,**kwargs: None
 n.append_event(out,dict(event="started",case=case,arm=arm))
 with (tmp/"worker.log").open("a") as log:
     import contextlib
