@@ -353,7 +353,7 @@ def diagnostic_question_plan(ledger,registry,remaining,planned,*,audit=None):
     return batch["goal"], batch["plan"]
 
 
-def question_batches(ledger,registry,remaining):
+def question_batches(ledger,registry,remaining,*,probe_entry=False):
     """Enumerate complete admitted acquisition groups for question families.
 
     Score only distinct, observation-grounded comparison opportunities.
@@ -384,6 +384,11 @@ def question_batches(ledger,registry,remaining):
         # The unit is the affected entry, not the number of repeated
         # alert rows or request occurrences. Never count unknown targets.
         batches.append(("request_entry_error_context",[[offer]],{(entry,)},2,set(q["basis_refs"])))
+    if probe_entry and not batches:
+        from cdea_entry_logs import entry_batch
+        extra=entry_batch(ledger)
+        if extra:
+            batches.append(extra)
     result=[]
     for goal,offers,scopes,scope_question,refs in batches:
         plan=semantic_input_choices([],ledger,registry,remaining,scoped_source_offers=offers)
