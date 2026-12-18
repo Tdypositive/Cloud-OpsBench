@@ -71,9 +71,17 @@ def records(path):
 def main(folder):
     pairs = Counter()
     cases = set()
+    completed = 0
     for path in sorted(folder.glob("*/trace.tar")):
         run = path.parent.name
-        for case, arms in records(path):
+        try:
+            entries = list(records(path))
+        except Exception as exc:
+            import traceback
+            print("FAILED_RUN", run, type(exc).__name__, traceback.extract_tb(exc.__traceback__)[-1].lineno, flush=True)
+            continue
+        completed += 1
+        for case, arms in entries:
             if "native_cdea" not in arms:
                 continue
             c = arms["native_cdea"]
@@ -90,6 +98,7 @@ def main(folder):
                 pairs[key+"_"+("both" if x and y else "gain" if y else "loss" if x else "neither")] += 1
             pairs["same_first"] += prediction_scores([b["first"]],c["first"])["JRA"]
     print("TOTAL",len(cases),json.dumps(pairs,sort_keys=True))
+    assert completed == 14
 
 
 if __name__ == "__main__":
