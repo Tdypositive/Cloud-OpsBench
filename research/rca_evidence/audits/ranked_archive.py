@@ -22,6 +22,32 @@ def rank(rows, gt):
     return next((i for i, p in enumerate(rows, 1) if prediction_scores([p], gt)["JRA"]), 0)
 
 
+def matrix_exposure(prompt, gt):
+    marker = "## CDEA unresolved diagnostic questions\n"
+    if marker not in prompt:
+        return False
+    section = prompt.rsplit(marker,1)[1]
+    decoder = json.JSONDecoder()
+    for line in section.splitlines():
+        if not line.startswith("["):
+            continue
+        try:
+            questions, _ = decoder.raw_decode(line)
+        except ValueError:
+            continue
+        for q in questions:
+            if not isinstance(q, dict):
+                continue
+            comparison = q.get("location_comparison", {})
+            shared = comparison.get("shared_unknown_matrix", {})
+            for row in shared.get("rows", comparison.get("rows", [])):
+                causes = shared.get("mechanisms_at_each_location", row.get("independent_candidate_verdicts", {}))
+                if row.get("location") == gt["fault_object"] and gt["root_cause"] in causes:
+                    return True
+        break
+    return False
+
+
 def records(path):
     with tarfile.open(path) as archive:
         files = {m.name: m for m in archive if m.isfile()}
@@ -44,6 +70,10 @@ def records(path):
                 if arm not in item["arms"]:
                     continue
                 base = prefix + case + "/" + arm + "/"
+                if base+"result.json" not in files:
+                    assert "archive-manifest.json" in files and read("archive-manifest.json")["missing"]
+                    print("MISSING", path.parent.name, case, arm)
+                    continue
                 result = read(base+"result.json")
                 trace = read(base+"trace.json")
                 if result["status"] != "accept":
@@ -61,6 +91,8 @@ def records(path):
                     prediction_scores([dict(root_cause=p["mechanism"],fault_object=p["object"])],gt)["JRA"]
                     for p in f.get("proposals", []))]
                 seen = [s["step_id"] for s in trace["steps"] if h in s.get("prompt","")]
+                matrix = [s["step_id"] for s in trace["steps"] if matrix_exposure(s.get("prompt",""),gt)]
+                if matrix: print("MATRIX",path.parent.name,case,arm,matrix)
                 arms[arm] = dict(rank=rank(predictions, gt), steps=len(trace["steps"]),
                     exact_prompt_steps=seen, exact_proposal_steps=explicit, shadow_frames=len(frames),
                     final_tracked=h in state.get("H", {}) if state else None,

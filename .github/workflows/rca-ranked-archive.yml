@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.event.before == '025aab9cd07acfc7eb32dcf913a60aeed44f60a6' && github.run_attempt == 1
+    if: github.event.before == '5397035894ebc8368c6f2db4d935dd801d4bd768' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
