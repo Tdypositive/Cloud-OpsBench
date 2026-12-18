@@ -1,0 +1,47 @@
+name: Offline comparison of ranked network proposals
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-location-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.event.before == '10445f6e2fe659375d7c89c40cc678653fa92c58' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {run: '50050648336', artifact: stall-fork-encrypted}
+          - {run: '50051604001', artifact: stall-control-encrypted}
+          - {run: '50283428121', artifact: stall-location-encrypted}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+      - env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg > "$RUNNER_TEMP/trace.tar" 3<<<"$PASS"
+      - run: |
+          python - <<'PY'
+          import os,json,tarfile,re
+          with tarfile.open(os.environ['RUNNER_TEMP']+'/trace.tar') as t:
+              def read(name):
+                  return json.load(t.extractfile('diagnoses/boutique/performance/24/native_cdea/'+name+'.json'))
+              def safe(x):
+                  return x if isinstance(x,str) and re.fullmatch('[a-zA-Z0-9_./-]{1,85}',x) else '?'
+              trace=read('trace')['steps']
+              for h in read('result')['predictions']:
+                  print("RANK",h.get('rank'),safe(h.get('root_cause')),safe(h.get('fault_object')))
+              for e in read('ledger'):
+                  if e['tool']=='CheckNodeServiceStatus':
+                      print("CHECK",e['step'],safe(e['args'].get('node_name')),safe(e['args'].get('service_name')),safe(e['status']))
+              report=trace[-1]['action_input'].get('key_evidence_summary','')
+              for word in ['worker-01','worker-02','retrans','latency','3559','1186','0.70','checkoutservice','recommendationservice','packet loss']:
+                  print("MENTION",word,word in report.lower())
+          PY
