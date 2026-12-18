@@ -3,7 +3,9 @@
 All inputs are admitted native tool responses, never hidden metric series,
 case labels or source code. Results contain no log text or peer identities.
 """
+import ast
 import re
+import json
 from observation_helpers import decode_log
 
 # Require explicit structured warning/error records, not keywords in arbitrary
@@ -17,9 +19,52 @@ _CANCEL = re.compile(r"\b(?:context cancell?ed|code\s*=\s*cancel(?:led|ed))\b", 
 _DEADLINE = re.compile(r"\b(?:deadline exceeded|DeadlineExceeded)\b", re.I)
 
 
+def _unique(fields):
+    result = dict(fields)
+    if len(result) != len(fields):
+        raise ValueError("Ambiguous log field")
+    return result
+
+
+def _reject_constant(_):
+    raise ValueError("Non-finite JSON constant")
+
+
+def _legacy_mapping(text):
+    """Retain Python-literal dictionaries only when all keys are unambiguous."""
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+        if not isinstance(tree.body, ast.Dict):
+            return None
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Dict):
+                keys = [ast.literal_eval(k) for k in node.keys]
+                if any(not isinstance(k, str) for k in keys) or len(set(keys)) != len(keys):
+                    return None
+        return ast.literal_eval(tree)
+    except (ValueError, TypeError, SyntaxError, RecursionError):
+        return None
+
+
+def _summary(value):
+    """Allow exactly one extra native JSON string wrapper, never recursive decoding."""
+    if not isinstance(value, str):
+        return value
+    try:
+        raw = json.loads(value, object_pairs_hook=_unique, parse_constant=_reject_constant)
+        if isinstance(raw, str) and raw.lstrip().startswith("{"):
+            raw = json.loads(raw, object_pairs_hook=_unique, parse_constant=_reject_constant)
+        return raw
+    except json.JSONDecodeError:
+        # Preserve the existing Python-literal representation for legacy dictionaries.
+        return _legacy_mapping(value) if value.lstrip().startswith("{") else None
+    except (ValueError, RecursionError):
+        return None
+
+
 def log_context(value, *, summary=False):
     """Extract positive indications only; empty or unparsed is never normal."""
-    raw = decode_log(value) if isinstance(value, str) else value
+    raw = _summary(value) if summary else (decode_log(value) if isinstance(value, str) else value)
     if summary:
         if not isinstance(raw, dict):
             return {"status":"unverified","signals":[]}
@@ -27,7 +72,7 @@ def log_context(value, *, summary=False):
         if (type(total) is not int or type(errors) is not int
                 or not 0 < errors <= total or not isinstance(patterns,list) or not patterns
                 or any(not isinstance(p,dict) or type(p.get("count")) is not int
-                       or p["count"] <= 0 or not isinstance(p.get("sample"),str) for p in patterns)
+                       or p["count"] <= 0 or not isinstance(p.get("sample"),str) or not p["sample"].strip() for p in patterns)
                 or sum(p["count"] for p in patterns) != errors):
             return {"status":"unverified","signals":[]}
         records = [p["sample"] for p in patterns]
@@ -38,22 +83,37 @@ def log_context(value, *, summary=False):
     signals, parsed = set(), 0
     for record in records:
         text = _TIMESTAMP.sub("",record,count=1)
-        data = decode_log(text)
+        try:
+            data = json.loads(text, object_pairs_hook=_unique, parse_constant=_reject_constant)
+        except json.JSONDecodeError:
+            data = _legacy_mapping(text)
+        except (ValueError, RecursionError):
+            continue
         if not isinstance(data,dict):
             continue
         level = data.get("severity",data.get("level"))
         msg = data.get("message",data.get("msg"))
         if not isinstance(level,str) or not isinstance(msg,str):
             continue
+        if "severity" in data and "level" in data:
+            if not isinstance(data["level"],str) or data["level"].casefold() != level.casefold():
+                continue
         parsed += 1
         if level.lower() not in {"warn","warning","error","fatal","critical"}:
             continue
         if _RUNTIME_EXCEPTION.search(msg):
             signals.add("explicit_runtime_exception")
-        if _RPC.search(msg) and _CANCEL.search(msg):
-            signals.add("rpc_cancelled")
-        if _RPC.search(msg) and _DEADLINE.search(msg):
-            signals.add("rpc_deadline")
+        # Each indication must occur in one field. Do not combine a protocol
+        # name in one message with an unrelated timeout in another.
+        for field in (msg, data.get("error")):
+            if not isinstance(field, str) or not _RPC.search(field):
+                continue
+            if _CANCEL.search(field):
+                signals.add("rpc_cancelled")
+            if _DEADLINE.search(field):
+                signals.add("rpc_deadline")
+            if re.search(r"\bupstream request timeout\b", field, re.I):
+                signals.add("rpc_upstream_timeout")
     return {"status":"positive_error_summary" if summary else "structured_logs" if parsed else "unparsed_logs",
             "signals":sorted(signals)}
 

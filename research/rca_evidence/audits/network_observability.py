@@ -12,6 +12,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/"agents/cloudops_skill_agent"))
+sys.path.insert(0,str(ROOT/"research/rca_evidence/runtime"))
+from performance_context_sources import log_context
 from tools.cloudops import create_k8s_tools, build_tool_registry, SYSTEM_CONFIG
 
 STAMP = re.compile(r"^(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)")
@@ -42,6 +44,11 @@ def inspect(directory):
     for app in sorted(cfg["log_services"]):
         raw = read("GetRecentLogs",namespace=ns,service_name=app)
         errors = read("GetErrorLogs",namespace=ns,service_name=app)
+        summary = log_context(str(errors), summary=True)
+        stats["validated_summary"] += summary["status"]=="positive_error_summary"
+        stats["summary_with_signal"] += bool(summary["signals"])
+        for signal in summary["signals"]:
+            stats["summary_"+signal] += 1
         if isinstance(raw,list):
             stats["recent_services"] += 1
             stats["proxy_headers"] += int("From istio-proxy logs:" in raw)
@@ -69,6 +76,9 @@ def inspect(directory):
             sample = pattern.get("sample","")
             stats["error_samples"] += 1
             stats["sample_in_window"] += aligned(sample)
+            if aligned(sample):
+                for signal in log_context([sample])["signals"]:
+                    stats["window_sample_"+signal] += 1
             if aligned(sample):
                 for key in TRACE.findall(sample):
                     if len(set(key)) > 2:

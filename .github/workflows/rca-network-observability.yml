@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    if: github.event.before == 'eb14b3f1818a5eb060659328b246a133eb09fc97' && github.run_attempt == 1
+    if: github.event.before == '6e1c437f8f6e78c2cd96a555175a0fec0f4eb8dd' && github.run_attempt == 1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,4 +21,12 @@ jobs:
         run: |
           git diff --exit-code HEAD^ HEAD -- agents benchmark process-label golden-trajectory
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt
+          python -m unittest discover -s research/rca_evidence/runtime
+          mkdir -p "$RUNNER_TEMP/prior/research/rca_evidence/audits"
+          git archive HEAD^ research/rca_evidence/runtime | tar x -C "$RUNNER_TEMP/prior"
+          ln -s "$PWD/agents" "$RUNNER_TEMP/prior/agents"
+          ln -s "$PWD/benchmark" "$RUNNER_TEMP/prior/benchmark"
+          cp research/rca_evidence/audits/network_observability.py "$RUNNER_TEMP/prior/research/rca_evidence/audits/network_observability.py"
+          python "$RUNNER_TEMP/prior/research/rca_evidence/audits/network_observability.py" > "$RUNNER_TEMP/prior.log"
+          grep -E '^TOTAL|^CASE 24 ' "$RUNNER_TEMP/prior.log"
           python research/rca_evidence/audits/network_observability.py
