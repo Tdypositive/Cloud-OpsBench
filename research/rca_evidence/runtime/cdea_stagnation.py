@@ -298,9 +298,12 @@ class StalledReadFeedback:
                          "Before another read, identify a result it can measure that would change that comparison "
                          "or a separate evidence-backed question. Otherwise synthesize the existing evidence "
                          "and its limits. Keep the original action protocol.")
-        comparison = location_evidence(row)
-        if comparison:
-            packet["location_evidence"] = comparison
+        # Experimental presentation only. The default online path does not
+        # opt in after the matched live suffix failed to improve localization.
+        if facts:
+            comparison = location_evidence(row)
+            if comparison:
+                packet["location_evidence"] = comparison
         return packet
 
 

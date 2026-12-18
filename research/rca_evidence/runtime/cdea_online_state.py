@@ -419,7 +419,7 @@ class OnlineLedger(EvidenceLedger):
                 handoff = synthesis_handoff(comparisons, stalled, usable_refs(self), self.evaluated,
                                             self.delivered_synthesis, facts=self.state["F"])
             feedback = self.stalled_feedback.update(
-                self.handoff_lifecycle, comparisons, stalled, visible, self.evaluated, recent, facts=self.state["F"],
+                self.handoff_lifecycle, comparisons, stalled, visible, self.evaluated, recent,
                 eligible=(request_step is not None and mode == "pause_unchanged"
                           and not handoff and not recovery and not self.state["conflicts"]
                           and not self.state.get("conflicting_pods")))
