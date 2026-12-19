@@ -1,4 +1,4 @@
-name: Performance candidate discrimination audit
+name: Matched CPU source and configuration audit
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    if: github.event.before == 'df90d6f46a7355d40cea3111c04cc988dba0402a' && github.run_attempt == 1
+    if: github.event.before == 'b380e73685fe4bdd07aff5636af6b9c9614c94bd' && github.run_attempt == 1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,9 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Freeze decisions before offline label comparison
+      - name: Compare native receipts before offline label analysis
         run: |
           git diff --exit-code HEAD^ HEAD -- agents benchmark process-label golden-trajectory
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt
           python -m unittest discover -s research/rca_evidence/runtime
-          python research/rca_evidence/audits/performance_pair_audit.py
+          python research/rca_evidence/audits/cpu_source_pairs.py
