@@ -13,7 +13,7 @@ from observation_helpers import response_status
 from tools.cloudops import SYSTEM_CONFIG
 
 
-def observe(directory):
+def observe(directory, *, inspect=None):
     family = directory.parent.name
     ns = SYSTEM_CONFIG["boutique"]["default_namespace"]
     registry = build_tool_registry(create_k8s_tools(
@@ -56,6 +56,8 @@ def observe(directory):
         complete = info.get("performance_code_scope",{}).get("status") == "all_listed_sources_observed"
         ready = info["semantic_review_readiness"]
         assert not ready["native_acceptance_authorized"]
+        if inspect is not None:
+            inspect(ledger, candidate, info, target)
         yield dict(target=target, scoped=strict is None, cues=cues(files) if complete else None, cpu=cpu if cpu and all(cpu) else None,
                    files=files if complete and files and all(files.values()) else None,
                    readiness=ready["status"], bound=candidate.conditions["B"]=="supported",

@@ -86,7 +86,10 @@ def contrast_updates(ledger,visible_refs,recent,delivered,*,questions=()):
         key=sha256(stable(material).encode()).hexdigest()
         if key in delivered:
             continue
-        found.append((key,dict(app=app,identity_refs=sorted(bound),inventory_refs=sorted(listing),
+        from source_polling import polling_context
+        hints=polling_context(dict(ref=r,path=rows[r]["args"]["file_path"],text=ledger.raw(r))
+                              for r in sorted(source_material.values()))
+        found.append((key,dict(app=app,**hints,identity_refs=sorted(bound),inventory_refs=sorted(listing),
                                source_refs=sorted(source_material.values()),observed_effect_refs=sorted(refs),
                                scope=SCOPE,
                                **({"does_not_resolve_path_questions":limits} if limits else {}))))

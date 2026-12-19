@@ -170,6 +170,8 @@ def prepare_packet(ledger,candidate,info,*,protocol_version=3):
         packet["optional_context"]=local_comparison_context(packet["optional_context"])
     if signal.get("scoped_alert_limits"):
         packet["signal"]["scoped_alert_limits"]=signal["scoped_alert_limits"]
+    from source_polling import polling_context
+    packet.update(polling_context(sources.values()))
     packet["packet_id"]=digest(packet)
     return {"status":"ready_for_semantic_review","packet":packet}
 

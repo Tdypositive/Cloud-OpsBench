@@ -1,4 +1,4 @@
-name: Matched CPU source and configuration audit
+name: Clock polling review integration audit
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    if: github.event.before == '6575e095ebc692f8fcf89e2909f8dc80418a0af1' && github.run_attempt == 1
+    if: github.event.before == '133791fd322415149ef66d17b86fb5cd812b6f85' && github.run_attempt == 1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,4 +24,4 @@ jobs:
           python -m pip install -q Pygments==2.19.2
           python -m unittest discover -s research/rca_evidence/audits -p test_loop_probe.py
           python -m unittest discover -s research/rca_evidence/runtime
-          python research/rca_evidence/audits/cpu_source_pairs.py
+          python research/rca_evidence/audits/polling_review_audit.py

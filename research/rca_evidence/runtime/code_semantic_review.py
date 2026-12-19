@@ -253,6 +253,8 @@ def prepare_packet(ledger,candidate,info,*,source_only=False):
             "alternatives":["resource_or_network_pressure","downstream_or_other_mechanism","unknown"],
             "limits":["displayed_sources_not_verified_deployed_execution","scoped_observed_effect_not_request_trace",
                       "no_verified_causal_time_alignment","open_set_alternatives_retained"]}
+    from source_polling import polling_context
+    packet.update(polling_context(sources.values()))
     packet["packet_id"]=digest(packet)
     return {"status":"ready_for_source_hypothesis" if source_only else "ready_for_code_comparison","packet":packet}
 
