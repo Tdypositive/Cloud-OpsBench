@@ -1,4 +1,4 @@
-name: Clock polling review integration audit
+name: Partial source replay and matched offline preflight
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    if: github.event.before == '133791fd322415149ef66d17b86fb5cd812b6f85' && github.run_attempt == 1
+    if: github.event.before == 'fcebd25f52e63a2dfca1033b923e6b303673c353' && github.run_attempt == 1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,11 +17,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Compare native receipts before offline label analysis
+      - name: Replay fixed observations and verify development plan
         run: |
           git diff --exit-code HEAD^ HEAD -- agents benchmark process-label golden-trajectory
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt
-          python -m pip install -q Pygments==2.19.2
-          python -m unittest discover -s research/rca_evidence/audits -p test_loop_probe.py
           python -m unittest discover -s research/rca_evidence/runtime
-          python research/rca_evidence/audits/polling_review_audit.py
+          git show fcebd25f52e63a2dfca1033b923e6b303673c353:research/rca_evidence/runtime/cdea_source_effect_contrast.py > "$RUNNER_TEMP/prior_contrast.py"
+          PYTHONPATH="$RUNNER_TEMP" python research/rca_evidence/audits/partial_polling_replay.py
+          git ls-files research/rca_evidence/records | grep -E '(budget|ledger).*json$' | head -40 || true
+          mkdir -p "$RUNNER_TEMP/polling"
+          echo '{"schema":1,"purpose":"development_only_not_confirmatory_test","cases":["boutique/codedefect/37","boutique/performance/6"]}' > "$RUNNER_TEMP/polling/cohort.json"
+          python research/rca_evidence/runtime/native_main_experiment.py prepare --cohort "$RUNNER_TEMP/polling/cohort.json" --plan "$RUNNER_TEMP/polling/plan.json" --model qwen3.8-flash --temperature 0 --stateful-cdea --selective-asrs --arms native_baseline native_cdea native_cdea_asrs
+          python research/rca_evidence/runtime/native_main_experiment.py preflight --plan "$RUNNER_TEMP/polling/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: polling-development-plan
+          path: ${{ runner.temp }}/polling
+          if-no-files-found: error
+          retention-days: 30

@@ -33,7 +33,7 @@ def path_limits(app,positive_effects,questions):
 
 
 def contrast_updates(ledger,visible_refs,recent,delivered,*,questions=()):
-    """Offer all new complete visible groups, keyed by material content.
+    """Offer complete groups or a positive clock-polling location in a partial listing.
 
     No source reads, candidate types or rankings are created here. A source
     group comes from an explicit inventory, not from the fault label or the
@@ -55,7 +55,8 @@ def contrast_updates(ledger,visible_refs,recent,delivered,*,questions=()):
     for app in apps:
         binding,_=app_binding(ledger,app)
         scope=ledger_source_scope(ledger,app)
-        if binding.verdict!="supported" or scope["status"]!="all_listed_sources_observed":
+        partial=scope["status"]=="partial_listed_sources_observed"
+        if binding.verdict!="supported" or not (partial or scope["status"]=="all_listed_sources_observed"):
             continue
         sources=set(scope["source_refs"])
         listing=set(scope["listing_refs"])
@@ -89,6 +90,22 @@ def contrast_updates(ledger,visible_refs,recent,delivered,*,questions=()):
         from source_polling import polling_context
         hints=polling_context(dict(ref=r,path=rows[r]["args"]["file_path"],text=ledger.raw(r))
                               for r in sorted(source_material.values()))
+        # Unrelated additional files must not repeat an early review cue.
+        # Retain ordinary complete-group delivery when the listing closes.
+        if partial:
+            if not hints:
+                continue
+            locations=hints["clock_polling_review"]["locations"]
+            selected={v["ref"] for v in locations}
+            material[1]=sorted(pair for pair,r in source_material.items() if r in selected)
+            key="partial:"+sha256(stable(material).encode()).hexdigest()
+            if key in delivered:
+                continue
+            found.append((key,dict(app=app,**hints,identity_refs=sorted(bound),
+                inventory_refs=sorted(listing),source_refs=sorted(selected),
+                observed_effect_refs=sorted(refs),scope="partial_listing_not_execution_or_exclusion",
+                listed_count=scope["listed_count"])))
+            continue
         found.append((key,dict(app=app,**hints,identity_refs=sorted(bound),inventory_refs=sorted(listing),
                                source_refs=sorted(source_material.values()),observed_effect_refs=sorted(refs),
                                scope=SCOPE,
