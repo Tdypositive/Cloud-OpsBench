@@ -8,7 +8,7 @@ import overnight_budget as budget
 
 BR = "research/rca-evidence-validation-2026-12-14"
 URL = "https://api.github.com/repos/Tdypositive/Cloud-OpsBench/contents/.github/rca-pilot-ledger/continuous-20261214-1953.json"
-prefix = "e3a03c3523868adcd6fca4e7045be58c1dfb1b45"
+prefix = "ec422e74cc2683e9fe091c1a59c7983f4df42115"
 run = os.environ["GITHUB_RUN_ID"]
 tmp = Path(os.environ["RUNNER_TEMP"])
 out = tmp/"diagnoses"
@@ -20,7 +20,10 @@ assert PID=="1eb375b6c9bc973906203b65a6388ce0f5a8c76a27b2a122fead72b180bc5d75" a
 assert len(pairs)==6 and sorted(pairs)==sorted([[case,arm] for case in ("boutique/codedefect/37","boutique/performance/6") for arm in ("native_baseline","native_cdea","native_cdea_asrs")])
 assert os.environ["GITHUB_RUN_ATTEMPT"]=="1" and plan["selective_asrs"]
 state=tmp/"cas.json"
-identity=dict(run=run,plan=PID,expected_arms=6,attempt=1,limit=30000000)
+assert pairs[-1]==["boutique/codedefect/37","native_cdea_asrs"]
+prior_pairs,pairs=pairs[:5],pairs[5:]
+continuation=hashlib.sha256((PID+":remaining-sixth-only").encode()).hexdigest()
+identity=dict(run=run,plan=continuation,expected_arms=1,attempt=1,limit=30000000)
 
 def total():
     return sum(r["charge"] for b in doc["batches"] for r in b["rows"])
@@ -42,7 +45,7 @@ def guard(actual,*,endpoint,timeout,payload):
     global blocked
     if blocked or not __debug__: raise RuntimeError("Stopped after unconfirmed request")
     blocked=True
-    assert sum(row["charge"] for row in batch["rows"])+budget.REQUEST_RESERVATION<=5000000
+    assert sum(row["charge"] for row in batch["rows"])+budget.REQUEST_RESERVATION<=3133146
     assert endpoint==budget.ENDPOINT and timeout==180 and payload["model"]==budget.MODEL
     assert not payload.get("stream") and payload.get("n",1)==1
     assert batch["identity"]==identity and batch["arms"][-1]==dict(pair=pairs[i],state="active")
@@ -94,10 +97,14 @@ if sys.argv[1]=="launch":
     response.raise_for_status()
     sha=response.json()["sha"]
     doc=json.loads(base64.b64decode(response.json()["content"]))
-    assert sha==prefix and total()==6489645 and doc["limit"]==30000000
-    assert not any(b["identity"]["plan"]==PID for b in doc["batches"])
+    assert sha==prefix and total()==8356499 and doc["limit"]==30000000
+    prior_batch=doc["batches"][-1]
+    assert prior_batch["identity"]["run"]=="50467624250" and prior_batch["identity"]["plan"]==PID
+    assert [a["pair"] for a in prior_batch["arms"]]==prior_pairs
+    assert sum(r["charge"] for r in prior_batch["rows"])==1866854
+    assert not any(b["identity"]["plan"]==continuation for b in doc["batches"])
     # Preserve every prior debit including both failed runs, without settlement.
-    for rid in ("49328186981","50027129582"):
+    for rid in ("49328186981","50027129582","50467624250"):
         prior=client.get("https://api.github.com/repos/Tdypositive/Cloud-OpsBench/actions/runs/"+rid)
         prior.raise_for_status()
         assert prior.json()["status"]=="completed" and prior.json()["conclusion"]=="failure"

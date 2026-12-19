@@ -1,4 +1,4 @@
-name: Authorized six matched CPU and source diagnoses
+name: Authorized sixth diagnosis only
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pairs:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '9479f67faf6d73cd14fdf074f5c8516f0c51f3d1' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '8b332422c8f7e1b365645b12184c101f6c1d49a8' && !github.event.forced
     runs-on: ubuntu-24.04
     timeout-minutes: 160
     env:
@@ -43,7 +43,7 @@ jobs:
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d "$RUNNER_TEMP/test.gpg" 3<<<"$PASS" | grep -qx test
 
 
-      - name: Run six diagnoses with cumulative and five million token guards
+      - name: Only unstarted sixth arm within remaining 3133146 tokens
         env:
           JOURNAL_TOKEN: ${{ github.token }}
           RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
@@ -64,7 +64,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: polling-six-encrypted
+          name: polling-sixth-encrypted
           path: ${{ runner.temp }}/six.tar.gz.gpg
           if-no-files-found: warn
           retention-days: 30
