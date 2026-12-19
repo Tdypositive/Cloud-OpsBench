@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    if: github.event.before == 'b380e73685fe4bdd07aff5636af6b9c9614c94bd' && github.run_attempt == 1
+    if: github.event.before == '6575e095ebc692f8fcf89e2909f8dc80418a0af1' && github.run_attempt == 1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,5 +21,7 @@ jobs:
         run: |
           git diff --exit-code HEAD^ HEAD -- agents benchmark process-label golden-trajectory
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt
+          python -m pip install -q Pygments==2.19.2
+          python -m unittest discover -s research/rca_evidence/audits -p test_loop_probe.py
           python -m unittest discover -s research/rca_evidence/runtime
           python research/rca_evidence/audits/cpu_source_pairs.py

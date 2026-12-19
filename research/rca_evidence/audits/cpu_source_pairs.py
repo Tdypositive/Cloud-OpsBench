@@ -4,7 +4,8 @@ from contextlib import redirect_stdout
 from io import StringIO
 from types import SimpleNamespace
 from replay_link_context import ROOT, build_tool_registry, create_k8s_tools, json
-from asrs_performance import alert_rows, performance_conditions
+from asrs_performance import alert_rows, performance_conditions, scoped_positive_rows
+from loop_probe import cues
 from performance_code_scope import listed_paths
 from cdea_comparison_inputs import resource_configuration
 from evidence_ledger import EvidenceLedger
@@ -27,7 +28,8 @@ def observe(directory):
             return ""
 
     alerts = read("GetAlerts")
-    rows = alert_rows(alerts) or []
+    strict = alert_rows(alerts)
+    rows = strict if strict is not None else scoped_positive_rows(alerts)
     targets = sorted({r["target"] for r in rows if r.get("cpu_signal")})
     for target in targets:
         app = target.split("/", 1)[1]
@@ -51,10 +53,10 @@ def observe(directory):
         files = {p:fetch("GetSourceCode",file_path=p) for p in paths or []}
         candidate, info = performance_conditions(ledger,
             dict(root_cause="pod_cpu_overload", fault_object=target), observable=True)
-        complete = info["performance_code_scope"]["status"] == "all_listed_sources_observed"
+        complete = info.get("performance_code_scope",{}).get("status") == "all_listed_sources_observed"
         ready = info["semantic_review_readiness"]
         assert not ready["native_acceptance_authorized"]
-        yield dict(target=target, cpu=cpu if cpu and all(cpu) else None,
+        yield dict(target=target, scoped=strict is None, cues=cues(files) if complete else None, cpu=cpu if cpu and all(cpu) else None,
                    files=files if complete and files and all(files.values()) else None,
                    readiness=ready["status"], bound=candidate.conditions["B"]=="supported",
                    latency=bool(info.get("mechanism_indication",{}).get("latency_increases")))
@@ -84,14 +86,28 @@ def main():
             frozen[family,cache.parent.name] = list(observe(cache.parent))
     groups = defaultdict(Counter)
     matches = defaultdict(list)
+    probes = defaultdict(Counter)
+    strict_cases = 0
     for (family,key),rows in frozen.items():
         if not rows:
             continue
+        strict_cases += not rows[0]["scoped"]
         label = json.loads((ROOT/"process-label/boutique"/family/key/"milestone.json").read_text())["result"]
         stats = groups[family]
+        if rows[0]["scoped"]:
+            stats = Counter()
         stats["cases"] += 1
         stats["label_"+label["root_cause"]] += 1
         for row in rows:
+            profile = probes[label["root_cause"]]
+            profile["targets"] += 1
+            profile["scoped_only"] += row["scoped"]
+            if row["cues"] is not None:
+                profile["scanned"] += 1
+                profile.update(row["cues"])
+                profile["any_specific"] += bool(row["cues"] - {"loop"})
+            if row["scoped"]:
+                continue
             stats["targets"] += 1
             stats["target_match"] += row["target"] == label["fault_object"]
             for k in ("bound","latency","files","cpu"):
@@ -106,8 +122,8 @@ def main():
             for row in rows:
                 for control in matches.get(("performance",target),[]):
                     pairs.update(compare(control,row))
-    print("TOTAL", json.dumps(dict(scanned=len(frozen),groups=groups,matched=pairs),sort_keys=True))
-    assert len(frozen)==127 and sum(c["cases"] for c in groups.values())==27
+    print("TOTAL", json.dumps(dict(scanned=len(frozen),probes=probes,groups=groups,matched=pairs),sort_keys=True))
+    assert len(frozen)==127 and strict_cases==27
 
 
 if __name__ == "__main__":
