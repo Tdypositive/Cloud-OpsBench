@@ -1,0 +1,46 @@
+name: Offline polling diagnosis accounting
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-polling-accounting.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'e4cdcb524ced84d6952806d60dfee54b638b10ca' && !github.event.forced
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50467624250'
+          name: polling-six-encrypted
+          path: ${{ runner.temp }}/50467624250
+      - name: Audit encrypted receipts for 50467624250
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP/50467624250"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg 3<<<"$PASS" | tar xzf -
+          unset PASS
+          python "$GITHUB_WORKSPACE/research/rca_evidence/audits/polling_six_readback.py" diagnoses
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '50469048270'
+          name: polling-sixth-encrypted
+          path: ${{ runner.temp }}/50469048270
+      - name: Audit encrypted receipts for 50469048270
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP/50469048270"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg 3<<<"$PASS" | tar xzf -
+          unset PASS
+          python "$GITHUB_WORKSPACE/research/rca_evidence/audits/polling_six_readback.py" diagnoses
