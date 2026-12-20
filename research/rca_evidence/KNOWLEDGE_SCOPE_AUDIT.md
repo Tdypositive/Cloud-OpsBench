@@ -114,3 +114,5 @@ PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python res
 ```
 
 本结果固定在 [05f9234](https://github.com/Tdypositive/Cloud-OpsBench/commit/05f92341fcbd679bb40efa6cb736ff26e1d0fe18)。复现时使用该版本的归档、规则与依赖。新版本应重新核对样本分母与判定范围。
+
+后续结果见[固定草稿官方评分与单次补查对照](FROZEN_GATE_RESULTS.md)。
