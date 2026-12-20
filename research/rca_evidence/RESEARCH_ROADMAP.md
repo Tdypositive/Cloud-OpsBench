@@ -18,6 +18,8 @@
 
 [固定草稿评分与补查对照](FROZEN_GATE_RESULTS.md)已完成开发集探索性验证。[依赖链回放](DEPENDENCY_CHAIN_RESULTS.md)已核对 22 份归属核验和 7 份调度暂定草稿。[证据来源审计](SOURCE_REACHABILITY.md)已查验运行故障端口映射和调度状态变化。下一步独立评估定向取证与语义复核的收益及误干预风险。
 
+[CDEA 参数与反馈回放](SELECTION_FEEDBACK_RESULTS.md)已验证两条规划入口。提交前 576 个历史前缀未出现选择变化，联合补查有 1 次参数修正，尚未验证端到端收益。
+
 ## 下一批优先工作
 
 - 先按[泛化协议](GENERALIZATION_PROTOCOL.md)核查历史使用记录。没有证据时保留未知，不打开候选验证集寻找有利案例。
