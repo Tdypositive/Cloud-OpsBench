@@ -306,7 +306,8 @@ def select(question, known, actions, attempted, remaining, strategy, *, quality_
     }
     if strategy == "cdea":
         action = cdea_action
-        details["reason"] = (("prefer_typed_nway_discriminator" if "selected_nway_tests" in details["candidate_value_priority"]
+        details["reason"] = (("continue_verified_candidate_gap" if details["candidate_value_priority"].get("receipt_continuation") else
+                              "prefer_typed_nway_discriminator" if "selected_nway_tests" in details["candidate_value_priority"]
                               else "prefer_bound_candidate_comparison_test") if details.get("candidate_value_priority",{}).get("changed")
                              else "prefer_scoped_comparison_input" if details.get("contrast_priority", {}).get("changed")
                              else "prioritize_joint_competition_obligations" if details.get("joint_priority",{}).get("status")=="evaluated"

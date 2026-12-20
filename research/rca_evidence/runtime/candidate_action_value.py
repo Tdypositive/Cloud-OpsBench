@@ -185,18 +185,64 @@ def nway_tests(check,pool,remaining,candidate_sets):
     return sorted(tests,key=lambda r:(-r["priority"],r["scope"],r["condition"],r["targets"],r["batch"]))
 
 
-def rank_typed(checks,state,remaining,eligible,original,distances):
+def receipt_continuation(checks,state,eligible,original,quality):
+    """Use only a unique, equal-quality continuation of fresh verified progress."""
+    actions=state.get("A") or []
+    refs=state.get("E") or []
+    if not actions or not refs or original not in quality or state.get("conflicts"):
+        return None
+    last=actions[-1]
+    ref=refs[-1]
+    effect=last.get("effect") or {}
+    if (type(ref) is not int or not ref or last.get("ref")!=ref
+            or last.get("status")!="observed" or effect.get("receipt")!=ref
+            or effect.get("outcome") not in {"receipt_bound_object_verdict","receipt_bound_key_verdict"}
+            or any(effect.get(k) for k in ("lost","lost_local_contrasts","conflicts"))
+            or last.get("measurement_provenance")):
+        return None
+    targets=set()
+    for change in effect.get("attributed",()):
+        h=change["candidate"]
+        k=change["condition"]
+        values=state.get("V",{}).get(h,{})
+        conditions=state.get("Q",{}).get(h,{}).get("conditions",{})
+        if (k not in ("B","M") or change["after"]!="supported"
+                or ref not in change.get("refs",()) or ref not in conditions.get(k,{}).get("positive",())
+                or values.get("B")!="supported" or values.get(k)!="supported"
+                or any(values.get(axis) in ("conflict","refuted") for axis in "BMLX")):
+            continue
+        for axis in (("M","L") if k=="B" else ("L",)):
+            if values.get(axis)=="unknown":
+                targets.add((h,axis))
+    winners=set()
+    for check in checks:
+        sig=check.signature
+        if (sig not in eligible or quality.get(sig)!=quality[original]
+                or tuple(getattr(check,"evidence_refs",()))!=(ref,)):
+            continue
+        if targets.intersection(obligations(check,checks,None)):
+            winners.add(sig)
+    if len(winners)==1:
+        return dict(receipt=ref,selected=next(iter(winners)))
+
+
+def rank_typed(checks,state,remaining,eligible,original,distances,quality=None):
     population=state["candidate_sets"]
     opportunities={c.signature:nway_tests(c,checks,remaining,population)
                    for c in checks if c.signature in eligible}
     profile=lambda s:max((x["priority"] for x in opportunities[s]),default=0)
     selected=original
     best=max((profile(s) for s in opportunities),default=0)
-    # Equal priority and absence of an admissible discriminator preserve
-    # the prior selection, even if another action covers more candidates.
+    # No feedback bonus can override a typed discriminator.
     if original in opportunities and best>profile(original):
         selected=min(s for s in opportunities if profile(s)==best)
+    progress=None
+    if not best and len(opportunities)>1 and quality:
+        progress=receipt_continuation(checks,state,eligible,original,quality)
+        if progress:
+            selected=progress["selected"]
     return dict(previous=original,selected=selected,changed=selected!=original,
+                **({"receipt_continuation":progress} if progress else {}),
                 eligible_actions=len(opportunities),typed_set_count=len(population.get("sets",[])),
                 nway_test_opportunities=opportunities,selected_nway_tests=opportunities.get(selected,[]),
                 status="admitted_partial_discriminator" if best else "no_admitted_typed_discriminator",
@@ -212,7 +258,7 @@ def rank_in_planner(checks,state,remaining,eligible,original,quality,distances):
     by the number of model-proposed pairs or claim expected probabilities.
     """
     if "candidate_sets" in state:
-        return rank_typed(checks,state,remaining,eligible,original,distances)
+        return rank_typed(checks,state,remaining,eligible,original,distances,quality)
     # Backward compatibility for historical callers that only provide
     # semantic comparison state. Live OnlineLedger always exposes typed sets.
     pool=[c for c in checks if c.signature in eligible]

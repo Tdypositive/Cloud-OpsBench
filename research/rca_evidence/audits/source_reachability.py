@@ -3,7 +3,6 @@ from collections import Counter
 from contextlib import redirect_stdout
 from hashlib import sha256
 from io import StringIO
-import ipaddress
 import json
 from pathlib import Path
 import re
@@ -13,26 +12,12 @@ from types import SimpleNamespace
 from adapters import REPO, engine
 from advisor_plan import admit_read_batch
 from asrs_scheduling import check
-from asrs_service_read_equivalence import route_view
-from asrs_workload import service_port, top_field
+from asrs_workload import top_field
 from observation_helpers import action_key, named
 from dependency_chain_audit import follow, freeze, restore, owner_probe, locate
 
 
-def peer_route(raw, ns, app, ip, peer):
-    if not route_view(raw,ns,app):
-        return None
-    try:
-        if ipaddress.ip_address(ip).version!=4:
-            return None
-    except ValueError:
-        return None
-    route=service_port(raw)
-    if not route or route[1:]!=(peer,"TCP") or not all(0<p<=65535 for p in route[:2]):
-        return None
-    if top_field(raw,"Endpoints")!=f"{ip}:{peer}":
-        return None
-    return route[0]
+from cdea_service_parameters import peer_route
 
 
 def opened(raw,app,ip,port):

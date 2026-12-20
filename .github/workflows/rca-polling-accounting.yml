@@ -1,4 +1,4 @@
-name: Scoped evidence source reachability audit
+name: CDEA receipt and parameter selection replay
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '1ba1522ccec05b4d78f7b0767074438a1e62c59c' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '046b85191b5d343403dd5715e51125c294e0aeb8' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -24,4 +24,4 @@ jobs:
           python -m unittest discover -s research/rca_evidence/runtime
           python research/rca_evidence/audits/decision_boundary_audit.py
           python -m unittest test_source_reachability
-          python research/rca_evidence/audits/source_reachability.py
+          python research/rca_evidence/audits/selection_feedback_replay.py

@@ -214,6 +214,17 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
         # the extra read opportunity; do not broaden all refuted X rows.
         if candidate.conditions["X"]=="refuted" and not pairs:
             continue
+        # Resolve parameters before groups are formed. A prerequisite and a
+        # translated transport test cannot inherit the original L obligation.
+        from cdea_service_parameters import parameter_input
+        resolved = parameter_input(ledger,candidate,info)
+        if resolved is not None:
+            if not resolved:
+                continue
+            if resolved[0]["arguments"] != info["next_checks"][0]["arguments"]:
+                info = dict(info,read_goal_kind="context_only",next_checks=resolved)
+            else:
+                info = dict(info,next_checks=resolved)
         batch = info.get("advisor_read_batch")
         together = bool(batch or info.get("all_next_checks_required"))
         offers=batch or info.get("next_checks", [])
