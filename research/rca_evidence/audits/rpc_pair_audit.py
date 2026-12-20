@@ -30,7 +30,14 @@ def pair(ledger,registry,run,state):
         return None
     first=len(ledger.entries)
     def fetch(tool,args):
-        offer=check(tool,args,ledger.entries[-1]["step"],
+        anchor=("GetErrorLogs" if tool=="ListCodeFiles" else "ListCodeFiles")
+        expected=(dict(namespace=ledger.namespace,service_name=entry) if anchor=="GetErrorLogs"
+                  else dict(app_name=entry))
+        refs=[r["step"] for r in ledger.entries if r["tool"]==anchor and r["args"]==expected
+              and r["status"]=="observed" and not r.get("error")]
+        if len(refs)!=1:
+            return None
+        offer=check(tool,args,refs[0],
             "Inspect the caller side of the observed operation.",
             "A static call site cannot establish execution or causal timing.")
         actions,rejected=admit_read_batch([offer],ledger,registry)
@@ -45,8 +52,12 @@ def pair(ledger,registry,run,state):
     result=dict(effect=state["target_effect"],status="no_unique_client")
     raw=fetch("ListCodeFiles",dict(app_name=entry))
     path=client_file(raw,entry)
+    if not raw:
+        result["status"]="listing_unavailable"
     if path:
         text=fetch("GetSourceCode",dict(app_name=entry,file_path=path))
+        if not text:
+            result["status"]="source_unavailable"
         if text:
             inputs=dict(Caller=text,Server=server,Terms=state["operation_terms"])
             link=json.loads(subprocess.run([os.environ["PAIR_EXE"]],input=json.dumps(inputs).encode(),
@@ -97,6 +108,7 @@ def main():
                 c[detail["status"]]+=1
         print("PAIR",p.name,detail["status"],detail["effect"],r["app"]==target)
     print("TOTAL",json.dumps(groups,sort_keys=True))
+    assert groups["all_pairs"]["additional_reads"]>0
     assert groups["downstream"]["target_match"]==15 and groups["downstream"]["selected"]==16
 
 
