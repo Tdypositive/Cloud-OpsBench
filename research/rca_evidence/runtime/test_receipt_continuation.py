@@ -67,3 +67,50 @@ class Continuation(unittest.TestCase):
         self.assertEqual(offer["arguments"]["port"],7000)
         append("svc",raw.replace("90/TCP","91/TCP"))
         self.assertEqual(parameter_input(ledger,c,info),[])
+
+    def test_both_planners_revalidate_without_linkage_credit(self):
+        from advisor_plan import candidate_choices
+        from snapshot_read_plan import snapshot_read_plan
+        from pydantic import BaseModel
+        class Describe(BaseModel):
+            namespace:str
+            name:str
+            resource_type:str
+        class Connect(BaseModel):
+            namespace:str
+            service_name:str
+            port:int
+        registry={k:SimpleNamespace(args_schema=v) for k,v in
+                  [("DescribeResource",Describe),("CheckServiceConnectivity",Connect)]}
+        ledger=EvidenceLedger("lab")
+        def append(tool,args,raw):
+            ledger.append(SimpleNamespace(step_id=len(ledger.entries)+1,action_name=tool,
+                action_input=args,error=None,observation=raw))
+        append("DescribeResource",dict(namespace="lab",name="web",resource_type="deployments"),
+               "Name: web\nNamespace: lab\nNewReplicaSet: web-rs")
+        yes=Finding(frozenset({1}))
+        c=Candidate("h@app/web","snapshot",yes,yes,Finding(),Finding())
+        offer=dict(tool="CheckServiceConnectivity",arguments=dict(namespace="lab",service_name="web",port=7000),
+                   basis=1,supports="Check the peer port",challenges="Peer remains unknown")
+        info=dict(validator="demo",next_checks=[offer],next_check_obligations=["L"],
+                  read_goal_kind="local_link_test",probe_context=dict(port_effect_candidates=[
+                  dict(cause="h",pod_ip="10.0.0.1",working_candidate_port=7000)]))
+        def plan():
+            evaluated=[(c,info)]
+            batch=candidate_choices(evaluated,ledger,registry,None)
+            p,a=snapshot_read_plan(evaluated,c.identity,ledger,registry,set(),None,"cdea",multi_candidate=True)
+            if a:
+                check,=batch[1]
+                self.assertFalse(check.condition_groups or check.decision_groups)
+                self.assertFalse(p["candidate_read_sets"][0]["condition_targets"])
+                self.assertEqual(check.arguments,a["arguments"])
+            return a
+        first=plan()
+        self.assertEqual(first["tool"],"DescribeResource")
+        append(first["tool"],first["arguments"],"Name: web\nNamespace: lab\nSelector: app=web\n"
+               "Port: web 90/TCP\nTargetPort: 7000/TCP\nEndpoints: 10.0.0.1:7000")
+        second=plan()
+        self.assertEqual(second["arguments"]["port"],90)
+        append(second["tool"],second["arguments"],"Connection failed")
+        self.assertIsNone(plan())
+        self.assertEqual(info["read_goal_kind"],"local_link_test")

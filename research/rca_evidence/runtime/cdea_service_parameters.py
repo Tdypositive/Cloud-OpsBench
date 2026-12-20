@@ -60,3 +60,16 @@ def parameter_input(ledger, candidate, info):
     return [check("CheckServiceConnectivity",dict(args,port=port),ref,
         "Test the mapped service port for TCP reachability only.",
         "Failure or a missing capture cannot establish listener absence.")]
+
+
+def resolve_inputs(ledger,candidate,info):
+    """Return a planning view only. Never mutate the evidence or ASRS verdicts."""
+    resolved=parameter_input(ledger,candidate,info)
+    if resolved is None:
+        return info
+    if not resolved:
+        return dict(info,read_goal_kind="context_only",next_checks=[])
+    old=info["next_checks"][0]
+    if (resolved[0]["tool"],resolved[0]["arguments"])!=(old["tool"],old["arguments"]):
+        return dict(info,read_goal_kind="context_only",next_checks=resolved)
+    return dict(info,next_checks=resolved)

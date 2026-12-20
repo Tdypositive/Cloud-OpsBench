@@ -13,6 +13,9 @@ from cdea_actions import condition_targets, select_check, validated_arguments
 
 
 def snapshot_read_plan(evaluated, proposed, ledger, registry, attempted, remaining, strategy, *, investigate_competitors=False, include_material_rivals=False, include_capture_context=False, multi_candidate=False, include_semantic_sources=True, material_only=False):
+    if strategy=="cdea":
+        from cdea_service_parameters import resolve_inputs
+        evaluated=[(c,resolve_inputs(ledger,c,info)) for c,info in evaluated]
     attempted = frozenset(attempted)
     groups, wires, outputs, branches = [], {}, {}, []
     distinct_batches = {}
