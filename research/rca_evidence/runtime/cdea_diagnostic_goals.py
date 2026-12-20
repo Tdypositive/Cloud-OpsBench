@@ -224,10 +224,19 @@ def relevant_listed_sources(ledger,batches):
             kept.append(batch)
             continue
         app=next(iter(apps))
-        from source_continuation import continuation
         if (independently_grounded_comparison(ledger,app)
-                or (not network and (app in local or continuation(ledger,app,local)))):
+                or (not network and app in local)):
             kept.append(batch)
+        elif not network:
+            # Offer only individually supported file leads. The ordinary
+            # scope validator still tracks every unread file as missing.
+            from source_continuation import continuation
+            paths=continuation(ledger,app,local)
+            if paths:
+                for offer in batch:
+                    if offer["tool"]=="GetSourceCode" and offer["arguments"].get("file_path") in paths:
+                        kept.append([dict(offer,supports="Compare the indicated operation with this listed file.",
+                            challenges="Lexical overlap does not establish an executed path or cause.")])
     return kept
 
 

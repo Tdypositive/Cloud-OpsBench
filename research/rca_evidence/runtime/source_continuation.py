@@ -15,18 +15,18 @@ from performance_context_sources import _summary, _unique, _TIMESTAMP, log_conte
 
 def route_terms(template, path):
     if not isinstance(path,str) or not path.startswith("/") or not template.startswith("/"):
-        return set()
+        return None
     parts=template.split("/")
     actual=path.split("/")
     if len(parts)!=len(actual):
-        return set()
+        return None
     terms=set()
     for expected,observed in zip(parts,actual):
         if re.fullmatch(r"\{[\w-]+\}",expected):
-            if not re.fullmatch(r"[\w.-]+",observed):
-                return set()
+            if observed in {".",".."} or not re.fullmatch(r"[\w.-]+",observed):
+                return None
         elif expected!=observed:
-            return set()
+            return None
         else:
             terms.update(re.findall("[a-z]{4,}",expected.lower()))
     return terms
@@ -43,15 +43,15 @@ def continuation(ledger,app,local):
     effect=effect_context(ledger,app)
     if effect["status"]=="conflicting_effect_observations":
         return None
-    if any(v["source"]=="GetAlerts" and v["effect_eligible"] for v in effect["effects"]):
-        return "same_app_alert"
+    same_app=any(v["source"]=="GetAlerts" and v["effect_eligible"] for v in effect["effects"])
     _,alerts=same_read([(e["step"],raw) for e,raw in rows if e["tool"]=="GetAlerts" and not e["args"]])
     if not alerts:
         return None
     paths=listed_paths(ledger.raw(scope["listing_refs"][-1]),app)
     seen={e["args"]["file_path"] for e,_ in rows if e["step"] in scope["source_refs"]}
-    missing={word for path in paths or [] if path not in seen
-             for word in re.findall("[a-z]{4,}",PurePosixPath(path).stem.lower())}
+    missing={path:set(re.findall("[a-z]{4,}",PurePosixPath(path).stem.lower()))
+             for path in paths or [] if path not in seen}
+    matched=set()
     if not missing:
         return None
     for req in request_rows(alerts):
@@ -69,6 +69,9 @@ def continuation(ledger,app,local):
                 continue
             if not isinstance(data,dict) or data.get("http.req.method")!=req["request_method"]:
                 continue
+            if any(not isinstance(data[k],str) or data[k].lower() not in {"error","critical","fatal","warning","warn"}
+                   for k in ("level","severity") if k in data):
+                continue
             err=data.get("error")
             if not isinstance(err,str):
                 continue
@@ -76,6 +79,11 @@ def continuation(ledger,app,local):
             if not sep:
                 continue
             route=route_terms(req["url"],data.get("http.req.path"))
-            if route & missing & set(re.findall("[a-z]{4,}",operation)):
-                return "route_operation_file_overlap"
-    return None
+            if route is None:
+                continue
+            terms=set(re.findall("[a-z]{4,}",operation))
+            for path,words in missing.items():
+                overlap=words & terms
+                if overlap and (same_app or overlap & route):
+                    matched.add(path)
+    return matched or None
