@@ -45,7 +45,7 @@ def load_probe(component, tmp):
     return original, ids
 
 
-def histories(root, counts):
+def histories(root, counts, *, include_path=False):
     seen = set()
     for path in sorted(root.rglob("trace.json")):
         journal = path.with_name("model.jsonl")
@@ -67,7 +67,8 @@ def histories(root, counts):
             continue
         seen.add(key)
         counts["traces"] += 1
-        yield trace["metadata"]["namespace"], steps
+        item = (trace["metadata"]["namespace"], steps)
+        yield (path, *item) if include_path else item
 
 
 def replay(component, rules, ns, steps, registry, counts, catalog, *, observe_gate=None):

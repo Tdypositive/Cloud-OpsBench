@@ -1,4 +1,4 @@
-name: Evidence scope and stopping qualifications
+name: Frozen draft gate correctness audit
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'fe0b030c8903aef9f58c4d88cd404be5f01c6d75' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'a7003c17ceda24dfae04513bdb72203f41c8b0de' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -23,5 +23,4 @@ jobs:
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m unittest discover -s research/rca_evidence/runtime
           python research/rca_evidence/audits/decision_boundary_audit.py
-          python research/rca_evidence/audits/knowledge_path_audit.py
-          python research/rca_evidence/audits/knowledge_scope_audit.py
+          python research/rca_evidence/audits/score_frozen_gates.py
