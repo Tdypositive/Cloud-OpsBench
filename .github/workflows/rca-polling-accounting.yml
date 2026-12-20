@@ -1,4 +1,4 @@
-name: Standalone CDEA source batch pause audit
+name: Conditional source gap attribution
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '05a9366065708c672942cfff83cfe7ceae22819d' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '1d7df2d942bed804b87e3b573fe3b2ca048b4123' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -17,25 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Verify optional source pauses and changed-file coverage
+      - name: Replay known-application source probes
         run: |
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
-          python -m unittest discover -s research/rca_evidence/runtime
-          python research/rca_evidence/audits/source_pause_controls.py
-          python research/rca_evidence/audits/source_pause_native.py
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: '50467624250'
-          name: polling-six-encrypted
-          path: ${{ runner.temp }}/50467624250
-      - name: Audit encrypted receipts for 50467624250
-        env:
-          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
-        run: |
-          umask 077
-          cd "$RUNNER_TEMP/50467624250"
-          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg 3<<<"$PASS" | tar xzf -
-          unset PASS
-          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$GITHUB_WORKSPACE/research/rca_evidence/audits/source_pause_replay.py" diagnoses
+          python research/rca_evidence/audits/source_gap_audit.py
