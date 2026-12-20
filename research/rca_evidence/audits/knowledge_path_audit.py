@@ -70,7 +70,7 @@ def histories(root, counts):
         yield trace["metadata"]["namespace"], steps
 
 
-def replay(component, rules, ns, steps, registry, counts, catalog):
+def replay(component, rules, ns, steps, registry, counts, catalog, *, observe_gate=None):
     from evidence_ledger import EvidenceLedger
     from asrs_snapshot import evaluate_snapshot_candidates
     from advisor_plan import candidate_choices
@@ -107,6 +107,8 @@ def replay(component, rules, ns, steps, registry, counts, catalog):
                 include_semantic_sources=True, material_only=True)
             gate = graded_decide(rows,proposed=top,format_valid=True,next_action=action,
                                  competition=plan.get("competition_gaps"),observable=True)
+            if observe_gate is not None:
+                observe_gate(rows, top, action, gate)
             outputs.append((kind, action, gate["decision"], status))
     return outputs
 
