@@ -89,6 +89,18 @@ def summarize(path):
         d["submitted_known"]+=int(submitted is not None)
         d["submitted_matches_final"]+=int(bool(submitted and submitted==final))
     for event in events:
+        if event.get("selective_stop"):
+            from semantic_experiment_guard import verify_selective
+            from asrs_selective import REUSE
+            verify_selective(path,event,result)
+            d["verified_stops"]+=1
+            if event["selective_stop"]["reason"]==REUSE:
+                d["replayed_abstain_to_accept"]+=1
+                review=event["performance_semantic_shadow"]
+                d["reviewed_files"]+=review["reviewed_source_count"]
+                d["unknown_files"]+=review["unknown_source_count"]
+                d["code_preferred"]+=int(review["comparative_verdict"]=="code_more_supported")
+                d["pressure_preferred"]+=int(review["comparative_verdict"]=="resource_pressure_more_supported")
         draft=identity((event.get("draft") or {}).get("top_3_predictions"))
         d["draft_known"]+=int(draft is not None)
         d["draft_matches_final"]+=int(bool(draft and draft==final))
