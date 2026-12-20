@@ -19,6 +19,27 @@ def mechanism(identity):
     return identity.partition("@")[0]
 
 
+def coverage(rows):
+    """All nodes including cordoned ones, only explicitly captured predicates."""
+    from asrs_placement_sets import minimal_covers
+    from asrs_relations import assess_relations
+    lead,info=rows[0]
+    scope=info.get("captured_placement_predicates")
+    if not scope:
+        return None
+    nodes=set(scope["nodes"])
+    blocked={k:set(v) for k,v in scope["blocked"].items()}
+    assert nodes and all(v<=nodes for v in blocked.values())
+    primary=mechanism(lead.identity)
+    if primary not in blocked:
+        return None
+    masks=Counter(tuple(sorted(k for k,v in blocked.items() if node in v)) for node in nodes)
+    return dict(masks=sorted(masks.items()),covers=minimal_covers(nodes,blocked),
+                full=blocked[primary]==nodes,
+                relations=sorted(set(a.reason for a in assess_relations(rows,lead,info)
+                                     if a.witness)))
+
+
 def profile(rows,gate):
     lead,info=rows[0]
     domain=info.get("placement_domain",{})
@@ -36,6 +57,7 @@ def profile(rows,gate):
 def follow(r,ledger,registry,evaluate,rows,action,gate):
     if gate["terminal_status"]=="provisionally_resolved":
         r["profile"]=profile(rows,gate)
+    r["coverage"]=coverage(rows)
     r["reads"]=[]
     while gate["decision"]=="continue" and action is not None:
         tool,args=action["tool"],action["arguments"]
@@ -65,13 +87,19 @@ def main():
         restore(root/"data",include=lambda p:p.name=="plan.json")
         result=owner_probe(root,rt,baseline,follow=follow)
         records=json.loads(result)
-        prior=[{k:v for k,v in r.items() if k not in {"reads","profile","accepted","final"}} for r in records]
+        prior=[{k:v for k,v in r.items() if k not in {"reads","profile","accepted","final","coverage"}} for r in records]
         digest=sha256(json.dumps(prior,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
         assert digest=="02a05bfc334fa7afec1a1949ead2d7564efc958592a4678b0bfce493b9e50bfb",digest
         print("FROZEN",sha256(result).hexdigest(),flush=True)
         from evaluation import load_ground_truth,prediction_scores
         count=Counter()
         independent=set()
+        groups={}
+        def tally(group,case,correct):
+            stat,ids=groups.setdefault(group,(Counter(),set()))
+            stat["n"]+=1
+            stat["correct"]+=correct
+            ids.add(case)
         for r in records:
             if "reads" not in r:
                 continue
@@ -84,13 +112,27 @@ def main():
             count["additional_reads"]+=len(r["reads"])
             count["new_accept"]+=bool(r["reads"]) and r["accepted"]
             count["wrong_accept"]+=r["accepted"] and not correct
+            if r["reads"]:
+                tally("continued",case,correct)
+                print("OUTCOME",r["validator"],r["final"],len(r["reads"]),correct)
+                if r["accepted"]:
+                    tally("new_accept",case,correct)
             if r["after"]=="uuuu":
+                if r["accepted"]:
+                    tally("chain_accept",case,correct)
+                if r["reads"] and r["reads"][0][4].startswith("resolved_"):
+                    tally("chain_first_accept",case,correct)
                 count["unchanged_after_owner"]+=1
                 independent.add(case)
                 print("CHAIN",r["validator"],correct,json.dumps(r["reads"],separators=(",",":")))
             if "profile" in r:
                 count["provisional"]+=1
-                print("RIVAL",correct,json.dumps(r["profile"],sort_keys=True))
+                tally("provisional",case,correct)
+                print("MASK",correct,json.dumps(r["coverage"],sort_keys=True))
+            if r["coverage"]:
+                tally("all_nodes" if r["coverage"]["full"] else "partial_nodes",case,correct)
+        for group,(stat,ids) in sorted(groups.items()):
+            print("GROUP",group,stat["n"],stat["correct"],len(ids))
         assert (count["owner"],count["unchanged_after_owner"],count["provisional"])==(69,22,7)
         print("SCORE",json.dumps(dict(count,distinct_chain_cases=len(independent))))
 
