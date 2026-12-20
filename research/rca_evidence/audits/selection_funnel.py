@@ -69,7 +69,7 @@ def neutral(fn):
     return wrapped
 
 
-def audit(agent,stats):
+def audit(agent,stats,*,tie=None):
     ledger=agent.ledger
     state=ledger.state
     plan=measured_plan(agent,stats)
@@ -111,6 +111,12 @@ def audit(agent,stats):
     if feedback.called:
         _,_,eligible,old,quality=feedback.call_args.args
         same=[c for c in pool if c.signature in eligible and quality[c.signature]==quality[old]]
+        axes=sorted({axis for c in same for _,axis in value.obligations(c,pool,None)})
+        stats["tie_axes"]["".join(axes) or "none"]+=1
+        stats["tie_tools"]["+".join(sorted(c.tool for c in same))]+=1
+        stats["tie_single_latest_ref"][sum(tuple(c.evidence_refs)==(state["E"][-1],) for c in same)]+=1
+        if tie is not None:
+            tie(same,selected)
         stats["feedback_tie_size"][len(same)]+=1
         stats["feedback_effects"][effect["outcome"]]+=1
         counts["feedback_fresh"]+=fresh
