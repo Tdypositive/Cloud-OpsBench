@@ -69,7 +69,7 @@ def verify(path,case):
     return "path_query_only"
 
 
-def owner_probe(root,rt,frozen):
+def owner_probe(root,rt,frozen,*,follow=None):
     """One existing ownership check on a copied prefix before opening labels."""
     from contextlib import redirect_stdout
     from io import StringIO
@@ -123,6 +123,8 @@ def owner_probe(root,rt,frozen):
                            competition=plan.get("competition_gaps"),observable=True)
         r["probe"]=gate["terminal_status"]
         r["after"]="".join(after.conditions[k].value[0] for k in "BMLX")
+        if follow is not None:
+            follow(r,ledger,registry,evaluate,rows,action,gate)
     return json.dumps(records,sort_keys=True,ensure_ascii=False).encode()
 
 

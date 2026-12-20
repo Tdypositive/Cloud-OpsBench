@@ -1,4 +1,4 @@
-name: Frozen draft gate correctness audit
+name: Frozen ownership dependencies and provisional rivals
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '4383dd842493f24b5f87e39afadf6a93cedb1e63' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'd82420aafaa3120e9935c05fa21a717ce9a67514' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -23,4 +23,4 @@ jobs:
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m unittest discover -s research/rca_evidence/runtime
           python research/rca_evidence/audits/decision_boundary_audit.py
-          python research/rca_evidence/audits/score_frozen_gates.py
+          python research/rca_evidence/audits/dependency_chain_audit.py
