@@ -6,6 +6,7 @@ import re
 from pathlib import PurePosixPath
 from asrs_scheduling import check, observed_rows, same_read
 from code_semantic_review import effect_context
+from asrs_performance import performance_context
 from incident_path_witness import directed_paths, request_rows
 from performance_code_scope import listed_paths
 from performance_context_sources import _summary, _unique, _TIMESTAMP, log_context
@@ -16,7 +17,7 @@ def terms(text):
     return set(re.findall(r"[a-z]{4,}",text.lower()))
 
 
-def operations(raw,requests):
+def operations(raw,requests,*,require_specific=False):
     if log_context(raw,summary=True)["status"]!="positive_error_summary":
         return []
     results=[]
@@ -31,9 +32,14 @@ def operations(raw,requests):
         if not levels or any(not isinstance(x,str) or x.lower() not in
                              {"fatal","critical","error","warn","warning"} for x in levels):
             continue
-        operation,sep,_=row["error"].lower().partition(": rpc error:")
+        operation,sep,detail=row["error"].lower().partition(": rpc error:")
         if not sep or not terms(operation):
             continue
+        if require_specific:
+            code=re.search(r"\bcode\s*=\s*([a-z]+)\b",detail)
+            if (not code or code[1] in {"canceled","cancelled","deadlineexceeded"}
+                    or re.search(r"\b(?:cancelled|canceled|timed out|timeout|deadline exceeded)\b",detail)):
+                continue
         for request in requests:
             if row.get("http.req.method")!=request["request_method"]:
                 continue
@@ -58,7 +64,7 @@ def select_target(paths,signals,affected):
     return next(iter(leads.items())) if len(leads)==1 else None
 
 
-def probe(ledger):
+def probe(ledger,*,policy="guarded"):
     rows=observed_rows(ledger)
     def prior(tool,args):
         attempts=[e for e in ledger.entries if e["tool"]==tool and e["args"]==args]
@@ -80,11 +86,16 @@ def probe(ledger):
     if len(entries)!=1:
         return dict(status="no_unique_entry")
     entry,=entries
+    if policy not in {"lexical","guarded","corroborated"}:
+        raise ValueError("Unknown entry acquisition experiment")
+    if policy!="lexical" and any(r["target"]=="app/"+entry and r.get("cpu_signal")
+                                 for r in performance_context(ledger,observable=True)["rows"]):
+        return dict(status="entry_pressure_unresolved",entry=entry)
     args=dict(namespace=ledger.namespace,service_name=entry)
     b,raw=prior("GetErrorLogs",args)
     if raw is None:
         return offer("GetErrorLogs",args,[a])
-    signals=operations(raw,requests)
+    signals=operations(raw,requests,require_specific=policy!="lexical")
     if not signals:
         return dict(status="no_matching_rpc_operation")
     args=dict(service_name=entry)
@@ -99,6 +110,8 @@ def probe(ledger):
     if not target:
         return dict(status="no_unique_direct_target")
     app,words=target
+    if policy=="corroborated" and app not in affected:
+        return dict(status="no_target_effect",entry=entry)
     args=dict(app_name=app)
     d,raw=prior("ListCodeFiles",args)
     if raw is None:
@@ -111,4 +124,5 @@ def probe(ledger):
     ref,source=prior("GetSourceCode",args)
     if source is None:
         return offer("GetSourceCode",args,[a,b,c,d])
-    return dict(status="observed" if ref else "unverified",app=app)
+    return dict(status="observed" if ref else "unverified",app=app,entry=entry,
+                scope="competing_entry_and_downstream_hypotheses_only")
