@@ -1,6 +1,5 @@
 """Fixed historical observations and drafts. No model, scores, labels or live tools."""
 from collections import Counter
-from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -112,6 +111,23 @@ def replay(component, rules, ns, steps, registry, counts, catalog):
     return outputs
 
 
+def positive_control(component, rules):
+    """A real change of the B verdict on a constructed receipt, outside history."""
+    from evidence_ledger import EvidenceLedger
+    from asrs_snapshot import evaluate_snapshot
+    for cause, rule in rules.items():
+        ledger = EvidenceLedger("lab")
+        unit = rule.component
+        ledger.append(SimpleNamespace(step_id=1,action_name="CheckNodeServiceStatus",
+            action_input=dict(node_name="test-node",service_name=unit),error=None,
+            observation=f"Service: {unit}\nNode: test-node\nStatus: {unit}.service\n  Active: failed"))
+        proposal = dict(root_cause=cause,fault_object="node/test-node")
+        result = [evaluate_snapshot(ledger,proposal,component,policy,observable=True)[0]
+                  for policy in (rules,{})]
+        assert [c.conditions["B"] for c in result] == ["supported","unknown"]
+        print("CONTROL",cause,"binding_changed")
+
+
 def main():
     opened = Counter()
     def track(event, args):
@@ -129,6 +145,8 @@ def main():
         registry = build_tool_registry(create_k8s_tools(str(tmp),system="boutique"))
         archive = tmp/"archive"
         restore(archive,include=lambda p:p.name in {"trace.json","model.jsonl"})
+        from decision_boundary_audit import CATALOG
+        startup = opened.copy()
         counts = Counter()
         used = set()
         tracked = Tracked(rules)
@@ -144,9 +162,17 @@ def main():
                 for i,key in enumerate(("action","gate","conditions"),1):
                     counts[kind+"_changed_"+key] += a[i] != b[i]
         assert counts["traces"] and counts["submit"] and counts["tool"]
-        print("TOTAL",json.dumps(dict(counts=counts,lookups=tracked.lookups,opened=opened,
-              matched=len({k for k,v in used}),validated=len({k for k,v in used if v!="uncovered"}),
+        for key in sorted(ids):
+            print("RULE",json.dumps(dict(id=key,component=key in rules,python=key in CATALOG,
+                lookups=tracked.lookups.get(key,0),validators=sorted(v for k,v in used if k==key))))
+        print("TOTAL",json.dumps(dict(counts=counts,lookups=tracked.lookups,
+              replay_opens=opened-startup,python_overlap=len(ids & CATALOG),
+              tool_catalog_opens=opened["tool_capabilities.json"],
+              matched=len({k for k,v in used}),routed=len({k for k,v in used if v!="uncovered"}),
               uncovered=sorted(k for k,v in used if v=="uncovered")),sort_keys=True))
+
+
+        positive_control(rt.component,rules)
 
 
 if __name__ == "__main__":
