@@ -69,6 +69,63 @@ def verify(path,case):
     return "path_query_only"
 
 
+def owner_probe(root,rt,frozen):
+    """One existing ownership check on a copied prefix before opening labels."""
+    from contextlib import redirect_stdout
+    from io import StringIO
+    from types import SimpleNamespace
+    from evidence_ledger import EvidenceLedger
+    from asrs_snapshot import evaluate_snapshot_candidates
+    from advisor_plan import admit_read_batch
+    from snapshot_read_plan import snapshot_read_plan
+    from asrs_bounded import graded_decide
+    from tools.cloudops import create_k8s_tools, build_tool_registry
+    rules=rt.component.load_rules()
+    records=json.loads(frozen)
+    for r in records:
+        path=root/"data"/r["path"]
+        case=locate(path)
+        if not case or r["status"]!="need_more_evidence":
+            continue
+        trace=json.loads(path.read_text())
+        ledger=EvidenceLedger(trace["metadata"]["namespace"])
+        for step in trace["steps"]:
+            if step["action_type"]=="submit":
+                break
+            if step["action_type"]=="tool":
+                ledger.append(SimpleNamespace(**step))
+        def evaluate():
+            return evaluate_snapshot_candidates(ledger,r["draft"],rt.component,rules,observable=True)
+        lead,info=evaluate()[0]
+        offers=info.get("next_checks",[])
+        if (lead.conditions["B"]!="unknown" or len(offers)!=1
+                or offers[0]["tool"]!="DescribeResource"
+                or offers[0]["arguments"].get("resource_type") not in {"replicaset","replicasets"}):
+            continue
+        folder=REPO/"benchmark/boutique"/case[0]/case[1]
+        registry=build_tool_registry(create_k8s_tools(str(folder),system="boutique",fault_category=case[0]))
+        actions,rejected=admit_read_batch(offers,ledger,registry)
+        if rejected or len(actions)!=1:
+            r["probe"]="inadmissible"
+            continue
+        check,_=next(iter(actions.values()))
+        with redirect_stdout(StringIO()):
+            raw=registry[check.tool]._run(**check.arguments)
+        ledger.append(SimpleNamespace(step_id=-1,action_name=check.tool,
+             action_input=check.arguments,observation=str(raw),error=None))
+        rows=evaluate()
+        after=rows[0][0]
+        assert after.identity==lead.identity==r["top"]
+        plan,action=snapshot_read_plan(rows,r["top"],ledger,registry,ledger.attempted,None,"cdea",
+            investigate_competitors=True,include_material_rivals=True,multi_candidate=True,
+            include_semantic_sources=True,material_only=True)
+        gate=graded_decide(rows,proposed=r["top"],format_valid=True,next_action=action,
+                           competition=plan.get("competition_gaps"),observable=True)
+        r["probe"]=gate["terminal_status"]
+        r["after"]="".join(after.conditions[k].value[0] for k in "BMLX")
+    return json.dumps(records,sort_keys=True,ensure_ascii=False).encode()
+
+
 def score(root, frozen):
     from evaluation import load_ground_truth, prediction_scores
     stats=defaultdict(Counter)
@@ -90,6 +147,8 @@ def score(root, frozen):
         assert label["root_cause"] and label["fault_object"]
         scores=prediction_scores(r["draft"],label)
         correct=int(scores["JRA"])
+        if "probe" in r:
+            print("OWNER",r["validator"],r["verdicts"],r.get("after"),r["probe"],correct,check)
         flags=r["verdicts"]
         by_case[case].append((status,correct))
         for key in ("all",status,"family_"+case[0],"vector_"+flags,check+"_"+status):
@@ -123,7 +182,9 @@ def main():
         frozen=freeze(root,rt)
         print("FROZEN",sha256(frozen).hexdigest(),flush=True)
         restore(root/"data",include=lambda p:p.name=="plan.json")
-        score(root,frozen)
+        augmented=owner_probe(root,rt,frozen)
+        print("AUGMENTED",sha256(augmented).hexdigest(),flush=True)
+        score(root,augmented)
 
 
 if __name__=="__main__":
