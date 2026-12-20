@@ -34,6 +34,24 @@ def replay(ns,steps,registry,rt,rules,stats,variant):
                 decision=advice_decision(*args,**kwargs)
         else:
             decision=advice_decision(*args,**kwargs)
+        if variant=="full":
+            from selection_funnel import neutral
+            import cdea_quality
+            from candidate_action_value import receipt_continuation
+            changed=stats["decision_ablation"]
+            for name in ("rank_evidence_actions","joint_profiles"):
+                with patch.object(cdea_quality,name,neutral(getattr(cdea_quality,name))):
+                    changed[name]+=advice_decision(*args,**kwargs)["selected"]!=decision["selected"]
+            for name,disabled in (("candidate_state",None),("contrast_ledger",None)):
+                changed[name]+=advice_decision(*args,**dict(kwargs,**{name:disabled}))["selected"]!=decision["selected"]
+            with patch("candidate_action_value.receipt_continuation",wraps=receipt_continuation) as feedback:
+                assert advice_decision(*args,**kwargs)==decision
+                if feedback.called:
+                    _,state,eligible,old,quality=feedback.call_args.args
+                    stats["actual_tie_effect"][state["A"][-1]["effect"]["outcome"]]+=1
+                    stats["actual_tie_size"][sum(quality[s]==quality[old] for s in eligible)]+=1
+            with ranking_mode("legacy"):
+                changed["legacy"]+=advice_decision(*args,**kwargs)["selected"]!=decision["selected"]
         calls["multi"]+=decision["policy_comparison"]["feasible_actions"]>1
         calls["typed"]+=bool(decision.get("candidate_value_priority"))
         calls["vs_fill"]+=decision["policy_comparison"]["status"]=="different"
@@ -92,11 +110,20 @@ def main():
                 return replay(ns,steps,registry,rt,rules,stats,arm)
             full=trial("full")
             legacy=trial("legacy")
+            with patch("cdea_contrast.choose",return_value=None):
+                no_contrast=trial("no_contrast")
             with patch("candidate_action_value.receipt_continuation",return_value=None):
                 no_feedback=trial("no_feedback")
-            for k,alternate in (("legacy",legacy),("no_feedback",no_feedback)):
+            for k,alternate in (("legacy",legacy),("no_feedback",no_feedback),("no_contrast",no_contrast)):
                 stats["pairs"][k+"_sequence_changed"]+=full[0]!=alternate[0]
                 stats["pairs"][k+"_verdicts_changed"]+=full[1]!=alternate[1]
+            for axis in "BMLX":
+                a,b=full[1],legacy[1]
+                for h in a.keys()|b.keys():
+                    left=a.get(h,{}).get(axis,"absent")
+                    right=b.get(h,{}).get(axis,"absent")
+                    if left!=right:
+                        stats["legacy_to_full"][axis+"_"+right+"_to_"+left]+=1
         stats["pairs"]["cases"]=len(cases)
         for k,v in sorted(stats.items()):
             print("AUTO",k,json.dumps(v,sort_keys=True))
