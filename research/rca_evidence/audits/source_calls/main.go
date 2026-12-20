@@ -10,6 +10,7 @@ import (
  "os"
  "regexp"
  "sort"
+ "strconv"
  "strings"
 )
 
@@ -19,6 +20,7 @@ type Report struct {
  Missing []string
  Linked []string
  AppendLines []int
+ SleepLines []int
 }
 type Function struct { Decl *ast.FuncDecl; Receiver, Type string; Extra bool }
 var words=regexp.MustCompile("[A-Z]?[a-z]+|[A-Z]+")
@@ -30,12 +32,21 @@ func analyze(in Input) Report {
  fs:=token.NewFileSet()
  defs:=map[string]Function{}
  queue:=[]string{}
+ clock:=""
  pkg:=""
  for i,src:=range []string{in.Source,in.Extra} {
   if i==1 && src==""{continue}
   f,err:=parser.ParseFile(fs,"input.go",src,0)
   if err!=nil || (i==1 && f.Name.Name!=pkg){return Report{Status:"invalid_pair"}}
   pkg=f.Name.Name
+  if i==0 {
+   for _,imp:=range f.Imports {
+    if imp.Path.Value==`"time"` {
+     clock="time"
+     if imp.Name!=nil {clock=imp.Name.Name}
+    }
+   }
+  }
   for _,decl:=range f.Decls{
    d,ok:=decl.(*ast.FuncDecl)
    if !ok || d.Body==nil || d.Name.Name=="init"{continue}
@@ -85,6 +96,9 @@ func analyze(in Input) Report {
    }
    c,ok:=n.(*ast.CallExpr)
    if !ok{return true}
+   if !fn.Extra && fixedSleep(c,clock){
+    result.SleepLines=append(result.SleepLines,fs.PositionFor(c.Pos(),false).Line)
+   }
    var next string
    switch name:=c.Fun.(type){
    case *ast.Ident:
@@ -113,4 +127,33 @@ func main(){
  var in Input
  if json.NewDecoder(os.Stdin).Decode(&in)!=nil{os.Exit(1)}
  json.NewEncoder(os.Stdout).Encode(analyze(in))
+}
+
+// Only a literal duration on a statically linked path in the primary file.
+func fixedSleep(c *ast.CallExpr, clock string) bool {
+ selector:=func(e ast.Expr)string{
+  s,ok:=e.(*ast.SelectorExpr)
+  if !ok{return ""}
+  x,ok:=s.X.(*ast.Ident)
+  if !ok || clock=="" || x.Name!=clock || x.Obj!=nil{return ""}
+  return s.Sel.Name
+ }
+ if selector(c.Fun)!="Sleep" || len(c.Args)!=1{return false}
+ mul,ok:=c.Args[0].(*ast.BinaryExpr)
+ if !ok || mul.Op!=token.MUL{return false}
+ for _,pair:=range [][2]ast.Expr{{mul.X,mul.Y},{mul.Y,mul.X}}{
+  switch selector(pair[0]){
+  case "Nanosecond","Microsecond","Millisecond","Second","Minute","Hour":
+  default:continue
+  }
+  value:=pair[1]
+  if cast,ok:=value.(*ast.CallExpr);ok && selector(cast.Fun)=="Duration" && len(cast.Args)==1{
+   value=cast.Args[0]
+  }
+  if n,ok:=value.(*ast.BasicLit);ok && n.Kind==token.INT{
+   num,err:=strconv.ParseInt(n.Value,0,64)
+   return err==nil && num>0
+  }
+ }
+ return false
 }

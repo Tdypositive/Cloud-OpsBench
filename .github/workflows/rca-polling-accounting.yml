@@ -1,4 +1,4 @@
-name: Local resource signals after unresolved entry discovery
+name: Compare request-path delay probes on frozen native reads
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '63550db92cfca39a14ed7b0d737f19c6bb5edfed' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'c9171702d431b99224122a71305ee2e38ea57d89' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -29,5 +29,5 @@ jobs:
           export CALL_EXE="$RUNNER_TEMP/source_calls"
           go test source_calls/main.go source_calls/main_test.go
           go build -o "$CALL_EXE" source_calls/main.go
-          python -m unittest test_rpc_selection test_helper_probe test_loop_probe
-          python local_source_audit.py
+          python -m unittest test_rpc_selection test_helper_probe test_loop_probe test_delay_probe
+          python delay_probe.py

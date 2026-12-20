@@ -15,3 +15,20 @@ func TestCalls(t *testing.T){
  if len(run("package demo;func LookupItem(){other.readIndex(); _=func(){readIndex()}}",extra).Linked)!=0{t.Fatal("unrelated call")}
  if len(run(source,"package demo; func readIndex(){for {a=append(b,x)}}").AppendLines)!=0{t.Fatal("different receiver")}
 }
+
+func TestFixedWait(t *testing.T){
+ for _,tc:=range []struct{body string; want int}{
+  {"clk.Sleep(clk.Millisecond*clk.Duration(73))",1},
+  {"clk.Sleep(2*clk.Second)",1},
+  {"clk.Sleep(0*clk.Second)",0},
+  {"clk.Sleep(config*clk.Second)",0},
+  {"clk:=other;clk.Sleep(2*clk.Second)",0},
+  {"_ = func(){clk.Sleep(2*clk.Second)}",0},
+  {"// clk.Sleep(2*clk.Second)\n",0},
+  {"other.Sleep(2*clk.Second)",0},
+ }{
+  src:="package x; import clk \"time\"; func LookupItem(){work()};func work(){"+tc.body+"};func startup(){clk.Sleep(5*clk.Second)}"
+  r:=analyze(Input{src,"",[]string{"item"}})
+  if r.Status!="static_only" || len(r.SleepLines)!=tc.want{t.Fatal(tc,r)}
+ }
+}
