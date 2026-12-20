@@ -224,7 +224,9 @@ def relevant_listed_sources(ledger,batches):
             kept.append(batch)
             continue
         app=next(iter(apps))
-        if independently_grounded_comparison(ledger,app) or (not network and app in local):
+        from source_continuation import continuation
+        if (independently_grounded_comparison(ledger,app)
+                or (not network and (app in local or continuation(ledger,app,local)))):
             kept.append(batch)
     return kept
 
