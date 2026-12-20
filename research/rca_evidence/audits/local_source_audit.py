@@ -2,11 +2,31 @@
 import json
 from collections import Counter,defaultdict
 from entry_source_audit import ROOT, investigate, sources, admit_read_batch
-from helper_probe import inspect
+from helper_probe import inspect,analyze,helper
 from local_source_probe import leads,request_file,listed_paths
 from source_polling import locations
 from asrs_scheduling import check
-from loop_probe import cues
+from loop_probe import scan
+from observation_helpers import decode_log
+import re
+
+
+def evidence(path,text,signals):
+    flags=scan(path,text,include_writes=True)
+    if "write_surge" in signals and "write_like_call" in (flags or set()):
+        return "writing"
+    if "cpu_latency" in signals:
+        if locations(dict(path=path,text=text,ref=1)):
+            return "polling"
+        if "read_like_call" in (flags or set()):
+            return "reading"
+    return None
+
+
+def operation_terms(listing,file):
+    item,=[f for f in decode_log(listing)["files"] if f["path"]==file]
+    return sorted({word.lower() for word in re.findall("[A-Z]?[a-z]+|[A-Z]+",item["description"])
+                   if len(word)>=4})
 
 
 def evaluate(ledger,registry,run,state):
@@ -34,12 +54,28 @@ def evaluate(ledger,registry,run,state):
     if paths:
         result["first"]=paths[0]
         result["available"]=len(paths)
+    listing_ref=ledger.entries[-1]["step"]
     if file:
         raw=fetch("GetSourceCode",dict(app_name=app,file_path=file),ledger.entries[-1]["step"])
         if raw:
             result["file"]=file
-            result["polling"]=bool(locations(dict(path=file,text=raw,ref=ledger.entries[-1]["step"])))
-            result["reading"]="read_like_call" in (cues({file:raw}) or set())
+            cue=evidence(file,raw,options["signals"])
+            if not cue and file.endswith(".go"):
+                terms=operation_terms(listing,file)
+                info=analyze(raw,terms)
+                selected=helper(file,paths,info.get("Missing") or [])
+                if selected:
+                    path,symbol=selected
+                    extra=fetch("GetSourceCode",dict(app_name=app,file_path=path),listing_ref)
+                    if extra:
+                        result["helper"]=path
+                        link=analyze(raw,terms,extra)
+                        if symbol in (link.get("Linked") or []):
+                            result["linked"]=True
+                            cue=evidence(path,extra,options["signals"])
+            if cue:
+                result[cue]=True
+                result["cue"]=cue
     result["reads"]=len(ledger.entries)-before
     return result
 
@@ -85,16 +121,25 @@ def main():
             continue
         c["files"]+=bool(d.get("file"))
         c["listed"]+=d.get("available",0)
+        c["helpers"]+=bool(d.get("helper"))
+        c["confirmed_links"]+=bool(d.get("linked"))
+        c["writing"]+=d.get("writing",False)
+        c["with_cue"]+=bool(d.get("cue"))
         c["polling"]+=d.get("polling",False)
         c["reading"]+=d.get("reading",False)
         if group=="code":
             same=opts["resource"]==target
             hit=same and d.get("file") in changes
+            helper_hit=same and d.get("helper") in changes
+            c["combined_hits"]+=hit or helper_hit
+            expected={"code_busy_loop":"polling","code_excessive_file_reads":"reading",
+                      "code_excessive_file_writes":"writing"}.get(label["root_cause"])
+            c["cue_agrees"]+=bool(expected and d.get("cue")==expected)
             c["first_hits"]+=same and d.get("first") in changes
             c["file_hits"]+=hit
             c["entry_resource"]+=opts.get("entry")==opts["resource"]
             c["no_entry_resource"]+="entry" not in opts
-            print("LOCAL",p.name,label["root_cause"],opts["signals"],same,hit)
+            print("LOCAL",p.name,label["root_cause"],opts["signals"],same,hit,helper_hit,d.get("cue"))
     print("TOTAL",json.dumps(counts,sort_keys=True))
     assert counts["code"]["previous"]==16 and counts["code"]["remaining"]==82
 

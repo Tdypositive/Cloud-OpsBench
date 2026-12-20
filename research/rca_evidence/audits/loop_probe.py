@@ -23,7 +23,7 @@ def tags(header, body):
     return result
 
 
-def scan(path, source):
+def scan(path, source, *, include_writes=False):
     ext = PurePosixPath(path).suffix
     result = set()
     if ext == ".py":
@@ -66,7 +66,10 @@ def scan(path, source):
         header = m[1].strip()
         if ext != ".go" and not (header.startswith("(") and header.endswith(")")):
             continue
-        result.update(tags(header,text[m.end():ends[m.end()-1]]))
+        body=text[m.end():ends[m.end()-1]]
+        result.update(tags(header,body))
+        if include_writes and ext==".go" and re.search(r"\b(?:Write|WriteFile|WriteString|WriteAt)\s*\(",body):
+            result.add("write_like_call")
     return result
 
 

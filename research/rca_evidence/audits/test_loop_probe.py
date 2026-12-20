@@ -29,3 +29,14 @@ class LoopProbeTest(unittest.TestCase):
 
     def test_large_header(self):
         self.assertEqual(cues({"a.py":"for _ in range(100_000): pass"}),{"loop","large_literal_header"})
+
+    def test_optional_write(self):
+        from loop_probe import scan
+        text="for i:=0;i<n;i++ { w.Write(b) }"
+        self.assertEqual(scan("a.go",text),{"loop"})
+        self.assertIn("write_like_call",scan("a.go",text,include_writes=True))
+
+    def test_unrelated_write(self):
+        from loop_probe import scan
+        text='for { log("w.Write(x)") }; w.Write(b)'
+        self.assertNotIn("write_like_call",scan("a.go",text,include_writes=True))
