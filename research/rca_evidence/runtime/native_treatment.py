@@ -56,7 +56,10 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None):
+    if source_batch_pause is not None and (source_batch_pause not in ("one_file","polling")
+            or not stateful_cdea or not cdea or asrs):
+        raise ValueError("Source pause experiment requires standalone stateful CDEA")
     if type(stateful_cdea) is not bool or (stateful_cdea and (not cdea or focused_cdea)):
         raise ValueError("Stateful and legacy focused guidance are separate CDEA policies")
     if type(selective_review) is not bool or (selective_review and not bounded_code_review):
@@ -154,6 +157,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         return step
                 hooks=AcquisitionOnly()
             acquisition=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules()) if cdea else None
+            if source_batch_pause is not None:
+                acquisition.source_batch_pause=source_batch_pause
             from native_progress import NativeProgress,guidance
             progress=NativeProgress() if cdea else None
             from native_feedback import HeldFeedback

@@ -148,6 +148,7 @@ class NativeCDEA:
         self.consumed_comparison_receipts=set()
         self.effect_context_versions=set()
         self.completed_resource_batches=set()
+        self.source_batch_pause = None
         self._frontier_cache=None
         self._local_evidence_cache=None
         self.pending_placement=None
@@ -391,6 +392,13 @@ class NativeCDEA:
             if (scope["status"] not in {"listed_no_verified_source","partial_listed_sources_observed"}
                     or type(scope["listed_count"]) is not int or not 0<scope["listed_count"]<=MAX_FILES):
                 break
+            if self.source_batch_pause:
+                from source_batch_pause import pause_reason
+                reason=pause_reason(self.ledger,latest,self.source_batch_pause)
+                if reason:
+                    previous["source_batch_pause"]=dict(reason=reason,ref=latest["step"],
+                        remaining=scope["listed_count"]-scope["observed_count"])
+                    break
             self.consumed_comparison_receipts.add(latest["step"])
             record={"source_step":self.last_native_ref,"trigger":"selected_comparison_batch_continuation",
                     "comparison_source_ref":latest["step"],"status":"no_admitted_read","read":None}
