@@ -1,4 +1,4 @@
-name: Offline polling diagnosis accounting
+name: Source repetition and ASRS readiness audit
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,12 +8,18 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'e4cdcb524ced84d6952806d60dfee54b638b10ca' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '7606c1659a4cf50d1aa0dbd438e6103169e73505' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Test accounting and compare source acquisition order
+        run: |
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
+          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
+          python -m unittest test_source_delivery
+          python research/rca_evidence/audits/source_prefix_audit.py
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -28,7 +34,7 @@ jobs:
           cd "$RUNNER_TEMP/50467624250"
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg 3<<<"$PASS" | tar xzf -
           unset PASS
-          python "$GITHUB_WORKSPACE/research/rca_evidence/audits/polling_six_readback.py" diagnoses
+          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$GITHUB_WORKSPACE/research/rca_evidence/audits/source_delivery_audit.py" diagnoses
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -43,4 +49,4 @@ jobs:
           cd "$RUNNER_TEMP/50469048270"
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg 3<<<"$PASS" | tar xzf -
           unset PASS
-          python "$GITHUB_WORKSPACE/research/rca_evidence/audits/polling_six_readback.py" diagnoses
+          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$GITHUB_WORKSPACE/research/rca_evidence/audits/source_delivery_audit.py" diagnoses
