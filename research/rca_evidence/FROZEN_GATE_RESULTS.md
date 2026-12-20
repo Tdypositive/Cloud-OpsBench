@@ -63,3 +63,5 @@
 ```bash
 PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python research/rca_evidence/audits/score_frozen_gates.py
 ```
+
+后续见[补查依赖链与调度联合约束审计](DEPENDENCY_CHAIN_RESULTS.md)。
