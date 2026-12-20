@@ -1,4 +1,4 @@
-name: Conditional source gap attribution
+name: Entry-only downstream source discovery
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '4ff22c6c80d193414a39fd00b95ed09dcbaa59a7' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '1959e003317c22a0ffaa59fc33e427e061fa8e4b' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -17,9 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Replay known-application source probes
+      - name: Freeze native tool reads before offline evaluation
         run: |
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m unittest discover -s research/rca_evidence/runtime
-          python research/rca_evidence/audits/source_gap_audit.py
+          python research/rca_evidence/audits/entry_source_audit.py
