@@ -11,7 +11,7 @@ from evidence_ledger import EvidenceLedger
 from advisor_plan import admit_read_batch
 
 
-def investigate(directory,policy):
+def investigate(directory,policy,*,inspect=None):
     registry=build_tool_registry(create_k8s_tools(str(directory),system="boutique",
                                                   fault_category=directory.parent.name))
     ledger=EvidenceLedger(SYSTEM_CONFIG["boutique"]["default_namespace"])
@@ -41,7 +41,10 @@ def investigate(directory,policy):
     app=next((e["args"]["app_name"] for e in ledger.entries if e["tool"]=="ListCodeFiles"),None)
     file=next((e["args"]["file_path"] for e in ledger.entries if e["tool"]=="GetSourceCode"
                and e["status"]=="observed"),None)
-    return dict(calls=calls,app=app,file=file,status=state["status"],entry=state.get("entry"))
+    result=dict(calls=calls,app=app,file=file,status=state["status"],entry=state.get("entry"))
+    if inspect is not None:
+        result["inspection"]=inspect(ledger,registry,run,state)
+    return result
 
 
 def main():

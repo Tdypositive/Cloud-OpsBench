@@ -125,4 +125,5 @@ def probe(ledger,*,policy="guarded"):
     if source is None:
         return offer("GetSourceCode",args,[a,b,c,d])
     return dict(status="observed" if ref else "unverified",app=app,entry=entry,
-                scope="competing_entry_and_downstream_hypotheses_only")
+                scope="competing_entry_and_downstream_hypotheses_only",
+                target_effect=app in affected,operation_terms=sorted(words),source_ref=ref)
