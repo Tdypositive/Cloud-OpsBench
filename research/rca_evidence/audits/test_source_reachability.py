@@ -22,3 +22,13 @@ class Routes(unittest.TestCase):
         for bad in (None,"Connection Failed",raw+" extra",raw.replace(":80",":90"),
                     raw.replace("api","alt"),raw.replace("2.3","3.3")):
             self.assertFalse(opened(bad,"api","10.1.2.3",80))
+
+class Transitions(unittest.TestCase):
+    def test_bound_time(self):
+        from source_reachability import transitions,age
+        a=" Normal NodeNotSchedulable 2m3s (x2 over 3h) kubelet Node host-a status is now: NodeNotSchedulable"
+        b=" Normal NodeSchedulable 1h kubelet Node host-a status is now: NodeSchedulable"
+        self.assertEqual(transitions(b+"\n"+a,"host-a"),[(123,"NodeNotSchedulable"),(3600,"NodeSchedulable")])
+        self.assertFalse(transitions(a,"host-b"))
+        self.assertFalse(transitions(a.replace("2m3s","?"),"host-a"))
+        self.assertIsNone(age("10ms"))

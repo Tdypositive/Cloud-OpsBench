@@ -99,22 +99,50 @@ def runtime(ledger,registry,lead,info):
     return result
 
 
+def age(value):
+    if not re.fullmatch(r"(?:[0-9]+[dhms])+",value):
+        return None
+    return sum(int(n)*{"d":86400,"h":3600,"m":60,"s":1}[u]
+               for n,u in re.findall(r"(\d+)([dhms])",value))
+
+
+def transitions(raw,node):
+    events=[]
+    for line in raw.splitlines():
+        match=re.fullmatch(r"\s*Normal\s+(Node(?:Not)?Schedulable)\s+(\S+)"
+           r"(?:\s+\(x\d+ over [^)]+\))?\s+kubelet\s+Node "+re.escape(node)+
+           r" status is now: \1\s*",line)
+        if match and age(match[2]) is not None:
+            events.append((age(match[2]),match[1]))
+    return sorted(events)
+
+
 def placement(ledger,registry,info):
+    from asrs_scheduling import CORDON
     counts=Counter()
     fetch=reader(ledger,registry,counts)
     domain=info["placement_domain"]
     cluster=next(e["step"] for e in ledger.entries if e["step"] in domain["refs"]
                  and e["tool"]=="GetClusterConfiguration")
-    for node in domain["nodes"]:
+    predicates=info["captured_placement_predicates"]["blocked"]
+    # Only a node free of other witnessed restrictions could be released.
+    targets=set(predicates[CORDON])-set().union(*(set(v) for k,v in predicates.items() if k!=CORDON))
+    pod=next(ledger.raw(ref) for ref in domain["refs"] if named(ledger.raw(ref),ledger.namespace,info["pod"]))
+    failed=[age(v) for v in re.findall(r"(?m)^\s*Warning\s+FailedScheduling\s+(\S+)",pod)]
+    target_events=[]
+    for node in sorted(targets):
         _,raw=fetch("DescribeResource",dict(resource_type="nodes",name=node,namespace=ledger.namespace),cluster)
         if not raw:
             continue
+        if node in targets and top_field(raw,"Name")==node and top_field(raw,"Unschedulable")=="true":
+            target_events.append(transitions(raw,node))
         counts["node_descriptions"]+=1
         counts["transition_mentions"]+=bool(re.search(
             r"NodeNotSchedulable|NodeSchedulable|NodeControllerEviction|TaintManagerEviction|NodeTaint|TaintAdded|TaintRemoved|NodeLabelChanged",raw,re.I))
         counts["events_none"]+=bool(re.search(r"(?m)^Events:\s*<none>",raw))
         counts["unschedulable_field"]+=bool(re.search(r"(?m)^Unschedulable:",raw))
-    return counts
+    return dict(counts=counts,possible_release_nodes=len(targets),
+                target_events=target_events,failed_scheduling=failed)
 
 
 def main():
