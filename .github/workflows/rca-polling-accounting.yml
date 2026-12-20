@@ -1,4 +1,4 @@
-name: Source helper and scoped memory evidence
+name: Local resource signals after unresolved entry discovery
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '25b0673d23c18be23a5b104c2fef3368abe97dae' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '0308164779c3eca8ad2dbf94c456d5b8c834089c' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -30,4 +30,4 @@ jobs:
           go test source_calls/main.go source_calls/main_test.go
           go build -o "$CALL_EXE" source_calls/main.go
           python -m unittest test_rpc_selection test_helper_probe test_loop_probe
-          python helper_probe.py
+          python local_source_audit.py
