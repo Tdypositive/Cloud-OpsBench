@@ -37,27 +37,35 @@ def main():
         frozen={}
         for (app,path),text in sources(case.parent):
             item=dict(ref=-1,tool="GetSourceCode",arguments=dict(app_name=app,file_path=path),observation=text)
-            frozen[app,path]=(text,project(item,"excerpt"))
+            frozen[app,path]=(text,project(item,"excerpt"),project(item,"layout"))
         label=read(ROOT/"process-label/boutique/codedefect"/case.parent.name/"milestone.json")["result"]
         stats=groups[label["root_cause"]]
         stats["cases"]+=1
-        changed=hidden=0
-        for key,(text,view) in frozen.items():
+        changed=hidden=layout_changed=0
+        for key,(text,view,layout) in frozen.items():
             if "app/"+key[0]!=label["fault_object"] or len(baseline[key])!=1:
                 continue
             original=next(iter(baseline[key]))
             if original==text:
                 continue
+            if "source_view" in layout:
+                stats["layout_projected_files"]+=1
+            else:
+                stats["layout_full_files"]+=1
+            projected=layout["observation"].split("\n")
+            assert len(projected)==len(text.split("\n"))
             omit=view.get("source_view",{}).get("omitted_lines",[])
-            lines=text.splitlines()
-            for op,_,_,start,end in SequenceMatcher(None,original.splitlines(),lines,autojunk=False).get_opcodes():
+            lines=text.split("\n")
+            for op,_,_,start,end in SequenceMatcher(None,original.split("\n"),lines,autojunk=False).get_opcodes():
                 if op not in ("insert","replace"):
                     continue
                 for i in range(start,end):
                     if lines[i].strip() and not lines[i].strip().startswith("//"):
                         changed+=1
+                        layout_changed+=lines[i].lstrip(" \t")!=projected[i].lstrip(" \t")
                         hidden+=any(a<=i+1<=b for a,b in omit)
         stats["with_changed_go_lines"]+=bool(changed)
+        stats["layout_changed"]+=bool(layout_changed)
         stats["some_hidden"]+=bool(hidden)
         stats["all_hidden"]+=bool(changed and changed==hidden)
     print("CONTROL",json.dumps(groups,sort_keys=True))

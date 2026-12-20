@@ -41,3 +41,17 @@ class Repeat(unittest.TestCase):
     def test_other_language(self):
         item=dict(self.row,arguments=dict(file_path="x.py"))
         self.assertEqual(project(item,"layout"),item)
+
+    def test_directive_and_raw_text_preserved(self):
+        text="//go:build linux\n\n"+self.raw+"var message = `begin\n\t// literal\nend`\n"
+        out=project(dict(self.row,observation=text),"layout")
+        self.assertIn("source_view",out)
+        self.assertIn("//go:build linux",out["observation"])
+        self.assertIn("\t// literal",out["observation"])
+
+    def test_cue_span_preserved(self):
+        text=self.raw+"func g(){\n for {\n if time.Since(start)>timeout {break}\n }\n}"
+        for mode in ("layout","excerpt"):
+            out=project(dict(self.row,observation=text),mode)
+            self.assertIn("source_view",out)
+            self.assertIn("time.Since(start)",out["observation"])
