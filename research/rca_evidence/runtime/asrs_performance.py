@@ -268,6 +268,8 @@ def performance_conditions(ledger, proposal, *, observable=False):
             if offers:
                 info["next_checks"]=offers
                 info["next_check_obligations"]=["B"]
+                info["shared_binding"]={"predicate":"application_identity",
+                    "scope":"snapshot","namespace":namespace,"target":target}
                 info["advisor_read_alternatives"]=[[offer] for offer in offers]
         info["native_condition_limits"]={"M":"no_validated_native_path","L":"no_validated_native_path"}
     if observable and cause == "pod_cpu_overload" and target.startswith("app/"):

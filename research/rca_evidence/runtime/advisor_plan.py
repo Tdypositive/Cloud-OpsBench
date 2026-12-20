@@ -3,6 +3,7 @@
 No future tool arguments are invented. A successful read may expose new
 identities; the next round rebuilds the pool from the actual observations.
 """
+import json
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
@@ -154,6 +155,26 @@ def declared_capabilities(offers, current, ledger, registry):
     return declarations
 
 
+def obligation_identity(candidate, info, targets, namespace):
+    """Share ranking credit only for a validator-declared scoped binding.
+
+    This label has no effect on evidence, candidate verdicts or authorization.
+    A candidate's mechanism and linkage always retain separate obligations.
+    """
+    target = candidate.identity.partition("@")[2]
+    validator = info.get("validator")
+    claim = info.get("shared_binding")
+    if (targets == {"B"} and isinstance(claim, dict)
+            and all(isinstance(x, str) and x.strip() for x in
+                    (validator, candidate.scope, namespace, target, claim.get("predicate")))
+            and claim == {"scope": candidate.scope, "namespace": namespace,
+                          "target": target, "predicate": claim["predicate"]}):
+        return "shared-binding:" + json.dumps(
+            [validator, candidate.scope, namespace, target, claim["predicate"]],
+            separators=(",", ":"))
+    return candidate.identity
+
+
 def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate_only_discovery=False):
     """Convert independently admitted current validator batches to advice.
 
@@ -256,14 +277,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
             # A common non-action group label ensures equivalent paths do
             # not earn multiple decision/condition rewards in CDEA.
             # Only the second member of read_groups is a completion goal.
-            # Performance app identity is now mechanism-independent.
-            # CPU and network hypotheses must not multiply the value of
-            # the SAME scoped B observation. Never merge M/L obligations.
-            identity=candidate.identity
-            if (targets=={"B"} and info.get("validator")=="snapshot_performance_context"
-                    and identity.partition("@")[0] in {"pod_cpu_overload","pod_network_delay"}
-                    and identity.partition("@")[2].startswith("app/")):
-                identity="application_identity:"+str(ledger.namespace)+":"+identity.partition("@")[2]
+            identity=obligation_identity(candidate, info, targets, ledger.namespace)
             label = frozenset({"alternative-obligation:" + identity
                                + ":" + "".join(sorted(targets))})
             batches = [(current, label, (frozenset(current),), raw) for current, raw in admitted]

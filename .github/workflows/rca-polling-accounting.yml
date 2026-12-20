@@ -1,4 +1,4 @@
-name: Compare request-path delay probes on frozen native reads
+name: Diagnostic decision boundaries and generalization audit
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'b537b20145276de5af5a553c2132864ffb236e1e' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'f474c9ab33e1f4aa63b6c0cd15a65d606993c5b4' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -22,12 +22,4 @@ jobs:
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m unittest discover -s research/rca_evidence/runtime
-          export PAIR_EXE="$RUNNER_TEMP/pair"
-          cd research/rca_evidence/audits
-          go test rpc_pair/main.go rpc_pair/main_test.go
-          go build -o "$PAIR_EXE" rpc_pair/main.go
-          export CALL_EXE="$RUNNER_TEMP/source_calls"
-          go test source_calls/main.go source_calls/main_test.go
-          go build -o "$CALL_EXE" source_calls/main.go
-          python -m unittest test_rpc_selection test_helper_probe test_loop_probe test_delay_probe
-          python delay_probe.py
+          python research/rca_evidence/audits/decision_boundary_audit.py
