@@ -1,4 +1,4 @@
-name: Source repetition and ASRS readiness audit
+name: Repeated Go source view shadow audit
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,18 +8,21 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'ccf8e39e7825f1187f34558c80c5ee2654fa16fa' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'b06fbba3b0585d549d05d054a5269c97f42755fa' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Test accounting and compare source acquisition order
+      - name: Test source views and compare changed lines
         run: |
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
-          python -m unittest test_source_delivery
-          python research/rca_evidence/audits/source_prefix_audit.py
+          export GO_VIEW_EXE="$RUNNER_TEMP/go-view"
+          echo "GO_VIEW_EXE=$GO_VIEW_EXE" >> "$GITHUB_ENV"
+          go build -o "$GO_VIEW_EXE" research/rca_evidence/audits/go_view/main.go
+          python -m unittest test_source_delivery test_repeat_views
+          python research/rca_evidence/audits/source_view_controls.py
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -34,7 +37,7 @@ jobs:
           cd "$RUNNER_TEMP/50467624250"
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg 3<<<"$PASS" | tar xzf -
           unset PASS
-          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$GITHUB_WORKSPACE/research/rca_evidence/audits/source_delivery_audit.py" diagnoses
+          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$GITHUB_WORKSPACE/research/rca_evidence/audits/repeated_source_views.py" diagnoses
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -49,4 +52,4 @@ jobs:
           cd "$RUNNER_TEMP/50469048270"
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d six.tar.gz.gpg 3<<<"$PASS" | tar xzf -
           unset PASS
-          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$GITHUB_WORKSPACE/research/rca_evidence/audits/source_delivery_audit.py" diagnoses
+          PYTHONPATH="$GITHUB_WORKSPACE/research/rca_evidence/runtime" python "$GITHUB_WORKSPACE/research/rca_evidence/audits/repeated_source_views.py" diagnoses
