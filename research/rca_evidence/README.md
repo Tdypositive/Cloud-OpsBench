@@ -1,15 +1,31 @@
-# 微服务 RCA 研究 · v3.1 开发预实验
+# 微服务根因诊断研究 · v4.0 论文方案
 
-这里提供[当前研究方案](RESEARCH_PLAN.md)、[统一 Agent 入口](runtime/run_agent.py)和[预实验索引](pilots/README.md)。研究关注何时补查关键证据，以及何时已有证据足以提交。当前里程碑为开发预实验。
+从[研究总方案](RESEARCH_PLAN.md)开始。当前处于开发验证阶段。正式评测样本、实验配置与实现快照尚未冻结。
+
+| 研究问题 | 入口 |
+| --- | --- |
+| 怎样选择下一项检查，何时交还控制权，何时停止 | [算法设计](ALGORITHM_DESIGN.md) |
+| 哪些领域知识可以使用，怎样防止针对案例写规则 | [领域知识边界](DOMAIN_KNOWLEDGE.md) |
+| 怎样区分知识、CDEA 和 ASRS 的贡献 | [实验协议](EXPERIMENT_PROTOCOL.md) |
+| 哪些案例还能用于独立验证 | [泛化与样本隔离](GENERALIZATION_PROTOCOL.md) |
+| 当前进度与下一步验收 | [研究路线](RESEARCH_ROADMAP.md) |
+
+代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
+
+## 历史版本与复现说明
+
+以下保留 v3.1 原始说明，文中的“当前”、起始预算、样本范围及分组均以当时版本为准。旧组别不能直接映射到 v4.0。后续正式实验以新版协议和具体冻结清单为准。
+
+这里提供[v3.1 研究方案](RESEARCH_PLAN_v3.1.md)、[统一 Agent 入口](runtime/run_agent.py)和[预实验索引](pilots/README.md)。研究关注何时补查关键证据，以及何时已有证据足以提交。当前里程碑为开发预实验。
 
 | 入口 | 内容 |
 | --- | --- |
-| [RESEARCH_PLAN.md](RESEARCH_PLAN.md) | 当前方案、研究问题、CDEA、ASRS、双诊断范围和未来正式实验条件 |
+| [RESEARCH_PLAN_v3.1.md](RESEARCH_PLAN_v3.1.md) | 当前方案、研究问题、CDEA、ASRS、双诊断范围和未来正式实验条件 |
 | [runtime/](runtime/) | 启动入口、CDEA 选查实现、ASRS 路由、证据账本和模型适配 |
 | [pilots/](pilots/) | 实验协议和结果、历史来源索引、可恢复的完整归档 |
 | [故障知识](evidence_rules.json) · [工具能力](tool_capabilities.json) | 既有规则草案和工具元数据。实际程序核验覆盖随各实验登记 |
 
-## 运行与复现
+### 运行与复现
 
 命令从 Cloud-OpsBench 仓库根目录运行。发布包装在 Python 3.10.10 上进行了验证。
 
@@ -42,7 +58,7 @@ python research/rca_evidence/runtime/run_agent.py incident --model YOUR_MODEL_ID
 
 `pilots/manifest.csv` 中的 `sha256` 指发布内容。`source_sha256` 为空时原始内容与发布内容相同。本机路径已泛化的文件会标记为 `paths_generalized`。归档恢复命令可按路径前缀定位并校验原结果，旧运行的预算、评分、失败和暂缓记录同样可以查到。
 
-## 当前开发与历史复现
+### 当前开发与历史复现
 
 当前开发优先使用 Cloud-OpsBench 原始快照与诊断工具；在线报障轨道保留为补充研究。唯一当前研究运行入口为 `runtime/run_agent.py`。旧版 v0.2 原型、配套测试及真实集群准入微实验不再保留在当前工作树，可在[删除前冻结提交 bc60b17](https://github.com/Tdypositive/Cloud-OpsBench/tree/bc60b17b8c32456e808cbc04c3bf4ace60e9fa1a/research/rca_evidence)复现。
 
@@ -54,13 +70,13 @@ python research/rca_evidence/runtime/audit_runtime_imports.py
 参见 [CLEANUP.md](CLEANUP.md)。当前运行仍依赖历史归档，正式评估入口与算法闭环仍待统一；不应将单元测试或冻结回放通过视作正式 RCA 实验结果。原始 Agent、数据、共享知识及历史评估协议保持不变。
 
 
-## 真实模型开发实验前置协议
+### 真实模型开发实验前置协议
 
 参见 [LIVE_EXPERIMENT_PROTOCOL.md](LIVE_EXPERIMENT_PROTOCOL.md)。已补齐共同运行器的 A/B/C/D 两因素矩阵、原生 Skill Agent 外部参考、8 例 A/B 最小试点、53 例扩展开发预检、同首稿门控评估、独立证据审查材料与实际成本统计。所有预检和固定脚本响应仅证明执行链路，不是实时模型效果。
 
 **当前严格快照 X 没有完整竞争范围正向验证路径。** 452 例原生机会探测中 212 例存在唯一局部 BML 归因机会，严格 BMLX 机会为 0。因此真实模型首次批次建议优先使用 `--acquisition-only --validator-advisor`；完整 `--factorial` 矩阵的 C/D 暂为探索性未决对照，运行前须显式确认限制。历史四组及 BML 消融继续保留其原来含义。
 
-## 当前开发分支：证据覆盖与四组对照
+### 当前开发分支：证据覆盖与四组对照
 
 当前运行入口支持历史停止策略、严格 BMLX 及 BML 局部归因消融。BML 消融保持 X 的原始状态，不代表竞争解释已被穷尽。独立 CDEA 对照固定 BML 停止策略，比较 CDEA 与 Direct-fill；两组均使用相同动作准入、可达性、预算约束和原生工具。
 
