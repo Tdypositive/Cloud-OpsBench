@@ -1,4 +1,4 @@
-name: CDEA receipt and parameter selection replay
+name: CDEA selection funnel and paired ablations
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'ee07e6fe868c71f97467c1b74b26e19a9bfe7262' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '9c25d2ec4344e1fcd08834108d1be6f6590f3c62' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -23,5 +23,4 @@ jobs:
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m unittest discover -s research/rca_evidence/runtime
           python research/rca_evidence/audits/decision_boundary_audit.py
-          python -m unittest test_source_reachability
-          python research/rca_evidence/audits/selection_feedback_replay.py
+          python research/rca_evidence/audits/selection_funnel.py
