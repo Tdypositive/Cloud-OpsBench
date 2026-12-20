@@ -28,11 +28,13 @@ func id(e ast.Expr) string {
  if n,ok:=e.(*ast.Ident);ok{return n.Name}
  return ""
 }
-func analyze(in Input) Report {
+func analyze(in Input) Report { return trace(in,false) }
+func trace(in Input, httpRoots bool) Report {
  fs:=token.NewFileSet()
  defs:=map[string]Function{}
  queue:=[]string{}
  clock:=""
+ web:=""
  pkg:=""
  for i,src:=range []string{in.Source,in.Extra} {
   if i==1 && src==""{continue}
@@ -41,6 +43,10 @@ func analyze(in Input) Report {
   pkg=f.Name.Name
   if i==0 {
    for _,imp:=range f.Imports {
+    if imp.Path.Value==`"net/http"` {
+     web="http"
+     if imp.Name!=nil {web=imp.Name.Name}
+    }
     if imp.Path.Value==`"time"` {
      clock="time"
      if imp.Name!=nil {clock=imp.Name.Name}
@@ -62,6 +68,7 @@ func analyze(in Input) Report {
    key:=fn.Type+"."+d.Name.Name
    if _,exists:=defs[key];exists{return Report{Status:"ambiguous_declaration"}}
    defs[key]=fn
+   if i==0 && httpRoots && handler(d,web){queue=append(queue,key)}
    if i==0 && d.Name.IsExported(){
     for _,w:=range words.FindAllString(d.Name.Name,-1){
      for _,term:=range in.Terms{
@@ -126,7 +133,7 @@ func analyze(in Input) Report {
 func main(){
  var in Input
  if json.NewDecoder(os.Stdin).Decode(&in)!=nil{os.Exit(1)}
- json.NewEncoder(os.Stdout).Encode(analyze(in))
+ json.NewEncoder(os.Stdout).Encode(trace(in,len(os.Args)==2 && os.Args[1]=="--http-roots"))
 }
 
 // Only a literal duration on a statically linked path in the primary file.
@@ -156,4 +163,15 @@ func fixedSleep(c *ast.CallExpr, clock string) bool {
   }
  }
  return false
+}
+
+// An HTTP handler need not be exported. Signature alone does not prove registration.
+func handler(d *ast.FuncDecl, web string) bool {
+ if web=="" || d.Type.Results!=nil || d.Type.Params.NumFields()!=2 || len(d.Type.Params.List)!=2{return false}
+ match:=func(e ast.Expr,name string)bool{
+  s,ok:=e.(*ast.SelectorExpr)
+  return ok && id(s.X)==web && s.Sel.Name==name
+ }
+ ptr,ok:=d.Type.Params.List[1].Type.(*ast.StarExpr)
+ return ok && match(d.Type.Params.List[0].Type,"ResponseWriter") && match(ptr.X,"Request")
 }

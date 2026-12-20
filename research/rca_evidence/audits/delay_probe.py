@@ -41,10 +41,12 @@ def probe(ledger,registry,run,state):
     names={r["target"][4:] for r in performance_context(ledger,observable=True)["rows"]
            if r["target"].startswith("app/") and "service_latency" in r["categories"]}
     shifted=[]
+    d["latency_count"]=len(names)
     for name in sorted(names):
         scope=scoped_service_alerts(ledger.raw(ref),name)
         if scope and len(scope["rows"])==1 and broad_shift(scope["rows"][0][0]["evidence"],name):
             shifted.append(name)
+    d["shift_count"]=len(shifted)
     if len(shifted)==1:
         d["shift"]=shifted[0]
     d["trials"]={}
@@ -72,7 +74,7 @@ def probe(ledger,registry,run,state):
         if path and path.endswith(".go"):
             source=read(fetch("GetSourceCode",dict(app_name=app,file_path=path),listing["step"]))
             if source:
-                record.update(path=path,lines=analyze(source,operation_terms(raw,path)).get("SleepLines"))
+                record.update(path=path,lines=analyze(source,operation_terms(raw,path),http_roots=True).get("SleepLines"))
         record["reads"]=len(ledger.entries)-before
     return d
 
@@ -109,11 +111,14 @@ def main():
         opts=d["options"]
         if code:
             cause=label["root_cause"]
+            if cause=="code_artificial_delay" and not d.get("trials"):
+                print("UNRESOLVED",p.name,d.get("latency_count"),d.get("shift_count"),opts.get("entry")==target)
             gaps=totals[cause]
             gaps["cases"]+=1
             gaps["entry"]+="entry" in opts
             gaps["entry_correct"]+=opts.get("entry")==target
-        for key,app in (("single",opts.get("latency")),("shift",d.get("shift"))):
+        for key,app in (("single",opts.get("latency")),("shift",d.get("shift")),
+                        ("combined",opts.get("latency") or d.get("shift"))):
             if not app:
                 continue
             trial=d["trials"][app]

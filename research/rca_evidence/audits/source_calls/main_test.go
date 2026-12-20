@@ -32,3 +32,17 @@ func TestFixedWait(t *testing.T){
   if r.Status!="static_only" || len(r.SleepLines)!=tc.want{t.Fatal(tc,r)}
  }
 }
+
+func TestHTTPRoots(t *testing.T){
+ for _,tc:=range []struct{sig string;want int}{
+  {"(w h.ResponseWriter,r *h.Request)",1},
+  {"(h.ResponseWriter,*h.Request)",1},
+  {"(w h.ResponseWriter,r h.Request)",0},
+  {"(w h.ResponseWriter,r *other.Request)",0},
+  {"(w h.ResponseWriter,r *h.Request) error",0},
+ }{
+  src:="package x; import h \"net/http\";import \"time\";func show"+tc.sig+"{time.Sleep(3*time.Second)}"
+  in:=Input{src,"",nil}
+  if len(trace(in,true).SleepLines)!=tc.want || len(analyze(in).SleepLines)!=0{t.Fatal(tc)}
+ }
+}

@@ -13,9 +13,9 @@ from asrs_code_defect import scoped_oom_observations
 from observation_helpers import RESOURCE_NAME
 
 
-def analyze(text,terms,extra=""):
+def analyze(text,terms,extra="",*,http_roots=False):
     value=dict(Source=text,Terms=terms,Extra=extra)
-    return json.loads(subprocess.run([os.environ["CALL_EXE"]],input=json.dumps(value).encode(),
+    return json.loads(subprocess.run([os.environ["CALL_EXE"]]+(["--http-roots"] if http_roots else []),input=json.dumps(value).encode(),
         stdout=subprocess.PIPE,check=True,timeout=10).stdout)
 
 
