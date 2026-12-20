@@ -62,10 +62,21 @@ def main():
             from copy import deepcopy
             from asrs_snapshot import evaluate_snapshot_candidates
             from dependency_chain_audit import follow
-            follow(r,ledger,reg,evaluate,rows,action,gate)
-            # Separately reconstruct the original check point before a TCP read.
+            original=deepcopy(ledger)
+            with patch("cdea_service_parameters.parameter_input",return_value=None):
+                follow(r,ledger,reg,evaluate,rows,action,gate)
             if not any(row[0]=="CheckServiceConnectivity" for row in r["reads"]):
                 return
+            def refreshed():
+                return evaluate_snapshot_candidates(original,r["draft"],rt.component,rules,observable=True)
+            candidate=dict(r)
+            follow(candidate,original,reg,refreshed,rows,action,gate)
+            stats["joint_changed"]+=candidate["reads"]!=r["reads"]
+            stats["joint_accepted"]+=candidate["accepted"]
+            stats["joint_extra_reads"]+=len(candidate["reads"])-len(r["reads"])
+            assert candidate["reads"][-1][:3]==["CheckServiceConnectivity","","observed"]
+            assert candidate["reads"][-1][3]==r["reads"][-1][3]
+            # Reconstruct the same pre-TCP state without borrowing the new Service read.
             from evidence_ledger import EvidenceLedger
             copy=EvidenceLedger(ledger.namespace)
             for step in ledger.steps:
@@ -101,6 +112,8 @@ def main():
         owner_probe(root,rt,baseline,follow=inspect)
         print("SCORE",json.dumps(stats,sort_keys=True))
         assert stats["prefixes"]==576
+        assert stats["joint_changed"]==stats["joint_extra_reads"]==1
+        assert stats["mapped_open"]==stats["port_changed"]==stats["service_reads"]==1
 
 
 if __name__=="__main__":
