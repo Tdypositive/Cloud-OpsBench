@@ -48,3 +48,36 @@ PYTHONPATH=research/rca_evidence/runtime python research/rca_evidence/audits/dec
 ```
 
 [静态审计](runtime/generalization_audit.py)与[边界检查](audits/decision_boundary_audit.py)只能发现部分字面量和导入问题。另须抽查实际模型请求、动态加载依赖、动作参数来源及知识对照组获得的内容。仅离线测过的探针不得默认为在线算法贡献。
+
+## 5. 组件知识依赖审计（2026-12-21）
+
+[审计脚本](audits/knowledge_path_audit.py) · [复现日志与逐条 RULE 记录](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50648904730)
+
+问题限定在当前快照验证和规划路径。用已归档开发轨迹重建历史观测前缀和草稿，不调用模型，不执行建议动作，也不读取评分标签。可在安装运行依赖的完整仓库运行以下命令。
+
+```bash
+PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python research/rca_evidence/audits/knowledge_path_audit.py
+```
+
+### 规则如何进入决策
+
+1. [适配器](runtime/adapters.py)恢复归档中的组件代码，并绑定共享知识文件。组件加载器先按 57 个 ID 建索引，再以组件策略为准核对目标类型、支持、反驳和归因引用。返回的是组件策略对象。分别在临时副本删除一条规则，56 次返回相同映射，删除 `kube_scheduler_unavailable` 时引用检查失败。
+2. [快照路由](runtime/asrs_snapshot.py)先进入各领域验证器，只有剩余候选才查组件映射。静态登记的 Python 机制与 JSON 有 39 个名称重合。名称重合不证明代码使用了那些 JSON 字段，也不证明证据条件等价。
+3. 历史回放使用完整组件映射与加载后置空映射两组。第二组只消融该映射，保留 Python 知识、历史观测和固定草稿。真实删除必需条目会导致加载失败，不能用这种方式进行在线消融。
+
+### 样本与结果
+
+归档中 292 组同目录轨迹和请求日志，保留非本地夹具的 Boutique 轨迹，要求步数一致、逐步模型输出原文一致、收到响应且有请求标识和用量，按响应标识序列去重后为 112 条。其余 180 组不作归因。轨迹数不代表独立案例数，历史请求未重新向供应商确认。
+
+| 固定输入 | 有建议动作 | 移除映射后动作变化 | BMLX 变化 | 分级停止判定变化 |
+| --- | --- | --- | --- | --- |
+| 576 个工具前缀 | 293 | 0 | 0 | 未测 |
+| 107 个提交草稿 | 91 | 0 | 0 | 0 |
+
+另按回放统计，本批有 39 个 JSON 同名机制进入候选（与静态清单仅数量相同，集合不同），其中 36 个分派至专门验证器。其余三个在本路径为 uncovered，分别为 `deployment_zero_replicas`、`service_dns_resolution_failure`、`service_env_var_address_mismatch`。这只表示当前验证器未覆盖，不能据此断言模型无法分析。组件映射被取值 1 次。合成节点服务状态正对照使 B 在保留映射时得到支持、置空后变为未知，证明此路径可以改变条件。该对照不计入历史统计。
+
+### 解释限制与下一步
+
+- 只比较[候选规划](runtime/advisor_plan.py)与固定草稿下的检查选择、条件及语义复核前的分级决策。采用默认工具参数模式和空缓存，不重建不同版本的全部工具注册、自动读取、模型提示或最终提交。草稿按格式有效处理，未模拟格式修复。
+- 本次进程没有观测到直接打开 tool_capabilities.json。运行时通过原生注册表校验工具。历史源代码和其他入口仍可能读取工具清单。
+- 不据此删除 56 条知识，也不把空组件映射视作无知识对照。后续逐项核对 Python 判据、语义提示和工具约束的来源与差异，再定义可在 K0、KC、KS、KCS 等量提供的知识包。未覆盖项要先审查可观测性，不能按案例追加专用规则。
