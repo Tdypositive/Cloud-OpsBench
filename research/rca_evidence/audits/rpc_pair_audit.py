@@ -71,11 +71,28 @@ def pair(ledger,registry,run,state):
     return result
 
 
+def selective(ledger,registry,run,state):
+    if state.get("status")!="observed" or state["target_effect"]:
+        return None
+    return pair(ledger,registry,run,state)
+
+
 def main():
     root=ROOT/"benchmark/boutique"
     frozen={p.parent:investigate(p.parent,"guarded",inspect=pair)
             for p in sorted(root.glob("*/*/tool_cache.json"))}
+    conditional={p:investigate(p,"guarded",inspect=selective) for p in frozen}
     assert len(frozen)==550
+    for p,r in frozen.items():
+        other=conditional[p]
+        assert {k:v for k,v in r.items() if k!="inspection"}=={k:v for k,v in other.items() if k!="inspection"}
+        detail=r["inspection"]
+        if detail and not detail["effect"]:
+            assert other["inspection"]==detail
+        else:
+            assert other["inspection"] is None
+    print("CHECK independent selective run",len(conditional),
+          sum((r["inspection"] or {}).get("reads",0) for r in conditional.values()))
     base=defaultdict(set)
     for p in sorted((root/"performance").glob("*/tool_cache.json")):
         for key,text in sources(p.parent):
@@ -96,16 +113,16 @@ def main():
         for mode in ("downstream","all_pairs","unconfirmed_only"):
             c=groups[mode]
             c["selected"]+=1
-            use=mode=="all_pairs" or (mode=="unconfirmed_only" and not detail["effect"])
-            caller=use and detail["status"]=="caller"
-            app,file=(r["entry"],detail["path"]) if caller else (r["app"],r["file"])
-            c["additional_reads"]+=detail["reads"] if use else 0
+            inspected={"all_pairs":detail,"unconfirmed_only":conditional[p]["inspection"],"downstream":None}[mode]
+            caller=bool(inspected and inspected["status"]=="caller")
+            app,file=(r["entry"],inspected["path"]) if caller else (r["app"],r["file"])
+            c["additional_reads"]+=inspected["reads"] if inspected else 0
             c["changed_target"]+=caller
             c["target_match"]+=app==target
             c["file_match"]+=app==target and file in changed
             c["regression"]+=r["app"]==target and app!=target
-            if use:
-                c[detail["status"]]+=1
+            if inspected:
+                c[inspected["status"]]+=1
         print("PAIR",p.name,detail["status"],detail["effect"],r["app"]==target)
     print("TOTAL",json.dumps(groups,sort_keys=True))
     assert groups["all_pairs"]["additional_reads"]>0
