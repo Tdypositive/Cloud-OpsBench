@@ -1,4 +1,4 @@
-name: Paired RPC source investigation
+name: Source helper and scoped memory evidence
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '2ec4f7f56b65d57db784d3191af30fa93e3e0c1b' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'bf5772de27f266636c342058b86914293f69269f' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -26,5 +26,8 @@ jobs:
           cd research/rca_evidence/audits
           go test rpc_pair/main.go rpc_pair/main_test.go
           go build -o "$PAIR_EXE" rpc_pair/main.go
-          python -m unittest test_rpc_selection
-          python rpc_pair_audit.py
+          export CALL_EXE="$RUNNER_TEMP/source_calls"
+          go test source_calls/main.go source_calls/main_test.go
+          go build -o "$CALL_EXE" source_calls/main.go
+          python -m unittest test_rpc_selection test_helper_probe
+          python helper_probe.py
