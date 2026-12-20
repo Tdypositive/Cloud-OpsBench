@@ -16,7 +16,7 @@
 
 阶段二已有[组件知识依赖审计](DOMAIN_KNOWLEDGE.md)。完成了加载与固定轨迹对照，并建立[57 条规则索引和停止范围对照](KNOWLEDGE_SCOPE_AUDIT.md)。尚未完成全部领域验证器和提示的一致性核验，也未验收等知识对照组。阶段一样本隔离仍待完成。
 
-[固定草稿评分与补查对照](FROZEN_GATE_RESULTS.md)已完成开发集探索性验证。[依赖链回放](DEPENDENCY_CHAIN_RESULTS.md)已核对 22 份归属核验和 7 份调度暂定草稿。下一步查验运行故障关联证据与调度约束历史的可获取性。
+[固定草稿评分与补查对照](FROZEN_GATE_RESULTS.md)已完成开发集探索性验证。[依赖链回放](DEPENDENCY_CHAIN_RESULTS.md)已核对 22 份归属核验和 7 份调度暂定草稿。[证据来源审计](SOURCE_REACHABILITY.md)已查验运行故障端口映射和调度状态变化。下一步独立评估定向取证与语义复核的收益及误干预风险。
 
 ## 下一批优先工作
 

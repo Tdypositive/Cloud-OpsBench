@@ -56,3 +56,5 @@ PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python res
 ```
 
 本轮冻结后再评分，序列 SHA-256 为 `e09b589c3dbaad6feaa095eb2e45e90a7ba18a6f36cc0b0ca5290637bf1d00ee`。所有补查样本均核对了历史工具返回。样本取自已知开发轨迹，检验问题也来自先前评分结果，不属于独立测试。既未修改在线策略，也没有测量模型重新规划后的准确率和费用。
+
+后续见[端口映射与节点历史可获取性审计](SOURCE_REACHABILITY.md)。
