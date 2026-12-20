@@ -1,4 +1,4 @@
-name: Diagnostic decision boundaries and generalization audit
+name: Offline knowledge loading and paired historical replay
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'f474c9ab33e1f4aa63b6c0cd15a65d606993c5b4' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '8f6ee7925c8f52dde0d662228438f832a6878365' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -23,3 +23,4 @@ jobs:
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m unittest discover -s research/rca_evidence/runtime
           python research/rca_evidence/audits/decision_boundary_audit.py
+          python research/rca_evidence/audits/knowledge_path_audit.py
