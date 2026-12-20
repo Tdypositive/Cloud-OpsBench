@@ -1,5 +1,7 @@
 """Offline source comparison. Static reachability is not execution or evidence of a leak."""
 from collections import Counter,defaultdict
+from functools import partial
+from loop_probe import cues
 from pathlib import PurePosixPath
 import json
 import os
@@ -48,7 +50,7 @@ def abnormal_pod(raw,app):
     return candidates[0] if len(candidates)==1 else None
 
 
-def inspect(ledger,registry,run,state):
+def inspect(ledger,registry,run,state,*,defer=False):
     if state["status"]!="observed":
         return None
     detail=selective(ledger,registry,run,state)
@@ -70,6 +72,11 @@ def inspect(ledger,registry,run,state):
         return result
     other,symbol=selected
     result["lead"]=True
+    # Reuse the prior file-local cue without consulting any peer or future read.
+    # Only defer this optional expansion. No hypothesis is accepted or refuted.
+    if defer and "read_like_call" in (cues({path:raw}) or set()):
+        result["deferred"]=True
+        return result
     def read(tool,args,basis):
         offer=check(tool,args,basis,"Check a possible operation or resource effect.",
                     "A static path or termination alone cannot isolate the initiating cause.")
@@ -106,11 +113,16 @@ def main():
     frozen={p.parent:investigate(p.parent,"guarded",inspect=inspect)
             for p in sorted(root.glob("*/*/tool_cache.json"))}
     assert len(frozen)==550
+    # Independent repeat of the full guarded acquisition for every triggered
+    # prefix. The second arm cannot observe the first arm's tool responses.
+    repeated={p:investigate(p,"guarded",inspect=partial(inspect,defer=True))
+              for p,r in frozen.items() if r["inspection"] is not None}
     base=defaultdict(set)
     for p in sorted((root/"performance").glob("*/tool_cache.json")):
         for key,text in sources(p.parent):
             base[key].add(text)
     c=Counter()
+    alternative=Counter()
     for p,r in frozen.items():
         detail=r["inspection"]
         if not detail:
@@ -132,8 +144,18 @@ def main():
         c["extra_source_hits"]+=added
         for k in ("additional","remaining","lead","oom","linked","append_loop"):
             c[k]+=detail.get(k,0)
-        print("CASE",p.name,hit,added,detail["additional"],bool(detail.get("append_loop")))
-    print("TOTAL",json.dumps(c,sort_keys=True))
+        other=repeated[p]["inspection"]
+        assert (other["app"],other["path"])==(detail["app"],detail["path"])
+        newhit=hit or (same and other.get("read_file") in changed)
+        alternative["deferred"]+=other.get("deferred",False)
+        alternative["any_file_match"]+=newhit
+        alternative["lost_coverage"]+=bool((hit or added) and not newhit)
+        alternative["extra_source_reads"]+=bool(other.get("read_file"))
+        alternative["extra_source_hits"]+=bool(same and other.get("read_file") in changed)
+        for k in ("additional","linked","oom","append_loop"):
+            alternative[k]+=other.get(k,0)
+        print("CASE",p.name,hit,added,detail["additional"],other["additional"],bool(detail.get("append_loop")))
+    print("TOTAL",json.dumps(dict(full=c,defer_local=alternative),sort_keys=True))
     assert c["selected"]==16 and c["initial_file_match"]==15
 
 
