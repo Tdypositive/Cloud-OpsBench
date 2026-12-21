@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '5f9956c29ae56de2d5b01eac3794c24985ff2b2a' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'b01e49e77452b9cd322b33fdccb2a4d5448ac994' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -25,4 +25,5 @@ jobs:
           python research/rca_evidence/audits/decision_boundary_audit.py
           python research/rca_evidence/audits/exposure_inventory.py --verify
           python -m unittest test_binding_probe
+          python -m unittest test_review_reuse_probe
           python research/rca_evidence/audits/review_sensitivity.py

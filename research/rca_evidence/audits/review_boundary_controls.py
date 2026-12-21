@@ -27,6 +27,10 @@ def run(case, journal, draft, mode, make_answer, counts):
         p = kw["messages"][0]["content"]
         if used:
             counts["followup_request"] += 1
+            from focused_numbered_review import SCHEMA
+            if SCHEMA in p:
+                counts["focused_review"] += 1
+                counts["focused_bytes"] += len(p.encode())
             raise NextAction
         if kw.get("response_format"):
             packet = json.loads(p.rsplit("\n",1)[-1])
@@ -41,6 +45,7 @@ def run(case, journal, draft, mode, make_answer, counts):
                     row.update(status="unknown",cause=None,line_start=None,line_end=None)
             if mode == "stale":
                 result["packet_id"] = "not_current"
+            observed.append(packet)
             used.append(packet["packet_id"])
             requests.append(digest(p))
             text = json.dumps(result)
@@ -61,6 +66,9 @@ def run(case, journal, draft, mode, make_answer, counts):
             qualification["causal_conditions"][k] == "unknown" for k in "ML")
         allowed = can_reuse(gate,qualification,review)
         counts["reuse_eligible"] += allowed
+        if mode == "narrow":
+            from review_reuse_probe import retain_reuse
+            return retain_reuse(allowed,observed[-1],review)
         if mode == "no_reuse":
             return False
         return allowed
@@ -94,7 +102,7 @@ def run(case, journal, draft, mode, make_answer, counts):
 
 def controls(case,journal,draft,make_answer,stats):
     original = None
-    for mode in ("match","alternative","unknown","stale","no_reuse"):
+    for mode in ("match","alternative","unknown","stale","no_reuse","narrow"):
         calls = run(case,journal,draft,mode,make_answer,stats["route_"+mode])
         if original is None:
             original = calls
