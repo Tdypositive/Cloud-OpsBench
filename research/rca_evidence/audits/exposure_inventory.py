@@ -64,7 +64,15 @@ if __name__ == "__main__":
     payload = json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n"
     print("INDEX sha256", sha256(payload.encode()).hexdigest())
     print("INDEX unique_trees", len({r["tree"] for r in data["rows"]}))
-    if sys.argv[1:] == ["--index"]:
+    if sys.argv[1:] == ["--verify"]:
+        saved = Path(__file__).resolve().parents[1]/"exposure_inventory.csv"
+        lines = ["id,system,tree,role,aligned_replays"]
+        for r in data["rows"]:
+            lines.append(",".join([r["id"], r["system"], r["tree"], r["role"],
+                                   str(r["aligned_replays"] or "?")]))
+        assert saved.read_text() == "\n".join(lines)+"\n"
+        print("INDEX verified",len(lines)-1)
+    elif sys.argv[1:] == ["--index"]:
         print("INDEX version", data["benchmark_tree"])
         for row in data["rows"]:
             print("CASEMETA",row["id"],row["system"],row["tree"],row["role"],row["aligned_replays"] or "?")
