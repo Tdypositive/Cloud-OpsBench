@@ -47,3 +47,5 @@ python -m unittest discover -s research/rca_evidence/runtime
 python -m unittest test_source_reachability
 python research/rca_evidence/audits/selection_feedback_replay.py
 ```
+
+后续[触发条件与同分对照](SELECTION_FUNNEL_RESULTS.md)覆盖 51 对备选动作。直接判定变化与同分反馈调用未在同一原始前缀出现。
