@@ -1,0 +1,96 @@
+name: Authorized 45 blind candidate and event comparisons
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-blind-node-45.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: rca-continuous-20261214-1953
+  cancel-in-progress: false
+jobs:
+  comparison:
+    if: github.event.before == 'e4e2c0fa1c474b29825cf3cbd76b9d1c803e0996' && github.event.forced == false && github.run_attempt == 1 && github.actor_id == '150166460'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 165
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e4e2c0fa1c474b29825cf3cbd76b9d1c803e0996
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Rebuild and verify all frozen messages
+        run: |
+          set -eu
+          umask 077
+          test "$(git rev-parse HEAD)" = 'e4e2c0fa1c474b29825cf3cbd76b9d1c803e0996'
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
+          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
+          echo "PYTHONPATH=$PYTHONPATH" >> "$GITHUB_ENV"
+          python -m unittest test_blind_node_review
+          python research/rca_evidence/audits/blind_review_batch.py prepare
+      - name: Verify archive encryption before dispatch
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test "${#PASS}" -ge 16
+          cd "$RUNNER_TEMP"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --cipher-algo AES256 -c -o check.gpg blind/views.json 3<<<"$PASS"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d check.gpg 3<<<"$PASS" | cmp - blind/views.json
+      - name: Launch once with a 3000000 token batch ceiling
+        env:
+          JOURNAL_TOKEN: ${{ github.token }}
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          APPROVED_PLAN: 5c4cc03789b69685c15778205e2f5990c5655a9ca8516731d9d5a7ba88be8591
+        run: |
+          umask 077
+          python -u research/rca_evidence/audits/blind_review_batch.py launch
+      - name: Score archived responses and separate the no-transition controls
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/blind/replies.jsonl"; then
+            python -u research/rca_evidence/audits/blind_review_batch.py report
+            python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          from blind_review_batch import verified, gap, dump, summarize
+          sys.path.insert(0,str(gap.REPO/"agents/cloudops_skill_agent"))
+          from evaluation import prediction_scores, load_ground_truth
+          def judge(case,p):
+              gt=load_ground_truth(gap.REPO/"process-label/boutique"/case[0],case[1])
+              return bool(prediction_scores([p],gt)["JRA"])
+          root=Path(os.environ["RUNNER_TEMP"])/"blind"
+          rows=json.loads((root/"views.json").read_bytes())
+          replies=[json.loads(line) for line in (root/"replies.jsonl").read_bytes().splitlines()]
+          for status in ("toward_disabled","no_pair"):
+              group=[row for row in rows if row["status"]==status]
+              keys={k for k,prompt in verified(rows) if any(prompt in row["prompts"] for row in group)}
+              results=summarize(group,[r for r in replies if r["prompt_sha256"] in keys],judge)
+              print("BLIND SUBSET",status,dump(results["results"]))
+          PY
+          fi
+      - name: Encrypt full journal even after a partial run
+        if: always()
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eo pipefail
+          cd "$RUNNER_TEMP"
+          if test -f blind/replies.jsonl; then
+            test "${#PASS}" -ge 16
+            tar czf - blind | gpg --batch --pinentry-mode loopback --passphrase-fd 3 --cipher-algo AES256 -c -o comparison.tmp 3<<<"$PASS"
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d comparison.tmp 3<<<"$PASS" | tar tzf - | grep -x blind/replies.jsonl
+            mv comparison.tmp comparison.tar.gz.gpg
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blind-comparisons-encrypted
+          path: ${{ runner.temp }}/comparison.tar.gz.gpg
+          if-no-files-found: warn
+          retention-days: 30
