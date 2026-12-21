@@ -1,4 +1,4 @@
-name: ASRS candidate coverage before numbered review
+name: ASRS observed alternatives and evidence delivery
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'eae781a32bf0f2a89e70b2d8e3dd9715782b5398' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '58cc2b1d058a10f786831cbffdc0f8a6bda92076' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -27,4 +27,5 @@ jobs:
           python -m unittest test_binding_probe
           python -m unittest test_review_reuse_probe
           python -m unittest test_archive_review_pairs
-          python research/rca_evidence/audits/archive_review_pairs.py
+          python -m unittest test_review_candidate_gap
+          python research/rca_evidence/audits/review_candidate_gap.py
