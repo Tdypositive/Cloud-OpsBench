@@ -146,6 +146,26 @@ def panel(stats):
     return selected
 
 
+def code_readiness(agent, target, counts):
+    # Separate diagnostic for the existing code review input contract.
+    # No change to live candidates, no prompt generation or LLM call.
+    from asrs_code_defect import CAUSES, code_conditions
+    from code_semantic_review import prepare_packet
+    ledger = agent.ledger
+    statuses = set()
+    packets = set()
+    for cause in sorted(CAUSES):
+        c, info = code_conditions(ledger, dict(root_cause=cause, fault_object="app/"+target),
+                                  observable=True)
+        result = prepare_packet(ledger,c,info)
+        statuses.add(result["status"])
+        if result["packet"]:
+            packets.add(result["packet"]["packet_id"])
+    counts["shared_packets"] += len(packets)
+    counts["mixed_status"] += len(statuses) != 1
+    counts.update(statuses)
+
+
 def native(case,journal,arm,stats):
     # Let the unmodified full harness finish its own identity read first.
     existing = original.complete_visible_source_identity
@@ -156,10 +176,27 @@ def native(case,journal,arm,stats):
         return wrap(ordinary,[])
     def after(agent, **kwargs):
         n = len(agent.ledger.entries)
-        existing(agent, **kwargs)
-        if arm != "prior" and len(agent.ledger.entries) == n:
+        if arm not in {"neither","replacement"}:
+            l = agent.ledger
+            app = l.entries[-1]["args"].get("app_name") if n else None
+            if arm == "prior" and app:
+                before = signals(agent,app)
+                code = Counter()
+                code_readiness(agent,app,code)
+            existing(agent, **kwargs)
+            if arm == "prior" and len(l.entries) > n:
+                assert app and len(l.entries) == n+1
+                event = agent.records[-1]["visible_source_identity"]
+                stats["existing"][event["outcome"]] += 1
+                stats["existing"]["trigger_"+l.entries[-2]["tool"]] += 1
+                stats["existing"]["read_"+l.entries[-1]["tool"]] += 1
+                stats["existing_before"].update(before)
+                stats["existing_after"].update(signals(agent,app))
+                stats["code_before"].update(code)
+                code_readiness(agent,app,stats["code_after"])
+        if arm not in {"prior","neither"} and len(agent.ledger.entries) == n:
             complete(agent,kwargs["fresh_records"],kwargs["remaining_models"],additional,
-                     arm=="reverse",stats,kwargs["visible_refs"])
+                     arm in {"reverse","replacement"},stats,kwargs["visible_refs"])
     with patch.object(loop,"wrap",install), patch.object(original,"complete_visible_source_identity",after):
         return loop.native(case,journal,arm)
 
@@ -176,6 +213,17 @@ def main():
     detail = defaultdict(Counter)
     for case,journal,revisit in selected:
         base, before = native(case,journal,"prior",detail)
+        neither, blank = native(case,journal,"neither",defaultdict(Counter))
+        replacement, substitute = native(case,journal,"replacement",defaultdict(Counter))
+        for label, trial, prompts in (("existing_only",base,before),
+                                       ("replacement_only",replacement,substitute)):
+            counts = stats[label]
+            loop.compare(neither,trial,counts)
+            counts["requests"] += len(blank)
+            counts["changed_requests"] += sum(x!=y for x,y in zip(blank,prompts,strict=True))
+        stats["equivalence"]["same_final"] += base[2] == replacement[2]
+        stats["equivalence"]["same_reads"] += base[1] == replacement[1]
+        stats["equivalence"]["same_prompt_sequence"] += before == substitute
         for arm in ("forward","reverse"):
             trial, after = native(case,journal,arm,detail if arm=="forward" else defaultdict(Counter))
             counts = stats["native_"+arm]
@@ -185,7 +233,7 @@ def main():
             counts["changed_requests"] += sum(x!=y for x,y in zip(before,after,strict=True))
             counts["prompt_before"] += sum(len(p.encode()) for p in before)
             counts["prompt_after"] += sum(len(p.encode()) for p in after)
-    emit(stats,"native_forward native_reverse")
+    emit(stats,"native_forward native_reverse existing_only replacement_only equivalence")
     for name, counts in detail.items():
         print("LOOP","native_"+name,json.dumps(counts,sort_keys=True))
 

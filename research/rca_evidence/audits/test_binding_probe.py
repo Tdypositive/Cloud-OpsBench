@@ -3,6 +3,7 @@ from types import SimpleNamespace as NS
 from unittest import TestCase
 from unittest.mock import Mock
 from pydantic import BaseModel
+from binding_batch import eligible
 from binding_probe import binding_choices, wrap
 
 
@@ -96,3 +97,38 @@ class Tests(TestCase):
             self.ledger.entries.append(dict(self.entry,step=-1))
         wrap(occupied,[])(self.agent,[self.step],1,dict(mode="ordinary"))
         self.agent._dispatch.assert_not_called()
+
+    def batch(self):
+        receipt = dict(self.entry, step=-1, observation_sha256="automatic")
+        self.ledger.entries.append(receipt)
+        self.ledger.steps.append(NS(step_id=-1,action_input=self.step.action_input,observation="new"))
+        return [dict(read=dict(receipt=receipt),trigger="original")]
+
+    def test_auto_anchors_and_visibility(self):
+        fresh = self.batch()
+        self.assertEqual(len(eligible(self.agent,fresh,{1,-1})),2)
+        self.assertFalse(eligible(self.agent,fresh,{1}))
+        self.assertFalse(eligible(self.agent,fresh,{-1}))
+        self.assertFalse(eligible(self.agent,[]))
+
+    def test_no_chaining_same_intervention(self):
+        fresh = self.batch()
+        fresh[0]["trigger"] = "independent_binding_probe"
+        self.assertFalse(eligible(self.agent,fresh))
+
+    def test_stale_record_and_automatic_repeat(self):
+        fresh = self.batch()
+        self.assertFalse(eligible(self.agent,[dict(read=dict(receipt=self.entry))]))
+        self.ledger.entries[-1]["observation_sha256"]="current"
+        self.assertFalse(eligible(self.agent,fresh))
+
+    def test_no_automatic_retry_on_failure(self):
+        fresh = self.batch()
+        self.ledger.entries[-1]["error"]="unavailable"
+        self.assertFalse(eligible(self.agent,fresh))
+
+    def test_binding_already_resolved(self):
+        fresh = self.batch()
+        for v in self.values.values():
+            v["B"]="supported"
+        self.assertFalse(eligible(self.agent,fresh))
