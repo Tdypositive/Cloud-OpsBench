@@ -1,7 +1,6 @@
 """Both alternatives on separate copies of identical evidence. No label access."""
 from collections import Counter,defaultdict
 from contextlib import redirect_stdout
-from copy import deepcopy
 from io import StringIO
 import json
 from pathlib import Path
@@ -16,8 +15,7 @@ from cdea_online_state import OnlineLedger
 from score_frozen_gates import locate
 
 
-def trial(ledger,registry,check):
-    cloned=deepcopy(ledger)
+def trial(cloned,registry,check):
     with redirect_stdout(StringIO()):
         raw=registry[check.tool]._run(**check.arguments)
     cloned.append(SimpleNamespace(step_id=-1,action_name=check.tool,
@@ -41,6 +39,13 @@ def main():
             case=locate(path)
             ledger=OnlineLedger(ns,rt.component,rules)
             agent=NativeCDEA(ledger,None,registry,rt.component,rules)
+            prefix=[]
+            def rebuild():
+                copy=OnlineLedger(ns,rt.component,rules)
+                for observation in prefix:
+                    copy.append(SimpleNamespace(**observation))
+                assert copy.state==ledger.state
+                return copy
             def compare(checks,selected):
                 if case is None:
                     stats["trial"]["unlinked"]+=1
@@ -51,8 +56,8 @@ def main():
                 cases.add(case)
                 reg=build_tool_registry(create_k8s_tools(str(REPO/"benchmark/boutique"/case[0]/case[1]),
                                                          system="boutique",fault_category=case[0]))
-                a,x=trial(ledger,reg,left)
-                b,y=trial(ledger,reg,right)
+                a,x=trial(rebuild(),reg,left)
+                b,y=trial(rebuild(),reg,right)
                 stats["trial"]["pairs"]+=1
                 stats["outcomes"][a+" / "+b]+=1
                 kind=("same_nonempty" if x and x==y else "both_empty" if not x and not y else
@@ -61,6 +66,7 @@ def main():
                 stats["selected_tools"][left.tool]+=1
             for step in steps:
                 if step["action_type"]=="tool":
+                    prefix.append(step)
                     ledger.append(SimpleNamespace(**step))
                     audit(agent,stats,tie=compare)
         stats["trial"]["cases"]=len(cases)
