@@ -1,4 +1,4 @@
-name: CDEA post-batch evidence checks
+name: CDEA semantic review sensitivity
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'a6672749890c0b2bf4ce01f321a54b5fffa2ef4a' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'd9f302dc36013a5e4d84c3dfb0e5d214f9f63e33' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -25,4 +25,4 @@ jobs:
           python research/rca_evidence/audits/decision_boundary_audit.py
           python research/rca_evidence/audits/exposure_inventory.py --verify
           python -m unittest test_binding_probe
-          python research/rca_evidence/audits/binding_batch.py
+          python research/rca_evidence/audits/review_sensitivity.py
