@@ -1,4 +1,4 @@
-name: Audit node event coverage including unselected historical prefixes
+name: ASRS pre-read candidate and event ablation
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '2076db0fa2d8ff9dd12c54b25a0928e8f89b604a' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '7a3c01eda509331b4977a75fca5125603117e434' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -28,5 +28,6 @@ jobs:
           python -m unittest test_review_reuse_probe
           python -m unittest test_archive_review_pairs
           python -m unittest test_review_candidate_gap
-          python research/rca_evidence/audits/review_candidate_gap.py
-          python research/rca_evidence/audits/review_node_controls.py
+          python -m unittest test_blind_node_review
+          git ls-files research/rca_evidence/records .github/workflows | grep -Ei '(budget|polling|ledger|paid|accounting)' || true
+          python research/rca_evidence/audits/blind_node_review.py
