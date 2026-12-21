@@ -21,6 +21,8 @@ def run_arm(ns, steps, registry, rt, rules, stats, arm):
     plan = goals.diagnostic_question_plan
     batches = []
     selected = []
+    timeline = []
+    observations = []
 
     def route(*args, **kwargs):
         if arm == "off":
@@ -36,6 +38,10 @@ def run_arm(ns, steps, registry, rt, rules, stats, arm):
         begin = len(selected)
         result = ordinary(agent, history, *args, **kwargs)
         effects = [a["effect"]["outcome"] for a in ledger.actions[start:]]
+        timeline.append((json.dumps(ledger.state["V"], sort_keys=True),
+                         args[-1].get("reason"), len(ledger.state["V"])))
+        for step, entry in zip(ledger.steps[start:], ledger.entries[start:], strict=True):
+            observations.append((entry["status"], len((step.observation or "").encode())))
         batches.append((history[-1].step_id, selected[begin:], effects))
         return result
 
@@ -54,13 +60,55 @@ def run_arm(ns, steps, registry, rt, rules, stats, arm):
             stats["routed_steps"][name] += 1
             stats["routed_reads"][name] += len(group)
             stats["routed_effects_" + name].update(effects)
-    return result, reads, verdicts
+    assert len(reads) == len(observations)
+    stats[arm]["response_bytes"] += sum(n for _, n in observations)
+    return result, reads, verdicts, timeline, observations
 
 
-def compare(on, off, stats):
+def inspect_changes(on, off, steps, stats):
+    from hashlib import sha256
+    from evidence_ledger import action_key
+    native = [step for step in steps if step["action_type"] == "tool"]
+    assert len(native) == len(on[3]) == len(off[3])
+    for a, b in zip(on[3], off[3]):
+        stats["during"]["V_diff"] += a[0] != b[0]
+        stats["during"]["both_empty"] += a[2] == b[2] == 0
+        stats["during"]["steps"] += 1
+        if a[1] != b[1]:
+            stats["reason_off_to_on"][str(b[1])+" -> "+str(a[1])] += 1
+    for name, arm, other in (("off", off, on), ("on", on, off)):
+        common = Counter(map(signature, other[1]))
+        idx = 0
+        for pos, (group, _, effects) in enumerate(arm[0]):
+            for row, effect in zip(group, effects, strict=True):
+                status, size = arm[4][idx]
+                idx += 1
+                key = signature(row)
+                if common[key]:
+                    common[key] -= 1
+                    continue
+                _, tool, params, digest = row
+                later = [s for s in native[pos+1:] if s["action_name"] == tool]
+                same = [s for s in later if action_key(tool, s["action_input"] or {}) ==
+                        action_key(tool, params)]
+                identical = any(sha256((s["observation"] or "").encode()).hexdigest() == digest
+                                for s in same)
+                detail = stats[name+"_unique_"+tool]
+                detail[status] += 1
+                detail[effect] += 1
+                detail["bytes"] += size
+                detail["later_same_action"] += bool(same)
+                detail["later_same_response_and_action"] += identical
+                detail["later_same_tool"] += bool(later)
+
+
+def compare(on, off, stats, steps):
     before, after = off[2], on[2]
     delta = stats["paired"]
     changed = on[1] != off[1]
+    if changed:
+        inspect_changes(on, off, steps, stats)
+        stats["read_delta_on_minus_off"][len(on[1])-len(off[1])] += 1
     delta["sequence_changed"] += changed
     delta["V_changed"] += before != after
     delta["V_changed_without_sequence"] += before != after and not changed
@@ -113,7 +161,7 @@ def main():
                     str(REPO/"benchmark/boutique"/case[0]/case[1]),
                     system="boutique", fault_category=case[0]))
                 return run_arm(ns, steps, reg, rt, rules, stats, arm)
-            changed, different = compare(run("on"), run("off"), stats)
+            changed, different = compare(run("on"), run("off"), stats, steps)
             if changed:
                 seq.add(case)
             if different:
