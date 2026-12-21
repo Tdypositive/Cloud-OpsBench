@@ -176,7 +176,7 @@ def audit(root, samples):
         a,b,c = s["prompts"]
         added = a != b
         count = Counter(n=1, right=hit(s["lead"]), changed=int(added), old=int(s["old_added"]),
-                        events_bytes=len(c.encode())-len(b.encode()), candidate_bytes=len(b.encode())-len(a.encode()))
+                        event_increment_bytes=len(c.encode())-len(b.encode()), candidate_bytes=len(b.encode())-len(a.encode()))
         for arm,prompt in zip(ARMS,s["prompts"]):
             body=json.loads(prompt[len(INSTRUCTION):])
             count[arm+"_covered"]+=any(hit(x) for x in body["candidates"])

@@ -1,0 +1,73 @@
+"""Aggregate paired reviews only after request IDs and response receipts are checked."""
+from collections import Counter, defaultdict
+from statistics import mean
+import json
+
+from blind_node_review import ARMS, INSTRUCTION, digest, parse, requests
+from overnight_budget import billed_tokens, MODEL
+
+
+def bind(samples, replies):
+    prompts = dict(requests(samples))
+    events = {digest(row["prompts"][-1]) for row in samples}
+    bound, seen = {}, set()
+    usage = Counter(planned=len(prompts))
+    for reply in replies:
+        key = reply["prompt_sha256"]
+        if key not in prompts or key in bound or reply["model"] != MODEL:
+            raise ValueError("unplanned, duplicated or wrong model response")
+        if reply["status"] != "received":
+            bound[key] = ("failure", None, False)
+            usage["failures"] += 1
+            continue
+        ident = reply.get("response_id")
+        charge = billed_tokens(reply.get("usage"))
+        if not ident or ident in seen or not charge:
+            raise ValueError("missing or duplicated response ID or invalid usage")
+        seen.add(ident)
+        usage["received"] += 1
+        usage["charged"] += charge
+        usage["provider_tokens"] += reply["usage"]["total_tokens"]
+        prompt = prompts[key]
+        verdict, candidate = (parse(prompt, reply.get("text")) if reply.get("finish_reason")=="stop"
+                              else ("invalid",None))
+        cited = False
+        if verdict == "selected" and key in events:
+            body = json.loads(prompt[len(INSTRUCTION):])
+            snippets = {s["id"] for s in body["observations"][-1]["spans"]
+                        if s["text"].startswith("Events:")}
+            cited = bool(snippets.intersection(json.loads(reply["text"])["evidence_ids"]))
+        bound[key] = (verdict, candidate, cited)
+    usage["missing"] = len(prompts)-len(bound)
+    return bound, usage
+
+
+def summarize(samples, replies, judge):
+    bound, usage = bind(samples,replies)
+    totals = defaultdict(Counter)
+    paired = defaultdict(lambda:defaultdict(list))
+    for row in samples:
+        case = tuple(row["case"])
+        original = "right" if judge(case,row["lead"]) else "wrong"
+        results = {}
+        for arm,prompt in zip(ARMS,row["prompts"],strict=True):
+            verdict, chosen, cited = bound.get(digest(prompt), ("missing",None,False))
+            value = ("right" if judge(case,chosen) else "wrong") if verdict=="selected" else verdict
+            results[arm] = value
+            totals[arm]["slots"] += 1
+            totals[arm][original+"_to_"+value] += 1
+            totals[arm]["correct"] += value=="right"
+            totals[arm]["cited_history"] += arm=="events" and cited
+        for first,last in zip(ARMS,ARMS[1:]):
+            pair = first+"_to_"+last
+            a,b = results[first],results[last]
+            totals[pair][a+"_to_"+b] += 1
+            if row["prompts"][ARMS.index(first)] != row["prompts"][ARMS.index(last)]:
+                totals[pair]["changed_inputs"] += 1
+                totals[pair]["changed_gain"] += a=="wrong" and b=="right"
+                totals[pair]["changed_harm"] += a=="right" and b=="wrong"
+            paired[pair][case].append(int(b=="right")-int(a=="right"))
+    for pair, by_case in paired.items():
+        totals[pair]["distinct_cases"] = len(by_case)
+        totals[pair]["mean_case_delta"] = mean(mean(values) for values in by_case.values())
+    return dict(usage=usage,results=dict(totals))

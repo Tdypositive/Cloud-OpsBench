@@ -1,4 +1,4 @@
-name: ASRS pre-read candidate and event ablation
+name: Preflight authorized blind comparison without provider access
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '7a3c01eda509331b4977a75fca5125603117e434' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '415e2223b6daebf943ddafa9c3e7ce4df9a3332d' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -29,5 +29,12 @@ jobs:
           python -m unittest test_archive_review_pairs
           python -m unittest test_review_candidate_gap
           python -m unittest test_blind_node_review
-          git ls-files research/rca_evidence/records .github/workflows | grep -Ei '(budget|polling|ledger|paid|accounting)' || true
-          python research/rca_evidence/audits/blind_node_review.py
+          python research/rca_evidence/audits/blind_review_batch.py prepare
+      - name: Verify encrypted archive roundtrip
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test "${#PASS}" -ge 16
+          cd "$RUNNER_TEMP"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --cipher-algo AES256 -c -o check.gpg blind/views.json 3<<<"$PASS"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d check.gpg 3<<<"$PASS" | cmp - blind/views.json
