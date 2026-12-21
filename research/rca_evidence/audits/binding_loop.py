@@ -6,7 +6,9 @@ from unittest.mock import patch
 import json
 
 from adapters import REPO, engine
-from binding_probe import wrap
+from binding_probe import wrap, binding_choices
+from binding_path import shadow
+from native_cdea_acquisition import new_native_receipt
 import selection_dispatch as dispatch
 from question_routing import histories, restore, locate, signature
 from question_delivery import replay, key, receipts
@@ -47,7 +49,11 @@ def compare(base, probe, counts):
         assert e["status"] == "read"
         receipt = e["read"]["receipt"]
         counts["probe_"+receipt["tool"]] += 1
-        counts["bound"] += bool(e["actual_diagnostic_effect"]["declared_candidate_matches"])
+        assert e["observation_contract"]["basis_status"] == "observed_before_action"
+        effect = e["actual_diagnostic_effect"]
+        confirmed = {x["candidate"] for x in effect["effect"]["attributed"]
+                     if x["condition"] == "B" and x["after"] == "supported"}
+        counts["bound"] += any(x["candidate"] in confirmed for x in effect["declared_candidate_matches"])
         k = signature((0,receipt["tool"],receipt["args"],receipt["observation_sha256"]))
         counts["additional_not_shifted"] += added[k] > 0
         if added[k]:
@@ -70,11 +76,30 @@ def cohort(stats):
             if not case:
                 continue
             cases.add(case)
+            seen = set()
+            def screen(agent, history, remaining, decision):
+                ledger = agent.ledger
+                n = len(ledger.entries)
+                result = ordinary(agent,history,remaining,decision)
+                if len(ledger.entries) != n or decision["mode"] == "yield":
+                    return result
+                e = ledger.entries[-1]
+                if not e["args"].get("app_name") or e["step"] != history[-1].step_id:
+                    return result
+                row = dict(progress=[],ordinary=True,offered=set(),tested=[])
+                shadow(agent,row,seen,Counter())
+                if row["tested"]:
+                    reason = ("ordinary_return" if result is not None else
+                              "not_fresh" if not new_native_receipt(ledger,agent.registry) else
+                              "ineligible" if not binding_choices(ledger,agent.registry,history[-1])
+                              else "admitted")
+                    stats["screen"][reason+"_"+e["tool"]] += 1
+                return result
             def run(arm):
                 registry = build_tool_registry(create_k8s_tools(
                     str(REPO/"benchmark/boutique"/case[0]/case[1]), system="boutique", fault_category=case[0]))
                 events = []
-                hook = ordinary if arm == "base" else wrap(ordinary, events, arm == "reverse")
+                hook = screen if arm == "base" else wrap(ordinary, events, arm == "reverse")
                 with patch.object(dispatch, "run_ordinary_acquisition", hook):
                     rows, values = dispatch.replay(ns, steps, registry, rt, rules, stats, arm)
                 return events, list(map(signature, rows)), values
@@ -83,7 +108,7 @@ def cohort(stats):
                 compare(base, trial, stats[name])
             stats["cohort"]["traces"] += 1
             stats["cohort"]["tie_final_diff"] += forward[2] != reverse[2]
-            if forward[0] or reverse[0]:
+            if seen or forward[0] or reverse[0]:
                 journal = [json.loads(s) for s in path.with_name("model.jsonl").read_text().splitlines()]
                 selected.append(("boutique/"+"/".join(case),journal))
     stats["cohort"].update(cases=len(cases), selected=len(selected),
@@ -125,7 +150,7 @@ def native(case, journal, arm):
 def main():
     stats = defaultdict(Counter)
     selected = cohort(stats)
-    for name in ("cohort","primary","alternate"):
+    for name in ("cohort","screen","primary","alternate"):
         print("LOOP",name,json.dumps(stats[name],sort_keys=True),flush=True)
     for case, journal in selected:
         base, before = native(case,journal,"base")

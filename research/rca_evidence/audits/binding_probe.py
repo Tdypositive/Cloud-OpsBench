@@ -1,5 +1,6 @@
 """Opt-in development probe. Imported only by isolated replay and tests."""
 from advisor_plan import admit_read_batch
+from cdea_actions import condition_targets
 from diagnostic_effect import attach_action_feedback
 from native_cdea_acquisition import new_native_receipt
 
@@ -25,9 +26,12 @@ def binding_choices(ledger, registry, step):
         if "conflict" in v.values() or v.get("B") == "refuted":
             return {}
         if (v.get("B") != "unknown" or "refuted" in (v.get("M"), v.get("L"))
-                or info.get("next_check_obligations") != ["B"]):
+                or tuple(condition_targets(info)) != ("B",)):
             continue
-        for offer in info.get("next_checks", []):
+        for group in info.get("advisor_read_alternatives", []):
+            if len(group) != 1 or group[0] not in info.get("next_checks", []):
+                continue
+            offer = group[0]
             admitted, rejected = admit_read_batch([offer], ledger, registry)
             if rejected or len(admitted) != 1:
                 continue
@@ -57,7 +61,7 @@ def wrap(ordinary, events, reverse=False):
         check, hypotheses, refs = choices[sig]
         record = dict(source_step=history[-1].step_id, trigger="independent_binding_probe",
                       selected_signature=sig, allow_placement_continuation=False,
-                      selected_basis=dict(declared_tests=["B"], evidence_refs=sorted(refs),
+                      selected_basis=dict(declared_tests=["B"], basis_refs=sorted(refs | {history[-1].step_id}),
                           candidate_obligations=[dict(candidate=h, condition="B")
                                                  for h in sorted(hypotheses)]),
                       status="selected", read=None)
