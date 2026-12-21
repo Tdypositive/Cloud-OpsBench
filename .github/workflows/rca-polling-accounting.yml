@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'c196060b56c3a3f588c04c5f00c5ec84d944fb24' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'bf0088f9778ff506816b766e85ee48033f97a415' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -23,5 +23,5 @@ jobs:
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m unittest discover -s research/rca_evidence/runtime
           python research/rca_evidence/audits/decision_boundary_audit.py
-          python research/rca_evidence/audits/exposure_inventory.py
+          python research/rca_evidence/audits/exposure_inventory.py --index
           python research/rca_evidence/audits/binding_path.py
