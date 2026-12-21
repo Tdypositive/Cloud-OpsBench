@@ -175,9 +175,14 @@ def main():
         with patch.object(batch.original,"complete_visible_source_identity",inspect):
             batch.native(case,journal,"prior",defaultdict(Counter))
         inspect_draft(owner,draft,stats["native_draft"])
+        from review_boundary_controls import controls
+        controls(case,journal,draft,synthetic,stats)
     for name in ("sample","ordinary_draft","native_draft","inputs","sources","width",
                  "controls","accepted_per_packet","rejected"):
         print("REVIEW",name,json.dumps(stats[name],sort_keys=True))
+    for name in sorted(stats):
+        if name.startswith("route_"):
+            print("REVIEW",name,json.dumps(stats[name],sort_keys=True))
     assert stats["inputs"]["packets"]==3
 
 
