@@ -1,4 +1,4 @@
-name: Preflight authorized blind comparison without provider access
+name: Reconcile blind review receipts after timeout without model access
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,33 +8,33 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '415e2223b6daebf943ddafa9c3e7ce4df9a3332d' && !github.event.forced
+    if: github.event.before == 'ebd3700dd28b850438df440ab6da69263339ec3c' && github.event.forced == false && github.run_attempt == 1 && github.actor_id == '150166460'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+          fetch-depth: 3
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.11'
-      - name: Freeze native tool reads before offline evaluation
+      - name: Verify unchanged input builder and scorer
         run: |
+          git diff --exit-code e4e2c0fa1c474b29825cf3cbd76b9d1c803e0996 HEAD -- agents benchmark process-label research/rca_evidence/runtime research/rca_evidence/audits/blind*.py
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
-          export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
-          python -m unittest discover -s research/rca_evidence/runtime
-          python research/rca_evidence/audits/decision_boundary_audit.py
-          python research/rca_evidence/audits/exposure_inventory.py --verify
-          python -m unittest test_binding_probe
-          python -m unittest test_review_reuse_probe
-          python -m unittest test_archive_review_pairs
-          python -m unittest test_review_candidate_gap
-          python -m unittest test_blind_node_review
-          python research/rca_evidence/audits/blind_review_batch.py prepare
-      - name: Verify encrypted archive roundtrip
+          echo "PYTHONPATH=$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50862765197
+          name: blind-comparisons-encrypted
+          path: ${{ runner.temp }}/prior
+      - name: Verify encrypted responses and immutable plan prefix
         env:
           PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
         run: |
+          set -eu
+          umask 077
           test "${#PASS}" -ge 16
-          cd "$RUNNER_TEMP"
-          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --cipher-algo AES256 -c -o check.gpg blind/views.json 3<<<"$PASS"
-          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d check.gpg 3<<<"$PASS" | cmp - blind/views.json
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/saved.tar.gz" -d "$RUNNER_TEMP/prior/comparison.tar.gz.gpg" 3<<<"$PASS"
+          python research/rca_evidence/audits/reconcile_blind.py recover
