@@ -1,4 +1,4 @@
-name: Compare targeted and complete node history on development references
+name: Audit node event coverage including unselected historical prefixes
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '161a5342f50943eaa3f8f94361b2597d8c09093d' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '2076db0fa2d8ff9dd12c54b25a0928e8f89b604a' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
