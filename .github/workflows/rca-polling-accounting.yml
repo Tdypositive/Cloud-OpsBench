@@ -1,4 +1,4 @@
-name: CDEA diagnostic question routing ablation
+name: CDEA paired request delivery audit
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '14f71964188f6124814988d7b5f11e03793f23c4' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'e4897d9fb5738595f50a6111063cf2be0a500314' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -23,4 +23,4 @@ jobs:
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m unittest discover -s research/rca_evidence/runtime
           python research/rca_evidence/audits/decision_boundary_audit.py
-          python research/rca_evidence/audits/question_routing.py
+          python research/rca_evidence/audits/question_delivery.py
