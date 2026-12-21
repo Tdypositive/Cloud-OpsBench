@@ -1,4 +1,4 @@
-name: ASRS historical review and draft pairs
+name: ASRS candidate coverage before numbered review
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '7604a45c955c921e8079e08dc62038072b7afca3' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == 'eae781a32bf0f2a89e70b2d8e3dd9715782b5398' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

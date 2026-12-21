@@ -187,6 +187,41 @@ def panel(root):
     return rows
 
 
+def observed_sets(root, rows):
+    """Rebuild only the observable rival set. Never supply the draft or score to the generator."""
+    from types import SimpleNamespace
+    from adapters import engine
+    with engine(REPO) as rt:
+        from evidence_ledger import EvidenceLedger
+        from asrs_snapshot import evaluate_snapshot_candidates
+        rules = rt.component.load_rules()
+        for r in rows:
+            trace = read(root/r["path"])
+            ledger = EvidenceLedger(trace["metadata"]["namespace"])
+            for step in trace["steps"][:r["n"]-1]:
+                if step["action_type"] == "tool":
+                    ledger.append(SimpleNamespace(**step))
+            pool = []
+            for c, info in evaluate_snapshot_candidates(ledger, [], rt.component, rules, observable=True):
+                assert info["candidate_source"] == "observed"
+                cause, obj = c.identity.split("@", 1)
+                pool.append(dict(root_cause=cause, fault_object=obj,
+                                 flags=[c.conditions[k].value for k in "BMLX"]))
+            r["observed"] = pool
+
+
+def coverage(metrics):
+    if any(x["JRA"] for x in metrics):
+        return "pair"
+    obj = any(x["CA"] for x in metrics)
+    mechanism = any(x["FA"] for x in metrics)
+    if obj and mechanism:
+        return "split"
+    if obj:
+        return "object_only"
+    return "cause_only" if mechanism else "neither"
+
+
 def score(root, frozen):
     sys.path.insert(0, str(REPO/"agents/cloudops_skill_agent"))
     from evaluation import load_ground_truth, prediction_scores
@@ -215,6 +250,22 @@ def score(root, frozen):
                 counts["wrong_recoverable_in_list"] += any(correct([x]) for x in draft[1:])
             slices = [group]
             if group == "historical":
+                pool = r["observed"]
+                draft_shape = coverage([prediction_scores([x], label) for x in draft])
+                pool_shape = coverage([prediction_scores([x], label) for x in pool])
+                eligible = [x for x in pool if x["flags"][:3] == ["supported"] * 3
+                            and x["flags"][3] not in ("refuted", "conflict")]
+                detail = Counter(rows=1, pool=len(pool), eligible=len(eligible))
+                detail["draft_"+draft_shape] += 1
+                detail["pool_"+pool_shape] += 1
+                detail["observable_pair"] += any(correct([x]) for x in eligible)
+                detail["other_eligible"] += sum(not correct([x]) for x in eligible)
+                for entry in pool:
+                    if correct([entry]):
+                        detail["truth_flags_"+"".join(v[0] for v in entry["flags"])] += 1
+                for key in ("coverage_"+lead, "coverage_"+lead+"_"+draft_shape):
+                    summary[key].update(detail)
+                    cases[key].add(case)
                 counts["tokens"] += r["tokens"]
                 counts["calls"] += len(r["review_ids"])
                 counts[lead+"_"+r["verdict"]] += 1
@@ -254,7 +305,11 @@ def main():
             "reviews.json", "submission_reviews.json", "review.jsonl"})
         rows = collect(root)
         assert len({r["draft_id"] for r in rows}) == len(rows)
-        frozen = json.dumps(dict(historical=rows, panel=panel(root)), sort_keys=True).encode()
+        current = panel(root)
+        base = json.dumps(dict(historical=rows, panel=current), sort_keys=True).encode()
+        assert sha256(base).hexdigest() == "ef8c9e190faec5b8a63c7f0bd030b2af9038223f551edf0bc42c73fd2270d120"
+        observed_sets(root, rows)
+        frozen = json.dumps(dict(historical=rows, panel=current), sort_keys=True).encode()
         print("PAIR frozen", sha256(frozen).hexdigest(), flush=True)
         score(root, frozen)
 

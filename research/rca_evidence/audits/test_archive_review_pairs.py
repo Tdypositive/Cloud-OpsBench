@@ -1,6 +1,6 @@
 """Negative controls for the historical pairing audit only."""
 import unittest
-from archive_review_pairs import classify, reply
+from archive_review_pairs import classify, reply, coverage
 
 
 class PairTests(unittest.TestCase):
@@ -45,3 +45,13 @@ class PairTests(unittest.TestCase):
 
     def test_incomplete(self):
         self.assertEqual(reply('{"verdict":'), {})
+
+    def test_separate_hits_do_not_establish_pair(self):
+        obj = dict(CA=1, FA=0, JRA=0)
+        mechanism = dict(CA=0, FA=1, JRA=0)
+        self.assertEqual(coverage([obj, mechanism]), "split")
+        self.assertEqual(coverage([mechanism, obj]), "split")
+        self.assertEqual(coverage([obj]), "object_only")
+        self.assertEqual(coverage([mechanism]), "cause_only")
+        self.assertEqual(coverage([]), "neither")
+        self.assertEqual(coverage([obj, dict(CA=1, FA=1, JRA=1)]), "pair")
