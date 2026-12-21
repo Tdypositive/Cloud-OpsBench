@@ -45,7 +45,10 @@ def changed_histories():
         result = compare(on, off, stats, steps)
         if result[0]:
             journal = [json.loads(s) for s in current.with_name("model.jsonl").read_text().splitlines()]
-            assert all(digest(r["prompt"]) == r["prompt_sha256"] for r in journal)
+            for r, step in zip(journal, steps, strict=True):
+                original = r.get("prompt") or step.get("prompt")
+                r["verified"] = (original if original and digest(original) == r.get("prompt_sha256")
+                                 else None)
             case = "boutique/" + "/".join(routing.locate(current))
             x, y = (Counter(map(routing.signature, a[1])) for a in (on, off))
             selected.append((case, journal, x-y, y-x))
@@ -124,19 +127,39 @@ def measure(prompts, wanted, label, stats):
 def main():
     stats = defaultdict(Counter)
     for case, journal, on, off in changed_histories():
-        archived = [r["prompt"] for r in journal]
+        archived = [r["verified"] for r in journal if r["verified"]]
+        stats["pair"]["unverified_archive"] += len(journal) - len(archived)
         a = replay(case, journal, True)
         b = replay(case, journal, False)
         stats["pair"]["different_requests"] += sum(x != y for x, y in zip(a, b, strict=True))
         stats["pair"]["different_traces"] += a != b
-        stats["pair"]["identical_to_archive_on"] += sum(x == y for x,y in zip(a, archived))
-        stats["pair"]["identical_to_archive_off"] += sum(x == y for x,y in zip(b, archived))
+        stats["pair"]["identical_to_archive_on"] += sum(digest(x) == y.get("prompt_sha256") for x,y in zip(a, journal))
+        stats["pair"]["identical_to_archive_off"] += sum(digest(x) == y.get("prompt_sha256") for x,y in zip(b, journal))
         aa = measure(a, on, "on", stats)
         bb = measure(b, off, "off", stats)
         for label, targets, own, other in (("on", on, aa, bb), ("off", off, bb, aa)):
             stats["exclusive"][label] += sum((targets & (own-other)).values())
             stats["other_arm"][label] += sum((targets & other).values())
-            measure(archived, targets, "archive_"+label, stats)
+            if len(archived) == len(journal):
+                measure(archived, targets, "archive_"+label, stats)
+            own_prompts, alternate = (a,b) if label == "on" else (b,a)
+            remaining = targets.copy()
+            seen = set()
+            for i, p in enumerate(own_prompts):
+                for row in receipts(p):
+                    ref, k = row["ref"], key(row)
+                    if ref in seen or not remaining[k]:
+                        continue
+                    seen.add(ref)
+                    remaining[k] -= 1
+                    raw = row["observation"]
+                    if not raw.strip():
+                        continue
+                    copies = [j for j, q in enumerate(alternate)
+                              if raw in q.split(AUTO_MARKER, 1)[0]]
+                    kind = ("at_or_before" if copies and min(copies) <= i else
+                            "later" if copies else "not_verbatim")
+                    stats[label+"_other_body"][kind] += 1
     for name, counts in sorted(stats.items()):
         print("DELIVERY", name, json.dumps(counts, sort_keys=True))
     assert stats["on"]["exact"] + stats["on"]["unmatched"] == 4
