@@ -178,6 +178,52 @@ def follow(frozen, snapshots, component, rules, stats, label):
     stats[label+"_final"].update(detail)
 
 
+def binding_sources(frozen, arms, component, rules, stats):
+    # Count shared binding witnesses once per trace and object, not per mechanism.
+    found = {}
+    for label, snapshots in arms.items():
+        events = {}
+        for i, (ns, steps, actual) in enumerate(snapshots):
+            ledger = EvidenceLedger(ns)
+            for s in steps:
+                ledger.append(s)
+            for h in frozen[2]:
+                cause, obj = h.split("@", 1)
+                if h in events:
+                    continue
+                _, info = evaluate_snapshot(ledger, dict(root_cause=cause, fault_object=obj),
+                                            component, rules, observable=True)
+                if info["conditions"]["B"]["verdict"] != "supported":
+                    continue
+                binding = info["performance_object_binding"]
+                sources = [(s.action_name, s.action_input, s.observation, s.step_id)
+                           for s in steps if s.step_id in binding["refs"] and s.action_name != "GetAlerts"]
+                events[h] = (i, obj, sources, h in actual)
+        found[label] = events
+    for label, other in (("on","off"), ("off","on")):
+        extra = found[label].keys() - found[other].keys()
+        out = stats[label+"_binding"]
+        out["objects"] += len({v[1] for v in found[label].values()})
+        out["exclusive_candidates"] += len(extra)
+        out["exclusive_traces"] += bool(extra)
+        out["also_supported_at_last"] += sum(
+            arms[label][-1][2].get(h,{}).get("B") == "supported" for h in extra)
+        seen = set()
+        for h in sorted(extra):
+            i, obj, sources, present = found[label][h]
+            out["present_at_first_support"] += present
+            if obj in seen:
+                continue
+            seen.add(obj)
+            out["exclusive_objects"] += 1
+            opposite = arms[other][-1][1]
+            for tool, args, raw, ref in sources:
+                out[("automatic_" if ref < 0 else "native_")+tool] += 1
+                matched = [s for s in opposite if s.action_name == tool and s.action_input == args]
+                out["other_same_action"] += bool(matched)
+                out["other_same_observation"] += any(s.observation == raw for s in matched)
+
+
 def main():
     stats = defaultdict(Counter)
     experiments = []
@@ -202,6 +248,7 @@ def main():
         rules = rt.component.load_rules()
         for frozen, packets, arms in experiments:
             summarize(frozen, packets, rt.component, rules, stats)
+            binding_sources(frozen, arms, rt.component, rules, stats)
             for label, snapshots in arms.items():
                 follow(frozen, snapshots, rt.component, rules, stats, label)
     for name, counts in sorted(stats.items()):
