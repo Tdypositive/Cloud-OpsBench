@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '79a26c5b91d10899e695667de484da9821ef8247' && !github.event.forced
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && github.event.before == '39e4d67d7cddbb2b99759311d6151eda8446e555' && !github.event.forced
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

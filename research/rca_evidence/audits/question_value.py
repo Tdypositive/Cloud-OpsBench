@@ -15,7 +15,8 @@ from question_delivery import changed_histories, digest, key, receipts, replay, 
 
 
 def observe(case, journal, enabled, targets):
-    before, frames = [], []
+    before, frames, snapshots = [], [], []
+    seen_refs = set()
     append, capture = OnlineLedger.append, SemanticShadow.capture
 
     def track(ledger, step):
@@ -40,13 +41,20 @@ def observe(case, journal, enabled, targets):
                         and entry["args"] == row["arguments"]):
                     aliases[row["ref"]] = ref
                     break
+        # Re-run the runtime's visibility check without previously shown automatic rows.
+        fresh = [r for r in automatic if r["ref"] not in seen_refs]
+        reduced = visible_receipts(ledger, projected_history, fresh)
+        assert set(full)-set(reduced) == set(full) & seen_refs
+        assert set(reduced) <= set(full)
+        seen_refs.update(r["ref"] for r in automatic)
+        snapshots.append((ledger.namespace, list(ledger.steps), deepcopy(ledger.state["V"])))
         frames.append((digest(prompt), aliases, set(full)))
 
     with patch.object(OnlineLedger, "append", track), patch.object(SemanticShadow, "capture", inspect):
         prompts = replay(case, journal, enabled)
     assert [digest(p) for p in prompts] == [f[0] for f in frames]
     assert len(before) == 1
-    return prompts, frames, before[0]
+    return prompts, frames, before[0], snapshots
 
 
 def packet(prompts, wanted):
@@ -83,17 +91,26 @@ def validate(frozen, bundle, component, rules):
     direct = sum(any(r < base for tag in ("positive","negative","source_conflicts") for r in finding[tag])
                  for q in questions.values() for finding in q["conditions"].values())
     pairs = comparable_pairs(questions)
-    return values, direct, len(pairs), sum(bool(p["contrasts"]) for p in pairs)
+    details = Counter()
+    for c, info in results:
+        details["validator_"+info["validator"]] += 1
+        details["scope_present"] += bool(info.get("competition_scope_key"))
+        details["binding_offered"] += "B" in info.get("next_check_obligations", [])
+        for axis, reason in info.get("native_condition_limits", {}).items():
+            if reason == "no_validated_native_path":
+                details[axis+"_no_validated_native_path"] += 1
+    return values, direct, len(pairs), sum(bool(p["contrasts"]) for p in pairs), details
 
 
 def summarize(frozen, packets, component, rules, stats):
-    baseline, _, eligible, contrasts = validate(frozen, [], component, rules)
+    baseline, _, eligible, contrasts, detail = validate(frozen, [], component, rules)
+    stats['base'].update(detail)
     assert baseline == frozen[2]
     stats["candidate_counts"][len(baseline)] += 1
     stats["base"]["comparable_pairs"] += eligible
     stats["base"]["contrasts"] += contrasts
     for label, bundle in packets.items():
-        values, direct, pairs, contrasts = validate(frozen, bundle, component, rules)
+        values, direct, pairs, contrasts, _ = validate(frozen, bundle, component, rules)
         out = stats[label+"_frozen"]
         out["observations"] += len(bundle)
         out["cited_conditions"] += direct
@@ -140,24 +157,53 @@ def presentation(prompts, frames, targets, stats, label):
         seen.update(row["ref"] for row in rows)
 
 
+def follow(frozen, snapshots, component, rules, stats, label):
+    original = frozen[2]
+    ever = {h:set() for h in original}
+    out = stats[label+"_later"]
+    for ns, steps, actual in snapshots:
+        values, _, pairs, contrasts, detail = validate((ns, steps, original), [], component, rules)
+        out["checkpoints"] += 1
+        out["checkpoints_with_pairs"] += bool(pairs)
+        out["checkpoints_with_contrasts"] += bool(contrasts)
+        out["checkpoints_with_new_candidates"] += bool(set(actual)-set(original))
+        for h, axes in values.items():
+            for k, status in axes.items():
+                if status != "unknown":
+                    ever[h].add((k,status))
+    for history in ever.values():
+        out["never_resolved_any_axis"] += not history
+        for axis, status in history:
+            out[axis+"_"+status] += 1
+    stats[label+"_final"].update(detail)
+
+
 def main():
     stats = defaultdict(Counter)
     experiments = []
     for case, journal, on, off in changed_histories():
-        a, af, frozen = observe(case, journal, True, on)
-        b, bf, _ = observe(case, journal, False, off)
+        a, af, frozen, left = observe(case, journal, True, on)
+        b, bf, _, right = observe(case, journal, False, off)
         first = next(i for i, (x,y) in enumerate(zip(a,b,strict=True)) if x != y)
         # The added log is the first differential evidence, before the two histories split.
         assert any(key(r) in on for r in receipts(a[first]))
         assert not any(key(r) in off for r in receipts(b[first]))
         assert all(not any(key(r) in on or key(r) in off for r in receipts(p)) for p in a[:first])
-        experiments.append((frozen, dict(on=packet(a,on), off=packet(b,off))))
+        # The added read is the first split. Verify the actual common evidence and verdicts.
+        def identity(snapshot):
+            ns, steps, v = snapshot
+            return ns, [(s.step_id,s.action_name,s.action_input,s.observation,s.error) for s in steps], v
+        assert identity(frozen) == identity(right[first])
+        experiments.append((frozen, dict(on=packet(a,on), off=packet(b,off)),
+                            dict(on=left[first:], off=right[first:])))
         presentation(a, af, on, stats, "on")
         presentation(b, bf, off, stats, "off")
     with engine(REPO) as rt:
         rules = rt.component.load_rules()
-        for frozen, packets in experiments:
+        for frozen, packets, arms in experiments:
             summarize(frozen, packets, rt.component, rules, stats)
+            for label, snapshots in arms.items():
+                follow(frozen, snapshots, rt.component, rules, stats, label)
     for name, counts in sorted(stats.items()):
         print("PROBE", name, json.dumps(counts, sort_keys=True))
     assert len(experiments) == 4
