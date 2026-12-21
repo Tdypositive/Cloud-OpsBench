@@ -7,6 +7,7 @@ import json
 
 import selection_dispatch as dispatch
 from binding_path import shadow
+from native_cdea_acquisition import observed_identity, new_native_receipt
 from question_routing import engine, REPO, restore, histories, locate
 
 
@@ -41,6 +42,20 @@ def main():
                 row = dict(progress=[], ordinary=True, offered=set(), tested=[])
                 shadow(agent, row, seen, checks)
                 if row["tested"]:
+                    identity = observed_identity(latest,registry,ns)
+                    prior = [e for e in ledger.entries[:-1] if identity is not None
+                             and observed_identity(e,registry,ns) == identity]
+                    assert new_native_receipt(ledger,registry) == (identity is not None and not prior)
+                    if identity is None:
+                        counters["invalid_identity"] += 1
+                    elif not prior:
+                        counters["new_receipt"] += 1
+                    else:
+                        source = "automatic" if prior[0]["step"] < 0 else "native"
+                        counters["repeat_from_"+source] += 1
+                        counters["identical_raw_arguments"] += prior[0]["args"] == latest["args"]
+                        counters["identical_raw_response"] += (
+                            ledger.raw(prior[0]["step"]) == ledger.raw(latest["step"]))
                     obj = "app/"+app
                     info = outcomes.setdefault(obj,dict(success=False, sources=set(), at=len(ledger.entries)))
                     info["success"] |= any(ok for _,ok in row["tested"])
