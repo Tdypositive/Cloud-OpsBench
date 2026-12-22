@@ -2,7 +2,7 @@
 import argparse,hashlib,json,os,subprocess,sys
 from pathlib import Path
 from branch_preflight import preflight
-from branch_ledger import REPO,binding,paths,need,digest,oid
+from branch_ledger import REPO,TARGET,binding,paths,need,digest,oid
 from github_branch_store import GitHubStore
 from branch_execution import execute_guarded
 
@@ -22,12 +22,26 @@ def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,
         native=None;payloads=None
         if a["kind"]=="native":import native_main_experiment as native
         else:payloads=input_loader(base,home+"inputs/"+pid+".gpg",a["encrypted_input_sha256"])
+        # Optional, frozen outer manifest only. Never change scientific selection or credentials.
+        observer=None;audit_root=None;observe_requested=(plan.get("registration_provenance") or {}).get("prospective_observer")=="anonymous-existing-record-counters-v1" and a["kind"]=="native" and b==TARGET
+        if observe_requested:
+            try:
+                import branch_process_supervisor as observer
+                audit_root=observer.fresh(output)
+            except Exception:pass
         try:
             with sdk_factory(budget,a["timeout"]) as sdk:
                 result=execute_guarded(store=store,env=env,at=env["GITHUB_SHA"],approved_digest=rel["approval"],code=code,revision=revision,plan=plan,output=output,budget=budget,sdk=sdk,native=native,payloads=payloads,dependency_path=dependency_path)
         finally:
             # Workers and sending SDK are closed. Score this new run only, including
             # incomplete batches. Never give its result to a diagnosis or expose raw traces.
+            if observe_requested:  # worker and SDK contexts exited; no later model calls from this release
+                try:
+                    measured=observer.after(audit_root,plan,output)
+                except Exception:
+                    measured={"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
+                try:print(json.dumps({"native_process_summary":measured},sort_keys=True),flush=True)
+                except Exception:pass
             if a["kind"]=="native" and (Path(output)/"plan.json").is_file():
                 from branch_official_summary import after_workers
                 stats=after_workers(code,output,plan["study"],dependency_path)

@@ -1,0 +1,76 @@
+"""Locked read-only audit child; launches no model and imports no science, account, or official score code."""
+import ctypes,errno,hashlib,json,os,resource,socket,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import forward_process as f
+def limit():
+    resource.setrlimit(resource.RLIMIT_CORE,(0,0));resource.setrlimit(resource.RLIMIT_AS,(512<<20,512<<20))
+    resource.setrlimit(resource.RLIMIT_CPU,(10,12));resource.setrlimit(resource.RLIMIT_FSIZE,(16<<10,16<<10))
+    # Local Ubuntu runner library; unsupported hosts silently lose only optional measurement.
+    lib=ctypes.CDLL("libseccomp.so.2",use_errno=True)
+    P=ctypes.c_void_p;U=ctypes.c_uint;I=ctypes.c_int
+    lib.seccomp_init.argtypes=[U];lib.seccomp_init.restype=P
+    lib.seccomp_rule_add.argtypes=[P,U,I,U];lib.seccomp_rule_add.restype=I
+    lib.seccomp_syscall_resolve_name.argtypes=[ctypes.c_char_p];lib.seccomp_syscall_resolve_name.restype=I
+    lib.seccomp_load.argtypes=[P];lib.seccomp_load.restype=I
+    lib.seccomp_release.argtypes=[P]
+    ctl=lib.seccomp_init(0x00050000|errno.EPERM)
+    if not ctl:raise ValueError()
+    # Listed calls permit anonymous compute and inherited read-only inputs. No file/path,
+    # socket, ptrace, process launch, exec, io_uring, descriptor duplication, or remount calls.
+    for name in "read write close brk mmap munmap mremap madvise mprotect clock_gettime futex rt_sigreturn rt_sigprocmask getpid gettid exit exit_group".split():
+        nr=lib.seccomp_syscall_resolve_name(name.encode())
+        if nr<0 or lib.seccomp_rule_add(ctl,0x7fff0000,nr,0)!=0:raise ValueError()
+    if lib.seccomp_load(ctl)!=0:raise ValueError()
+    lib.seccomp_release(ctl)
+    for operation in (lambda:os.open("/dev/null",os.O_RDONLY),lambda:socket.socket()):
+        try:operation()
+        except PermissionError:continue
+        raise ValueError()
+def readfd(fd,size=None):
+    if size is not None and not (type(fd)is int and fd>2 and type(size)is int and 0<size<=24<<20):raise ValueError()
+    limit=size if size is not None else 8192
+    chunks=[];n=0
+    while n<=limit:
+        buf=os.read(fd,min(65536,limit+1-n))
+        if not buf:break
+        n+=len(buf);chunks.append(buf)
+    if n>limit or size is not None and n!=size:raise ValueError()
+    return b"".join(chunks)
+def parse(raw):return json.loads(raw,object_pairs_hook=f.unique_json,parse_constant=invalid)
+def invalid(*a):raise ValueError()
+def project(k,x):
+    if k=="trace":
+        fields=("step_id","action_type","action_name","action_input","observation","error","prompt","raw_model_output")
+        return {"case_id":x["case_id"],"metadata":{"model_name":x["metadata"]["model_name"]},"steps":[{y:s[y] for y in fields if y in s} for s in x["steps"]]}
+    if k=="execution":return {y:x[y] for y in ("plan_id","arm","cdea","asrs","fixture")}
+    if k=="result":
+        z={y:x[y] for y in ("case","asrs","cdea","model_calls","tools")}
+        if z["cdea"]:
+            e=x["online_evidence"];z["online_evidence"]={"state":{k:e["state"][k] for k in ("E","A")},"frames":[{"prefix":y["prefix"]} for y in e["frames"]]}
+            if e.get("semantic_shadow") is not None:z["online_evidence"]["semantic_shadow"]={"frames":e["semantic_shadow"].get("frames")}
+        return z
+    if k=="requests":return {y:x[y] for y in ("round","status","model","prompt","prompt_sha256","text") if y in x}
+    if k=="advice":return [{y:s[y] for y in ("status","read") if y in s} for s in x]
+    return x
+def run():
+    if set(os.environ)-{"LC_CTYPE"}:raise ValueError()
+    limit();spec=parse(readfd(0));case=spec["case"];states={(case,a):v for a,v in spec["states"].items()};blobs={}
+    for arm,allow in spec["input"].items():
+        d={}
+        try:
+            for k,(fd,size) in allow.items():
+                raw=readfd(fd,size)
+                if k=="requests":d[k]=[project(k,parse(line)) for line in raw.splitlines() if line.strip()]
+                else:d[k]=project(k,parse(raw))
+        except Exception:d={}
+        blobs[(case,arm)]=d
+    x=f.summarize(spec["plan"],[case],states,blobs,spec["model"])
+    out=json.dumps(x,sort_keys=True,separators=(",",":")).encode()
+    if len(out)>16384:raise ValueError()
+    if os.write(1,out)!=len(out):raise ValueError()
+if __name__=="__main__":
+    try:run()
+    except Exception:os._exit(2)
+    os._exit(0)
+
