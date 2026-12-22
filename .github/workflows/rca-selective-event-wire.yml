@@ -17,9 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [regression, prefix, wire]
+        task: [regression, prefix, wire, preflight]
     env:
-      PYTHONPATH: research/rca_evidence/runtime:research/rca_evidence/audits
+      PYTHONPATH: research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/accounting
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -41,3 +41,5 @@ jobs:
         run: python -u research/rca_evidence/audits/node_event_prefix.py
       - if: matrix.task == 'wire'
         run: python -u research/rca_evidence/audits/node_event_wire.py
+      - if: matrix.task == 'preflight'
+        run: python -u research/rca_evidence/audits/node_event_preflight.py

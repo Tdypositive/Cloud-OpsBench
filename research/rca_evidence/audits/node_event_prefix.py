@@ -87,7 +87,8 @@ def summarize(name, rows):
 
 
 if __name__=="__main__":
-    with TemporaryDirectory() as temp:
+    from adapters import engine
+    with TemporaryDirectory() as temp, engine(base.ROOT):
         for label, stream in (("reference",reference()),("historical",historical(Path(temp)))):
             source=list(stream)
             assert (sum(case[0]=="scheduling" for case,_ in source)==164 if label=="reference" else len(source)==61)
