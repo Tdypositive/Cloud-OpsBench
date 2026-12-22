@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
+from blind_design import preview
 from blind_node_review import ARMS, INSTRUCTION, digest, dump
 from blind_review_scoring import bind, summarize
 from reconcile_blind import base, check, extract
@@ -95,6 +96,7 @@ def main():
         if not gt.get("fault_object") or not gt.get("root_cause"):
             raise ValueError("Missing evaluation label")
         return bool(prediction_scores([candidate], gt)["JRA"])
+    preview(samples, len(replies))
     analyze(samples, replies, judge)
 
 

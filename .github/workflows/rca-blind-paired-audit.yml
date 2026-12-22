@@ -36,7 +36,7 @@ jobs:
           umask 077
           test "${#PASS}" -ge 16
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/saved.tar.gz" -d "$RUNNER_TEMP/prior/comparison.tar.gz.gpg" 3<<<"$PASS"
-      - name: Verify receipts and print aggregate diagnostics only
+      - name: Verify receipts, compare blocked schedules and check evidence offsets
         run: |
           python research/rca_evidence/audits/blind_pair_audit.py
       - name: Clean up local archive

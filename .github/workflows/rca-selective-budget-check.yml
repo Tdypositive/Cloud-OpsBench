@@ -26,5 +26,5 @@ jobs:
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
           export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits"
           python -m py_compile research/rca_evidence/preflight/{selective_six,stall_fork,polling_six}.py
-          python -m unittest test_blind_node_review test_continue_blind test_branch_budget
+          python -m unittest test_blind_node_review test_continue_blind test_branch_budget test_blind_design
           python -m unittest discover -s research/rca_evidence/runtime

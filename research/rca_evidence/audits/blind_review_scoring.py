@@ -34,8 +34,8 @@ def bind(samples, replies):
         cited = False
         if verdict == "selected" and key in events:
             body = json.loads(prompt[len(INSTRUCTION):])
-            snippets = {s["id"] for s in body["observations"][-1]["spans"]
-                        if s["text"].startswith("Events:")}
+            spans = body["observations"][-1]["spans"]
+            snippets = {s["id"] for s in spans} if spans and spans[0]["text"].startswith("Events:") else set()
             cited = bool(snippets.intersection(json.loads(reply["text"])["evidence_ids"]))
         bound[key] = (verdict, candidate, cited)
     usage["missing"] = len(prompts)-len(bound)
