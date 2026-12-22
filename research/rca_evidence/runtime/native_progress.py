@@ -13,11 +13,18 @@ from native_stop_recovery import evidence_version
 MARKER="## CDEA investigation progress"
 NO_PROGRESS_INTERVAL=6
 QUESTION_FIELDS = ("goal", "window", "entry", "target", "dimension")
+FINISHED_LOG_INPUTS = ("observed_for_comparison", "attempted_unavailable")
 
 
 def question_key(q):
     """Identity of a comparison, independent of evidence and diagnostic budget."""
     return tuple(q.get(field) for field in QUESTION_FIELDS)
+
+
+def tracks_diagnostic_question(q):
+    """Acquiring logs can close an input goal, but not a causal comparison."""
+    return (q.get("goal") == "request_effect_association"
+            or q.get("log_input_status") not in FINISHED_LOG_INPUTS)
 
 
 class NativeProgress:
@@ -49,8 +56,8 @@ class NativeProgress:
         stalled = set()
         evaluated = acquisition._evaluated_local() if questions else ()
         for q in questions:
-            if q.get("log_input_status") in ("observed_for_comparison", "attempted_unavailable"):
-                continue  # This particular acquisition question has closed.
+            if not tracks_diagnostic_question(q):
+                continue
             key = question_key(q)
             signature = question_signature(q, evaluated)
             prior = self.question_clocks.get(key)
@@ -59,7 +66,9 @@ class NativeProgress:
             if changed or (step - since >= NO_PROGRESS_INTERVAL and not prior[2]):
                 self.question_events.append({"step":step, "question":key, "since":since,
                     "state":"changed" if changed else "unchanged_interval"})
-            if step - since >= NO_PROGRESS_INTERVAL:
+            if step - since >= NO_PROGRESS_INTERVAL and q.get("log_input_status") not in FINISHED_LOG_INPUTS:
+                # Legacy/focused text is emitted every stalled turn. The retained
+                # association instead reaches the stateful one-shot handoff.
                 stalled.add(q["goal"])
             current[key] = (signature, since, step - since >= NO_PROGRESS_INTERVAL)
         self.question_clocks = current
@@ -146,6 +155,9 @@ def question_signature(q, evaluated):
     state = {k:q.get(k) for k in ("node_comparison", "placement_status", "latency_scopes",
              "log_input_status", "source_input_status", "configuration_observed",
              "distinct_request_operations")}
+    if q.get("goal") == "request_effect_association":
+        # Log acquisition does not by itself change the request linkage.
+        state.pop("log_input_status")
     inputs = {k:placement.get(k) for k in ("labels_observed", "nodes_observed")}
     observation = q.get("observability", {})
     return json.dumps([state, inputs, tests, observation.get("direct_discriminators"),

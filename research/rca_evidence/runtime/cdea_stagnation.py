@@ -2,7 +2,7 @@
 from hashlib import sha256
 import json
 
-from native_progress import QUESTION_FIELDS, question_key, question_signature
+from native_progress import QUESTION_FIELDS, question_key, question_signature, tracks_diagnostic_question
 
 TASK = (
     "In the existing Thought, synthesize this comparison before choosing the next action: "
@@ -40,8 +40,7 @@ def capability_boundary(observability):
 
 def scoped_stalls(questions, stalled):
     """Resolve a legacy bare goal only for one distinct, currently tracked scope."""
-    current = {question_key(q) for q in questions if q.get("log_input_status") not in
-               ("observed_for_comparison", "attempted_unavailable")}
+    current = {question_key(q) for q in questions if tracks_diagnostic_question(q)}
     exact = current.intersection(stalled)
     for goal in stalled:
         if isinstance(goal, str):
