@@ -19,6 +19,40 @@ def check(value, message):
         raise ValueError(message)
 
 
+def costs(case, arm, path, prompts, actual, blocks):
+    """Compare fixed-answer renderings. No inference about the next free model response."""
+    from shared_output_protocol import AUTO_MARKER
+    frames=n.read(path/"result.json")["online_evidence"]["frames"]
+    totals=Counter()
+    tools=Counter()
+    slim=[]
+    for msg,frame,context in zip(prompts,frames,blocks,strict=True):
+        update=frame["projection"]
+        totals["state"]+=len(update.encode())
+        totals["comparisons"]+=len(context.encode())
+        if update or context:
+            check(msg.count(update+context)==1,"Ambiguous CDEA projection")
+            reduced=msg.replace(update+context,"",1)
+        else:
+            reduced=msg
+        if AUTO_MARKER in msg:
+            tail=msg.rsplit(AUTO_MARKER,1)[1]
+            entries,end=json.JSONDecoder().raw_decode(tail)
+            totals["tail_extra"]+=int(bool(tail[end:]))
+            totals["auto_json"]+=len(tail[:end].encode())
+            check(reduced.endswith(tail),"Changed original automatic observations")
+            for r in entries:
+                tools[r["tool"]]+=1
+        if MARKER in msg:
+            check(msg.rsplit(MARKER,1)[1]==reduced.rsplit(MARKER,1)[1],"Changed event block")
+        slim.append(reduced)
+    totals["fixed_byte_drop"]=sum(len(a.encode())-len(b.encode()) for a,b in zip(prompts,slim))
+    check(totals["fixed_byte_drop"]==totals["state"]+totals["comparisons"],"Unexpected deletion")
+    if arm=="native_baseline":
+        totals["delta_after"]=sum(len(a.encode())-len(b.encode()) for a,b in zip(slim,actual))
+    print("COST",case,arm,json.dumps(dict(totals=totals,automatic_appearances=tools)))
+
+
 def audit(repo, out, pid, run):
     home=repo/paths(SELECT)
     read=n.read
@@ -125,7 +159,19 @@ def audit(repo, out, pid, run):
                 print("REPLAY_UNAVAILABLE",case,arm,"non-text response")
                 continue
             before,none,t0,_=replay(case,answers,Path(tmp)/f"off-{i}",False)
-            after,events,t1,_=replay(case,answers,Path(tmp)/f"on-{i}",True)
+            import cdea_prompt_context as context
+            from unittest.mock import patch
+            original=context.render_cdea_context
+            blocks=[]
+            def record(*args,**kwargs):
+                result=original(*args,**kwargs)
+                if kwargs.get("compact",True):
+                    blocks.append(result)
+                return result
+            where=Path(tmp)/f"on-{i}"
+            with patch.object(context,"render_cdea_context",record):
+                after,events,t1,_=replay(case,answers,where,True)
+            costs(case,arm,where,after,actual,blocks)
             check(not none,"Unexpected delivery when disabled")
             def byte_count(seq):
                 return sum(len(s.encode()) for s in seq)

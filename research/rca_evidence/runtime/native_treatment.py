@@ -267,11 +267,12 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                             prompt+=checkpoint(visible,previous,spans)
                     if retry_redraft:
                         prompt+=held_feedback.render(state,ledger,hooks.events,None)
+                    # The shared protocol and receipt reuse parse the final JSON block to EOF.
+                    if node_event_lines:
+                        prompt+=render_events(event_views)
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))
-                    if node_event_lines:
-                        prompt+=render_events(event_views)
                     prompt=add_reminder(prompt,shared_output_protocol)
                     if semantic_audit is not None:
                         semantic_audit.capture(state.current_step+1,prompt,ledger,view.history,automatic,spans=spans)

@@ -36,6 +36,14 @@ def run(case, actions, path, active):
         for name in ("trace","ledger","observations","advice","reviews")]
     assert not reviews and not result["asrs"] and len(sent)==len(actions)
     assert all(s["prompt"]==p for s,p in zip(trace["steps"],sent,strict=True))
+    from shared_output_protocol import AUTO_MARKER
+    for prompt in sent:
+        if AUTO_MARKER in prompt:
+            rows=json.loads(prompt.rsplit(AUTO_MARKER,1)[1])
+            assert isinstance(rows,list) and rows
+            for row in rows:
+                original,=[r["observation"] for r in obs if r["step"]==row["ref"]]
+                assert row["observation"]==original
     verify_delivery(trace,ledger,result,True)
     verify(trace,ledger,obs,advice,active)
     events = []
