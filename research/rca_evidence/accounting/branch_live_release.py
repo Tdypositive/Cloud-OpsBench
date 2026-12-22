@@ -1,0 +1,50 @@
+"""Entrypoint for the checked-in v2 live job; no retries. Do not invoke without a new approved marker."""
+import argparse,hashlib,json,os,subprocess,sys
+from pathlib import Path
+from branch_preflight import preflight
+from branch_ledger import REPO,binding,paths,need,digest,oid
+from github_branch_store import GitHubStore
+from branch_execution import execute_guarded
+
+
+def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,dependency_path=None):
+    cwd=Path.cwd();os.chdir(control)
+    try:
+        rel=preflight(env["GITHUB_REPOSITORY"],env["GITHUB_REF"],env["GITHUB_RUN_ATTEMPT"],env["GITHUB_ACTOR_ID"],env["GITHUB_SHA"],ev)
+        need(rel["status"]=="approved-live","live authorization required")
+        # Pinned files come from the verified marker's parent, not a caller-supplied path.
+        from branch_preflight import pinned
+        b=binding(env["GITHUB_REPOSITORY"],env["GITHUB_REF"],env["GITHUB_RUN_ATTEMPT"]);home=paths(b);pid=rel["plan"];base=ev["before"]
+        a=pinned(base,home+"approvals/"+pid+".json");plan=pinned(base,home+"plans/"+pid+".json")
+        revision=subprocess.check_output(["git","-C",str(code),"rev-parse","HEAD"],text=True).strip()
+        need(revision==rel["source_commit"] and subprocess.check_output(["git","-C",str(code),"status","--porcelain","--untracked-files=no"])==b"","unverified source checkout")
+        sys.path.insert(0,str(code/"research/rca_evidence/runtime"));import overnight_budget as budget
+        native=None;payloads=None
+        if a["kind"]=="native":import native_main_experiment as native
+        else:payloads=input_loader(base,home+"inputs/"+pid+".gpg",a["encrypted_input_sha256"])
+        with sdk_factory(budget,a["timeout"]) as sdk:
+            return execute_guarded(store=store,env=env,at=env["GITHUB_SHA"],approved_digest=rel["approval"],code=code,revision=revision,plan=plan,output=output,budget=budget,sdk=sdk,native=native,payloads=payloads,dependency_path=dependency_path)
+    finally:os.chdir(cwd)
+
+
+if __name__=="__main__":
+    from openai import OpenAI
+    import httpx
+    args=argparse.ArgumentParser();args.add_argument("control",type=Path);args.add_argument("code",type=Path);args.add_argument("output",type=Path)
+    p=args.parse_args();control=p.control.resolve();code=p.code.resolve();out=p.output.resolve()
+    env=dict(os.environ);ev=json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
+    token=os.environ.pop("V2_LEDGER_TOKEN");key=os.environ.pop("V2_MODEL_KEY");password=os.environ.pop("V2_ARCHIVE_PASSWORD")
+    for k in ["V2_LEDGER_TOKEN","V2_MODEL_KEY","V2_ARCHIVE_PASSWORD"]:env.pop(k,None)
+    need(token and key and password,"live result handling or dispatch credentials missing")
+    owner=binding(env["GITHUB_REPOSITORY"],env["GITHUB_REF"],env["GITHUB_RUN_ATTEMPT"]);store=GitHubStore(owner,token)
+    def input_loader(commit,path,expected):
+        raw=subprocess.check_output(["git","-C",str(control),"show",commit+":"+path])
+        need(hashlib.sha256(raw).hexdigest()==expected,"unregistered or altered encrypted input")
+        enc=out/"registered-input.gpg";enc.parent.mkdir(parents=True,exist_ok=True);enc.write_bytes(raw)
+        # Only accept the typed, registered NEW v2 payload array, never any historical archives.
+        data=subprocess.run(["gpg","--batch","--quiet","--pinentry-mode","loopback","--passphrase-fd","0","--decrypt",str(enc)],input=password.encode()+b"\n",stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout
+        obj=json.loads(data);need(obj["schema"]=="new-v2-fixed-input" and obj["owner"]==owner,"foreign input container");return obj["payloads"]
+    def sdk_factory(budget,timeout):
+        return OpenAI(api_key=key,base_url=budget.ENDPOINT,max_retries=0,timeout=timeout,http_client=httpx.Client(follow_redirects=False,trust_env=False,timeout=timeout))
+    summary=execute_release(env=env,ev=ev,control=control,code=code,output=out,store=store,sdk_factory=sdk_factory,input_loader=input_loader)
+    print(json.dumps(summary,sort_keys=True))

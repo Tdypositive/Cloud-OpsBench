@@ -1,0 +1,104 @@
+name: Branch-scoped experiment accounting
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14, research/rca-selective-intervention-2026-12-17]
+    paths:
+      - .github/rca-accounting/v2/validation/preflight-request.json
+      - .github/rca-accounting/v2/selective/preflight-request.json
+      - .github/rca-accounting/v2/validation/live-request.json
+      - .github/rca-accounting/v2/selective/live-request.json
+permissions:
+  contents: read
+concurrency:
+  group: rca-accounting-v2-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.run_attempt == 1 && github.actor_id == '150166460' && !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      status: ${{ steps.gate.outputs.status }}
+      source: ${{ steps.gate.outputs.source_commit }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check only the event branch and use the parent verifier
+        env:
+          PARENT: ${{ github.event.before }}
+        run: |
+          test "$(git rev-parse HEAD^)" = "$PARENT"
+          git fetch --unshallow --no-tags origin "$GITHUB_REF"
+          git checkout -q --detach "$PARENT"
+      - id: gate
+        name: Validate the sole request marker and pre-existing authority
+        run: python3 -B research/rca_evidence/accounting/branch_preflight.py
+  authorized_batch:
+    needs: verify
+    if: needs.verify.outputs.status == 'approved-live'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 270
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: gate
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Rebind the parent and this branch's immutable history
+        working-directory: gate
+        env:
+          PARENT: ${{ github.event.before }}
+        run: |
+          test "$(git rev-parse HEAD^)" = "$PARENT"
+          git fetch --unshallow --no-tags origin "$GITHUB_REF"
+          git checkout -q --detach "$PARENT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: frozen
+          ref: ${{ needs.verify.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install the reviewed runtime dependencies (no model credential)
+        run: python -m pip install --only-binary=:all: openai==2.44.0 httpx==0.28.1 pydantic==2.13.4 PyYAML==6.0.3
+      - name: Verify encrypted output is available before dispatch
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          test -n "$PASS"
+          umask 077
+          printf 'v2 offline storage check' > "$RUNNER_TEMP/v2-store-check"
+          gpg --batch --quiet --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/v2-store-check.gpg" "$RUNNER_TEMP/v2-store-check" 3<<<"$PASS"
+      - name: Run the bound plan through its native or fixed accounting hook
+        env:
+          V2_MODEL_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          V2_LEDGER_TOKEN: ${{ github.token }}
+          V2_ARCHIVE_PASSWORD: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          mkdir -m 700 "$RUNNER_TEMP/v2-run"
+          python -B gate/research/rca_evidence/accounting/branch_live_release.py gate frozen "$RUNNER_TEMP/v2-run"
+      - name: Seal the new run only, including recoverable receipt identities
+        if: always()
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -d "$RUNNER_TEMP/v2-run" || exit 0
+          test -n "$PASS"
+          umask 077
+          tar -czf - -C "$RUNNER_TEMP" v2-run | gpg --batch --quiet --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/v2-sealed.tmp.gpg" 3<<<"$PASS"
+          mv "$RUNNER_TEMP/v2-sealed.tmp.gpg" "$RUNNER_TEMP/v2-sealed.gpg"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: branch-v2-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2-sealed.gpg
+          if-no-files-found: ignore
