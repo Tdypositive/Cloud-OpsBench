@@ -70,3 +70,30 @@ class Design(TestCase):
         self.assertEqual(ab["matched_case_delta"],0)
         self.assertIsNone(result["expanded_to_events"]["matched_case_delta"])
         self.assertIsNone(result["expanded_to_events"]["mean_case_delta"])
+
+
+class Contrast(TestCase):
+    def test_identity_blind_and_source_bound(self):
+        from blind_contrast import project
+        for name in ("abc","other"):
+            items = [dict(root_cause=c, fault_object=name, id=k) for c,k in [("x","u"),("y","v")]]
+            group = ["x@"+name,"y@"+name]
+            body = dict(observations=[dict(step=1,status="observed")],candidates=items)
+            view = dict(joint_cover_without_singleton=True, singleton_covers_capture=[],
+                        displayed_relations=dict(basis_refs=[1], joint_covers=[group]))
+            output = project(body,[view])
+            self.assertEqual(output["joint_covers"],[["u","v"]])
+            self.assertEqual(output,project(dict(body,candidates=items[::-1]),[view]))
+            self.assertIsNone(project(dict(body,candidates=items[:1]),[view]))
+            self.assertIsNone(project(dict(body,observations=[]),[view]))
+            self.assertIsNone(project(body,[view,view]))
+            self.assertIsNone(project(body,[dict(view,singleton_covers_capture=["x"])]))
+
+    def test_same_scope_or_no_projection(self):
+        from blind_contrast import contrast_pair
+        body = dict(question="q",candidates=[],observations=[])
+        a = INSTRUCTION+dump(body)
+        b = INSTRUCTION+dump(dict(body,observations=[{}]))
+        self.assertEqual(contrast_pair(a,b,None,None), (a,b,None))
+        with self.assertRaises(ValueError):
+            contrast_pair(a,INSTRUCTION+dump(dict(body,question="other",observations=[{}])),None,None)
