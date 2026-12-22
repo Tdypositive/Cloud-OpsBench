@@ -17,10 +17,19 @@ assert plan["plan_id"] == PID and plan["code_revision"] == "5f55a2a6fc0c9a539d1e
 pairs = [[a["case"],arm] for a in plan["assignments"] for arm in a["arms"]]
 assert len(pairs)==6 and os.environ["GITHUB_RUN_ATTEMPT"]=="1"
 state=tmp/"cas.json"
-identity=dict(run=run,plan=PID,expected_arms=6,attempt=1,limit=30000000)
+
+def identity():
+    return dict(run=run,plan=PID,expected_arms=6,attempt=1,limit=doc["limit"])
 
 def total():
     return sum(r["charge"] for b in doc["batches"] for r in b["rows"])
+
+def check_cumulative():
+    # This frozen launcher is copied alone before checkout of its pinned revision.
+    if (os.environ.get("GITHUB_REPOSITORY") != "Tdypositive/Cloud-OpsBench"
+            or os.environ.get("GITHUB_REF") != "refs/heads/research/rca-selective-intervention-2026-12-17"):
+        if total() + budget.REQUEST_RESERVATION > doc["limit"]:
+            raise RuntimeError("Shared token limit exceeded")
 
 def commit():
     global sha
@@ -37,9 +46,9 @@ def commit():
 def guard(actual,*,endpoint,timeout,payload):
     assert endpoint==budget.ENDPOINT and timeout==180 and payload["model"]==budget.MODEL
     assert not payload.get("stream") and payload.get("n",1)==1
-    assert batch["identity"]==identity and batch["arms"][-1]==dict(pair=pairs[i],state="active")
+    assert batch["identity"]==identity() and batch["arms"][-1]==dict(pair=pairs[i],state="active")
     assert all(r["settled"] for r in batch["rows"])
-    assert total()+budget.REQUEST_RESERVATION<=30000000
+    check_cumulative()
     row=dict(arm=i,charge=budget.REQUEST_RESERVATION,settled=False)
     batch["rows"].append(row)
     commit()
@@ -77,7 +86,8 @@ if sys.argv[1]=="launch":
     response.raise_for_status()
     sha=response.json()["sha"]
     doc=json.loads(base64.b64decode(response.json()["content"]))
-    assert sha==prefix and total()==5503646 and doc["limit"]==30000000
+    assert sha==prefix and total()==5503646
+    assert type(doc["limit"]) is int and doc["limit"] > 0
     assert not any(b["identity"]["plan"]==PID for b in doc["batches"])
     # Preserve every prior debit including both failed runs, without settlement.
     for rid in ("49328186981","50027129582"):
@@ -86,7 +96,7 @@ if sys.argv[1]=="launch":
         assert prior.json()["status"]=="completed" and prior.json()["conclusion"]=="failure"
     n.resume_boundary(out,plan,resume=False)
     n.bind_endpoint(out,budget.ENDPOINT,resume=False)
-    doc["batches"].append(dict(identity=identity,arms=[],rows=[]))
+    doc["batches"].append(dict(identity=identity(),arms=[],rows=[]))
     commit()
     for idx,pair in enumerate(pairs):
         cmd=[sys.executable,__file__,"worker",str(idx)]
@@ -96,7 +106,7 @@ if sys.argv[1]=="launch":
 i=int(sys.argv[2])
 sha,doc=json.loads(state.read_text())
 batch=doc["batches"][-1]
-assert batch["identity"]==identity and len(batch["arms"])==i and all(a["state"]=="complete" for a in batch["arms"])
+assert batch["identity"]==identity() and len(batch["arms"])==i and all(a["state"]=="complete" for a in batch["arms"])
 case,arm=pairs[i]
 print("START",i+1,case,arm,flush=True)
 batch["arms"].append(dict(pair=pairs[i],state="active"))

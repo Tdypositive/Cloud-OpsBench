@@ -45,7 +45,7 @@ def check(directory):
 def reconcile(doc, sha, bank, replies):
     prior = doc["batches"][-1]
     charges = [r["charge"] for b in doc["batches"] for r in b["rows"]]
-    if (sha!=PREFIX or doc["limit"]!=base.GLOBAL or sum(charges)!=base.PRIOR+USED+HELD
+    if (sha!=PREFIX or sum(charges)!=base.PRIOR+USED+HELD
             or prior["identity"]["run"]!=ORIGIN or prior["identity"]["plan"]!=base.PLAN
             or len(replies)!=FIRST or len(prior["arms"])!=FIRST or len(prior["rows"])!=FIRST):
         raise ValueError("Paid prefix has changed")

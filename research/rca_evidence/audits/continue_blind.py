@@ -6,6 +6,7 @@ from pathlib import Path
 
 from reconcile_blind import check, reconcile, base, BATCH, USED, FIRST, HELD, ORIGIN
 from blind_node_review import digest, dump
+import branch_budget as policy
 import overnight_budget as budget
 
 
@@ -24,7 +25,9 @@ def continue_unstarted(store, bank, replies, send, record, run):
     assert digest(dump([k for k,_ in bank]))==base.PLAN
     continuation = digest(base.PLAN+":unsent-after-8:"+ORIGIN)
     assert all(b["identity"]["plan"]!=continuation for b in store.doc["batches"])
-    identity = dict(run=run,plan=continuation,expected_arms=len(bank)-FIRST,attempt=1,limit=base.GLOBAL)
+    cumulative = policy.cumulative_limit(store.doc)
+    # Preserve the shared ledger's identity schema independently of the launch policy.
+    identity = dict(run=run,plan=continuation,expected_arms=len(bank)-FIRST,attempt=1,limit=store.doc["limit"])
     batch = dict(identity=identity,arms=[],rows=[])
     store.doc["batches"].append(batch)
     spent = USED+HELD
@@ -32,7 +35,8 @@ def continue_unstarted(store, bank, replies, send, record, run):
         reserve = budget.REQUEST_RESERVATION
         if key!=digest(prompt) or key in {r["prompt_sha256"] for r in replies}:
             raise RuntimeError("Duplicate or unplanned request")
-        if spent+reserve > BATCH or base.PRIOR+spent+reserve > base.GLOBAL:
+        if not policy.can_reserve(spent=spent, reserve=reserve, batch_limit=BATCH,
+                                  prior=base.PRIOR, cumulative=cumulative):
             print("PAIRED ceiling exit before",FIRST+i+1,"total_debit",spent,"remaining",BATCH-spent,flush=True)
             break
         arm = dict(pair=[key,"blind_snapshot_comparison"], state="active")

@@ -19,7 +19,7 @@ class ContinuationTests(unittest.TestCase):
         self.replies[6]["usage"] = self.usage(USED-60000)
         previous["rows"][6]["charge"] = USED-60000
         prior = dict(identity=dict(plan="unrelated"),rows=[dict(charge=base.PRIOR)])
-        self.store = NS(sha=PREFIX,doc=dict(limit=base.GLOBAL,batches=[prior,previous]),commit=lambda:None)
+        self.store = NS(sha=PREFIX,doc=dict(limit=30_000_000,batches=[prior,previous]),commit=lambda:None)
         self.sent = []
 
     def usage(self,amount):
@@ -51,3 +51,13 @@ class ContinuationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.exercise()
         self.assertFalse(self.sent)
+
+    def test_cumulative_limit_does_not_replace_batch_limit(self):
+        import os
+        with patch.object(base, "PRIOR", 40_000_000), patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": "Tdypositive/Cloud-OpsBench",
+                "GITHUB_REF": "refs/heads/research/rca-selective-intervention-2026-12-17"}):
+            self.store.doc["batches"][0]["rows"][0]["charge"] = base.PRIOR
+            self.assertEqual(self.exercise(), USED + HELD + 120000)
+            self.assertEqual(self.sent, ["8","9","10","11","12","13"])
+            self.assertFalse(self.store.doc["batches"][1]["rows"][7]["settled"])

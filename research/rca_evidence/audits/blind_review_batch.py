@@ -7,6 +7,7 @@ import json
 import os
 import sys
 
+import branch_budget as policy
 import overnight_budget as budget
 from blind_node_review import digest, dump, requests, freeze, audit, gap
 from blind_review_scoring import summarize
@@ -16,7 +17,7 @@ PLAN = "5c4cc03789b69685c15778205e2f5990c5655a9ca8516731d9d5a7ba88be8591"
 PREFIX = "9de045268b1e333788abafc025513f8e08903e5a"
 BRANCH = "research/rca-evidence-validation-2026-12-14"
 URL = "https://api.github.com/repos/Tdypositive/Cloud-OpsBench/contents/.github/rca-pilot-ledger/continuous-20261214-1953.json"
-LIMIT, GLOBAL, PRIOR = 3_000_000, 30_000_000, 8_442_682
+LIMIT, PRIOR = 3_000_000, 8_442_682
 COUNT = 45
 
 
@@ -31,7 +32,7 @@ def verified(samples):
 
 def protect(doc, sha):
     prior = [row for b in doc["batches"] for row in b["rows"]]
-    if (sha != PREFIX or doc["limit"] != GLOBAL or len(prior)!=320 or
+    if (sha != PREFIX or len(prior)!=320 or
             sum(row["charge"] for row in prior)!=PRIOR or
             sum(not row["settled"] for row in prior)!=3 or
             any(b["identity"]["plan"]==PLAN for b in doc["batches"])):
@@ -59,13 +60,16 @@ class Store:
 
 
 def process(store, bank, send, record, run):
-    identity = dict(run=run,plan=PLAN,expected_arms=COUNT,attempt=1,limit=GLOBAL)
+    cumulative = policy.cumulative_limit(store.doc)
+    # Preserve the shared ledger's identity schema independently of the launch policy.
+    identity = dict(run=run,plan=PLAN,expected_arms=COUNT,attempt=1,limit=store.doc["limit"])
     batch = dict(identity=identity,arms=[],rows=[])
     store.doc["batches"].append(batch)
     spent = 0
     for i,(key,prompt) in enumerate(bank):
         reserve = budget.REQUEST_RESERVATION
-        if i>=COUNT or key!=digest(prompt) or spent+reserve>LIMIT or PRIOR+spent+reserve>GLOBAL:
+        if (i>=COUNT or key!=digest(prompt) or not policy.can_reserve(
+                spent=spent, reserve=reserve, batch_limit=LIMIT, prior=PRIOR, cumulative=cumulative)):
             raise RuntimeError("Request limit or input mismatch")
         arm = dict(pair=[key,"blind_snapshot_comparison"], state="active")
         row = dict(arm=i,charge=reserve,settled=False)

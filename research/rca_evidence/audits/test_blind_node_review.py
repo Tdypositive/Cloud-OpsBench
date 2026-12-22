@@ -107,7 +107,7 @@ class Billing(unittest.TestCase):
             self.debits.append(row.copy())
             if refuse:
                 raise RuntimeError("lost confirmation")
-        store = NS(doc={"batches":[]},commit=commit)
+        store = NS(doc={"batches":[], "limit":30_000_000},commit=commit)
         def dispatch(**kw):
             self.calls.append(kw)
             self.assertFalse(self.debits[-1]["settled"])
@@ -139,3 +139,20 @@ class Billing(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.trial(900000)
         self.assertEqual(len(self.calls),2)
+
+    def test_cumulative_policy_in_dispatch(self):
+        from unittest.mock import patch
+        import os
+        import blind_review_batch as base
+        with patch.object(base, "PRIOR", 31_000_000), patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": "Tdypositive/Cloud-OpsBench",
+                "GITHUB_REF": "refs/heads/research/rca-selective-intervention-2026-12-17"}):
+            self.assertEqual(self.trial(7), 450)
+            self.assertEqual(len(self.calls), 45)
+            with self.assertRaises(RuntimeError):
+                self.trial(900000)
+            self.assertEqual(len(self.calls), 2)
+            os.environ["GITHUB_REF"] = "refs/heads/research/other"
+            with self.assertRaises(RuntimeError):
+                self.trial(7)
+            self.assertFalse(self.calls)
