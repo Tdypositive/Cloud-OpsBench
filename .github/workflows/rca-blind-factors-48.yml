@@ -1,0 +1,83 @@
+name: CDEA 48 authorized paired evidence comparisons
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-blind-factors-48.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: rca-continuous-20261214-1953
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && !github.event.forced && github.event.before == 'b2de901f5c59809e3992a81e0ed4c804ae21f966'
+    timeout-minutes: 270
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: b2de901f5c59809e3992a81e0ed4c804ae21f966
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install offline dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = 'b2de901f5c59809e3992a81e0ed4c804ae21f966'
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
+          echo "PYTHONPATH=$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50866084740
+          name: blind-comparisons-combined-encrypted
+          path: ${{ runner.temp }}/prior
+      - name: Restore original encrypted journal
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          test "${#PASS}" -ge 16
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/saved.tar.gz" -d "$RUNNER_TEMP/prior/comparison.tar.gz.gpg" 3<<<"$PASS"
+      - name: Check immutable inputs and budget boundaries
+        run: |
+          umask 077
+          python -m unittest test_blind_factors test_blind_design test_branch_budget
+          python research/rca_evidence/audits/blind_factor_batch.py verify
+      - name: Run single-use frozen comparisons with 5000000 token batch cap
+        env:
+          JOURNAL_TOKEN: ${{ github.token }}
+          RCA_API_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          APPROVED_PLAN: 92fe78a35b919e11e247b79f84f60be4bb1ea518780158a6601a349c390dcf23
+        run: |
+          umask 077
+          python -u research/rca_evidence/audits/blind_factor_batch.py launch
+      - name: Report paired outcomes including missing positions
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/blind/replies.jsonl"; then
+            python research/rca_evidence/audits/blind_factor_batch.py report
+          fi
+      - name: Encrypt and verify original and new receipts
+        if: always()
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          if test -f blind/replies.jsonl; then
+            test "${#PASS}" -ge 16
+            tar czf - blind | gpg --batch --pinentry-mode loopback --passphrase-fd 3 --cipher-algo AES256 -c -o comparison.tmp 3<<<"$PASS"
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d comparison.tmp 3<<<"$PASS" | tar tzf - | grep -x blind/replies.jsonl
+            mv comparison.tmp comparison.tar.gz.gpg
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blind-factors-encrypted
+          path: ${{ runner.temp }}/comparison.tar.gz.gpg
+          if-no-files-found: warn
+          retention-days: 30
