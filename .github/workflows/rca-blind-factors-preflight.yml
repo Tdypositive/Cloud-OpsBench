@@ -38,7 +38,9 @@ jobs:
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/saved.tar.gz" -d "$RUNNER_TEMP/prior/comparison.tar.gz.gpg" 3<<<"$PASS"
       - name: Freeze message hashes, verify reuse and exercise paired reporting
         run: |
-          python research/rca_evidence/audits/blind_factors.py
+          python -m unittest test_blind_factors
+          python research/rca_evidence/audits/blind_factor_batch.py verify
+          python research/rca_evidence/audits/blind_factor_batch.py report
       - name: Clean up local archive
         if: always()
-        run: rm -f "$RUNNER_TEMP/saved.tar.gz"
+        run: rm -f "$RUNNER_TEMP/saved.tar.gz" "$RUNNER_TEMP/blind/"*.json*
