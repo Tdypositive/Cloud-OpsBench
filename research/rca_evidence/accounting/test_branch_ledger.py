@@ -135,6 +135,20 @@ class T(unittest.TestCase):
         q=GitHubStore(SELECT,"mock",tx);q.commit(SELECT,H,paths(SELECT)+"journal.json",{})
         b=calls[0][2]["variables"]["input"];self.assertEqual(b["expectedHeadOid"],H);self.assertEqual(b["branch"]["branchName"],SELECT);self.assertEqual(len(b["fileChanges"]["additions"]),1)
         with self.assertRaises(Denied):q.commit(TARGET,H,paths(TARGET)+"journal.json",{})
+    def test_no_plan_readback_and_negative_markers(self):
+        from unittest.mock import patch
+        import branch_preflight as pf
+        for b in OWN:
+            h="2"*40; base="1"*40; ref="refs/heads/"+b; ev=dict(ref=ref,before=base,after=h,forced=False,deleted=False)
+            safe=dict(schema=2,mode="accounting-readback",owner=b,parent=base)
+            home=paths(b); act=dict(schema=2,mode="active",branch=b,limits={"cumulative":CAP[b]},peer_genesis_commit="3"*40,opening_sha256=self.s.op,legacy_writer_retired=True,authorized_plans={})
+            for name,req,ok in [("preflight-request.json",safe,True),("live-request.json",safe,False),("preflight-request.json",{**safe,"plan":P},False),("preflight-request.json",{**safe,"batch_cap":1},False),("preflight-request.json",{**safe,"approval_sha256":P},False),("preflight-request.json",{**safe,"parent":h},False),("preflight-request.json",{**safe,"owner":"other"},False)]:
+                permitted={(h,home+name):req,(base,home+"activation.json"):act,(base,home+"opening.json"):self.cut,(base,home+"journal.json"):self.s.docs[b,H]}
+                with self.subTest(b=b,name=name,keys=sorted(req)),patch.object(pf,"pinned",side_effect=lambda c,path:permitted[(c,path)]),patch.object(pf,"git",side_effect=lambda command,*args: ((base if command=="rev-parse" else home+name)+"\n").encode()):
+                    if ok:
+                        r=pf.preflight(REPO,ref,1,150166460,h,ev);self.assertEqual(r["status"],"accounting-readback-only");self.assertEqual((r["writes"],r["provider_calls"],r["registered_plans"],r["journal_events"]),(0,0,0,0))
+                    else:
+                        with self.assertRaises(Denied):pf.preflight(REPO,ref,1,150166460,h,ev)
     def test_actual_marker_entry(self):
         # Invoke the very script referenced by CI against a genuine two-commit synthetic Git repository.
         entry=str(Path(__file__).with_name("branch_preflight.py")); b=TARGET;d=Path(self.temp.name)

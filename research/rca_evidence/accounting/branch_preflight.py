@@ -20,6 +20,12 @@ def preflight(repo,ref,attempt,actor,head,event):
     need(touched in ([home+"preflight-request.json"],[home+"live-request.json"]),"marker-only release required")
     marker=touched[0];mode="live" if marker==home+"live-request.json" else "offline"
     req=pinned(head,marker)
+    if isinstance(req,dict) and req.get("mode")=="accounting-readback":
+        need(mode=="offline" and req=={"schema":2,"owner":branch,"mode":"accounting-readback","parent":base},"readback must have only the four allowed fields on its own preflight marker")
+        act=pinned(base,home+"activation.json");opening=pinned(base,home+"opening.json");journal=pinned(base,home+"journal.json")
+        need(act["branch"]==branch and act["mode"]=="active" and act["limits"]=={"cumulative":(30_000_000 if branch==TARGET else None)} and oid(act["peer_genesis_commit"],40) and act["legacy_writer_retired"] is True,"unvalidated branch accounting")
+        fold(journal,opening,branch,act["opening_sha256"])
+        return {"status":"accounting-readback-only","source_commit":base,"plan":"","approval":"","owner":branch,"cutover":act["opening_sha256"],"cumulative_cap":act["limits"]["cumulative"],"registered_plans":len(act["authorized_plans"]),"journal_events":len(journal["events"]),"provider_calls":0,"writes":0}
     need(set(req)=={"schema","owner","mode","parent","plan","approval_sha256"} and req["schema"]==2 and req["mode"]==mode and req["parent"]==base and req["owner"]==branch and oid(req["plan"],64),"unapproved request envelope")
     manifest=pinned(base,home+"activation.json");cut=pinned(base,home+"opening.json");journal=pinned(base,home+"journal.json")
     need(manifest["mode"]=="active" and manifest["branch"]==branch and manifest["limits"]=={"cumulative":(30000000 if home.endswith("/validation/") else None)},"inactive or wrong activation")
