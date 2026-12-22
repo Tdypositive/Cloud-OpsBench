@@ -8,7 +8,7 @@ from blind_node_review import ARMS, INSTRUCTION, digest, dump, requests
 VERSION = "case-rounds-v1"
 
 
-def blocked_requests(samples):
+def blocked_requests(samples, *, width=len(ARMS)):
     """Round-robin trajectories within cases, interleave observation strata.
 
     Group identifiers are used only for equality. Neither outcome, ranking nor
@@ -18,7 +18,7 @@ def blocked_requests(samples):
     cases = defaultdict(list)
     for row in samples:
         prompts = row["prompts"]
-        if len(prompts) != len(ARMS):
+        if len(prompts) != width:
             raise ValueError("Incomplete input block")
         keys = sorted({digest(p) for p in prompts})
         token = digest(dump([VERSION, keys]))
