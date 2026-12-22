@@ -16,7 +16,38 @@ env:
   OPENAI_API_KEY: ''
   DASHSCOPE_API_KEY: ''
 jobs:
-  verified-audit:
+  public-regression:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact original Agent, Benchmark and scoring-input trees
+        run: |
+          test "$(git rev-parse HEAD:agents)" = '23229b5766b292e81e3a205e86860ce3bf73fde7'
+          test "$(git rev-parse HEAD:benchmark)" = '05374aec478145dadc1ca97db8dbb5b1335c6e03'
+          test "$(git rev-parse HEAD:process-label)" = '8ed07209857ff3db3756b6407272128e9c00980d'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install existing test dependencies
+        run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
+      - name: Run full offline regression with no provider
+        run: |
+          cd research/rca_evidence/runtime
+          python -m unittest discover -q
+      - name: Exercise original native harness and selective combined stop with an injected provider stub
+        env:
+          RCA_NATIVE_STATE_FIXTURE: '1'
+          RCA_NATIVE_SELECTIVE_FIXTURE: '1'
+          RCA_NATIVE_FIXTURE_QWEN: '0'
+        run: python research/rca_evidence/runtime/native_treatment_smoke.py combined
+  history-boundary:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -29,10 +60,10 @@ jobs:
           python-version: '3.11'
       - name: Verify historical ASRS replay boundary and protect current reviewed sources
         run: |
-          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' ':(exclude,literal)research/rca_evidence/runtime/asrs.py' '.github/workflows/*authorized*.yml'
-          git diff --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f HEAD -- agents benchmark process-label
-          git diff --exit-code 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 HEAD -- .github ':(exclude,literal).github/workflows/rca-overnight-evidence-offline.yml' research/rca_evidence/preflight ':(glob)research/rca_evidence/**/*authorization*.json'
-          git diff --exit-code 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 HEAD -- ':(glob)research/rca_evidence/runtime/asrs*.py' ':(glob)research/rca_evidence/runtime/test_asrs*.py' \
+          git diff --quiet --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 -- agents benchmark process-label 'research/rca_evidence/runtime/asrs*.py' ':(exclude,literal)research/rca_evidence/runtime/asrs.py' '.github/workflows/*authorized*.yml'
+          git diff --quiet --exit-code af12c6bbde71cbf618d48f9d7ffcd7454e0b520f HEAD -- agents benchmark process-label
+          git diff --quiet --exit-code 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 HEAD -- .github ':(exclude,literal).github/workflows/rca-overnight-evidence-offline.yml' research/rca_evidence/preflight ':(glob)research/rca_evidence/**/*authorization*.json'
+          git diff --quiet --exit-code 2fae15854c7fc1ac7b1d8b971b772cddb7b8a096 HEAD -- ':(glob)research/rca_evidence/runtime/asrs*.py' ':(glob)research/rca_evidence/runtime/test_asrs*.py' \
             ':(exclude,literal)research/rca_evidence/runtime/asrs.py' \
             ':(exclude,literal)research/rca_evidence/runtime/asrs_bounded.py' \
             ':(exclude,literal)research/rca_evidence/runtime/asrs_review_boundary.py' \
@@ -70,17 +101,21 @@ jobs:
           for path, reviewed_blob in expected.items():
               assert git_output("rev-parse", f"HEAD:{path}").decode().strip() == reviewed_blob, path
           PY
-          python -m pip install -r research/rca_evidence/runtime/requirements.txt
-      - name: Run full offline regression with no provider
-        run: |
-          cd research/rca_evidence/runtime
-          python -m unittest discover -q
-      - name: Exercise original native harness and selective combined stop with an injected provider stub
-        env:
-          RCA_NATIVE_STATE_FIXTURE: '1'
-          RCA_NATIVE_SELECTIVE_FIXTURE: '1'
-          RCA_NATIVE_FIXTURE_QWEN: '0'
-        run: python research/rca_evidence/runtime/native_treatment_smoke.py combined
+  sealed-replay:
+    needs: [public-regression, history-boundary]
+    if: ${{ success() && needs.public-regression.result == 'success' && needs.history-boundary.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install existing replay dependencies
+        run: python -m pip install -r research/rca_evidence/runtime/requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: focus-paired-cdea-private-replay-encrypted
@@ -97,3 +132,20 @@ jobs:
       - name: Clear encrypted scratch copy
         if: always()
         run: rm -rf "$RUNNER_TEMP/route-paired-sealed"
+
+  verified-audit:
+    needs: [public-regression, history-boundary, sealed-replay]
+    if: ${{ always() }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Keep the existing check red unless every mandatory lane succeeded
+        env:
+          PUBLIC_RESULT: ${{ needs.public-regression.result }}
+          BOUNDARY_RESULT: ${{ needs.history-boundary.result }}
+          REPLAY_RESULT: ${{ needs.sealed-replay.result }}
+        run: |
+          test "$PUBLIC_RESULT" = success
+          test "$BOUNDARY_RESULT" = success
+          test "$REPLAY_RESULT" = success
