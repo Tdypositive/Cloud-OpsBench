@@ -33,7 +33,8 @@ def preflight(repo,ref,attempt,actor,head,event):
     old=legacy(cut)[1];need(req["plan"] not in old and not any(e["kind"]=="claim" and e["plan"]==req["plan"] for e in journal["events"]),"historical/claimed plan")
     a=pinned(base,home+"approvals/"+req["plan"]+".json")
     need(approval(a,branch,req["plan"])==req["approval_sha256"],"unapproved budget binding")
-    if mode=="live":
+    # For the target native dry run, execute the exact live checks without approving dispatch.
+    if mode=="live" or (branch==TARGET and a["kind"]=="native" and "arm_token_cap" in a):
         need(oid(manifest["peer_genesis_commit"],40) and manifest["legacy_writer_retired"] is True,"two-branch cutover not approved")
         need(git("merge-base","--is-ancestor",a["source_commit"],base)==b"","source outside branch ancestry")
         election=manifest.get("validation_accounting_policy")
@@ -48,6 +49,8 @@ def preflight(repo,ref,attempt,actor,head,event):
         need(record["calls"]==a["calls"] and record["batch_cap"]==a["batch_cap"] and record["source_commit"]==a["source_commit"],"approved batch scope differs from immutable registration")
         plan=pinned(base,home+"plans/"+req["plan"]+".json")
         need(plan["plan_id"]==req["plan"] and digest(plan)==a["plan_document_sha256"],"unexpected frozen plan document")
+        if branch==TARGET and election is not None and a["kind"]=="native":
+            need("arm_token_cap" in a and record.get("arm_token_cap")==a["arm_token_cap"]==plan.get("arm_token_cap"),"unbound per-diagnosis release limit")
         if a["kind"]=="fixed":need(oid(a["encrypted_input_sha256"],64),"no registered new encrypted input package")
         need(a["output_handling"]=="encrypted-new-run-only","no approved result handling")
     return {"status":("approved-live" if mode=="live" else "offline-preflight"),"source_commit":a["source_commit"],"approval":req["approval_sha256"],"owner":branch,"cutover":manifest["opening_sha256"],"plan":req["plan"],"provider_calls":0,"writes":0,"new_request_reservation":a["reserve"],"batch_cap":a["batch_cap"],"cap_occupancy_bound":result["conservative_cap_occupancy"]}

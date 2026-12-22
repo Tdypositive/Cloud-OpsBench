@@ -116,6 +116,8 @@ def approval(a,branch,plan):
     slots=a["slots"]; need(isinstance(slots,list) and len(slots)==a["calls"] and all(oid(x,64) for x in slots),"frozen billable requests or arm slots required")
     need(a["kind"] in ("fixed","native") and a["model"]=="qwen3.8-flash" and type(a["timeout"]) is int and 0<a["timeout"]<=300,"invalid release scope")
     if a["kind"]=="fixed": need(len(set(slots))==len(slots),"duplicate frozen request")
+    if "arm_token_cap" in a:
+        need(a["kind"]=="native" and nat(a["arm_token_cap"]) and RESERVE<=a["arm_token_cap"]<=a["batch_cap"],"invalid per-diagnosis reservation cap")
     need(oid(a["study_id"],64),"missing study identity")
     return digest(a)
 
@@ -128,7 +130,7 @@ def fold(doc,cutover,branch,opening):
     need(doc.get("schema")==2 and doc.get("repo")==REPO and doc.get("owner")==branch and doc.get("opening")==opening and digest(cutover)==opening,"changed or foreign opening")
     totals,old=legacy(cutover); used={}; plans={}; owners={}; held={}; seen_receipts=set(); authids=set(); request_ids=set()
     historic=totals[branch]["debit"]+(totals["unknown"]["debit"] if branch==TARGET else 0)
-    active_basis=None
+    active_basis=None; arm_debits={}
     for e in doc["events"]:
         kind=e["kind"];p=e["plan"];r=e["run"]
         need(oid(p,64) and p not in old and isinstance(r,str) and r.isdigit(),"historical or malformed plan/run")
@@ -137,18 +139,25 @@ def fold(doc,cutover,branch,opening):
             if branch==TARGET:
                 basis=validation_basis(cutover,e.get("cap_qualification"),e.get("accounting_election"))
                 need(active_basis is None or basis==active_basis,"changed prior validation accounting basis")
+                if e.get("accounting_election") is not None and a["kind"]=="native":
+                    need("arm_token_cap" in a,"missing per-diagnosis cap under the elected validation budget")
                 active_basis=basis;historic=basis[1]
             else:need(e.get("accounting_election") is None,"foreign branch accounting election")
             need(p not in plans and r not in owners and a["auth_id"] not in authids,"approval, plan or run replay")
             plans[p]=a; owners[r]=p;authids.add(a["auth_id"]);used[p]=0;continue
         need(p in plans and owners.get(r)==p, "unclaimed plan or wrong run")
         a=plans[p]; idx=e["index"]; need(nat(idx) and idx<a["calls"],"request outside approved set")
-        key=(p,idx)
+        key=(p,idx);arm_key=(p,a["slots"][idx])
         if kind=="reserve":
             need(key not in held and oid(e["request"],64) and (p,e["request"]) not in request_ids and e["slot"]==a["slots"][idx],"duplicate or unbound request")
             if a["kind"]=="fixed":need(e["request"]==e["slot"],"wrong fixed payload")
             request_ids.add((p,e["request"]))
             need(branch!=TARGET or active_basis is not None,"no registered validation accounting basis")
+            if "arm_token_cap" in a:
+                # Slot = H(scientific plan, case, arm), repeated for that worker's calls.
+                # Accumulate settlements AND unresolved reservations; never pool diagnoses.
+                arm_debits[arm_key]=arm_debits.get(arm_key,0)+a["reserve"]
+                need(arm_debits[arm_key]<=a["arm_token_cap"],"individual diagnosis reservation limit")
             used[p]+=a["reserve"]
             need(used[p]<=a["batch_cap"] and (CAP[branch] is None or historic+sum(used.values())<=CAP[branch]),"batch or branch cap")
             held[key]=[e["request"],False]
@@ -157,6 +166,7 @@ def fold(doc,cutover,branch,opening):
             billed=e["debit"];receipt=e["receipt"]
             need(type(billed) is int and 0<billed<=a["reserve"] and oid(receipt,64) and receipt not in seen_receipts,"invalid or duplicate receipt")
             held[key][1]=True;seen_receipts.add(receipt);used[p]+=billed-a["reserve"]
+            if "arm_token_cap" in a:arm_debits[arm_key]+=billed-a["reserve"]
         else:raise Denied("unknown journal event")
     return {"new_debit":sum(used.values()),"legacy_owned":totals[branch]["debit"],"legacy_unknown":totals["unknown"]["debit"],"conservative_cap_occupancy":historic+sum(used.values()),"historical_bound_certified":branch!=TARGET or (active_basis is not None and active_basis[0]=="verified-historical-upper"),"validation_accounting_mode":active_basis[0] if active_basis is not None else None,"open_new":sum(not x[1] for x in held.values())*RESERVE}
 

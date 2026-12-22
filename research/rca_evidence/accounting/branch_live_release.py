@@ -22,8 +22,18 @@ def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,
         native=None;payloads=None
         if a["kind"]=="native":import native_main_experiment as native
         else:payloads=input_loader(base,home+"inputs/"+pid+".gpg",a["encrypted_input_sha256"])
-        with sdk_factory(budget,a["timeout"]) as sdk:
-            return execute_guarded(store=store,env=env,at=env["GITHUB_SHA"],approved_digest=rel["approval"],code=code,revision=revision,plan=plan,output=output,budget=budget,sdk=sdk,native=native,payloads=payloads,dependency_path=dependency_path)
+        try:
+            with sdk_factory(budget,a["timeout"]) as sdk:
+                result=execute_guarded(store=store,env=env,at=env["GITHUB_SHA"],approved_digest=rel["approval"],code=code,revision=revision,plan=plan,output=output,budget=budget,sdk=sdk,native=native,payloads=payloads,dependency_path=dependency_path)
+        finally:
+            # Workers and sending SDK are closed. Score this new run only, including
+            # incomplete batches. Never give its result to a diagnosis or expose raw traces.
+            if a["kind"]=="native" and (Path(output)/"plan.json").is_file():
+                from branch_official_summary import after_workers
+                stats=after_workers(code,output,plan["study"],dependency_path)
+                print(json.dumps({"native_official_summary":stats},sort_keys=True),flush=True)
+        if a["kind"]=="native":need(stats["status"]=="summary-complete","official score unavailable; preserve new archive and planned denominator")
+        return result
     finally:os.chdir(cwd)
 
 
@@ -46,5 +56,12 @@ if __name__=="__main__":
         obj=json.loads(data);need(obj["schema"]=="new-v2-fixed-input" and obj["owner"]==owner,"foreign input container");return obj["payloads"]
     def sdk_factory(budget,timeout):
         return OpenAI(api_key=key,base_url=budget.ENDPOINT,max_retries=0,timeout=timeout,http_client=httpx.Client(follow_redirects=False,trust_env=False,timeout=timeout))
-    summary=execute_release(env=env,ev=ev,control=control,code=code,output=out,store=store,sdk_factory=sdk_factory,input_loader=input_loader)
+    try:
+        summary=execute_release(env=env,ev=ev,control=control,code=code,output=out,store=store,sdk_factory=sdk_factory,input_loader=input_loader)
+    except Exception as exc:
+        # Provider errors may quote request data. Preserve only a bounded, public reason.
+        safe=("individual diagnosis reservation limit","batch or branch cap","official score unavailable; preserve new archive and planned denominator")
+        cause=next((reason for reason in safe if str(exc)==reason),None)
+        print("Native/fixed experiment stopped: "+(cause or "dispatch, accounting, archive or protocol failure; no automatic retry"),file=sys.stderr)
+        sys.exit(1)
     print(json.dumps(summary,sort_keys=True))
