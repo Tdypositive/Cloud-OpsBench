@@ -49,6 +49,7 @@ def preflight(repo,ref,attempt,actor,head,event):
         need(record["calls"]==a["calls"] and record["batch_cap"]==a["batch_cap"] and record["source_commit"]==a["source_commit"],"approved batch scope differs from immutable registration")
         plan=pinned(base,home+"plans/"+req["plan"]+".json")
         need(plan["plan_id"]==req["plan"] and digest(plan)==a["plan_document_sha256"],"unexpected frozen plan document")
+        need(a.get("on_clean_arm_cap")==record.get("on_clean_arm_cap")==plan.get("on_clean_arm_cap"),"unregistered arm continuation policy")
         if branch==TARGET and election is not None and a["kind"]=="native":
             need("arm_token_cap" in a and record.get("arm_token_cap")==a["arm_token_cap"]==plan.get("arm_token_cap"),"unbound per-diagnosis release limit")
         if a["kind"]=="fixed":need(oid(a["encrypted_input_sha256"],64),"no registered new encrypted input package")

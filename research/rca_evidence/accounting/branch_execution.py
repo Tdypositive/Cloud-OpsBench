@@ -3,7 +3,7 @@ Installation or import sends nothing. Fixed and native paths both call the same 
 """
 import json,os,subprocess,sys
 from pathlib import Path
-from branch_ledger import batch_id, digest, need, oid, paths
+from branch_ledger import CleanArmStop, batch_id, digest, need, oid, paths
 from branch_guard import Guard
 
 
@@ -31,6 +31,7 @@ def execute_guarded(*,store,env,at,approved_digest,code,revision,plan,output,bud
     if a["kind"]=="native":
         need(native is not None and payloads is None,"native entry only")
         scientific=plan["study"];need(scientific["plan_id"]==a["study_id"],"different native study")
+        need(a.get("on_clean_arm_cap")==plan.get("on_clean_arm_cap"),"arm continuation policy differs from frozen plan")
         need(a.get("arm_token_cap")==plan.get("arm_token_cap"),"per-diagnosis limit differs from approved native plan")
         ceiling,sequence,slots=native_spec(native,code,scientific)
         need(slots==a["slots"] and scientific["code_revision"]==revision and scientific["provider_timeout_seconds"]==a["timeout"],"native plan differs from approved arm schedule")
@@ -56,7 +57,7 @@ def execute_guarded(*,store,env,at,approved_digest,code,revision,plan,output,bud
             procenv={"PATH":os.environ["PATH"],"HOME":str(arm_home),"PYTHONDONTWRITEBYTECODE":"1","PYTHONNOUSERSITE":"1","RCA_CAPTURE_MODEL_PROMPTS":"1","RCA_API_KEY":"no-live-key-in-worker"}
             if dependency_path:procenv["PYTHONPATH"]=str(dependency_path)
             args=[sys.executable,"-P",str(Path(__file__).with_name("branch_native_worker.py")),str(code),str(file),case,arm,str(path),budget.ENDPOINT]
-            done=False
+            done=False;clean_censor=False
             with (output/("worker-"+str(arm_no)+".txt")).open("xb") as log:
                 (status_dir/(active_slot+".started")).touch(exist_ok=False)
                 proc=subprocess.Popen(args,env=procenv,cwd=arm_home,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=log)
@@ -68,12 +69,19 @@ def execute_guarded(*,store,env,at,approved_digest,code,revision,plan,output,bud
                         m=json.loads(line)
                         if m["event"]=="request":
                             resp=g(sdk.chat.completions.create,endpoint=m["endpoint"],timeout=m["timeout"],payload=m["payload"])
+                            if isinstance(resp,CleanArmStop):
+                                need(resp.slot==active_slot and resp.slot in g.retired_slots and not g.poisoned and g.head==resp.head,"unproved before-send censor")
+                                clean_censor=True;break
                             arm_calls+=1;count+=1;proc.stdin.write((json.dumps({"response":resp.model_dump(mode="json")})+"\n").encode());proc.stdin.flush()
                         else:
                             need(m["event"]=="done" and m["valid"] is True and m["calls"]==arm_calls and arm_calls>0 and not g.poisoned,"native receipt reconciliation failed");done=True
-                    need(proc.wait(timeout=30)==0 and done,"native worker did not finish")
-                    (status_dir/(active_slot+".complete")).touch(exist_ok=False)
+                    if not clean_censor:
+                        need(proc.wait(timeout=30)==0 and done,"native worker did not finish")
+                        (status_dir/(active_slot+".complete")).touch(exist_ok=False)
                 finally:
                     if proc.poll() is None:proc.kill()
                     proc.wait();proc.stdin.close();proc.stdout.close()
-    return {"owner":b,"plan":plan["plan_id"],"requests":count,"ledger_commit":g.head}
+            if clean_censor:
+                need(store.current_head(b)==g.head,"branch changed after before-send censor")
+                (status_dir/(active_slot+".capped-before-send")).touch(exist_ok=False)
+    return {"owner":b,"plan":plan["plan_id"],"requests":count,"ledger_commit":g.head,"capped_before_send":len(g.retired_slots)}

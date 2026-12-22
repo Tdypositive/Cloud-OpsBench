@@ -3,7 +3,7 @@ import contextlib,hashlib,json,os,subprocess,sys,tempfile
 from pathlib import Path
 
 ARMS={"native_baseline","native_cdea"}
-BUCKETS={"correct_accept","wrong_accept","not_submitted","completed_unscored","interrupted","unstarted"}
+BUCKETS={"correct_accept","wrong_accept","not_submitted","completed_unscored","interrupted","unstarted","capped_before_send"}
 PAIRS={"both_correct","both_incorrect","corrected","regressed","incomplete_or_unscored"}
 
 def planned(plan):
@@ -17,13 +17,14 @@ def states(plan,output):
         data=(json.dumps([plan["plan_id"],case,arm],sort_keys=True,separators=(",",":"),ensure_ascii=True)+"\n").encode()
         slot=hashlib.sha256(data).hexdigest()
         start=(folder/(slot+".started")).is_file();end=(folder/(slot+".complete")).is_file()
-        if end and not start:raise ValueError("unbound completion")
-        out[case,arm]="completed" if end else "interrupted" if start else "unstarted"
+        capped=(folder/(slot+".capped-before-send")).is_file()
+        if (end or capped) and not start or (end and capped):raise ValueError("unbound or contradictory arm state")
+        out[case,arm]="capped_before_send" if capped else "completed" if end else "interrupted" if start else "unstarted"
     return out
 
 def unavailable(plan,state):
     return {"status":"score-unavailable","planned_diagnoses":len(planned(plan)),"planned_pairs":sum(len(a["arms"])==2 for a in plan["assignments"]),
-            "unstarted":sum(v=="unstarted" for v in state.values()),"interrupted":sum(v=="interrupted" for v in state.values()),"completed_unscored":sum(v=="completed" for v in state.values())}
+            "unstarted":sum(v=="unstarted" for v in state.values()),"interrupted":sum(v=="interrupted" for v in state.values()),"capped_before_send":sum(v=="capped_before_send" for v in state.values()),"completed_unscored":sum(v=="completed" for v in state.values())}
 
 def aggregate(plan,result,state):
     keys=planned(plan);statuses={};grades={}
@@ -74,7 +75,7 @@ def after_workers(code,output,plan,dependency_path=None):
         for arm,d in x["arms"].items():
             if set(d)!=BUCKETS|{"planned","official_scored","official_correct"} or not counts(d):return fallback
             if d["planned"]!=sum(k[1]==arm for k in keys) or sum(d[k] for k in BUCKETS)!=d["planned"]:return fallback
-            if d["official_scored"]!=d["planned"]-d["unstarted"]-d["interrupted"]-d["completed_unscored"] or d["official_correct"]!=d["correct_accept"]:return fallback
+            if d["official_scored"]!=d["planned"]-d["unstarted"]-d["capped_before_send"]-d["interrupted"]-d["completed_unscored"] or d["official_correct"]!=d["correct_accept"]:return fallback
         return x
     except (ValueError,OSError,TypeError,KeyError,subprocess.SubprocessError):return fallback
 

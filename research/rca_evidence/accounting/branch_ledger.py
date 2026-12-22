@@ -17,6 +17,15 @@ RESERVE = 1_385_024
 class Denied(ValueError):
     pass
 
+class _ArmQuotaOnly(Denied):
+    """Internal fold error. Never treat an arbitrary exception as permission to continue."""
+
+class CleanArmStop:
+    """Produced only after checking a proposed reserve; no commit or HTTP has occurred."""
+    __slots__=("head","plan","slot","index")
+    def __init__(self,head,event):
+        self.head=head;self.plan=event["plan"];self.slot=event["slot"];self.index=event["index"]
+
 
 def need(ok, message):
     if not ok:
@@ -118,6 +127,8 @@ def approval(a,branch,plan):
     if a["kind"]=="fixed": need(len(set(slots))==len(slots),"duplicate frozen request")
     if "arm_token_cap" in a:
         need(a["kind"]=="native" and nat(a["arm_token_cap"]) and RESERVE<=a["arm_token_cap"]<=a["batch_cap"],"invalid per-diagnosis reservation cap")
+    if "on_clean_arm_cap" in a:
+        need(branch==TARGET and a["kind"]=="native" and "arm_token_cap" in a and a["on_clean_arm_cap"]=="seal-arm-continue-frozen-order","invalid clean arm stop policy")
     need(oid(a["study_id"],64),"missing study identity")
     return digest(a)
 
@@ -153,13 +164,13 @@ def fold(doc,cutover,branch,opening):
             if a["kind"]=="fixed":need(e["request"]==e["slot"],"wrong fixed payload")
             request_ids.add((p,e["request"]))
             need(branch!=TARGET or active_basis is not None,"no registered validation accounting basis")
+            used[p]+=a["reserve"]
+            need(used[p]<=a["batch_cap"] and (CAP[branch] is None or historic+sum(used.values())<=CAP[branch]),"batch or branch cap")
             if "arm_token_cap" in a:
                 # Slot = H(scientific plan, case, arm), repeated for that worker's calls.
                 # Accumulate settlements AND unresolved reservations; never pool diagnoses.
                 arm_debits[arm_key]=arm_debits.get(arm_key,0)+a["reserve"]
-                need(arm_debits[arm_key]<=a["arm_token_cap"],"individual diagnosis reservation limit")
-            used[p]+=a["reserve"]
-            need(used[p]<=a["batch_cap"] and (CAP[branch] is None or historic+sum(used.values())<=CAP[branch]),"batch or branch cap")
+                if arm_debits[arm_key]>a["arm_token_cap"]:raise _ArmQuotaOnly("individual diagnosis reservation limit")
             held[key]=[e["request"],False]
         elif kind=="settle":
             need(key in held and held[key]==[e["request"],False],"missing/mismatched hold or second settlement")
@@ -171,25 +182,33 @@ def fold(doc,cutover,branch,opening):
     return {"new_debit":sum(used.values()),"legacy_owned":totals[branch]["debit"],"legacy_unknown":totals["unknown"]["debit"],"conservative_cap_occupancy":historic+sum(used.values()),"historical_bound_certified":branch!=TARGET or (active_basis is not None and active_basis[0]=="verified-historical-upper"),"validation_accounting_mode":active_basis[0] if active_basis is not None else None,"open_new":sum(not x[1] for x in held.values())*RESERVE}
 
 
-def transition(store, branch, expected, e, cutover, opening):
+def transition(store, branch, expected, e, cutover, opening, *, clean_stop=False):
     """store.read_at is pinned to the exact commit; store.commit is ref-level CAS, not blob CAS."""
     path=paths(branch)+"journal.json"; previous=store.read_at(branch,expected,path)
-    fold(previous,cutover,branch,opening)
+    prior=fold(previous,cutover,branch,opening) # malformed history is always fatal
     if e["kind"]=="claim":
         if branch==TARGET:
             act=store.read_config_at(branch,expected,paths(branch)+"activation.json")
             need(act.get("validation_cap_qualification")==e.get("cap_qualification") and act.get("validation_accounting_policy")==e.get("accounting_election"),"unregistered validation accounting basis")
         need(store.read_config_at(branch,expected,paths(branch)+"approvals/"+e["plan"]+".json")==e["approval"],"unapproved batch")
-    after=copy.deepcopy(previous);after["events"].append(e);fold(after,cutover,branch,opening)
+    after=copy.deepcopy(previous);after["events"].append(e)
+    try:fold(after,cutover,branch,opening)
+    except _ArmQuotaOnly:
+        if not clean_stop or e["kind"]!="reserve":raise
+        claim=[x for x in previous["events"] if x["plan"]==e["plan"] and x["kind"]=="claim"]
+        need(branch==TARGET and len(claim)==1 and claim[0]["approval"].get("on_clean_arm_cap")=="seal-arm-continue-frozen-order","arm continuation not granted")
+        need(prior["open_new"]==0 and store.current_head(branch)==expected,"uncertain journal; cannot close arm")
+        return CleanArmStop(expected,e) # before store.commit, never a transport/settlement error
     new=store.commit(branch,expected,path,after)
     need(oid(new,40) and store.read_at(branch,new,path)==after,"unconfirmed write; never dispatch or retry")
     return new
 
 
-def guarded_once(store, *, branch, expected, plan, run, index, slot, request_id, cutover, opening, actual, check, retain):
+def guarded_once(store, *, branch, expected, plan, run, index, slot, request_id, cutover, opening, actual, check, retain, clean_stop=False):
     """Send at most once; a later settle-only reconciliation may use a retained verified receipt."""
     common={"run":run,"plan":plan,"index":index,"request":request_id}
-    h=transition(store,branch,expected,{"kind":"reserve","slot":slot,**common},cutover,opening)
+    h=transition(store,branch,expected,{"kind":"reserve","slot":slot,**common},cutover,opening,clean_stop=clean_stop)
+    if isinstance(h,CleanArmStop):return h,None
     reply=actual()
     receipt,debit=check(reply)
     need(oid(receipt,64) and type(debit) is int and 0<debit<=RESERVE,"invalid receipt; hold remains")
@@ -203,6 +222,9 @@ def guarded_once(store, *, branch, expected, plan, run, index, slot, request_id,
         receipt_record={"branch":branch,"reservation_commit":h,"confirmed":event,"opening":opening}
         tail=store.current_head(branch)
         h=settle_only(store,branch=branch,expected=tail,record=receipt_record,cutover=cutover,opening=opening,verify_record=lambda r:r==receipt_record)
+        # Repair only the verified receipt, never re-send. The opt-in experiment
+        # closes on *any* ambiguous/racing CAS, even if settlement is now known.
+        if clean_stop:raise Denied("settlement needed reconciliation; close batch") from None
     return h,reply
 
 def settle_only(store,*,branch,expected,record,cutover,opening,verify_record):
