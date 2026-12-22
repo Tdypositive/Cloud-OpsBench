@@ -1,0 +1,43 @@
+name: Standalone CDEA node event integration (offline)
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths:
+      - '.github/workflows/rca-selective-event-wire.yml'
+      - 'research/rca_evidence/runtime/cdea_event_delivery.py'
+      - 'research/rca_evidence/runtime/cdea_node_probe.py'
+      - 'research/rca_evidence/runtime/test_cdea_event_delivery.py'
+      - 'research/rca_evidence/audits/node_event_*.py'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [regression, prefix, wire]
+    env:
+      PYTHONPATH: research/rca_evidence/runtime:research/rca_evidence/audits
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Check protected files and install offline dependencies
+        run: |
+          git diff --exit-code HEAD^ HEAD -- agents benchmark process-label golden-trajectory
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
+      - if: matrix.task == 'regression'
+        run: |
+          python -m unittest discover -s research/rca_evidence/runtime
+          python -m unittest test_cdea_node_history test_blind_design test_blind_factors
+      - if: matrix.task == 'prefix'
+        run: python -u research/rca_evidence/audits/node_event_prefix.py
+      - if: matrix.task == 'wire'
+        run: python -u research/rca_evidence/audits/node_event_wire.py

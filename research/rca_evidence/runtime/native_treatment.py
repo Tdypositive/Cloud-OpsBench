@@ -56,7 +56,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False):
+    if type(node_event_lines) is not bool or (node_event_lines and (asrs or not stateful_cdea or not cdea)):
+        raise ValueError("Node event lines require standalone stateful CDEA")
     if source_batch_pause is not None and (source_batch_pause not in ("one_file","polling")
             or not stateful_cdea or not cdea or asrs):
         raise ValueError("Source pause experiment requires standalone stateful CDEA")
@@ -191,7 +193,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         if stateful_cdea:
                             interventions.append(dict(intervention,request_step=state.current_step+1,
                                                       tool_calls_before=tools.calls))
-                        acquired=run_ordinary_acquisition(acquisition,state.history,agent.remaining,intervention)
+                        acquire=run_ordinary_acquisition
+                        if node_event_lines:
+                            from cdea_event_delivery import advance as acquire
+                        acquired=acquire(acquisition,state.history,agent.remaining,intervention)
                     view,_=project_state(state,ledger,aggregate_reuses=True,compact_identical_thoughts=True) if cdea else (state,[])
                     prompt=base.build(view)
                     # Only delay the one-shot retry. Recheck its evidence after
@@ -220,6 +225,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     # step; explicitly show the actual observed receipt.
                     automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
                                 "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
+                    if node_event_lines:
+                        from cdea_event_delivery import split_observations, render as render_events
+                        automatic,event_views=split_observations(ledger,acquisition.records,automatic)
                     visible=visible_receipts(ledger,view.history,automatic) if semantic_audit is not None else {}
                     if stateful_cdea and reason is None and intervention["mode"]!="yield":
                         from cdea_bound_source_identity import complete_visible_source_identity
@@ -233,6 +241,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         if len(ledger.entries)!=length:
                             automatic=[{"ref":e["step"],"tool":e["tool"],"arguments":e["args"],
                                         "observation":ledger.raw(e["step"])} for e in ledger.entries if e["step"]<0]
+                            if node_event_lines:
+                                automatic,event_views=split_observations(ledger,acquisition.records,automatic)
                             visible=visible_receipts(ledger,view.history,automatic)
                     if cdea:
                         question_guidance=progress.question_guidance(len(state.history),acquisition)
@@ -260,6 +270,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     if automatic:
                         prompt+="\n\nThe complete automatic observations below are already acquired evidence. Inspect them directly; do not call a tool merely to reread an identical receipt. Only request a materially different observation when needed. Reuse bookkeeping is not a callable tool."
                         prompt+="\n\n## Recorded CDEA automatic observations\n"+json.dumps(automatic,ensure_ascii=False,separators=(",",":"))
+                    if node_event_lines:
+                        prompt+=render_events(event_views)
                     prompt=add_reminder(prompt,shared_output_protocol)
                     if semantic_audit is not None:
                         semantic_audit.capture(state.current_step+1,prompt,ledger,view.history,automatic,spans=spans)
@@ -304,6 +316,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
         if stateful_cdea:
             from cdea_online_state import POLICY
             result["cdea_policy_version"]=POLICY
+            if node_event_lines:
+                result["node_event_lines"]=True
             result["online_evidence"]=ledger.export(acquisition.records)
             result["online_evidence"]["semantic_shadow"]=semantic_audit.export()
             result["online_evidence"]["interventions"]=interventions
