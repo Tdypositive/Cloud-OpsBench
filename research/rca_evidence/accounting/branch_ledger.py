@@ -76,6 +76,33 @@ def verified_cap_bound(cutover,proof):
     return proof["upper"]
 
 
+# This is an explicit owner accounting election, not a provider invoice or historical
+# transport proof. Pin the reviewed public record so changing the opening, amount or
+# decision in a mutable activation cannot silently change the meaning of prior claims.
+OWNER_LEDGER_ELECTION = {
+    "schema": 1,
+    "mode": "owner-elected-conservative-experiment-ledger",
+    "repository": "Tdypositive/Cloud-OpsBench",
+    "owner": "research/rca-evidence-validation-2026-12-14",
+    "opening_sha256": "a0093d317edf71c639b76921ee12e55938ce2c1784e7556c88246b6d76593419",
+    "opening_debit": 5683894,
+    "cumulative_limit": 30000000,
+    "decision_receipt_sha256": "b23c286f339c1cebaaf679accfdd28278af92014cde21d5f757fe729866d2e7f"
+}
+
+def validation_basis(cutover, proof, election):
+    if election is None:
+        bound=verified_cap_bound(cutover,proof)
+        need(bound is not None,"validation historical cap basis unavailable")
+        return "verified-historical-upper",bound
+    need(proof is None and digest(election)==digest(OWNER_LEDGER_ELECTION),"unrecognized or ambiguous ledger election")
+    need(election["opening_sha256"]==digest(cutover) and election["cumulative_limit"]==CAP[TARGET],"wrong elected opening or limit")
+    totals,_=legacy(cutover)
+    debit=totals[TARGET]["debit"]+totals["unknown"]["debit"]
+    need(debit==election["opening_debit"],"elected opening debit mismatch")
+    return election["mode"],debit
+
+
 def empty(branch, cutover, trusted_digest):
     need(digest(cutover)==trusted_digest and branch in OWN,"unapproved opening")
     legacy(cutover)
@@ -101,15 +128,17 @@ def fold(doc,cutover,branch,opening):
     need(doc.get("schema")==2 and doc.get("repo")==REPO and doc.get("owner")==branch and doc.get("opening")==opening and digest(cutover)==opening,"changed or foreign opening")
     totals,old=legacy(cutover); used={}; plans={}; owners={}; held={}; seen_receipts=set(); authids=set(); request_ids=set()
     historic=totals[branch]["debit"]+(totals["unknown"]["debit"] if branch==TARGET else 0)
-    certified=None
+    active_basis=None
     for e in doc["events"]:
         kind=e["kind"];p=e["plan"];r=e["run"]
         need(oid(p,64) and p not in old and isinstance(r,str) and r.isdigit(),"historical or malformed plan/run")
         if kind=="claim":
             a=e["approval"]; approval(a,branch,p);need(a["study_id"] not in old,"retired legacy study/plan")
             if branch==TARGET:
-                bound=verified_cap_bound(cutover,e.get("cap_qualification"));need(bound is not None and (certified is None or bound==certified),"no consistent historical upper bound")
-                certified=historic=bound
+                basis=validation_basis(cutover,e.get("cap_qualification"),e.get("accounting_election"))
+                need(active_basis is None or basis==active_basis,"changed prior validation accounting basis")
+                active_basis=basis;historic=basis[1]
+            else:need(e.get("accounting_election") is None,"foreign branch accounting election")
             need(p not in plans and r not in owners and a["auth_id"] not in authids,"approval, plan or run replay")
             plans[p]=a; owners[r]=p;authids.add(a["auth_id"]);used[p]=0;continue
         need(p in plans and owners.get(r)==p, "unclaimed plan or wrong run")
@@ -119,7 +148,7 @@ def fold(doc,cutover,branch,opening):
             need(key not in held and oid(e["request"],64) and (p,e["request"]) not in request_ids and e["slot"]==a["slots"][idx],"duplicate or unbound request")
             if a["kind"]=="fixed":need(e["request"]==e["slot"],"wrong fixed payload")
             request_ids.add((p,e["request"]))
-            need(branch!=TARGET or certified is not None,"target historical transport bound is unverified")
+            need(branch!=TARGET or active_basis is not None,"no registered validation accounting basis")
             used[p]+=a["reserve"]
             need(used[p]<=a["batch_cap"] and (CAP[branch] is None or historic+sum(used.values())<=CAP[branch]),"batch or branch cap")
             held[key]=[e["request"],False]
@@ -129,7 +158,7 @@ def fold(doc,cutover,branch,opening):
             need(type(billed) is int and 0<billed<=a["reserve"] and oid(receipt,64) and receipt not in seen_receipts,"invalid or duplicate receipt")
             held[key][1]=True;seen_receipts.add(receipt);used[p]+=billed-a["reserve"]
         else:raise Denied("unknown journal event")
-    return {"new_debit":sum(used.values()),"legacy_owned":totals[branch]["debit"],"legacy_unknown":totals["unknown"]["debit"],"conservative_cap_occupancy":historic+sum(used.values()),"historical_bound_certified":branch!=TARGET or certified is not None,"open_new":sum(not x[1] for x in held.values())*RESERVE}
+    return {"new_debit":sum(used.values()),"legacy_owned":totals[branch]["debit"],"legacy_unknown":totals["unknown"]["debit"],"conservative_cap_occupancy":historic+sum(used.values()),"historical_bound_certified":branch!=TARGET or (active_basis is not None and active_basis[0]=="verified-historical-upper"),"validation_accounting_mode":active_basis[0] if active_basis is not None else None,"open_new":sum(not x[1] for x in held.values())*RESERVE}
 
 
 def transition(store, branch, expected, e, cutover, opening):
@@ -137,7 +166,9 @@ def transition(store, branch, expected, e, cutover, opening):
     path=paths(branch)+"journal.json"; previous=store.read_at(branch,expected,path)
     fold(previous,cutover,branch,opening)
     if e["kind"]=="claim":
-        if branch==TARGET:need(store.read_config_at(branch,expected,paths(branch)+"activation.json").get("validation_cap_qualification")==e.get("cap_qualification"),"unregistered validation cap qualification")
+        if branch==TARGET:
+            act=store.read_config_at(branch,expected,paths(branch)+"activation.json")
+            need(act.get("validation_cap_qualification")==e.get("cap_qualification") and act.get("validation_accounting_policy")==e.get("accounting_election"),"unregistered validation accounting basis")
         need(store.read_config_at(branch,expected,paths(branch)+"approvals/"+e["plan"]+".json")==e["approval"],"unapproved batch")
     after=copy.deepcopy(previous);after["events"].append(e);fold(after,cutover,branch,opening)
     new=store.commit(branch,expected,path,after)

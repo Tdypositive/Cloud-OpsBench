@@ -1,7 +1,7 @@
 """Batch launcher hook for the existing native worker. Installing this module cannot send."""
 from pathlib import Path
 import json
-from branch_ledger import TARGET, verified_cap_bound, REPO, RESERVE, CAP, binding, paths, need, oid, digest, canonical, transition, guarded_once
+from branch_ledger import TARGET, validation_basis, REPO, RESERVE, CAP, binding, paths, need, oid, digest, canonical, transition, guarded_once
 
 
 class Guard:
@@ -13,12 +13,14 @@ class Guard:
         need(act["mode"]=="active" and act["branch"]==self.b and act["limits"]=={"cumulative":CAP[self.b]},"inactive")
         self.opening=act["opening_sha256"];self.cut=store.read_config_at(self.b,head,home+"opening.json")
         qualification=act.get("validation_cap_qualification")
-        need(self.b!=TARGET or verified_cap_bound(self.cut,qualification) is not None,"validation historical cap basis unavailable")
+        election=act.get("validation_accounting_policy")
+        if self.b==TARGET:validation_basis(self.cut,qualification,election)
+        else:need(election is None,"foreign branch accounting election")
         self.a=store.read_config_at(self.b,head,home+"approvals/"+plan+".json")
         need(digest(self.a)==approved_digest and self.a["source_commit"]==checked_out_source and self.a["reserve"]==budget.REQUEST_RESERVATION==RESERVE,"execution/authority source mismatch")
         self.budget=budget;self.out=Path(receipt_dir);self.slot_for_index=slot_for_index
         need(self.out.is_dir(),"receipt journal directory required")
-        self.head=transition(store,self.b,head,{"kind":"claim","plan":plan,"run":self.r,"approval":self.a,**({"cap_qualification":qualification} if self.b==TARGET else {})},self.cut,self.opening)
+        self.head=transition(store,self.b,head,{"kind":"claim","plan":plan,"run":self.r,"approval":self.a,**({"cap_qualification":qualification,**({"accounting_election":election} if election is not None else {})} if self.b==TARGET else {})},self.cut,self.opening)
         self.i=0;self.poisoned=False
 
     def retain(self,branch,h,event):

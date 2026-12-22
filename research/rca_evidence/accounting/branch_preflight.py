@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
-from branch_ledger import TARGET, verified_cap_bound, batch_id, REPO, binding, paths, oid, approval, digest, fold, legacy, need
+from branch_ledger import TARGET, validation_basis, batch_id, REPO, binding, paths, oid, approval, digest, fold, legacy, need
 
 
 def git(*args):
@@ -36,9 +36,11 @@ def preflight(repo,ref,attempt,actor,head,event):
     if mode=="live":
         need(oid(manifest["peer_genesis_commit"],40) and manifest["legacy_writer_retired"] is True,"two-branch cutover not approved")
         need(git("merge-base","--is-ancestor",a["source_commit"],base)==b"","source outside branch ancestry")
+        election=manifest.get("validation_accounting_policy")
         if branch==TARGET:
-            upper=verified_cap_bound(cut,manifest.get("validation_cap_qualification"));need(upper is not None,"validation historical cap basis unavailable")
-            need(upper+result["new_debit"]+a["reserve"]<=30_000_000,"remaining branch headroom inadequate")
+            cap_mode,opening_debit=validation_basis(cut,manifest.get("validation_cap_qualification"),election)
+            need(result["validation_accounting_mode"] in (None,cap_mode) and opening_debit+result["new_debit"]+a["reserve"]<=30_000_000,"remaining branch headroom inadequate or accounting basis changed")
+        else:need(election is None,"foreign branch accounting election")
         need(a["study_id"] not in old and req["plan"]==batch_id(branch,a["auth_id"],a["study_id"]),"legacy study or unbound batch identity")
         record=manifest["authorized_plans"][req["plan"]]
         need(record["approval_sha256"]==req["approval_sha256"] and record["auth_id"]==a["auth_id"] and record["authority"] in ("specific-owner-grant","existing-standing-scope") and oid(record["reviewed_authority_ref"],64),"no prior reviewed authority for live release")
