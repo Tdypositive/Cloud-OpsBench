@@ -71,7 +71,11 @@ class Views(unittest.TestCase):
         self.assertEqual(report["usage"]["missing"],1)
         self.assertEqual(report["results"]["events"]["cited_history"],1)
         self.assertEqual(report["results"]["expanded_to_events"]["missing_to_right"],1)
-        self.assertEqual(report["results"]["original_to_expanded"]["mean_case_delta"],0)
+        self.assertIsNone(report["results"]["original_to_expanded"]["mean_case_delta"])
+        comparison = report["results"]["expanded_to_events"]
+        self.assertEqual(comparison["all_slot_case_delta"], 1)
+        self.assertEqual(comparison["matched_changed"], 0)
+        self.assertIsNone(comparison["matched_case_delta"])
         for altered in (answer,dict(answer,prompt_sha256="unknown"),dict(answer,prompt_sha256=digest(self.a))):
             with self.assertRaises(ValueError):
                 summarize(rows,[answer,altered],judge)

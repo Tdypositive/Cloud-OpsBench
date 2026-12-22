@@ -46,6 +46,8 @@ def summarize(samples, replies, judge):
     bound, usage = bind(samples,replies)
     totals = defaultdict(Counter)
     paired = defaultdict(lambda:defaultdict(list))
+    matched = defaultdict(lambda:defaultdict(list))
+    comparable = {"right", "wrong", "abstain"}
     for row in samples:
         case = tuple(row["case"])
         original = "right" if judge(case,row["lead"]) else "wrong"
@@ -66,8 +68,28 @@ def summarize(samples, replies, judge):
                 totals[pair]["changed_inputs"] += 1
                 totals[pair]["changed_gain"] += a=="wrong" and b=="right"
                 totals[pair]["changed_harm"] += a=="right" and b=="wrong"
-            paired[pair][case].append(int(b=="right")-int(a=="right"))
+            delta = int(b=="right")-int(a=="right")
+            paired[pair][case].append(delta)
+            if a in comparable and b in comparable:
+                totals[pair]["matched"] += 1
+                if row["prompts"][ARMS.index(first)] != row["prompts"][ARMS.index(last)]:
+                    matched[pair][case].append(delta)
+                    totals[pair]["matched_changed"] += 1
+                    totals[pair]["matched_gain"] += delta == 1
+                    totals[pair]["matched_harm"] += delta == -1
+                    totals[pair]["matched_abstentions"] += "abstain" in (a, b)
+            else:
+                totals[pair]["unpaired"] += 1
     for pair, by_case in paired.items():
         totals[pair]["distinct_cases"] = len(by_case)
-        totals[pair]["mean_case_delta"] = mean(mean(values) for values in by_case.values())
+        # Keep the registered all-slot score separate from paired evidence.
+        totals[pair]["all_slot_case_delta"] = mean(mean(v) for v in by_case.values())
+        totals[pair]["mean_case_delta"] = (totals[pair]["all_slot_case_delta"]
+                                             if not totals[pair]["unpaired"] else None)
+        cases = matched[pair]
+        totals[pair]["matched_cases"] = len(cases)
+        totals[pair]["matched_case_delta"] = mean(mean(v) for v in cases.values()) if cases else None
+        for field in ("matched", "matched_changed", "unpaired", "matched_gain", "matched_harm",
+                      "matched_abstentions", "changed_inputs"):
+            totals[pair].setdefault(field, 0)
     return dict(usage=usage,results=dict(totals))
