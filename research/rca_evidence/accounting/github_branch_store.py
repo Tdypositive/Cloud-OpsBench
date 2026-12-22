@@ -9,6 +9,22 @@ from branch_ledger import REPO, canonical, need, oid, paths
 GQL = """mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid parents(first:1){nodes{oid}}}}}"""
 
 
+def rejection_kind(errors):
+    """Fixed categories only. Never log API messages, variables, or headers."""
+    allowed={"RATE_LIMITED","FORBIDDEN","UNPROCESSABLE","CONFLICT","UNAUTHORIZED",
+             "NOT_FOUND","INTERNAL","SERVICE_UNAVAILABLE","BAD_USER_INPUT","STALE_DATA"}
+    categories=set()
+    for error in errors if isinstance(errors,list) else []:
+        if not isinstance(error,dict):
+            continue
+        extra=error.get("extensions")
+        code=extra.get("code") if isinstance(extra,dict) else None
+        for value in (error.get("type"),code):
+            if isinstance(value,str) and value in allowed:
+                categories.add(value)
+    return ",".join(sorted(categories)) or "UNCLASSIFIED"
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kw):
         return None
@@ -51,7 +67,15 @@ class GitHubStore:
     def commit(self,branch,head,path,doc):
         self._target(branch,head,path)
         d=self._transport("POST","/graphql",{"query":GQL,"variables":{"input":{"branch":{"repositoryNameWithOwner":REPO,"branchName":branch},"expectedHeadOid":head,"message":{"headline":"Record branch-scoped experiment accounting"},"fileChanges":{"additions":[{"path":path,"contents":base64.b64encode(canonical(doc)).decode()}]}}}})
-        need(not d.get("errors"),"ref rejected; do not resend or retry")
+        if d.get("errors"):
+            # The phase matters: a rejected reservation occurs before dispatch.
+            events=doc.get("events") if isinstance(doc,dict) else None
+            last=events[-1] if isinstance(events,list) and events else {}
+            phase=last.get("kind") if isinstance(last,dict) else None
+            if phase not in ("claim","reserve","settle"):
+                phase="unknown"
+            need(False,"ref rejected; do not resend or retry [%s/%s]" %
+                 (phase,rejection_kind(d["errors"])))
         x=d["data"]["createCommitOnBranch"]["commit"]
         need(oid(x["oid"],40) and x["parents"]["nodes"]==[{"oid":head}],"unconfirmed commit parent")
         return x["oid"]

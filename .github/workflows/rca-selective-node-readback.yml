@@ -56,7 +56,7 @@ jobs:
         env:
           PYTHONPATH: research/rca_evidence/runtime:research/rca_evidence/accounting:research/rca_evidence/audits
         run: |
-          python -u ../control/research/rca_evidence/audits/score_native_event_pairs.py "$GITHUB_WORKSPACE/control" "$RUNNER_TEMP/v2-run" "$BATCH" "$SOURCE_RUN"
+          python -P -u ../control/research/rca_evidence/audits/score_native_event_pairs.py "$GITHUB_WORKSPACE/control" "$RUNNER_TEMP/v2-run" "$BATCH" "$SOURCE_RUN"
       - if: always()
         name: Remove plaintext
         run: rm -rf "$RUNNER_TEMP/v2-run" "$RUNNER_TEMP/v2.tar.gz"
