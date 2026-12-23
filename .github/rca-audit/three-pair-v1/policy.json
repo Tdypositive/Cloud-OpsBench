@@ -1,0 +1,87 @@
+{
+  "repository": "Tdypositive/Cloud-OpsBench",
+  "repository_id": 1476935458,
+  "actor_id": 150166460,
+  "branch": "research/rca-evidence-validation-2026-12-14",
+  "base_source": "faa30b8de9e259e332a65b97e1641c4b9f0711d4",
+  "source_workflow": ".github/workflows/rca-branch-accounting-v2.yml",
+  "source_workflow_id": 463606518,
+  "source_workflow_blob": "cd66d0acb27524397c2276058983ff0393155087",
+  "trigger_path": ".github/rca-audit/three-pair-v1/request.json",
+  "study": [
+    {
+      "ordinal": 1,
+      "run": 51287012194,
+      "artifact": 17644191277,
+      "archive_name": "branch-v2-encrypted-51287012194",
+      "size": 790951,
+      "digest": "sha256:3d61a4dd0c8fb93fb3c957e57b3f448ddd308460f559a58700b74a4080f175bf",
+      "run_head": "60af2a66abbb581625d52b1202fa672975ed648d",
+      "case": "boutique/codedefect/27",
+      "science_plan": "c0335f4af1521c6704240d4ad97c69bb8caab7d11b3bcbf83e787e1dbc888fb5",
+      "branch_plan": "ed2b3cb3176875aa32114e61bb7411d8d95bbbad10f2c62c8c03539b44a4807d",
+      "plan_blob": "16ac06fe2b784846fa3da32e4f25483648af254b",
+      "expected_calls": [
+        15,
+        13
+      ],
+      "live_blob": "3536c8ba8d9b50d88f616d32b37fde81fb68f68a",
+      "source_parent": "f15917dc15a1082fd375471e910dd4e9aa162f63",
+      "approval_sha256": "85dc767c3253829ddbce5bc523e07d89017fccbae09782fb1fe40e06f5ffaea9"
+    },
+    {
+      "ordinal": 2,
+      "run": 51289984856,
+      "artifact": 17645440104,
+      "archive_name": "branch-v2-encrypted-51289984856",
+      "size": 254380,
+      "digest": "sha256:bd1b4208bcfef1a2a25bffab988a7989e672edbc5bda2034ab95830f8be03ae4",
+      "run_head": "223f821306974c164fed9a62af67d0c85d507d25",
+      "case": "boutique/infrastructure/22",
+      "science_plan": "e9792ae0a03d6f64fe27097d47ffd02e5385bea570717620ccca4be24261489e",
+      "branch_plan": "eb478380215d57b61a747a32e673d956a54a95570e52dac5cc951ebf5613881c",
+      "plan_blob": "de0626ad04739a7362712e05fde2f9ea113ca1ae",
+      "expected_calls": [
+        7,
+        9
+      ],
+      "live_blob": "a002bfbbc16c88f91d355b5385d4437954c68595",
+      "source_parent": "46cf6584eeec0bbabd77273762cc6ae4266f24e8",
+      "approval_sha256": "7e3379adb9668613214b4d353fe81af8c965bc179e7077f082cacb2b963c0bff"
+    },
+    {
+      "ordinal": 3,
+      "run": 51292064205,
+      "artifact": 17644573883,
+      "archive_name": "branch-v2-encrypted-51292064205",
+      "size": 190902,
+      "digest": "sha256:9ba2cde935cf48447610dc0f378bc43bd89ca7439d1b125ac47359750dba290d",
+      "run_head": "9fe90ddf47c3f84266ef80ba4988496e1db25239",
+      "case": "boutique/startup/17",
+      "science_plan": "c4462a74483e4f6566c46164d6d4cb73d254fd13b6360b2015d816eace91c5e0",
+      "branch_plan": "1ec6065e1569295b4cd9681f98be47c01c24ac5668d00ca232df909e23a3e1ad",
+      "plan_blob": "21aeafb708e6e7f924e6a341f60e5e92b906dc7f",
+      "expected_calls": [
+        5,
+        5
+      ],
+      "live_blob": "6f6bcd7d6237a654b83f260c571bed40ed62dbb6",
+      "source_parent": "c17e36a1589bfedc0c4d45c2360d537601716913",
+      "approval_sha256": "557aed7fd9ad7508cf049917ac2364d75a196e9b7443397faa5edbc850f775d9"
+    }
+  ],
+  "install_base": "76d25fe076dec7bf25f1c0460d597e895b310edd",
+  "image": "docker.io/library/python@sha256:518f3ae28bcdfb56cdc13b4e00b3a39e4d3e89cfbeed2c3dc445705cf3a21672",
+  "image_id": "sha256:8ff0dad0288770cf81e040e10a2bfbad81a88cff439578603fa0810fe47ca8d2",
+  "dependencies": {
+    "branch_process_child.py": "c650b2687d170e0bf885a8728464ba6ea972cdb7",
+    "forward_process.py": "f203bf3e9c9b25b059b24ef13c351b34f8d5c3ce",
+    "scope_contrast.py": "6fdbf73133c0e6828a6c219548f0b9e99c9c1afb",
+    "scope_public.py": "a4083c354443514a34f8f09a2fe20d4f2ea83040"
+  },
+  "wheel": "https://files.pythonhosted.org/packages/71/60/917329f640924b18ff085ab889a11c763e0b573da888e8404ff486657602/pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+  "wheel_sha256": "b8bb0864c5a28024fac8a632c443c87c5aa6f215c0b126c449ae1a150412f31d",
+  "probe_path": ".github/rca-audit/three-pair-v1/probe.json",
+  "probe_title": "Audit: rehearse three-pair release",
+  "read_title": "Audit: review three registered pairs"
+}
