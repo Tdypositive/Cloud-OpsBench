@@ -26,7 +26,8 @@ def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,
         observer=None;audit_root=None;tag=(plan.get("registration_provenance") or {}).get("prospective_observer")
         eligible=a["kind"]=="native" and b==TARGET
         scope_requested=eligible and tag=="anonymous-current-scope-contrast-v2"
-        observe_requested=eligible and (tag=="anonymous-existing-record-counters-v1" or scope_requested)
+        yield_requested=eligible and tag=="anonymous-optional-prerequisite-v1"
+        observe_requested=eligible and (tag=="anonymous-existing-record-counters-v1" or scope_requested or yield_requested)
         if observe_requested:
             try:
                 import branch_process_supervisor as observer
@@ -47,7 +48,7 @@ def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,
                 except Exception:pass
             if a["kind"]=="native" and (Path(output)/"plan.json").is_file():
                 from branch_official_summary import after_workers
-                stats=(after_workers(code,output,plan["study"],dependency_path,components=True) if scope_requested
+                stats=(after_workers(code,output,plan["study"],dependency_path,components=True) if scope_requested or yield_requested
                        else after_workers(code,output,plan["study"],dependency_path))
                 print(json.dumps({"native_official_summary":stats},sort_keys=True),flush=True)
         if a["kind"]=="native":need(stats["status"]=="summary-complete","official score unavailable; preserve new archive and planned denominator")

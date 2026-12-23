@@ -39,11 +39,13 @@ def readfd(fd,size=None,stdin_limit=8192):
     return b"".join(chunks)
 def parse(raw):return json.loads(raw,object_pairs_hook=f.unique_json,parse_constant=invalid)
 def invalid(*a):raise ValueError()
-def project(k,x,scope=False):
+def project(k,x,scope=False,yielding=False):
     if k=="trace":
         fields=("step_id","action_type","action_name","action_input","observation","error","prompt","raw_model_output")
         if scope:fields+=("final_answer",)
+        if yielding:fields+=("input_tokens","output_tokens")
         out={"case_id":x["case_id"],"metadata":{"model_name":x["metadata"]["model_name"]},"steps":[{y:s[y] for y in fields if y in s} for s in x["steps"]]}
+        if yielding and "stop_reason" in x:out["stop_reason"]=x["stop_reason"]
         if scope:out.update({k:x[k] for k in ("stop_reason","final_answer") if k in x})
         return out
     if k=="execution":return {y:x[y] for y in ("plan_id","arm","cdea","asrs","fixture")}
@@ -53,15 +55,31 @@ def project(k,x,scope=False):
         if z["cdea"]:
             e=x["online_evidence"];z["online_evidence"]={"state":{k:e["state"][k] for k in ("E","A")},"frames":[{"prefix":y["prefix"]} for y in e["frames"]]}
             if e.get("semantic_shadow") is not None:z["online_evidence"]["semantic_shadow"]={"frames":e["semantic_shadow"].get("frames")}
+        if yielding:z["status"]=x.get("status")
+        if yielding and z["cdea"]:
+            ol=z["online_evidence"]
+            for fr,source in zip(ol["frames"],e["frames"],strict=True):fr.update({k:source[k] for k in ("projection","mode","synthesis_handoff") if k in source})
+            vals=e.get("interventions")
+            if type(vals)is list:ol["interventions"]=[{k:y[k] for k in ("mode","tier","reason","witnesses","request_step","tool_calls_before","tool_calls_after") if k in y} if type(y)is dict else None for y in vals]
         return z
+    if k=="requests" and yielding:
+        q={y:x[y] for y in ("round","status","model","prompt","prompt_sha256","text","response_id") if y in x}
+        u=x.get("usage");u=u if type(u)is dict else {}
+        # Only named numeric worker SDK fields. Unknown, malformed or omitted is never zero.
+        num=lambda t:t if type(t)is int and 0<=t<=2147483647 else None
+        v={k:num(u.get(k)) for k in ("prompt_tokens","completion_tokens","total_tokens")}
+        for k,n in (("completion_tokens_details","reasoning_tokens"),("prompt_tokens_details","cached_tokens")):
+            obj=u.get(k);v[k]={n:num(obj.get(n))} if type(obj)is dict else {}
+        q["usage"]=v;return q
     if k=="requests":return {y:x[y] for y in ("round","status","model","prompt","prompt_sha256","text") if y in x}
     if k=="advice":return [{y:s[y] for y in ("status","read") if y in s} for s in x]
     return x
 def run():
     if set(os.environ)-{"LC_CTYPE"}:raise ValueError()
     scope=sys.argv[1:]==["--scope-contrast-v2"]
-    if sys.argv[1:] and not scope:raise ValueError()
-    if scope:
+    yielding=sys.argv[1:]==["--yield-prerequisite-v1"]
+    if sys.argv[1:] and not (scope or yielding):raise ValueError()
+    if scope or yielding:
         # -I -S: no .pth scripts, remote modules, environment paths or user packages.
         # Preload only the existing workflow-pinned dependency from this interpreter.
         # No arm record, plan or caller payload has been opened at this point.
@@ -71,20 +89,24 @@ def run():
         y=module_from_spec(spec);sys.modules["yaml"]=y;spec.loader.exec_module(y)
         if y.__version__!="6.0.3":raise ValueError()
         import scope_contrast
+        if yielding:import yield_probe
     limit();spec=parse(readfd(0,stdin_limit=32768 if scope else 8192));case=spec["case"];states={(case,a):v for a,v in spec["states"].items()};blobs={}
     for arm,allow in spec["input"].items():
         d={}
         try:
             for k,(fd,size) in allow.items():
                 raw=readfd(fd,size)
-                if k=="requests":d[k]=[project(k,parse(line),scope) for line in raw.splitlines() if line.strip()]
-                else:d[k]=project(k,parse(raw),scope)
+                if k=="requests":d[k]=[project(k,parse(line),scope,yielding) for line in raw.splitlines() if line.strip()]
+                else:d[k]=project(k,parse(raw),scope,yielding)
         except Exception:d={}
         blobs[(case,arm)]=d
     x=f.summarize(spec["plan"],[case],states,blobs,spec["model"])
     if scope:
         try:x["scope_contrast"]=scope_contrast.summarize(spec["plan"],[case],states,blobs,spec["model"],x,source_files=spec["source_files"])
         except Exception:x["scope_contrast"]={"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
+    if yielding:
+        try:x["yield_prerequisite"]=yield_probe.summarize(spec["plan"],case,states,blobs,spec["model"])
+        except Exception:x["yield_prerequisite"]=yield_probe.blank()
     out=json.dumps(x,sort_keys=True,separators=(",",":")).encode()
     if len(out)>16384:raise ValueError()
     if os.write(1,out)!=len(out):raise ValueError()

@@ -2,6 +2,7 @@
 import contextlib, hashlib, json, os, re, stat, subprocess, sys
 from pathlib import Path
 OPT="anonymous-existing-record-counters-v1"
+YIELD_OPT="anonymous-optional-prerequisite-v1"
 SCOPE_OPT="anonymous-current-scope-contrast-v2"
 FLAGS=os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
 COMMON={"trace":"trace.json","execution":"execution.json","result":"result.json","requests":"model.jsonl"}
@@ -16,7 +17,7 @@ def fallback():
     return {"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
 def eligible(wrap):
     p=wrap.get("registration_provenance",{})
-    return wrap.get("kind")=="native" and p.get("prospective_observer") in (OPT,SCOPE_OPT)
+    return wrap.get("kind")=="native" and p.get("prospective_observer") in (OPT,SCOPE_OPT,YIELD_OPT)
 def fresh(output):
     """The original workflow creates a private empty run directory before entering the live command."""
     fd=None
@@ -37,6 +38,7 @@ def after(rootfd,wrap,output):
     finally:os.close(rootfd)
 def _after(rootfd,wrap):
     scope=(wrap.get("registration_provenance") or {}).get("prospective_observer")==SCOPE_OPT
+    yielding=(wrap.get("registration_provenance") or {}).get("prospective_observer")==YIELD_OPT
     science=wrap["study"];rows=science["assignments"];need(len(rows)==1);row=rows[0]
     case=row["case"];parts=case.split("/");arms=tuple(row["arms"])
     need(re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case) and set(arms)=={"native_baseline","native_cdea"} and len(arms)==2 and science["stateful_cdea"] is True)
@@ -83,12 +85,13 @@ def _after(rootfd,wrap):
             need(len(json.dumps(spec).encode())<=32768)
         # No regular output file. Only an anonymous, size-capped stdout and strictly numbered read-only descriptors.
         out=os.memfd_create("aggregate",os.MFD_CLOEXEC);keep.callback(os.close,out)
-        proc=run_detached([sys.executable,"-I","-B","-S",str(Path(__file__).with_name("branch_process_child.py").resolve())]+(["--scope-contrast-v2"] if scope else []),input=json.dumps(spec).encode(),env=env,cwd="/",stdout=out,stderr=subprocess.DEVNULL,pass_fds=tuple(faces),close_fds=True,timeout=18)
+        proc=run_detached([sys.executable,"-I","-B","-S",str(Path(__file__).with_name("branch_process_child.py").resolve())]+(["--scope-contrast-v2"] if scope else ["--yield-prerequisite-v1"] if yielding else []),input=json.dumps(spec).encode(),env=env,cwd="/",stdout=out,stderr=subprocess.DEVNULL,pass_fds=tuple(faces),close_fds=True,timeout=18)
         need(proc.returncode==0 and 0<os.fstat(out).st_size<=MAXOUT);data=os.pread(out,MAXOUT,0)
         from forward_public import validate_public
         obj=json.loads(data,object_pairs_hook=_unique)
         states={(case,a):state[a] for a in arms}
         extra=obj.pop("scope_contrast",None) if scope else None
+        y=obj.pop("yield_prerequisite",None) if yielding else None
         checked=validate_public(obj,[case],states)
         need(checked is True or checked==obj)
         if scope:
@@ -97,6 +100,11 @@ def _after(rootfd,wrap):
                 need(validate_scope(extra,[case],states) is True)
             except Exception:extra={"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
             obj["scope_contrast"]=extra
+        if yielding:
+            from yield_public import blank,validate
+            try:need(validate(y) is True)
+            except Exception:y=blank()
+            obj["yield_prerequisite"]=y
         return obj
 def _unique(pairs):
     out={}
