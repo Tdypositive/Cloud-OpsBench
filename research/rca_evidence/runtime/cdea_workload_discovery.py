@@ -91,14 +91,22 @@ def workload_discovery(ledger,registry,remaining,*,deferred_performance_targets=
             continue
         info={}
         discover_pod_checks(ledger,app,info)
-        for offer in info.get("graded_binding_next_checks",()):
+        offers = info.get("graded_binding_next_checks", ())
+        additional_refs = ()
+        if not offers:
+            # Only this CDEA Service discovery path can revive a query target.
+            from cdea_pod_inventory_views import congruent_pod_check
+            item, additional_refs = congruent_pod_check(ledger, app)
+            if item is not None:
+                offers = (item,)
+        for offer in offers:
             _,allowed=select_check([offer],ledger,registry)
             if not allowed:
                 continue
             args=validated_arguments(offer["tool"],offer["arguments"],registry,ns)
             if args is not None:
                 check=Check("service_workload_discovery",offer["tool"],args)
-                result.setdefault(check.signature,(check,set()))[1].update((ref,offer["basis"]))
+                result.setdefault(check.signature,(check,set()))[1].update((ref, offer["basis"], *additional_refs))
 
     context=performance_context(ledger)
     if context["status"]!="observed_aggregate" or context["source_conflicts"]:
