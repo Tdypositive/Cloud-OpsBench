@@ -231,7 +231,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                             # Yield only defers optional acquisition this turn. The
                             # per-question clocks, not a global yield, decide what is stale.
                             prompt+=ledger.project(acquisition,agent.remaining,progress.stalled_questions(),
-                                                   request_step=state.current_step+1,visible_refs=visible.keys())
+                                                   request_step=state.current_step+1,visible_refs=visible.keys(),
+                                                   intervention=intervention if reason is None and acquired is None else None,
+                                                   previous_prompt=getattr(state.history[-1],"prompt",None) if state.history else None)
                         else:
                             prompt+=question_guidance
                         from cdea_prompt_context import render_cdea_context

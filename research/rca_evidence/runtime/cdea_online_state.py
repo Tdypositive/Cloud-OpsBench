@@ -95,6 +95,7 @@ class OnlineLedger(EvidenceLedger):
                           G=[], V={}, P=None, comparisons=[], conflicts=[],
                           candidate_sets=dict(policy=CANDIDATE_SET_POLICY,sets=[],coverage="unknown",exclusion="not_inferred"))
         self.previous_request = 0
+        self.previous_rendered_prerequisites = None
         self.delivered_creation_chains = set()
         self.delivered_source_effect_contrasts = set()
         self.last_matrix_inputs = set()
@@ -250,7 +251,7 @@ class OnlineLedger(EvidenceLedger):
         if self.tentative.proposals:
             self.state["semantic"] = semantic
 
-    def project(self, acquisition, remaining_models, stalled, *, request_step=None, visible_refs=None):
+    def project(self, acquisition, remaining_models, stalled, *, request_step=None, visible_refs=None, intervention=None, previous_prompt=None):
         """Recheck capability on each request. Never freeze a tool or a candidate."""
         tools = acquisition.tools.remaining
         comparisons = diagnostic_questions(self, acquisition.registry)
@@ -266,6 +267,15 @@ class OnlineLedger(EvidenceLedger):
             mode = "conditional_offer"
         else:
             mode = "pause_unchanged"
+        # append() reconstructs C. A separate one-request delivery bookmark
+        # survives reassessment without treating a computed plan as delivered.
+        previous=()
+        prior=self.previous_rendered_prerequisites
+        if (prior and request_step==prior[0]+1 and isinstance(previous_prompt,str) and self.frames
+                and previous_prompt.count(self.frames[-1]["projection"])==1):
+            previous=prior[1]
+        self.previous_rendered_prerequisites=None
+        offered_keys=()
         self.state["C"] = dict(mode=mode, frontier=view,
                                registered=sorted(acquisition.registry))
         self.state["comparisons"] = comparisons
@@ -417,11 +427,23 @@ class OnlineLedger(EvidenceLedger):
                                             self.delivered_synthesis, facts=self.state["F"])
             if handoff is not None:
                 summary["synthesis_handoff"] = handoff
+            if handoff is None and mode=="monitor" and intervention and intervention.get("mode")=="yield":
+                from cdea_yield_context import optional_prerequisite
+                offered=optional_prerequisite(self,acquisition,intervention,recent,visible_refs,previous)
+                if offered is not None:
+                    summary["optional_prerequisite"],key=offered
+                    offered_keys=(key,)
             body = MARKER + json.dumps(summary, separators=(",",":"))
             if handoff is not None:
                 body += "\n" + PAUSE
             elif mode in ("material_offer","conditional_offer"):
-                body += acquisition.recovery_frontier()
+                rendered=acquisition.recovery_frontier()
+                body += rendered
+                if mode=="material_offer" and request_step is not None:
+                    from cdea_yield_context import displayed_bindings
+                    offered_keys=displayed_bindings(acquisition,view,rendered)
+        if offered_keys and type(request_step) is int:
+            self.previous_rendered_prerequisites=(request_step,offered_keys)
         self.frames.append(dict(prefix=len(self.entries), mode=mode, projection=body,
                                 remaining_tools=tools, remaining_models=remaining_models,
                                 synthesis_handoff=handoff is not None,
