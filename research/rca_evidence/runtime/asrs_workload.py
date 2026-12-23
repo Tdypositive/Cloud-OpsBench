@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from asrs_decision import Candidate, Finding
 from asrs_competitors import exclusion
 from asrs_service_read_equivalence import same_service_route_read
-from observation_helpers import field, named, label_map
+from observation_helpers import service_arguments, field, named, label_map
 from evidence_ledger import deployment_manifest
 from asrs_scheduling import observed_rows, descriptions, same_read, check
 
@@ -119,7 +119,7 @@ def discover_pod_checks(ledger, app, info, *, additional_read_anchors=()):
                     and not args.get("name") and not args.get("label_selector")
                     and app in table_rows(raw, ["NAME", "READY"])):
                 refs.append(e["step"])
-            elif (e["tool"] == "DescribeResource" and resource_type(args) in {"service","services","svc"}
+            elif (e["tool"] == "DescribeResource" and service_arguments(args).get("resource_type") == "services"
                   and args.get("name") == app and named(raw, ns, app)):
                 refs.append(e["step"])
         if refs:
@@ -314,7 +314,7 @@ def service_conditions(ledger, proposal):
     rows = observed_rows(ledger)
     ns = ledger.namespace
     services = [ (e["step"], raw) for e, raw in rows
-                if e["tool"] == "DescribeResource" and e["args"].get("resource_type") in {"service", "services", "svc"}
+                if e["tool"] == "DescribeResource" and service_arguments(e["args"]).get("resource_type") == "services"
                 and e["args"].get("namespace") == ns and e["args"].get("name") == app]
     service_ref, service = same_service_route_read(services, ns, app)
     if len(services) > 1 and service is None:

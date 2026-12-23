@@ -408,13 +408,13 @@ def observed_proposals(ledger, *, observable=False):
     The same validators still have to bind and verify every candidate.
     """
     from asrs_scheduling import observed_rows
-    from observation_helpers import named, resource_type
+    from observation_helpers import service_arguments, named, resource_type
     identities = set()
     ns = ledger.namespace
     rows = observed_rows(ledger)
     services = {e["args"].get("name") for e, raw in rows
                 if e["tool"] == "DescribeResource" and e["args"].get("namespace") == ns
-                and e["args"].get("resource_type") in {"service", "services", "svc"}
+                and service_arguments(e["args"]).get("resource_type") == "services"
                 and named(raw, ns, e["args"].get("name"))}
     for ref, pod in ledger.facts("pod"):
         app = (pod.get("labels") or {}).get("app")

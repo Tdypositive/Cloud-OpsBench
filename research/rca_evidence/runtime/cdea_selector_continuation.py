@@ -6,7 +6,7 @@ Pod ownership, actual route failure, or a stopping decision.
 import re
 from asrs_workload import ready_pod, service_inventory_refs
 from cdea_selector_context import _field, _labels, _template, selector_context
-from observation_helpers import RESOURCE_NAME, inventory, action_key
+from observation_helpers import RESOURCE_NAME, inventory, action_key, service_arguments
 from cdea_actions import validated_arguments
 
 
@@ -31,9 +31,9 @@ def finish(acquisition, read, remaining_models):
         return dict(resource_type=kind,namespace=ns,name=name)
     if (not isinstance(app,str) or svc["step"]<=0 or dep["step"]>=0 or
         svc["tool"]!=dep["tool"] or dep["tool"]!="DescribeResource" or
-        svc["args"]!=same("services",app) or dep["args"]!=same("deployments",app) or
+        service_arguments(svc["args"])!=same("services",app) or dep["args"]!=same("deployments",app) or
         {svc["step"],dep["step"]}-observed() or
-        any(sum(e["tool"]=="DescribeResource" and e["args"]==a for e in l.entries)!=1
+        any(sum(e["tool"]=="DescribeResource" and service_arguments(e["args"])==service_arguments(a) for e in l.entries)!=1
             for a in (svc["args"],dep["args"]))):
         return stop("service_deployment_prefix_not_exact")
     hints=selector_context(l,[dict(ref=dep["step"],tool=dep["tool"],effect={"outcome":"comparison_input_change"})],observed())

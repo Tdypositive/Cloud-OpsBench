@@ -11,7 +11,7 @@ from asrs_performance import performance_context
 from asrs_scheduling import observed_rows, descriptions, same_read
 from asrs_workload import discover_pod_checks, bound_pod, app_pods
 from cdea_actions import Check, select_check, validated_arguments
-from observation_helpers import named, resource_type, rows as table_rows, RESOURCE_NAME
+from observation_helpers import service_arguments, named, resource_type, rows as table_rows, RESOURCE_NAME
 
 PERFORMANCE_CONTEXT_KINDS=frozenset({
     "cpu_throttling_summary","service_cpu_rate","service_latency",
@@ -80,11 +80,11 @@ def workload_discovery(ledger,registry,remaining,*,deferred_performance_targets=
     result={}
     service_names={e["args"].get("name") for e,raw in rows
         if e["tool"]=="DescribeResource" and e["args"].get("namespace")==ns
-        and resource_type(e["args"]) in {"service","services","svc"}
+        and service_arguments(e["args"]).get("resource_type") == "services"
         and named(raw,ns,e["args"].get("name"))}
     for app in sorted(n for n in service_names if isinstance(n,str) and re.fullmatch(RESOURCE_NAME,n)):
         service_reads=[(e["step"],raw) for e,raw in rows if e["tool"]=="DescribeResource"
-            and resource_type(e["args"]) in {"service","services","svc"}
+            and service_arguments(e["args"]).get("resource_type") == "services"
             and e["args"].get("namespace")==ns and e["args"].get("name")==app]
         ref,raw=same_read(service_reads)
         if raw is None or app_pods(ledger,app,state="Running"):

@@ -1,6 +1,6 @@
 """Optional comparison of displayed configuration, without inferring Pod ownership."""
 import re
-from observation_helpers import RESOURCE_NAME, resource_type
+from observation_helpers import service_arguments, RESOURCE_NAME, resource_type
 
 
 def _labels(text):
@@ -56,9 +56,7 @@ def selector_context(ledger, recent, observed):
         if (entry["step"] not in observed or entry["tool"] != "DescribeResource"
                 or args.get("namespace") != ledger.namespace):
             continue
-        kind = resource_type(args)
-        if kind in {"svc","service"}:
-            kind = "services"
+        kind = resource_type(service_arguments(args))
         name = args.get("name")
         if kind not in {"services","deployments"} or not isinstance(name,str) or not re.fullmatch(RESOURCE_NAME,name):
             continue

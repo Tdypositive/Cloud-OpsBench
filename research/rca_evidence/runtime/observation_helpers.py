@@ -26,6 +26,14 @@ def resource_type(arguments):
     return ALIASES.get(value, value) if isinstance(value, str) else None
 
 
+def service_arguments(arguments):
+    """Service-only semantic view; native argument spellings and receipts remain untouched."""
+    value = arguments.get("resource_type")
+    if isinstance(value, str) and value.lower() in {"svc", "service", "services"}:
+        return arguments | {"resource_type": "services"}
+    return arguments
+
+
 def action_key(tool, arguments):
     # The native tools accept both singular and plural kind names.
     return tool, json.dumps(arguments | {"resource_type": resource_type(arguments)}, sort_keys=True)
