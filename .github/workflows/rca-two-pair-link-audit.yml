@@ -1,0 +1,97 @@
+name: Read-only fixed two-pair native binding follow-up
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths: [.github/rca-audit/two-pair-link-audit-v2/probe.json, .github/rca-audit/two-pair-link-audit-v2/request.json]
+permissions: {}
+concurrency:
+  group: restricted-two-pair-native-link-12-14-once
+  cancel-in-progress: false
+jobs:
+  rehearsal:
+    if: >-
+      ${{ github.repository_id == '1476935458' && github.actor_id == '150166460' && github.ref == 'refs/heads/research/rca-evidence-validation-2026-12-14' && github.run_attempt == 1 && !github.event.forced && !github.event.deleted && !github.event.created && github.event.head_commit.message == 'Audit: rehearse two-pair native binding review' }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout only the reviewed audit controller
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 4
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/rca-audit/two-pair-link-audit-v2/
+            /.github/rca-audit/three-pair-v1/archive_inner.py
+            /.github/rca-audit/three-pair-v1/declared_evidence.py
+            /.github/rca-audit/three-pair-v1/guard.py
+            /.github/rca-audit/three-pair-v1/request_cost.py
+            /.github/rca-audit/three-pair-v1/request_cost_bridge.py
+            /.github/rca-audit/three-pair-v1/step_public.py
+            /.github/rca-audit/three-pair-v1/step_route.py
+            /.github/rca-audit/three-pair-v1/synthetic_archive.py
+      - name: Prove the isolated source-link audit
+        if: runner.debug != '1'
+        env:
+          GH_READ: ${{ github.token }}
+        run: python3 -I -B .github/rca-audit/two-pair-link-audit-v2/host.py prepare
+      - name: Discard run-local material
+        if: always()
+        shell: bash
+        run: |
+          set -eu
+          for mode in probe read publish; do docker rm -f "twopair-${GITHUB_RUN_ID}-$mode" >/dev/null 2>&1 || true; done
+          root="${RUNNER_TEMP:?}/fixed-two-pair-link-audit"
+          if test -d "$root"; then chmod -R u+rwX -- "$root"; rm -rf -- "$root"; fi
+  two_archives:
+    if: >-
+      ${{ github.repository_id == '1476935458' && github.actor_id == '150166460' && github.ref == 'refs/heads/research/rca-evidence-validation-2026-12-14' && github.run_attempt == 1 && !github.event.forced && !github.event.deleted && !github.event.created && github.event.head_commit.message == 'Audit: review two fixed native binding pairs' }}
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout only the reviewed audit controller
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 4
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/rca-audit/two-pair-link-audit-v2/
+            /.github/rca-audit/three-pair-v1/archive_inner.py
+            /.github/rca-audit/three-pair-v1/declared_evidence.py
+            /.github/rca-audit/three-pair-v1/guard.py
+            /.github/rca-audit/three-pair-v1/request_cost.py
+            /.github/rca-audit/three-pair-v1/request_cost_bridge.py
+            /.github/rca-audit/three-pair-v1/step_public.py
+            /.github/rca-audit/three-pair-v1/step_route.py
+            /.github/rca-audit/three-pair-v1/synthetic_archive.py
+      - name: Verify trigger and run isolated synthetic audit
+        if: runner.debug != '1'
+        env:
+          GH_READ: ${{ github.token }}
+        run: python3 -I -B .github/rca-audit/two-pair-link-audit-v2/host.py prepare
+      - name: Match registered origins and fetch only the two approved encrypted objects
+        if: success() && runner.debug != '1'
+        env:
+          GH_READ: ${{ github.token }}
+        run: python3 -I -B .github/rca-audit/two-pair-link-audit-v2/host.py fetch
+      - name: Restricted offline computation and validated anonymous summary
+        if: success() && runner.debug != '1'
+        env:
+          AUDIT_PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: python3 -I -B .github/rca-audit/two-pair-link-audit-v2/host.py report
+      - name: Discard run-local material
+        if: always()
+        shell: bash
+        run: |
+          set -eu
+          for mode in probe read publish; do docker rm -f "twopair-${GITHUB_RUN_ID}-$mode" >/dev/null 2>&1 || true; done
+          root="${RUNNER_TEMP:?}/fixed-two-pair-link-audit"
+          if test -d "$root"; then chmod -R u+rwX -- "$root"; rm -rf -- "$root"; fi
