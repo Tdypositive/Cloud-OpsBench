@@ -18,6 +18,11 @@ ALIASES = {
 
 def resource_type(arguments):
     value = arguments.get("resource_type")
+    # Native GetResources (both schemas) and DescribeResource case-fold
+    # precisely these Pod aliases. Keep the wire spelling in the receipt;
+    # do not trim whitespace, map unknown kinds or alter the object name.
+    if isinstance(value, str) and value.lower() in {"po", "pod", "pods"}:
+        return "pods"
     return ALIASES.get(value, value) if isinstance(value, str) else None
 
 
