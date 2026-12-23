@@ -54,18 +54,21 @@ def aggregate(plan,result,state):
         pairs[bucket]+=1
     return dict(status="summary-complete",planned_diagnoses=len(keys),planned_pairs=sum(pairs.values()),arms=arms,pairs=pairs)
 
-def after_workers(code,output,plan,dependency_path=None):
+def after_workers(code,output,plan,dependency_path=None,*,components=False):
     # Do not inherit provider/ledger/Actions tokens or leak any evaluator stdout, even on failure.
     output=Path(output).resolve();code=Path(code).resolve()
     state=states(plan,output);fallback=unavailable(plan,state)
+    if components:
+        fallback["official_top1"]={a:dict(CA=None,FA=None,JRA=None) for a in ARMS}
     if not (output/"plan.json").is_file():return fallback
     try:
         if json.loads((output/"plan.json").read_bytes())!=plan:return fallback
         env={"PATH":os.environ["PATH"],"HOME":str(output),"PYTHONNOUSERSITE":"1","PYTHONDONTWRITEBYTECODE":"1"}
         if dependency_path:env["PYTHONPATH"]=str(dependency_path)
-        res=subprocess.run([sys.executable,"-P",str(Path(__file__).resolve()),str(code),str(output)],env=env,capture_output=True,timeout=180)
+        res=subprocess.run([sys.executable,"-P",str(Path(__file__).resolve()),str(code),str(output)]+(["--official-top1"] if components else []),env=env,capture_output=True,timeout=180)
         if res.returncode:return fallback
         x=json.loads(res.stdout)
+        top=x.pop("official_top1",None) if components else None
         # Only allow fixed keys/counters across the scorer boundary. No case, label, free text, or trace.
         if set(x)!={"status","planned_diagnoses","planned_pairs","arms","pairs"} or x["status"]!="summary-complete" or set(x["pairs"])!=PAIRS:return fallback
         keys=planned(plan);arms={k[1] for k in keys}
@@ -76,11 +79,20 @@ def after_workers(code,output,plan,dependency_path=None):
             if set(d)!=BUCKETS|{"planned","official_scored","official_correct"} or not counts(d):return fallback
             if d["planned"]!=sum(k[1]==arm for k in keys) or sum(d[k] for k in BUCKETS)!=d["planned"]:return fallback
             if d["official_scored"]!=d["planned"]-d["unstarted"]-d["capped_before_send"]-d["interrupted"]-d["completed_unscored"] or d["official_correct"]!=d["correct_accept"]:return fallback
+        if components:
+            try:
+                from branch_top1_projection import validated
+                bits=validated(top,x)
+            except Exception:
+                bits={arm:dict(CA=None,FA=None,JRA=m["official_correct"] if m["planned"]==m["official_scored"]==1 else None) for arm,m in x["arms"].items()}
+            x["official_top1"]=bits
         return x
     except (ValueError,OSError,TypeError,KeyError,subprocess.SubprocessError):return fallback
 
 if __name__=="__main__":
-    code,output=map(Path,sys.argv[1:]);sys.path.insert(0,str(code/"research/rca_evidence/runtime"))
+    components=sys.argv[3:]==["--official-top1"]
+    if sys.argv[3:] and not components:raise ValueError("unrecognized option")
+    code,output=map(Path,sys.argv[1:3]);sys.path.insert(0,str(code/"research/rca_evidence/runtime"))
     import socket
     def denied(*a,**k):raise PermissionError("offline evaluator")
     socket.socket.connect=denied;socket.socket.connect_ex=denied
@@ -97,5 +109,12 @@ if __name__=="__main__":
                 source=native.arm_path(output,case,arm);dest=native.arm_path(view,case,arm)
                 if not source.resolve().is_relative_to(output.resolve()):raise ValueError("foreign trace")
                 dest.parent.mkdir(parents=True,exist_ok=True);dest.symlink_to(source,target_is_directory=True)
-            public=aggregate(plan,native.score(code,view),st)
+            result=native.score(code,view);public=aggregate(plan,result,st)
+            if components:
+                # The same score run; never relay labels, details, drafts, or evaluator text.
+                try:
+                    sys.path.insert(0,str(Path(__file__).resolve().parent))
+                    from branch_top1_projection import from_result
+                    public["official_top1"]=from_result(plan,result,public)
+                except Exception:pass  # Preserve original verification/official JRA even if optional metrics fail.
     print(json.dumps(public,sort_keys=True))

@@ -27,9 +27,9 @@ def limit():
         try:operation()
         except PermissionError:continue
         raise ValueError()
-def readfd(fd,size=None):
+def readfd(fd,size=None,stdin_limit=8192):
     if size is not None and not (type(fd)is int and fd>2 and type(size)is int and 0<size<=24<<20):raise ValueError()
-    limit=size if size is not None else 8192
+    limit=size if size is not None else stdin_limit
     chunks=[];n=0
     while n<=limit:
         buf=os.read(fd,min(65536,limit+1-n))
@@ -39,13 +39,17 @@ def readfd(fd,size=None):
     return b"".join(chunks)
 def parse(raw):return json.loads(raw,object_pairs_hook=f.unique_json,parse_constant=invalid)
 def invalid(*a):raise ValueError()
-def project(k,x):
+def project(k,x,scope=False):
     if k=="trace":
         fields=("step_id","action_type","action_name","action_input","observation","error","prompt","raw_model_output")
-        return {"case_id":x["case_id"],"metadata":{"model_name":x["metadata"]["model_name"]},"steps":[{y:s[y] for y in fields if y in s} for s in x["steps"]]}
+        if scope:fields+=("final_answer",)
+        out={"case_id":x["case_id"],"metadata":{"model_name":x["metadata"]["model_name"]},"steps":[{y:s[y] for y in fields if y in s} for s in x["steps"]]}
+        if scope:out.update({k:x[k] for k in ("stop_reason","final_answer") if k in x})
+        return out
     if k=="execution":return {y:x[y] for y in ("plan_id","arm","cdea","asrs","fixture")}
     if k=="result":
         z={y:x[y] for y in ("case","asrs","cdea","model_calls","tools")}
+        if scope:z.update({k:x[k] for k in ("status","predictions") if k in x})
         if z["cdea"]:
             e=x["online_evidence"];z["online_evidence"]={"state":{k:e["state"][k] for k in ("E","A")},"frames":[{"prefix":y["prefix"]} for y in e["frames"]]}
             if e.get("semantic_shadow") is not None:z["online_evidence"]["semantic_shadow"]={"frames":e["semantic_shadow"].get("frames")}
@@ -55,17 +59,32 @@ def project(k,x):
     return x
 def run():
     if set(os.environ)-{"LC_CTYPE"}:raise ValueError()
-    limit();spec=parse(readfd(0));case=spec["case"];states={(case,a):v for a,v in spec["states"].items()};blobs={}
+    scope=sys.argv[1:]==["--scope-contrast-v2"]
+    if sys.argv[1:] and not scope:raise ValueError()
+    if scope:
+        # -I -S: no .pth scripts, remote modules, environment paths or user packages.
+        # Preload only the existing workflow-pinned dependency from this interpreter.
+        # No arm record, plan or caller payload has been opened at this point.
+        from importlib.util import module_from_spec,spec_from_file_location
+        pkg=Path(sys.executable).parent.parent/"lib"/("python%d.%d"%sys.version_info[:2])/"site-packages"/"yaml"
+        spec=spec_from_file_location("yaml",pkg/"__init__.py",submodule_search_locations=[str(pkg)])
+        y=module_from_spec(spec);sys.modules["yaml"]=y;spec.loader.exec_module(y)
+        if y.__version__!="6.0.3":raise ValueError()
+        import scope_contrast
+    limit();spec=parse(readfd(0,stdin_limit=32768 if scope else 8192));case=spec["case"];states={(case,a):v for a,v in spec["states"].items()};blobs={}
     for arm,allow in spec["input"].items():
         d={}
         try:
             for k,(fd,size) in allow.items():
                 raw=readfd(fd,size)
-                if k=="requests":d[k]=[project(k,parse(line)) for line in raw.splitlines() if line.strip()]
-                else:d[k]=project(k,parse(raw))
+                if k=="requests":d[k]=[project(k,parse(line),scope) for line in raw.splitlines() if line.strip()]
+                else:d[k]=project(k,parse(raw),scope)
         except Exception:d={}
         blobs[(case,arm)]=d
     x=f.summarize(spec["plan"],[case],states,blobs,spec["model"])
+    if scope:
+        try:x["scope_contrast"]=scope_contrast.summarize(spec["plan"],[case],states,blobs,spec["model"],x,source_files=spec["source_files"])
+        except Exception:x["scope_contrast"]={"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
     out=json.dumps(x,sort_keys=True,separators=(",",":")).encode()
     if len(out)>16384:raise ValueError()
     if os.write(1,out)!=len(out):raise ValueError()
