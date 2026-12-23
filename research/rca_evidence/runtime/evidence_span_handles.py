@@ -41,6 +41,30 @@ def _span(ref, entry, raw, start, end):
                        observation_sha256=entry["observation_sha256"],tool=entry["tool"],arguments=entry["args"])
 
 
+_PLAIN_LIST_HEADERS = {
+    ("NAME","READY","STATUS","RESTARTS","AGE"),
+    ("NAME","TYPE","CLUSTER-IP","EXTERNAL-IP","PORT(S)","AGE"),
+    ("NAME","READY","UP-TO-DATE","AVAILABLE","AGE"),
+    ("NAME","DESIRED","CURRENT","READY","AGE"),
+    ("NAME","STATUS","ROLES","AGE","VERSION"),
+}
+
+
+def _schema_only(span, raw):
+    # A presentation column header is not a value of any resource. Scope this
+    # narrowly to the unmodified native plain table renderer, not logs or YAML.
+    if span["tool"] != "GetResources" or not isinstance(span["arguments"],dict):
+        return False
+    if any(span["arguments"].get(k) for k in ("output_yaml","output_wide","show_labels")):
+        return False
+    prefix = raw[:256]
+    first, newline, _ = prefix.partition("\n")
+    if not newline and len(raw) > len(prefix):  # Unrecognized long first line.
+        return False
+    first = first.rstrip("\r")
+    return 0 <= span["start"] < span["end"] <= len(first) and tuple(first.split()) in _PLAIN_LIST_HEADERS
+
+
 def _excerpt(ref, entry, raw):
     candidates=set()
     # Scan only bounded head/tail samples; use original offsets in the whole
@@ -108,7 +132,9 @@ def offer_spans(visible, previous):
             hashes.add(record["observation_sha256"])
         if len(result)>=MAX_OPTIONS:
             break
-    return result
+    # Filter the existing selection after its fixed slots/dedup, so a header
+    # cannot nominate an unrelated runner-up row or a different older receipt.
+    return {k:v for k,v in result.items() if not _schema_only(v, visible[v["ref"]][1])}
 
 
 def menu_line(spans):
