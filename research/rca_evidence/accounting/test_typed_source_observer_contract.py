@@ -16,9 +16,14 @@ def fixture(role):
 
 class TypedObserverContract(unittest.TestCase):
     def test_registry_exact_match_empty_by_default(self):
-        self.assertEqual(p.REGISTERED,{})
+        self.assertEqual(len(p.REGISTERED),8)
+        self.assertEqual(p.digest(p.REGISTERED),"0bfa40b87988ea3e3f88c176009781aaf92188d84fd5937311135a2ef538db6a")
+        self.assertEqual(sorted(row["role"] for row in p.REGISTERED.values()),[0,0,0,0,1,1,2,2])
         for role in (0,1,2):
             w,rev,row=fixture(role);self.assertIsNone(p.registration(w,rev))
+            # Retain the inactive-registry and unknown-request deny boundary.
+            with patch.object(p,'REGISTERED',{}):
+                self.assertIsNone(p.registration(w,rev));self.assertFalse(sup.eligible(w))
             with patch.object(p,'REGISTERED',{p.digest(w):row}):
                 self.assertEqual(p.registration(w,rev),role);self.assertTrue(sup.eligible(w));self.assertIsNone(p.registration(w,'f'*40))
                 for alter in (lambda q:q['study'].update(automatic_retries=1),lambda q:q['study'].update(typed_source_version='bad'),lambda q:q['study']['assignments'][0].update(case='boutique/synthetic/98900002'),lambda q:q['registration_provenance'].update(typed_source_observer_role=True),lambda q:q.update(plan_id='f'*64),lambda q:q['study']['arm_flags']['native_cdea'].update(asrs=True)):

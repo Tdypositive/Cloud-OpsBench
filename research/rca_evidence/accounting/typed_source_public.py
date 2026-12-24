@@ -5,7 +5,108 @@ IDENTITY='native_registered_query_v1'
 INQUIRY='typed-local-effect-source-inquiry-v1'
 ARMS=('native_baseline','native_cdea')
 # No actual assignment is authorized here. A future independently approved control freeze adds exact immutable records.
-REGISTERED={}
+REGISTERED={
+    "0429cbc6439f7363000d28280fe383d1a9f1e69c98eae92e43b2249c44844de8": {
+        "arms": [
+            "native_cdea"
+        ],
+        "batch": "9707e90c3299b33b0091d1a7aa5c21618e670bfb8ec0799bc28e23d5f48f0159",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/codedefect/49",
+        "role": 2,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "2c8328ca74e53b5d80526ea048db3a494466c9e135fb3ddf5717f38217222d6c"
+    },
+    "070fd1fe1d82af203f7b9839787b6184a77638052c2c316fb5e3847062948dcf": {
+        "arms": [
+            "native_cdea",
+            "native_baseline"
+        ],
+        "batch": "21e7d80aafa2b37cd5bbe28c25d37a02c3cec67811028f4ee8bf6b32ca86de17",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/infrastructure/26",
+        "role": 0,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "fd3316f3c2b8ee3f91cef3233d6cbba54dacb2a50593f59cd614fb9fe22daf15"
+    },
+    "08ce2850f23b60fff4ceba6612eb81eb52e00360be3ccdfb05e6601d3c829a22": {
+        "arms": [
+            "native_cdea"
+        ],
+        "batch": "ed12e2efb041c10f5ee96855f23ba229f20f9e506124e9394ff8444959acd71c",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/codedefect/44",
+        "role": 1,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "299e5d034adbc6c74db1527c4d32d39f440b57ebf642550869d7e82dfa012161"
+    },
+    "0f04f22af9c7aa0aee60db017e5d07fe51046670dbf2df0c49efffcb0fbaac27": {
+        "arms": [
+            "native_cdea",
+            "native_baseline"
+        ],
+        "batch": "c9d70ff946f8dfe64ba402fb023459b4f054ccc97c44257e4125ba0e6a47166f",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/startup/35",
+        "role": 0,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "35f2198b7f5ab378ac69d5e9d5fbd2f38cfe99a4601bb9c537e7e224b13dd566"
+    },
+    "26a6544581b68188cbbd7871422613d2ce39f703f5d0425bff43a7f20ff54a19": {
+        "arms": [
+            "native_baseline",
+            "native_cdea"
+        ],
+        "batch": "f44cf1c2e9bf63b3d37635047a78d3d3e40605c37855aae991d98be92e0b843a",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/service/35",
+        "role": 0,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "1389f68df3c7713d707cc360a57e8374c00c745d95b53e5adcf42c8b75eba741"
+    },
+    "3a3b8ef9d221f46342ea52c7fd0d59cac52b4776542557d904996377d88621b6": {
+        "arms": [
+            "native_cdea"
+        ],
+        "batch": "d74865d3968620fb536109c16e835ae111e23131107e46f246d5b6a44c54517a",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/codedefect/44",
+        "role": 2,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "6cfe558ff16f2a2e2168c5eedb25370850259eb4a167724639ed2cdef4200f63"
+    },
+    "5f004c08a09d3213ea9059cb0fee50a224a1a83ce7915182e9d4b8126969215c": {
+        "arms": [
+            "native_cdea"
+        ],
+        "batch": "e6c3d3c4991ce85b54b57ec0c8ed81bb59ad7dbba2f32cfc7d133649cc7164c9",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/codedefect/49",
+        "role": 1,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "6558c0e2ee87b6857a4b57a8df2db63aea8f7275f0358aacbd1130ec3ff6f63c"
+    },
+    "d7003112d977b7eed2247e6adcf0554d08472f439eddf3b5957a152d3e57f7b7": {
+        "arms": [
+            "native_baseline",
+            "native_cdea"
+        ],
+        "batch": "862b6c1110601c758c9df44bdf855064b674b6fe0bd26adc5e5942b9485d5a2a",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/admission/51",
+        "role": 0,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "96698299eb64af3d65e73831716f7e3b946e3956fe8f752ceecbc392df81444b"
+    }
+}
 STATUS=('unknown','completed','unstarted','interrupted','capped_before_send','missing')
 ACT=('unknown','tool','internal','invalid','submit_rejected','terminal_submit','unverified_submit','other')
 TOOLS=('other','SelectSymptom','Submit','ReuseObservation','CheckNodeServiceStatus','CheckServiceConnectivity','DescribeResource','GetAlerts','GetAppYAML','GetClusterConfiguration','GetErrorLogs','GetRecentLogs','GetResources','GetServiceDependencies','GetSourceCode','ListCodeFiles')
