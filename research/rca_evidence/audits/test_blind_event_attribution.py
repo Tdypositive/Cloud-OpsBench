@@ -1,6 +1,7 @@
 """Phase 58 synthetic tests. No model, archive or case metadata needed."""
 import unittest
 
+from blind_event_preview import views
 from blind_event_attribution import change, coverage, event_roles, summarize
 
 
@@ -53,6 +54,21 @@ class EventAudit(unittest.TestCase):
         self.assertIsNone(event_roles(event([YES]), "no_pair"))
         with self.assertRaises(ValueError):
             event_roles(event([YES, NO]), "no_pair")
+
+    def test_withhold_only_older_event(self):
+        for rows in ([YES, NO], [NO, YES]):
+            body = dict(candidates=[A, B], observations=[event(rows)])
+            reduced, full = views(body, "toward_disabled")
+            self.assertEqual(full, dict(candidates=[A, B], observations=[event(rows)]))
+            self.assertEqual(reduced["candidates"], full["candidates"])
+            self.assertEqual(reduced["observations"][0]["spans"],
+                             [s for s in event(rows)["spans"] if s["text"] != YES])
+
+    def test_controls_and_duplicate_id(self):
+        body = dict(observations=[event([])])
+        self.assertEqual(views(body, "no_pair"), (body, body))
+        with self.assertRaises(ValueError):
+            views(dict(observations=[event([]), event([YES, NO])]), "toward_disabled")
 
     def test_choice_changes(self):
         self.assertEqual(change(A, dict(A, id="different")), "same")

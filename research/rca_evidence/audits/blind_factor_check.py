@@ -109,6 +109,8 @@ def main():
         extract(saved,folder)
         samples = json.loads((folder/"views.json").read_bytes())
         rows, bank, prior = restore_plan(folder)
+        from blind_event_preview import preview
+        print("PREVIEW59", dump(preview(rows)))
         fresh = []
         with tarfile.open(saved,"r:gz") as tf:
             for i in range(COUNT):
