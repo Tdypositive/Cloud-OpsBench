@@ -9,6 +9,7 @@
 | 怎样区分知识、CDEA 和 ASRS 的贡献 | [实验协议](EXPERIMENT_PROTOCOL.md) |
 | 哪些案例还能用于独立验证 | [泛化与样本隔离](GENERALIZATION_PROTOCOL.md) |
 | 当前进度与下一步验收 | [研究路线](RESEARCH_ROADMAP.md) |
+| 查询是否重复，证据是否送达，精简提示能省多少 | [第五十七阶段开发回放](CDEA_DELIVERY_RESULTS.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
