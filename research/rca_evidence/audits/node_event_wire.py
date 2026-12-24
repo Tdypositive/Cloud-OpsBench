@@ -61,6 +61,11 @@ def run(case, actions, path, active):
 
 
 def main():
+    from node_event_brief import paired
+    from node_event_receipts import audit, delivery
+    if not __debug__:
+        raise RuntimeError("Offline checks require assertions")
+    brief, receipts, delivered = Counter(), Counter(), Counter()
     counts=Counter()
     with TemporaryDirectory() as temp:
         root = Path(temp)
@@ -73,6 +78,10 @@ def main():
             actions=[s["raw_model_output"] for s in read(root/rec["path"])["steps"][:rec["n"]]]
             before,none,t0,old=run(case,actions,root/f"off-{i}",False)
             after,events,t1,new=run(case,actions,root/f"on-{i}",True)
+            reference = root / f"on-{i}"
+            receipts.update(audit(case, reference))
+            delivered.update(delivery(reference, after))
+            brief.update(paired(run, case, actions, reference, root / f"brief-{i}", after))
             assert not none and old==new and before[0]==after[0]
             changed=before!=after
             assert changed==bool(events)
@@ -83,6 +92,10 @@ def main():
                           request_byte_delta=sum(len(p.encode()) for p in after)-sum(len(p.encode()) for p in before))
             if (i+1)%10==0:
                 print("WIRE progress",i+1,flush=True)
+    assert brief["requests"] == counts["model_calls"]
+    assert delivered["first"] + delivered["undelivered"] == receipts["cdea"]
+    for label, values in (("BRIEF", brief), ("RECEIPTS", receipts), ("DELIVERY", delivered)):
+        print(label, json.dumps(values, sort_keys=True), flush=True)
     print("WIRE complete",json.dumps(counts,sort_keys=True),flush=True)
 
 
