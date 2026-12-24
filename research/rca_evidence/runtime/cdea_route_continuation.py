@@ -15,7 +15,7 @@ from cdea_backend_routes import address, endpoint_list
 from cdea_candidate_sets import usable_refs
 from cdea_endpoint_discovery import inventory_map
 from cdea_selector_context import _labels, _template
-from observation_helpers import RESOURCE_NAME, inventory, resource_type
+from observation_helpers import RESOURCE_NAME, inventory, resource_type, service_arguments
 
 TRIGGER = "conditional_local_route_identity"
 DESCRIBE = "DescribeResource"
@@ -37,7 +37,7 @@ class Route:
 def _matching(entry, ns, kinds, name):
     a=entry["args"]
     return (entry["tool"]==DESCRIBE and a.get("namespace")==ns
-            and resource_type(a) in kinds and a.get("name")==name)
+            and resource_type(service_arguments(a)) in kinds and a.get("name")==name)
 
 
 def _identity(raw,ns,name):
@@ -93,7 +93,7 @@ def contrast(ledger,read):
     if (not isinstance(app,str) or not re.fullmatch(RESOURCE_NAME,app)
             or sr<=0 or dr>=0 or {sr,dr}-observed or read.get("receipt")!=deploy):
         return None
-    for row,kinds in ((service,{"services","service","svc"}),(deploy,{"deployments"})):
+    for row,kinds in ((service,{"services"}),(deploy,{"deployments"})):
         if [e for e in ledger.entries if _matching(e,ns,kinds,app)]!=[row]:
             return None
     raw,template=ledger.raw(sr),ledger.raw(dr)

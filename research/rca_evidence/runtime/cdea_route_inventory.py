@@ -3,7 +3,7 @@ from asrs_snapshot import evaluate_snapshot
 from asrs_workload import (SERVICE_CAUSES, app_pods, bound_pod, ready_pod,
                            service_inventory_refs, PORT, scoped_named_service_anchor)
 from asrs_scheduling import observed_rows
-from observation_helpers import action_key
+from observation_helpers import action_key, service_arguments
 
 
 def direct_route_refs(ledger, app, rows):
@@ -14,10 +14,10 @@ def direct_route_refs(ledger, app, rows):
     versions = {}
     for entry, raw in rows:
         if entry["tool"]=="GetResources" and entry["args"].get("namespace")==ledger.namespace:
-            versions.setdefault(action_key(entry["tool"],entry["args"]),set()).add(raw)
+            versions.setdefault(action_key(entry["tool"],service_arguments(entry["args"])),set()).add(raw)
     return sorted(e["step"] for e,raw in rows if e["step"] in refs and e["step"]!=0
                   and not e.get("error")
-                  and len(versions.get(action_key(e["tool"],e["args"]),()))==1
+                  and len(versions.get(action_key(e["tool"],service_arguments(e["args"])),()))==1
                   and not any(line.split()[:2]==[app,"ExternalName"]
                               for line in raw.splitlines()[1:]))
 
@@ -64,7 +64,7 @@ def add_missing_route_candidates(evaluated, ledger, component, rules):
     # from candidate conditions and decline any contradictory Service views.
     anchors = {e["args"].get("name") for e,raw in rows
                if e["tool"]=="DescribeResource" and e["args"].get("namespace")==ledger.namespace
-               and e["args"].get("resource_type") in {"service","services","svc"}
+               and service_arguments(e["args"]).get("resource_type") == "services"
                and scoped_named_service_anchor(raw,ledger.namespace,e["args"].get("name"))}
     for app in sorted(anchors):
         if any(c.identity==PORT+"@app/"+app for c,_ in evaluated):

@@ -9,7 +9,7 @@ from asrs_scheduling import observed_rows, same_read
 from asrs_workload import (app_pods, bound_pod, declared_ready_ports, ready_pod,
                            service_port, top_field)
 from cdea_candidate_sets import usable_refs
-from observation_helpers import action_key, label_map, named, resource_type
+from observation_helpers import action_key, label_map, named, resource_type, service_arguments
 
 
 def address(value):
@@ -67,16 +67,17 @@ def backend_routes(ledger, *, private_join=False):
     services=set()
     for e,raw in rows:
         args=e["args"]
-        identity=(action_key(e["tool"],args),e["observation_sha256"])
+        compare_args=service_arguments(args) if e["tool"]=="DescribeResource" else args
+        identity=(action_key(e["tool"],compare_args),e["observation_sha256"])
         canonical[e["step"]]=provenance.setdefault(identity,e["step"])
         name=args.get("name")
         if (e["tool"]!="DescribeResource" or args.get("namespace")!=ns
                 or not isinstance(name,str) or not named(raw,ns,name)):
             continue
-        kind=resource_type(args)
+        kind=resource_type(service_arguments(args))
         if kind=="pods" and (ip:=address(top_field(raw,"IP"))):
             pod_addresses.setdefault(ip,set()).add(name)
-        if kind in ("service","services","svc"):
+        if kind=="services":
             services.add(name)
     found={}
     for app in sorted(services):
@@ -88,7 +89,7 @@ def backend_routes(ledger, *, private_join=False):
         service_ref,service=same_read([(e["step"],raw) for e,raw in rows
             if e["tool"]=="DescribeResource" and e["args"].get("namespace")==ns
             and e["args"].get("name")==app
-            and resource_type(e["args"]) in ("service","services","svc")])
+            and service_arguments(e["args"]).get("resource_type")=="services"])
         if not service or not named(service,ns,app):
             continue
         route=service_port(service)

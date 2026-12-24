@@ -50,7 +50,7 @@ def service_inventory_refs(ledger, app):
     for e,raw in observed_rows(ledger):
         args=e["args"]
         if (e["tool"]!="GetResources" or args.get("namespace")!=ledger.namespace
-                or args.get("resource_type") not in {"service","services","svc"}
+                or service_arguments(args).get("resource_type") != "services"
                 or args.get("name") not in (None,"",app)):
             continue
         lines=raw.splitlines()
