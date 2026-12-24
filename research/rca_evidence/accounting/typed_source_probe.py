@@ -4,7 +4,8 @@ from datetime import datetime
 from collections import defaultdict
 import typed_source_public as p
 import forward_process as f
-from request_cost import sections,usage,term,END,STATE,PROM,MENU,H,wire
+from request_cost import sections,usage,term,END,STATE,PROM,MENU,H,wire,INTRO,MARK
+from typed_menu_sdk_layout import exact_sdk_view
 from step_route import state as authoritative_state
 from scope_contrast import frame as visible_frame,manifest,manifest_target,pod_identity,args_repr
 RULES={'protocol':'7aefc58fe304c4dfedbc7ed3c0dffc286b5a38c231c2e4a3c03c066e80a46e1a','menu':'53729252878af3da136f3639863a6c94cb65c1b52b58d93c1fdbaf3cee87c450','general':[['\n\n## CDEA mechanism-oriented evidence use\n',704,'98f03db95ae0ada03f8c0c362ce93c204e98e79de25b2781d8b2695ce6302747'],['\n\n## CDEA evidence comparison guidance\n',1726,'b009cf809c1f75707e12367d7134fc8becbc4bb6e6b8aac0720f9e25a9a950f7']]}
@@ -39,11 +40,12 @@ def bind(b,arm,plan,case,model,role):
     b=dict(b,requests=out);f._arm(b,arm,plan,case,model) # exact current ledger/obs/advice/state identities and terminal auto prefix
     return b
 
-def projected(frame,request,autos,seen,arm):
+def projected(frame,request,autos,seen,arm,*,layout_v2=False):
     """Only the verified native protocol suffix, current recorded state, never marker-like text."""
     if type(frame)is not dict:return None,None
     block=frame.get('projection');q=request['prompt']
     try:
+        if layout_v2:q=exact_sdk_view(request,autos,INTRO,MARK)
         sections(q,arm,block,autos,seen,RULES)
         mode,_=authoritative_state(block,q,frame)
         if mode=='no_update':return {},0
@@ -53,6 +55,34 @@ def projected(frame,request,autos,seen,arm):
         strong=int(mode in ('material_offer','conditional_offer') or type(val.get('optional_prerequisite'))is dict or type(val.get('synthesis_handoff'))is dict)
         return val,strong
     except ERR:return None,None
+
+def legacy_sdk_menu_count(frame,req,auto,seen,by,vis,prior_apps,step,act,arm):
+    """A v1-only projection on the same turn. Its count is not a claim about v2 citation or use."""
+    v,strong=projected(frame,req,auto,seen,arm)
+    if v is None:return None
+    try:
+        opts=v.get('typed_source_opportunities',[]);p.need(type(opts)is list and len(opts)<=4 and (not opts or frame['mode']=='monitor' and strong==0))
+        parsed=[rowspec(z,by,vis) for z in opts];names={z[0] for z in parsed}
+        p.need(len(names)==len(parsed) and not names.intersection(prior_apps));prior_apps.update(names)
+        for app in names:choice(step,act,app,names)
+        return len(parsed)
+    except ERR:return None
+
+def sdk_span_coverage(frame,req,auto,seen,arm):
+    """0=no GetSourceCode option in a verified SDK citation checkpoint (or no checkpoint), 1=confirmed option, 2=unknown.
+    Reports an offered option's tool label only. It does not establish source identity, model citation or use."""
+    try:
+        q=exact_sdk_view(req,auto,INTRO,MARK);sections(q,arm,frame['projection'],auto,seen,RULES)
+        p.need(q.count(END)==1)
+        if PROM not in q and MENU not in q:return 0,False
+        p.need(q.count(PROM)==1 and q.count(MENU)==1)
+        suffix=q.split(END,1)[1];p.need(suffix.count(PROM)==1 and suffix.count(MENU)==1 and suffix.index(PROM)<suffix.index(MENU))
+        ds=[r[len(MENU):] for r in q.splitlines() if r.startswith(MENU)];p.need(len(ds)==1);rows=decode(ds[0])
+        p.need(type(rows)is list and 1<=len(rows)<=6 and ds[0]==json.dumps(rows,ensure_ascii=False,separators=(',',':'),allow_nan=False))
+        p.need(all(type(z)is list and len(z)==3 and type(z[0])is str and re.fullmatch(r'ev_[0-9a-f]{20}',z[0]) and type(z[1])is str and
+            type(z[2])is str and 0<len(z[2])<=112 for z in rows));p.need(len({z[0] for z in rows})==len(rows))
+        return int(any(z[1]=='GetSourceCode' for z in rows)),True
+    except ERR:return 2,False
 
 def receipt(o):return type(o)is dict and o.get('status')=='observed' and not o.get('error') and type(o.get('observation'))is str and bool(o['observation'].strip())
 def source_payload(z):
@@ -168,13 +198,14 @@ def source_summary(records,prefixes,visall,visibility_ok,q,ss,shadow,citation_au
     term_=te if terminal and visibility_ok[-1] else None
     return [sum(z['step']>0 for _,z in lists),sum(z['step']<0 for _,z in lists),len(set(approved)-conflicts),len(conflicts),sum(z['step']>0 for _,z in source),sum(z['step']<0 for _,z in source),len(consistent),conflicted_paths,nx,ev,term_,ci if ci else None,len(consistent)-nx,len(consistent)-ev,len(consistent)-term_ if term_ is not None else None]
 
-def arm_report(blob,arm,case,model,plan,role,appids,receiptids):
+def arm_report(blob,arm,case,model,plan,role,appids,receiptids,*,layout_v2=False,extra=None):
     b=bind(blob,arm,plan,case,model,role);tr,r,q=b['trace'],b['result'],b['requests'];ss=tr['steps'];n=len(ss);c=arm==p.ARMS[1];enabled=c and role!=1;terminal=term(tr,r)
     native={s['step_id']:(s['action_name'],s['action_input'],s.get('observation'),s.get('error')) for s in ss if s['action_type']=='tool'}
     obs=b.get('observations',[]);by={z['step']:z for z in obs};frames=r.get('online_evidence',{}).get('frames',[]);shadow=r.get('online_evidence',{}).get('semantic_shadow',{}).get('frames',[])
     if c:p.need(type(shadow)is list and len(shadow)==n and len(frames)==n and len(obs)<=400 and all(type(z)is dict for z in shadow))
     visall=[];visibility_ok=[];frame_ok=[];prefixes=[];citation_authority=[];rows=[];menus=[];seen=set();seen_apps=set();selected=set();all_apps=[];spontaneous=0
     auto={};lastpref=0
+    old_apps=set();old_counts=[];spans=[0,0,0]
     for i,(s,req) in enumerate(zip(ss,q,strict=True),1):
         frame=frames[i-1] if c else None;pref=frame['prefix'] if c else 0;p.need(type(pref)is int and lastpref<=pref<=len(obs));prior=lastpref;lastpref=pref
         before={z['step']:z for z in obs[:pref]};auto={k:(z['tool'],z['arguments'],z['observation'],z.get('error') or (z['status']!='observed')) for k,z in before.items() if k<0}
@@ -185,11 +216,16 @@ def arm_report(blob,arm,case,model,plan,role,appids,receiptids):
         if c:
             sf=shadow[i-1];p.need(sf['step']==i and sf['prompt_sha256']==req['prompt_sha256'] and type(sf['visible_refs'])is list);visible &= {z for z in sf['visible_refs'] if iv(z)}
         prefixes.append(set(before) if c else {k for k in native if k<i});visall.append(visible)
-        val,strong=projected(frame,req,auto_section,seen,arm) if c else (None,None);frame_ok.append(val is not None)
+        val,strong=projected(frame,req,auto_section,seen,arm,layout_v2=layout_v2) if c else (None,None);frame_ok.append(val is not None)
         if c and not enabled:
             if val is not None and 'typed_source_opportunities' in val:p.need(type(val['typed_source_opportunities'])is list and not val['typed_source_opportunities'])
             strong=None
-        citation_authority.append(citation_ready(frame,req,auto_section,seen,arm) if c else False);seen.update(auto)
+        if layout_v2 and enabled:
+            old_counts.append(legacy_sdk_menu_count(frame,req,auto_section,seen,before,visible,old_apps,s,action(s,i,n,terminal),arm))
+        if layout_v2 and c:
+            sc,cert=sdk_span_coverage(frame,req,auto_section,seen,arm);spans[sc]+=1;citation_authority.append(cert)
+        else:citation_authority.append(citation_ready(frame,req,auto_section,seen,arm) if c else False)
+        seen.update(auto)
         act=action(s,i,n,terminal);t=s['action_name'];raw=s.get('observation');args=s.get('action_input');err=s.get('error');eid=None;ret=0
         if act=='tool':
             ret=2 if err or raw is None or raw=='' else 3 if type(raw)is str and raw else 2
@@ -205,7 +241,7 @@ def arm_report(blob,arm,case,model,plan,role,appids,receiptids):
                     if ch==1:selected.add(i)
                 show=len(parsed);menus.extend(local)
             except ERR:show=None;strong=None
-        if act=='tool' and t=='ListCodeFiles' and type(args)is dict and set(args)=={'app_name'} and noun(args['app_name']) and i not in selected:spontaneous+=1
+        if act=='tool' and t=='ListCodeFiles' and type(args)is dict and set(args)=={'app_name'} and noun(args['app_name']) and i not in selected and (not layout_v2 or not enabled or show is not None):spontaneous+=1
         u=usage(req.get('usage'),s);P,C,T,R,K=u
         if None in (P,C,T) or P+C!=T:P=C=R=K=None
         mode=p.MODE.index(frame.get('mode')) if c and frame.get('mode') in p.MODE else 1 if not c else 0
@@ -261,18 +297,21 @@ def arm_report(blob,arm,case,model,plan,role,appids,receiptids):
     uu,cc=p.totals(rows)
     records=obs if c else [dict(step=k,tool=t,arguments=a,observation=raw,error=err,status='observed' if type(raw)is str and bool(raw.strip()) and not err else 'unknown') for k,(t,a,raw,err) in native.items()]
     general_source=source_summary(records,prefixes,visall,visibility_ok,q,ss,shadow,citation_authority,terminal,c)
+    if layout_v2 and extra is not None:extra.update(old=old_counts if enabled else None,spans=spans if c else None)
     return dict(rows=rows,autos=autos,menus=public,encoding='rows',usage=uu,coverage=cc,source_summary=general_source,auto_tools=sum(z['step']<0 for z in obs),native_tools=len(native)-sum(x[3]=='Shared tool budget exhausted' for x in native.values()),source_spontaneous=spontaneous,menu_coverage=[sum(z[6] is not None for z in rows),n],frame_coverage=[sum(frame_ok),n],visibility_parse_coverage=[sum(visibility_ok),n])
 
-def summarize(plan,case,states,blobs,model,role):
+def summarize(plan,case,states,blobs,model,role,*,layout_v2=False):
     arms=p.ordered_arms(role);x=p.blank(role,[p.STATUS.index(states.get((case,a),'missing')) for a in arms]);appids={};receiptids={}
+    old_counts=[None]*len(arms);span_coverage=[None]*len(arms)
     for ai,arm in enumerate(arms):
         if states.get((case,arm))!='completed':continue
         save_app=dict(appids);save_rec=dict(receiptids)
         try:
-            x['arms'][ai]=arm_report(blobs[case,arm],arm,case,model,plan,role,appids,receiptids)
+            extra={};x['arms'][ai]=arm_report(blobs[case,arm],arm,case,model,plan,role,appids,receiptids,layout_v2=layout_v2,extra=extra)
             # Local arm structural validation independent of peer, before publishing any hints.
             y=dict(x,arms=[v if k==ai else None for k,v in enumerate(x['arms'])]);p.fit(decode(json.dumps(y)))
+            if layout_v2:old_counts[ai]=extra['old'];span_coverage[ai]=extra['spans']
         except ERR:appids=save_app;receiptids=save_rec;x['arms'][ai]=None
-    if not any(x['arms']):return p.missing(role,x['states'])
-    try:return p.fit(x)
-    except ERR:return p.missing(role,x['states'])
+    if not any(x['arms']):return p.version_report(p.missing(role,x['states']),layout_v2)
+    try:return p.version_report(p.fit(x),layout_v2,old_counts,span_coverage)
+    except ERR:return p.version_report(p.missing(role,x['states']),layout_v2)

@@ -79,7 +79,8 @@ def run():
     scope=sys.argv[1:]==["--scope-contrast-v2"]
     yielding=sys.argv[1:]==["--yield-prerequisite-v1"]
     whole=sys.argv[1:]==["--whole-incident-v1"]
-    typed=sys.argv[1:]==["--typed-source-v1"]
+    typed_layout_v2=sys.argv[1:]==["--typed-source-sdk-layout-v2"]
+    typed=typed_layout_v2 or sys.argv[1:]==["--typed-source-v1"]
     if sys.argv[1:] and not (scope or yielding or whole or typed):raise ValueError()
     if scope or yielding or whole or typed:
         # -I -S: no .pth scripts, remote modules, environment paths or user packages.
@@ -119,7 +120,7 @@ def run():
                         d[k].update({field:original[field] for field in ("query_identity_version","typed_source_version","cdea_policy_version") if field in original})
         except Exception:d={}
         blobs[(case,arm)]=d
-    x=({"typed_source":typed_source_probe.summarize(spec["plan"],case,states,blobs,spec["model"],spec["typed_role"])} if typed else
+    x=({"typed_source":typed_source_probe.summarize(spec["plan"],case,states,blobs,spec["model"],spec["typed_role"],layout_v2=typed_layout_v2)} if typed else
        {"whole_incident":whole_probe.summarize(spec["plan"],case,states,blobs,spec["model"])} if whole else
        f.summarize(spec["plan"],[case],states,blobs,spec["model"]))
     if scope:

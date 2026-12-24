@@ -130,10 +130,32 @@ def integer(v,m,nullable=False):return (nullable and v is None) or type(v)is int
 def ordered_arms(role,wrap=None):
     need(type(role)is int and 0<=role<=2)
     return (tuple(wrap['study']['assignments'][0]['arms']) if wrap else ARMS) if role==0 else (ARMS[1],)
+LAYOUT_V2="canonical-shared-reminder-v2"
+def layout_v2_registered(wrap,role):
+    # The existing exact wrapper registration (not a role label alone) must approve the change in measurement.
+    if type(role)is not int or role not in (0,1,2):return False
+    return (wrap.get('registration_provenance') or {}).get('typed_source_observer_layout')==LAYOUT_V2 and wrap['study'].get('shared_output_protocol') is True and registration(wrap,wrap['study']['code_revision'])==role
+def version_report(x,v2,old_counts=None,span_coverage=None):
+    if not v2:return x
+    n=x['planned_arms']
+    counts=old_counts if old_counts is not None else [None]*n
+    spans=span_coverage if span_coverage is not None else [None]*n
+    out=dict(x,schema='typed_source_v2',legacy_sdk_menu_counts=[pack((3,),[[v] for v in row]) if row is not None else None for row in counts],
+             source_citation_menu_coverage=spans)
+    if len(dump({'typed_source':out}))>MAX:
+        arms=[]
+        for b in out['arms']:
+            if b is not None and b['encoding']=='rows':
+                b=dict(b,rows=pack(ROUND,b['rows']),menus=pack(MENU,b['menus']),autos=pack(AUTO,b['autos']),encoding='numeric_pack_v1')
+            arms.append(b)
+        out=dict(out,arms=arms)
+    validate(out,layout_v2=True)
+    return out
 def registration(wrap,revision):
     try:
         p=wrap['registration_provenance'];s=wrap['study']
         if p.get('prospective_observer')!=TAG:return None
+        if 'typed_source_observer_layout' in p:need(p['typed_source_observer_layout']==LAYOUT_V2 and s.get('shared_output_protocol') is True)
         d=digest(wrap);row=REGISTERED.get(d)
         need(type(row)is dict and set(row)=={'selection','campaign','role','batch','study','source','case','arms'})
         role=row['role'];need(type(role)is int and 0<=role<=2)
@@ -180,7 +202,32 @@ def totals(rows):
     b=[sum(v[i] is not None for v in vals) for i in (0,3,4)]
     return a,b
 
-def validate(x,role=None,states=None):
+def validate(x,role=None,states=None,*,layout_v2=False):
+    need(type(layout_v2)is bool)
+    if layout_v2:
+        need(type(x)is dict and x.get('schema')=='typed_source_v2' and len(dump({'typed_source':x}))<=MAX)
+        old=x.get('legacy_sdk_menu_counts');spans=x.get('source_citation_menu_coverage')
+        arms=x.get('arms');r=x.get('role');need(type(r)is int and r in (0,1,2) and type(arms)is list and len(arms)==(2 if r==0 else 1))
+        need(type(old)is list and type(spans)is list and len(old)==len(arms)==len(spans))
+        for ai,b in enumerate(arms):
+            baseline=r==0 and ai==0
+            if b is None:need(old[ai] is None and spans[ai] is None);continue
+            rs=b['rows'] if b['encoding']=='rows' else unpack(ROUND,b['rows'],200)
+            need(type(rs)is list and 0<len(rs)<=200)
+            if baseline or r==1:need(old[ai] is None)
+            else:
+                sr=unpack((3,),old[ai],200)
+                need(len(sr)==len(rs) and all(integer(row[0],4,True) for row in sr))
+            if baseline:need(spans[ai] is None)
+            else:
+                need(type(spans[ai])is list and len(spans[ai])==3 and all(integer(i,200) for i in spans[ai]) and sum(spans[ai])==len(rs))
+                ms=b['menus'] if b['encoding']=='rows' else unpack(MENU,b['menus'],800)
+                if b['source_summary'][11] or any(z[14] for z in ms):need(spans[ai][1]>0)
+                if r!=1:
+                    matched={z[0] for z in ms if z[5]==1}
+                    need(b['source_spontaneous']<=sum(z[0]==ACT.index('tool') and z[1]==TOOLS.index('ListCodeFiles') and
+                        z[6] is not None and j not in matched for j,z in enumerate(rs,1)))
+        x={k:v for k,v in x.items() if k not in ('legacy_sdk_menu_counts','source_citation_menu_coverage')};x=dict(x,schema='typed_source_v1')
     need(type(x)is dict and set(x)=={'schema','role','planned_arms','states','arms','status'} and x['schema']=='typed_source_v1' and type(x['role'])is int and x['role'] in (0,1,2))
     r=x['role'];n=2 if r==0 else 1;need(role is None or r==role);need(type(x['planned_arms'])is int and x['planned_arms']==n and x['status'] in ('ok','audit-unavailable'))
     need(type(x['states'])is list and len(x['states'])==n and all(integer(z,len(STATUS)-1) for z in x['states']) and type(x['arms'])is list and len(x['arms'])==n)

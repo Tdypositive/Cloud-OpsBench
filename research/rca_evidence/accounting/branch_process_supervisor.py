@@ -19,9 +19,13 @@ def typed_role(wrap):
     if (wrap.get("registration_provenance") or {}).get("prospective_observer")!="anonymous-typed-source-paired-or-arm-v1":return None
     from typed_source_public import registration
     return registration(wrap,(wrap.get("study") or {}).get("code_revision"))
-def typed_fallback(role):
-    from typed_source_public import missing
-    return {"typed_source":missing(role)}
+def typed_layout(wrap,role):
+    if role is None:return False
+    from typed_source_public import layout_v2_registered
+    return layout_v2_registered(wrap,role)
+def typed_fallback(role,v2=False):
+    from typed_source_public import missing,version_report
+    return {"typed_source":version_report(missing(role),v2)}
 def eligible(wrap):
     p=wrap.get("registration_provenance",{})
     if p.get("prospective_observer")=="anonymous-typed-source-paired-or-arm-v1":return typed_role(wrap) is not None
@@ -41,7 +45,7 @@ def fresh(output):
         return None
 def after(rootfd,wrap,output):
     role=typed_role(wrap)
-    fallback_=lambda:typed_fallback(role) if role is not None else fallback()
+    fallback_=lambda:typed_fallback(role,typed_layout(wrap,role)) if role is not None else fallback()
     if (wrap.get("registration_provenance") or {}).get("prospective_observer")=="anonymous-typed-source-paired-or-arm-v1" and role is None:
         if rootfd is not None:os.close(rootfd)
         return {"status":"audit-unavailable"}
@@ -60,6 +64,7 @@ def _after(rootfd,wrap):
         from whole_public import enabled
         need(enabled(wrap));whole=True
     typed=typed_role(wrap)
+    v2=typed_layout(wrap,typed)
     if (wrap.get("registration_provenance") or {}).get("prospective_observer")=="anonymous-typed-source-paired-or-arm-v1":need(typed is not None)
     science=wrap["study"];rows=science["assignments"];need(len(rows)==1);row=rows[0]
     case=row["case"];parts=case.split("/");arms=tuple(row["arms"])
@@ -108,14 +113,14 @@ def _after(rootfd,wrap):
             need(len(json.dumps(spec).encode())<=32768)
         # No regular output file. Only an anonymous, size-capped stdout and strictly numbered read-only descriptors.
         out=os.memfd_create("aggregate",os.MFD_CLOEXEC);keep.callback(os.close,out)
-        proc=run_detached([sys.executable,"-I","-B","-S",str(Path(__file__).with_name("branch_process_child.py").resolve())]+(["--scope-contrast-v2"] if scope else ["--yield-prerequisite-v1"] if yielding else ["--whole-incident-v1"] if whole else ["--typed-source-v1"] if typed is not None else []),input=json.dumps(spec).encode(),env=env,cwd="/",stdout=out,stderr=subprocess.DEVNULL,pass_fds=tuple(faces),close_fds=True,timeout=18)
+        proc=run_detached([sys.executable,"-I","-B","-S",str(Path(__file__).with_name("branch_process_child.py").resolve())]+(["--scope-contrast-v2"] if scope else ["--yield-prerequisite-v1"] if yielding else ["--whole-incident-v1"] if whole else ["--typed-source-sdk-layout-v2"] if v2 else ["--typed-source-v1"] if typed is not None else []),input=json.dumps(spec).encode(),env=env,cwd="/",stdout=out,stderr=subprocess.DEVNULL,pass_fds=tuple(faces),close_fds=True,timeout=18)
         need(proc.returncode==0 and 0<os.fstat(out).st_size<=MAXOUT);data=os.pread(out,MAXOUT,0)
         from forward_public import validate_public
         obj=json.loads(data,object_pairs_hook=_unique)
         states={(case,a):state[a] for a in arms}
         if typed is not None:
             from typed_source_public import validate
-            need(type(obj)is dict and set(obj)=={"typed_source"} and validate(obj["typed_source"],typed,state) is True)
+            need(type(obj)is dict and set(obj)=={"typed_source"} and validate(obj["typed_source"],typed,state,layout_v2=v2) is True)
             return obj
         if whole:
             from whole_public import validate
