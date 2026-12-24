@@ -134,6 +134,11 @@ def main():
         gt = load_ground_truth(base.gap.REPO/"process-label/boutique"/case[0],case[1])
         return bool(prediction_scores([p],gt)["JRA"])
     diagnose(rows,samples,prior,fresh,judge)
+    from blind_event_attribution import audit
+    result = audit(rows, samples, prior, fresh, judge)
+    print("EVENT58 flow", dump(result["flow"]))
+    for key, summary in result["groups"].items():
+        print("EVENT58", key, dump(summary))
 
 
 if __name__ == "__main__":
