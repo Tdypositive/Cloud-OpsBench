@@ -79,8 +79,9 @@ def run():
     scope=sys.argv[1:]==["--scope-contrast-v2"]
     yielding=sys.argv[1:]==["--yield-prerequisite-v1"]
     whole=sys.argv[1:]==["--whole-incident-v1"]
-    if sys.argv[1:] and not (scope or yielding or whole):raise ValueError()
-    if scope or yielding or whole:
+    typed=sys.argv[1:]==["--typed-source-v1"]
+    if sys.argv[1:] and not (scope or yielding or whole or typed):raise ValueError()
+    if scope or yielding or whole or typed:
         # -I -S: no .pth scripts, remote modules, environment paths or user packages.
         # Preload only the existing workflow-pinned dependency from this interpreter.
         # No arm record, plan or caller payload has been opened at this point.
@@ -91,7 +92,7 @@ def run():
         if y.__version__!="6.0.3":raise ValueError()
         import scope_contrast
         if yielding:import yield_probe
-        if whole:
+        if whole or typed:
             # Only these three deterministic previously reviewed projection helpers are loaded.
             # No archive host, case-history reader, old billing, evaluator or dataset is imported.
             import base64,binascii
@@ -103,18 +104,23 @@ def run():
                 if hashlib.sha256(data).hexdigest()!=sha:raise ValueError()
                 mod=module_from_spec(spec_from_file_location(name,path));sys.modules[name]=mod
                 exec(compile(data,str(path),"exec"),mod.__dict__)
-            import whole_probe
+            if whole:import whole_probe
+            if typed:import typed_source_probe
     limit();spec=parse(readfd(0,stdin_limit=32768 if scope else 8192));case=spec["case"];states={(case,a):v for a,v in spec["states"].items()};blobs={}
     for arm,allow in spec["input"].items():
         d={}
         try:
             for k,(fd,size) in allow.items():
                 raw=readfd(fd,size)
-                if k=="requests":d[k]=[project(k,parse(line),scope or whole,yielding or whole) for line in raw.splitlines() if line.strip()]
-                else:d[k]=project(k,parse(raw),scope or whole,yielding or whole)
+                if k=="requests":d[k]=[project(k,parse(line),scope or whole or typed,yielding or whole or typed) for line in raw.splitlines() if line.strip()]
+                else:
+                    original=parse(raw);d[k]=project(k,original,scope or whole or typed,yielding or whole or typed)
+                    if typed and k in ("result","execution"):
+                        d[k].update({field:original[field] for field in ("query_identity_version","typed_source_version","cdea_policy_version") if field in original})
         except Exception:d={}
         blobs[(case,arm)]=d
-    x=({"whole_incident":whole_probe.summarize(spec["plan"],case,states,blobs,spec["model"])} if whole else
+    x=({"typed_source":typed_source_probe.summarize(spec["plan"],case,states,blobs,spec["model"],spec["typed_role"])} if typed else
+       {"whole_incident":whole_probe.summarize(spec["plan"],case,states,blobs,spec["model"])} if whole else
        f.summarize(spec["plan"],[case],states,blobs,spec["model"]))
     if scope:
         try:x["scope_contrast"]=scope_contrast.summarize(spec["plan"],[case],states,blobs,spec["model"],x,source_files=spec["source_files"])

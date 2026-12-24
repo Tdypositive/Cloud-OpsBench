@@ -15,8 +15,16 @@ def need(value):
 def fallback():
     # This opt-in contract is exactly one planned pair, never count missing data as zero executions.
     return {"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
+def typed_role(wrap):
+    if (wrap.get("registration_provenance") or {}).get("prospective_observer")!="anonymous-typed-source-paired-or-arm-v1":return None
+    from typed_source_public import registration
+    return registration(wrap,(wrap.get("study") or {}).get("code_revision"))
+def typed_fallback(role):
+    from typed_source_public import missing
+    return {"typed_source":missing(role)}
 def eligible(wrap):
     p=wrap.get("registration_provenance",{})
+    if p.get("prospective_observer")=="anonymous-typed-source-paired-or-arm-v1":return typed_role(wrap) is not None
     if p.get("prospective_observer")=="anonymous-whole-incident-paired-v1":
         from whole_public import enabled
         return enabled(wrap)
@@ -32,12 +40,17 @@ def fresh(output):
         if fd is not None:os.close(fd)
         return None
 def after(rootfd,wrap,output):
-    if rootfd is None:return fallback()
+    role=typed_role(wrap)
+    fallback_=lambda:typed_fallback(role) if role is not None else fallback()
+    if (wrap.get("registration_provenance") or {}).get("prospective_observer")=="anonymous-typed-source-paired-or-arm-v1" and role is None:
+        if rootfd is not None:os.close(rootfd)
+        return {"status":"audit-unavailable"}
+    if rootfd is None:return fallback_()
     try:
         now=os.stat(output,follow_symlinks=False);was=os.fstat(rootfd)
         need(stat.S_ISDIR(now.st_mode) and (now.st_dev,now.st_ino)==(was.st_dev,was.st_ino))
         return _after(rootfd,wrap)
-    except Exception:return fallback()
+    except Exception:return fallback_()
     finally:os.close(rootfd)
 def _after(rootfd,wrap):
     scope=(wrap.get("registration_provenance") or {}).get("prospective_observer")==SCOPE_OPT
@@ -46,9 +59,11 @@ def _after(rootfd,wrap):
     if (wrap.get("registration_provenance") or {}).get("prospective_observer")=="anonymous-whole-incident-paired-v1":
         from whole_public import enabled
         need(enabled(wrap));whole=True
+    typed=typed_role(wrap)
+    if (wrap.get("registration_provenance") or {}).get("prospective_observer")=="anonymous-typed-source-paired-or-arm-v1":need(typed is not None)
     science=wrap["study"];rows=science["assignments"];need(len(rows)==1);row=rows[0]
     case=row["case"];parts=case.split("/");arms=tuple(row["arms"])
-    need(re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case) and set(arms)=={"native_baseline","native_cdea"} and len(arms)==2 and science["stateful_cdea"] is True)
+    need(re.fullmatch(r"boutique/[a-z_]+/[0-9]+",case) and (arms==("native_cdea",) if typed in (1,2) else set(arms)=={"native_baseline","native_cdea"} and len(arms)==2) and science["stateful_cdea"] is True)
     need(all(not science["arm_flags"][a]["asrs"] for a in arms))
     plan=science["plan_id"];need(re.fullmatch("[0-9a-f]{64}",plan) and science["model"]=="qwen3.8-flash")
     state={};mapping={};faces=[];total=0;root=os.fstat(rootfd)
@@ -80,6 +95,7 @@ def _after(rootfd,wrap):
                 total+=s.st_size;need(total<=MAXTOTAL)
                 faces.append(f);mapping[arm][key]=[f,s.st_size]
         env={};spec={"case":case,"model":science["model"],"plan":plan,"states":state,"input":mapping}
+        if typed is not None:spec["typed_role"]=typed
         if scope:
             # Frozen native assignment only. No label, case-cache or metadata hash and no new file access.
             index={}
@@ -92,11 +108,15 @@ def _after(rootfd,wrap):
             need(len(json.dumps(spec).encode())<=32768)
         # No regular output file. Only an anonymous, size-capped stdout and strictly numbered read-only descriptors.
         out=os.memfd_create("aggregate",os.MFD_CLOEXEC);keep.callback(os.close,out)
-        proc=run_detached([sys.executable,"-I","-B","-S",str(Path(__file__).with_name("branch_process_child.py").resolve())]+(["--scope-contrast-v2"] if scope else ["--yield-prerequisite-v1"] if yielding else ["--whole-incident-v1"] if whole else []),input=json.dumps(spec).encode(),env=env,cwd="/",stdout=out,stderr=subprocess.DEVNULL,pass_fds=tuple(faces),close_fds=True,timeout=18)
+        proc=run_detached([sys.executable,"-I","-B","-S",str(Path(__file__).with_name("branch_process_child.py").resolve())]+(["--scope-contrast-v2"] if scope else ["--yield-prerequisite-v1"] if yielding else ["--whole-incident-v1"] if whole else ["--typed-source-v1"] if typed is not None else []),input=json.dumps(spec).encode(),env=env,cwd="/",stdout=out,stderr=subprocess.DEVNULL,pass_fds=tuple(faces),close_fds=True,timeout=18)
         need(proc.returncode==0 and 0<os.fstat(out).st_size<=MAXOUT);data=os.pread(out,MAXOUT,0)
         from forward_public import validate_public
         obj=json.loads(data,object_pairs_hook=_unique)
         states={(case,a):state[a] for a in arms}
+        if typed is not None:
+            from typed_source_public import validate
+            need(type(obj)is dict and set(obj)=={"typed_source"} and validate(obj["typed_source"],typed,state) is True)
+            return obj
         if whole:
             from whole_public import validate
             need(type(obj)is dict and set(obj)=={"whole_incident"} and validate(obj["whole_incident"],state) is True)

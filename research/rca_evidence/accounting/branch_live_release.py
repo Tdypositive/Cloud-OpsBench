@@ -33,7 +33,13 @@ def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,
                 from whole_public import enabled
                 whole_requested=enabled(plan)
             except Exception:pass
-        observe_requested=eligible and (tag=="anonymous-existing-record-counters-v1" or scope_requested or yield_requested or whole_requested)
+        typed_role=None
+        if eligible and tag=="anonymous-typed-source-paired-or-arm-v1" and env.get("GITHUB_RUN_ATTEMPT")=="1" and a["source_commit"]==revision:
+            try:
+                from typed_source_public import registration
+                typed_role=registration(plan,revision)
+            except Exception:pass
+        observe_requested=eligible and (tag=="anonymous-existing-record-counters-v1" or scope_requested or yield_requested or whole_requested or typed_role is not None)
         if observe_requested:
             try:
                 import branch_process_supervisor as observer
@@ -49,12 +55,16 @@ def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,
                 try:
                     measured=observer.after(audit_root,plan,output)
                 except Exception:
-                    measured={"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
+                    if typed_role is not None:
+                        from typed_source_public import missing
+                        measured={"typed_source":missing(typed_role)}
+                    else:measured={"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
                 try:print(json.dumps({"native_process_summary":measured},sort_keys=True),flush=True)
                 except Exception:pass
             if a["kind"]=="native" and (Path(output)/"plan.json").is_file():
                 from branch_official_summary import after_workers
-                stats=(after_workers(code,output,plan["study"],dependency_path,components=True) if scope_requested or yield_requested or whole_requested
+                stats=(after_workers(code,output,plan["study"],dependency_path,components="typed") if typed_role is not None else
+                       after_workers(code,output,plan["study"],dependency_path,components=True) if scope_requested or yield_requested or whole_requested
                        else after_workers(code,output,plan["study"],dependency_path))
                 print(json.dumps({"native_official_summary":stats},sort_keys=True),flush=True)
         if a["kind"]=="native":need(stats["status"]=="summary-complete","official score unavailable; preserve new archive and planned denominator")

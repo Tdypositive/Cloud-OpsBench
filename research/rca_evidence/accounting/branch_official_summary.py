@@ -58,17 +58,20 @@ def after_workers(code,output,plan,dependency_path=None,*,components=False):
     # Do not inherit provider/ledger/Actions tokens or leak any evaluator stdout, even on failure.
     output=Path(output).resolve();code=Path(code).resolve()
     state=states(plan,output);fallback=unavailable(plan,state)
+    typed=components=="typed"
+    mode="official_typed_top1" if typed else "official_top1"
     if components:
-        fallback["official_top1"]={a:dict(CA=None,FA=None,JRA=None) for a in ARMS}
+        chosen={a for _,a in planned(plan)} if typed else ARMS
+        fallback[mode]={a:dict(CA=None,FA=None,JRA=None) for a in chosen}
     if not (output/"plan.json").is_file():return fallback
     try:
         if json.loads((output/"plan.json").read_bytes())!=plan:return fallback
         env={"PATH":os.environ["PATH"],"HOME":str(output),"PYTHONNOUSERSITE":"1","PYTHONDONTWRITEBYTECODE":"1"}
         if dependency_path:env["PYTHONPATH"]=str(dependency_path)
-        res=subprocess.run([sys.executable,"-P",str(Path(__file__).resolve()),str(code),str(output)]+(["--official-top1"] if components else []),env=env,capture_output=True,timeout=180)
+        res=subprocess.run([sys.executable,"-P",str(Path(__file__).resolve()),str(code),str(output)]+(["--official-typed-top1"] if typed else ["--official-top1"] if components else []),env=env,capture_output=True,timeout=180)
         if res.returncode:return fallback
         x=json.loads(res.stdout)
-        top=x.pop("official_top1",None) if components else None
+        top=x.pop(mode,None) if components else None
         # Only allow fixed keys/counters across the scorer boundary. No case, label, free text, or trace.
         if set(x)!={"status","planned_diagnoses","planned_pairs","arms","pairs"} or x["status"]!="summary-complete" or set(x["pairs"])!=PAIRS:return fallback
         keys=planned(plan);arms={k[1] for k in keys}
@@ -81,16 +84,18 @@ def after_workers(code,output,plan,dependency_path=None,*,components=False):
             if d["official_scored"]!=d["planned"]-d["unstarted"]-d["capped_before_send"]-d["interrupted"]-d["completed_unscored"] or d["official_correct"]!=d["correct_accept"]:return fallback
         if components:
             try:
-                from branch_top1_projection import validated
+                if typed:from branch_top1_typed import validated
+                else:from branch_top1_projection import validated
                 bits=validated(top,x)
             except Exception:
                 bits={arm:dict(CA=None,FA=None,JRA=m["official_correct"] if m["planned"]==m["official_scored"]==1 else None) for arm,m in x["arms"].items()}
-            x["official_top1"]=bits
+            x[mode]=bits
         return x
     except (ValueError,OSError,TypeError,KeyError,subprocess.SubprocessError):return fallback
 
 if __name__=="__main__":
-    components=sys.argv[3:]==["--official-top1"]
+    typed=sys.argv[3:]==["--official-typed-top1"]
+    components=sys.argv[3:]==["--official-top1"] or typed
     if sys.argv[3:] and not components:raise ValueError("unrecognized option")
     code,output=map(Path,sys.argv[1:3]);sys.path.insert(0,str(code/"research/rca_evidence/runtime"))
     import socket
@@ -114,7 +119,8 @@ if __name__=="__main__":
                 # The same score run; never relay labels, details, drafts, or evaluator text.
                 try:
                     sys.path.insert(0,str(Path(__file__).resolve().parent))
-                    from branch_top1_projection import from_result
-                    public["official_top1"]=from_result(plan,result,public)
+                    if typed:from branch_top1_typed import from_result
+                    else:from branch_top1_projection import from_result
+                    public["official_typed_top1" if typed else "official_top1"]=from_result(plan,result,public)
                 except Exception:pass  # Preserve original verification/official JRA even if optional metrics fail.
     print(json.dumps(public,sort_keys=True))
