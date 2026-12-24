@@ -8,6 +8,8 @@ from contextvars import ContextVar
 from dataclasses import replace
 
 from cdea_actions import CandidateReadCapability, Check, select_check, validated_arguments
+from cdea_query_identity import contract_of,query_allowed
+
 
 _context = ContextVar("snapshot_advisor_context", default=None)
 
@@ -42,6 +44,16 @@ def current_choices(state, registry, remaining, *, history=None, discovery=None)
     return planned
 
 
+def semantic_key(ledger,registry,check):
+    contract=contract_of(ledger,registry)
+    return contract.active_query(check.tool,check.arguments) if contract is not None else None
+
+
+def semantic_pool_contains(ledger,registry,pool,check):
+    identity=semantic_key(ledger,registry,check)
+    return identity is not None and any(semantic_key(ledger,registry,c)==identity for c in pool.values())
+
+
 def merge_discovery(planned, discovery, ledger, registry):
     """Keep independent inventory discovery in the shared typed action pool.
 
@@ -68,7 +80,7 @@ def merge_discovery(planned, discovery, ledger, registry):
         if args is None:
             continue
         check = Check("inventory_discovery", item.tool, args)
-        if check.signature in pool:
+        if check.signature in pool or semantic_pool_contains(ledger,registry,pool,check):
             continue
         singleton = frozenset({check.signature})
         pool[check.signature] = replace(check, read_groups=((singleton, singleton),),
@@ -106,9 +118,16 @@ def component_certificate_check(candidate, info, ledger, registry, remaining):
     return Check("validator_read",wire["tool"],args),set(candidate.binding.positive)
 
 
-def admit_read_batch(offers, ledger, registry):
-    """Validate each wire independently; never borrow an invalid anchor."""
-    current, rejected = {}, False
+def admit_read_batch(offers, ledger, registry, *, representatives=None):
+    """Validate each wire independently; never borrow an invalid anchor.
+
+    A proven-equivalent query may use a single real admitted wire; an AND
+    group with multiple spellings is not automatically a complete group.
+    The caller commits representatives only for an accepted batch.
+    """
+    current,rejected={},False
+    local={}
+    wires={}
     for offer in offers:
         _, allowed = select_check([offer], ledger, registry)
         if not allowed:
@@ -119,8 +138,18 @@ def admit_read_batch(offers, ledger, registry):
         if args is None:
             rejected = True
             continue
-        check = Check("validator_read", wire["tool"], args)
-        current.setdefault(check.signature, (check, set()))[1].add(wire["basis"])
+        check=Check("validator_read",wire["tool"],args)
+        q=semantic_key(ledger,registry,check)
+        if q is not None:
+            # Different merely equivalent raw aliases cannot discharge two
+            # independently required sources. Keep one eligible wire, mark
+            # an AND group containing both as not fully admitted.
+            original=(wire["tool"],wire["arguments"])
+            if q in wires and wires[q]!=original:
+                rejected=True
+            wires.setdefault(q,original)
+            check=local.setdefault(q,(representatives or {}).get(q,check))
+        current.setdefault(check.signature,(check,set()))[1].add(wire["basis"])
     return current, rejected
 
 
@@ -145,8 +174,15 @@ def declared_capabilities(offers, current, ledger, registry):
         args = validated_arguments(wire["tool"], wire["arguments"], registry, ledger.namespace)
         if args is None:
             continue
-        key = Check("validator_read", wire["tool"], args).signature
-        basis = wire["basis"]
+        candidate=Check("validator_read",wire["tool"],args)
+        key=candidate.signature
+        q=semantic_key(ledger,registry,candidate)
+        if q is not None:
+            matches=[s for s,(c,_) in current.items() if semantic_key(ledger,registry,c)==q]
+            if len(matches)!=1:
+                continue
+            key=matches[0]
+        basis=wire["basis"]
         if key in current and basis in current[key][1] and type(basis) is int and basis != 0:
             cell = declarations.setdefault(key, {})
             for axis in axes:
@@ -163,6 +199,12 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
     from asrs_relations import assess_relation, Obligation, historical_creation_pattern
     pool, groups, refs, decision_groups, condition_groups, competition_groups = {}, {}, {}, {}, {}, {}
     candidate_groups, candidate_read_capabilities = {}, {}
+    representatives={}
+    def remember(current):
+        for check,_ in current.values():
+            q=semantic_key(ledger,registry,check)
+            if q is not None:
+                representatives.setdefault(q,check)
     # Before submission there is no proposed lead. A fully locally
     # supported anchor may have X refuted by another live explanation;
     # that does not invalidate its own local evidence.
@@ -250,9 +292,10 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
             for alternative in alternatives:
                 if not isinstance(alternative, (list, tuple)) or not alternative:
                     continue
-                current, rejected = admit_read_batch(alternative, ledger, registry)
+                current,rejected=admit_read_batch(alternative,ledger,registry,representatives=representatives)
                 if current and not rejected:
-                    admitted.append((current, alternative))
+                    remember(current)
+                    admitted.append((current,alternative))
             # A common non-action group label ensures equivalent paths do
             # not earn multiple decision/condition rewards in CDEA.
             # Only the second member of read_groups is a completion goal.
@@ -268,12 +311,13 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
                                + ":" + "".join(sorted(targets))})
             batches = [(current, label, (frozenset(current),), raw) for current, raw in admitted]
         else:
-            current, rejected = admit_read_batch(offers, ledger, registry)
+            current,rejected=admit_read_batch(offers,ledger,registry,representatives=representatives)
             if component_check is not None:
                 check, basis = component_check
                 current[check.signature] = (check, basis)
             if not current or (together and rejected):
                 continue
+            remember(current)
             batch = frozenset(current)
             goals = (batch,) if together else tuple(frozenset({key}) for key in sorted(batch))
             batches = [(current, batch, goals, offers)]
@@ -321,7 +365,7 @@ def candidate_choices(evaluated, ledger, registry, remaining, *, defer_aggregate
         if defer_aggregate_only_discovery else workload_discovery(ledger,registry,remaining))
     for check,basis in (component_discovery(ledger,registry,remaining)+workload_checks):
         key=check.signature
-        if key in pool:
+        if key in pool or semantic_pool_contains(ledger,registry,pool,check):
             continue
         pool[key]=check
         singleton=frozenset({key})

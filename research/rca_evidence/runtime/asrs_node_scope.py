@@ -70,7 +70,8 @@ def node_description_binding(ledger, target):
                 and args.get("resource_type") in {"node", "nodes"}
                 and args.get("name") == name
                 and args.get("namespace") in (None, "", ledger.namespace))
-    attempts = any(matches(e) for e in ledger.entries)
+    from cdea_query_identity import resource_query_qualified
+    attempts = any(matches(e) and resource_query_qualified(ledger,e["tool"],e["args"]) for e in ledger.entries)
     positive, mismatched = set(), set()
     for e, raw in observed_rows(ledger):
         if not matches(e) or e.get("error") or type(e["step"]) is not int or not e["step"]:

@@ -9,6 +9,11 @@ from observation_helpers import action_key
 
 
 def evidence_version(ledger):
+    from cdea_query_identity import contract_of,operational_receipt
+    c=contract_of(ledger)
+    if c is not None:
+        return frozenset(r for e in ledger.entries
+                         if (r:=operational_receipt(e,c.registry,ledger.namespace,c,raw_legacy=True)) is not None)
     return frozenset((action_key(e["tool"],e["args"]),e["observation_sha256"])
                      for e in ledger.entries if e["status"]=="observed" and not e.get("error"))
 

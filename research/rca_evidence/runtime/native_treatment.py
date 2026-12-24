@@ -56,7 +56,13 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,query_identity_version=None):
+    from cdea_query_identity import VERSION
+    if query_identity_version is not None and (
+            type(query_identity_version) is not str or query_identity_version!=VERSION
+            or cdea is not True or asrs is not False or stateful_cdea is not True
+            or any(flag is not False for flag in (focused_cdea,best_effort,adaptive_review,joint_review,bounded_code_review,selective_review))):
+        raise ValueError("Query identity requires independent stateful CDEA")
     if type(stateful_cdea) is not bool or (stateful_cdea and (not cdea or focused_cdea)):
         raise ValueError("Stateful and legacy focused guidance are separate CDEA policies")
     if type(selective_review) is not bool or (selective_review and not bounded_code_review):
@@ -115,7 +121,15 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             from semantic_candidate_check import public_catalog
             system_key=native.TOOL_SYSTEM[system]
             catalog=public_catalog(root_cause_list_str,VALID_NODES,SYSTEM_VALID_SERVICES[system_key],SYSTEM_VALID_NAMESPACES[system_key])
-            ledger=OnlineLedger(namespace,runtime.component,runtime.component.load_rules(),candidate_catalog=catalog)
+            query_contract=None
+            if query_identity_version is not None:
+                import hashlib
+                from cdea_query_identity import SemanticQueryContract
+                capture=hashlib.sha256(str(root/"benchmark"/case).encode()).hexdigest()
+                query_contract=SemanticQueryContract(registry,namespace,incident=case,capture=capture,
+                                                     version=query_identity_version)
+            ledger=OnlineLedger(namespace,runtime.component,runtime.component.load_rules(),candidate_catalog=catalog,
+                                query_contract=query_contract)
         else:
             ledger=EvidenceLedger(namespace)
         tools=ChargedNativeTools(native.ToolExecutor(registry),settings["tools"])
@@ -287,6 +301,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "native_execution_limits":boundary.limits,
                 "reused_native_attempts":len(reuse.records) if reuse else 0,
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
+        if query_identity_version is not None:
+            result["query_identity_version"]=query_identity_version
         if best_effort:
             result["asrs_policy_version"]=("selective_observable_v1" if selective_review else
                 "bounded_observable_v1" if bounded_code_review else

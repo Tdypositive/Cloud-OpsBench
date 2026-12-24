@@ -28,14 +28,16 @@ def _valid_group(checks,ledger,registry,remaining):
     if len(signatures)!=len(checks):
         return False
     observed={e["step"] for e in ledger.entries if e["status"]=="observed" and not e.get("error")}
-    prior=set()
-    for e in ledger.entries:
-        args=validated_arguments(e["tool"],e["args"],registry,ledger.namespace)
-        if args is not None:
-            prior.add(action_key(e["tool"],args))
+    from cdea_query_identity import contract_of,query_allowed,attempted_keys
+    prior=attempted_keys(ledger,registry)
+    contract=contract_of(ledger,registry)
+    if contract is not None:
+        active=[q for c in checks if (q:=contract.active_query(c.tool,c.arguments)) is not None]
+        if len(active)!=len(set(active)):
+            return False
     for c in checks:
         args=validated_arguments(c.tool,c.arguments,registry,ledger.namespace)
-        if (args is None or action_key(c.tool,args) in prior or not c.evidence_refs
+        if (args is None or not query_allowed(ledger,c.tool,c.arguments,registry,attempted=prior) or not c.evidence_refs
                 or not set(c.evidence_refs)<=observed
                 or not any(goal==signatures for _,goal in c.read_groups)):
             return False

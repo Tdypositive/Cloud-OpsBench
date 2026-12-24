@@ -79,13 +79,10 @@ def validated_arguments(tool, args, registry, namespace):
 
 def select_check(checks, ledger, registry):
     """Prefer a novel scoped check with two distinguishable predicted results."""
-    prior = set()
-    for entry in ledger.entries:
-        tool = entry["tool"]
-        if (args := validated_arguments(tool, entry["args"], registry, ledger.namespace)) is not None:
-            prior.add(action_key(tool, args))
+    from cdea_query_identity import comparison_key,attempted_keys,resource_query_qualified
+    prior=attempted_keys(ledger,registry)
     observations = {entry["step"]: step for entry, step in zip(ledger.entries, ledger.steps, strict=True)
-                    if entry["status"] == "observed"}
+                    if entry["status"] == "observed" and resource_query_qualified(ledger,entry["tool"],entry["args"])}
     candidates = []
     for row in checks:
         if not isinstance(row, dict):
@@ -99,8 +96,10 @@ def select_check(checks, ledger, registry):
         if normalized(support).casefold() == normalized(challenge).casefold():
             continue
         canonical = validated_arguments(tool, args, registry, ledger.namespace)
-        if canonical is None or (signature := action_key(tool, canonical)) in prior:
+        semantic_signature=comparison_key(ledger,tool,args,registry)
+        if canonical is None or semantic_signature is None or semantic_signature in prior:
             continue
+        signature=action_key(tool,canonical)
         name_keys = {"name", "app_name", "service_name", "node_name", "file_path"}
         named = [value for key, value in args.items() if key in name_keys]
         anchor = observations[basis]
@@ -108,7 +107,7 @@ def select_check(checks, ledger, registry):
         if any(not isinstance(item, str) or not re.search(r"(?<![\w.-])" + re.escape(item) + r"(?![\w.-])", available)
                for item in named):
             continue
-        prior.add(signature)
+        prior.add(semantic_signature)
         candidates.append((len(named), signature, {"tool": tool, "arguments": args, "basis": basis,
                                                    "supports": support, "challenges": challenge}))
     best = min(candidates, key=lambda item: (-item[0], item[1]), default=None)
@@ -131,8 +130,10 @@ def admitted_checks(offered, ledger, registry, *, gate=select_check,
         args = validate(check.tool, check.args, registry, ledger.namespace)
         if args is None:
             continue
-        signature = identity(check.tool, args)
-        if signature in seen:
+        from cdea_query_identity import contract_of,comparison_key
+        signature=(comparison_key(ledger,check.tool,check.args,registry) if contract_of(ledger,registry) is not None
+                   else identity(check.tool,args))
+        if signature is None or signature in seen:
             continue
         seen.add(signature)
         result.append((check, args))

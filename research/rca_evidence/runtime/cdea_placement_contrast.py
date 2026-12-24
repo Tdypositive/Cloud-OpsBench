@@ -83,7 +83,7 @@ def _template(ledger, info, app, observed, captured):
     """Only a single same-scope deployment joined to the observed active RS."""
     ns=ledger.namespace
     rows=observed_rows(ledger)
-    dep,raw=same_read(descriptions(rows,ns,"deployments",app))
+    dep,raw=same_read(descriptions(rows,ns,"deployments",app,ledger=ledger))
     yaml_ref,yaml=same_read([(e["step"],raw) for e,raw in rows
                             if e["tool"]=="GetAppYAML" and e["args"].get("app_name")==app])
     if (not raw or not yaml or dep not in observed or yaml_ref not in observed

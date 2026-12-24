@@ -126,7 +126,7 @@ def workload_discovery(ledger,registry,remaining,*,deferred_performance_targets=
     for app in sorted((targets & scoped.keys())-set(deferred_performance_targets)):
         # A name coincidence is a scoped discovery anchor, not proof of
         # alert ownership, measurement window, or Pod-level attribution.
-        deps=descriptions(rows,ns,"deployments",app)
+        deps=descriptions(rows,ns,"deployments",app,ledger=ledger)
         if deps and (same_read(deps)[1] is None or not named(same_read(deps)[1],ns,app)):
             continue
         names=app_pods(ledger,app,state="Running")

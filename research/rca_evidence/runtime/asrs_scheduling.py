@@ -111,13 +111,21 @@ def node_balance(raw, node, resource):
 
 
 def observed_rows(ledger):
+    from cdea_query_identity import contract_of,resource_query_qualified
+    contract=contract_of(ledger)
     return [(e, step.observation) for e, step in zip(ledger.entries, ledger.steps, strict=True)
-            if e["status"] == "observed" and isinstance(step.observation, str)]
+            if e["status"] == "observed" and isinstance(step.observation, str)
+            and (contract is None or (isinstance(e.get("tool"),str) and isinstance(e.get("args"),dict)
+                 and resource_query_qualified(ledger,e["tool"],e["args"])))]
 
 
-def descriptions(rows, namespace, kind, name):
+def descriptions(rows, namespace, kind, name, *, ledger=None):
+    from cdea_query_identity import scoped_kind
+    def is_kind(e):
+        return (scoped_kind(ledger,e["tool"],e["args"],{"replicasets","deployments"})
+                if ledger is not None and kind in {"replicasets","deployments"} else resource_type(e["args"]))==kind
     return [(e["step"], raw) for e, raw in rows if e["tool"] == "DescribeResource"
-            and resource_type(e["args"]) == kind and e["args"].get("name") == name
+            and is_kind(e) and e["args"].get("name") == name
             and (e["args"].get("namespace") in (None, "", namespace) if kind in ("node", "nodes")
                  else e["args"].get("namespace") == namespace)]
 
@@ -175,7 +183,7 @@ def scheduling_conditions(ledger, proposal):
         info["reason"] = "pending_pod_state_or_owner_unverified"
         return finish()
     replica = owner.split("/", 1)[1]
-    rs_reads = descriptions(rows, namespace, "replicasets", replica)
+    rs_reads = descriptions(rows, namespace, "replicasets", replica,ledger=ledger)
     rs_ref, rs = same_read(rs_reads)
     info["pod"] = name
     info["replicaset"] = replica
@@ -302,7 +310,7 @@ def scheduling_conditions(ledger, proposal):
     # this tool interface. Even with owner binding and a matching event,
     # do not turn template affinity into proof of the effective Pod rule.
     if SELECTOR in counts and not selector:
-        dep_reads = descriptions(rows, namespace, "deployments", app)
+        dep_reads = descriptions(rows, namespace, "deployments", app,ledger=ledger)
         dep_ref, dep = same_read(dep_reads)
         yaml_reads = [(e["step"], text) for e, text in rows if e["tool"] == "GetAppYAML"
                       and e["args"].get("app_name") == app]
@@ -330,7 +338,7 @@ def scheduling_conditions(ledger, proposal):
                         "The active Deployment template has a required node affinity rule.",
                         "The template does not establish the proposed node affinity rule.")]
     if ANTI in counts:
-        dep_reads = descriptions(rows, namespace, "deployments", app)
+        dep_reads = descriptions(rows, namespace, "deployments", app,ledger=ledger)
         dep_ref, dep = same_read(dep_reads)
         yaml_reads = [(e["step"], text) for e, text in rows if e["tool"] == "GetAppYAML"
                       and e["args"].get("app_name") == app]

@@ -85,8 +85,8 @@ def scoped_witness_sources(evaluated, entries, ref):
 
 class OnlineLedger(EvidenceLedger):
     """Update after each real read, including intermediate automatic batch members."""
-    def __init__(self, namespace, component=None, rules=None, candidate_catalog=None):
-        super().__init__(namespace)
+    def __init__(self, namespace, component=None, rules=None, candidate_catalog=None, *, query_contract=None):
+        super().__init__(namespace,query_contract=query_contract)
         self.component, self.rules = component, rules or {}
         self.evaluated = []
         self.actions, self.frames = [], []
@@ -118,12 +118,12 @@ class OnlineLedger(EvidenceLedger):
 
     def semantic_view(self):
         from semantic_candidate_check import evaluate_semantic
-        semantic = self.tentative.project(self.entries)
+        semantic = self.tentative.project(self.entries,query_contract=self.query_contract)
         extra = evaluate_semantic(self, semantic, self.evaluated, self.candidate_catalog, self.component, self.rules)
         self.semantic_evaluated = extra
         evaluated=evaluate(self.evaluated + extra)
         from candidate_claim_comparison import claim_comparisons
-        semantic["claim_comparisons"]=claim_comparisons(semantic,evaluated[1])
+        semantic["claim_comparisons"]=claim_comparisons(semantic,evaluated[1],query_contract=self.query_contract)
         return semantic,evaluated
 
     def update_semantics(self, proposals):
@@ -141,7 +141,11 @@ class OnlineLedger(EvidenceLedger):
         entry = self.entries[-1]
         ref = entry["step"]
         identity = (action_key(entry["tool"], entry["args"]), entry["observation_sha256"])
-        fresh = entry["status"] == "observed" and identity not in self.seen
+        if self.query_contract is not None:
+            from cdea_query_identity import operational_receipt
+            identity=operational_receipt(entry,self.query_contract.registry,self.namespace,
+                                        self.query_contract,raw_legacy=True)
+        fresh = entry["status"] == "observed" and identity is not None and identity not in self.seen
         if fresh:
             self.seen.add(identity)
         previous = self.state
@@ -207,7 +211,7 @@ class OnlineLedger(EvidenceLedger):
         # Ref-only differences, unavailable data and new unknown candidates never
         # count as evidence supporting a mechanism.
         if not fresh:
-            outcome = "repeat" if entry["status"] == "observed" else "unavailable"
+            outcome = "repeat" if entry["status"] == "observed" and identity is not None else "unavailable"
         elif conflicts or place["conflicting_pod_count"] or any(v[3]=="conflict" for v in changes):
             outcome = "conflict_present"
         elif any(v[1] in "MLX" and v[3] in ("supported","refuted") for v in changes):
@@ -224,7 +228,8 @@ class OnlineLedger(EvidenceLedger):
                         added=sorted(set(values)-set(previous["V"])),
                         removed=sorted(set(previous["V"])-set(values)))
         from diagnostic_effect import receipt_effect, comparable_pairs
-        effect=receipt_effect(previous, questions, progress, ref, fresh, entry["status"])
+        effect=receipt_effect(previous, questions, progress, ref, fresh,
+                              entry["status"] if identity is not None else "unavailable")
         action=dict(ref=ref, tool=entry["tool"], status=entry["status"],
                     sha256=entry["observation_sha256"], delta=progress, effect=effect)
         provenance=connectivity_readback(entry,self.raw(ref))
@@ -475,8 +480,11 @@ class OnlineLedger(EvidenceLedger):
             origin = "native" if a["ref"]>0 else "cdea" if record else "other_automatic"
             actions.append(dict(a, origin=origin, goal=(record or {}).get("diagnostic_question"),
                                 contribution=contribution(a["effect"], dependents.get(a["ref"], ()))))
-        return dict(policy=POLICY, frames=self.frames, state=dict(self.state, A=actions),
+        result=dict(policy=POLICY, frames=self.frames, state=dict(self.state, A=actions),
                     semantic_updates=self.semantic_updates)
+        if self.query_contract is not None:
+            result["query_identity_audit"]=self.query_contract.audit(self.entries)
+        return result
 
 
 def verify_delivery(trace, ledger, result, enabled):

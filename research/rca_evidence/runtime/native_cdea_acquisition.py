@@ -15,15 +15,11 @@ from cdea_mechanism_context import mechanism_pool, acquisition_basis
 from cdea_actions import validated_arguments
 from observation_helpers import action_key
 from asrs_runtime_plan import execute_planned_read
+from cdea_query_identity import contract_of, comparison_key, attempted_keys, operational_receipt, query_allowed
 
 
-def observed_identity(entry,registry,namespace):
-    if entry.get("status")!="observed" or entry.get("error"):
-        return None
-    args=validated_arguments(entry["tool"],entry["args"],registry,namespace)
-    if args is None:
-        return None
-    return action_key(entry["tool"],args),entry["observation_sha256"]
+def observed_identity(entry,registry,namespace,*,query_contract=None):
+    return operational_receipt(entry,registry,namespace,query_contract)
 
 
 def cdea_evidence_version(ledger,registry):
@@ -34,7 +30,7 @@ def cdea_evidence_version(ledger,registry):
     Unregistered, invalid and unsuccessful requests cannot reset a stall.
     """
     return frozenset(identity for e in ledger.entries
-                     if (identity:=observed_identity(e,registry,ledger.namespace)) is not None)
+                     if (identity:=observed_identity(e,registry,ledger.namespace,query_contract=contract_of(ledger,registry))) is not None)
 
 
 def new_native_receipt(ledger,registry):
@@ -47,9 +43,9 @@ def new_native_receipt(ledger,registry):
     """
     if not ledger.entries or ledger.entries[-1]["step"]<=0:
         return False
-    current=observed_identity(ledger.entries[-1],registry,ledger.namespace)
+    current=observed_identity(ledger.entries[-1],registry,ledger.namespace,query_contract=contract_of(ledger,registry))
     return current is not None and not any(
-        observed_identity(e,registry,ledger.namespace)==current for e in ledger.entries[:-1])
+        observed_identity(e,registry,ledger.namespace,query_contract=contract_of(ledger,registry))==current for e in ledger.entries[:-1])
 
 
 def defer_unrelated_discovery(planned, ledger, audit=None):
@@ -577,9 +573,9 @@ class NativeCDEA:
         ref=receipt.get("step")
         if (read.get("status")!="read" or not self.ledger.entries or receipt!=self.ledger.entries[-1]
                 or type(ref) is not int or ref>=0 or receipt.get("tool") not in {"GetClusterConfiguration","GetAppYAML"}
-                or observed_identity(receipt,self.registry,self.ledger.namespace) is None
-                or any(observed_identity(e,self.registry,self.ledger.namespace)==
-                       observed_identity(receipt,self.registry,self.ledger.namespace) for e in self.ledger.entries[:-1])):
+                or observed_identity(receipt,self.registry,self.ledger.namespace,query_contract=contract_of(self.ledger,self.registry)) is None
+                or any(observed_identity(e,self.registry,self.ledger.namespace,query_contract=contract_of(self.ledger,self.registry))==
+                       observed_identity(receipt,self.registry,self.ledger.namespace,query_contract=contract_of(self.ledger,self.registry)) for e in self.ledger.entries[:-1])):
             return
         choices=self._placement_choices()
         if (len(choices)!=1 or ref not in choices[0].source_refs
@@ -809,6 +805,13 @@ class NativeCDEA:
         A denied dispatch is not an attempted observation. Never call the
         executor, alter the evidence ledger, or emit candidate feedback.
         """
+        contract=contract_of(self.ledger,self.registry)
+        if (contract is not None and action["tool"] in {"GetResources","DescribeResource"}
+                and (contract.query(action["tool"],action["arguments"]) is None
+                     or (contract.operation_scope(action["tool"],action["arguments"])
+                         and not query_allowed(self.ledger,action["tool"],action["arguments"],self.registry)))):
+            record.update(status="selected_action_not_currently_admissible",read=None)
+            return None
         resource = ("tools" if self.tools.remaining <= 0 else
                     "models" if remaining_models <= 0 else None)
         if resource is None:
@@ -838,10 +841,8 @@ class NativeCDEA:
         args=validated_arguments(wire["tool"],wire["arguments"],self.registry,self.ledger.namespace)
         observed={e["step"] for e in self.ledger.entries
                   if e["status"]=="observed" and not e.get("error")}
-        prior={action_key(e["tool"],canonical) for e in self.ledger.entries
-               if (canonical:=validated_arguments(e["tool"],e["args"],self.registry,self.ledger.namespace)) is not None}
         if (args is None or not plan["basis_refs"] or not set(plan["basis_refs"])<=observed
-                or action_key(wire["tool"],args) in prior):
+                or not query_allowed(self.ledger,wire["tool"],wire["arguments"],self.registry)):
             record["status"]="dependency_action_not_currently_admissible"
             return None
         record["selected_basis"]={"basis_refs":list(plan["basis_refs"]),
@@ -1000,13 +1001,8 @@ class NativeCDEA:
             return None
         args=validated_arguments(chosen.tool,chosen.arguments,self.registry,self.ledger.namespace)
         observed={e["step"] for e in self.ledger.entries if e["status"]=="observed"}
-        prior=set()
-        for e in self.ledger.entries:
-            canonical=validated_arguments(e["tool"],e["args"],self.registry,self.ledger.namespace)
-            if canonical is not None:
-                prior.add(action_key(e["tool"],canonical))
         if (args is None or not chosen.evidence_refs or not set(chosen.evidence_refs)<=observed
-                or action_key(chosen.tool,args) in prior):
+                or not query_allowed(self.ledger,chosen.tool,chosen.arguments,self.registry)):
             record["status"]="selected_action_not_currently_admissible"
             return None
         record["selected_basis"] = acquisition_basis(chosen)

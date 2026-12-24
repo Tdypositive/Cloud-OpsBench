@@ -24,9 +24,16 @@ def usable_refs(ledger):
     path metric is available, so no connectivity receipt is a local cohort
     anchor here. Other independent validators' contracts are unchanged.
     """
+    from cdea_query_identity import contract_of,resource_query_qualified
+    contract=contract_of(ledger)
     return {e["step"] for e in ledger.entries
             if type(e.get("step")) is int and e["step"]!=0 and e.get("status")=="observed"
-            and not e.get("error") and e.get("tool")!="CheckServiceConnectivity"}
+            and not e.get("error") and e.get("tool")!="CheckServiceConnectivity"
+            # Historical compact receipt views do not always include tool or
+            # arguments. Do not dereference or requalify those views unless
+            # this incident explicitly binds the new registered contract.
+            and (contract is None or (isinstance(e.get("tool"),str) and isinstance(e.get("args"),dict)
+                 and resource_query_qualified(ledger,e["tool"],e["args"])))}
 
 
 def _refs(values, supported):

@@ -70,22 +70,32 @@ class TentativeState:
         for p in proposals:
             self.proposals.setdefault(key(p),deepcopy(p))
 
-    def project(self, entries):
+    def project(self, entries, *, query_contract=None):
         # A changed observed receipt under the same request identity leaves
         # the earlier semantic interpretation in history but quarantines its
         # active edge. Different requests/hashes are not presumed independent.
+        def query_key(tool,args):
+            if query_contract is not None:
+                q=query_contract.active_query(tool,args)
+                if q is not None:
+                    return key(q)
+            return key([tool,args])
+        def qualified(tool,args):
+            return (query_contract is None or tool not in {"GetResources","DescribeResource"}
+                    or query_contract.query(tool,args) is not None
+                    or query_contract.legacy_node_empty_namespace(tool,args))
         hashes = {}
         by_ref = {}
         for e in entries:
             by_ref[e["step"]] = e
-            if e["status"]=="observed" and not e.get("error"):
-                hashes.setdefault(key([e["tool"],e["args"]]),set()).add(e["observation_sha256"])
+            if e["status"]=="observed" and not e.get("error") and qualified(e["tool"],e["args"]):
+                hashes.setdefault(query_key(e["tool"],e["args"]),set()).add(e["observation_sha256"])
         active, quarantined, quotes = [], [], {}
         for p in self.proposals.values():
             invalid = False
             for c in p["citations"]:
                 e=by_ref.get(c["ref"])
-                ident=key([c["tool"],c["arguments"]])
+                ident=query_key(c["tool"],c["arguments"])
                 if (e is None or e["status"]!="observed" or e.get("error")
                         or e["tool"]!=c["tool"] or e["args"]!=c["arguments"]
                         or e["observation_sha256"]!=c["observation_sha256"]
@@ -97,7 +107,10 @@ class TentativeState:
             active.append(p)
             for c in p["citations"]:
                 # Distinguish cited literal observations from claimed semantics.
-                identity=key([c["observation_sha256"],c["start"],c["end"]])
+                q=(query_contract.active_query(c["tool"],c["arguments"])
+                   if query_contract is not None else None)
+                identity=key([q,c["observation_sha256"],c["start"],c["end"]] if q is not None
+                             else [c["observation_sha256"],c["start"],c["end"]])
                 record=quotes.setdefault(identity,dict(quote=c["quote"],sha256=c["observation_sha256"],
                     start=c["start"],end=c["end"],refs=[],status="literal_span_verified"))
                 if c["ref"] not in record["refs"]:

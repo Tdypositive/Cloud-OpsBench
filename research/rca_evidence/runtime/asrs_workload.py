@@ -76,7 +76,7 @@ def discover_pod_checks(ledger, app, info, *, additional_read_anchors=()):
         return
     ns = ledger.namespace
     observed = observed_rows(ledger)
-    deployments = descriptions(observed, ns, "deployments", app)
+    deployments = descriptions(observed, ns, "deployments", app,ledger=ledger)
     dep_ref, dep = same_read(deployments)
     offers = []
     if deployments:
@@ -115,7 +115,8 @@ def discover_pod_checks(ledger, app, info, *, additional_read_anchors=()):
             args = e["args"]
             if args.get("namespace") != ns:
                 continue
-            if (e["tool"] == "GetResources" and resource_type(args) == "deployments"
+            from cdea_query_identity import scoped_kind
+            if (e["tool"] == "GetResources" and scoped_kind(ledger,e["tool"],args,{"deployments"}) == "deployments"
                     and not args.get("name") and not args.get("label_selector")
                     and app in table_rows(raw, ["NAME", "READY"])):
                 refs.append(e["step"])
@@ -142,7 +143,7 @@ def bound_pod(ledger, app, name, rows, info):
     if not owner.startswith("ReplicaSet/"):
         return Finding(), None
     replica = owner.split("/", 1)[1]
-    rs_reads = descriptions(rows, ns, "replicasets", replica)
+    rs_reads = descriptions(rows, ns, "replicasets", replica,ledger=ledger)
     rs_ref, rs = same_read(rs_reads)
     if not rs_reads:
         info["next_checks"] = [check("DescribeResource", {"resource_type": "replicaset", "name": replica, "namespace": ns},
@@ -154,7 +155,7 @@ def bound_pod(ledger, app, name, rows, info):
         return Finding(source_conflicts=frozenset(ref for ref, _ in rs_reads)), None
     if not named(rs, ns, replica) or field(rs, "Controlled By") != "Deployment/" + app:
         return Finding(), None
-    ds = descriptions(rows, ns, "deployments", app)
+    ds = descriptions(rows, ns, "deployments", app,ledger=ledger)
     dep_ref, dep = same_read(ds)
     if not ds:
         info["next_checks"] = [check("DescribeResource", {"resource_type": "deployment", "name": app, "namespace": ns},
@@ -268,10 +269,14 @@ def declared_named_target(ledger, service, app, pod_labels):
 def recorded_endpoints_table(ledger, app):
     """Read back one exact scoped Endpoints table; never infer cache misses."""
     exact = {"namespace": ledger.namespace, "resource_type": "endpoints", "name": app}
+    from cdea_query_identity import contract_of
+    c=contract_of(ledger)
     def scope(e):
         a = e["args"]
+        kind=(c.kind(e["tool"],a)=="endpoints" if c is not None
+              else a.get("resource_type") in {"endpoint","endpoints","ep"})
         return (e["tool"] == "GetResources" and a.get("namespace") == ledger.namespace
-                and a.get("resource_type") in {"endpoint", "endpoints", "ep"} and a.get("name") == app
+                and kind and a.get("name") == app
                 and not any(a.get(k) for k in ("show_labels", "output_wide", "output_yaml", "label_selector")))
     attempted = any(scope(e) for e in ledger.entries)
     ref, raw = same_read([(e["step"],raw) for e,raw in observed_rows(ledger) if scope(e)])
@@ -559,18 +564,30 @@ def secret_context(ledger, app, pod, binding, info):
         return result
     result.update(template_ref=ref, matched_names=sorted(matches), template_warning_match=bool(matches),
                   single_referenced_secret=(len(entries)==1 and len(warnings)==1 and len(matches)==1))
-    inventory_attempts = [e for e in ledger.entries if e["tool"]=="GetResources"
-        and e["args"].get("namespace")==ns and e["args"].get("resource_type") in {"secret","secrets"}
-        and not e["args"].get("name") and not e["args"].get("label_selector")]
-    result["inventory_attempt_count"] = len(inventory_attempts)
-    result["inventory_observed_count"] = sum(e["status"]=="observed" for e in inventory_attempts)
+    from cdea_query_identity import contract_of
+    c=contract_of(ledger)
+    def inventory_scope(e):
+        args=e["args"]
+        kind=(c.kind(e["tool"],args)=="secrets" if c is not None
+              else args.get("resource_type") in {"secret","secrets"})
+        return (e["tool"]=="GetResources" and args.get("namespace")==ns and kind
+                and not args.get("name") and not args.get("label_selector"))
+    inventory_attempts=[e for e in ledger.entries if inventory_scope(e)]
+    if c is None:
+        result["inventory_attempt_count"]=len(inventory_attempts)
+        result["inventory_observed_count"]=sum(e["status"]=="observed" for e in inventory_attempts)
+    else:
+        # Preserve every raw presence ref. Count one diagnostic attempt and
+        # observed witness per active semantic query/receipt, not per spelling.
+        result["inventory_attempt_count"]=len({c.active_query(e["tool"],e["args"]) or e["step"]
+                                               for e in inventory_attempts})
+        result["inventory_observed_count"]=len({c.active_receipt(e) or e["step"]
+            for e in inventory_attempts if e["status"]=="observed" and not e.get("error")})
     # A positive, namespace-bound observation is useful context, but cannot
     # refute a historical retrieval failure. Never read Secret data fields.
     for e, raw in rows:
         args = e["args"]
-        if (e["tool"] == "GetResources" and args.get("namespace") == ns
-                and args.get("resource_type") in {"secret", "secrets"}
-                and not args.get("name") and not args.get("label_selector")):
+        if inventory_scope(e):
             lines = [line.split() for line in raw.splitlines() if line.strip()]
             if lines and lines[0][:3] == ["NAME", "TYPE", "DATA"] and any(
                     line[0] in matches for line in lines[1:] if line):

@@ -8,7 +8,7 @@ from collections import defaultdict
 from itertools import combinations
 
 
-def claim_comparisons(semantic, values):
+def claim_comparisons(semantic, values, *, query_contract=None):
     claims={}
     for h in semantic.get("H_proposed",{}).values():
         if h.get("canonical_status")!="mapped":
@@ -22,7 +22,14 @@ def claim_comparisons(semantic, values):
                     or edge.get("independent_candidate_check") in ("disagrees","conflict")):
                 continue
             for c in edge["citations"]:
-                spans[c["observation_sha256"]].add((c["start"],c["end"],c["ref"]))
+                digest=c["observation_sha256"]
+                q=(query_contract.active_query(c["tool"],c["arguments"]) if query_contract is not None else None)
+                # Equal bytes under different active query scopes are not
+                # a shared literal source. Pending and legacy stay unchanged.
+                if q is not None:
+                    import json
+                    digest=json.dumps([q,digest],ensure_ascii=False,separators=(",",":"))
+                spans[digest].add((c["start"],c["end"],c["ref"]))
         if spans:
             claims[identity]=(h["object"],h["mechanism"],spans)
     rows=[]

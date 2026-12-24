@@ -34,7 +34,10 @@ def described_pod(raw):
 
 
 class EvidenceLedger:
-    def __init__(self, namespace):
+    def __init__(self, namespace, *, query_contract=None):
+        if query_contract is not None and query_contract.namespace != namespace:
+            raise ValueError('Query contract is bound to a different scope')
+        self.query_contract = query_contract
         self.namespace = namespace
         self.steps = []
         self.entries = []
@@ -52,7 +55,10 @@ class EvidenceLedger:
         self.entries.append(entry)
 
     def extract(self, tool, args, raw):
-        name, kind = args.get("name"), resource_type(args)
+        from cdea_query_identity import scoped_kind,resource_query_qualified
+        if not resource_query_qualified(self,tool,args):
+            return {}
+        name, kind = args.get("name"), scoped_kind(self,tool,args,{"replicasets","deployments"})
         if tool == "GetClusterConfiguration":
             return {"cluster": cluster_snapshot(raw)}
         if tool == "GetAppYAML" and args.get("app_name"):

@@ -72,9 +72,14 @@ def optional_prerequisite(ledger, acquisition, decision, recent, visible_refs, p
     if not plan or len(plan[1])!=1:
         return None
     c=plan[1][0]; caps=c.candidate_read_capabilities
+    from cdea_query_identity import contract_of,query_allowed
+    contract=contract_of(ledger,acquisition.registry)
+    already_attempted=(not query_allowed(ledger,c.tool,c.arguments,acquisition.registry)
+        if contract is not None and contract.operation_scope(c.tool,c.arguments)
+        else action_key(c.tool,c.arguments) in ledger.attempted)
     if (c.role!="validator_read" or c.competition_groups or len(caps)!=1 or set(c.evidence_refs)!={ref}
             or validated_arguments(c.tool,c.arguments,acquisition.registry,ledger.namespace) is None
-            or action_key(c.tool,c.arguments) in ledger.attempted):
+            or already_attempted):
         return None
     cap=caps[0]; h,k=cap.candidate,cap.condition
     key=_typed_goal(c)
