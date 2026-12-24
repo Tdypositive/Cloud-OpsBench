@@ -1,0 +1,50 @@
+name: Inspect the single retained P1 receipt using canonical marker v2
+on:
+  push:
+    branches: [research/rca-evidence-validation-2026-12-14]
+    paths:
+      - .github/rca-audit/p1-hold-51516093577/request-v2.json
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rca-p1-receipt-51516093577-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  read_only_receipt:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.run_attempt == 1 && github.actor_id == '150166460' && !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 6
+          sparse-checkout: |
+            .github/rca-audit/p1-hold-51516093577
+            .github/workflows/rca-p1-current-hold-receipt-audit-v2.yml
+          sparse-checkout-cone-mode: false
+      - id: verify
+        name: Verify only the exact audit event and frozen code
+        run: python3 -I -S -B .github/rca-audit/p1-hold-51516093577/entry_v2.py verify
+      - id: synthetic
+        name: Validate the runner using only a synthetic receipt and passphrase
+        run: python3 -I -S -B .github/rca-audit/p1-hold-51516093577/entry_v2.py self-test
+      - id: fetch
+        name: Verify and fetch only the fixed new encrypted artifact
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: python3 -I -S -B .github/rca-audit/p1-hold-51516093577/entry_v2.py fetch
+      - id: decrypt
+        name: Inspect the single retained receipt through an isolated authenticated stream
+        env:
+          V2_RECEIPT_ARCHIVE_PASSWORD: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: python3 -I -S -B .github/rca-audit/p1-hold-51516093577/entry_v2.py decrypt
+      - if: always()
+        name: Publish only the bounded receipt eligibility and uncertainty
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: python3 -I -S -B .github/rca-audit/p1-hold-51516093577/entry_v2.py publish
+      - if: always()
+        name: Delete this audit's private temporary files
+        run: python3 -I -S -B .github/rca-audit/p1-hold-51516093577/entry_v2.py cleanup
