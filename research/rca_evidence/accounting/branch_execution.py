@@ -5,6 +5,7 @@ import json,os,subprocess,sys
 from pathlib import Path
 from branch_ledger import CleanArmStop, batch_id, digest, need, oid, paths
 from branch_guard import Guard
+from branch_failure_stage import Stage,mark,remember_failure
 
 
 def native_spec(n,code,plan):
@@ -19,6 +20,7 @@ def native_spec(n,code,plan):
 
 
 def execute_guarded(*,store,env,at,approved_digest,code,revision,plan,output,budget,sdk,native=None,payloads=None,dependency_path=None):
+    mark(Stage.RELEASE_SETUP)
     from branch_ledger import binding
     b=binding(env["GITHUB_REPOSITORY"],env["GITHUB_REF"],env["GITHUB_RUN_ATTEMPT"])
     a=store.read_config_at(b,at,paths(b)+"approvals/"+plan["plan_id"]+".json")
@@ -43,15 +45,19 @@ def execute_guarded(*,store,env,at,approved_digest,code,revision,plan,output,bud
         return (arm_offset+arm_calls,active_slot)
     g=Guard(store,env=env,head=at,plan=plan["plan_id"],approved_digest=approved_digest,checked_out_source=revision,budget=budget,receipt_dir=receipt,slot_for_index=select)
     if a["kind"]=="fixed":
+        mark(Stage.FIXED_REPLY)
         with (output/"replies.jsonl").open("x") as out:
             for payload in payloads:
                 resp=g(sdk.chat.completions.create,endpoint=budget.ENDPOINT,timeout=a["timeout"],payload=payload)
+                mark(Stage.FIXED_REPLY)
                 out.write(resp.model_dump_json()+"\n");out.flush();count+=1
     else:
+        mark(Stage.RELEASE_SETUP)
         file=output/"plan.json" # unchanged native report/score requires this name
         with file.open("x",encoding="utf-8") as f:json.dump(scientific,f)
         status_dir=output/"native-arm-status";status_dir.mkdir(mode=0o700)
         for arm_no,(case,arm) in enumerate(sequence):
+            mark(Stage.WORKER_START)
             arm_offset=arm_no*ceiling;arm_calls=0;active_slot=digest([scientific["plan_id"],case,arm]);path=native.arm_path(output,case,arm)
             arm_home=output/("arm-home-"+str(arm_no));arm_home.mkdir(mode=0o700)
             procenv={"PATH":os.environ["PATH"],"HOME":str(arm_home),"PYTHONDONTWRITEBYTECODE":"1","PYTHONNOUSERSITE":"1","RCA_CAPTURE_MODEL_PROMPTS":"1","RCA_API_KEY":"no-live-key-in-worker"}
@@ -63,6 +69,7 @@ def execute_guarded(*,store,env,at,approved_digest,code,revision,plan,output,bud
                 proc=subprocess.Popen(args,env=procenv,cwd=arm_home,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=log)
                 try:
                     while True:
+                        mark(Stage.WORKER_PROTOCOL)
                         line=proc.stdout.readline(64*1024*1024)
                         if not line:break
                         need(line.endswith(b"\n") and not done,"invalid IPC framing")
@@ -70,18 +77,26 @@ def execute_guarded(*,store,env,at,approved_digest,code,revision,plan,output,bud
                         if m["event"]=="request":
                             resp=g(sdk.chat.completions.create,endpoint=m["endpoint"],timeout=m["timeout"],payload=m["payload"])
                             if isinstance(resp,CleanArmStop):
+                                mark(Stage.WORKER_CENSOR)
                                 need(resp.slot==active_slot and resp.slot in g.retired_slots and not g.poisoned and g.head==resp.head,"unproved before-send censor")
                                 clean_censor=True;break
+                            mark(Stage.WORKER_DELIVERY)
                             arm_calls+=1;count+=1;proc.stdin.write((json.dumps({"response":resp.model_dump(mode="json")})+"\n").encode());proc.stdin.flush()
                         else:
                             need(m["event"]=="done" and m["valid"] is True and m["calls"]==arm_calls and arm_calls>0 and not g.poisoned,"native receipt reconciliation failed");done=True
+                    mark(Stage.WORKER_COMPLETION)
                     if not clean_censor:
                         need(proc.wait(timeout=30)==0 and done,"native worker did not finish")
                         (status_dir/(active_slot+".complete")).touch(exist_ok=False)
+                except Exception:
+                    remember_failure()
+                    raise
                 finally:
+                    mark(Stage.WORKER_CLEANUP)
                     if proc.poll() is None:proc.kill()
                     proc.wait();proc.stdin.close();proc.stdout.close()
             if clean_censor:
+                mark(Stage.WORKER_CENSOR)
                 need(store.current_head(b)==g.head,"branch changed after before-send censor")
                 (status_dir/(active_slot+".capped-before-send")).touch(exist_ok=False)
     return {"owner":b,"plan":plan["plan_id"],"requests":count,"ledger_commit":g.head,"capped_before_send":len(g.retired_slots)}

@@ -5,6 +5,7 @@ from branch_preflight import preflight
 from branch_ledger import REPO,TARGET,binding,paths,need,digest,oid
 from github_branch_store import GitHubStore
 from branch_execution import execute_guarded
+from branch_failure_stage import Stage,mark,remember_failure,observe_failure
 
 
 def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,dependency_path=None):
@@ -45,30 +46,41 @@ def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,
                 import branch_process_supervisor as observer
                 audit_root=observer.fresh(output)
             except Exception:pass
-        try:
-            with sdk_factory(budget,a["timeout"]) as sdk:
-                result=execute_guarded(store=store,env=env,at=env["GITHUB_SHA"],approved_digest=rel["approval"],code=code,revision=revision,plan=plan,output=output,budget=budget,sdk=sdk,native=native,payloads=payloads,dependency_path=dependency_path)
-        finally:
-            # Workers and sending SDK are closed. Score this new run only, including
-            # incomplete batches. Never give its result to a diagnosis or expose raw traces.
-            if observe_requested:  # worker and SDK contexts exited; no later model calls from this release
-                try:
-                    measured=observer.after(audit_root,plan,output)
-                except Exception:
-                    if typed_role is not None:
-                        from typed_source_public import missing
-                        measured={"typed_source":missing(typed_role)}
-                    else:measured={"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
-                try:print(json.dumps({"native_process_summary":measured},sort_keys=True),flush=True)
-                except Exception:pass
-            if a["kind"]=="native" and (Path(output)/"plan.json").is_file():
-                from branch_official_summary import after_workers
-                stats=(after_workers(code,output,plan["study"],dependency_path,components="typed") if typed_role is not None else
-                       after_workers(code,output,plan["study"],dependency_path,components=True) if scope_requested or yield_requested or whole_requested
-                       else after_workers(code,output,plan["study"],dependency_path))
-                print(json.dumps({"native_official_summary":stats},sort_keys=True),flush=True)
-        if a["kind"]=="native":need(stats["status"]=="summary-complete","official score unavailable; preserve new archive and planned denominator")
-        return result
+        with observe_failure(b==TARGET):
+            try:
+                mark(Stage.SDK_ENTER)
+                with sdk_factory(budget,a["timeout"]) as sdk:
+                    try:
+                        result=execute_guarded(store=store,env=env,at=env["GITHUB_SHA"],approved_digest=rel["approval"],code=code,revision=revision,plan=plan,output=output,budget=budget,sdk=sdk,native=native,payloads=payloads,dependency_path=dependency_path)
+                    except Exception:
+                        remember_failure()
+                        raise
+                    mark(Stage.SDK_EXIT)
+            except Exception:
+                remember_failure()
+                raise
+            finally:
+                mark(Stage.POST_WORKER)
+                # Workers and sending SDK are closed. Score this new run only, including
+                # incomplete batches. Never give its result to a diagnosis or expose raw traces.
+                if observe_requested:  # worker and SDK contexts exited; no later model calls from this release
+                    try:
+                        measured=observer.after(audit_root,plan,output)
+                    except Exception:
+                        if typed_role is not None:
+                            from typed_source_public import missing
+                            measured={"typed_source":missing(typed_role)}
+                        else:measured={"status":"audit-unavailable","planned_pairs":1,"planned_arms":2}
+                    try:print(json.dumps({"native_process_summary":measured},sort_keys=True),flush=True)
+                    except Exception:pass
+                if a["kind"]=="native" and (Path(output)/"plan.json").is_file():
+                    from branch_official_summary import after_workers
+                    stats=(after_workers(code,output,plan["study"],dependency_path,components="typed") if typed_role is not None else
+                           after_workers(code,output,plan["study"],dependency_path,components=True) if scope_requested or yield_requested or whole_requested
+                           else after_workers(code,output,plan["study"],dependency_path))
+                    print(json.dumps({"native_official_summary":stats},sort_keys=True),flush=True)
+            if a["kind"]=="native":need(stats["status"]=="summary-complete","official score unavailable; preserve new archive and planned denominator")
+            return result
     finally:os.chdir(cwd)
 
 

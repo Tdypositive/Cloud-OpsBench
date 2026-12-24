@@ -1,11 +1,13 @@
 """Batch launcher hook for the existing native worker. Installing this module cannot send."""
 from pathlib import Path
+from branch_failure_stage import Stage,mark
 import json
 from branch_ledger import CleanArmStop, TARGET, validation_basis, REPO, RESERVE, CAP, binding, paths, need, oid, digest, canonical, transition, guarded_once
 
 
 class Guard:
     def __init__(self, store, *, env, head, plan, approved_digest, checked_out_source, budget, receipt_dir, slot_for_index):
+        mark(Stage.GUARD_SETUP)
         self.b=binding(env["GITHUB_REPOSITORY"],env["GITHUB_REF"],env["GITHUB_RUN_ATTEMPT"])
         need(str(env["GITHUB_ACTOR_ID"])=="150166460" and str(env["GITHUB_RUN_ID"]).isdigit() and oid(head,40) and oid(plan,64),"unapproved run context")
         self.r=str(env["GITHUB_RUN_ID"]);self.p=plan;self.store=store;home=paths(self.b)
@@ -31,6 +33,7 @@ class Guard:
             os.fsync(f.fileno())
 
     def __call__(self, actual, *, endpoint, timeout, payload):
+        mark(Stage.REQUEST_ADMISSION)
         need(not self.poisoned and self.i<len(self.a["slots"]),"invalid or exhausted worker")
         self.poisoned=True
         need(endpoint==self.budget.ENDPOINT and payload.get("model")==self.budget.MODEL==self.a["model"] and timeout==self.a["timeout"] and not payload.get("stream") and type(payload.get("n",1)) is int and payload.get("n",1)==1,"unexpected provider route")
@@ -43,11 +46,15 @@ class Guard:
         key=digest(payload) if self.a["kind"]=="fixed" else digest([self.b,self.r,self.p,slot,idx,payload])
         if self.a["kind"]=="fixed":need(slot==key,"frozen payload mismatch")
         def check(resp):
-            usage=self.budget.billed_tokens(getattr(resp,"usage",None));rid=getattr(resp,"id",None)
+            mark(Stage.PROVIDER_USAGE)
+            usage=self.budget.billed_tokens(getattr(resp,"usage",None))
+            mark(Stage.PROVIDER_RECEIPT_FIELDS)
+            rid=getattr(resp,"id",None)
             need(getattr(resp,"model",None)==self.a["model"] and isinstance(rid,str) and rid and usage,"unverified provider receipt")
             return digest([self.a["model"],rid]),usage
         candidate,reply=guarded_once(self.store,branch=self.b,expected=self.head,plan=self.p,run=self.r,index=idx,slot=slot,request_id=key,cutover=self.cut,opening=self.opening,actual=lambda:actual(**payload),check=check,retain=self.retain,clean_stop=self.a.get("on_clean_arm_cap")=="seal-arm-continue-frozen-order")
         if isinstance(candidate,CleanArmStop):
+            mark(Stage.WORKER_CENSOR)
             need((candidate.head,candidate.plan,candidate.index,candidate.slot)==(self.head,self.p,idx,slot),"invalid before-send identity")
             self.retired_slots.add(slot);self.poisoned=False
             return candidate

@@ -3,6 +3,7 @@ import copy
 import hashlib
 import json
 import re
+from branch_failure_stage import Stage,mark,transition_stage,reconciliation_started,reconciliation_finished
 
 REPO = "Tdypositive/Cloud-OpsBench"
 TARGET = "research/rca-evidence-validation-2026-12-14"
@@ -184,6 +185,7 @@ def fold(doc,cutover,branch,opening):
 
 def transition(store, branch, expected, e, cutover, opening, *, clean_stop=False):
     """store.read_at is pinned to the exact commit; store.commit is ref-level CAS, not blob CAS."""
+    transition_stage(e,0)
     path=paths(branch)+"journal.json"; previous=store.read_at(branch,expected,path)
     prior=fold(previous,cutover,branch,opening) # malformed history is always fatal
     if e["kind"]=="claim":
@@ -195,11 +197,14 @@ def transition(store, branch, expected, e, cutover, opening, *, clean_stop=False
     try:fold(after,cutover,branch,opening)
     except _ArmQuotaOnly:
         if not clean_stop or e["kind"]!="reserve":raise
+        mark(Stage.RESERVE_CLEAN_CAP_CHECK)
         claim=[x for x in previous["events"] if x["plan"]==e["plan"] and x["kind"]=="claim"]
         need(branch==TARGET and len(claim)==1 and claim[0]["approval"].get("on_clean_arm_cap")=="seal-arm-continue-frozen-order","arm continuation not granted")
         need(prior["open_new"]==0 and store.current_head(branch)==expected,"uncertain journal; cannot close arm")
         return CleanArmStop(expected,e) # before store.commit, never a transport/settlement error
+    transition_stage(e,1)
     new=store.commit(branch,expected,path,after)
+    transition_stage(e,2)
     need(oid(new,40) and store.read_at(branch,new,path)==after,"unconfirmed write; never dispatch or retry")
     return new
 
@@ -209,26 +214,34 @@ def guarded_once(store, *, branch, expected, plan, run, index, slot, request_id,
     common={"run":run,"plan":plan,"index":index,"request":request_id}
     h=transition(store,branch,expected,{"kind":"reserve","slot":slot,**common},cutover,opening,clean_stop=clean_stop)
     if isinstance(h,CleanArmStop):return h,None
+    mark(Stage.PROVIDER_SDK)
     reply=actual()
     receipt,debit=check(reply)
+    mark(Stage.RECEIPT_BOUNDS)
     need(oid(receipt,64) and type(debit) is int and 0<debit<=RESERVE,"invalid receipt; hold remains")
     event={"kind":"settle",**common,"debit":debit,"receipt":receipt}
     # Save only a small non-secret receipt record BEFORE the CAS. No response/prompt content.
+    mark(Stage.RETAIN)
     retain(branch,h,event)
     try:h=transition(store,branch,h,event,cutover,opening)
     except Exception:
         # The provider reply was verified and retained above. At most one ledger-only
         # read/reconciliation; never call actual() during recovery.
         receipt_record={"branch":branch,"reservation_commit":h,"confirmed":event,"opening":opening}
+        reconciliation_started()
         tail=store.current_head(branch)
         h=settle_only(store,branch=branch,expected=tail,record=receipt_record,cutover=cutover,opening=opening,verify_record=lambda r:r==receipt_record)
         # Repair only the verified receipt, never re-send. The opt-in experiment
         # closes on *any* ambiguous/racing CAS, even if settlement is now known.
-        if clean_stop:raise Denied("settlement needed reconciliation; close batch") from None
+        if clean_stop:
+            mark(Stage.RECONCILED_CLOSE)
+            raise Denied("settlement needed reconciliation; close batch") from None
+        reconciliation_finished()
     return h,reply
 
 def settle_only(store,*,branch,expected,record,cutover,opening,verify_record):
     """One conditional settlement, never a provider call. Runtime must independently verify receipt provenance."""
+    mark(Stage.RECOVERY_VALIDATE)
     need(record["branch"]==branch and record["opening"]==opening and oid(record["reservation_commit"],40),"foreign receipt journal")
     event=record["confirmed"];need(event["kind"]=="settle" and verify_record(record) is True,"not a verified retained receipt")
     path=paths(branch)+"journal.json";reserve_doc=store.read_at(branch,record["reservation_commit"],path);fold(reserve_doc,cutover,branch,opening)
