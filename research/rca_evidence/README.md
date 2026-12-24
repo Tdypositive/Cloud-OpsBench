@@ -1,10 +1,16 @@
-# 微服务 RCA 研究 · v3.1 开发预实验
+# 微服务 RCA 研究 · dot 验证分支
 
-这里提供[当前研究方案](RESEARCH_PLAN.md)、[统一 Agent 入口](runtime/run_agent.py)和[预实验索引](pilots/README.md)。研究关注何时补查关键证据，以及何时已有证据足以提交。当前里程碑为开发预实验。
+[当前研究方案 v4.0](RESEARCH_PLAN.md) · [v3.1 历史方案](RESEARCH_PLAN_v3.1.md) · [原生配对入口](runtime/native_main_experiment.py) · [主研究分支](https://github.com/Tdypositive/Cloud-OpsBench/tree/research/rca-selective-intervention-2026-12-17/research/rca_evidence)
+
+本分支负责查询等价、证据交付和开发配对验证。当前方案按主研究分支 v4.0 对齐，历史代码版本、实验计划与分支计量保持独立。下文保留 v3.1 的复现说明，旧预算、入口及里程碑按当时版本解释。
+
+## v3.1 历史运行说明
+
+这里提供[当前研究方案](RESEARCH_PLAN_v3.1.md)、[统一 Agent 入口](runtime/run_agent.py)和[预实验索引](pilots/README.md)。研究关注何时补查关键证据，以及何时已有证据足以提交。当前里程碑为开发预实验。
 
 | 入口 | 内容 |
 | --- | --- |
-| [RESEARCH_PLAN.md](RESEARCH_PLAN.md) | 当前方案、研究问题、CDEA、ASRS、双诊断范围和未来正式实验条件 |
+| [RESEARCH_PLAN_v3.1.md](RESEARCH_PLAN_v3.1.md) | 当前方案、研究问题、CDEA、ASRS、双诊断范围和未来正式实验条件 |
 | [runtime/](runtime/) | 启动入口、CDEA 选查实现、ASRS 路由、证据账本和模型适配 |
 | [pilots/](pilots/) | 实验协议和结果、历史来源索引、可恢复的完整归档 |
 | [故障知识](evidence_rules.json) · [工具能力](tool_capabilities.json) | 既有规则草案和工具元数据。实际程序核验覆盖随各实验登记 |
@@ -42,9 +48,9 @@ python research/rca_evidence/runtime/run_agent.py incident --model YOUR_MODEL_ID
 
 `pilots/manifest.csv` 中的 `sha256` 指发布内容。`source_sha256` 为空时原始内容与发布内容相同。本机路径已泛化的文件会标记为 `paths_generalized`。归档恢复命令可按路径前缀定位并校验原结果，旧运行的预算、评分、失败和暂缓记录同样可以查到。
 
-## 当前开发与历史复现
+## v3.1 开发与历史复现
 
-当前开发优先使用 Cloud-OpsBench 原始快照与诊断工具；在线报障轨道保留为补充研究。唯一当前研究运行入口为 `runtime/run_agent.py`。旧版 v0.2 原型、配套测试及真实集群准入微实验不再保留在当前工作树，可在[删除前冻结提交 bc60b17](https://github.com/Tdypositive/Cloud-OpsBench/tree/bc60b17b8c32456e808cbc04c3bf4ace60e9fa1a/research/rca_evidence)复现。
+当前开发优先使用 Cloud-OpsBench 原始快照与诊断工具；在线报障轨道保留为补充研究。该版本研究运行入口为 `runtime/run_agent.py`。旧版 v0.2 原型、配套测试及真实集群准入微实验不再保留在当前工作树，可在[删除前冻结提交 bc60b17](https://github.com/Tdypositive/Cloud-OpsBench/tree/bc60b17b8c32456e808cbc04c3bf4ace60e9fa1a/research/rca_evidence)复现。
 
 ```bash
 python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py' -v
@@ -60,7 +66,7 @@ python research/rca_evidence/runtime/audit_runtime_imports.py
 
 **当前严格快照 X 没有完整竞争范围正向验证路径。** 452 例原生机会探测中 212 例存在唯一局部 BML 归因机会，严格 BMLX 机会为 0。因此真实模型首次批次建议优先使用 `--acquisition-only --validator-advisor`；完整 `--factorial` 矩阵的 C/D 暂为探索性未决对照，运行前须显式确认限制。历史四组及 BML 消融继续保留其原来含义。
 
-## 当前开发分支：证据覆盖与四组对照
+## v3.1 开发分支：证据覆盖与四组对照
 
 当前运行入口支持历史停止策略、严格 BMLX 及 BML 局部归因消融。BML 消融保持 X 的原始状态，不代表竞争解释已被穷尽。独立 CDEA 对照固定 BML 停止策略，比较 CDEA 与 Direct-fill；两组均使用相同动作准入、可达性、预算约束和原生工具。
 
