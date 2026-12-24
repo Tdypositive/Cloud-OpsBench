@@ -130,6 +130,58 @@ def integer(v,m,nullable=False):return (nullable and v is None) or type(v)is int
 def ordered_arms(role,wrap=None):
     need(type(role)is int and 0<=role<=2)
     return (tuple(wrap['study']['assignments'][0]['arms']) if wrap else ARMS) if role==0 else (ARMS[1],)
+LAYOUT_V2_REGISTERED={
+    "169b370112405e105a5be6fce182f7c1a414f80e355e53a9d381e990815e8304": {
+        "arms": [
+            "native_cdea",
+            "native_baseline"
+        ],
+        "batch": "b8e6b20c962b31fb7f8aa05f89e9041fa61c5fd15e92492b43f9bd3889785d4b",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/infrastructure/26",
+        "role": 0,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "fd3316f3c2b8ee3f91cef3233d6cbba54dacb2a50593f59cd614fb9fe22daf15"
+    },
+    "62b280bb3e476ff88810f893e3c50f8a7fbe1bd04fabc820973016a000b7179b": {
+        "arms": [
+            "native_baseline",
+            "native_cdea"
+        ],
+        "batch": "e90869618a2bb3232bf3cfc981a6d4f3726aba44eb9d1d410b25f4193e2d710f",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/admission/51",
+        "role": 0,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "96698299eb64af3d65e73831716f7e3b946e3956fe8f752ceecbc392df81444b"
+    },
+    "9fc50798121095281401fb8a0c4cdae16694ad96aec98c075001e22e851f977f": {
+        "arms": [
+            "native_cdea"
+        ],
+        "batch": "d70ca326e3a729e26fa42a35ab780b0a3bd7f76c9cf44f97a403d5c7368fff64",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/codedefect/49",
+        "role": 1,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "6558c0e2ee87b6857a4b57a8df2db63aea8f7275f0358aacbd1130ec3ff6f63c"
+    },
+    "ba2aae877209a96bf3cb05c50801f4f1a9956687a1ed7fafa063d56bd1529334": {
+        "arms": [
+            "native_cdea"
+        ],
+        "batch": "ded3323868aca7a0a634de14baf0f1a3acaef6ab8fda6c7b8524b7d94f60dc86",
+        "campaign": "adf46ba9baaf10a4aa9f96ce5830647d1b60a3b70575b71a24395bc480765468",
+        "case": "boutique/codedefect/49",
+        "role": 2,
+        "selection": "8419eccca2454b59c3eb3adb3310a2994568d8556e163884ef88c40c1cd8aa3d",
+        "source": "f28b8be81eed3909f7ecb27622fa45e92f4dc933",
+        "study": "2c8328ca74e53b5d80526ea048db3a494466c9e135fb3ddf5717f38217222d6c"
+    }
+}
 LAYOUT_V2="canonical-shared-reminder-v2"
 def layout_v2_registered(wrap,role):
     # The existing exact wrapper registration (not a role label alone) must approve the change in measurement.
@@ -156,7 +208,7 @@ def registration(wrap,revision):
         p=wrap['registration_provenance'];s=wrap['study']
         if p.get('prospective_observer')!=TAG:return None
         if 'typed_source_observer_layout' in p:need(p['typed_source_observer_layout']==LAYOUT_V2 and s.get('shared_output_protocol') is True)
-        d=digest(wrap);row=REGISTERED.get(d)
+        d=digest(wrap);table=LAYOUT_V2_REGISTERED if 'typed_source_observer_layout' in p else REGISTERED;row=table.get(d)
         need(type(row)is dict and set(row)=={'selection','campaign','role','batch','study','source','case','arms'})
         role=row['role'];need(type(role)is int and 0<=role<=2)
         need(wrap['kind']=='native' and wrap['plan_id']==row['batch'] and s['plan_id']==row['study'] and revision==s['code_revision']==row['source'] and hexid(revision,40) and hexid(row['batch'],64) and hexid(row['study'],64))
