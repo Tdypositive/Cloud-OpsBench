@@ -438,6 +438,16 @@ class OnlineLedger(EvidenceLedger):
                 if offered is not None:
                     summary["optional_prerequisite"],key=offered
                     offered_keys=(key,)
+            if (type(request_step) is int and visible_refs is not None and mode=="monitor"
+                    and handoff is None and recovery is None and "optional_prerequisite" not in summary
+                    and getattr(acquisition,"typed_source_system",None) is not None):
+                rows=acquisition.typed_source_options(visible_refs=visible_refs)[:4]
+                if rows:
+                    summary["typed_source_opportunities"]=rows
+                    # Only rows actually rendered, not previewed/hidden rows.
+                    # Listing inventory is one unchanged native action per
+                    # app in this snapshot, not one tool call per window.
+                    acquisition.shown_typed_source_apps.update(r["arguments"]["app_name"] for r in rows)
             body = MARKER + json.dumps(summary, separators=(",",":"))
             if handoff is not None:
                 body += "\n" + PAUSE

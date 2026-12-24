@@ -56,13 +56,19 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,query_identity_version=None):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,query_identity_version=None,typed_source_version=None):
     from cdea_query_identity import VERSION
     if query_identity_version is not None and (
             type(query_identity_version) is not str or query_identity_version!=VERSION
             or cdea is not True or asrs is not False or stateful_cdea is not True
             or any(flag is not False for flag in (focused_cdea,best_effort,adaptive_review,joint_review,bounded_code_review,selective_review))):
         raise ValueError("Query identity requires independent stateful CDEA")
+    from cdea_typed_source_inquiry import VERSION as INQUIRY_VERSION
+    if typed_source_version is not None and (
+            type(typed_source_version) is not str or typed_source_version!=INQUIRY_VERSION
+            or cdea is not True or asrs is not False or stateful_cdea is not True
+            or any(flag is not False for flag in (focused_cdea,best_effort,adaptive_review,joint_review,bounded_code_review,selective_review))):
+        raise ValueError("Typed source inquiry requires independent stateful CDEA")
     if type(stateful_cdea) is not bool or (stateful_cdea and (not cdea or focused_cdea)):
         raise ValueError("Stateful and legacy focused guidance are separate CDEA policies")
     if type(selective_review) is not bool or (selective_review and not bounded_code_review):
@@ -167,7 +173,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                             ledger.append(step)
                         return step
                 hooks=AcquisitionOnly()
-            acquisition=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules()) if cdea else None
+            acquisition=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules(),
+                **({"typed_source_system":native.TOOL_SYSTEM[system]} if typed_source_version is not None else {})) if cdea else None
             from native_progress import NativeProgress,guidance
             progress=NativeProgress() if cdea else None
             from native_feedback import HeldFeedback
@@ -303,6 +310,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "cdea":cdea,"asrs":asrs,"native_entry":"agents/cloudops_skill_agent/harness/harness.py:CloudOpsHarness.run_case"}
         if query_identity_version is not None:
             result["query_identity_version"]=query_identity_version
+        if typed_source_version is not None:
+            result["typed_source_version"]=typed_source_version
         if best_effort:
             result["asrs_policy_version"]=("selective_observable_v1" if selective_review else
                 "bounded_observable_v1" if bounded_code_review else

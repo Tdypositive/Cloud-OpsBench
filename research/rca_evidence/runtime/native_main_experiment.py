@@ -44,7 +44,7 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False,query_identity_version=None):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False,query_identity_version=None,typed_source_version=None):
     selected_arms=ARMS if selected_arms is None else selected_arms
     if (not isinstance(selected_arms,(list,tuple)) or not selected_arms
             or any(not isinstance(a,str) or a not in FLAGS for a in selected_arms)
@@ -58,6 +58,13 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
             or "native_cdea" not in selected_arms or any(a not in {"native_baseline","native_cdea"} for a in selected_arms)
             or any(flag is not False for flag in (ranked_asrs,adaptive_asrs,joint_asrs,bounded_asrs,selective_asrs))):
         raise ValueError("Query identity version requires independent stateful CDEA")
+    from cdea_typed_source_inquiry import VERSION as INQUIRY_VERSION
+    if typed_source_version is not None and (
+            type(typed_source_version) is not str or typed_source_version!=INQUIRY_VERSION
+            or stateful_cdea is not True or focused_cdea is not False
+            or "native_cdea" not in selected_arms or any(a not in {"native_baseline","native_cdea"} for a in selected_arms)
+            or any(flag is not False for flag in (ranked_asrs,adaptive_asrs,joint_asrs,bounded_asrs,selective_asrs))):
+        raise ValueError("Typed source inquiry version requires independent stateful CDEA")
     if type(selective_asrs) is not bool or (selective_asrs and not any(FLAGS[a][1] for a in selected_arms)):
         raise ValueError("Selective review requires an ASRS arm")
     if selective_asrs:
@@ -120,6 +127,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
         plan["focused_cdea"]=True
     if query_identity_version is not None:
         plan["query_identity_version"]=query_identity_version
+    if typed_source_version is not None:
+        plan["typed_source_version"]=typed_source_version
     return dict(plan,plan_id=digest(plan))
 
 
@@ -131,7 +140,7 @@ def verify_plan(root,plan):
         temperature=plan["temperature"],qwen=plan["qwen"],settings=plan["settings"],seed=plan["seed"],
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
-        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"],selective_asrs=plan.get("selective_asrs",False),stateful_cdea=plan.get("stateful_cdea",False),query_identity_version=plan.get("query_identity_version"))
+        ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"],selective_asrs=plan.get("selective_asrs",False),stateful_cdea=plan.get("stateful_cdea",False),query_identity_version=plan.get("query_identity_version"),typed_source_version=plan.get("typed_source_version"))
     if regenerated!=plan:
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
@@ -175,6 +184,19 @@ def frozen_query_identity(plan,arm):
     return VERSION if arm=="native_cdea" else None
 
 
+def frozen_typed_source(plan,arm):
+    if "typed_source_version" not in plan:
+        return None
+    from cdea_typed_source_inquiry import VERSION
+    if (type(plan["typed_source_version"]) is not str or plan["typed_source_version"]!=VERSION
+            or plan.get("stateful_cdea") is not True or plan.get("focused_cdea",False) is not False
+            or "native_cdea" not in plan["arms"] or set(plan["arms"])-{"native_baseline","native_cdea"}
+            or any(plan.get(k,False) is not False for k in
+                   ("ranked_asrs","adaptive_asrs","joint_asrs","bounded_asrs","selective_asrs"))):
+        raise ValueError("Unqualified frozen CDEA typed source inquiry")
+    return VERSION if arm=="native_cdea" else None
+
+
 def write_execution(path,arm,plan,elapsed,*,fixture=False):
     cdea,asrs=FLAGS[arm]
     write(path/"execution.json",{"plan_id":plan["plan_id"],"arm":arm,"cdea":cdea,"asrs":asrs,
@@ -183,6 +205,8 @@ def write_execution(path,arm,plan,elapsed,*,fixture=False):
             if frozen_asrs_policy(plan,asrs) is not None else {}),
         **({"cdea_policy_version":frozen_cdea_policy(plan,cdea)}
             if frozen_cdea_policy(plan,cdea) is not None else {}),
+        **({"typed_source_version":frozen_typed_source(plan,arm)}
+           if frozen_typed_source(plan,arm) is not None else {}),
         **({"query_identity_version":frozen_query_identity(plan,arm)}
            if frozen_query_identity(plan,arm) is not None else {})})
 
@@ -222,6 +246,8 @@ def worker(root,plan,case,arm,path,api_base):
                     selective_review=asrs and plan.get("selective_asrs",False),
                     focused_cdea=cdea and plan.get("focused_cdea",False),
                     stateful_cdea=cdea and plan.get("stateful_cdea",False),
+                    **({"typed_source_version":frozen_typed_source(plan,arm)}
+                       if frozen_typed_source(plan,arm) is not None else {}),
                     **({"query_identity_version":frozen_query_identity(plan,arm)}
                        if frozen_query_identity(plan,arm) is not None else {}))
     write_execution(path,arm,plan,time.perf_counter()-start)
@@ -310,6 +336,12 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
                 or (query_identity is not None and (type(artifact.get("query_identity_version")) is not str
                     or artifact["query_identity_version"]!=query_identity))):
             raise ValueError("Native query identity differs from frozen assignment")
+    typed_source=frozen_typed_source(plan,arm)
+    for artifact in (execution,result):
+        if ((typed_source is None and "typed_source_version" in artifact)
+                or (typed_source is not None and (type(artifact.get("typed_source_version")) is not str
+                    or artifact["typed_source_version"]!=typed_source))):
+            raise ValueError("Native typed source inquiry differs from frozen assignment")
     settings=plan["settings"]
     expected=settings if arm!="native_baseline" else {k:settings[k] for k in ("tools","models","diagnostic_tokens")}
     if result.get("settings")!=expected:
@@ -540,6 +572,9 @@ def main():
     prepare.add_argument("--selective-asrs",action="store_true",help="Use selective review including ranked, adaptive, joint and bounded policies")
     prepare.add_argument("--stateful-cdea",action="store_true",help="Freeze online evidence change tracking and adaptive investigation guidance")
     from cdea_query_identity import VERSION
+    from cdea_typed_source_inquiry import VERSION as INQUIRY_VERSION
+    prepare.add_argument("--typed-source-version",choices=(INQUIRY_VERSION,),
+                         help="Offer voluntary typed-effect source investigation in independent stateful CDEA")
     prepare.add_argument("--query-identity-version",choices=(VERSION,),
                          help="Opt in to the registered query identity for independent stateful CDEA")
     prepare.add_argument("--focused-cdea",action="store_true",help="Freeze focused comparison progress for CDEA arms only")
@@ -567,7 +602,7 @@ def main():
             settings={"tools":args.ceiling,"models":args.ceiling,
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
-            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms,selective_asrs=args.selective_asrs,stateful_cdea=args.stateful_cdea,query_identity_version=args.query_identity_version)
+            ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms,selective_asrs=args.selective_asrs,stateful_cdea=args.stateful_cdea,query_identity_version=args.query_identity_version,typed_source_version=args.typed_source_version)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":

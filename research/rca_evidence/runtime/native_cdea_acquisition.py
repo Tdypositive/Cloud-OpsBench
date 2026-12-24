@@ -135,7 +135,7 @@ def defer_unrelated_discovery(planned, ledger, audit=None):
 
 
 class NativeCDEA:
-    def __init__(self,ledger,tools,registry,component,rules):
+    def __init__(self,ledger,tools,registry,component,rules,*,typed_source_system=None):
         self.ledger,self.tools,self.registry=ledger,tools,registry
         self.component,self.rules=component,rules
         self.records=[]
@@ -148,6 +148,8 @@ class NativeCDEA:
         self._local_evidence_cache=None
         self.pending_placement=None
         self.consumed_placement=set()
+        self.typed_source_system=typed_source_system
+        self.shown_typed_source_apps=set()
 
     def continue_bound_local_test(self,history,remaining_models,decision):
         """Allow one fresh local validator test after a positive binding."""
@@ -717,6 +719,20 @@ class NativeCDEA:
               "additional_options_not_listed":total-len(rows)}
         self._frontier_cache=(key,data)
         return data
+
+    def typed_source_options(self, *, visible_refs=None):
+        """View only; never inserts source inventory in the automatic planner."""
+        if self.typed_source_system is None:
+            return []
+        from cdea_typed_source_inquiry import opportunities
+        rows=opportunities(self.ledger,self.registry,self.typed_source_system,
+                           visible_refs=visible_refs,shown=self.shown_typed_source_apps)
+        if rows:
+            # Existing material/conditional/candidate choices have priority.
+            frontier=self.material_frontier()
+            if frontier["admitted_options"] or frontier["conditional_comparison_option"]:
+                return []
+        return rows
 
     def recovery_frontier(self):
         import json
