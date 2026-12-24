@@ -31,7 +31,7 @@ def views(body, status):
     return reduced, body
 
 
-def preview(rows):
+def materialize(rows):
     from blind_design import blocked_requests
     from blind_node_review import INSTRUCTION, digest, dump
 
@@ -66,9 +66,16 @@ def preview(rows):
     if any(abs(rank[a] - rank[b]) != 1 for a, b in slots if a != b):
         raise ValueError("Separated pair")
     plan = dict(version=VERSION, slots=slots, order=order)
-    return dict(version=VERSION, plan=digest(dump(plan)), ordered=changed,
+    summary = dict(version=VERSION, plan=digest(dump(plan)), ordered=changed,
                 ordered_cases=len(cases), controls=len(planned)-changed,
                 control_cases=len(controls), unique=len(bank),
                 reduced_first=sum(rank[a] < rank[b] for a, b in slots),
                 full_first=sum(rank[a] > rank[b] for a, b in slots),
                 prompt_bytes=sum(len(p.encode()) for _, p in bank))
+
+
+    return planned, bank, summary
+
+
+def preview(rows):
+    return materialize(rows)[2]
