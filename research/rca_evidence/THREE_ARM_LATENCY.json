@@ -1,0 +1,974 @@
+{
+  "phase": 69,
+  "scope": "post-hoc offline, no model calls or accounting writes",
+  "model_calls": 0,
+  "snapshot": "3c9ba3f55ee50ee25c2fe2b48ae8086e811054b8",
+  "commits": {
+    "timing": "6e5328d5be9569e35e3fbf46e5e078727ca0aa62",
+    "tail": "e81d5ad1c92a0906adb54cefd1a6e6dc65256c2c"
+  },
+  "runs": {
+    "latency": 51813172086,
+    "simulation": 51832398743,
+    "regression": 51832398685
+  },
+  "historical_runs": [
+    51645376056,
+    51778501235
+  ],
+  "main_runs": [
+    51799132983,
+    51808061914
+  ],
+  "timeout_positions": [
+    13,
+    18
+  ],
+  "results": {
+    "arms": {
+      "A": {
+        "above_16384": 0,
+        "answer_bytes": {
+          "max": 100,
+          "median": 96,
+          "min": 71
+        },
+        "completion": {
+          "max": 14340,
+          "median": 7395.5,
+          "min": 1238
+        },
+        "ledger": {
+          "max": 32194,
+          "median": 18278,
+          "min": 5353
+        },
+        "n": 6,
+        "prompt": {
+          "max": 4286,
+          "median": 3600,
+          "min": 2654
+        },
+        "provider": {
+          "max": 17922,
+          "median": 10947.5,
+          "min": 4025
+        },
+        "reasoning": {
+          "max": 14272,
+          "median": 7330.5,
+          "min": 1173
+        },
+        "remainder": {
+          "max": 68,
+          "median": 63.5,
+          "min": 43
+        },
+        "seconds": {
+          "max": 139,
+          "median": 70,
+          "min": 17
+        },
+        "totals": {
+          "answer_bytes": 534,
+          "completion": 44936,
+          "ledger": 110764,
+          "prompt": 21244,
+          "provider": 66180,
+          "reasoning": 44584,
+          "remainder": 352,
+          "seconds": 452
+        }
+      },
+      "B": {
+        "above_16384": 1,
+        "answer_bytes": {
+          "max": 153,
+          "median": 130.5,
+          "min": 99
+        },
+        "completion": {
+          "max": 27951,
+          "median": 7994,
+          "min": 2489
+        },
+        "ledger": {
+          "max": 59378,
+          "median": 19536.5,
+          "min": 7552
+        },
+        "n": 6,
+        "prompt": {
+          "max": 4286,
+          "median": 3600,
+          "min": 2654
+        },
+        "provider": {
+          "max": 31533,
+          "median": 11622,
+          "min": 5143
+        },
+        "reasoning": {
+          "max": 27845,
+          "median": 7914.5,
+          "min": 2409
+        },
+        "remainder": {
+          "max": 106,
+          "median": 88.5,
+          "min": 67
+        },
+        "seconds": {
+          "max": 292,
+          "median": 73.5,
+          "min": 29
+        },
+        "totals": {
+          "answer_bytes": 774,
+          "completion": 65408,
+          "ledger": 151535,
+          "prompt": 21244,
+          "provider": 86652,
+          "reasoning": 64883,
+          "remainder": 525,
+          "seconds": 680
+        }
+      },
+      "C": {
+        "above_16384": 4,
+        "answer_bytes": {
+          "max": 366,
+          "median": 366,
+          "min": 266
+        },
+        "completion": {
+          "max": 24735,
+          "median": 21223,
+          "min": 19314
+        },
+        "ledger": {
+          "max": 53082,
+          "median": 46409.5,
+          "min": 42183
+        },
+        "n": 4,
+        "prompt": {
+          "max": 4492,
+          "median": 3800,
+          "min": 3752
+        },
+        "provider": {
+          "max": 28546,
+          "median": 25363.5,
+          "min": 23066
+        },
+        "reasoning": {
+          "max": 24536,
+          "median": 21046,
+          "min": 19117
+        },
+        "remainder": {
+          "max": 199,
+          "median": 197,
+          "min": 157
+        },
+        "seconds": {
+          "max": 280,
+          "median": 229.5,
+          "min": 171
+        },
+        "totals": {
+          "answer_bytes": 1364,
+          "completion": 86495,
+          "ledger": 188084,
+          "prompt": 15844,
+          "provider": 102339,
+          "reasoning": 85745,
+          "remainder": 750,
+          "seconds": 910
+        }
+      }
+    },
+    "complete": {
+      "A": {
+        "above_16384": 0,
+        "answer_bytes": {
+          "max": 99,
+          "median": 96,
+          "min": 71
+        },
+        "completion": {
+          "max": 14340,
+          "median": 12842,
+          "min": 1238
+        },
+        "ledger": {
+          "max": 32194,
+          "median": 29258,
+          "min": 6697
+        },
+        "n": 4,
+        "prompt": {
+          "max": 4286,
+          "median": 3628,
+          "min": 3582
+        },
+        "provider": {
+          "max": 17922,
+          "median": 16470,
+          "min": 5524
+        },
+        "reasoning": {
+          "max": 14272,
+          "median": 12788,
+          "min": 1173
+        },
+        "remainder": {
+          "max": 68,
+          "median": 63.5,
+          "min": 46
+        },
+        "seconds": {
+          "max": 139,
+          "median": 126.5,
+          "min": 17
+        },
+        "totals": {
+          "answer_bytes": 362,
+          "completion": 41262,
+          "ledger": 97407,
+          "prompt": 15124,
+          "provider": 56386,
+          "reasoning": 41021,
+          "remainder": 241,
+          "seconds": 409
+        }
+      },
+      "B": {
+        "above_16384": 1,
+        "answer_bytes": {
+          "max": 153,
+          "median": 130.5,
+          "min": 99
+        },
+        "completion": {
+          "max": 27951,
+          "median": 7994,
+          "min": 4433
+        },
+        "ledger": {
+          "max": 59378,
+          "median": 19536.5,
+          "min": 13067
+        },
+        "n": 4,
+        "prompt": {
+          "max": 4286,
+          "median": 3628,
+          "min": 3582
+        },
+        "provider": {
+          "max": 31533,
+          "median": 11622,
+          "min": 8719
+        },
+        "reasoning": {
+          "max": 27845,
+          "median": 7914.5,
+          "min": 4348
+        },
+        "remainder": {
+          "max": 106,
+          "median": 88.5,
+          "min": 67
+        },
+        "seconds": {
+          "max": 292,
+          "median": 73.5,
+          "min": 53
+        },
+        "totals": {
+          "answer_bytes": 513,
+          "completion": 48372,
+          "ledger": 111518,
+          "prompt": 15124,
+          "provider": 63496,
+          "reasoning": 48022,
+          "remainder": 350,
+          "seconds": 492
+        }
+      },
+      "C": {
+        "above_16384": 4,
+        "answer_bytes": {
+          "max": 366,
+          "median": 366,
+          "min": 266
+        },
+        "completion": {
+          "max": 24735,
+          "median": 21223,
+          "min": 19314
+        },
+        "ledger": {
+          "max": 53082,
+          "median": 46409.5,
+          "min": 42183
+        },
+        "n": 4,
+        "prompt": {
+          "max": 4492,
+          "median": 3800,
+          "min": 3752
+        },
+        "provider": {
+          "max": 28546,
+          "median": 25363.5,
+          "min": 23066
+        },
+        "reasoning": {
+          "max": 24536,
+          "median": 21046,
+          "min": 19117
+        },
+        "remainder": {
+          "max": 199,
+          "median": 197,
+          "min": 157
+        },
+        "seconds": {
+          "max": 280,
+          "median": 229.5,
+          "min": 171
+        },
+        "totals": {
+          "answer_bytes": 1364,
+          "completion": 86495,
+          "ledger": 188084,
+          "prompt": 15844,
+          "provider": 102339,
+          "reasoning": 85745,
+          "remainder": 750,
+          "seconds": 910
+        }
+      }
+    },
+    "paired": {
+      "B_minus_A": {
+        "answer_bytes": {
+          "absolute_median": 40.5,
+          "max": 54,
+          "median": 40.5,
+          "min": 27,
+          "positive": 6,
+          "ties": 0,
+          "total": 240
+        },
+        "completion": {
+          "absolute_median": 4848,
+          "max": 13611,
+          "median": 2156.5,
+          "min": -5735,
+          "positive": 4,
+          "ties": 0,
+          "total": 20472
+        },
+        "ledger": {
+          "absolute_median": 9721.5,
+          "max": 27184,
+          "median": 4284.5,
+          "min": -11491,
+          "positive": 4,
+          "ties": 0,
+          "total": 40771
+        },
+        "n": 6,
+        "prompt": {
+          "absolute_median": 0,
+          "max": 0,
+          "median": 0,
+          "min": 0,
+          "positive": 0,
+          "ties": 6,
+          "total": 0
+        },
+        "provider": {
+          "absolute_median": 4848,
+          "max": 13611,
+          "median": 2156.5,
+          "min": -5735,
+          "positive": 4,
+          "ties": 0,
+          "total": 20472
+        },
+        "reasoning": {
+          "absolute_median": 4873.5,
+          "max": 13573,
+          "median": 2128,
+          "min": -5756,
+          "positive": 4,
+          "ties": 0,
+          "total": 20299
+        },
+        "remainder": {
+          "absolute_median": 28.5,
+          "max": 38,
+          "median": 28.5,
+          "min": 20,
+          "positive": 6,
+          "ties": 0,
+          "total": 173
+        },
+        "seconds": {
+          "absolute_median": 53.5,
+          "max": 154,
+          "median": 23.5,
+          "min": -68,
+          "positive": 4,
+          "ties": 0,
+          "total": 228
+        }
+      },
+      "C_minus_A": {
+        "answer_bytes": {
+          "absolute_median": 268.5,
+          "max": 295,
+          "median": 268.5,
+          "min": 170,
+          "positive": 4,
+          "ties": 0,
+          "total": 1002
+        },
+        "completion": {
+          "absolute_median": 10175,
+          "max": 19909,
+          "median": 10175,
+          "min": 4974,
+          "positive": 4,
+          "ties": 0,
+          "total": 45233
+        },
+        "ledger": {
+          "absolute_median": 20378,
+          "max": 39932,
+          "median": 20378,
+          "min": 9989,
+          "positive": 4,
+          "ties": 0,
+          "total": 90677
+        },
+        "n": 4,
+        "prompt": {
+          "absolute_median": 172,
+          "max": 206,
+          "median": 172,
+          "min": 170,
+          "positive": 4,
+          "ties": 0,
+          "total": 720
+        },
+        "provider": {
+          "absolute_median": 10347,
+          "max": 20115,
+          "median": 10347,
+          "min": 5144,
+          "positive": 4,
+          "ties": 0,
+          "total": 45953
+        },
+        "reasoning": {
+          "absolute_median": 10031,
+          "max": 19817,
+          "median": 10031,
+          "min": 4845,
+          "positive": 4,
+          "ties": 0,
+          "total": 44724
+        },
+        "remainder": {
+          "absolute_median": 133,
+          "max": 151,
+          "median": 133,
+          "min": 92,
+          "positive": 4,
+          "ties": 0,
+          "total": 509
+        },
+        "seconds": {
+          "absolute_median": 126,
+          "max": 216,
+          "median": 126,
+          "min": 33,
+          "positive": 4,
+          "ties": 0,
+          "total": 501
+        }
+      },
+      "C_minus_B": {
+        "answer_bytes": {
+          "absolute_median": 220.5,
+          "max": 267,
+          "median": 220.5,
+          "min": 143,
+          "positive": 4,
+          "ties": 0,
+          "total": 851
+        },
+        "completion": {
+          "absolute_median": 15023,
+          "max": 16714,
+          "median": 15023,
+          "min": -8637,
+          "positive": 3,
+          "ties": 0,
+          "total": 38123
+        },
+        "ledger": {
+          "absolute_median": 30099.5,
+          "max": 33562,
+          "median": 30099.5,
+          "min": -17195,
+          "positive": 3,
+          "ties": 0,
+          "total": 76566
+        },
+        "n": 4,
+        "prompt": {
+          "absolute_median": 172,
+          "max": 206,
+          "median": 172,
+          "min": 170,
+          "positive": 4,
+          "ties": 0,
+          "total": 720
+        },
+        "provider": {
+          "absolute_median": 15195,
+          "max": 16920,
+          "median": 15195,
+          "min": -8467,
+          "positive": 3,
+          "ties": 0,
+          "total": 38843
+        },
+        "reasoning": {
+          "absolute_median": 14904.5,
+          "max": 16642,
+          "median": 14904.5,
+          "min": -8728,
+          "positive": 3,
+          "ties": 0,
+          "total": 37723
+        },
+        "remainder": {
+          "absolute_median": 99,
+          "max": 130,
+          "median": 99,
+          "min": 72,
+          "positive": 4,
+          "ties": 0,
+          "total": 400
+        },
+        "seconds": {
+          "absolute_median": 167.5,
+          "max": 204,
+          "median": 167.5,
+          "min": -121,
+          "positive": 3,
+          "ties": 0,
+          "total": 418
+        }
+      }
+    },
+    "within_arm": {
+      "A": {
+        "answer_bytes": {
+          "opposite": 8,
+          "same": 6,
+          "tie": 1
+        },
+        "prompt": {
+          "opposite": 7,
+          "same": 8
+        },
+        "reasoning": {
+          "opposite": 1,
+          "same": 14
+        },
+        "remainder": {
+          "opposite": 7,
+          "same": 7,
+          "tie": 1
+        }
+      },
+      "B": {
+        "answer_bytes": {
+          "opposite": 2,
+          "same": 13
+        },
+        "prompt": {
+          "opposite": 8,
+          "same": 7
+        },
+        "reasoning": {
+          "same": 15
+        },
+        "remainder": {
+          "opposite": 2,
+          "same": 13
+        }
+      },
+      "C": {
+        "answer_bytes": {
+          "opposite": 2,
+          "same": 1,
+          "tie": 3
+        },
+        "prompt": {
+          "opposite": 1,
+          "same": 5
+        },
+        "reasoning": {
+          "opposite": 1,
+          "same": 5
+        },
+        "remainder": {
+          "opposite": 2,
+          "same": 3,
+          "tie": 1
+        }
+      }
+    },
+    "C_prompt_bytes": {
+      "pending": {
+        "max": 14248,
+        "median": 10713.5,
+        "min": 9452,
+        "n": 16
+      },
+      "settled": {
+        "max": 14338,
+        "median": 11935.5,
+        "min": 11691,
+        "n": 4
+      },
+      "timeout": {
+        "max": 11987,
+        "median": 10546,
+        "min": 9105,
+        "n": 2
+      }
+    },
+    "all": {
+      "answer_bytes": {
+        "opposite": 28,
+        "same": 87,
+        "tie": 5
+      },
+      "prompt": {
+        "opposite": 43,
+        "same": 71,
+        "tie": 6
+      },
+      "reasoning": {
+        "opposite": 2,
+        "same": 118
+      },
+      "remainder": {
+        "opposite": 27,
+        "same": 91,
+        "tie": 2
+      }
+    },
+    "controls": {
+      "A_vs_59": {
+        "answer_bytes": {
+          "absolute_median": 2,
+          "max": 28,
+          "median": 0,
+          "min": -27,
+          "positive": 1,
+          "ties": 2,
+          "total": -1
+        },
+        "completion": {
+          "absolute_median": 4719,
+          "max": 8005,
+          "median": 2176,
+          "min": -4719,
+          "positive": 3,
+          "ties": 0,
+          "total": 10401
+        },
+        "ledger": {
+          "absolute_median": 9438,
+          "max": 16010,
+          "median": 4373,
+          "min": -9438,
+          "positive": 3,
+          "ties": 0,
+          "total": 20802
+        },
+        "n": 5,
+        "prompt": {
+          "absolute_median": 0,
+          "max": 0,
+          "median": 0,
+          "min": 0,
+          "positive": 0,
+          "ties": 5,
+          "total": 0
+        },
+        "provider": {
+          "absolute_median": 4719,
+          "max": 8005,
+          "median": 2176,
+          "min": -4719,
+          "positive": 3,
+          "ties": 0,
+          "total": 10401
+        },
+        "reasoning": {
+          "absolute_median": 4719,
+          "max": 8005,
+          "median": 2197,
+          "min": -4719,
+          "positive": 3,
+          "ties": 0,
+          "total": 10401
+        },
+        "remainder": {
+          "absolute_median": 2,
+          "max": 23,
+          "median": 0,
+          "min": -21,
+          "positive": 1,
+          "ties": 2,
+          "total": 0
+        },
+        "seconds": {
+          "absolute_median": 27,
+          "max": 67,
+          "median": 22,
+          "min": -50,
+          "positive": 3,
+          "ties": 0,
+          "total": 64
+        }
+      },
+      "A_vs_60": {
+        "answer_bytes": {
+          "absolute_median": 15.5,
+          "max": 25,
+          "median": 3,
+          "min": -26,
+          "positive": 2,
+          "ties": 1,
+          "total": 5
+        },
+        "completion": {
+          "absolute_median": 5191,
+          "max": 8102,
+          "median": 1394,
+          "min": -12898,
+          "positive": 3,
+          "ties": 0,
+          "total": -2008
+        },
+        "ledger": {
+          "absolute_median": 10389.5,
+          "max": 16224,
+          "median": 2777.5,
+          "min": -25795,
+          "positive": 3,
+          "ties": 0,
+          "total": -4016
+        },
+        "n": 4,
+        "prompt": {
+          "absolute_median": 0,
+          "max": 0,
+          "median": 0,
+          "min": 0,
+          "positive": 0,
+          "ties": 4,
+          "total": 0
+        },
+        "provider": {
+          "absolute_median": 5191,
+          "max": 8102,
+          "median": 1394,
+          "min": -12898,
+          "positive": 3,
+          "ties": 0,
+          "total": -2008
+        },
+        "reasoning": {
+          "absolute_median": 5198.5,
+          "max": 8122,
+          "median": 1383.5,
+          "min": -12897,
+          "positive": 3,
+          "ties": 0,
+          "total": -2008
+        },
+        "remainder": {
+          "absolute_median": 10.5,
+          "max": 16,
+          "median": 2,
+          "min": -20,
+          "positive": 2,
+          "ties": 0,
+          "total": 0
+        },
+        "seconds": {
+          "absolute_median": 53.5,
+          "max": 83,
+          "median": 5,
+          "min": -117,
+          "positive": 2,
+          "ties": 0,
+          "total": -24
+        }
+      },
+      "exact_repeat": {
+        "answer_bytes": {
+          "absolute_median": 6.5,
+          "max": 27,
+          "median": 0,
+          "min": -36,
+          "positive": 9,
+          "ties": 4,
+          "total": -85
+        },
+        "completion": {
+          "absolute_median": 7732.5,
+          "max": 13041,
+          "median": -5243,
+          "min": -18120,
+          "positive": 10,
+          "ties": 0,
+          "total": -85781
+        },
+        "ledger": {
+          "absolute_median": 15475,
+          "max": 26105,
+          "median": -10496,
+          "min": -36246,
+          "positive": 10,
+          "ties": 0,
+          "total": -171507
+        },
+        "n": 24,
+        "prompt": {
+          "absolute_median": 0,
+          "max": 0,
+          "median": 0,
+          "min": 0,
+          "positive": 0,
+          "ties": 24,
+          "total": 0
+        },
+        "provider": {
+          "absolute_median": 7732.5,
+          "max": 13041,
+          "median": -5243,
+          "min": -18120,
+          "positive": 10,
+          "ties": 0,
+          "total": -85781
+        },
+        "reasoning": {
+          "absolute_median": 7742.5,
+          "max": 13064,
+          "median": -5253,
+          "min": -18126,
+          "positive": 10,
+          "ties": 0,
+          "total": -85726
+        },
+        "remainder": {
+          "absolute_median": 6,
+          "max": 22,
+          "median": 0,
+          "min": -29,
+          "positive": 11,
+          "ties": 2,
+          "total": -55
+        },
+        "seconds": {
+          "absolute_median": 76.5,
+          "max": 134,
+          "median": -65.5,
+          "min": -195,
+          "positive": 9,
+          "ties": 0,
+          "total": -919
+        }
+      },
+      "historical": {
+        "answer_bytes": {
+          "opposite": 703,
+          "same": 519,
+          "tie": 104
+        },
+        "prompt": {
+          "opposite": 558,
+          "same": 736,
+          "tie": 32
+        },
+        "reasoning": {
+          "opposite": 79,
+          "same": 1239,
+          "tie": 8
+        },
+        "remainder": {
+          "opposite": 706,
+          "same": 540,
+          "tie": 80
+        }
+      }
+    },
+    "remaining": {
+      "calls": 48,
+      "held": 2770048,
+      "historical_overlap": 11,
+      "new_calls": 0,
+      "payloads": "fafbd746a182c409b07a7fe20027253d492df6887b35aecff3f8363632345a32"
+    },
+    "simulation": {
+      "arm_high": {
+        "debit": 2314464,
+        "held": 0,
+        "peak": 3640110,
+        "settled": 48,
+        "stop": "complete"
+      },
+      "arm_median": {
+        "debit": 1347584,
+        "held": 0,
+        "peak": 2713072,
+        "settled": 48,
+        "stop": "complete"
+      },
+      "batch_bound_scenario": 4000000,
+      "by_arm": {
+        "A": 16,
+        "B": 16,
+        "C": 16
+      },
+      "calls_sent": 0,
+      "cases": 13,
+      "count": 48,
+      "global_high": {
+        "debit": 2672010,
+        "held": 0,
+        "peak": 3997656,
+        "settled": 45,
+        "stop": "cap"
+      },
+      "pre_last_max": 2614976,
+      "tested_interruptions": 48
+    }
+  }
+}
