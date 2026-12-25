@@ -1,6 +1,6 @@
 # 第六十阶段 · 同输入复测与顺序交叉
 
-2026-12-25 · 开发验证 · [第 59 阶段](BLIND_EVENT_RESULTS.md) · [输入复原与排程](audits/blind_event_repeat.py)
+2026-12-25 · [复测结果与核销](BLIND_EVENT_REPEAT_RESULTS.md) · 开发验证 · [第 59 阶段](BLIND_EVENT_RESULTS.md) · [输入复原与排程](audits/blind_event_repeat.py)
 
 ## 事前约定
 

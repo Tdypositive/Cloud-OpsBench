@@ -12,6 +12,7 @@
 | 查询是否重复，证据是否送达，精简提示能省多少 | [第五十七阶段开发回放](CDEA_DELIVERY_RESULTS.md) |
 | 事件是否改变首选，回答引用了哪条证据 | [第五十八阶段历史回答复算](BLIND_EVENT_ATTRIBUTION.md) |
 | 较早事件是否提供额外信息 | [第五十九阶段真实盲评](BLIND_EVENT_RESULTS.md) |
+| 相同输入会改选吗，交换顺序后能复现吗 | [第六十阶段交叉复测](BLIND_EVENT_REPEAT_RESULTS.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
