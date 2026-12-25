@@ -75,3 +75,9 @@ class Prefix(unittest.TestCase):
     def test_same_candidate(self):
         c = pair([obs([])], [obs([item("app/x","z"),item("node/x","m")])])
         self.assertEqual((c["gain_obj"],c["gain_joint"]),(1,0))
+
+    def test_multiple_signed_rivals(self):
+        from prefix_delay import examine
+        a = examine([item("node/q","z",True),item("app/x","m"),item("app/x","z",True)],grade)
+        self.assertEqual((a["other"],a["rival_bm"],a["rival_bml"],len(a["flags"])),(2,2,2,1))
+        self.assertEqual(a["flags"][0],["unknown"]*4)
