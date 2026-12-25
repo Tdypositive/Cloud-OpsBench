@@ -1,0 +1,351 @@
+name: One authorized capture – native input receipt only
+on:
+  push:
+    branches: ['research/rca-evidence-validation-2026-12-14']
+    paths: ['.github/rq1-one-capture-input/request.json']
+permissions:
+  contents: read
+jobs:
+  one_input:
+    if: >-
+      github.repository == 'Tdypositive/Cloud-OpsBench' &&
+      github.ref == 'refs/heads/research/rca-evidence-validation-2026-12-14' &&
+      github.actor_id == '150166460' && github.run_attempt == 1 &&
+      !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Validate one isolated capture, publish only its opaque receipt
+        shell: bash
+        env:
+          INPUT_REPO_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ulimit -c 0
+          runner="$(mktemp "$RUNNER_TEMP/rq1-input-static.XXXXXX")"
+          trap 'rm -f -- "$runner"' EXIT
+          cat > "$runner" <<'PY'
+          """Single-capture input-only attestor. No network, labels, model, ledger, credentials or repository search here.
+          A separately approved broker may supply exact Git objects, never an archive. Only the final fixed-shape receipt leaves the custodian.
+          """
+          import contextlib,hashlib,io,json,re,os,tempfile
+          from pathlib import Path
+          from types import ModuleType
+          SNP=('1607e3dcaa9bb4b3ba0d059a74c0538d40d6a8e0','9a1178a2e49c2154a7595e219c549edb6870b0896eb0989d53cd5ef38d70f06b')
+          TOKEN='2ddb6980270336d0ea21'
+          SELECTED='71370bc9ad58ec3d0690e734c1d32953036bc55728b8db7cf933b89348f62b9b'
+          PROOF='16f1b6751c82732a972a2f1dc107d030d7e02b2f65a6240b5d8f8ddeef60973d'
+          CAPTURE='cd56ba9af64934ac3c13256ec12fec6a31ddd64b'
+          CODE='ce6c1eb1b2545a2f54f98d9f19660004d3060ee3'
+          FIXED={'metadata.json':('f98d50b4bab678b26fcd89a7bc00ea35b03245d6',252),'tool_cache.json':('d2f6a8e4bb2b07e3a43dbc5297440185354cabb9',324382),'raw_data/logs.json':('14c34489b97e409ac923f224189e1b946529fc57',534816)}
+          class Denied(Exception):pass
+          def need(x):
+              if not x:raise Denied()
+          def gid(t,b):return hashlib.sha1(t.encode()+b' '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def canon(o):return (json.dumps(o,sort_keys=True,separators=(',',':'),ensure_ascii=True,allow_nan=False)+'\n').encode()
+          def oid(s):return type(s)is str and re.fullmatch(r'[0-9a-f]{40}',s) is not None
+          def component(s):return type(s)is str and s not in {'.','..'} and re.fullmatch(r'[A-Za-z0-9_.-]{1,240}',s) is not None
+          def strict(z):
+              def pairs(p):
+                  d={}
+                  for k,v in p:need(k not in d);d[k]=v
+                  return d
+              return json.loads(z,object_pairs_hook=pairs,parse_constant=lambda _:(lambda:(_ for _ in ()).throw(Denied()))())
+          def scan_fixed(base,rows,native):
+              for k in rows:
+                  d=strict((base/k).read_bytes())
+                  if k=='metadata.json':need(type(d)is dict and all(type(d.get(i))in (str,type(None)) for i in ('namespace','query')))
+                  if k=='tool_cache.json':need(type(d)is dict)
+              env=native.KubernetesTools(str(base),system='boutique');need(type(env.tool_cache)is dict)
+              return env
+          def native_module(b):
+              need(type(b)is bytes and gid('blob',b)==SNP[0] and sha(b)==SNP[1]);m=ModuleType('_frozen_native_snapshot');exec(compile(b,'<checked native source>','exec'),m.__dict__);return m
+          def _tree(obj,k):
+              need(oid(k) and obj.get('sha')==k and obj.get('truncated') is False and type(obj.get('tree'))is list and len(obj['tree'])<=5000)
+              names={};body=[]
+              for x in obj['tree']:
+                  n,mode,h,typ=x['path'],x['mode'],x['sha'],x['type']
+                  need(type(n)is str and n and n not in names and n not in {'.','..'} and '/' not in n and '\0' not in n and oid(h) and (mode,typ) in {('040000','tree'),('100644','blob'),('100755','blob'),('120000','blob'),('160000','commit')})
+                  names[n]=(mode,h,x.get('size'))
+                  nm=n.encode();body.append((nm+(b'/' if typ=='tree' else b''),mode.lstrip('0').encode()+b' '+nm+b'\0'+bytes.fromhex(h)))
+              need(gid('tree',b''.join(v for _,v in sorted(body)))==k)
+              return names
+          class Boundary:
+              def __init__(self,root,get_tree,get_blob):
+                  self.root,self.gt,self.gb=root,get_tree,get_blob;self.trees={};self.files={};self.spent=0
+              def lookup(self,path):
+                  parts=path.split('/');need(0<len(parts)<=32 and all(component(p) for p in parts));tree=self.root
+                  for i,p in enumerate(parts):
+                      need(len(self.trees)<=1024);entries=self.trees.get(tree)
+                      if entries is None:entries=self.trees[tree]=_tree(self.gt(tree),tree)
+                      if p not in entries:return None
+                      mode,oid,n=entries[p]
+                      if i==len(parts)-1:return mode,oid,n
+                      need(mode=='040000');tree=oid
+              def blob(self,path,row):
+                  mode,h,n=row;need(mode in ('100644','100755') and type(n)is int and 0<=n<=4_000_000)
+                  if h not in self.files:
+                      need(len(self.files)<512 and self.spent+n<=24_000_000);self.spent+=n
+                      data=self.gb(h,n);need(type(data)is bytes and len(data)==n and gid('blob',data)==h);self.files[h]=data
+                  data=self.files[h];need(len(data)==n);return data
+          def names_for(native,env):
+              listed_state={}
+              wanted={}
+              for app in sorted(native.BOUTIQUE_CODE_SERVICES):
+                  listing,_=env._get_code_file_listing(app)
+                  if listing is None:listed_state[app]='unrecorded';continue
+                  need(isinstance(listing,dict) and isinstance(listing.get('files'),list) and len(listing['files'])<=512)
+                  # Only native-selected names count; never crawl the source tree or enumerate its payloads.
+                  items=listing['files'];need(all(type(ent)is dict and type(ent.get('path'))is str and ent['path'] for ent in items))
+                  xs={ent['path'] for ent in items};need(len(xs)==len(items))
+                  listed_state[app]=sorted(xs)
+                  for x in xs:
+                      need(len(x)<=800 and all(component(part) for part in x.split('/')) and x==os.path.normpath(x));wanted['code/'+app+'/'+x]=(app,x)
+              need(len(wanted)<=512)
+              return wanted,listed_state
+          
+          def _run(root,code,fixed,source,get_tree,get_blob,public_context):
+              # Static snapshot source (not case data) is checked before invoking either broker method.
+              native=native_module(source);api=Boundary(root,get_tree,get_blob)
+              rows={p:api.lookup(p) for p in fixed};need(all(rows[p]==('100644',*fixed[p]) for p in fixed))
+              need(api.lookup('code')==('040000',code,None))
+              manifest={};missing={};listed_state={}
+              with tempfile.TemporaryDirectory(prefix='single-authorized-input-') as td,contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+                  base=Path(td)
+                  for p,row in rows.items():
+                      data=api.blob(p,row);dest=base/p;dest.parent.mkdir(exist_ok=True,parents=True);dest.write_bytes(data)
+                      manifest[p]=[*row,sha(data)]
+                  env=scan_fixed(base,rows,native)
+                  wanted,listed_state=names_for(native,env)
+                  for p in sorted(wanted):
+                      app,name=wanted[p];row=api.lookup(p)
+                      if row is None:
+                          need(env.GetSourceCode(app,name)==f"Error: Source file '{name}' for '{app}' is not found in this case.");missing[p]='listed-absent';continue
+                      # Non-regular or symlink paths never cause fallback reads; unsupported shape stops whole attestation.
+                      z=api.blob(p,row);dest=base/p;dest.parent.mkdir(exist_ok=True,parents=True);dest.write_bytes(z)
+                      actual=env.GetSourceCode(app,name)
+                      try:
+                          with io.TextIOWrapper(io.BytesIO(z),encoding='utf-8',newline=None) as f:value=f.read()
+                          need(actual==value);interpretation='returned-text'
+                      except UnicodeDecodeError:
+                          need(actual==f"Error: Source file '{name}' for '{app}' is not valid UTF-8 text.");interpretation='native-nonutf8-error'
+                      manifest[p]=[*row,sha(z),interpretation]
+              # No field, filename, source, tool return, logs, examples, labels, raw category, or candidate stats leave the worker.
+              sealed={'domain':'rq1-single-native-input-committed-v1','scope':public_context,'regular':manifest,'listed':listed_state,'absent':missing}
+              result={'status':'INPUT_CHECKED_PROFILE_PENDING','input_manifest_sha256':sha(canon(sealed)),'registry_profile':None,'private_truth_commitment':None,'provider_calls':0}
+              return result
+          def attest(source,get_tree,get_blob):
+              # Sole non-fixture caller surface; pins do not come from event payload, user input, or the remote case.
+              return _run(CAPTURE,CODE,FIXED,source,get_tree,get_blob,[TOKEN,CAPTURE,SELECTED,PROOF,SNP[0]])
+          
+          def fake_sources(rows):
+              trees={};blobs={}
+              def build(d):
+                  out=[];parts=[]
+                  for n,v in d.items():
+                      if type(v)is dict:h=build(v);m='040000';tp='tree';sz=None
+                      else:
+                          m='100644';tp='blob'
+                          if isinstance(v,tuple):m,v=v
+                          h=gid('blob',v);sz=len(v);blobs[h]=v
+                      p={'path':n,'type':tp,'mode':m,'sha':h}
+                      if sz is not None:p['size']=sz
+                      out.append(p);nm=n.encode();parts.append((nm+(b'/' if tp=='tree' else b''),m.lstrip('0').encode()+b' '+nm+b'\0'+bytes.fromhex(h)))
+                  h=gid('tree',b''.join(v for _,v in sorted(parts)));trees[h]={'sha':h,'truncated':False,'tree':out};return h
+              root=build(rows);return root,trees,blobs
+          def synthetic_probe(source):
+              # Exact native functions, scoped tree lookup, including same-prefix decoy cache key outside native's key space.
+              secret='FICTIONAL_PRIVATE_CANARY_INFO'
+              listing={'files':[{'path':'only.py'},{'path':'absent.py'},{'path':'invalid.bin'}]}
+              fake={'metadata.json':canon({'namespace':'fiction','query':secret}),'tool_cache.json':canon({'ListCodeFiles:{"app_name":"frontend"}':listing,'ListCodeFiles: {"app_name":"frontend"}':{'files':[{'path':'not-listed.txt'}]}}),'raw_data':{'logs.json':canon([secret])},'code':{'frontend':{'only.py':('100644',('Error: not an error '+secret+'\r\n').encode()),'invalid.bin':b'\xff','not-listed.txt':secret.encode()}}}
+              root,trees,blobs=fake_sources(fake);read=[]
+              def body(h,n):read.append(h);return blobs[h]
+              view=Boundary(root,lambda h:trees[h],body)
+              fixed={k:view.lookup(k)[1:] for k in FIXED};code=view.lookup('code')[1]
+              result=_run(root,code,fixed,source,lambda h:trees[h],body,['fictional-probe'])
+              need(secret.encode() not in canon(result) and re.fullmatch('[0-9a-f]{64}',result['input_manifest_sha256']) and len(read)==5 and view.lookup('code/frontend/not-listed.txt')[1] not in read)
+          
+          # Trusted isolated worker: OS namespace/capability/chroot prelude runs before reading any packet.
+          import base64,ctypes,errno,os,resource,socket,sys,typing,signal
+          from pathlib import Path
+          def b64dec(z):
+              need(type(z)is str);return base64.b64decode(z,validate=True)
+          def isolate(mountpoint,net_before):
+              libc=ctypes.CDLL(None,use_errno=True);pr=libc.prctl
+              need(sys.platform=='linux' and os.uname().machine=='x86_64' and os.getuid()==os.geteuid()==0 and os.stat('/proc/self/ns/net').st_ino!=int(net_before))
+              p=Path(mountpoint);need(p.parent==Path('/dev/shm') and p.name.startswith('rq1-private-') and p.resolve(strict=True)==p and p.is_dir() and not any(p.iterdir()))
+              need(libc.mount(b'tmpfs',os.fsencode(p),b'tmpfs',2|4|8,b'size=72m,mode=0755')==0)
+              (p/'tmp').mkdir();(p/'tmp').chmod(0o1777)
+              resource.setrlimit(resource.RLIMIT_AS,(430_000_000,430_000_000));resource.setrlimit(resource.RLIMIT_CPU,(45,45));resource.setrlimit(resource.RLIMIT_CORE,(0,0));os.umask(0o077);os.environ.clear();os.environ.update(HOME='/tmp',PATH='',LANG='C.UTF-8')
+              # Import interpreter lazy dependencies before taking away the host filesystem. No repository/case/network.
+              import binascii,encodings.ascii,encodings.utf_8,encodings.latin_1,shutil
+              os.chroot(str(p));os.chdir('/');os.closerange(3,65536)
+              for cap in range(64):
+                  if pr(24,cap,0,0,0)!=0:need(ctypes.get_errno()==errno.EINVAL)
+              os.setgroups([]);os.setgid(65534);os.setuid(65534);need(pr(38,1,0,0,0)==0 and os.geteuid()==65534 and os.getgroups()==[])
+              class F(ctypes.Structure):_fields_=[('code',ctypes.c_ushort),('jt',ctypes.c_ubyte),('jf',ctypes.c_ubyte),('k',ctypes.c_uint32)]
+              class P(ctypes.Structure):_fields_=[('len',ctypes.c_ushort),('filter',ctypes.POINTER(F))]
+              # Dropped creds, private empty-root tmpfs and net namespace; no socket, child creation/exec, tracing or mount.
+              denied=[41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,101,165,166,175,246,272,288,299,304,308,310,311,313,322,323,425,426,427,435,438]
+              filt=[F(0x20,0,0,4),F(0x15,1,0,0xC000003E),F(6,0,0,0x80000000),F(0x20,0,0,0),F(0x35,0,1,0x40000000),F(6,0,0,0x80000000)]
+              for n in denied:filt.extend([F(0x15,0,1,n),F(6,0,0,0x00050000|errno.EPERM)])
+              filt.append(F(6,0,0,0x7fff0000));arr=(F*len(filt))(*filt);need(pr(22,2,ctypes.byref(P(len(arr),arr)),0,0)==0)
+              try:socket.socket()
+              except PermissionError:pass
+              else:raise Denied()
+              need(not os.path.exists('/etc/passwd') and not os.path.exists('/proc') and tempfile.gettempdir()=='/tmp')
+          def manifest_child(phase,pkg):
+              source=b64dec(pkg['source']);native=native_module(source)
+              if phase=='probe':
+                  need(set(pkg)=={'source'});synthetic_probe(source);return {'status':'ISOLATION_READY'}
+              need(phase in ('list','approve','finish') and set(pkg)==({'source','trees','blobs','proposed'} if phase=='approve' else {'source','trees','blobs'}))
+              trees=pkg['trees'];blobs=pkg['blobs'];api=Boundary(CAPTURE,lambda h:trees[h],lambda h,n:b64dec(blobs[h]))
+              if phase in ('list','approve'):
+                  need(set(blobs)=={h for h,n in FIXED.values()})
+                  with tempfile.TemporaryDirectory() as td,contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+                      base=Path(td)
+                      for p,(h,n) in FIXED.items():
+                          row=api.lookup(p);need(row==('100644',h,n));z=api.blob(p,row);q=base/p;q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(z)
+                      need(api.lookup('code')==('040000',CODE,None));env=scan_fixed(base,FIXED,native)
+                      if phase=='list':
+                          wanted,_=names_for(native,env);return {'list':sorted(wanted)}
+                      # Independent same-snapshot membership proof via the original PUBLIC native ListCodeFiles.
+                      # This worker has no code blobs and a different session; syntactically valid fabricated or
+                      # incomplete lists from the first process are vetoed before any business-code byte is fetched.
+                      verified=set()
+                      for app in sorted(native.BOUTIQUE_CODE_SERVICES):
+                          text=env.ListCodeFiles(app)
+                          if text==f"Error: Code file list for '{app}' is not recorded.":continue
+                          x=strict(text);need(type(x)is dict and type(x.get('files'))is list and len(x['files'])<=512)
+                          for item in x['files']:
+                              need(type(item)is dict and type(item.get('path'))is str);p=item['path']
+                              need(all(component(k) for k in p.split('/')) and 'code/'+app+'/'+p not in verified)
+                              need(env.GetSourceCode(app,p)==f"Error: Source file '{p}' for '{app}' is not found in this case.")
+                              verified.add('code/'+app+'/'+p)
+                      need(pkg['proposed']==sorted(verified));return {'status':'EXACT_LIST'}
+              out=attest(source,lambda h:trees[h],lambda h,n:b64dec(blobs[h]))
+              return out
+          def child_main():
+              phase=sys.argv[2];isolate(sys.argv[3],sys.argv[4])
+              sys.stdout.buffer.write(b'READY\n');sys.stdout.buffer.flush()
+              raw=sys.stdin.buffer.read(42_000_001);need(len(raw)<=42_000_000)
+              out=manifest_child(phase,strict(raw));sys.stdout.buffer.write(canon(out))
+          
+          import subprocess,urllib.request,signal,time,select
+          BR='research/rca-evidence-validation-2026-12-14';REPO='Tdypositive/Cloud-OpsBench'
+          BASE='ec94b733cc341d83aed389b2a11c37cddc209098';BASEROOT='12d03a3fc40b6fe3f540638f79f52f5427eb1f72'
+          WF='.github/workflows/rq1-one-capture-input-attestation.yml';MARK='.github/rq1-one-capture-input/request.json'
+          SP='agents/cloudops_skill_agent/tools/snapshot.py'
+          def add_only(get,old,new,path):
+              parts=path.split('/')
+              for i,k in enumerate(parts):
+                  a=_tree(get('trees',old),old) if old else {};b=_tree(get('trees',new),new)
+                  x=a.pop(k,None);y=b.pop(k,None);need(a==b and y)
+                  if i==len(parts)-1:need(x is None and y[0]=='100644');return y
+                  need(y[0]=='040000' and (x is None or x[0]=='040000'));old=x[1] if x else None;new=y[1]
+          def qualify(env,event,get):
+              h,b=event['after'],event['before']
+              need(env['GITHUB_REPOSITORY']==REPO and env['GITHUB_REF']=='refs/heads/'+BR and env['GITHUB_RUN_ATTEMPT']=='1' and env['GITHUB_ACTOR_ID']=='150166460' and env['GITHUB_EVENT_NAME']=='push')
+              need(event.get('ref')==env['GITHUB_REF'] and event.get('forced') is False and event.get('deleted') is False and env['GITHUB_SHA']==h and oid(h) and oid(b))
+              def commit(k):
+                  v=get('commits',k);need(v['sha']==k and oid(v['tree']['sha']));return v['tree']['sha'],[n['sha'] for n in v['parents']]
+              hr,hp=commit(h);br,bp=commit(b);sr,_=commit(BASE);need(hp==[b] and bp==[BASE] and sr==BASEROOT)
+              wf=add_only(get,sr,br,WF);mk=add_only(get,br,hr,MARK)
+              raw=canon({'schema':1,'owner':BR,'parent':b,'mode':'single-input-receipt-only','token':TOKEN,'capture_tree':CAPTURE,'selected':SELECTED,'metadata_attestation':PROOF,'workflow_blob':wf[1]})
+              need(mk==('100644',gid('blob',raw),len(raw)))
+              sci=Boundary(hr,lambda n:get('trees',n),lambda h,n:None);need(sci.lookup(SP)==('100644',SNP[0],38006))
+              return raw
+          class StopRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          class Getter:
+              def __init__(self,token):
+                  self.token=token;self.op=urllib.request.build_opener(urllib.request.ProxyHandler({}),StopRedirect());self.meta_cache={};self.n=0;self.budget=0
+              def query(self,path,bound):
+                  need(self.n<1150 and 0<bound<=6_300_000 and self.budget<43_000_000);self.n+=1
+                  url='https://api.github.com/repos/'+REPO+'/'+path
+                  req=urllib.request.Request(url,headers={'Authorization':'Bearer '+self.token,'Accept':'application/vnd.github+json','Accept-Encoding':'identity','X-GitHub-Api-Version':'2022-11-28','User-Agent':'single-authorized-input-attestation'})
+                  with self.op.open(req,timeout=20) as res:
+                      need(res.status==200 and res.geturl()==url and res.headers.get('Content-Encoding','identity')=='identity');z=res.read(bound+1);need(len(z)<=bound);self.budget+=len(z);need(self.budget<=43_000_000)
+                  return strict(z)
+              def ref(self):
+                  d=self.query('git/ref/heads/'+BR,16000);need(d['ref']=='refs/heads/'+BR and d['object']['type']=='commit');return d['object']['sha']
+              def meta(self,f,k):
+                  need(f in ('trees','commits') and oid(k))
+                  if (f,k) not in self.meta_cache:self.meta_cache[f,k]=self.query('git/'+f+'/'+k,1_000_000)
+                  return self.meta_cache[f,k]
+              def body(self,h,n):
+                  need(oid(h) and type(n)is int and 0<=n<=4_000_000)
+                  d=self.query('git/blobs/'+h,min(6_300_000,2*n+5000))
+                  need(d['sha']==h and type(d['size'])is int and d['size']==n and d['encoding']=='base64')
+                  z=b64dec(''.join(d['content'].split()));need(len(z)==n and gid('blob',z)==h);return z
+          def run_isolated(phase,pkg):
+              need(phase in ('probe','list','approve','finish') and os.geteuid()!=0)
+              net=str(os.stat('/proc/self/ns/net').st_ino)
+              # TemporaryDirectory here remains empty on the host: worker mounts its own tmpfs privately.
+              with tempfile.TemporaryDirectory(prefix='rq1-private-',dir='/dev/shm') as mp:
+                  argv=['/usr/bin/sudo','-n','/usr/bin/unshare','--net','--mount','--propagation','private','--fork','--kill-child=KILL','--','/usr/bin/env','-i','PATH=/usr/bin:/bin','LANG=C.UTF-8','/usr/bin/python3','-I','-B',os.path.realpath(__file__),'--child',phase,mp,net]
+                  pkt=canon(pkg);need(len(pkt)<=42_000_000)
+                  with subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'},close_fds=True,start_new_session=True) as proc:
+                      try:
+                          ready=b'';deadline=time.monotonic()+18
+                          while len(ready)<6:
+                              remain=deadline-time.monotonic();need(remain>0 and select.select([proc.stdout.fileno()],[],[],remain)[0]);sz=os.read(proc.stdout.fileno(),6-len(ready));need(sz);ready+=sz
+                          need(ready==b'READY\n')
+                          # Only now, after this exact isolated worker's signal, send any private bytes onto its stdin.
+                          output,_=proc.communicate(input=pkt,timeout=75)
+                          need(proc.returncode==0 and 0<len(output)<=450_000);res=strict(output);need(canon(res)==output);return res
+                      finally:
+                          if proc.poll() is None:
+                              proc.stdin.close()
+                              try:os.killpg(proc.pid,signal.SIGKILL)
+                              except (ProcessLookupError,PermissionError):pass
+                              proc.wait(timeout=6)
+          def collect(get,source,child,current):
+              # Probe BEFORE touching selected tree or case blobs. The broker does not parse diagnostic JSON.
+              need(child('probe',{'source':base64.b64encode(source).decode()})=={'status':'ISOLATION_READY'})
+              need(current());trees={}
+              def read_tree(x):
+                  if x not in trees:trees[x]=get.meta('trees',x)
+                  return trees[x]
+              view=Boundary(CAPTURE,read_tree,get.body)
+              rows={p:view.lookup(p) for p in FIXED}
+              need(all(row==('100644',*FIXED[p]) for p,row in rows.items()) and view.lookup('code')==('040000',CODE,None))
+              need(current())
+              for p,row in rows.items():view.blob(p,row)
+              pack=lambda:{'source':base64.b64encode(source).decode(),'blobs':{h:base64.b64encode(z).decode() for h,z in view.files.items()},'trees':trees}
+              resp=child('list',pack());need(type(resp)is dict and set(resp)=={'list'} and type(resp['list'])is list and len(resp['list'])<=512)
+              selected=resp['list'];need(all(type(p)is str and 0<len(p)<=1050 for p in selected) and selected==sorted(set(selected)))
+              services=set(native_module(source).BOUTIQUE_CODE_SERVICES);permitted={}
+              for p in selected:
+                  parts=p.split('/');need(3<=len(parts)<=32 and parts[0]=='code' and parts[1] in services and all(component(k) for k in parts))
+              need(child('approve',pack()|{'proposed':selected})=={'status':'EXACT_LIST'})
+              # Complete metadata pass across every selected file before *any* code payload (no enumeration of unlisted blobs).
+              for p in selected:
+                  row=view.lookup(p)
+                  if row is not None:
+                      m,h,n=row;need(m in ('100644','100755') and type(n)is int and 0<=n<=4_000_000);permitted[p]=row
+              sizes={row[1]:row[2] for row in [*rows.values(),*permitted.values()]};need(len(sizes)<=512 and sum(sizes.values())<=24_000_000)
+              need(current())
+              for p,row in permitted.items():view.blob(p,row)
+              result=child('finish',pack());need(type(result)is dict and set(result)=={'status','input_manifest_sha256','registry_profile','private_truth_commitment','provider_calls'} and result['status']=='INPUT_CHECKED_PROFILE_PENDING' and result['registry_profile'] is None and result['private_truth_commitment'] is None and type(result['provider_calls']) is int and result['provider_calls']==0 and re.fullmatch(r'[0-9a-f]{64}',result['input_manifest_sha256']))
+              return result['input_manifest_sha256']
+          def main():
+              env=os.environ;need(env.get('RUNNER_DEBUG') not in ('1','true') and env.get('ACTIONS_STEP_DEBUG','').lower()!='true')
+              token=env.pop('INPUT_REPO_READ_TOKEN');need(token and token.strip()==token)
+              get=Getter(token);ev=strict(Path(env['GITHUB_EVENT_PATH']).read_bytes());need(get.ref()==ev['after'])
+              mr=qualify(env,ev,get.meta);mk=get.body(gid('blob',mr),len(mr));need(mk==mr)
+              source=get.body(SNP[0],38006);native_module(source)
+              need(get.ref()==ev['after']);receipt=collect(get,source,run_isolated,lambda:get.ref()==ev['after']);need(get.ref()==ev['after'])
+              print('INPUT_CHECKED_PROFILE_PENDING '+receipt)
+          if __name__=='__main__':
+              try:
+                  if len(sys.argv)>1:
+                      need(len(sys.argv)==5 and sys.argv[1]=='--child');child_main()
+                  else:main()
+              except BaseException:
+                  if len(sys.argv)==1:print('INPUT_NOT_ATTESTED')
+                  sys.exit(1)
+          PY
+          /usr/bin/python3 -I -B "$runner"
