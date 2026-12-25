@@ -16,6 +16,7 @@
 | 重复纠正和退化有什么区别，三个引用位置是否够用 | [第六十一阶段证据复盘](BLIND_EVENT_MECHANISMS.md) |
 | 如何分别核验联合约束、单条事件和变化方向 | [第六十二阶段分字段举证](BLIND_EVENT_EVIDENCE.md) |
 | 反向事件是否属于待核验节点，哪些样本能作对照 | [第六十三阶段开发样本核查](EVENT_COVERAGE_RESULTS.md) |
+| 最少需几份来源，如何避免把其他节点的事件归给目标 | [第六十四阶段证据归属与引用冗余](EVIDENCE_BINDING_RESULTS.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
