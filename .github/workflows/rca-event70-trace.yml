@@ -1,0 +1,73 @@
+name: Trace phase 70 draft and object divergence (offline only)
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-event70-trace.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    if: github.run_attempt == 1 && github.actor_id == '150166460' && !github.event.forced
+    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install offline dependencies
+        run: |
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
+          echo "PYTHONPATH=$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting" >> "$GITHUB_ENV"
+      - name: Test paired scoring and receipt verification
+        run: python -m unittest test_blind_event_attribution test_blind_event_score test_blind_event_repeat test_blind_event_repeat_score test_blind_event_mechanisms test_blind_event_evidence test_blind_event_coverage test_blind_event_scope test_blind_event_binding test_blind_receipt_specificity test_blind_three_arm test_blind_three_history test_blind_three_main test_blind_three_outcomes test_blind_three_diagnostics test_blind_three_suffix test_blind_three_roles test_blind_three_sets test_blind_three_continuation
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51005263820
+          name: blind-factors-encrypted
+          path: ${{ runner.temp }}/prior
+      - name: Restore original encrypted journal
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          test "${#PASS}" -ge 16
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/saved.tar.gz" -d "$RUNNER_TEMP/prior/comparison.tar.gz.gpg" 3<<<"$PASS"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51799132983
+          name: branch-v2-encrypted-51799132983
+          path: ${{ runner.temp }}/batch66
+      - name: Restore authorized phase 66 response archive
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          test "${#PASS}" -ge 16
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/event66.tar.gz" -d "$RUNNER_TEMP/batch66/v2-sealed.gpg" 3<<<"$PASS"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51808061914
+          name: branch-v2-encrypted-51808061914
+          path: ${{ runner.temp }}/batch68
+      - name: Restore authorized phase 68 response archive
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          test "${#PASS}" -ge 16
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/event68.tar.gz" -d "$RUNNER_TEMP/batch68/v2-sealed.gpg" 3<<<"$PASS"
+      - name: Verify both runs and score matched, missing and planned outcomes
+        run: python -B research/rca_evidence/audits/blind_three_lineage.py
+      - name: Delete local plaintext
+        if: always()
+        run: rm -f "$RUNNER_TEMP/event68.tar.gz" "$RUNNER_TEMP/event66.tar.gz" "$RUNNER_TEMP/saved.tar.gz"
