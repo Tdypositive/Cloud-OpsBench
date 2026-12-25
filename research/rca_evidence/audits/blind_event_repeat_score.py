@@ -109,7 +109,7 @@ def readback(tmp, tag, batch, pid, run, ledger):
     return answers,replies
 
 
-def main():
+def main(*, mechanisms=False):
     tmp = Path(os.environ["RUNNER_TEMP"])
     home = Path(paths(SELECT))
     ledger,cut,act = [json.loads((home/(n+".json")).read_bytes())
@@ -136,6 +136,12 @@ def main():
         print("RESULT60", k, dump(v))
     comparisons = crossover(after[0],[before[1],after[1]],[old,new],judge)
     print("RESULT60 crossover",dump(comparisons))
+    if mechanisms:
+        from blind_event_mechanisms import audit
+        baseline = json.loads((Path(__file__).resolve().parents[1]/"BLIND_EVENT_REPEAT_RESULTS.json").read_bytes())
+        need(all(v==baseline["results"][k] for k,v in result.items())
+             and comparisons==baseline["results"]["crossover"], "Stage 60 drift")
+        audit(tmp,after[0],[old,new],[prior,current],judge)
 
 
 if __name__ == "__main__":
