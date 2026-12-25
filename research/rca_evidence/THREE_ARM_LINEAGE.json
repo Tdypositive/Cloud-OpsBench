@@ -1,0 +1,1778 @@
+{
+  "phase": 70,
+  "model_calls": 0,
+  "scope": "post hoc development replay",
+  "commits": {
+    "trace": "4056181fe6a12252eddf5fbe470a7e530656c8b2",
+    "controls": "29df2b0d64ac325392ea60f8253ab31b9ca0ae34",
+    "panel": "00f238769ee0798a39bbbd870f36d92c47d5e002"
+  },
+  "runs": {
+    "trace": 51834371921,
+    "controls": 51834601266,
+    "panel": 51834732294,
+    "regression": 51834732165
+  },
+  "panel": {
+    "counts": {
+      "BM": {
+        "alternatives": 22,
+        "covered": 22,
+        "lead_in": 19,
+        "nonempty": 22,
+        "single": 0
+      },
+      "bare": {
+        "alternatives": 0,
+        "covered": 0,
+        "lead_in": 0,
+        "nonempty": 0,
+        "single": 0
+      },
+      "group": {
+        "alternatives": 22,
+        "covered": 22,
+        "lead_in": 19,
+        "nonempty": 22,
+        "single": 0
+      },
+      "same_mechanism": {
+        "alternatives": 2,
+        "covered": 9,
+        "lead_in": 0,
+        "nonempty": 11,
+        "single": 11
+      },
+      "typed": {
+        "alternatives": 11,
+        "covered": 0,
+        "lead_in": 0,
+        "nonempty": 11,
+        "single": 11
+      }
+    },
+    "selected": {
+      "A": {
+        "bm_right": 3,
+        "bm_wrong": 1,
+        "n": 6,
+        "outside_right": 0,
+        "outside_wrong": 2,
+        "right": 3,
+        "typed": 2
+      },
+      "B": {
+        "bm_right": 4,
+        "bm_wrong": 1,
+        "n": 6,
+        "outside_right": 0,
+        "outside_wrong": 1,
+        "right": 4,
+        "typed": 1
+      },
+      "C": {
+        "bm_right": 1,
+        "bm_wrong": 0,
+        "n": 4,
+        "outside_right": 0,
+        "outside_wrong": 3,
+        "right": 1,
+        "typed": 3
+      },
+      "combined": {
+        "bm_right": 8,
+        "bm_wrong": 2,
+        "n": 16,
+        "outside_right": 0,
+        "outside_wrong": 6,
+        "right": 8,
+        "typed": 6
+      }
+    },
+    "total": {
+      "candidates": 85,
+      "permutations": 474,
+      "same_group_as_BM": 22
+    }
+  },
+  "blocks": {
+    "block1": [
+      {
+        "A": {
+          "cited": [
+            2,
+            3,
+            5
+          ],
+          "pick": 1
+        },
+        "B": {
+          "cited": [
+            2,
+            3,
+            5
+          ],
+          "pick": 1
+        },
+        "C": {
+          "direction": "verified",
+          "joint": "unsupported",
+          "members": [
+            1,
+            2
+          ],
+          "pick": 1,
+          "sources": [
+            2,
+            3
+          ],
+          "substitution": [
+            {
+              "group": true,
+              "position": 3,
+              "sources_sufficient": false
+            }
+          ]
+        },
+        "archived_review": {
+          "later_calls": 2,
+          "verdict": "agree"
+        },
+        "candidates": {
+          "1": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "node",
+            "lead_object": false,
+            "mechanism": "node_cordon_mismatch",
+            "node": "typed",
+            "rank": 3,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ]
+            ]
+          },
+          "2": {
+            "added": false,
+            "correct": false,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_selector_mismatch",
+            "node": "no",
+            "rank": 1,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ]
+            ]
+          },
+          "3": {
+            "added": true,
+            "correct": true,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_cordon_mismatch",
+            "node": "no",
+            "rank": null,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          },
+          "4": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_affinity_mismatch",
+            "node": "no",
+            "rank": 2,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          }
+        },
+        "draft_step": "internal",
+        "event": "toward_disabled",
+        "first_submission": 5,
+        "gates": [
+          "continue",
+          "abstain"
+        ],
+        "historical": {
+          "59": {
+            "full": 3,
+            "masked": 2
+          },
+          "60": {
+            "full": 3,
+            "masked": 2
+          }
+        },
+        "later_actions": [
+          "internal"
+        ],
+        "minimal": [
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        "model_calls": 8,
+        "native": [
+          [
+            "GetResources",
+            "pods",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            "observed"
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            "observed"
+          ]
+        ],
+        "native_end": {
+          "actions": [
+            "tool",
+            "tool",
+            "tool",
+            "internal",
+            "internal",
+            "internal"
+          ],
+          "correct": null,
+          "decision": "abstain",
+          "final_present": false,
+          "later_model_calls": 3,
+          "matched_steps": 6,
+          "object_kind": null,
+          "original_before_actions": 3,
+          "prior_model_calls": 5,
+          "same_as_draft": null
+        },
+        "native_tools": 3,
+        "replay": [
+          [
+            "DescribeResource",
+            "replicasets",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "nodes",
+            "observed"
+          ]
+        ],
+        "source": [
+          "embedded"
+        ],
+        "steps": 6,
+        "visible": [
+          [
+            "GetResources",
+            "pods",
+            2
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            3
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            3
+          ],
+          [
+            "DescribeResource",
+            "replicasets",
+            2
+          ]
+        ]
+      }
+    ],
+    "block2": [
+      {
+        "A": {
+          "cited": [
+            2,
+            3,
+            4
+          ],
+          "pick": 2
+        },
+        "B": {
+          "cited": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "pick": 2
+        },
+        "C": {
+          "direction": "unknown",
+          "joint": "unsupported",
+          "members": [
+            2,
+            3
+          ],
+          "pick": 2,
+          "sources": [
+            2,
+            3,
+            4
+          ],
+          "substitution": []
+        },
+        "candidates": {
+          "1": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_selector_mismatch",
+            "node": "no",
+            "rank": 2,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ]
+            ]
+          },
+          "2": {
+            "added": false,
+            "correct": true,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_affinity_mismatch",
+            "node": "no",
+            "rank": 1,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "unknown",
+                "-"
+              ]
+            ]
+          },
+          "3": {
+            "added": true,
+            "correct": false,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_cordon_mismatch",
+            "node": "no",
+            "rank": null,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "unknown",
+                "-"
+              ]
+            ]
+          },
+          "4": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "node",
+            "lead_object": false,
+            "mechanism": "node_cordon_mismatch",
+            "node": "no",
+            "rank": 3,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ]
+            ]
+          }
+        },
+        "draft_step": "submit",
+        "event": "empty",
+        "first_submission": 6,
+        "gates": [
+          "continue",
+          "continue",
+          "abstain"
+        ],
+        "historical": {},
+        "later_actions": [],
+        "minimal": [
+          [
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        ],
+        "model_calls": 6,
+        "native": [
+          [
+            "GetResources",
+            "pods",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            "observed"
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            "observed"
+          ],
+          [
+            "GetAppYAML",
+            null,
+            "observed"
+          ]
+        ],
+        "native_end": {
+          "actions": [
+            "tool",
+            "tool",
+            "tool",
+            "tool",
+            "internal",
+            "submit"
+          ],
+          "correct": true,
+          "decision": "accept",
+          "final_present": true,
+          "later_model_calls": 0,
+          "matched_steps": 6,
+          "object_kind": "app",
+          "original_before_actions": 4,
+          "prior_model_calls": 6,
+          "same_as_draft": true
+        },
+        "native_tools": 4,
+        "replay": [
+          [
+            "DescribeResource",
+            "replicasets",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "deployments",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "nodes",
+            "observed"
+          ]
+        ],
+        "source": [
+          "aligned"
+        ],
+        "steps": 6,
+        "visible": [
+          [
+            "GetResources",
+            "pods",
+            2
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            3
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            3
+          ],
+          [
+            "GetAppYAML",
+            null,
+            3
+          ],
+          [
+            "DescribeResource",
+            "replicasets",
+            2
+          ],
+          [
+            "DescribeResource",
+            "deployments",
+            3
+          ]
+        ]
+      }
+    ],
+    "block3": [
+      {
+        "A": {
+          "cited": [
+            1,
+            2,
+            3
+          ],
+          "pick": 1
+        },
+        "B": {
+          "cited": [
+            2,
+            3,
+            5
+          ],
+          "pick": 1
+        },
+        "C": {
+          "direction": "verified",
+          "joint": "unsupported",
+          "members": [
+            2,
+            3
+          ],
+          "pick": 2,
+          "sources": [
+            3,
+            4
+          ],
+          "substitution": [
+            {
+              "group": true,
+              "position": 1,
+              "sources_sufficient": false
+            }
+          ]
+        },
+        "archived_review": {
+          "later_calls": 2,
+          "verdict": "agree"
+        },
+        "candidates": {
+          "1": {
+            "added": true,
+            "correct": true,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_cordon_mismatch",
+            "node": "no",
+            "rank": null,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          },
+          "2": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "node",
+            "lead_object": false,
+            "mechanism": "node_cordon_mismatch",
+            "node": "typed",
+            "rank": 3,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ]
+            ]
+          },
+          "3": {
+            "added": false,
+            "correct": false,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_selector_mismatch",
+            "node": "no",
+            "rank": 1,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ]
+            ]
+          },
+          "4": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_affinity_mismatch",
+            "node": "no",
+            "rank": 2,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          }
+        },
+        "draft_step": "internal",
+        "event": "toward_disabled",
+        "first_submission": 5,
+        "gates": [
+          "continue",
+          "abstain"
+        ],
+        "historical": {
+          "59": {
+            "full": 1,
+            "masked": 1
+          },
+          "60": {
+            "full": 2,
+            "masked": 3
+          }
+        },
+        "later_actions": [
+          "internal"
+        ],
+        "minimal": [
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        "model_calls": 8,
+        "native": [
+          [
+            "GetResources",
+            "pods",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            "observed"
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            "observed"
+          ]
+        ],
+        "native_end": {
+          "actions": [
+            "tool",
+            "tool",
+            "tool",
+            "internal",
+            "internal",
+            "internal"
+          ],
+          "correct": null,
+          "decision": "abstain",
+          "final_present": false,
+          "later_model_calls": 3,
+          "matched_steps": 6,
+          "object_kind": null,
+          "original_before_actions": 3,
+          "prior_model_calls": 5,
+          "same_as_draft": null
+        },
+        "native_tools": 3,
+        "replay": [
+          [
+            "DescribeResource",
+            "replicasets",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "nodes",
+            "observed"
+          ]
+        ],
+        "source": [
+          "embedded"
+        ],
+        "steps": 6,
+        "visible": [
+          [
+            "GetResources",
+            "pods",
+            2
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            3
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            3
+          ],
+          [
+            "DescribeResource",
+            "replicasets",
+            3
+          ]
+        ]
+      }
+    ],
+    "block4": [
+      {
+        "A": {
+          "cited": [
+            2,
+            4
+          ],
+          "pick": 2
+        },
+        "B": {
+          "cited": [
+            1,
+            2,
+            3,
+            5
+          ],
+          "pick": 1
+        },
+        "C": {
+          "direction": "verified",
+          "joint": "unsupported",
+          "members": [
+            2,
+            3
+          ],
+          "pick": 3,
+          "sources": [
+            2,
+            3
+          ],
+          "substitution": [
+            {
+              "group": true,
+              "position": 1,
+              "sources_sufficient": false
+            }
+          ]
+        },
+        "archived_review": {
+          "later_calls": 3,
+          "verdict": "alternate"
+        },
+        "candidates": {
+          "1": {
+            "added": true,
+            "correct": true,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_cordon_mismatch",
+            "node": "no",
+            "rank": null,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          },
+          "2": {
+            "added": false,
+            "correct": false,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_selector_mismatch",
+            "node": "no",
+            "rank": 2,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ]
+            ]
+          },
+          "3": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "node",
+            "lead_object": false,
+            "mechanism": "node_cordon_mismatch",
+            "node": "typed",
+            "rank": 3,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ]
+            ]
+          },
+          "4": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "taint_toleration_mismatch",
+            "node": "no",
+            "rank": 1,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          }
+        },
+        "draft_step": "internal",
+        "event": "toward_disabled",
+        "first_submission": 5,
+        "gates": [
+          "continue",
+          "abstain"
+        ],
+        "historical": {
+          "59": {
+            "full": 2,
+            "masked": 1
+          },
+          "60": {
+            "full": 3,
+            "masked": 3
+          }
+        },
+        "later_actions": [
+          "invalid",
+          "submit"
+        ],
+        "minimal": [
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        "model_calls": 9,
+        "native": [
+          [
+            "GetResources",
+            "pods",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            "observed"
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            "observed"
+          ]
+        ],
+        "native_end": {
+          "actions": [
+            "tool",
+            "tool",
+            "tool",
+            "internal",
+            "internal",
+            "invalid",
+            "submit"
+          ],
+          "correct": true,
+          "decision": "accept",
+          "final_present": true,
+          "later_model_calls": 4,
+          "matched_steps": 7,
+          "object_kind": "app",
+          "original_before_actions": 3,
+          "prior_model_calls": 5,
+          "same_as_draft": false
+        },
+        "native_tools": 3,
+        "replay": [
+          [
+            "DescribeResource",
+            "replicasets",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "nodes",
+            "observed"
+          ]
+        ],
+        "source": [
+          "embedded"
+        ],
+        "steps": 7,
+        "visible": [
+          [
+            "GetResources",
+            "pods",
+            2
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            3
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            3
+          ],
+          [
+            "DescribeResource",
+            "replicasets",
+            2
+          ]
+        ]
+      }
+    ],
+    "block5": [
+      {
+        "A": {
+          "cited": [
+            2,
+            3,
+            5
+          ],
+          "pick": 3
+        },
+        "B": {
+          "cited": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "pick": 1
+        },
+        "C": null,
+        "archived_review": {
+          "later_calls": 8,
+          "verdict": "alternate"
+        },
+        "candidates": {
+          "1": {
+            "added": false,
+            "correct": false,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_selector_mismatch",
+            "node": "no",
+            "rank": 2,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ]
+            ]
+          },
+          "2": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "taint_toleration_mismatch",
+            "node": "no",
+            "rank": 1,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "unknown",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          },
+          "3": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "node",
+            "lead_object": false,
+            "mechanism": "node_cordon_mismatch",
+            "node": "typed",
+            "rank": 3,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ]
+            ]
+          },
+          "4": {
+            "added": true,
+            "correct": true,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_cordon_mismatch",
+            "node": "no",
+            "rank": null,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          }
+        },
+        "draft_step": "internal",
+        "event": "toward_disabled",
+        "first_submission": 4,
+        "gates": [
+          "continue",
+          "abstain"
+        ],
+        "historical": {
+          "59": {
+            "full": 3,
+            "masked": 4
+          },
+          "60": {
+            "full": 1,
+            "masked": 3
+          }
+        },
+        "later_actions": [
+          "invalid",
+          "invalid",
+          "invalid",
+          "invalid",
+          "invalid",
+          "invalid",
+          "internal"
+        ],
+        "minimal": [
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        "model_calls": 13,
+        "native": [
+          [
+            "GetResources",
+            "pods",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            "observed"
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            "observed"
+          ]
+        ],
+        "native_end": {
+          "actions": [
+            "tool",
+            "tool",
+            "tool",
+            "internal",
+            "invalid",
+            "invalid",
+            "invalid",
+            "invalid",
+            "invalid",
+            "invalid",
+            "internal"
+          ],
+          "correct": null,
+          "decision": "abstain",
+          "final_present": false,
+          "later_model_calls": 9,
+          "matched_steps": 11,
+          "object_kind": null,
+          "original_before_actions": 3,
+          "prior_model_calls": 4,
+          "same_as_draft": null
+        },
+        "native_tools": 3,
+        "replay": [
+          [
+            "DescribeResource",
+            "replicasets",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "nodes",
+            "observed"
+          ]
+        ],
+        "source": [
+          "embedded"
+        ],
+        "steps": 11,
+        "visible": [
+          [
+            "GetResources",
+            "pods",
+            2
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            3
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            3
+          ],
+          [
+            "DescribeResource",
+            "replicasets",
+            3
+          ]
+        ]
+      }
+    ],
+    "block6": [
+      {
+        "A": {
+          "cited": [
+            2,
+            3,
+            4
+          ],
+          "pick": 3
+        },
+        "B": {
+          "cited": [
+            1,
+            2,
+            3
+          ],
+          "pick": 3
+        },
+        "C": null,
+        "candidates": {
+          "1": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "node",
+            "lead_object": false,
+            "mechanism": "node_cordon_mismatch",
+            "node": "typed",
+            "rank": 2,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "application_not_bound"
+              ]
+            ]
+          },
+          "2": {
+            "added": true,
+            "correct": false,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "node_cordon_mismatch",
+            "node": "no",
+            "rank": null,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "unknown",
+                "refuted",
+                "-"
+              ]
+            ]
+          },
+          "3": {
+            "added": false,
+            "correct": true,
+            "group": true,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "taint_toleration_mismatch",
+            "node": "no",
+            "rank": 1,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ],
+              [
+                "supported",
+                "supported",
+                "supported",
+                "unknown",
+                "-"
+              ]
+            ]
+          },
+          "4": {
+            "added": false,
+            "correct": false,
+            "group": false,
+            "kind": "app",
+            "lead_object": true,
+            "mechanism": "other",
+            "node": "no",
+            "rank": 3,
+            "shadow": "abstain",
+            "states": [
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ],
+              [
+                "unknown",
+                "unknown",
+                "unknown",
+                "unknown",
+                "-"
+              ]
+            ]
+          }
+        },
+        "draft_step": "submit",
+        "event": "empty",
+        "first_submission": 4,
+        "gates": [
+          "continue",
+          "abstain"
+        ],
+        "historical": {
+          "59": {
+            "full": 3
+          }
+        },
+        "later_actions": [],
+        "minimal": [
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        "model_calls": 4,
+        "native": [
+          [
+            "GetResources",
+            "pods",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            "observed"
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            "observed"
+          ]
+        ],
+        "native_end": {
+          "actions": [
+            "tool",
+            "tool",
+            "tool",
+            "submit"
+          ],
+          "correct": true,
+          "decision": "accept",
+          "final_present": true,
+          "later_model_calls": 0,
+          "matched_steps": 4,
+          "object_kind": "app",
+          "original_before_actions": 3,
+          "prior_model_calls": 4,
+          "same_as_draft": true
+        },
+        "native_tools": 3,
+        "replay": [
+          [
+            "DescribeResource",
+            "replicasets",
+            "observed"
+          ],
+          [
+            "DescribeResource",
+            "nodes",
+            "observed"
+          ]
+        ],
+        "source": [
+          "aligned",
+          "separate"
+        ],
+        "steps": 4,
+        "visible": [
+          [
+            "GetResources",
+            "pods",
+            2
+          ],
+          [
+            "DescribeResource",
+            "pod",
+            3
+          ],
+          [
+            "GetClusterConfiguration",
+            null,
+            3
+          ],
+          [
+            "DescribeResource",
+            "replicasets",
+            2
+          ]
+        ]
+      }
+    ]
+  }
+}
