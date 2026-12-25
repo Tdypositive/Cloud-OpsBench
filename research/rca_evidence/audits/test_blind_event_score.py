@@ -2,7 +2,7 @@
 import copy
 import unittest
 
-from blind_event_score import estimate, score, reconcile
+from blind_event_score import estimate, score, reconcile, sensitivity
 from blind_event_register import documents, MODEL
 from blind_node_review import INSTRUCTION, digest, dump
 from test_blind_event_attribution import YES, NO, event, A, B
@@ -32,6 +32,16 @@ def judge(case,candidate):
 
 
 class TestScore(unittest.TestCase):
+    def test_case_reversal_order_and_cost(self):
+        rows = [("x",1,0,True,10,8),("x",0,1,False,3,1),("y",0,1,True,4,7)]
+        s = sensitivity(rows)
+        self.assertEqual(s["within_case_reversal"],1)
+        self.assertEqual((s["first_right"],s["second_right"]),(2,1))
+        self.assertEqual((s["reduced_case_accuracy"],s["full_case_accuracy"]),(.25,.75))
+        self.assertEqual((s["leave_case_total_min"],s["leave_case_total_max"]),(-4,3))
+        self.assertEqual(s["provider_median_delta"],-2)
+        self.assertEqual(sensitivity([]),{})
+
     def test_negative_control_counted_once(self):
         r = score(*trial(),judge)
         self.assertEqual(r["usage"]["received"],3)

@@ -1,7 +1,7 @@
 """Phase 59 scoring only. Bind the protected reply stream to the actual v2 settlements."""
 from collections import Counter, defaultdict
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 import json
 import os
 import sys
@@ -34,6 +34,36 @@ def estimate(pairs):
                 leave_min=min(leave, default=None), leave_max=max(leave, default=None))
 
 
+
+def sensitivity(items):
+    """Post-hoc complete-pair diagnostics. Never rescore missing responses."""
+    by_case = defaultdict(list)
+    by_order = defaultdict(list)
+    for case, reduced, full, first, smaller, larger in items:
+        by_case[case].append((reduced,full,larger-smaller))
+        by_order[case].append((reduced,full) if first else (full,reduced))
+    if not items:
+        return {}
+    differences = [v[5]-v[4] for v in items]
+    case_cost = [sum(d for _,_,d in rows) for rows in by_case.values()]
+    case_means = [mean(d for _,_,d in rows) for rows in by_case.values()]
+    leave = [sum(case_cost)-d for d in case_cost] if len(case_cost) > 1 else []
+    effects = [[f-r for r,f,_ in rows] for rows in by_case.values()]
+    orders = [[a-b for a,b in rows] for rows in by_order.values()]
+    return dict(reduced_case_accuracy=mean(mean(x[0] for x in rows) for rows in by_case.values()),
+                full_case_accuracy=mean(mean(x[1] for x in rows) for rows in by_case.values()),
+                repeated_cases=sum(len(x)>1 for x in effects),
+                within_case_reversal=sum(min(x)<0<max(x) for x in effects),
+                first_right=sum(a for rows in by_order.values() for a,b in rows),
+                second_right=sum(b for rows in by_order.values() for a,b in rows),
+                first_minus_second_case=mean(map(mean,orders)),
+                provider_delta=sum(differences), provider_median_delta=median(differences),
+                provider_case_mean_delta=mean(case_means),
+                fewer_tokens=sum(d<0 for d in differences), more_tokens=sum(d>0 for d in differences),
+                leave_case_total_min=min(leave,default=None),leave_case_total_max=max(leave,default=None),
+                largest_saving=max(0,-min(differences)), largest_increase=max(0,max(differences)))
+
+
 def score(panel, bank, replies, judge):
     need([r["prompt_sha256"] for r in replies] == [k for k,_ in bank[:len(replies)]],
          "Reply order or completeness mismatch")
@@ -46,7 +76,7 @@ def score(panel, bank, replies, judge):
     transitions, shifts, joined = Counter(), Counter(), Counter()
     cases = defaultdict(set)
     references, order = defaultdict(Counter), defaultdict(Counter)
-    pairs = []
+    pairs, details = [], []
     for row in panel:
         case = tuple(row["case"])
         reduced, full = row["prompts"]
@@ -89,8 +119,10 @@ def score(panel, bank, replies, judge):
         joined[ca+"_to_"+cb+"_"+label] += 1
         first = "reduced_first" if position[digest(reduced)] < position[digest(full)] else "full_first"
         order[first][label] += 1
+        details.append((case,left,right,first=="reduced_first",by_key[digest(reduced)]["total_tokens"],
+                        by_key[digest(full)]["total_tokens"]))
     need(sum(row["ledger"] for row in costs.values()) == usage["charged"], "Duplicate arm cost")
-    return dict(arms=arms, costs=costs, cases={k:len(v) for k,v in cases.items()}, paired=estimate(pairs),
+    return dict(posthoc=sensitivity(details), arms=arms, costs=costs, cases={k:len(v) for k,v in cases.items()}, paired=estimate(pairs),
                 transitions=transitions, choice_change=shifts, citations=references,
                 paired_citations=joined, order=order, usage=usage)
 
