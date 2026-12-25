@@ -1,0 +1,597 @@
+{
+  "phase": 68,
+  "status": "interrupted_api_read_timeout",
+  "scope": "phase 65 main positions 14..66, combined with phase 66",
+  "plan": "7bb5869dcfca5bca94370d36c813bae44c8ed7f347793d499a185034a1a038c6",
+  "previous": "4b27dff6dc4780bec3d34225b25ee0ab4625736300e24f943d090d6e62e344b4",
+  "commits": {
+    "source": "9329601e8e3f45021eac33e7b99316ee9fb8d10b",
+    "registration": "5adc1ed8675c584c3d8b81c8b33c5544ad0d1489",
+    "marker": "2d83a28f7f35cf6e1f0298559c76f3348bd45f82",
+    "ledger": "9bfe145aab0ed3783985c4952037b1421e856269",
+    "score": "3acd824c21beed679b4dd8b6e7867ec64146287b",
+    "timing": "f54fbc242b35d4a02dea43869bd2e5e46115ab09"
+  },
+  "runs": {
+    "register": 51807824888,
+    "paid": 51808061914,
+    "score": 51809504444,
+    "timing": 51809708496,
+    "regression": 51809708398
+  },
+  "timeout_positions": [
+    13,
+    18
+  ],
+  "unreserved": [
+    19,
+    66
+  ],
+  "retries": 0,
+  "stress_calls": 0,
+  "combined_confirmed": {
+    "input": 58332,
+    "ledger": 450383,
+    "n": 16,
+    "output": 196839,
+    "provider": 255171,
+    "stopped": 16
+  },
+  "confirmed_by_arm": {
+    "A": {
+      "input": 21244,
+      "ledger": 110764,
+      "n": 6,
+      "output": 44936,
+      "provider": 66180,
+      "stopped": 6
+    },
+    "B": {
+      "input": 21244,
+      "ledger": 151535,
+      "n": 6,
+      "output": 65408,
+      "provider": 86652,
+      "stopped": 6
+    },
+    "C": {
+      "input": 15844,
+      "ledger": 188084,
+      "n": 4,
+      "output": 86495,
+      "provider": 102339,
+      "stopped": 4
+    }
+  },
+  "combined_holds": 2770048,
+  "combined_occupancy": 3220431,
+  "results": {
+    "accounting": {
+      "prior": {
+        "by_arm": {
+          "A": {
+            "input": 15124,
+            "ledger": 97407,
+            "n": 4,
+            "output": 41262,
+            "provider": 56386,
+            "stopped": 4
+          },
+          "B": {
+            "input": 15124,
+            "ledger": 111518,
+            "n": 4,
+            "output": 48372,
+            "provider": 63496,
+            "stopped": 4
+          },
+          "C": {
+            "input": 15844,
+            "ledger": 188084,
+            "n": 4,
+            "output": 86495,
+            "provider": 102339,
+            "stopped": 4
+          }
+        },
+        "cap": 4000000,
+        "debit": 397009,
+        "held": 1385024,
+        "peak": 1782033,
+        "planned": 66,
+        "reserved": 13,
+        "saved": 12,
+        "settled": 12,
+        "unreserved": 53
+      },
+      "suffix": {
+        "by_arm": {
+          "A": {
+            "input": 6120,
+            "ledger": 13357,
+            "n": 2,
+            "output": 3674,
+            "provider": 9794,
+            "stopped": 2
+          },
+          "B": {
+            "input": 6120,
+            "ledger": 40017,
+            "n": 2,
+            "output": 17036,
+            "provider": 23156,
+            "stopped": 2
+          }
+        },
+        "cap": 4000000,
+        "debit": 53374,
+        "held": 1385024,
+        "peak": 1438398,
+        "planned": 53,
+        "reserved": 5,
+        "saved": 4,
+        "settled": 4,
+        "unreserved": 48
+      }
+    },
+    "primary": {
+      "target_A": {
+        "case_accuracy": 0.16666666666666666,
+        "compliant": 6,
+        "corrected": 1,
+        "event_refs_0": 4,
+        "event_refs_1": 2,
+        "event_refs_None": 16,
+        "missing": 16,
+        "right": 3,
+        "right_kept": 2,
+        "selected": 6,
+        "still_wrong": 3,
+        "unscorable": 16
+      },
+      "target_B": {
+        "case_accuracy": 0.2,
+        "compliant": 6,
+        "corrected": 2,
+        "event_refs_0": 3,
+        "event_refs_1": 3,
+        "event_refs_None": 16,
+        "missing": 16,
+        "right": 4,
+        "right_kept": 2,
+        "selected": 6,
+        "still_wrong": 2,
+        "unscorable": 16
+      },
+      "target_C": {
+        "case_accuracy": 0.06666666666666667,
+        "compliant": 0,
+        "direction_unknown": 1,
+        "direction_verified": 3,
+        "event_refs_0": 1,
+        "event_refs_2": 3,
+        "event_refs_None": 18,
+        "joint_unsupported": 4,
+        "local_supports": 3,
+        "local_unknown": 1,
+        "missing": 18,
+        "right": 1,
+        "right_kept": 1,
+        "selected": 4,
+        "still_wrong": 3,
+        "unscorable": 18
+      }
+    },
+    "differences": {
+      "target_B_minus_A": {
+        "complete": 6,
+        "lower": -0.7,
+        "matched": 0.16666666666666666,
+        "planned": 22,
+        "primary": 0.03333333333333333,
+        "upper": 0.7666666666666667
+      },
+      "target_C_minus_A": {
+        "complete": 4,
+        "lower": -0.8333333333333334,
+        "matched": -0.25,
+        "planned": 22,
+        "primary": -0.1,
+        "upper": 0.7333333333333333
+      },
+      "target_C_minus_B": {
+        "complete": 4,
+        "lower": -0.8666666666666667,
+        "matched": -0.5,
+        "planned": 22,
+        "primary": -0.13333333333333333,
+        "upper": 0.7
+      }
+    },
+    "sensitivity": {
+      "B_minus_A": {
+        "both_hit": 3,
+        "both_nonhit": 18,
+        "both_selected": 6,
+        "cases": 15,
+        "changed": 2,
+        "declined": 0,
+        "gain": 1,
+        "improved": 1,
+        "leave_max": 0.03571428571428571,
+        "leave_min": 0,
+        "tied": 14
+      },
+      "C_minus_A": {
+        "both_hit": 1,
+        "both_nonhit": 19,
+        "both_selected": 4,
+        "cases": 15,
+        "changed": 2,
+        "declined": 2,
+        "improved": 0,
+        "leave_max": -0.03571428571428571,
+        "leave_min": -0.10714285714285714,
+        "loss": 2,
+        "tied": 13
+      },
+      "C_minus_B": {
+        "both_hit": 1,
+        "both_nonhit": 18,
+        "both_selected": 4,
+        "cases": 15,
+        "changed": 2,
+        "declined": 3,
+        "improved": 0,
+        "leave_max": -0.07142857142857142,
+        "leave_min": -0.14285714285714285,
+        "loss": 3,
+        "tied": 12
+      }
+    },
+    "ordered": {
+      "target_A": {
+        "case_accuracy": 0.0625,
+        "compliant": 4,
+        "corrected": 1,
+        "event_refs_0": 2,
+        "event_refs_1": 2,
+        "event_refs_None": 9,
+        "missing": 9,
+        "right": 1,
+        "selected": 4,
+        "still_wrong": 3,
+        "unscorable": 9
+      },
+      "target_B": {
+        "case_accuracy": 0.125,
+        "compliant": 4,
+        "corrected": 2,
+        "event_refs_0": 1,
+        "event_refs_1": 3,
+        "event_refs_None": 9,
+        "missing": 9,
+        "right": 2,
+        "selected": 4,
+        "still_wrong": 2,
+        "unscorable": 9
+      },
+      "target_C": {
+        "case_accuracy": 0,
+        "compliant": 0,
+        "direction_verified": 3,
+        "event_refs_2": 3,
+        "event_refs_None": 10,
+        "joint_unsupported": 3,
+        "local_supports": 3,
+        "missing": 10,
+        "right": 0,
+        "selected": 3,
+        "still_wrong": 3,
+        "unscorable": 10
+      }
+    },
+    "empty": {
+      "target_A": {
+        "case_accuracy": 0.2857142857142857,
+        "compliant": 2,
+        "event_refs_0": 2,
+        "event_refs_None": 7,
+        "missing": 7,
+        "right": 2,
+        "right_kept": 2,
+        "selected": 2,
+        "unscorable": 7
+      },
+      "target_B": {
+        "case_accuracy": 0.2857142857142857,
+        "compliant": 2,
+        "event_refs_0": 2,
+        "event_refs_None": 7,
+        "missing": 7,
+        "right": 2,
+        "right_kept": 2,
+        "selected": 2,
+        "unscorable": 7
+      },
+      "target_C": {
+        "case_accuracy": 0.14285714285714285,
+        "compliant": 0,
+        "direction_unknown": 1,
+        "event_refs_0": 1,
+        "event_refs_None": 8,
+        "joint_unsupported": 1,
+        "local_unknown": 1,
+        "missing": 8,
+        "right": 1,
+        "right_kept": 1,
+        "selected": 1,
+        "unscorable": 8
+      }
+    },
+    "complete_inputs": 4,
+    "complete_cases": 4,
+    "complete_only": {
+      "contrasts": {
+        "target_B_minus_A": {
+          "complete": 4,
+          "lower": 0.25,
+          "matched": 0.25,
+          "planned": 4,
+          "primary": 0.25,
+          "upper": 0.25
+        },
+        "target_C_minus_A": {
+          "complete": 4,
+          "lower": -0.25,
+          "matched": -0.25,
+          "planned": 4,
+          "primary": -0.25,
+          "upper": -0.25
+        },
+        "target_C_minus_B": {
+          "complete": 4,
+          "lower": -0.5,
+          "matched": -0.5,
+          "planned": 4,
+          "primary": -0.5,
+          "upper": -0.5
+        }
+      },
+      "counts": {
+        "target_A": {
+          "case_accuracy": 0.5,
+          "compliant": 4,
+          "corrected": 1,
+          "event_refs_0": 3,
+          "event_refs_1": 1,
+          "right": 2,
+          "right_kept": 1,
+          "selected": 4,
+          "still_wrong": 2
+        },
+        "target_B": {
+          "case_accuracy": 0.75,
+          "compliant": 4,
+          "corrected": 2,
+          "event_refs_0": 1,
+          "event_refs_1": 3,
+          "right": 3,
+          "right_kept": 1,
+          "selected": 4,
+          "still_wrong": 1
+        },
+        "target_C": {
+          "case_accuracy": 0.25,
+          "compliant": 0,
+          "direction_unknown": 1,
+          "direction_verified": 3,
+          "event_refs_0": 1,
+          "event_refs_2": 3,
+          "joint_unsupported": 4,
+          "local_supports": 3,
+          "local_unknown": 1,
+          "right": 1,
+          "right_kept": 1,
+          "selected": 4,
+          "still_wrong": 3
+        }
+      }
+    },
+    "phase66": {
+      "A": {
+        "CA": 3,
+        "FA": 3,
+        "JRA": 2,
+        "both": 1,
+        "mechanism_correctable": 3,
+        "mechanism_fixed": 2,
+        "object_at_risk": 4,
+        "object_lost": 1,
+        "received": 4,
+        "selected": 4
+      },
+      "B": {
+        "CA": 3,
+        "FA": 4,
+        "JRA": 3,
+        "both": 1,
+        "mechanism_correctable": 3,
+        "mechanism_fixed": 3,
+        "object_at_risk": 4,
+        "object_lost": 1,
+        "received": 4,
+        "selected": 4
+      },
+      "C": {
+        "CA": 1,
+        "FA": 4,
+        "JRA": 1,
+        "both": 3,
+        "mechanism_correctable": 3,
+        "mechanism_fixed": 3,
+        "object_at_risk": 4,
+        "object_lost": 3,
+        "received": 4,
+        "selected": 4
+      },
+      "C_verified": {
+        "CA": 0,
+        "FA": 3,
+        "JRA": 0,
+        "both": 3,
+        "mechanism_correctable": 3,
+        "mechanism_fixed": 3,
+        "object_at_risk": 3,
+        "object_lost": 3,
+        "received": 3,
+        "selected": 3
+      },
+      "ordered_BC": {
+        "C_lost": 2,
+        "both_lost": 1,
+        "both_mechanisms_right": 3,
+        "both_selected": 3
+      }
+    },
+    "phase68": {
+      "A": {
+        "CA": 1,
+        "FA": 2,
+        "JRA": 1,
+        "both": 1,
+        "mechanism_correctable": 1,
+        "mechanism_fixed": 1,
+        "object_at_risk": 2,
+        "object_lost": 1,
+        "received": 2,
+        "selected": 2
+      },
+      "B": {
+        "CA": 2,
+        "FA": 1,
+        "JRA": 1,
+        "both": 0,
+        "mechanism_correctable": 1,
+        "mechanism_fixed": 0,
+        "object_at_risk": 2,
+        "object_lost": 0,
+        "received": 2,
+        "selected": 2
+      },
+      "ordered_BC": {}
+    },
+    "combined": {
+      "A": {
+        "CA": 4,
+        "FA": 5,
+        "JRA": 3,
+        "both": 2,
+        "mechanism_correctable": 4,
+        "mechanism_fixed": 3,
+        "object_at_risk": 6,
+        "object_lost": 2,
+        "received": 6,
+        "selected": 6
+      },
+      "B": {
+        "CA": 5,
+        "FA": 5,
+        "JRA": 4,
+        "both": 1,
+        "mechanism_correctable": 4,
+        "mechanism_fixed": 3,
+        "object_at_risk": 6,
+        "object_lost": 1,
+        "received": 6,
+        "selected": 6
+      },
+      "C": {
+        "CA": 1,
+        "FA": 4,
+        "JRA": 1,
+        "both": 3,
+        "mechanism_correctable": 3,
+        "mechanism_fixed": 3,
+        "object_at_risk": 4,
+        "object_lost": 3,
+        "received": 4,
+        "selected": 4
+      },
+      "C_verified": {
+        "CA": 0,
+        "FA": 3,
+        "JRA": 0,
+        "both": 3,
+        "mechanism_correctable": 3,
+        "mechanism_fixed": 3,
+        "object_at_risk": 3,
+        "object_lost": 3,
+        "received": 3,
+        "selected": 3
+      },
+      "ordered_BC": {
+        "C_lost": 2,
+        "both_lost": 1,
+        "both_mechanisms_right": 3,
+        "both_selected": 3
+      }
+    },
+    "timing": {
+      "attempted_cases": 6,
+      "attempted_contrasts": {
+        "target_B_minus_A": {
+          "complete": 6,
+          "lower": 0.16666666666666666,
+          "matched": 0.16666666666666666,
+          "planned": 6,
+          "primary": 0.16666666666666666,
+          "upper": 0.16666666666666666
+        },
+        "target_C_minus_A": {
+          "complete": 4,
+          "lower": -0.3333333333333333,
+          "matched": -0.25,
+          "planned": 6,
+          "primary": -0.3333333333333333,
+          "upper": 0
+        },
+        "target_C_minus_B": {
+          "complete": 4,
+          "lower": -0.5,
+          "matched": -0.5,
+          "planned": 6,
+          "primary": -0.5,
+          "upper": -0.16666666666666666
+        }
+      },
+      "holds": {
+        "C": 2
+      },
+      "missing_weights": [
+        0.03333333333333333,
+        0.06666666666666667
+      ],
+      "seconds": {
+        "A": {
+          "maximum": 139,
+          "median": 70,
+          "minimum": 17,
+          "n": 6
+        },
+        "B": {
+          "maximum": 292,
+          "median": 73.5,
+          "minimum": 29,
+          "n": 6
+        },
+        "C": {
+          "maximum": 280,
+          "median": 229.5,
+          "minimum": 171,
+          "n": 4
+        }
+      }
+    }
+  }
+}
