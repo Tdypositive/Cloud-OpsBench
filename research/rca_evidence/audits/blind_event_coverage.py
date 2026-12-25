@@ -78,7 +78,8 @@ def cohort(root, samples):
 
 
 def names(raw):
-    parsed = cluster_snapshot(raw) if isinstance(raw, str) else None
+    # The snapshot adapter can return a decoded object. Match selection_dispatch.
+    parsed = cluster_snapshot(raw if isinstance(raw, str) else json.dumps(raw))
     if not parsed or not all(n["name"] for n in parsed["nodes"]):
         return ()
     return tuple(sorted(n["name"] for n in parsed["nodes"]))
@@ -104,7 +105,7 @@ def scan(registry):
     for node in names(raw):
         output = registry["DescribeResource"]._run(resource_type="nodes", name=node)
         entries[node] = (status(output, node), output)
-    return entries
+    return entries, type(raw).__name__
 
 
 def event_body(before, node, raw, state):
@@ -162,6 +163,7 @@ def inspect(ledger, registry, question, draft, gate, cache, project, log):
         require(focus in available, "Offered node not bound to fresh visible inventory")
     cover = None
     for node in available:
+        require(bool(cache), "Snapshot inventory missing for visible node")
         require(node in cache, "Node inventory drift")
         state, raw = cache[node]
         channels = ["wide"] + (["target"] if node == focus else [])
@@ -235,7 +237,8 @@ def freeze(root, rt, samples):
         log("cohort", "panel" if case in old else "outside")
         registry = build_tool_registry(create_k8s_tools(str(REPO/"benchmark/boutique"/case[0]/case[1]),
                                                         system="boutique", fault_category=case[0]))
-        cache = scan(registry)
+        cache, format_name = scan(registry)
+        log("inventory_format", format_name)
         log("snapshots", "inventory" if cache else "missing_inventory")
         for state, raw in cache.values():
             log("nodes", state, digest(str(raw)))

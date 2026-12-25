@@ -1,4 +1,5 @@
 """Synthetic development census tests. No labels, archive, model or benchmark."""
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -34,6 +35,12 @@ class Census(unittest.TestCase):
         self.assertEqual(status(raw([YES, NO]), "nX1"), "identity_unverified")
         self.assertEqual(status("Error: not available", "n.1"), "unavailable")
         self.assertEqual(status(raw([YES, YES, NO]), "n.1"), "ambiguous_event")
+
+    def test_inventory_object_matches_serialized_history(self):
+        wire = cluster("q", "n")
+        self.assertEqual(names(json.loads(wire)), ("n", "q"))
+        self.assertEqual(names(wire), names(json.loads(wire)))
+        self.assertFalse(names({"node_count": 1, "nodes": []}))
 
     def test_no_future_or_duplicate_nodes(self):
         self.assertFalse(names(cluster("x", "x")))
