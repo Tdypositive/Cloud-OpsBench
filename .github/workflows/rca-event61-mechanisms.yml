@@ -22,7 +22,7 @@ jobs:
         run: |
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
           echo "PYTHONPATH=$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting" >> "$GITHUB_ENV"
-      - name: Test paired scoring, order and leave-one-case sensitivity
+      - name: Test paired scoring and exhaustive citation bounds
         run: python -m unittest test_blind_event_attribution test_blind_event_score test_blind_event_repeat test_blind_event_repeat_score test_blind_event_mechanisms
       - uses: actions/download-artifact@v4
         with:

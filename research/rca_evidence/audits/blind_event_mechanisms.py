@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+from itertools import combinations
 
 from adapters import REPO, engine
 from blind_contrast import rebuild
@@ -23,6 +24,39 @@ def source_map(body):
             need(span["id"] not in refs, "Ambiguous span identity")
             refs[span["id"]] = obs["step"]
     return refs
+
+
+def citation_floor(rows, recover):
+    """Optimistic lower bound: one visible citation can recover its entire parent.
+    Enumerate all subsets because rebuilding need not be monotone in the inputs.
+    """
+    usable = [row["step"] for row in rows if any(s["text"].strip() for s in row["spans"])]
+    need(len(usable)<=10, "Exhaustive diagnostic restricted to small panels")
+    need(len(set(usable))==len(usable), "Ambiguous source")
+    valid = []
+    for size in range(len(usable)+1):
+        for refs in combinations(usable, size):
+            if recover(refs):
+                valid.append(refs)
+    need(not valid or valid[0], "Evidence-free contrast")
+    return dict(subsets=2**len(usable), valid=len(valid),
+                minimum=len(valid[0]) if valid else None,
+                unique=bool(valid and sum(len(v)==len(valid[0]) for v in valid)==1))
+
+
+def capacity(view):
+    floor = view["floor"]
+    size = floor["minimum"]
+    row = Counter(prefixes=1, subsets=floor["subsets"], valid_subsets=floor["valid"],
+                  unique_min=int(floor["unique"]))
+    if size is None:
+        row["unrecoverable"] += 1
+        return row
+    row["minimum_"+str(size)] += 1
+    for cap in (3,4,5):
+        for lines in (0,1,2):
+            row[f"cap{cap}_plus{lines}"] += int(size+lines<=cap)
+    return row
 
 
 def pre_read(row, target, project):
@@ -65,7 +99,7 @@ def pre_read(row, target, project):
                  target_available=int(focus is not None), joint=int(bool(covers)),
                  target_in_cover=int(bool(competing)), same_object_rival=int(bool(same_object)),
                  vulnerable=int(bool(lost)), pre_receipts=len(rows), lost=len(lost))
-    return dict(facts=facts, lost=lost, covers=covers, ids=ids, competing=competing, target=focus,
+    return dict(floor=citation_floor(rows,recover), facts=facts, lost=lost, covers=covers, ids=ids, competing=competing, target=focus,
                 event=event, roles=roles, maps=mappings, recover=recover, refs=refset)
 
 
@@ -132,9 +166,20 @@ def prepare(panel, samples, answers, replies, project):
 def aggregate(frozen, judge):
     groups, cases = defaultdict(Counter), defaultdict(set)
     patterns = defaultdict(Counter)
+    limits = Counter()
+    mechanisms = set()
+    target_cases = set()
     for case,view,grid in frozen:
         scores = [[bool(judge(case,x["picked"])) for x in pair] for pair in grid]
         name,path = diagnose(scores)
+        limits.update(capacity(view))
+        if view["target"] is not None:
+            target = view["ids"][view["target"]]
+            mechanisms.add(target["root_cause"])
+            limits["target_scored"] += 1
+            if judge(case,target):
+                limits["target_hit"] += 1
+                target_cases.add(case)
         facts = view["facts"]
         signature = tuple(facts[k] for k in ("joint","target_available","target_in_cover","same_object_rival"))
         patterns["".join(map(str,signature))][name] += 1
@@ -156,6 +201,11 @@ def aggregate(frozen, judge):
                 arm = ("reduced_" if not a else "full_")
                 counts[arm+x["kind"]] += 1
                 counts[arm+"recover"] += int(x["recovered"])
+                limits["answers"] += 1
+                limits["span_count_"+str(len(x["citations"]))] += 1
+                limits["cited_cover_"+("right" if scores[i][a] else "wrong")] += int(x["recovered"])
+                limits["cited_event_and_cover"] += int(x["recovered"] and x["kind"] in
+                                                     ("both","earlier_only","later_only"))
                 counts[arm+"right"] += int(scores[i][a])
                 counts[prefix+arm+x["kind"]] += 1
                 counts[arm+x["role"]+("_right" if scores[i][a] else "_wrong")] += 1
@@ -167,7 +217,9 @@ def aggregate(frozen, judge):
             cases[key].add(case)
     for name,c in groups.items():
         c["cases"] = len(cases[name])
-    return dict(groups=groups, patterns=patterns,
+    limits["target_mechanisms"] = len(mechanisms)
+    limits["target_hit_cases"] = len(target_cases)
+    return dict(groups=groups, capacity=limits, patterns=patterns,
                 gain_loss_case_overlap=len(cases["repeated_gain"] & cases["initial_loss"]))
 
 

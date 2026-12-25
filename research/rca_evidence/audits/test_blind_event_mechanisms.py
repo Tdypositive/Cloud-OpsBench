@@ -1,7 +1,7 @@
 """Synthetic audit fixtures. No credentials, model, labels or archived data."""
 import unittest
 
-from blind_event_mechanisms import aggregate, annotate, diagnose, pre_read, INSTRUCTION, dump
+from blind_event_mechanisms import citation_floor, capacity, aggregate, annotate, diagnose, pre_read, INSTRUCTION, dump
 from blind_event_preview import views
 from test_blind_event_attribution import YES, NO, A, B, event
 
@@ -21,6 +21,26 @@ def project(body):
 
 
 class Mechanisms(unittest.TestCase):
+    def test_floor_nonmonotone(self):
+        obs = [{"step":i,"spans":[{"text":"a"}]} for i in range(4)]
+        result = citation_floor(obs,lambda refs:set(refs)=={2,3} or len(refs)==4)
+        self.assertEqual(result,dict(subsets=16,valid=2,minimum=2,unique=True))
+        row = capacity({"floor":result})
+        self.assertEqual((row["cap3_plus1"],row["cap3_plus2"]),(1,0))
+
+    def test_uncitable_and_no_cover(self):
+        obs = [{"step":1,"spans":[{"text":" "}]}]
+        self.assertIsNone(citation_floor(obs,lambda refs:1 in refs)["minimum"])
+        with self.assertRaises(ValueError):
+            citation_floor(obs,lambda refs:True)
+
+    def test_multi_min(self):
+        obs = [{"step":i,"spans":[{"text":"a"}]} for i in range(4)]
+        result = citation_floor(obs,lambda refs:len(refs)>=3)
+        self.assertFalse(result["unique"])
+        self.assertEqual(result["minimum"],3)
+        self.assertEqual(capacity({"floor":result})["cap3_plus1"],0)
+
     def test_loss_ties(self):
         self.assertEqual(diagnose([[1,0],[0,0]]),("initial_loss","loss_to_both_wrong"))
         self.assertEqual(diagnose([[1,0],[1,1]]),("initial_loss","loss_to_both_right"))
