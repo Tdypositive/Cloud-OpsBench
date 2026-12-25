@@ -1,0 +1,2393 @@
+{
+  "phase": 71,
+  "model_calls": 0,
+  "source": "165ea3fbb082d2e457cacca3af230dc99253ff9d",
+  "runs": {
+    "replay": 51835558806,
+    "mentions": 51835805855,
+    "paths": 51835995203
+  },
+  "results": {
+    "flow": {
+      "aligned": 112,
+      "commitment": "768e99b8e88102eded999f64dc7d9133e52dcac7b62c17b9bc6b8b7ee9b51477",
+      "duplicate": 25,
+      "exact_receipt": 137,
+      "no_draft": 4,
+      "path_query_only": 2,
+      "review": 61,
+      "unique": 139,
+      "unlinked_or_outside": 5
+    },
+    "all": {
+      "accepted": 127,
+      "cases": 96,
+      "changed_object": 0,
+      "draft_joint": 121,
+      "draft_object": 135,
+      "end_joint": 111,
+      "end_object": 124,
+      "end_wrong_object": 3,
+      "ever_joint": 112,
+      "lead_bm": 12,
+      "n": 139,
+      "pool_bm_joint": 12,
+      "pool_bm_object": 12,
+      "pool_joint": 112,
+      "pool_object": 117,
+      "union_bm_joint": 12,
+      "union_joint": 131,
+      "union_object": 135
+    },
+    "mechanism_only_wrong": {
+      "accepted": 15,
+      "cases": 15,
+      "changed_object": 0,
+      "draft_joint": 8,
+      "draft_object": 20,
+      "end_joint": 2,
+      "end_object": 15,
+      "end_wrong_object": 0,
+      "ever_joint": 17,
+      "lead_bm": 0,
+      "n": 20,
+      "pool_bm_joint": 0,
+      "pool_bm_object": 0,
+      "pool_joint": 17,
+      "pool_object": 19,
+      "union_bm_joint": 0,
+      "union_joint": 18,
+      "union_object": 20
+    },
+    "binding_exact_receipt": {
+      "accepted": 125,
+      "cases": 96,
+      "changed_object": 0,
+      "draft_joint": 120,
+      "draft_object": 133,
+      "end_joint": 110,
+      "end_object": 122,
+      "end_wrong_object": 3,
+      "ever_joint": 112,
+      "lead_bm": 12,
+      "n": 137,
+      "pool_bm_joint": 12,
+      "pool_bm_object": 12,
+      "pool_joint": 112,
+      "pool_object": 115,
+      "union_bm_joint": 12,
+      "union_joint": 130,
+      "union_object": 133
+    },
+    "source_embedded": {
+      "accepted": 24,
+      "cases": 20,
+      "changed_object": 0,
+      "draft_joint": 25,
+      "draft_object": 33,
+      "end_joint": 21,
+      "end_object": 24,
+      "end_wrong_object": 0,
+      "ever_joint": 28,
+      "lead_bm": 2,
+      "n": 36,
+      "pool_bm_joint": 2,
+      "pool_bm_object": 2,
+      "pool_joint": 28,
+      "pool_object": 28,
+      "union_bm_joint": 2,
+      "union_joint": 32,
+      "union_object": 33
+    },
+    "object_right": {
+      "accepted": 124,
+      "cases": 93,
+      "changed_object": 0,
+      "draft_joint": 121,
+      "draft_object": 133,
+      "end_joint": 111,
+      "end_object": 124,
+      "end_wrong_object": 0,
+      "ever_joint": 112,
+      "lead_bm": 12,
+      "n": 133,
+      "pool_bm_joint": 12,
+      "pool_bm_object": 12,
+      "pool_joint": 112,
+      "pool_object": 117,
+      "union_bm_joint": 12,
+      "union_joint": 131,
+      "union_object": 133
+    },
+    "right": {
+      "accepted": 109,
+      "cases": 85,
+      "changed_object": 0,
+      "draft_joint": 113,
+      "draft_object": 113,
+      "end_joint": 109,
+      "end_object": 109,
+      "end_wrong_object": 0,
+      "ever_joint": 95,
+      "lead_bm": 12,
+      "n": 113,
+      "pool_bm_joint": 12,
+      "pool_bm_object": 12,
+      "pool_joint": 95,
+      "pool_object": 98,
+      "union_bm_joint": 12,
+      "union_joint": 113,
+      "union_object": 113
+    },
+    "both_wrong": {
+      "accepted": 3,
+      "cases": 6,
+      "changed_object": 0,
+      "draft_joint": 0,
+      "draft_object": 2,
+      "end_joint": 0,
+      "end_object": 0,
+      "end_wrong_object": 3,
+      "ever_joint": 0,
+      "lead_bm": 0,
+      "n": 6,
+      "pool_bm_joint": 0,
+      "pool_bm_object": 0,
+      "pool_joint": 0,
+      "pool_object": 0,
+      "union_bm_joint": 0,
+      "union_joint": 0,
+      "union_object": 2
+    },
+    "object_wrong": {
+      "accepted": 3,
+      "cases": 6,
+      "changed_object": 0,
+      "draft_joint": 0,
+      "draft_object": 2,
+      "end_joint": 0,
+      "end_object": 0,
+      "end_wrong_object": 3,
+      "ever_joint": 0,
+      "lead_bm": 0,
+      "n": 6,
+      "pool_bm_joint": 0,
+      "pool_bm_object": 0,
+      "pool_joint": 0,
+      "pool_object": 0,
+      "union_bm_joint": 0,
+      "union_joint": 0,
+      "union_object": 2
+    },
+    "object_wrong_exact_receipt": {
+      "accepted": 3,
+      "cases": 6,
+      "changed_object": 0,
+      "draft_joint": 0,
+      "draft_object": 2,
+      "end_joint": 0,
+      "end_object": 0,
+      "end_wrong_object": 3,
+      "ever_joint": 0,
+      "lead_bm": 0,
+      "n": 6,
+      "pool_bm_joint": 0,
+      "pool_bm_object": 0,
+      "pool_joint": 0,
+      "pool_object": 0,
+      "union_bm_joint": 0,
+      "union_joint": 0,
+      "union_object": 2
+    },
+    "source_separate": {
+      "accepted": 25,
+      "cases": 25,
+      "changed_object": 0,
+      "draft_joint": 23,
+      "draft_object": 25,
+      "end_joint": 23,
+      "end_object": 25,
+      "end_wrong_object": 0,
+      "ever_joint": 25,
+      "lead_bm": 0,
+      "n": 25,
+      "pool_bm_joint": 0,
+      "pool_bm_object": 0,
+      "pool_joint": 25,
+      "pool_object": 25,
+      "union_bm_joint": 0,
+      "union_joint": 25,
+      "union_object": 25
+    },
+    "source_aligned": {
+      "accepted": 78,
+      "cases": 54,
+      "changed_object": 0,
+      "draft_joint": 73,
+      "draft_object": 77,
+      "end_joint": 67,
+      "end_object": 75,
+      "end_wrong_object": 3,
+      "ever_joint": 59,
+      "lead_bm": 10,
+      "n": 78,
+      "pool_bm_joint": 10,
+      "pool_bm_object": 10,
+      "pool_joint": 59,
+      "pool_object": 64,
+      "union_bm_joint": 10,
+      "union_joint": 74,
+      "union_object": 77
+    },
+    "binding_path_query_only": {
+      "accepted": 2,
+      "cases": 2,
+      "changed_object": 0,
+      "draft_joint": 1,
+      "draft_object": 2,
+      "end_joint": 1,
+      "end_object": 2,
+      "end_wrong_object": 0,
+      "ever_joint": 0,
+      "lead_bm": 0,
+      "n": 2,
+      "pool_bm_joint": 0,
+      "pool_bm_object": 0,
+      "pool_joint": 0,
+      "pool_object": 2,
+      "union_bm_joint": 0,
+      "union_joint": 1,
+      "union_object": 2
+    },
+    "trace1": {
+      "actions": [
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "invalid",
+        "tool",
+        "tool",
+        "invalid",
+        "invalid",
+        "invalid",
+        "invalid",
+        "internal",
+        "internal",
+        "invalid",
+        "invalid",
+        "tool",
+        "tool",
+        "internal"
+      ],
+      "binding": "exact_receipt",
+      "calls": 24,
+      "draft": [
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "supported",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        }
+      ],
+      "final": null,
+      "later_tools": 0,
+      "profile": "both_wrong",
+      "source": "embedded",
+      "steps": [
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 1,
+          "object": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 2,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 3,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 4,
+          "object": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 5,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetRecentLogs"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 6,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetClusterConfiguration"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 7,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "ListCodeFiles"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 8,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetSourceCode"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 9,
+          "object": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 10,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 11,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 12,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "ListCodeFiles"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 13,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetSourceCode"
+        }
+      ]
+    },
+    "trace2": {
+      "actions": [
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "internal",
+        "internal"
+      ],
+      "binding": "exact_receipt",
+      "calls": 13,
+      "draft": [
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        }
+      ],
+      "final": null,
+      "later_tools": 0,
+      "profile": "both_wrong",
+      "source": "embedded",
+      "steps": [
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 1,
+          "object": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 2,
+          "object": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 3,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 4,
+          "object": false,
+          "resource": "service",
+          "status": "observed",
+          "tool": "DescribeResource"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 5,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 6,
+          "object": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 7,
+          "object": false,
+          "resource": "service",
+          "status": "observed",
+          "tool": "DescribeResource"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 8,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 9,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 10,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        }
+      ]
+    },
+    "trace3": {
+      "actions": [
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "invalid",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "internal"
+      ],
+      "binding": "exact_receipt",
+      "calls": 13,
+      "draft": [
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "node",
+          "mechanism": false,
+          "object": false
+        }
+      ],
+      "final": null,
+      "later_tools": 0,
+      "profile": "both_wrong",
+      "source": "embedded",
+      "steps": [
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 1,
+          "object": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 2,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 3,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 4,
+          "object": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 5,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 6,
+          "object": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "GetRecentLogs"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 7,
+          "object": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 8,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 9,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 10,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        }
+      ]
+    },
+    "trace4": {
+      "actions": [
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "internal",
+        "submit"
+      ],
+      "binding": "exact_receipt",
+      "calls": 14,
+      "draft": [
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "namespace",
+          "mechanism": false,
+          "object": true
+        }
+      ],
+      "final": {
+        "kind": "app",
+        "mechanism": false,
+        "object": false
+      },
+      "later_tools": 0,
+      "profile": "both_wrong",
+      "source": "aligned",
+      "steps": [
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 1,
+          "object": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 2,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 3,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 4,
+          "object": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 5,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 6,
+          "object": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 7,
+          "object": false,
+          "resource": "endpoints",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 8,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 9,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 10,
+          "object": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 11,
+          "object": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 12,
+          "object": false,
+          "resource": "deployments",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      ]
+    },
+    "trace5": {
+      "actions": [
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "internal",
+        "submit"
+      ],
+      "binding": "exact_receipt",
+      "calls": 8,
+      "draft": [
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "supported",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        }
+      ],
+      "final": {
+        "kind": "app",
+        "mechanism": false,
+        "object": false
+      },
+      "later_tools": 0,
+      "profile": "both_wrong",
+      "source": "aligned",
+      "steps": [
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 1,
+          "object": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 2,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 3,
+          "object": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 4,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 5,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetServiceDependencies"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 6,
+          "object": false,
+          "resource": null,
+          "status": "error",
+          "tool": "CheckServiceConnectivity"
+        }
+      ]
+    },
+    "trace6": {
+      "actions": [
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "tool",
+        "internal",
+        "invalid",
+        "tool",
+        "submit"
+      ],
+      "binding": "exact_receipt",
+      "calls": 12,
+      "draft": [
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": false
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": false,
+          "object": true
+        },
+        {
+          "flags": [
+            "unknown",
+            "unknown",
+            "unknown",
+            "unknown"
+          ],
+          "kind": "app",
+          "mechanism": true,
+          "object": false
+        }
+      ],
+      "final": {
+        "kind": "app",
+        "mechanism": false,
+        "object": false
+      },
+      "later_tools": 0,
+      "profile": "both_wrong",
+      "source": "aligned",
+      "steps": [
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 1,
+          "object": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 2,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 3,
+          "object": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 4,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetServiceDependencies"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 5,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetServiceDependencies"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 6,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 7,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 8,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "bm_joint": false,
+          "joint": false,
+          "n": 9,
+          "object": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "ListCodeFiles"
+        }
+      ]
+    },
+    "follow": {
+      "direct": 0,
+      "mentioned": 6,
+      "n": 6,
+      "sibling": 3,
+      "sibling_correct": 3
+    },
+    "match1": {
+      "expected": {
+        "direct": [],
+        "kind": "namespace",
+        "mentions": [
+          11
+        ],
+        "question": true,
+        "typed": true
+      },
+      "expected_family": "creation",
+      "lead": {
+        "direct": [
+          12,
+          13
+        ],
+        "kind": "app",
+        "mentions": [
+          12,
+          13
+        ],
+        "question": false,
+        "typed": true
+      },
+      "lead_family": "code",
+      "quota": true,
+      "route": [
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetRecentLogs"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetClusterConfiguration"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "ListCodeFiles"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetSourceCode"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "ListCodeFiles"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetSourceCode"
+        }
+      ],
+      "siblings": []
+    },
+    "match2": {
+      "expected": {
+        "direct": [],
+        "kind": "namespace",
+        "mentions": [
+          4,
+          7
+        ],
+        "question": true,
+        "typed": true
+      },
+      "expected_family": "creation",
+      "lead": {
+        "direct": [
+          8,
+          10
+        ],
+        "kind": "app",
+        "mentions": [
+          2,
+          7
+        ],
+        "question": false,
+        "typed": true
+      },
+      "lead_family": "service",
+      "quota": true,
+      "route": [
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "service",
+          "status": "observed",
+          "tool": "DescribeResource"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "service",
+          "status": "observed",
+          "tool": "DescribeResource"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        }
+      ],
+      "siblings": []
+    },
+    "match3": {
+      "expected": {
+        "direct": [],
+        "kind": "namespace",
+        "mentions": [
+          5
+        ],
+        "question": true,
+        "typed": true
+      },
+      "expected_family": "creation",
+      "lead": {
+        "direct": [
+          5,
+          8,
+          10
+        ],
+        "kind": "app",
+        "mentions": [
+          5,
+          7
+        ],
+        "question": false,
+        "typed": true
+      },
+      "lead_family": "service",
+      "quota": true,
+      "route": [
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "GetRecentLogs"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        }
+      ],
+      "siblings": [
+        {
+          "divergence": {
+            "change": "tool",
+            "step": 2
+          },
+          "final_joint": true,
+          "first_joint": true,
+          "first_object": true,
+          "first_truth": 3,
+          "route": [
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "deployments",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": true,
+              "quota_text": false,
+              "resource": "deployment",
+              "status": "observed",
+              "tool": "DescribeResource"
+            },
+            {
+              "failed_create": true,
+              "quota_text": true,
+              "resource": "replicaset",
+              "status": "observed",
+              "tool": "DescribeResource"
+            }
+          ],
+          "tools": [
+            "GetResources",
+            "GetResources",
+            "DescribeResource",
+            "DescribeResource"
+          ],
+          "trace": {
+            "direct": [],
+            "kind": "namespace",
+            "mentions": [
+              3,
+              4
+            ],
+            "question": true,
+            "typed": true
+          }
+        },
+        {
+          "divergence": {
+            "change": "tool",
+            "step": 2
+          },
+          "final_joint": true,
+          "first_joint": true,
+          "first_object": true,
+          "first_truth": 3,
+          "route": [
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "deployments",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": true,
+              "quota_text": false,
+              "resource": "deployment",
+              "status": "observed",
+              "tool": "DescribeResource"
+            },
+            {
+              "failed_create": true,
+              "quota_text": true,
+              "resource": "replicaset",
+              "status": "observed",
+              "tool": "DescribeResource"
+            }
+          ],
+          "tools": [
+            "GetResources",
+            "GetResources",
+            "DescribeResource",
+            "DescribeResource"
+          ],
+          "trace": {
+            "direct": [],
+            "kind": "namespace",
+            "mentions": [
+              3,
+              4
+            ],
+            "question": true,
+            "typed": true
+          }
+        },
+        {
+          "divergence": {
+            "change": "tool",
+            "step": 4
+          },
+          "final_joint": true,
+          "first_joint": true,
+          "first_object": true,
+          "first_truth": 11,
+          "route": [
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAlerts"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetErrorLogs"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "services",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAppYAML"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "endpoints",
+              "status": "observed",
+              "tool": "DescribeResource"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pod",
+              "status": "unknown",
+              "tool": "DescribeResource"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "unknown",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "deployments",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": true,
+              "quota_text": false,
+              "resource": "deployment",
+              "status": "observed",
+              "tool": "DescribeResource"
+            },
+            {
+              "failed_create": true,
+              "quota_text": true,
+              "resource": "replicaset",
+              "status": "observed",
+              "tool": "DescribeResource"
+            }
+          ],
+          "tools": [
+            "GetResources",
+            "GetAlerts",
+            "GetErrorLogs",
+            "GetResources",
+            "GetAppYAML",
+            "DescribeResource",
+            "DescribeResource",
+            "GetResources",
+            "GetResources",
+            "GetResources",
+            "DescribeResource",
+            "DescribeResource"
+          ],
+          "trace": {
+            "direct": [],
+            "kind": "namespace",
+            "mentions": [
+              5,
+              6,
+              11,
+              12
+            ],
+            "question": true,
+            "typed": true
+          }
+        }
+      ]
+    },
+    "match4": {
+      "expected": {
+        "direct": [],
+        "kind": "namespace",
+        "mentions": [
+          5
+        ],
+        "question": true,
+        "typed": true
+      },
+      "expected_family": "creation",
+      "lead": {
+        "direct": [
+          5,
+          9
+        ],
+        "kind": "app",
+        "mentions": [
+          4,
+          5,
+          7,
+          12
+        ],
+        "question": false,
+        "typed": true
+      },
+      "lead_family": "other",
+      "quota": true,
+      "route": [
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "unknown",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "endpoints",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "unknown",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "deployments",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      ],
+      "siblings": [
+        {
+          "divergence": {
+            "change": "arguments",
+            "step": 1
+          },
+          "final_joint": true,
+          "first_joint": true,
+          "first_object": true,
+          "first_truth": 7,
+          "route": [
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAlerts"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "services",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetErrorLogs"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "unknown",
+              "tool": "CheckServiceConnectivity"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pod",
+              "status": "unknown",
+              "tool": "DescribeResource"
+            },
+            {
+              "failed_create": true,
+              "quota_text": false,
+              "resource": "deployment",
+              "status": "observed",
+              "tool": "DescribeResource"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "serviceaccounts",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "resourcequotas",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "resourcequota",
+              "status": "observed",
+              "tool": "DescribeResource"
+            }
+          ],
+          "tools": [
+            "GetResources",
+            "GetAlerts",
+            "GetResources",
+            "GetErrorLogs",
+            "CheckServiceConnectivity",
+            "DescribeResource",
+            "DescribeResource",
+            "GetResources",
+            "GetResources",
+            "DescribeResource"
+          ],
+          "trace": {
+            "direct": [],
+            "kind": "namespace",
+            "mentions": [
+              7,
+              10
+            ],
+            "question": true,
+            "typed": true
+          }
+        }
+      ]
+    },
+    "match5": {
+      "expected": {
+        "direct": [],
+        "kind": "namespace",
+        "mentions": [
+          4
+        ],
+        "question": true,
+        "typed": true
+      },
+      "expected_family": "creation",
+      "lead": {
+        "direct": [
+          4
+        ],
+        "kind": "app",
+        "mentions": [
+          3,
+          4,
+          5
+        ],
+        "question": false,
+        "typed": true
+      },
+      "lead_family": "other",
+      "quota": true,
+      "route": [
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetServiceDependencies"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "error",
+          "tool": "CheckServiceConnectivity"
+        }
+      ],
+      "siblings": []
+    },
+    "match6": {
+      "expected": {
+        "direct": [],
+        "kind": "app",
+        "mentions": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "question": false,
+        "typed": true
+      },
+      "expected_family": "other",
+      "lead": {
+        "direct": [
+          8,
+          9
+        ],
+        "kind": "app",
+        "mentions": [
+          3,
+          4,
+          5,
+          8,
+          9
+        ],
+        "question": false,
+        "typed": true
+      },
+      "lead_family": "other",
+      "quota": false,
+      "route": [
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "pods",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAlerts"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": "services",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetServiceDependencies"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetServiceDependencies"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "CheckServiceConnectivity"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "GetAppYAML"
+        },
+        {
+          "failed_create": false,
+          "quota_text": false,
+          "resource": null,
+          "status": "observed",
+          "tool": "ListCodeFiles"
+        }
+      ],
+      "siblings": [
+        {
+          "divergence": {
+            "change": "tool",
+            "step": 2
+          },
+          "final_joint": true,
+          "first_joint": true,
+          "first_object": true,
+          "first_truth": null,
+          "route": [
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "deployments",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAlerts"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetErrorLogs"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "services",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "services",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAppYAML"
+            }
+          ],
+          "tools": [
+            "GetResources",
+            "GetResources",
+            "GetAlerts",
+            "GetErrorLogs",
+            "GetResources",
+            "GetResources",
+            "GetAppYAML"
+          ],
+          "trace": {
+            "direct": [],
+            "kind": "app",
+            "mentions": [
+              2,
+              4,
+              5,
+              6,
+              7
+            ],
+            "question": false,
+            "typed": true
+          }
+        },
+        {
+          "divergence": {
+            "change": "arguments",
+            "step": 1
+          },
+          "final_joint": false,
+          "first_joint": true,
+          "first_object": true,
+          "first_truth": null,
+          "route": [
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "deployments",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "services",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAlerts"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetErrorLogs"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAppYAML"
+            }
+          ],
+          "tools": [
+            "GetResources",
+            "GetResources",
+            "GetResources",
+            "GetAlerts",
+            "GetErrorLogs",
+            "GetAppYAML"
+          ],
+          "trace": {
+            "direct": [],
+            "kind": "app",
+            "mentions": [
+              2,
+              3,
+              5,
+              6
+            ],
+            "question": false,
+            "typed": true
+          }
+        },
+        {
+          "divergence": {
+            "change": "arguments",
+            "step": 1
+          },
+          "final_joint": false,
+          "first_joint": false,
+          "first_object": true,
+          "first_truth": null,
+          "route": [
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAlerts"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetErrorLogs"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "services",
+              "status": "observed",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "service",
+              "status": "observed",
+              "tool": "DescribeResource"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "unknown",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": "pods",
+              "status": "unknown",
+              "tool": "GetResources"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "observed",
+              "tool": "GetAppYAML"
+            },
+            {
+              "failed_create": false,
+              "quota_text": false,
+              "resource": null,
+              "status": "unknown",
+              "tool": "GetErrorLogs"
+            }
+          ],
+          "tools": [
+            "GetResources",
+            "GetAlerts",
+            "GetErrorLogs",
+            "GetResources",
+            "DescribeResource",
+            "GetResources",
+            "GetResources",
+            "GetAppYAML",
+            "GetErrorLogs"
+          ],
+          "trace": {
+            "direct": [],
+            "kind": "app",
+            "mentions": [
+              3,
+              4,
+              5,
+              8
+            ],
+            "question": false,
+            "typed": true
+          }
+        }
+      ]
+    }
+  }
+}

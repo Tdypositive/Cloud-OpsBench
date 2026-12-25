@@ -23,6 +23,7 @@
 | 两次超时有何影响，机制纠正时对象是否保留 | [第六十八阶段主实验续批](THREE_ARM_CONTINUATION.md) |
 | C 组等待时间与推理用量有什么关系，复测波动多大 | [第六十九阶段超时核查](THREE_ARM_LATENCY.md) |
 | 节点候选何时进入，为什么会改错对象 | [第七十阶段轨迹与对象核查](THREE_ARM_LINEAGE.md) |
+| 如果原首稿就选错对象，最早缺了什么证据 | [第七十一阶段对象反例与轨迹分歧](OBJECT_TRAJECTORY.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
