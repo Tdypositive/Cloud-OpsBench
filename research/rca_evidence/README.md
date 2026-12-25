@@ -19,6 +19,7 @@
 | 最少需几份来源，如何避免把其他节点的事件归给目标 | [第六十四阶段证据归属与引用冗余](EVIDENCE_BINDING_RESULTS.md) |
 | 三组如何对照，哪些错误可纠正，哪些正确首稿要保护 | [第六十五阶段三组冻结与首稿核查](THREE_ARM_RESULTS.md) |
 | 三组主实验为何中断，已结算的 4 个配对说明了什么 | [第六十六阶段主实验部分结果](THREE_ARM_MAIN_RESULTS.md) |
+| 方向正确为何仍未命中，联合约束能区分哪些候选 | [第六十七阶段对象和机制核对](THREE_ARM_AMBIGUITY.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 

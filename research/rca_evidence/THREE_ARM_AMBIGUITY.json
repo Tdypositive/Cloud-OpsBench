@@ -1,0 +1,205 @@
+{
+  "phase": 67,
+  "scope": "post_hoc_offline_only",
+  "model_calls": 0,
+  "stress_calls": 0,
+  "prior_run": 51799132983,
+  "source": {
+    "check": "a73131d13e0348a9150d29f8d0951f54f50e7c29",
+    "roles": "f29b5491e3a24124f9fe0486e1e3148461449749",
+    "sets": "138f00d3ba1a81d87600a37de26f72301ae68b7c"
+  },
+  "runs": {
+    "check": 51806025085,
+    "roles": 51806305419,
+    "sets": 51806610472,
+    "regression": 51806610327
+  },
+  "check": {
+    "by_arm": {
+      "A": 18,
+      "B": 18,
+      "C": 17
+    },
+    "cases": 14,
+    "first": 14,
+    "historical_calls": 22,
+    "hold": 1385024,
+    "last": 66,
+    "missing_weight": 0.03333333333333333,
+    "new_calls": 0,
+    "payloads": "5bc143faf841b51355dc174d6dec78ef7455d3ca6b9c9d6655d0d41314d3cc40",
+    "previously_exposed": {
+      "A": 13
+    },
+    "prior_reserved": 13,
+    "prior_settled": 12,
+    "stress": 0
+  },
+  "roles": {
+    "panel": {
+      "all": {
+        "any_rival_same_membership": 22,
+        "any_wrong_in_correct_group": 22,
+        "candidates": 85,
+        "case_group_ceiling": 1,
+        "case_membership_ambiguous": 1,
+        "cases": 15,
+        "correct_ids": 22,
+        "groups": 22,
+        "in_group": 22,
+        "lead_same_membership": 8,
+        "lead_shares_group": 8,
+        "mechanism_only_wrong": 11,
+        "n": 22,
+        "right": 11,
+        "wrong_lead": 11
+      },
+      "empty": {
+        "any_rival_same_membership": 9,
+        "any_wrong_in_correct_group": 9,
+        "candidates": 36,
+        "case_group_ceiling": 1,
+        "case_membership_ambiguous": 1,
+        "cases": 7,
+        "correct_ids": 9,
+        "groups": 9,
+        "in_group": 9,
+        "n": 9,
+        "right": 9
+      },
+      "ordered": {
+        "any_rival_same_membership": 13,
+        "any_wrong_in_correct_group": 13,
+        "candidates": 49,
+        "case_group_ceiling": 1,
+        "case_membership_ambiguous": 1,
+        "cases": 8,
+        "correct_ids": 13,
+        "groups": 13,
+        "in_group": 13,
+        "lead_same_membership": 8,
+        "lead_shares_group": 8,
+        "mechanism_only_wrong": 11,
+        "n": 13,
+        "right": 2,
+        "wrong_lead": 11
+      }
+    },
+    "received": {
+      "A": {
+        "mechanism_only_wrong": 1,
+        "object_only_wrong": 1,
+        "right": 2
+      },
+      "B": {
+        "object_only_wrong": 1,
+        "right": 3
+      },
+      "C": {
+        "object_only_wrong": 3,
+        "right": 1
+      },
+      "C_direction_verified": {
+        "object_only_wrong": 3
+      }
+    }
+  },
+  "sets": {
+    "panel": {
+      "all": {
+        "both_covered": 22,
+        "both_lead": 19,
+        "both_size_2": 22,
+        "both_unique_right": 0,
+        "focus_covered": 0,
+        "focus_lead": 0,
+        "focus_size_0": 22,
+        "focus_unique_right": 0,
+        "group_covered": 22,
+        "group_lead": 19,
+        "group_size_2": 22,
+        "group_unique_right": 0,
+        "n": 22,
+        "same_covered": 22,
+        "same_lead": 22,
+        "same_size_3": 20,
+        "same_size_4": 2,
+        "same_unique_right": 0
+      },
+      "lead_right": {
+        "both_covered": 11,
+        "both_lead": 11,
+        "both_size_2": 11,
+        "both_unique_right": 0,
+        "focus_covered": 0,
+        "focus_lead": 0,
+        "focus_size_0": 11,
+        "focus_unique_right": 0,
+        "group_covered": 11,
+        "group_lead": 11,
+        "group_size_2": 11,
+        "group_unique_right": 0,
+        "n": 11,
+        "same_covered": 11,
+        "same_lead": 11,
+        "same_size_3": 10,
+        "same_size_4": 1,
+        "same_unique_right": 0
+      },
+      "lead_wrong": {
+        "both_covered": 11,
+        "both_lead": 8,
+        "both_size_2": 11,
+        "both_unique_right": 0,
+        "focus_covered": 0,
+        "focus_lead": 0,
+        "focus_size_0": 11,
+        "focus_unique_right": 0,
+        "group_covered": 11,
+        "group_lead": 8,
+        "group_size_2": 11,
+        "group_unique_right": 0,
+        "n": 11,
+        "same_covered": 11,
+        "same_lead": 11,
+        "same_size_3": 10,
+        "same_size_4": 1,
+        "same_unique_right": 0
+      }
+    },
+    "received": {
+      "A": {
+        "both": 3,
+        "changed_object": 1,
+        "changed_to_focus": 0,
+        "focus": 0,
+        "group": 3,
+        "n": 4,
+        "same": 3,
+        "same_mechanism_in_intersection": 1
+      },
+      "B": {
+        "both": 3,
+        "changed_object": 1,
+        "changed_to_focus": 0,
+        "focus": 0,
+        "group": 3,
+        "n": 4,
+        "same": 3,
+        "same_mechanism_in_intersection": 1
+      },
+      "C": {
+        "both": 1,
+        "changed_object": 3,
+        "changed_to_focus": 0,
+        "focus": 0,
+        "group": 1,
+        "n": 4,
+        "same": 1,
+        "same_mechanism_in_intersection": 3,
+        "verified_and_changed_to_focus": 0
+      }
+    }
+  }
+}
