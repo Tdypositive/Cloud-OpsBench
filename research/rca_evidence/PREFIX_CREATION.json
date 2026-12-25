@@ -1,0 +1,2088 @@
+{
+  "phase": 72,
+  "model_calls": 0,
+  "source": {
+    "primary": "feff652fba3ef81b9432aabb89553a9fe9d330d8",
+    "followup": "f51ac9c27eae53757a76de71667cd2d2e618a275"
+  },
+  "runs": {
+    "primary": 51836888105,
+    "followup": 51837147809
+  },
+  "primary": {
+    "freeze": {
+      "base": "768e99b8e88102eded999f64dc7d9133e52dcac7b62c17b9bc6b8b7ee9b51477",
+      "n": 139,
+      "paths": "2f031fab844f2c6ffde293a192acb72b08a79d00fdeb2f3ab59d520879dac7d2"
+    },
+    "trace1": {
+      "binding": "exact_receipt",
+      "inventory": {
+        "actual": [
+          "GetAlerts/-",
+          "GetErrorLogs/-",
+          "GetErrorLogs/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "quota_label": true,
+      "visible": {
+        "stop": "no_anchor"
+      }
+    },
+    "trace2": {
+      "binding": "exact_receipt",
+      "inventory": {
+        "actual": [
+          "GetResources/services",
+          "GetAlerts/-",
+          "DescribeResource/service"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "quota_label": true,
+      "visible": {
+        "stop": "no_anchor"
+      }
+    },
+    "trace3": {
+      "binding": "exact_receipt",
+      "inventory": {
+        "actual": [
+          "GetAlerts/-",
+          "GetErrorLogs/-",
+          "CheckServiceConnectivity/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "quota_label": true,
+      "visible": {
+        "stop": "no_anchor"
+      }
+    },
+    "trace4": {
+      "binding": "exact_receipt",
+      "inventory": {
+        "actual": [
+          "GetAlerts/-",
+          "GetErrorLogs/-",
+          "GetResources/services"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "quota_label": true,
+      "visible": {
+        "actual": [],
+        "at": 12,
+        "before": [],
+        "matched": null,
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "walk": [
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      }
+    },
+    "trace5": {
+      "binding": "exact_receipt",
+      "inventory": {
+        "actual": [
+          "GetAlerts/-",
+          "GetResources/services",
+          "GetAppYAML/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "quota_label": true,
+      "visible": {
+        "stop": "no_anchor"
+      }
+    },
+    "trace6": {
+      "binding": "exact_receipt",
+      "inventory": {
+        "actual": [
+          "GetAlerts/-",
+          "GetResources/services",
+          "GetServiceDependencies/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          }
+        ],
+        "stop": "no_offer",
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          }
+        ]
+      },
+      "quota_label": false,
+      "visible": {
+        "stop": "no_anchor"
+      }
+    },
+    "inventory_all": {
+      "anchor": 136,
+      "calls": 80,
+      "cases_gain_bm": 12,
+      "cases_gain_joint": 10,
+      "cases_n": 96,
+      "cases_new_bm": 13,
+      "cases_new_joint": 13,
+      "cases_read": 26,
+      "empty_menu": 136,
+      "future_match": 40,
+      "gain_bm": 15,
+      "gain_failed": 12,
+      "gain_joint": 12,
+      "gain_obj": 12,
+      "gain_quota": 10,
+      "loss_obj": 2,
+      "n": 139,
+      "new_bm": 21,
+      "new_failed": 21,
+      "new_joint": 21,
+      "new_obj": 21,
+      "new_quota": 13,
+      "observed": 80,
+      "paired": 37,
+      "read": 38,
+      "same_first": 0,
+      "same_menu": 21,
+      "shorter": 1,
+      "stop_limit": 21,
+      "stop_no_offer": 17,
+      "stop_other_DescribeResource/pods": 98
+    },
+    "inventory_mechanism": {
+      "anchor": 18,
+      "calls": 1,
+      "cases_n": 15,
+      "cases_read": 1,
+      "empty_menu": 18,
+      "future_match": 0,
+      "n": 20,
+      "observed": 1,
+      "paired": 1,
+      "read": 1,
+      "same_first": 0,
+      "same_menu": 0,
+      "shorter": 0,
+      "stop_no_offer": 1,
+      "stop_other_DescribeResource/pods": 17
+    },
+    "inventory_exact_receipt": {
+      "anchor": 136,
+      "calls": 80,
+      "cases_gain_bm": 12,
+      "cases_gain_joint": 10,
+      "cases_n": 96,
+      "cases_new_bm": 13,
+      "cases_new_joint": 13,
+      "cases_read": 26,
+      "empty_menu": 136,
+      "future_match": 40,
+      "gain_bm": 15,
+      "gain_failed": 12,
+      "gain_joint": 12,
+      "gain_obj": 12,
+      "gain_quota": 10,
+      "loss_obj": 2,
+      "n": 137,
+      "new_bm": 21,
+      "new_failed": 21,
+      "new_joint": 21,
+      "new_obj": 21,
+      "new_quota": 13,
+      "observed": 80,
+      "paired": 37,
+      "read": 38,
+      "same_first": 0,
+      "same_menu": 21,
+      "shorter": 1,
+      "stop_limit": 21,
+      "stop_no_offer": 17,
+      "stop_other_DescribeResource/pods": 98
+    },
+    "inventory_other": {
+      "anchor": 123,
+      "calls": 41,
+      "cases_gain_bm": 4,
+      "cases_gain_joint": 3,
+      "cases_n": 87,
+      "cases_new_bm": 4,
+      "cases_new_joint": 4,
+      "cases_read": 17,
+      "empty_menu": 123,
+      "future_match": 21,
+      "gain_bm": 5,
+      "gain_failed": 3,
+      "gain_joint": 3,
+      "gain_obj": 3,
+      "loss_obj": 2,
+      "n": 126,
+      "new_bm": 8,
+      "new_failed": 8,
+      "new_joint": 8,
+      "new_obj": 8,
+      "observed": 41,
+      "paired": 25,
+      "read": 25,
+      "same_first": 0,
+      "same_menu": 8,
+      "shorter": 0,
+      "stop_limit": 8,
+      "stop_no_offer": 17,
+      "stop_other_DescribeResource/pods": 98
+    },
+    "visible_all": {
+      "anchor": 12,
+      "calls": 23,
+      "cases_gain_bm": 2,
+      "cases_gain_joint": 1,
+      "cases_n": 96,
+      "cases_new_bm": 7,
+      "cases_new_joint": 7,
+      "cases_read": 8,
+      "empty_menu": 11,
+      "future_match": 19,
+      "gain_bm": 2,
+      "gain_failed": 1,
+      "gain_joint": 1,
+      "gain_obj": 1,
+      "gain_quota": 1,
+      "n": 139,
+      "new_bm": 11,
+      "new_failed": 11,
+      "new_joint": 11,
+      "new_obj": 11,
+      "new_quota": 6,
+      "observed": 23,
+      "paired": 10,
+      "read": 12,
+      "same_first": 0,
+      "same_menu": 11,
+      "shorter": 2,
+      "stop_limit": 11,
+      "stop_no_offer": 1
+    },
+    "visible_mechanism": {
+      "cases_n": 15,
+      "n": 20
+    },
+    "visible_exact_receipt": {
+      "anchor": 12,
+      "calls": 23,
+      "cases_gain_bm": 2,
+      "cases_gain_joint": 1,
+      "cases_n": 96,
+      "cases_new_bm": 7,
+      "cases_new_joint": 7,
+      "cases_read": 8,
+      "empty_menu": 11,
+      "future_match": 19,
+      "gain_bm": 2,
+      "gain_failed": 1,
+      "gain_joint": 1,
+      "gain_obj": 1,
+      "gain_quota": 1,
+      "n": 137,
+      "new_bm": 11,
+      "new_failed": 11,
+      "new_joint": 11,
+      "new_obj": 11,
+      "new_quota": 6,
+      "observed": 23,
+      "paired": 10,
+      "read": 12,
+      "same_first": 0,
+      "same_menu": 11,
+      "shorter": 2,
+      "stop_limit": 11,
+      "stop_no_offer": 1
+    },
+    "visible_other": {
+      "anchor": 6,
+      "calls": 11,
+      "cases_gain_bm": 1,
+      "cases_n": 87,
+      "cases_new_bm": 3,
+      "cases_new_joint": 3,
+      "cases_read": 4,
+      "empty_menu": 5,
+      "future_match": 9,
+      "gain_bm": 1,
+      "n": 126,
+      "new_bm": 5,
+      "new_failed": 5,
+      "new_joint": 5,
+      "new_obj": 5,
+      "observed": 11,
+      "paired": 5,
+      "read": 6,
+      "same_first": 0,
+      "same_menu": 5,
+      "shorter": 1,
+      "stop_limit": 5,
+      "stop_no_offer": 1
+    },
+    "inventory_correct": {
+      "anchor": 112,
+      "calls": 63,
+      "cases_gain_bm": 9,
+      "cases_gain_joint": 7,
+      "cases_n": 85,
+      "cases_new_bm": 10,
+      "cases_new_joint": 10,
+      "cases_read": 23,
+      "empty_menu": 112,
+      "future_match": 39,
+      "gain_bm": 10,
+      "gain_failed": 7,
+      "gain_joint": 7,
+      "gain_obj": 7,
+      "gain_quota": 5,
+      "loss_obj": 2,
+      "n": 113,
+      "new_bm": 16,
+      "new_failed": 16,
+      "new_joint": 16,
+      "new_obj": 16,
+      "new_quota": 8,
+      "observed": 63,
+      "paired": 30,
+      "read": 31,
+      "same_first": 0,
+      "same_menu": 16,
+      "shorter": 1,
+      "stop_limit": 16,
+      "stop_no_offer": 15,
+      "stop_other_DescribeResource/pods": 81
+    },
+    "visible_correct": {
+      "anchor": 11,
+      "calls": 21,
+      "cases_gain_bm": 2,
+      "cases_gain_joint": 1,
+      "cases_n": 85,
+      "cases_new_bm": 6,
+      "cases_new_joint": 6,
+      "cases_read": 7,
+      "empty_menu": 10,
+      "future_match": 19,
+      "gain_bm": 2,
+      "gain_failed": 1,
+      "gain_joint": 1,
+      "gain_obj": 1,
+      "gain_quota": 1,
+      "n": 113,
+      "new_bm": 10,
+      "new_failed": 10,
+      "new_joint": 10,
+      "new_obj": 10,
+      "new_quota": 5,
+      "observed": 21,
+      "paired": 10,
+      "read": 11,
+      "same_first": 0,
+      "same_menu": 10,
+      "shorter": 1,
+      "stop_limit": 10,
+      "stop_no_offer": 1
+    },
+    "inventory_object": {
+      "anchor": 6,
+      "calls": 16,
+      "cases_gain_bm": 5,
+      "cases_gain_joint": 5,
+      "cases_n": 6,
+      "cases_new_bm": 5,
+      "cases_new_joint": 5,
+      "cases_read": 6,
+      "empty_menu": 6,
+      "future_match": 1,
+      "gain_bm": 5,
+      "gain_failed": 5,
+      "gain_joint": 5,
+      "gain_obj": 5,
+      "gain_quota": 5,
+      "n": 6,
+      "new_bm": 5,
+      "new_failed": 5,
+      "new_joint": 5,
+      "new_obj": 5,
+      "new_quota": 5,
+      "observed": 16,
+      "paired": 6,
+      "read": 6,
+      "same_first": 0,
+      "same_menu": 5,
+      "shorter": 0,
+      "stop_limit": 5,
+      "stop_no_offer": 1
+    },
+    "inventory_quota": {
+      "anchor": 13,
+      "calls": 39,
+      "cases_gain_bm": 8,
+      "cases_gain_joint": 7,
+      "cases_n": 9,
+      "cases_new_bm": 9,
+      "cases_new_joint": 9,
+      "cases_read": 9,
+      "empty_menu": 13,
+      "future_match": 19,
+      "gain_bm": 10,
+      "gain_failed": 9,
+      "gain_joint": 9,
+      "gain_obj": 9,
+      "gain_quota": 10,
+      "n": 13,
+      "new_bm": 13,
+      "new_failed": 13,
+      "new_joint": 13,
+      "new_obj": 13,
+      "new_quota": 13,
+      "observed": 39,
+      "paired": 12,
+      "read": 13,
+      "same_first": 0,
+      "same_menu": 13,
+      "shorter": 1,
+      "stop_limit": 13
+    },
+    "visible_object": {
+      "anchor": 1,
+      "calls": 2,
+      "cases_n": 6,
+      "cases_new_bm": 1,
+      "cases_new_joint": 1,
+      "cases_read": 1,
+      "empty_menu": 1,
+      "future_match": 0,
+      "n": 6,
+      "new_bm": 1,
+      "new_failed": 1,
+      "new_joint": 1,
+      "new_obj": 1,
+      "new_quota": 1,
+      "observed": 2,
+      "paired": 0,
+      "read": 1,
+      "same_first": 0,
+      "same_menu": 1,
+      "shorter": 1,
+      "stop_limit": 1
+    },
+    "visible_quota": {
+      "anchor": 6,
+      "calls": 12,
+      "cases_gain_bm": 1,
+      "cases_gain_joint": 1,
+      "cases_n": 9,
+      "cases_new_bm": 4,
+      "cases_new_joint": 4,
+      "cases_read": 4,
+      "empty_menu": 6,
+      "future_match": 10,
+      "gain_bm": 1,
+      "gain_failed": 1,
+      "gain_joint": 1,
+      "gain_obj": 1,
+      "gain_quota": 1,
+      "n": 13,
+      "new_bm": 6,
+      "new_failed": 6,
+      "new_joint": 6,
+      "new_obj": 6,
+      "new_quota": 6,
+      "observed": 12,
+      "paired": 5,
+      "read": 6,
+      "same_first": 0,
+      "same_menu": 6,
+      "shorter": 1,
+      "stop_limit": 6
+    },
+    "inventory_path_query_only": {
+      "cases_n": 2,
+      "n": 2
+    },
+    "visible_path_query_only": {
+      "cases_n": 2,
+      "n": 2
+    }
+  },
+  "followup": {
+    "freeze": {
+      "base": "768e99b8e88102eded999f64dc7d9133e52dcac7b62c17b9bc6b8b7ee9b51477",
+      "delay": "b15eea85c3a7077e14084629f54032e4e5ba50d9f064090a6d7da6e30e9ff587",
+      "immediate": "2f031fab844f2c6ffde293a192acb72b08a79d00fdeb2f3ab59d520879dac7d2"
+    },
+    "trace1": {
+      "binding": "exact_receipt",
+      "delay": {
+        "actual": [
+          "GetErrorLogs/-",
+          "GetErrorLogs/-",
+          "GetRecentLogs/-"
+        ],
+        "at": 2,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "group": "object",
+      "immediate": {
+        "actual": [
+          "GetAlerts/-",
+          "GetErrorLogs/-",
+          "GetErrorLogs/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "intervening": "GetAlerts/-"
+    },
+    "trace2": {
+      "binding": "exact_receipt",
+      "delay": {
+        "actual": [
+          "GetAlerts/-",
+          "DescribeResource/service",
+          "GetErrorLogs/-"
+        ],
+        "at": 2,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "group": "object",
+      "immediate": {
+        "actual": [
+          "GetResources/services",
+          "GetAlerts/-",
+          "DescribeResource/service"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "intervening": "GetResources/services"
+    },
+    "trace3": {
+      "binding": "exact_receipt",
+      "delay": {
+        "actual": [
+          "GetErrorLogs/-",
+          "CheckServiceConnectivity/-",
+          "GetAppYAML/-"
+        ],
+        "at": 2,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "group": "object",
+      "immediate": {
+        "actual": [
+          "GetAlerts/-",
+          "GetErrorLogs/-",
+          "CheckServiceConnectivity/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "intervening": "GetAlerts/-"
+    },
+    "loss1": {
+      "accepted": true,
+      "binding": "exact_receipt",
+      "delay": {
+        "actual": [
+          "GetRecentLogs/-",
+          "ListCodeFiles/-",
+          "GetSourceCode/-"
+        ],
+        "at": 2,
+        "before": [
+          "obj"
+        ],
+        "matched": [
+          "obj"
+        ],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          }
+        ],
+        "stop": "no_offer",
+        "terminal": {
+          "flags": [],
+          "obj": true,
+          "other": 4,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [
+              "obj"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "final_joint": true,
+      "group": "correct",
+      "history": [
+        {
+          "action": "GetResources/pods",
+          "flags": [],
+          "obj": false,
+          "other": 0,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        },
+        {
+          "action": "GetAlerts/-",
+          "flags": [],
+          "obj": true,
+          "other": 4,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        },
+        {
+          "action": "GetRecentLogs/-",
+          "flags": [],
+          "obj": true,
+          "other": 4,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        },
+        {
+          "action": "ListCodeFiles/-",
+          "flags": [],
+          "obj": true,
+          "other": 4,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        },
+        {
+          "action": "GetSourceCode/-",
+          "flags": [],
+          "obj": true,
+          "other": 4,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        }
+      ],
+      "immediate": {
+        "actual": [
+          "GetAlerts/-",
+          "GetRecentLogs/-",
+          "ListCodeFiles/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [
+          "obj"
+        ],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          }
+        ],
+        "stop": "no_offer",
+        "terminal": {
+          "flags": [],
+          "obj": false,
+          "other": 0,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          }
+        ]
+      },
+      "intervening": "GetAlerts/-"
+    },
+    "trace4": {
+      "binding": "exact_receipt",
+      "delay": {
+        "actual": [
+          "GetErrorLogs/-",
+          "GetResources/services",
+          "GetAppYAML/-"
+        ],
+        "at": 2,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "group": "object",
+      "immediate": {
+        "actual": [
+          "GetAlerts/-",
+          "GetErrorLogs/-",
+          "GetResources/services"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "intervening": "GetAlerts/-"
+    },
+    "loss2": {
+      "accepted": true,
+      "binding": "exact_receipt",
+      "delay": {
+        "actual": [
+          "GetRecentLogs/-",
+          "ListCodeFiles/-",
+          "GetSourceCode/-"
+        ],
+        "at": 2,
+        "before": [
+          "obj"
+        ],
+        "matched": [
+          "obj"
+        ],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          }
+        ],
+        "stop": "no_offer",
+        "terminal": {
+          "flags": [],
+          "obj": true,
+          "other": 6,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [
+              "obj"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "final_joint": true,
+      "group": "correct",
+      "history": [
+        {
+          "action": "GetResources/pods",
+          "flags": [],
+          "obj": false,
+          "other": 0,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        },
+        {
+          "action": "GetAlerts/-",
+          "flags": [],
+          "obj": true,
+          "other": 6,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        },
+        {
+          "action": "GetRecentLogs/-",
+          "flags": [],
+          "obj": true,
+          "other": 6,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        },
+        {
+          "action": "ListCodeFiles/-",
+          "flags": [],
+          "obj": true,
+          "other": 6,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        },
+        {
+          "action": "GetSourceCode/-",
+          "flags": [],
+          "obj": true,
+          "other": 6,
+          "rival_bm": 0,
+          "rival_bml": 0,
+          "status": "observed"
+        }
+      ],
+      "immediate": {
+        "actual": [
+          "GetAlerts/-",
+          "GetRecentLogs/-",
+          "ListCodeFiles/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [
+          "obj"
+        ],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          }
+        ],
+        "stop": "no_offer",
+        "terminal": {
+          "flags": [],
+          "obj": false,
+          "other": 0,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          }
+        ]
+      },
+      "intervening": "GetAlerts/-"
+    },
+    "trace5": {
+      "binding": "exact_receipt",
+      "delay": {
+        "actual": [
+          "GetResources/services",
+          "GetAppYAML/-",
+          "GetServiceDependencies/-"
+        ],
+        "at": 2,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "group": "object",
+      "immediate": {
+        "actual": [
+          "GetAlerts/-",
+          "GetResources/services",
+          "GetAppYAML/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [
+              "DescribeResource/replicasets"
+            ],
+            "offered": true
+          }
+        ],
+        "stop": "limit",
+        "terminal": {
+          "flags": [
+            [
+              "supported",
+              "supported",
+              "supported",
+              "unknown"
+            ]
+          ],
+          "obj": true,
+          "other": 3,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/deployments",
+            "flags": [
+              "failed",
+              "obj",
+              "joint"
+            ],
+            "status": "observed"
+          },
+          {
+            "action": "DescribeResource/replicasets",
+            "flags": [
+              "failed",
+              "quota",
+              "obj",
+              "joint",
+              "bm"
+            ],
+            "status": "observed"
+          }
+        ]
+      },
+      "intervening": "GetAlerts/-"
+    },
+    "trace6": {
+      "binding": "exact_receipt",
+      "delay": {
+        "actual": [
+          "GetResources/services",
+          "GetServiceDependencies/-",
+          "GetServiceDependencies/-"
+        ],
+        "at": 2,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          }
+        ],
+        "stop": "no_offer",
+        "terminal": {
+          "flags": [],
+          "obj": false,
+          "other": 0,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          }
+        ]
+      },
+      "group": "object",
+      "immediate": {
+        "actual": [
+          "GetAlerts/-",
+          "GetResources/services",
+          "GetServiceDependencies/-"
+        ],
+        "at": 1,
+        "before": [],
+        "matched": [],
+        "menus": [
+          {
+            "menu": [],
+            "offered": false
+          },
+          {
+            "menu": [],
+            "offered": false
+          }
+        ],
+        "stop": "no_offer",
+        "terminal": {
+          "flags": [],
+          "obj": false,
+          "other": 0,
+          "rival_bm": 0,
+          "rival_bml": 0
+        },
+        "walk": [
+          {
+            "action": "GetResources/deployments",
+            "flags": [],
+            "status": "observed"
+          }
+        ]
+      },
+      "intervening": "GetAlerts/-"
+    },
+    "immediate_all": {
+      "anchor": 136,
+      "busy": 0,
+      "calls": 80,
+      "cases_gain_bm": 12,
+      "cases_gain_joint": 10,
+      "cases_loss_obj": 2,
+      "cases_read": 26,
+      "cases_rival_bm": 1,
+      "cases_terminal_bml": 13,
+      "empty_menu": 136,
+      "future_match": 40,
+      "gain_bm": 15,
+      "gain_failed": 12,
+      "gain_joint": 12,
+      "gain_obj": 12,
+      "gain_quota": 10,
+      "loss_obj": 2,
+      "n": 139,
+      "new_bm": 21,
+      "new_failed": 21,
+      "new_joint": 21,
+      "new_obj": 21,
+      "new_quota": 13,
+      "observed": 80,
+      "paired": 37,
+      "read": 38,
+      "rival_bm": 1,
+      "rival_bml": 0,
+      "same_first": 0,
+      "same_menu": 21,
+      "shorter": 1,
+      "stop_limit": 21,
+      "stop_no_offer": 17,
+      "stop_other_DescribeResource/pods": 98,
+      "terminal_bml": 21
+    },
+    "immediate_mechanism": {
+      "anchor": 18,
+      "busy": 0,
+      "calls": 1,
+      "cases_read": 1,
+      "empty_menu": 18,
+      "future_match": 0,
+      "n": 20,
+      "observed": 1,
+      "paired": 1,
+      "read": 1,
+      "rival_bm": 0,
+      "rival_bml": 0,
+      "same_first": 0,
+      "same_menu": 0,
+      "shorter": 0,
+      "stop_no_offer": 1,
+      "stop_other_DescribeResource/pods": 17,
+      "terminal_bml": 0
+    },
+    "delay_all": {
+      "anchor": 37,
+      "busy": 3,
+      "calls": 57,
+      "cases_gain_bm": 10,
+      "cases_gain_joint": 10,
+      "cases_read": 24,
+      "cases_rival_bm": 1,
+      "cases_terminal_bml": 11,
+      "empty_menu": 34,
+      "future_match": 21,
+      "gain_bm": 12,
+      "gain_failed": 12,
+      "gain_joint": 12,
+      "gain_obj": 12,
+      "gain_quota": 9,
+      "n": 139,
+      "new_bm": 14,
+      "new_failed": 14,
+      "new_joint": 14,
+      "new_obj": 14,
+      "new_quota": 10,
+      "observed": 57,
+      "paired": 29,
+      "read": 29,
+      "rival_bm": 1,
+      "rival_bml": 0,
+      "same_first": 0,
+      "same_menu": 14,
+      "shorter": 0,
+      "stop_limit": 14,
+      "stop_no_offer": 17,
+      "stop_other_DescribeResource/deployments": 6,
+      "terminal_bml": 14
+    },
+    "delay_mechanism": {
+      "anchor": 1,
+      "busy": 0,
+      "calls": 1,
+      "cases_read": 1,
+      "empty_menu": 1,
+      "future_match": 0,
+      "n": 20,
+      "observed": 1,
+      "paired": 1,
+      "read": 1,
+      "rival_bm": 0,
+      "rival_bml": 0,
+      "same_first": 0,
+      "same_menu": 0,
+      "shorter": 0,
+      "stop_no_offer": 1,
+      "terminal_bml": 0
+    },
+    "immediate_correct": {
+      "anchor": 112,
+      "busy": 0,
+      "calls": 63,
+      "cases_gain_bm": 9,
+      "cases_gain_joint": 7,
+      "cases_loss_obj": 2,
+      "cases_read": 23,
+      "cases_rival_bm": 1,
+      "cases_terminal_bml": 10,
+      "empty_menu": 112,
+      "future_match": 39,
+      "gain_bm": 10,
+      "gain_failed": 7,
+      "gain_joint": 7,
+      "gain_obj": 7,
+      "gain_quota": 5,
+      "loss_obj": 2,
+      "n": 113,
+      "new_bm": 16,
+      "new_failed": 16,
+      "new_joint": 16,
+      "new_obj": 16,
+      "new_quota": 8,
+      "observed": 63,
+      "paired": 30,
+      "read": 31,
+      "rival_bm": 1,
+      "rival_bml": 0,
+      "same_first": 0,
+      "same_menu": 16,
+      "shorter": 1,
+      "stop_limit": 16,
+      "stop_no_offer": 15,
+      "stop_other_DescribeResource/pods": 81,
+      "terminal_bml": 16
+    },
+    "delay_correct": {
+      "anchor": 30,
+      "busy": 3,
+      "calls": 40,
+      "cases_gain_bm": 7,
+      "cases_gain_joint": 7,
+      "cases_read": 20,
+      "cases_rival_bm": 1,
+      "cases_terminal_bml": 8,
+      "empty_menu": 27,
+      "future_match": 20,
+      "gain_bm": 7,
+      "gain_failed": 7,
+      "gain_joint": 7,
+      "gain_obj": 7,
+      "gain_quota": 4,
+      "n": 113,
+      "new_bm": 9,
+      "new_failed": 9,
+      "new_joint": 9,
+      "new_obj": 9,
+      "new_quota": 5,
+      "observed": 40,
+      "paired": 22,
+      "read": 22,
+      "rival_bm": 1,
+      "rival_bml": 0,
+      "same_first": 0,
+      "same_menu": 9,
+      "shorter": 0,
+      "stop_limit": 9,
+      "stop_no_offer": 15,
+      "stop_other_DescribeResource/deployments": 6,
+      "terminal_bml": 9
+    },
+    "immediate_object": {
+      "anchor": 6,
+      "busy": 0,
+      "calls": 16,
+      "cases_gain_bm": 5,
+      "cases_gain_joint": 5,
+      "cases_read": 6,
+      "cases_terminal_bml": 5,
+      "empty_menu": 6,
+      "future_match": 1,
+      "gain_bm": 5,
+      "gain_failed": 5,
+      "gain_joint": 5,
+      "gain_obj": 5,
+      "gain_quota": 5,
+      "n": 6,
+      "new_bm": 5,
+      "new_failed": 5,
+      "new_joint": 5,
+      "new_obj": 5,
+      "new_quota": 5,
+      "observed": 16,
+      "paired": 6,
+      "read": 6,
+      "rival_bm": 0,
+      "rival_bml": 0,
+      "same_first": 0,
+      "same_menu": 5,
+      "shorter": 0,
+      "stop_limit": 5,
+      "stop_no_offer": 1,
+      "terminal_bml": 5
+    },
+    "delay_object": {
+      "anchor": 6,
+      "busy": 0,
+      "calls": 16,
+      "cases_gain_bm": 5,
+      "cases_gain_joint": 5,
+      "cases_read": 6,
+      "cases_terminal_bml": 5,
+      "empty_menu": 6,
+      "future_match": 1,
+      "gain_bm": 5,
+      "gain_failed": 5,
+      "gain_joint": 5,
+      "gain_obj": 5,
+      "gain_quota": 5,
+      "n": 6,
+      "new_bm": 5,
+      "new_failed": 5,
+      "new_joint": 5,
+      "new_obj": 5,
+      "new_quota": 5,
+      "observed": 16,
+      "paired": 6,
+      "read": 6,
+      "rival_bm": 0,
+      "rival_bml": 0,
+      "same_first": 0,
+      "same_menu": 5,
+      "shorter": 0,
+      "stop_limit": 5,
+      "stop_no_offer": 1,
+      "terminal_bml": 5
+    }
+  }
+}
