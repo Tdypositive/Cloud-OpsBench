@@ -2,7 +2,7 @@
   "schema": 2,
   "owner": "research/rca-selective-intervention-2026-12-17",
   "mode": "live",
-  "parent": "fa06af4e4eb574bd7ec1e1662de2709216606cec",
-  "plan": "4b27dff6dc4780bec3d34225b25ee0ab4625736300e24f943d090d6e62e344b4",
-  "approval_sha256": "c5425a32f2902204af5f7ba12820bae979ad9217d5732377f3268252d541adb6"
+  "parent": "5adc1ed8675c584c3d8b81c8b33c5544ad0d1489",
+  "plan": "7bb5869dcfca5bca94370d36c813bae44c8ed7f347793d499a185034a1a038c6",
+  "approval_sha256": "999ded1f0dee15d7dbf1ee32c58c209b7b71f50ff5752710bfb2a31ca5710200"
 }
