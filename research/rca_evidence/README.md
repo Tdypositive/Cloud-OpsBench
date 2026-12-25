@@ -25,6 +25,7 @@
 | 节点候选何时进入，为什么会改错对象 | [第七十阶段轨迹与对象核查](THREE_ARM_LINEAGE.md) |
 | 如果原首稿就选错对象，最早缺了什么证据 | [第七十一阶段对象反例与轨迹分歧](OBJECT_TRAJECTORY.md) |
 | 缺副本时能否取到拒绝证据，早查会挤掉哪一步 | [第七十二阶段控制器查询对照](PREFIX_CREATION.md) |
+| 介入时机如何影响官方过程证据，报错应用与配置归属是否一致 | [第七十三阶段共同步数与应用对象复核](PREFIX_HORIZON.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
