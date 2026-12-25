@@ -127,9 +127,9 @@ def score(panel, bank, replies, judge):
                 paired_citations=joined, order=order, usage=usage)
 
 
-def reconcile(doc, a, run, bank, payloads, raw):
+def reconcile(doc, a, run, bank, payloads, raw, *, expected=COUNT):
     """The journal may end in a single open slot. Never invent an answer for it."""
-    need(a["calls"] == COUNT and a["batch_cap"] == LIMIT and a["kind"] == "fixed"
+    need(a["calls"] == expected and a["batch_cap"] == LIMIT and a["kind"] == "fixed"
          and a["model"] == MODEL and a["reserve"] == RESERVE
          and a["slots"] == list(map(fingerprint, payloads)), "Unregistered payloads")
     events = [e for e in doc["events"] if e["plan"] == a["plan"]]
@@ -137,7 +137,7 @@ def reconcile(doc, a, run, bank, payloads, raw):
          and all(e["run"] == run for e in events), "Wrong run")
     reserved = [e for e in events if e["kind"] == "reserve"]
     settled = [e for e in events if e["kind"] == "settle"]
-    need(len(raw) <= len(settled) <= len(reserved) <= COUNT
+    need(len(raw) <= len(settled) <= len(reserved) <= expected
          and len(reserved)-len(settled) <= 1, "Inconsistent serial journal")
     replies = []
     for i, entry in enumerate(reserved):
@@ -165,7 +165,7 @@ def reconcile(doc, a, run, bank, payloads, raw):
     held = (len(reserved)-len(settled))*RESERVE
     need(debit+held <= LIMIT, "Budget exceeded")
     return replies, dict(reserved=len(reserved), settled=len(settled), saved=len(raw),
-                         settled_tokens=debit, held_tokens=held, unreserved=COUNT-len(reserved))
+                         settled_tokens=debit, held_tokens=held, unreserved=expected-len(reserved))
 
 
 def main():
