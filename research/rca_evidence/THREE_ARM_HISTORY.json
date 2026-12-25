@@ -1,0 +1,78 @@
+{
+  "phase": 65,
+  "kind": "historical_A_only",
+  "run": 51796667769,
+  "commit": "9dbddd2c0cb1493acc17a3ad2774e0928a5f8b36",
+  "new_model_calls": 0,
+  "historical_replies": 52,
+  "results": {
+    "59_empty": {
+      "case_after": 1,
+      "case_before": 1,
+      "cases": 3,
+      "correct_after": 4,
+      "correct_before": 4,
+      "inputs": 4,
+      "right_kept": 4
+    },
+    "59_masked": {
+      "case_after": 0.5,
+      "case_before": 0.14285714285714285,
+      "cases": 7,
+      "correct_after": 7,
+      "correct_before": 2,
+      "corrected": 5,
+      "inputs": 12,
+      "right_kept": 2,
+      "still_wrong": 5
+    },
+    "59_ordered": {
+      "case_after": 0.5714285714285714,
+      "case_before": 0.14285714285714285,
+      "cases": 7,
+      "correct_after": 7,
+      "correct_before": 2,
+      "corrected": 6,
+      "inputs": 12,
+      "right_kept": 1,
+      "right_lost": 1,
+      "still_wrong": 4
+    },
+    "60_masked": {
+      "case_after": 0.21428571428571427,
+      "case_before": 0.14285714285714285,
+      "cases": 7,
+      "correct_after": 3,
+      "correct_before": 2,
+      "corrected": 1,
+      "inputs": 12,
+      "right_kept": 2,
+      "still_wrong": 9
+    },
+    "60_ordered": {
+      "case_after": 0.42857142857142855,
+      "case_before": 0.14285714285714285,
+      "cases": 7,
+      "correct_after": 6,
+      "correct_before": 2,
+      "corrected": 4,
+      "inputs": 12,
+      "right_kept": 2,
+      "still_wrong": 6
+    },
+    "repeat_masked": {
+      "corrected_to_corrected": 1,
+      "corrected_to_still_wrong": 4,
+      "right_kept_to_right_kept": 2,
+      "still_wrong_to_still_wrong": 5
+    },
+    "repeat_ordered": {
+      "corrected_to_corrected": 3,
+      "corrected_to_still_wrong": 3,
+      "right_kept_to_right_kept": 1,
+      "right_lost_to_right_kept": 1,
+      "still_wrong_to_corrected": 1,
+      "still_wrong_to_still_wrong": 3
+    }
+  }
+}
