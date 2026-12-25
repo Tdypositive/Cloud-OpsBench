@@ -1,0 +1,72 @@
+{
+  "phase": 62,
+  "kind": "offline_constructibility",
+  "commit": "69329d46598363fd124f1eff1a9d36d166c11267",
+  "run": 51791545799,
+  "regression": 51791545671,
+  "control": {
+    "cases": 3,
+    "event_unknown": 4,
+    "joint_supported": 4,
+    "min_sources_3": 4,
+    "substitution_unsupported": 12,
+    "views": 4
+  },
+  "full": {
+    "cases": 7,
+    "event_ordered": 12,
+    "joint_supported": 12,
+    "joint_with_strongest_at_3": 0,
+    "joint_with_strongest_at_4": 0,
+    "joint_with_strongest_at_5": 12,
+    "min_sources_3": 12,
+    "substitution_unsupported": 36,
+    "toward_disabled": 12,
+    "views": 12
+  },
+  "reduced": {
+    "cases": 7,
+    "event_single": 12,
+    "joint_supported": 12,
+    "joint_with_strongest_at_3": 0,
+    "joint_with_strongest_at_4": 12,
+    "joint_with_strongest_at_5": 12,
+    "min_sources_3": 12,
+    "substitution_unsupported": 36,
+    "views": 12
+  },
+  "rejected": {
+    "different_node": 24,
+    "duplicate_source": 28,
+    "empty_order": 4,
+    "fabricated_source": 28,
+    "missing_source": 84,
+    "one_line_order": 12,
+    "singleton": 28,
+    "swapped_lines": 12,
+    "withheld_line": 12,
+    "wrong_state": 24
+  },
+  "inventory": {
+    "aligned": 81,
+    "aligned_outside_panel": 77,
+    "development": 550,
+    "in_panel": 10,
+    "independent_confirmed": 0,
+    "panel_aligned": 4,
+    "quarantine": 204
+  },
+  "panel": {
+    "digest": "6198ea866d8edf4dd93edb14aaff6307af59d227546c2b07052e260ce1d058d4",
+    "model_calls": 0,
+    "prefixes": 16,
+    "total_rejected": 256,
+    "views": 28
+  },
+  "derived": {
+    "unsupported_substitutions": 84,
+    "panel_outside_aligned": 6,
+    "union_development": 87,
+    "other_development": 463
+  }
+}
