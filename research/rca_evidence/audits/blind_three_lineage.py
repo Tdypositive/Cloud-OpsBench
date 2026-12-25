@@ -1,5 +1,6 @@
 """Read-only lineage of the six touched inputs. Emit roles, never raw identifiers."""
 from collections import Counter, defaultdict
+from blind_three_lineage_controls import controls, substitution
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -124,7 +125,9 @@ def summarize(row, block, texts, judge, bound, draft, trace, n, registry):
             claim = answer["joint"]
             result[arm] = dict(pick=pick, members=[alias[x] for x in claim["members"]],
                                sources=[refmap[x] for x in claim["sources"]],
-                               direction=parsed["direction"], joint=parsed["joint"])
+                               direction=parsed["direction"], joint=parsed["joint"],
+                               substitution=substitution(row["audit"].groups, row["audit"].options,
+                                      ids, parsed["choice"], claim["members"], claim["sources"]))
         else:
             result[arm] = dict(pick=pick, cited=[i for i,v in enumerate(row["body"]["observations"],1)
                 if any(s["id"] in answer["evidence_ids"] for s in v["spans"])])
@@ -140,6 +143,7 @@ def audit(slots, replies, judge):
     rows = {s[0]["case"]:(i//3+1, s[0], slots[i:i+3]) for i,s in enumerate(slots[:18]) if i%3==0}
     need(len(rows)==6, "Unexpected prefix overlap")
     results = defaultdict(list)
+    historical = controls(slots)
     with TemporaryDirectory() as d, engine(REPO) as rt, redirect_stdout(StringIO()):
         root = Path(d)
         gap.restore(root, include=lambda p:p.name in {"model.jsonl","trace.json","result.json","plan.json",
@@ -155,7 +159,9 @@ def audit(slots, replies, judge):
                 draft = steps[n-1]["action_input"].get("top_3_predictions")
                 if draft:
                     candidates.append((case,path,n,draft,"aligned"))
+        review = {}
         for rec in gap.collect(root):
+            review[rec["draft_id"]] = rec
             case = tuple(rec["case"])
             if case in rows:
                 candidates.append((case,root/rec["path"],rec["n"],rec["draft"],rec["kind"]))
@@ -175,9 +181,28 @@ def audit(slots, replies, judge):
             if bound is None:
                 continue
             value = summarize(row,block,texts,judge,bound,draft,trace,n,registry)
-            value.update(source=[source], model_calls=len(calls))
+            value.update(source=[source], model_calls=len(calls), historical=historical.get(row["prefix"], {}))
+            trace_steps = trace["steps"]
+            predictions = (trace.get("final_answer") or {}).get("top_3_predictions")
+            final = predictions[0] if predictions else None
+            value["native_end"] = dict(decision=trace.get("decision"), final_present=bool(final),
+                same_as_draft=identity(final)==identity(draft[0]) if final else None,
+                correct=judge(case, final) if final else None,
+                object_kind=kind(final["fault_object"]) if final else None,
+                actions=[step["action_type"] for step in trace_steps],
+                matched_steps=sum(any(r.get("text") and r["text"] == step.get("raw_model_output")
+                                      for r in calls) for step in trace_steps),
+                original_before_actions=sum(step["action_type"]=="tool" for step in trace_steps[:n-1]),
+                prior_model_calls=n, later_model_calls=len(calls)-n)
+            need(all(r.get("text") == t.get("raw_model_output") for r,t in
+                     zip(calls[:n],trace_steps[:n],strict=True)), "Unmatched first draft")
+            value["draft_step"] = trace_steps[n-1]["action_type"]
+            if source != "aligned":
+                value["archived_review"] = dict(verdict=review[rid]["verdict"],
+                                                later_calls=review[rid]["later_calls"])
             seen[rid] = value
             results[i].append(value)
+    need(all(len(results[i])==1 for i in range(1,7)), "Missing or ambiguous origin")
     for i in range(1,7):
         print("AUDIT70 block"+str(i), dump(results[i]))
 
