@@ -1,0 +1,509 @@
+name: KC-v4 RQ1 – isolated synthetic native IPC checks
+on:
+  push:
+    branches: ['research/rca-evidence-validation-2026-12-14']
+    paths: ['.github/kc-v4-rq1-ipc-ci/request.json']
+permissions:
+  contents: read
+jobs:
+  test:
+    if: >-
+      github.repository == 'Tdypositive/Cloud-OpsBench' &&
+      github.ref == 'refs/heads/research/rca-evidence-validation-2026-12-14' &&
+      github.actor_id == '150166460' && github.run_attempt == 1 &&
+      !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Qualify the one-shot event and fetch only approved source blobs
+        shell: bash
+        env:
+          KC_CI_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          import base64, hashlib, json, os, pathlib, re, urllib.request
+          from urllib.error import HTTPError
+          OWNER="research/rca-evidence-validation-2026-12-14"
+          REPO="Tdypositive/Cloud-OpsBench"
+          SCI="3f7ea4c3665b2d0ef79eb82a151794d9bd1b1590"
+          SCIROOT="36b3c2d0510b2594f1538ce596e1b14eee7244a9"
+          PARENT="fc2f90b708fb6534dd2002cb81d2419d15e9b039"
+          WF=".github/workflows/kc-v4-rq1-ipc-offline-check.yml"
+          MARK=".github/kc-v4-rq1-ipc-ci/request.json"
+          SOURCES={
+            "agents/cloudops_skill_agent/evaluation.py": [
+              "50e8af6f3b8d1df2cc3066e3aed356cd2cd8297b",
+              21519,
+              "4a48089ec24446bd3b9f4838b76d557e88ce7873869ad6c6bb4e30a14bff97b7"
+            ],
+            "agents/cloudops_skill_agent/evaluation_utils/__init__.py": [
+              "a105645ffcc306690b2ea2f54951970fa9002581",
+              867,
+              "614f74b8dfc3d618f116f8c1e7bc9e062ed3c1beffc8347813f275cebc57da5d"
+            ],
+            "agents/cloudops_skill_agent/evaluation_utils/enumerator.py": [
+              "b080456a65f3338f00b156150ca54b9079cec9de",
+              6696,
+              "9811fd5c29d728b73766d1bd51bd48591df80d319618064b115db5fddfb1ec48"
+            ],
+            "agents/cloudops_skill_agent/evaluation_utils/evaluator.py": [
+              "1961ad62870f169c672b7b8e51163fab3e5a200d",
+              10896,
+              "bc86a9cfee08affdfb1568020632ac23e2a6ea462911d980db391fb6b60f8eae"
+            ],
+            "agents/cloudops_skill_agent/evaluation_utils/io.py": [
+              "d58371a8c58301d65cf526119f26db74b5ede1b4",
+              3018,
+              "b6a067d694b48d9392dce0f44ca77ca76749cfa562936d5ddd3453695722f3c7"
+            ],
+            "agents/cloudops_skill_agent/evaluation_utils/matcher.py": [
+              "5105893c2e0369b89b142b2a9447eba9f842e08a",
+              7876,
+              "d0b77a73add73823ed210e911e2c88ee385b55ce1b99f277a18ae4cab86f05af"
+            ],
+            "agents/cloudops_skill_agent/evaluation_utils/schema.py": [
+              "d9bd49b8ea90c56ee741b0a364c44f59a060bf8b",
+              5243,
+              "6c6fce8a2ccbc302975dde9e8810e42c20eb07eec83ca0eade212a1f93da41af"
+            ],
+            "agents/cloudops_skill_agent/harness/__init__.py": [
+              "69a1a09cb1054df58363571a1e6e6a54c48ea82d",
+              213,
+              "8b38cd888da865cfa46e4ab59f248d5c3a3ad621aa9430114e80c4634ac6cbfe"
+            ],
+            "agents/cloudops_skill_agent/harness/context.py": [
+              "2a9f44fd14ac530e57c31979cb12c080136d2e99",
+              9396,
+              "50159435b96ad4dfd37684353004a51a922b1e081952278e1596c301036ff44a"
+            ],
+            "agents/cloudops_skill_agent/harness/harness.py": [
+              "da0ce5da237f16c484fa7a8c9591f983294ecdba",
+              6576,
+              "4571cf4f39cc3bbd0220a06e63ae9198c0199f6c32ac347c11d5967fca8ac22f"
+            ],
+            "agents/cloudops_skill_agent/harness/hooks.py": [
+              "f233e29b894b83c63f5baba45a4b8639e7be9a47",
+              643,
+              "73faddcc045a82a37fefc9c6e02d7d6aa2616aec37d6ae15e1d6a70dd374c037"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/application_request_or_response_failure.yaml": [
+              "52125a7e0b3fe059f39025b8e574529ca59b4fe7",
+              4568,
+              "d4305c5871f2aed3bbfeae57d891d6e3cd7e74523a2549a22ffae6964295fb22"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/image_pull_startup_failure.yaml": [
+              "04e37cac97ef8422f9bf8105dc02d383364cf9ad",
+              2781,
+              "3471cf7b0a157ee51484dc63e7113350c436ae564599c1d8af7b65844a15799f"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/kubernetes_object_creation_failure.yaml": [
+              "5f396f5aa941757d7444b66a91df624bf0a75c12",
+              5145,
+              "3b8ec1d5863329c91c738601c6d9af93cfeebddb0923caaad50ba6097e20f9c8"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/node_network_degradation.yaml": [
+              "385a6fd5cfaa85ae8de008b157b5ba5eaf469e80",
+              4675,
+              "c3b9335297a93a144062e27b9827ed231e5f81cd2690eacfb4e10c771993c6f9"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/oom_or_memory_exhaustion.yaml": [
+              "a84371c194a7835698587f97aa8d01200755e388",
+              4812,
+              "78ab9c39e2da7b209977f3426a1e7064b1da6bf4edcdccff458f339d1f5543ea"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/pending_or_unschedulable_pod.yaml": [
+              "0505ae5fa0fe73317bfabd48c83c3698718963cb",
+              9512,
+              "18a5809994f6272d42d6f0f8fafd6696332ce9b91e85166a4dd3283b0cfe24be"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/pending_pod_storage_dependency.yaml": [
+              "417c1992a8a586af85cb8040cf86c1a82136d860",
+              6731,
+              "9128d829283e325edf0618bf12a2ce778bb19dbd4db11c0a9a1e2e328f4641f4"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/pod_crash_or_restart.yaml": [
+              "fd459adb29c00e1b455e8f36017380e4f84abf1c",
+              6805,
+              "5ba5a33f3dbd635ad85dfa680129f2dd989881fb24c5688a3b17e55985fb006e"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/pod_running_but_not_ready.yaml": [
+              "7a4b8620b3f27ecc24dbe6b9be45afd8c3833e9e",
+              2366,
+              "b86921b6b1ffaab3c612a9bdca6e149c13f65b6bbfb33e25dcef98df1fe325fe"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/service_connectivity_or_routing_failure.yaml": [
+              "12710af92292f3a88653a5a65c1f17d6e96f6c62",
+              4329,
+              "d0d69988a9afcf5f2123f58d1f5eca74b1187060aae7e4ec8052e57374ba0a0f"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/service_cpu_or_resource_saturation.yaml": [
+              "8e926e597d5f80c1ad1fa30b5e99f51f52d9a393",
+              4085,
+              "64bb5afd4265aad49af85833af5571151a6c4e1247157588a15bdcde50632cdf"
+            ],
+            "agents/cloudops_skill_agent/harness/skills/boutique/service_latency_or_io_degradation.yaml": [
+              "2398447110275b3ab1235b55466f8dc5b5536cbb",
+              5489,
+              "da01a1d8620ab3ca43c743f0a9756a23f34446cbdc0b0fe2215dec59c57cae34"
+            ],
+            "agents/cloudops_skill_agent/harness/system_prompt.md": [
+              "79f6f42d7d061f8500e3bab0506f78522e21e79b",
+              3689,
+              "94c23246034de46f1a6110abbd3a8c10458a3629cc084a47e91821d1c8cdf96c"
+            ],
+            "agents/cloudops_skill_agent/run.py": [
+              "cc6cc1f4f1a5310c59c4f72cd04493205ddea4d6",
+              6385,
+              "8d8a5168baad075bc9b4305d9dbddbbd1dc1e98b83b59c68cfc5a85dabd57e27"
+            ],
+            "agents/cloudops_skill_agent/runtime/__init__.py": [
+              "fe05d2ec756f8173eabec64d0936e9e76477600b",
+              247,
+              "95d91ad23c2aae15f04cb398548991b6b7cd5da6de3800a671f2aaac8f0895af"
+            ],
+            "agents/cloudops_skill_agent/runtime/contracts.py": [
+              "75de04cb007385c2c33dc663fc8c10ae2dece523",
+              10574,
+              "1f5935fe6e0e19c1c0d4541349696432b7f2235bd1f036c44284cbec5b5445ac"
+            ],
+            "agents/cloudops_skill_agent/runtime/core.py": [
+              "5ec46353a42a25baf7d00ca53e6d05e08e17ba80",
+              8820,
+              "82b39d9343ed9a1eb3fd8894d380569e89fa10abcdf97dc8513a1f7008f8121a"
+            ],
+            "agents/cloudops_skill_agent/runtime/llm.py": [
+              "76962d6e6a54aa47cff38a91ab2963f71729b718",
+              4664,
+              "5039952d6d8e60a461b24061a43f5374616347761af6778ea6c48633e6f8c7e0"
+            ],
+            "agents/cloudops_skill_agent/runtime/skills.py": [
+              "5535bb9175127751afd0627ece435fd035ea5aae",
+              16246,
+              "31ca162ad8a2afa4a433aa427099ce66e34cf35e9ebcdc93e46079b1d5fff56b"
+            ],
+            "agents/cloudops_skill_agent/tools/__init__.py": [
+              "a2f288956c25336a2614ffa9067768e85429f44a",
+              116,
+              "4294b0b30f5887baeb13d3fe9914a808c7b061fdb9ceb1f70a32fc66484de675"
+            ],
+            "agents/cloudops_skill_agent/tools/cloudops.py": [
+              "a71674b94bf7da28d583d551e72a2b5821519a50",
+              24490,
+              "96f0c6bc5c47a52b3d6c270d017d49acd6da33e603712739c7ed96bf9409bffa"
+            ],
+            "agents/cloudops_skill_agent/tools/snapshot.py": [
+              "1607e3dcaa9bb4b3ba0d059a74c0538d40d6a8e0",
+              38006,
+              "9a1178a2e49c2154a7595e219c549edb6870b0896eb0989d53cd5ef38d70f06b"
+            ],
+            "research/rca_evidence/accounting/branch_failure_stage.py": [
+              "8573fac65a0ff09b87d9d4212a75d00275e8f51d",
+              6150,
+              "a98c720365cc00e26a2a3984e8bedf952701431bf888b96a6d8a9cc10ef5ff56"
+            ],
+            "research/rca_evidence/accounting/branch_guard.py": [
+              "351e1ccf59d17611af908db83654fd6b39f9e281",
+              4971,
+              "3d28152b8452e0af8a9306db40a269cda9bc58197d473b78920fddb175be6556"
+            ],
+            "research/rca_evidence/accounting/branch_ledger.py": [
+              "0fae84e64e75734f0eab85c359b365532a22af75",
+              15570,
+              "7fb45ecd8982a2a88ce18ce4fca4086dce21975561920f7a317bb324be12d557"
+            ],
+            "research/rca_evidence/accounting/branch_opening.py": [
+              "e3af97e2c46854404dc29e19c7199917f61ce016",
+              2359,
+              "18462ade47dccc34e2efc28040ac7b88103e87b5ddcd5ff5ff91577b6a7986a4"
+            ],
+            "research/rca_evidence/accounting/github_branch_store.py": [
+              "400804f7b74d233451f3e8df348555786393222d",
+              3257,
+              "95d4508f7bb9801d27a27fbdc224e2380ef6fccaff289b627d64b6fe376fc353"
+            ],
+            "research/rca_evidence/accounting/test_branch_ledger.py": [
+              "541106e0d964770383e44fca3ca17fb3820c015f",
+              13490,
+              "4aac7225e6f4a4cc703a9d9f5b3c56d6ae7cac4ba7bd1cb7ed3c25b2ad11ba58"
+            ],
+            "research/rca_evidence/kc_v4_dev/__init__.py": [
+              "68cd7d3dfbcd429773184dfc7ea299264d8a1843",
+              87,
+              "8e89268e7ecd9757a1bfe4bb022865a897eecc9aa774e6db8d445eec7aecd5da"
+            ],
+            "research/rca_evidence/kc_v4_dev/kubernetes.py": [
+              "e6fd1d27b64b272a266cae34787175fa9119a4e9",
+              14943,
+              "828af7abbd6fcdb4076c0b547b65aa1aa8b4cd7a382f91c0cf2d8b42f838c1e8"
+            ],
+            "research/rca_evidence/kc_v4_dev/native.py": [
+              "6907abfa5d943257ff439368a469aa58da08b70e",
+              14490,
+              "17428e1bd143ad749d669bc641230984567c9fcd932f9a5096e33942a40b4c29"
+            ],
+            "research/rca_evidence/kc_v4_dev/planner.py": [
+              "e89a9c9de389246491380c958f8a8863646e0cd1",
+              5852,
+              "3302a49706373af3cc5c0fe6f297f67a3ac8c75f387ca6cdecb3d21f688be564"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/README.md": [
+              "d71e017d713f1721b75a60faf224a83c0fbfc6a6",
+              6304,
+              "f2fed8d066f925460274edc317c1f4ce5b3db668592d5dc5dc564ab347570aa7"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/contract.py": [
+              "56716b41650d10847bb83516810491719578d7b7",
+              4663,
+              "07d3f0edbdd8de111ba3ae17e5d9881857bf10da815ab161fa3c6c026ec4f2dd"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/episode.py": [
+              "6229eeeb2c1402593dc21a0d195d6ae714c06396",
+              4324,
+              "81822cafcedfde2279f25dccfbe444d18f56d49c25a92116f1f58b9a50fe422b"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/knowledge-inventory.json": [
+              "0b96b8b1ad7c4111d864fcee7ebf492d5a9906f4",
+              2086,
+              "e51ba5e32557a61bd78e8f346250d5fb984691a13701ae987284ca4b49110cda"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/score_after.py": [
+              "557ab3107023b9e11198367569e38108aac80879",
+              3004,
+              "4b6965c3e7363f1316b5898c0cfdf1f25b5c08cf89caed77af734fa27ceffb98"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/source-closure.json": [
+              "c9ed90c72522fbc5425013a9ff7b9d74f6c9a2ac",
+              7688,
+              "1e89da6cb18ca4618b027151ae13c7b393e426cdf2b7e529ce123aea523ab54f"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/supervisor.py": [
+              "595f986aac5ef4e3e35a6927465b1797f0156d64",
+              12655,
+              "8eb05a94a6e717fa8a75233f9dfc972d42cf81ddd2362a049c9b69b95bfe1af8"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/test_ipc.py": [
+              "00c47ccb974bacdc5d409d7fa7d6514e1564b495",
+              18670,
+              "08f2bf7014b5c056f82f63190c2c808e150594950a060308f49510af1be2951b"
+            ],
+            "research/rca_evidence/kc_v4_rq1_ipc/worker.py": [
+              "fa2110c1a844b3d9e4f781e15276efe5c17becf7",
+              4785,
+              "eca932166a9b0220c38f258747d69e598c81e0fe9109e17f1b1cae900bd6f0aa"
+            ]
+          }
+          def need(x,msg):
+              if not x: raise ValueError(msg)
+          def oid(x): return type(x) is str and re.fullmatch("[a-f0-9]{40}",x) is not None
+          cache={};tree_sizes={}
+          def metadata(family,sha):
+              key=(family,sha)
+              if key not in cache: cache[key]=get(family,sha)
+              return cache[key]
+          def tree(sha):
+              a=metadata("trees",sha); need(a["sha"]==sha and a.get("truncated") is False,"incomplete tree")
+              for row in a["tree"]:
+                  if row["type"]=="blob":tree_sizes[row["sha"]]=row.get("size")
+              return {r["path"]:(r["mode"],r["type"],r["sha"]) for r in a["tree"]}
+          def lookup(root,path):
+              for s in path.split("/"):
+                  row=tree(root).get(s);need(row is not None,"missing source")
+                  mode,type_,root=row
+              return row
+          def single_add(old,new,path):
+              parts=path.split("/")
+              for i,k in enumerate(parts):
+                  a=tree(old) if old else {};b=tree(new)
+                  need({n:v for n,v in a.items() if n!=k}=={n:v for n,v in b.items() if n!=k},"other paths differ")
+                  need(k in b,"required change absent")
+                  if i==len(parts)-1:
+                      need(k not in a and b[k][0:2]==("100644","blob"),"not an ordinary addition")
+                      return b[k][2]
+                  need(b[k][0:2]==("040000","tree") and (k not in a or a[k][0:2]==("040000","tree")),"wrong tree kind")
+                  old=a[k][2] if k in a else None;new=b[k][2]
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,url):return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def get(family,sha):
+              need(family in ("trees","commits","blobs") and oid(sha),"unapproved metadata URL")
+              if family=="blobs":need(sha in approved_blobs,"unapproved blob ID")
+              url="https://api.github.com/repos/"+REPO+"/git/"+family+"/"+sha
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"kc-v4-offline-ci"})
+              with opener.open(req,timeout=25) as f:
+                  need(f.status==200 and f.geturl()==url,"response/redirect")
+                  b=f.read(2_000_001);need(len(b)<=2_000_000,"oversize metadata response")
+              return json.loads(b)
+          def fetched_blob(sha):
+              obj=get("blobs",sha)
+              need(obj.get("sha")==sha and obj.get("encoding")=="base64" and type(obj.get("size")) is int and 0<=obj["size"]<=300000,"unexpected source blob")
+              expected_size,expected_sha256=approved_blobs[sha]
+              need(obj["size"]==expected_size,"blob length changed")
+              b=base64.b64decode("".join(obj["content"].split()),validate=True)
+              need(hashlib.sha256(b).hexdigest()==expected_sha256,"unexpected source digest")
+              need(len(b)==obj["size"] and hashlib.sha1(b"blob "+str(len(b)).encode()+b"\x00"+b).hexdigest()==sha,"source bytes")
+              return b
+          def commit(sha):
+              a=metadata("commits",sha);need(a.get("sha")==sha and oid(a["tree"]["sha"]),"commit mismatch")
+              return a
+          token=os.environ.pop("KC_CI_READ_TOKEN")
+          need(token and token.strip()==token,"missing ephemeral read-only job token")
+          ev=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text());before,after=ev["before"],ev["after"]
+          need(oid(before) and oid(after) and after==os.environ["GITHUB_SHA"],"unbound push")
+          need(ev.get("ref")=="refs/heads/"+OWNER and ev.get("forced") is False and ev.get("deleted") is False and os.environ.get("GITHUB_RUN_ATTEMPT")=="1","event mode")
+          need(os.environ.get("GITHUB_REPOSITORY")==REPO and os.environ.get("GITHUB_ACTOR_ID")=="150166460","actor/repo")
+          approved_blobs={}
+          old=commit(SCI);mid=commit(before);last=commit(after)
+          need([v["sha"] for v in mid["parents"]]==[SCI] and [v["sha"] for v in last["parents"]]==[before] and old["tree"]["sha"]==SCIROOT,"not the first exact two-commit continuation")
+          workflow_blob=single_add(SCIROOT,mid["tree"]["sha"],WF);head=last["tree"]["sha"];marker_blob=single_add(mid["tree"]["sha"],head,MARK)
+          expected={"schema":1,"mode":"offline-kc-v4-rq1-ipc-ci-v1","owner":OWNER,"parent":before,"parent_science_tree":PARENT,"r1_tree":"1422065452bba6c90871b4970c5a98fec89330ef","r2_tree":"5f1f83c2417a7117f0dc29e2e6fda71e7b429952","subject_tree":"a2157dfa9d9e91766e7d4bceacc4dd077f3f7849","workflow_blob":workflow_blob}
+          raw=(json.dumps(expected,ensure_ascii=True,sort_keys=True,separators=(",",":"))+"\n").encode()
+          need(hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\x00"+raw).hexdigest()==marker_blob,"noncanonical/ineligible marker")
+          for p,sh in [("research/rca_evidence/kc_v4_dev",PARENT),("research/rca_evidence/kc_v4_bridge","1422065452bba6c90871b4970c5a98fec89330ef"),("research/rca_evidence/kc_v4_handoff","5f1f83c2417a7117f0dc29e2e6fda71e7b429952"),("research/rca_evidence/kc_v4_rq1_ipc","a2157dfa9d9e91766e7d4bceacc4dd077f3f7849"),("agents/cloudops_skill_agent","05145558db04ae478da622583e0617d95ae3e5af"),("research/rca_evidence/accounting","524fbf04c5450cae495d3fb1c9384a0dd6a16ccb")]:
+              need(lookup(head,p)==("040000","tree",sh),"unexpected reviewed source root")
+          sources=dict(SOURCES);sources[MARK]=[marker_blob,len(raw),hashlib.sha256(raw).hexdigest()]
+          need(len(sources)==53 and hashlib.sha256(("\n".join(sorted(sources))+"\n").encode()).hexdigest()=="951fe317f85810d48972faf86af0c1a251e3b53aa02c79daf2205c9d7e51567c","source path manifest")
+          for p,(sh,n,_) in sources.items():
+              need(lookup(head,p)==("100644","blob",sh) and tree_sizes.get(sh)==n,"source path or length mismatch")
+          approved_blobs.update({sh:(n,full_hash) for sh,n,full_hash in sources.values()})
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/("kc-v4-source-"+os.environ["GITHUB_RUN_ID"]);root.mkdir(mode=0o700,exist_ok=False)
+          for p,(sh,_,_) in sources.items():
+              dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(fetched_blob(sh))
+          need((root/MARK).read_bytes()==raw,"marker content")
+          print("Qualified the only marker; materialized 52 reviewed source blobs and one marker; no repository archive or checkout.")
+          PY
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+          token: ''
+      - name: Install the pinned public binary-only test dependencies
+        shell: bash
+        env:
+          PIP_NO_INPUT: '1'
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/kc-offline-venv"
+          cat > "$RUNNER_TEMP/kc-v4-requirements.txt" <<'REQ'
+          annotated-types==0.8.0 --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
+          anyio==4.16.0 --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
+          certifi==2026.11.20 --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
+          distro==1.9.0 --hash=sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2
+          h11==0.16.0 --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
+          httpcore==1.0.9 --hash=sha256:2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55
+          httpx==0.28.1 --hash=sha256:d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad
+          idna==3.22 --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4
+          jiter==0.21.0 --hash=sha256:3e4d9816956f390be16b962ed8a51129276f09beeacc5f4a3aa00bf28c95fa55
+          openai==2.44.0 --hash=sha256:0a2a3ab2e29aeda368700f662ff9ba0f9df17ba4c54577a64e08b8115a3cc0ad
+          pydantic==2.13.4 --hash=sha256:45a282cde31d808236fd7ea9d919b128653c8b38b393d1c4ab335c62924d9aba
+          pydantic-core==2.46.4 --hash=sha256:f9fa868638bf362d3d138ea55829cefb3d5f4b0d7f142234382a15e2485dbec4
+          pyyaml==6.0.3 --hash=sha256:b8bb0864c5a28024fac8a632c443c87c5aa6f215c0b126c449ae1a150412f31d
+          sniffio==1.3.1 --hash=sha256:2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2
+          tqdm==4.70.2 --hash=sha256:5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e
+          typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+          typing-inspection==0.4.5 --hash=sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39
+          REQ
+          "$RUNNER_TEMP/kc-offline-venv/bin/python" -m pip --isolated --disable-pip-version-check install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r "$RUNNER_TEMP/kc-v4-requirements.txt"
+          "$RUNNER_TEMP/kc-offline-venv/bin/python" -m pip --isolated check
+      - name: Run isolated real-process IPC unittest on the exact reviewed inputs
+        shell: bash
+        env:
+          OPENAI_API_KEY: ''
+          RCA_API_KEY: ''
+          GITHUB_TOKEN: ''
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kc-v4-source-$GITHUB_RUN_ID"
+
+          mkdir -m 700 "$RUNNER_TEMP/kc-v4-home"
+          test "$(id -u)" != 0
+          sudo -n unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- env -i PATH="$PATH" HOME="$RUNNER_TEMP/kc-v4-home" LANG=C.UTF-8 "$RUNNER_TEMP/kc-offline-venv/bin/python" -I -B - <<'PY'
+          import hashlib, json, os, pathlib, re, subprocess, sys, tempfile, unittest
+          root=pathlib.Path.cwd().resolve()
+          pkg=root/"research/rca_evidence/kc_v4_rq1_ipc"
+          worker=pkg/"worker.py"
+          assert hashlib.sha256(worker.read_bytes()).hexdigest()=="eca932166a9b0220c38f258747d69e598c81e0fe9109e17f1b1cae900bd6f0aa"
+          pins=json.loads((pkg/"source-closure.json").read_bytes())
+          assert len(pins)==43 and hashlib.sha256((pkg/"source-closure.json").read_bytes()).hexdigest()=="1e89da6cb18ca4618b027151ae13c7b393e426cdf2b7e529ce123aea523ab54f"
+          assert sys.flags.isolated and sys.dont_write_bytecode and os.geteuid()!=0 and os.uname().machine=="x86_64"
+          status=dict(line.split(":",1) for line in pathlib.Path("/proc/self/status").read_text().splitlines() if ":" in line)
+          assert status["NoNewPrivs"].strip()=="1" and all(int(status[k].strip(),16)==0 for k in ("CapInh","CapPrm","CapEff","CapBnd","CapAmb"))
+          assert not any(k in os.environ for k in ("RCA_API_KEY","OPENAI_API_KEY","GITHUB_TOKEN","KC_CI_READ_TOKEN"))
+          private=pathlib.Path(tempfile.mkdtemp(prefix="kc-v4-rq1-ci-",dir=os.environ["HOME"])).resolve()
+          os.chmod(private,0o700);tempfile.tempdir=str(private)
+          real_popen=subprocess.Popen;armed=None;procs=[];negative=0
+          def need(ok,msg):
+              if not ok:raise PermissionError(msg)
+          def check_call(args,kw):
+              need(type(args)is tuple and len(args)==1 and set(kw)=={"cwd","stdin","stdout","stderr","env","close_fds","bufsize"},"no alternate subprocess signature")
+              av=args[0];need(type(av)is list and len(av)==6 and all(type(x)is str for x in av),"fixed worker argv")
+              need(av[:4]==[sys.executable,"-I","-B",str(worker)] and type(kw["close_fds"]) is bool and kw["close_fds"] is True and type(kw["bufsize"]) is int and kw["bufsize"]==0,"isolation flags")
+              need(kw["stdin"]==subprocess.PIPE and kw["stdout"]==subprocess.PIPE and kw["stderr"]==subprocess.DEVNULL,"private pipes only")
+              # Only these known native three-arm synthetic work/inputs/closure roots are executable.
+              src,case=map(pathlib.Path,av[4:]);wd=pathlib.Path(kw["cwd"])
+              need(all(p.is_absolute() and p==p.resolve(strict=True) and p.is_dir() for p in (src,case,wd)),"canonical input paths")
+              need(src.parent==private and re.fullmatch(r"rq1-ipc-source-[a-zA-Z0-9_-]+",src.name) and wd.parent.parent==private and re.fullmatch(r"rq1-ipc-fake-[a-zA-Z0-9_-]+",wd.parent.name) and wd.name in ("A0","K0","KC-parent"),"worker temp scope")
+              need(case==wd.parent/"invented"/"boutique"/"synthetic"/"90123456" and kw["env"]=={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8","HOME":str(wd)},"case or environment scope")
+              for tree,allowed in ((src,set(pins)),(case,{"metadata.json","tool_cache.json","raw_data/logs.json"})):
+                  rows=list(tree.rglob("*"));need(not any(p.is_symlink() for p in rows) and {p.relative_to(tree).as_posix() for p in rows if p.is_file()}==allowed,"unapproved materialized closure or fixture")
+              for k,(_,n,h) in pins.items():
+                  b=(src/k).read_bytes();need(len(b)==n and hashlib.sha256(b).hexdigest()==h,"changed native source")
+              need(hashlib.sha256(worker.read_bytes()).hexdigest()=="eca932166a9b0220c38f258747d69e598c81e0fe9109e17f1b1cae900bd6f0aa","changed worker entry")
+              return (sys.executable,list(av),str(wd),dict(kw["env"]))
+          def limited(*args,**kw):
+              global armed
+              need(armed is None and len(procs)<29,"unexpected or nested launch")
+              valid=check_call(args,kw)
+              global negative
+              if not procs:
+                  av=args[0]
+                  for argv,opts in [(av[:3]+[sys.executable]+av[4:],kw),(av[:1]+["-c","pass"]+av[3:],kw),(av[:4]+[str(root),av[5]],kw),
+                      (av[:5]+[str(root)],kw),(av,kw|{"env":kw["env"]|{"PYTHONPATH":str(root)}}),(av,kw|{"shell":True}),
+                      (av,kw|{"close_fds":False}),(av,kw|{"pass_fds":(3,)}),(av,kw|{"preexec_fn":lambda:None}),
+                      (av,kw|{"cwd":private}),(av,kw|{"stderr":subprocess.PIPE})]:
+                      try:check_call((argv,),opts)
+                      except (PermissionError,FileNotFoundError):negative+=1
+                      else:raise RuntimeError("negative executable boundary accepted")
+                  try:sys.audit("subprocess.Popen",*valid)
+                  except PermissionError:negative+=1
+                  else:raise RuntimeError("direct subprocess without per-call scope accepted")
+              armed=valid
+              try:
+                  proc=real_popen(*args,**kw);procs.append(proc);return proc
+              finally:armed=None
+          def deny(event,args):
+              if event=="subprocess.Popen":
+                  exe,av,cwd,env=args
+                  need(armed is not None and (exe,av,os.fspath(cwd),env)==armed,"unqualified Popen");return
+              if event=="socket.__new__" and args[1] in (2,10):
+                  # Permit only the frozen verifier to *attempt* its explicit socket EPERM probe.
+                  # Raising a Python error here would fake the kernel result. All connect/send remain denied,
+                  # and on a failed kernel cutoff the test aborts before it can issue an SDK request.
+                  frame=sys._getframe(1);probe=False
+                  while frame is not None:
+                      if frame.f_code.co_filename==str(worker) and frame.f_code.co_name=="lock_science":
+                          probe=True;break
+                      frame=frame.f_back
+                  need(probe,"no Internet socket creation except trusted kernel-negative probe")
+                  return
+              if event.startswith(("socket.connect","socket.getaddrinfo","socket.sendto","socket.sendmsg","socket.bind","os.exec","os.system","os.spawn","os.posix_spawn","os.fork","os.startfile")):raise PermissionError("forbidden launch or network in test")
+              if event=="open" and isinstance(args[0],(str,bytes,os.PathLike)):
+                  path=pathlib.Path(os.fsdecode(args[0])).resolve()
+                  if path.is_relative_to(root/"benchmark") or path.is_relative_to(root/"process-label") or path.suffix.lower() in {".xz",".tar",".gpg",".zip"} or path.name=="journal.json":
+                      raise PermissionError("unapproved CI data")
+          sys.addaudithook(deny);subprocess.Popen=limited
+          # The only exception to the general spawn denial is the verified worker launch above.
+          # True libseccomp loads are exercised by the full suite in the parent and every child.
+          sys.path.insert(0,str(pkg))
+          import test_ipc
+          runs=[];factory=test_ipc.configure
+          def track(*args,**kwargs):
+              ret=factory(*args,**kwargs);runs.append((ret[0],ret[2]));return ret
+          test_ipc.configure=track
+          suite=unittest.defaultTestLoader.loadTestsFromModule(test_ipc)
+          result=unittest.TextTestRunner(verbosity=2).run(suite)
+          need(result.testsRun==6 and not result.skipped and result.wasSuccessful(),"offline IPC source tests incomplete")
+          need(negative==12 and len(procs)==29 and all(p.poll() is not None for p in procs) and len(runs)==17,"incorrect child/batch proof")
+          need(sum(len(s.reaped) for s,_ in runs)==29 and sum(len(w) for _,w in runs)==44,"worker and mock HTTP counts")
+          print("12 invalid launch profiles rejected without spawning.")
+          print("6 IPC test methods passed; 17 synthetic batches, 29 exact child processes launched and reaped, 44 synthetic Guard-to-MockTransport requests plus 4 official golden mock requests. No external provider.")
+          PY
