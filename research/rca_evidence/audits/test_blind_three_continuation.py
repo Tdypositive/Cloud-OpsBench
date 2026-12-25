@@ -84,3 +84,14 @@ class Continuation(unittest.TestCase):
             for opening, events in (("other", [event]), ("old", [{}]), ("old", [])):
                 with self.assertRaises(Denied):
                     archive(p, "test", opening, events)
+
+    def test_intervals_exclude_open_holds(self):
+        from blind_three_timing import elapsed
+        slots = mock_panel()
+        events = [(dict(kind="claim", approval=dict(slots=[s[3] for s in slots])), 0)]
+        for i, (name, t) in enumerate([("reserve", 1), ("settle", 7), ("reserve", 9)]):
+            events.append((dict(index=i//2, kind=name, request=slots[i//2][3]), t))
+        self.assertEqual(elapsed(slots, events), [("A", 6), ("B", None)])
+        events[2] = events[2][0], 0
+        with self.assertRaises(Denied):
+            elapsed(slots, events)

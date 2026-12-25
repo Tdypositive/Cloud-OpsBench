@@ -80,7 +80,7 @@ def read_batch(tmp, act, doc, slots, phase):
     return reconcile(slots, a, events, run, raw)
 
 
-def main():
+def main(supplement=None):
     tmp = Path(os.environ["RUNNER_TEMP"])
     slots, _, _ = inputs(tmp/"saved.tar.gz")
     act, doc, balance = ledger()
@@ -108,6 +108,8 @@ def main():
          "Prior results changed")
     for name, value in {**analyze(slots, old+new, judge), **combine(slots, old, new, grades)}.items():
         print("AUDIT68", name, dump(value))
+    if supplement is not None:
+        supplement(slots, old+new, judge)
 
 
 if __name__ == "__main__":
