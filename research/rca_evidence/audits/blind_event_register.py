@@ -116,7 +116,7 @@ def simulate(doc, cut, act, a, plan, payloads, fail_at=None):
             if fail_at is None:
                 raise
     after = fold(store.versions[store.head], cut, SELECT, act["opening_sha256"])
-    expected = fail_at or COUNT
+    expected = fail_at or len(payloads)
     held = RESERVE if fail_at else 0
     need(sent == a["slots"][:expected] and after["open_new"]-before["open_new"] == held
          and after["new_debit"]-before["new_debit"] == held + (expected-int(bool(fail_at)))*250,
@@ -125,13 +125,17 @@ def simulate(doc, cut, act, a, plan, payloads, fail_at=None):
 
 
 def register():
+    stage(inputs, documents, 59)
+
+
+def stage(builder, make_documents, phase):
     tmp = Path(os.environ["RUNNER_TEMP"])
     revision = os.environ["GITHUB_SHA"]
     need(os.environ["GITHUB_REF"] == "refs/heads/"+SELECT and os.environ["GITHUB_RUN_ATTEMPT"] == "1"
          and subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() == revision,
          "Wrong staging context")
     password = os.environ.pop("PASS").encode() + b"\n"
-    _, _, payloads = inputs(tmp/"saved.tar.gz")
+    _, _, payloads = builder(tmp/"saved.tar.gz")
     raw = canonical(dict(schema="new-v2-fixed-input", owner=SELECT, payloads=payloads))
     plain, sealed = tmp/"new-views.json", tmp/"new-views.gpg"
     plain.write_bytes(raw)
@@ -143,7 +147,7 @@ def register():
         need(recovered == raw, "Encrypted input verification failed")
     finally:
         plain.unlink(missing_ok=True)
-    authority, plan, a, reg = documents(payloads, revision, sha256(sealed.read_bytes()).hexdigest())
+    authority, plan, a, reg = make_documents(payloads, revision, sha256(sealed.read_bytes()).hexdigest())
     home = Path(paths(SELECT))
     act, cut, doc = [json.loads((home/(name+".json")).read_bytes())
                      for name in ("activation", "opening", "journal")]
@@ -162,7 +166,7 @@ def register():
         with dest.open("xb") as output:
             output.write(value)
     (home/"activation.json").write_bytes(canonical(act))
-    print("REGISTER59", pid, digest(a), COUNT, LIMIT)
+    print("REGISTER"+str(phase), pid, digest(a), len(payloads), a["batch_cap"])
 
 
 if __name__ == "__main__":
