@@ -56,6 +56,26 @@ def locations(record, row, obj):
                 mentions=sources, direct=directed, typed=bool(obj.partition("/")[2]))
 
 
+def path_data(record, row):
+    path, _, n, *_ = record
+    steps = [s for s in read(path)["steps"][:n-1] if s["action_type"]=="tool"]
+    out, keys = [], []
+    for step, t in zip(steps, row["timeline"], strict=True):
+        raw = step.get("observation") or ""
+        keys.append((step["action_name"],dump(step["action_input"]),digest(raw)))
+        out.append(dict(tool=t["tool"], resource=t["resource"], status=t["status"],
+                        failed_create=t["status"]=="observed" and "FailedCreate" in raw,
+                        quota_text=t["status"]=="observed" and bool(re.search(r"exceeded quota|quota exceeded",raw,re.I))))
+    return out, keys
+
+
+def split_point(a,b):
+    for i,(x,y) in enumerate(zip(a,b),1):
+        if x!=y:
+            return dict(step=i, change="tool" if x[0]!=y[0] else "arguments" if x[1]!=y[1] else "return")
+    return dict(step=min(len(a),len(b))+1, change="length" if len(a)!=len(b) else "identical")
+
+
 def main():
     with TemporaryDirectory() as d, redirect_stdout(StringIO()):
         flow, records = stage(Path(d))
@@ -79,18 +99,23 @@ def main():
             need(row["binding"]=="exact_receipt", "Unconfirmed origin")
             lead = row["draft"][0]
             wrong, right = [locations(rec,row,p["fault_object"]) for p in (lead,gt)]
+            chain, keys = path_data(rec,row)
             other = []
             for alt,r in zip(records,rows,strict=True):
                 if r is row or r["case"]!=case:
                     continue
                 p = r["draft"][0]
-                other.append(dict(first_object=bool(grade(p)["CA"]),first_joint=bool(grade(p)["JRA"]),
+                route, altkeys = path_data(alt,r)
+                points = describe(r,grade)[2]["steps"]
+                other.append(dict(route=route, divergence=split_point(keys,altkeys),
+                                  first_truth=next((t["n"] for t in points if t["joint"]),None),
+                                  first_object=bool(grade(p)["CA"]),first_joint=bool(grade(p)["JRA"]),
                                   final_joint=bool(r["final"] and grade(r["final"])["JRA"]),
                                   trace=locations(alt,r,gt["fault_object"]),
                                   tools=[s["tool"] for s in r["timeline"]]))
             counts.update(dict(n=1, mentioned=int(bool(right["mentions"])),direct=int(bool(right["direct"])),
                                sibling=int(bool(other)), sibling_correct=int(any(x["first_joint"] for x in other))))
-            result.append(dict(expected=right, lead=wrong, expected_family=family(gt["root_cause"]),
+            result.append(dict(route=chain, quota=gt["root_cause"] in validators.QUOTA_CAUSES, expected=right, lead=wrong, expected_family=family(gt["root_cause"]),
                                lead_family=family(lead["root_cause"]), siblings=other))
     print("AUDIT71 follow",dump(counts))
     for i,item in enumerate(result,1):
