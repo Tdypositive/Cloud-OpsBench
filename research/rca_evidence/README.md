@@ -13,6 +13,7 @@
 | 事件是否改变首选，回答引用了哪条证据 | [第五十八阶段历史回答复算](BLIND_EVENT_ATTRIBUTION.md) |
 | 较早事件是否提供额外信息 | [第五十九阶段真实盲评](BLIND_EVENT_RESULTS.md) |
 | 相同输入会改选吗，交换顺序后能复现吗 | [第六十阶段交叉复测](BLIND_EVENT_REPEAT_RESULTS.md) |
+| 重复纠正和退化有什么区别，三个引用位置是否够用 | [第六十一阶段证据复盘](BLIND_EVENT_MECHANISMS.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
