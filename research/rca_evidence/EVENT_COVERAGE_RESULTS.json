@@ -1,0 +1,813 @@
+{
+  "phase": 63,
+  "plan_commit": "74b28f8c35e5b14e6b470e72fa8e06a5d6c9a861",
+  "main_commit": "8d03a5a744f2326d147d3cdf7a02d269d6765bb3",
+  "run": 51793096297,
+  "main_array_fields": [
+    "items",
+    "distinct_cases",
+    "distinct_root_causes",
+    "largest_root_cause_case_count"
+  ],
+  "main": {
+    "frozen": {
+      "cases": 87,
+      "model_calls": 0,
+      "sha256": "6588060fcb5ba95ef088b9127e9709c09d17a623873754d55f954d895b1c57cc",
+      "unlinked": 5
+    },
+    "additional_nodes": {
+      "empty": [
+        27,
+        8,
+        3,
+        5
+      ]
+    },
+    "after_gate": {
+      "accepted": [
+        46,
+        37,
+        14,
+        7
+      ],
+      "no_offer": [
+        47,
+        35,
+        19,
+        6
+      ],
+      "offered": [
+        10,
+        9,
+        3,
+        4
+      ]
+    },
+    "after_inventory": {
+      "available": [
+        46,
+        39,
+        9,
+        10
+      ],
+      "inventory_unbound": [
+        57,
+        41,
+        21,
+        5
+      ]
+    },
+    "after_target_cells": {
+      "joint/empty": [
+        5,
+        4,
+        1,
+        4
+      ],
+      "joint/toward_disabled": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "over_capacity/empty": [
+        2,
+        2,
+        1,
+        2
+      ]
+    },
+    "after_target_cells_overall": {
+      "eligible": [
+        10,
+        9,
+        3,
+        4
+      ],
+      "outside": [
+        6,
+        5,
+        3,
+        2
+      ]
+    },
+    "after_target_flow": {
+      "eligible": [
+        10,
+        9,
+        3,
+        4
+      ]
+    },
+    "after_target_raw": {
+      "empty": [
+        7,
+        6,
+        2,
+        4
+      ],
+      "toward_disabled": [
+        3,
+        3,
+        1,
+        3
+      ]
+    },
+    "after_wide_cells": {
+      "joint/empty": [
+        39,
+        9,
+        1,
+        9
+      ],
+      "joint/single": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "joint/toward_disabled": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "joint/toward_enabled": [
+        5,
+        3,
+        1,
+        3
+      ],
+      "not_joint/empty": [
+        75,
+        21,
+        6,
+        7
+      ],
+      "not_joint/toward_enabled": [
+        2,
+        1,
+        1,
+        1
+      ],
+      "over_capacity/empty": [
+        8,
+        2,
+        1,
+        2
+      ]
+    },
+    "after_wide_cells_overall": {
+      "eligible": [
+        135,
+        35,
+        7,
+        10
+      ],
+      "outside": [
+        121,
+        31,
+        7,
+        8
+      ]
+    },
+    "after_wide_flow": {
+      "eligible": [
+        135,
+        35,
+        7,
+        10
+      ],
+      "format_excluded": [
+        12,
+        5,
+        4,
+        2
+      ],
+      "unusable_history": [
+        12,
+        6,
+        4,
+        3
+      ]
+    },
+    "after_wide_raw": {
+      "empty": [
+        134,
+        36,
+        8,
+        10
+      ],
+      "order_unknown": [
+        12,
+        6,
+        4,
+        3
+      ],
+      "single": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "toward_disabled": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "toward_enabled": [
+        7,
+        4,
+        2,
+        3
+      ]
+    },
+    "cohort": {
+      "outside": [
+        77,
+        77,
+        28,
+        8
+      ],
+      "panel": [
+        10,
+        10,
+        2,
+        7
+      ]
+    },
+    "draft": {
+      "missing": [
+        4,
+        4,
+        3,
+        2
+      ],
+      "present": [
+        103,
+        79,
+        28,
+        10
+      ]
+    },
+    "extra_reads": {
+      "0": [
+        12,
+        8,
+        4,
+        4
+      ],
+      "1": [
+        29,
+        28,
+        9,
+        10
+      ],
+      "2": [
+        36,
+        26,
+        15,
+        6
+      ],
+      "3": [
+        11,
+        11,
+        9,
+        2
+      ],
+      "4": [
+        12,
+        10,
+        7,
+        4
+      ],
+      "5": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "7": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "8": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "first_gate": {
+      "accepted": [
+        9,
+        5,
+        2,
+        3
+      ],
+      "no_offer": [
+        94,
+        74,
+        28,
+        10
+      ]
+    },
+    "first_inventory": {
+      "available": [
+        43,
+        37,
+        9,
+        10
+      ],
+      "inventory_unbound": [
+        60,
+        44,
+        23,
+        5
+      ]
+    },
+    "first_wide_cells": {
+      "no_scope/empty": [
+        133,
+        31,
+        7,
+        10
+      ],
+      "no_scope/single": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "no_scope/toward_disabled": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "no_scope/toward_enabled": [
+        7,
+        4,
+        2,
+        3
+      ]
+    },
+    "first_wide_cells_overall": {
+      "eligible": [
+        146,
+        34,
+        8,
+        10
+      ],
+      "outside": [
+        132,
+        30,
+        8,
+        8
+      ]
+    },
+    "first_wide_flow": {
+      "eligible": [
+        146,
+        34,
+        8,
+        10
+      ],
+      "format_excluded": [
+        15,
+        4,
+        3,
+        2
+      ],
+      "unusable_history": [
+        11,
+        6,
+        4,
+        3
+      ]
+    },
+    "first_wide_raw": {
+      "empty": [
+        148,
+        34,
+        8,
+        10
+      ],
+      "order_unknown": [
+        11,
+        6,
+        4,
+        3
+      ],
+      "single": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "toward_disabled": [
+        3,
+        3,
+        1,
+        3
+      ],
+      "toward_enabled": [
+        7,
+        4,
+        2,
+        3
+      ]
+    },
+    "history": {
+      "linked": [
+        107,
+        81,
+        28,
+        10
+      ]
+    },
+    "inventory_format": {
+      "dict": [
+        87,
+        87,
+        28,
+        11
+      ]
+    },
+    "mechanisms": {
+      "all": [
+        87,
+        87,
+        28,
+        11
+      ]
+    },
+    "nodes": {
+      "empty": [
+        304,
+        80,
+        28,
+        11
+      ],
+      "order_unknown": [
+        13,
+        11,
+        4,
+        6
+      ],
+      "single": [
+        11,
+        11,
+        2,
+        7
+      ],
+      "toward_disabled": [
+        8,
+        8,
+        1,
+        8
+      ],
+      "toward_enabled": [
+        12,
+        9,
+        2,
+        8
+      ]
+    },
+    "original": {
+      "empty": [
+        4,
+        3,
+        1,
+        3
+      ],
+      "toward_disabled": [
+        12,
+        7,
+        1,
+        7
+      ]
+    },
+    "original_overall": {
+      "eligible": [
+        16,
+        10,
+        2,
+        7
+      ]
+    },
+    "outside_after_target_cells": {
+      "joint/empty": [
+        3,
+        2,
+        1,
+        2
+      ],
+      "joint/toward_disabled": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "over_capacity/empty": [
+        2,
+        2,
+        1,
+        2
+      ]
+    },
+    "outside_after_target_raw": {
+      "empty": [
+        5,
+        4,
+        2,
+        2
+      ],
+      "toward_disabled": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "outside_after_wide_cells": {
+      "joint/empty": [
+        32,
+        7,
+        1,
+        7
+      ],
+      "joint/single": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "joint/toward_disabled": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "joint/toward_enabled": [
+        2,
+        1,
+        1,
+        1
+      ],
+      "not_joint/empty": [
+        75,
+        21,
+        6,
+        7
+      ],
+      "not_joint/toward_enabled": [
+        2,
+        1,
+        1,
+        1
+      ],
+      "over_capacity/empty": [
+        8,
+        2,
+        1,
+        2
+      ]
+    },
+    "outside_after_wide_raw": {
+      "empty": [
+        127,
+        34,
+        8,
+        8
+      ],
+      "order_unknown": [
+        10,
+        4,
+        2,
+        3
+      ],
+      "single": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "toward_disabled": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "toward_enabled": [
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    "outside_first_wide_cells": {
+      "no_scope/empty": [
+        126,
+        29,
+        7,
+        8
+      ],
+      "no_scope/single": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "no_scope/toward_disabled": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "no_scope/toward_enabled": [
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    "outside_first_wide_raw": {
+      "empty": [
+        141,
+        32,
+        8,
+        8
+      ],
+      "order_unknown": [
+        9,
+        4,
+        2,
+        3
+      ],
+      "single": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "toward_disabled": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "toward_enabled": [
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    "outside_nodes": {
+      "empty": [
+        292,
+        76,
+        27,
+        8
+      ],
+      "order_unknown": [
+        6,
+        4,
+        2,
+        3
+      ],
+      "single": [
+        5,
+        5,
+        2,
+        4
+      ],
+      "toward_disabled": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "toward_enabled": [
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    "overlap": {
+      "after_target_cells": 4,
+      "after_wide_cells": 4,
+      "first_wide_cells": 0,
+      "outside_after_target_cells": 0,
+      "outside_after_wide_cells": 0,
+      "outside_first_wide_cells": 0
+    },
+    "snapshots": {
+      "inventory": [
+        87,
+        87,
+        28,
+        11
+      ],
+      "no_valid_order": [
+        78,
+        78,
+        27,
+        11
+      ]
+    },
+    "trace": {
+      "without_node_read": [
+        107,
+        81,
+        28,
+        10
+      ]
+    },
+    "unique_prompts": {
+      "after_target_cells": 10,
+      "after_wide_cells": 135,
+      "first_wide_cells": 146,
+      "original": 16,
+      "outside_after_target_cells": 6,
+      "outside_after_wide_cells": 121,
+      "outside_first_wide_cells": 132
+    }
+  },
+  "derived": {
+    "additional_reads": 202,
+    "node_observations": 348,
+    "both_directions_cases": 8
+  },
+  "posthoc": {
+    "commit": "e70faf30530ae591c8dfcd00608e5e30ddc764cb",
+    "run": 51793421627,
+    "by_item_fields": [
+      "items",
+      "distinct_cases"
+    ],
+    "by_item": {
+      "binding_other_node": [
+        13,
+        7
+      ],
+      "binding_same_node": [
+        12,
+        7
+      ],
+      "binding_unknown": [
+        27,
+        10
+      ],
+      "other_empty": [
+        13,
+        4
+      ],
+      "other_order_unknown": [
+        12,
+        7
+      ],
+      "other_single": [
+        10,
+        6
+      ],
+      "other_toward_enabled": [
+        13,
+        7
+      ],
+      "prefix_other_enabled_given_toward_disabled": [
+        12,
+        7
+      ],
+      "prefixes": [
+        16,
+        10
+      ],
+      "relabel_rejected": [
+        13,
+        7
+      ],
+      "target_empty": [
+        4,
+        3
+      ],
+      "target_toward_disabled": [
+        12,
+        7
+      ]
+    },
+    "plan": {
+      "labels_read": 0,
+      "model_calls": 0,
+      "sha256": "ab2bf35b372e0b7039669d3fa1c4bd644c38e73e40183997a7ad1b17a0fe484f",
+      "unique": 52,
+      "usable": 52
+    }
+  }
+}
