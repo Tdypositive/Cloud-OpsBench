@@ -1,0 +1,175 @@
+{
+  "phase": 59,
+  "benchmark": "Cloud-OpsBench",
+  "scope": "fixed-candidate development comparison",
+  "model": "qwen3.8-flash",
+  "batch_cap": 3000000,
+  "input_plan": "cac5c21909b03ce6da25bfe85e1d3b8c272d6c76e6848a21248209198869cff3",
+  "plan": "7c440b8221a32a194e6a2becbfcd9224f26d2f4c8cd6399bc9c4ac5fdea0d6ef",
+  "authorization_revision": "fdde49b59f525dae636def2e91611360c998eede",
+  "registration": "f7cdd784ccf9504ec6e286244e53c7b28407858e",
+  "preflight": 51645223185,
+  "run": 51645376056,
+  "journal_commit": "7c235cc4c4a01d333a49248f9b615073f0621300",
+  "archive_zip": "sha256:3e1d206c6932ddb7b5f0cd8e7477b89b43f8661e28fcb9c4fc217569632b851b",
+  "scoring": [
+    51757784435,
+    51758010914
+  ],
+  "journal_checks": {
+    "ordered": true,
+    "serial": true,
+    "peak": 2101055,
+    "spent": 745471,
+    "unique": 28
+  },
+  "results": {
+    "accounting": {
+      "held_tokens": 0,
+      "reserved": 28,
+      "saved": 28,
+      "settled": 28,
+      "settled_tokens": 745471,
+      "unreserved": 0
+    },
+    "posthoc": {
+      "fewer_tokens": 9,
+      "first_minus_second_case": 0.35714285714285715,
+      "first_right": 9,
+      "full_case_accuracy": 0.5714285714285714,
+      "largest_increase": 9291,
+      "largest_saving": 21102,
+      "leave_case_total_max": -20606,
+      "leave_case_total_min": -59722,
+      "more_tokens": 3,
+      "provider_case_mean_delta": -2609.3571428571427,
+      "provider_delta": -45814,
+      "provider_median_delta": -4585.5,
+      "reduced_case_accuracy": 0.5,
+      "repeated_cases": 5,
+      "second_right": 5,
+      "within_case_reversal": 1
+    },
+    "arms": {
+      "control": {
+        "right": 4
+      },
+      "full": {
+        "right": 7,
+        "wrong": 5
+      },
+      "reduced": {
+        "right": 7,
+        "wrong": 5
+      }
+    },
+    "costs": {
+      "control": {
+        "completion": 6276,
+        "ledger": 24090,
+        "prompt": 11776,
+        "provider": 18052
+      },
+      "full": {
+        "completion": 136937,
+        "ledger": 314487,
+        "prompt": 41364,
+        "provider": 178301
+      },
+      "reduced": {
+        "completion": 183427,
+        "ledger": 406894,
+        "prompt": 40688,
+        "provider": 224115
+      }
+    },
+    "cases": {
+      "control_planned": 3,
+      "control_received": 3,
+      "control_valid": 3,
+      "full_planned": 7,
+      "full_received": 7,
+      "full_valid": 7,
+      "reduced_planned": 7,
+      "reduced_received": 7,
+      "reduced_valid": 7
+    },
+    "paired": {
+      "best": 0.07142857142857142,
+      "better": 3,
+      "case_delta": 0.07142857142857142,
+      "cases": 7,
+      "leave_max": 0.25,
+      "leave_min": -0.08333333333333333,
+      "matched": 12,
+      "matched_cases": 7,
+      "planned": 12,
+      "tied": 2,
+      "worse": 2,
+      "worst": 0.07142857142857142
+    },
+    "transitions": {
+      "right_to_right": 3,
+      "right_to_wrong": 4,
+      "wrong_to_right": 4,
+      "wrong_to_wrong": 1
+    },
+    "choice_change": {
+      "both_wrong_to_wrong": 1,
+      "mechanism_right_to_wrong": 2,
+      "mechanism_wrong_to_right": 3,
+      "object_right_to_wrong": 2,
+      "object_wrong_to_right": 1,
+      "same_right_to_right": 3
+    },
+    "citations": {
+      "control": {
+        "no_pair_right": 4
+      },
+      "full": {
+        "later_only_right": 4,
+        "later_only_wrong": 3,
+        "outside_section_right": 3,
+        "outside_section_wrong": 2
+      },
+      "reduced": {
+        "later_only_right": 4,
+        "later_only_wrong": 1,
+        "outside_section_right": 3,
+        "outside_section_wrong": 4
+      }
+    },
+    "paired_citations": {
+      "later_only_to_later_only_right_to_right": 2,
+      "later_only_to_later_only_right_to_wrong": 1,
+      "later_only_to_outside_section_right_to_wrong": 1,
+      "later_only_to_outside_section_wrong_to_right": 1,
+      "outside_section_to_later_only_right_to_wrong": 1,
+      "outside_section_to_later_only_wrong_to_right": 2,
+      "outside_section_to_later_only_wrong_to_wrong": 1,
+      "outside_section_to_outside_section_right_to_right": 1,
+      "outside_section_to_outside_section_right_to_wrong": 1,
+      "outside_section_to_outside_section_wrong_to_right": 1
+    },
+    "order": {
+      "full_first": {
+        "right_to_right": 2,
+        "right_to_wrong": 1,
+        "wrong_to_right": 3,
+        "wrong_to_wrong": 1
+      },
+      "reduced_first": {
+        "right_to_right": 1,
+        "right_to_wrong": 3,
+        "wrong_to_right": 1
+      }
+    },
+    "usage": {
+      "charged": 745471,
+      "missing": 0,
+      "planned": 28,
+      "provider_tokens": 420468,
+      "received": 28
+    }
+  }
+}

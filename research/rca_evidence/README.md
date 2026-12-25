@@ -11,7 +11,7 @@
 | 当前进度与下一步验收 | [研究路线](RESEARCH_ROADMAP.md) |
 | 查询是否重复，证据是否送达，精简提示能省多少 | [第五十七阶段开发回放](CDEA_DELIVERY_RESULTS.md) |
 | 事件是否改变首选，回答引用了哪条证据 | [第五十八阶段历史回答复算](BLIND_EVENT_ATTRIBUTION.md) |
-| 较早事件是否提供额外信息 | [第五十九阶段输入预检](BLIND_EVENT_PREVIEW.md) |
+| 较早事件是否提供额外信息 | [第五十九阶段真实盲评](BLIND_EVENT_RESULTS.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
