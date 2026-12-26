@@ -51,7 +51,8 @@ def request_id(run,pid,index,slot,study,prompt,arm):
     return digest([SELECT,run,pid,slot,index,payload])
 
 
-def check_run(out, home, pid, run):
+def check_run(out, home, pid, run, *, phase=79):
+    need(phase in (79, 81), "Unexpected native study")
     def read(key):
         return n.read(home/(key+".json"))
     act,opening,doc=map(read,("activation","opening","journal"))
@@ -59,9 +60,10 @@ def check_run(out, home, pid, run):
     a,plan=read("approvals/"+pid),read("plans/"+pid)
     study=n.read(out/"frozen-native-plan.json")
     need(approval(a,SELECT,pid)==act["authorized_plans"][pid]["approval_sha256"]
-         and digest(plan)==a["plan_document_sha256"] and plan["phase"]==79
+         and digest(plan)==a["plan_document_sha256"] and plan["phase"]==phase
          and plan["study"]==study and study["plan_id"]==a["study_id"]
-         and study["shared_output_protocol"] and study["quiet_placement"]
+         and study["shared_output_protocol"] and bool(study.get("quiet_placement"))==(phase==79)
+         and bool(study.get("gap_guidance"))==(phase==81)
          and not study.get("retain_after_symptom") and not study["qwen"],"Study mismatch")
     limit,seq,slots=native_spec(n,n.ROOT,study)
     need(slots==a["slots"] and len(slots)==a["calls"]==320,"Assignment mismatch")
