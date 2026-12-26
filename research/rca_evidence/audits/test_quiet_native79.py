@@ -28,7 +28,8 @@ class NativeTraceTest(unittest.TestCase):
     def test_request_identity(self):
         settings=dict(model="fixture",temperature=0,settings=dict(diagnostic_tokens=4096))
         def key(i,p):
-            return request_id("1","x",i,"s",settings,p)
+            return request_id("1","x",i,"s",settings,p,"native_cdea")
+        self.assertNotEqual(key(4,"before"),request_id("1","x",4,"s",settings,"before","native_baseline"))
         self.assertNotEqual(key(4,"before"),key(4,"after"))
         self.assertNotEqual(key(4,"before"),key(5,"before"))
 

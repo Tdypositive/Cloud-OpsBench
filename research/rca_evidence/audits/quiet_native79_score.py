@@ -43,9 +43,11 @@ def unpack(file, directory):
     return directory/"v2-run"
 
 
-def request_id(run,pid,index,slot,study,prompt):
+def request_id(run,pid,index,slot,study,prompt,arm):
+    # Original run.py builds a float. The treatment passes the stored number unchanged.
+    temperature=float(study["temperature"]) if arm=="native_baseline" else study["temperature"]
     payload=dict(model=study["model"],messages=[dict(role="user",content=prompt)],
-                 temperature=study["temperature"],max_tokens=study["settings"]["diagnostic_tokens"])
+                 temperature=temperature,max_tokens=study["settings"]["diagnostic_tokens"])
     return digest([SELECT,run,pid,slot,index,payload])
 
 
@@ -87,7 +89,7 @@ def check_run(out, home, pid, run):
                  and billed_tokens(call["usage"])==e["debit"],"Receipt mismatch")
             need(step["prompt"]==call["prompt"] and step["raw_model_output"]==call["text"]
                  and step["prompt"].endswith(REMINDER) and hold["slot"]==slots[index]
-                 and hold["request"]==e["request"]==request_id(run,pid,index,slots[index],study,step["prompt"]),
+                 and hold["request"]==e["request"]==request_id(run,pid,index,slots[index],study,step["prompt"],arm),
                  "Request identity")
             bound.add(index)
             cost+=e["debit"]

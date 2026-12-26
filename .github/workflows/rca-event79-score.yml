@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   score:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'dd4c66e9f2e2fb7d77479dbe8a3f5cc5dd44c505'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'c3f51d3976e82f59dec86e8d86e01c5f3d02710c'
     timeout-minutes: 20
     runs-on: ubuntu-24.04
     env:
