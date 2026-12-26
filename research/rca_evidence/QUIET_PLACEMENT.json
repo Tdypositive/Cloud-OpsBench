@@ -1,0 +1,414 @@
+{
+  "branch": "research/rca-selective-intervention-2026-12-17",
+  "historical_replay": {
+    "all": {
+      "cases": 96,
+      "deliveries": 13,
+      "original_correct": 113,
+      "reads": 40,
+      "traces": 139,
+      "transitions": {
+        "no_pair": 7,
+        "toward_disabled": 13
+      }
+    },
+    "delivered": {
+      "cases": 8,
+      "deliveries": 13,
+      "original_correct": 2,
+      "reads": 26,
+      "traces": 13,
+      "transitions": {
+        "toward_disabled": 13
+      }
+    },
+    "no_read": {
+      "cases": 83,
+      "deliveries": 0,
+      "original_correct": 104,
+      "reads": 0,
+      "traces": 119,
+      "transitions": {}
+    },
+    "posthoc_affected_mechanisms": {
+      "node_cordon_mismatch": 13,
+      "taint_toleration_mismatch": 7
+    },
+    "silent_after_read": {
+      "cases": 5,
+      "deliveries": 0,
+      "original_correct": 7,
+      "reads": 14,
+      "traces": 7,
+      "transitions": {
+        "no_pair": 7
+      }
+    }
+  },
+  "ordering": {
+    "boutique/scheduling/105": {
+      "first_notice": null,
+      "first_output_difference": 1,
+      "same_prior_outputs": false,
+      "same_prompt_before_insertion": false
+    },
+    "boutique/scheduling/16": {
+      "first_notice": 4,
+      "first_output_difference": 1,
+      "same_prior_outputs": false,
+      "same_prompt_before_insertion": false
+    },
+    "boutique/scheduling/83": {
+      "first_notice": null,
+      "first_output_difference": 1,
+      "same_prior_outputs": false,
+      "same_prompt_before_insertion": false
+    },
+    "boutique/scheduling/9": {
+      "first_notice": 5,
+      "first_output_difference": 1,
+      "same_prior_outputs": false,
+      "same_prompt_before_insertion": false
+    }
+  },
+  "plan": "7b670dbfdb2acd80f6d67dd2caf7ebd0b118f7b1034f5e301f40450707d5bb59",
+  "prompt_comparison": {
+    "boutique/scheduling/105": {
+      "common": 1,
+      "event_bytes": 0,
+      "full_match_without_excerpt": false,
+      "tools_same": true,
+      "without_excerpt": 1
+    },
+    "boutique/scheduling/16": {
+      "common": 1,
+      "event_bytes": 966,
+      "full_match_without_excerpt": false,
+      "tools_same": true,
+      "without_excerpt": 1
+    },
+    "boutique/scheduling/83": {
+      "common": 1,
+      "event_bytes": 0,
+      "full_match_without_excerpt": false,
+      "tools_same": true,
+      "without_excerpt": 1
+    },
+    "boutique/scheduling/9": {
+      "common": 1,
+      "event_bytes": 967,
+      "full_match_without_excerpt": false,
+      "tools_same": true,
+      "without_excerpt": 1
+    }
+  },
+  "registration": "a951c894a35e7804e2bc59c381725044a1c585c6",
+  "release": "f0d3040d055e7d5ccd5b120131b81fdb07f4b8fa",
+  "results": [
+    {
+      "CA": 1,
+      "ECR": 1,
+      "EOC": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 1,
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "auto": 0,
+      "calls": 5,
+      "case": "boutique/scheduling/105",
+      "debit": 39660,
+      "events": [],
+      "explicit_refs": 0,
+      "first_correct_rank": 1,
+      "input": 32739,
+      "invalid_actions": 0,
+      "mechanism": "node_selector_mismatch",
+      "output": 3756,
+      "states_mentioned": 0,
+      "status": "accept",
+      "tokens": 36495,
+      "tools": 3,
+      "visible": []
+    },
+    {
+      "CA": 1,
+      "ECR": 1,
+      "EOC": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 1,
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "auto": 0,
+      "calls": 5,
+      "case": "boutique/scheduling/105",
+      "debit": 36507,
+      "events": [],
+      "explicit_refs": 0,
+      "first_correct_rank": 1,
+      "input": 32909,
+      "invalid_actions": 0,
+      "mechanism": "node_selector_mismatch",
+      "output": 2140,
+      "states_mentioned": 0,
+      "status": "accept",
+      "tokens": 35049,
+      "tools": 3,
+      "visible": []
+    },
+    {
+      "CA": 1,
+      "ECR": 1,
+      "EOC": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 1,
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "auto": 0,
+      "calls": 5,
+      "case": "boutique/scheduling/16",
+      "debit": 37737,
+      "events": [],
+      "explicit_refs": 0,
+      "first_correct_rank": 1,
+      "input": 33130,
+      "invalid_actions": 0,
+      "mechanism": "node_cordon_mismatch",
+      "output": 2631,
+      "states_mentioned": 0,
+      "status": "accept",
+      "tokens": 35761,
+      "tools": 3,
+      "visible": []
+    },
+    {
+      "CA": 1,
+      "ECR": 1,
+      "EOC": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 1,
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "auto": 2,
+      "calls": 5,
+      "case": "boutique/scheduling/16",
+      "debit": 37743,
+      "events": [
+        [
+          3,
+          "toward_disabled"
+        ]
+      ],
+      "explicit_refs": 0,
+      "first_correct_rank": 1,
+      "input": 33397,
+      "invalid_actions": 0,
+      "mechanism": "node_cordon_mismatch",
+      "output": 2495,
+      "states_mentioned": 0,
+      "status": "accept",
+      "tokens": 35892,
+      "tools": 5,
+      "visible": [
+        4
+      ]
+    },
+    {
+      "CA": 1,
+      "ECR": 1,
+      "EOC": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 1,
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "auto": 0,
+      "calls": 5,
+      "case": "boutique/scheduling/83",
+      "debit": 36372,
+      "events": [],
+      "explicit_refs": 0,
+      "first_correct_rank": 1,
+      "input": 33113,
+      "invalid_actions": 0,
+      "mechanism": "node_selector_mismatch",
+      "output": 1949,
+      "states_mentioned": 0,
+      "status": "accept",
+      "tokens": 35062,
+      "tools": 3,
+      "visible": []
+    },
+    {
+      "CA": 1,
+      "ECR": 1,
+      "EOC": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 1,
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "auto": 0,
+      "calls": 5,
+      "case": "boutique/scheduling/83",
+      "debit": 37222,
+      "events": [],
+      "explicit_refs": 0,
+      "first_correct_rank": 1,
+      "input": 33058,
+      "invalid_actions": 0,
+      "mechanism": "node_selector_mismatch",
+      "output": 2390,
+      "states_mentioned": 0,
+      "status": "accept",
+      "tokens": 35448,
+      "tools": 3,
+      "visible": []
+    },
+    {
+      "CA": 1,
+      "ECR": 1,
+      "EOC": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 1,
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "auto": 0,
+      "calls": 5,
+      "case": "boutique/scheduling/9",
+      "debit": 37867,
+      "events": [],
+      "explicit_refs": 0,
+      "first_correct_rank": 1,
+      "input": 32817,
+      "invalid_actions": 0,
+      "mechanism": "node_cordon_mismatch",
+      "output": 2830,
+      "states_mentioned": 0,
+      "status": "accept",
+      "tokens": 35647,
+      "tools": 3,
+      "visible": []
+    },
+    {
+      "CA": 1,
+      "ECR": 1,
+      "EOC": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 1,
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "SelectSymptom",
+        "GetClusterConfiguration",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "auto": 2,
+      "calls": 5,
+      "case": "boutique/scheduling/9",
+      "debit": 40382,
+      "events": [
+        [
+          4,
+          "toward_disabled"
+        ]
+      ],
+      "explicit_refs": 0,
+      "first_correct_rank": 1,
+      "input": 34673,
+      "invalid_actions": 0,
+      "mechanism": "node_cordon_mismatch",
+      "output": 3146,
+      "states_mentioned": 0,
+      "status": "accept",
+      "tokens": 37819,
+      "tools": 5,
+      "visible": [
+        5
+      ]
+    }
+  ],
+  "runs": {
+    "code75": 51921959456,
+    "live75": 51922232598,
+    "offline75": 51922135842,
+    "score75": 51923407197
+  },
+  "scope": "exposed_development_only",
+  "score_source": "5c0f86711070c73575bca3d557c09b30944c4b69",
+  "source": "02b2768a3ef6b02107e584f923de87dcc549377f",
+  "totals": {
+    "native_baseline": {
+      "CA": 4,
+      "FA": 4,
+      "JRA": 4,
+      "auto": 0,
+      "calls": 20,
+      "debit": 151636,
+      "input": 131799,
+      "output": 11166,
+      "tokens": 142965,
+      "tools": 12
+    },
+    "native_cdea": {
+      "CA": 4,
+      "FA": 4,
+      "JRA": 4,
+      "auto": 4,
+      "calls": 20,
+      "debit": 151854,
+      "input": 134037,
+      "output": 10171,
+      "tokens": 144208,
+      "tools": 16
+    }
+  }
+}
