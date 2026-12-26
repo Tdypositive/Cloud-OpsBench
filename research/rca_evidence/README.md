@@ -29,6 +29,7 @@
 | 保留原调查到首稿，何时需要交付新候选 | [第七十四阶段首稿补查与交还](PREFIX_HANDOFF.md) |
 | 静默 CDEA 是否在真实诊断中帮助纠错 | [第七十五阶段四对真实实验](QUIET_PLACEMENT.md) |
 | 同一份历史下，证据能否改变下一步选择 | [第七十六阶段配对决策](QUIET_DECISION.md) · [预登记](QUIET_DECISION_PLAN.md) |
+| 选症状后，下一步还能看到哪些证据 | [第七十七阶段原生回放与续跑方案](QUIET_CONTINUATION_PLAN.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 

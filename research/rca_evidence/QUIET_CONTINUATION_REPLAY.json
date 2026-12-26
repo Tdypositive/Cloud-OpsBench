@@ -1,0 +1,111 @@
+{
+  "phase": 77,
+  "source_phase": 76,
+  "source_run": 51926015820,
+  "preview": 51934236394,
+  "verify": 51934560379,
+  "study": "c10af29192823d3076a8800432e78425ad66b0197a3e22152747e8e563028931",
+  "requests": 13,
+  "provider_calls_during_preview": 0,
+  "transitions": [
+    {
+      "pair": 2,
+      "a": {
+        "action": "submit"
+      },
+      "b": {
+        "action": "symptom",
+        "error_visible": false,
+        "event_after": true,
+        "event_before": false,
+        "event_in_step": true,
+        "graph": true,
+        "packet": false
+      }
+    },
+    {
+      "pair": 6,
+      "a": {
+        "action": "symptom",
+        "error_visible": false,
+        "event_after": false,
+        "event_before": false,
+        "event_in_step": false,
+        "graph": true,
+        "packet": false
+      },
+      "b": {
+        "action": "symptom",
+        "error_visible": false,
+        "event_after": false,
+        "event_before": false,
+        "event_in_step": false,
+        "graph": true,
+        "packet": false
+      }
+    },
+    {
+      "pair": 7,
+      "a": {
+        "action": "symptom",
+        "error_visible": false,
+        "event_after": false,
+        "event_before": false,
+        "event_in_step": false,
+        "graph": true,
+        "packet": false
+      },
+      "b": {
+        "action": "symptom",
+        "error_visible": false,
+        "event_after": false,
+        "event_before": false,
+        "event_in_step": false,
+        "graph": true,
+        "packet": false
+      }
+    },
+    {
+      "pair": 8,
+      "a": {
+        "action": "symptom",
+        "error_visible": false,
+        "event_after": false,
+        "event_before": false,
+        "event_in_step": false,
+        "graph": true,
+        "packet": false
+      },
+      "b": {
+        "action": "symptom",
+        "error_visible": false,
+        "event_after": false,
+        "event_before": false,
+        "event_in_step": false,
+        "graph": true,
+        "packet": false
+      }
+    },
+    {
+      "pair": 13,
+      "a": {
+        "action": "symptom",
+        "error_visible": false,
+        "event_after": false,
+        "event_before": false,
+        "event_in_step": false,
+        "graph": true,
+        "packet": false
+      },
+      "b": {
+        "action": "invalid",
+        "error_visible": true,
+        "event_after": false,
+        "event_before": false,
+        "event_in_step": false,
+        "graph": false,
+        "packet": false
+      }
+    }
+  ]
+}
