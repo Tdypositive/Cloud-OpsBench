@@ -1,0 +1,185 @@
+{
+  "distinct_histories_cases": 96,
+  "groups": {
+    "offer": {
+      "alternate_histories": 13,
+      "cases": 8,
+      "clocks": {
+        "0": {
+          "before": 13
+        },
+        "10": {
+          "before": 11,
+          "overlap": 2
+        },
+        "15": {
+          "before": 4,
+          "overlap": 9
+        },
+        "20": {
+          "overlap": 13
+        },
+        "5": {
+          "before": 13
+        },
+        "unbounded": {
+          "unknown": 13
+        }
+      },
+      "correct_in_pair": 13,
+      "direction": {
+        "conditional_order": 13
+      },
+      "distinct_case_intervals": [
+        [
+          9,
+          13
+        ],
+        [
+          11,
+          15
+        ],
+        [
+          11,
+          15
+        ],
+        [
+          12,
+          16
+        ],
+        [
+          13,
+          17
+        ],
+        [
+          13,
+          17
+        ],
+        [
+          18,
+          22
+        ],
+        [
+          19,
+          23
+        ]
+      ],
+      "first_correct": 13,
+      "lead_correct": 2,
+      "mechanisms": {
+        "node_cordon_mismatch+node_selector_mismatch": 13
+      },
+      "other_nodes": {
+        "no_pair": 13,
+        "order_unknown": 11,
+        "toward_enabled": 15
+      },
+      "paired_link_supported": 0,
+      "reverse_first_correct": 0,
+      "synthetic_last_loss": {
+        "if_rival_earlier": {
+          "node_cordon_mismatch": 13
+        },
+        "if_rival_later": {
+          "node_selector_mismatch": 13
+        }
+      },
+      "traces": 13,
+      "traces_with_other_enabled": 13,
+      "true_mechanisms": {
+        "node_cordon_mismatch": 13
+      }
+    },
+    "reuse": {
+      "alternate_histories": 7,
+      "cases": 5,
+      "clocks": {
+        "0": {
+          "unknown": 7
+        },
+        "10": {
+          "unknown": 7
+        },
+        "15": {
+          "unknown": 7
+        },
+        "20": {
+          "unknown": 7
+        },
+        "5": {
+          "unknown": 7
+        },
+        "unbounded": {
+          "unknown": 7
+        }
+      },
+      "correct_in_pair": 7,
+      "direction": {
+        "no_pair": 7
+      },
+      "distinct_case_intervals": [],
+      "first_correct": 0,
+      "lead_correct": 7,
+      "mechanisms": {
+        "node_cordon_mismatch+taint_toleration_mismatch": 7
+      },
+      "other_nodes": {
+        "no_pair": 20,
+        "order_unknown": 1
+      },
+      "paired_link_supported": 0,
+      "reverse_first_correct": 7,
+      "synthetic_last_loss": {
+        "if_rival_earlier": {
+          "node_cordon_mismatch": 7
+        },
+        "if_rival_later": {
+          "taint_toleration_mismatch": 7
+        }
+      },
+      "traces": 7,
+      "traces_with_other_enabled": 0,
+      "true_mechanisms": {
+        "taint_toleration_mismatch": 7
+      }
+    }
+  },
+  "histories": 139,
+  "mechanism_set_only_by_case": {
+    "correct": 13,
+    "covered": 13
+  },
+  "mechanism_set_only_by_trace": {
+    "correct": 20,
+    "covered": 20
+  },
+  "observed_presentations": 40,
+  "paid_calls": 0,
+  "synthetic": {
+    "conflict": {
+      "state_conflict/-/unknown": 20
+    },
+    "earlier": {
+      "conditional_order/toward_disabled/before": 20
+    },
+    "later": {
+      "conditional_order/toward_disabled/after": 20
+    },
+    "missing": {
+      "no_pair/-/unknown": 20
+    },
+    "overlap": {
+      "order_unknown/-/unknown": 20
+    },
+    "reverse": {
+      "inventory_disagreement/toward_enabled/unknown": 20
+    },
+    "single": {
+      "no_pair/-/unknown": 20
+    },
+    "wrong_identity": {
+      "identity_unverified/-/unknown": 20
+    }
+  },
+  "synthetic_ordered_presentations": 320
+}
