@@ -1,14 +1,14 @@
-name: Verify action history and freeze phase 78 recovery pairs offline
+name: Register phase 78 authorized recovery pairs offline
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
     paths: ['.github/workflows/rca-event78-register.yml']
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
-  score:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '671496c0822da20f5dafd77ac95324eace496acf'
+  register:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'e5179a76f184a9c0dcd0d88a645623c275bda3be'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -19,7 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          persist-credentials: false
           sparse-checkout: |
             .github/rca-accounting/v2/selective
             research/rca_evidence
@@ -33,7 +32,7 @@ jobs:
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
           echo "PYTHONPATH=$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting" >> "$GITHUB_ENV"
       - name: Test decision scoring and receipt binding
-        run: python -m unittest test_quiet_continuation test_quiet_decision test_quiet_decision_score test_cdea_quiet_placement test_blind_event_score test_cdea_event_delivery
+        run: python -m unittest test_quiet_recovery test_quiet_continuation test_quiet_decision test_quiet_decision_score test_cdea_quiet_placement test_blind_event_score test_cdea_event_delivery
       - name: Fetch only this encrypted response bundle
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,8 +63,20 @@ jobs:
           umask 077
           test -n "$PASS"
           gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/event77.tar.gz" -d "$RUNNER_TEMP/bundle77/v2-sealed.gpg" 3<<<"$PASS"
-      - name: Reconcile both archives and project native errors without model calls
-        run: python -B research/rca_evidence/audits/quiet_recovery.py
-      - if: always()
-        name: Remove plaintext
-        run: rm -f "$RUNNER_TEMP/saved.tar.gz" "$RUNNER_TEMP/event77.tar.gz"
+      - name: Validate schedule, simulate v2 receipts and seal the new inputs
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python -B research/rca_evidence/audits/quiet_recovery.py
+      - name: Commit only encrypted inputs and scoped registration
+        run: |
+          set -euo pipefail
+          home=.github/rca-accounting/v2/selective
+          git add -- "$home/activation.json" "$home/authority" "$home/approvals" "$home/plans" "$home/inputs"
+          test "$(git diff --cached --name-only | wc -l)" -eq 5
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Register new phase 78 fixed payloads and specific owner grant"
+          git push origin "HEAD:$GITHUB_REF"
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/saved.tar.gz" "$RUNNER_TEMP/new-views.json" "$RUNNER_TEMP/new-views.gpg" "$RUNNER_TEMP/event77.tar.gz"

@@ -12,7 +12,11 @@ import quiet_decision as first
 import quiet_continuation as second
 from quiet_decision import REPO, MARKER, MODEL, engine, fingerprint, read, sha, stage
 from shared_output_protocol import REMINDER, add_reminder
-from branch_ledger import need
+from branch_ledger import need, SELECT, REPO as REPOSITORY, RESERVE, approval, batch_id, digest
+from blind_event_register import LIMIT, stage as seal
+
+COUNT = 12
+FROZEN = "04bbedaf954ff8d6848768f015bda1e85b5824652089e70de85f5d439bbbdfc7"
 
 RUN77 = "51935862304"
 PLAN77 = "b3c88b4453cf4a595ea6109abd65f056e41d2c65bcb7525688ab1d63e44e3b38"
@@ -138,8 +142,34 @@ def inputs(archive):
             print("PATH78",x["pair"],x["branch"],x["actions"][-1],
                   [j for j,(_,p) in enumerate(bank,1) if p in (x["plain"],x["plain"]+REMINDER)])
     print("PREVIEW78",len(bank),fingerprint(payloads))
+    need(len(payloads)==COUNT and fingerprint(payloads)==FROZEN, "Recovery freeze mismatch")
     return paths,bank,payloads
 
 
-if __name__ == "__main__":
-    inputs(Path(os.environ["RUNNER_TEMP"])/"saved.tar.gz")
+def documents(payloads,revision,encrypted_digest):
+    study=fingerprint(payloads)
+    slots=[digest(p) for p in payloads]
+    need(study==FROZEN and len(slots)==len(set(slots))==COUNT,"Unexpected study")
+    authority=dict(owner=SELECT,authority="specific-owner-grant",study=study,
+        calls=COUNT,batch_cap=LIMIT,source_commit=revision,model=MODEL,
+        scope="2026-12-26 phase 78 specific owner grant. Six unsubmitted step-six histories "
+              "each with native input and with the existing shared format reminder only. "
+              "At most 12 serial calls and 3000000 ledger tokens including in-flight reservations. "
+              "No retries or new external tool execution.")
+    grant=digest(authority)
+    auth_id=digest(["owner-grant",grant])
+    pid=batch_id(SELECT,auth_id,study)
+    plan=dict(kind="fixed",plan_id=pid,study_id=study,phase=78,order="recovery-78-v1-alternating",
+              serial=True,retries=0,timeout_seconds=300,temperature=0,max_tokens=4096)
+    a=dict(owner=SELECT,repo=REPOSITORY,plan=pid,source_commit=revision,auth_id=auth_id,
+           calls=COUNT,batch_cap=LIMIT,reserve=RESERVE,kind="fixed",model=MODEL,
+           timeout=300,study_id=study,plan_document_sha256=digest(plan),slots=slots,
+           encrypted_input_sha256=encrypted_digest,output_handling="encrypted-new-run-only")
+    reg=dict(approval_sha256=approval(a,SELECT,pid),auth_id=auth_id,
+             authority=authority["authority"],reviewed_authority_ref=grant,
+             calls=COUNT,batch_cap=LIMIT,source_commit=revision)
+    return authority,plan,a,reg
+
+
+if __name__=="__main__":
+    seal(inputs,documents,78)
