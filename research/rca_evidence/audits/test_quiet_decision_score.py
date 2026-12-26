@@ -65,3 +65,10 @@ class Score(unittest.TestCase):
     def test_no_repair(self):
         self.assertEqual(self.cell(draft(True)+"\ntrailing")["status"],"invalid")
         self.assertEqual(self.cell("unparseable")["status"],"invalid")
+
+    def test_independent_error_classification(self):
+        from quiet_decision_score import diagnostic
+        for text,kind in [(draft(True),"valid_submit"),(draft(False)+" trailing","shape_or_tail"),
+                          ("Action: Submit","fields"),("Action: Submit\nAction Input: {}","summary"),
+                          ("Action: SelectSymptom\nAction Input: {}","symptom_id")]:
+            self.assertEqual(diagnostic(reply(text),self.row,self.parser)["reason"],kind)

@@ -51,6 +51,37 @@ def outcome(reply,row,grade,parser):
                                for key in ("NodeNotSchedulable","NodeSchedulable")))
 
 
+
+def diagnostic(reply,row,parser):
+    """Post-score shape only. No recovery, regrading or publication of response text."""
+    if reply is None:
+        return dict(reason="missing")
+    text=reply.get("text") or ""
+    parsed=parser.parse(text)
+    name=parsed.get("action_name")
+    args=parsed.get("action_input") or {}
+    detail=dict(action_markers=len(re.findall(r"(?im)^\s*\**action\s*:",text)),
+                input_markers=len(re.findall(r"(?im)^\s*\**action\s+input\s*:",text)),
+                submit_token=bool(re.search(r"(?i)\bsubmit\b",text)),
+                select_token="SelectSymptom" in text,prediction_field="top_3_predictions" in text,
+                symptom_field="symptom_id" in text,empty=not bool(text.strip()),
+                fence="\x60\x60\x60" in text,
+                mentions_selector="node_selector_mismatch" in text,
+                mentions_cordon="node_cordon_mismatch" in text)
+    if parsed.get("type")!="tool":
+        msg=parsed.get("error") or ""
+        detail["reason"]=("fields" if msg.startswith("Expected") else
+                          "parse_input" if "not a valid object" in msg else "shape_or_tail")
+    elif name=="SelectSymptom":
+        detail["reason"]="symptom" if args.get("symptom_id") in row["symptoms"] else "symptom_id"
+    elif name=="Submit":
+        err=parser.validate_submit_payload(args)
+        detail["reason"]=("valid_submit" if not err else "summary" if "key_evidence" in err
+                          else "count" if "exactly three" in err else "rank" if "rank" in err else "field")
+    else:
+        detail["reason"]="tool" if name in row["tools"] else "unknown_action"
+    return detail
+
 def value(cell):
     return None if cell["status"]=="missing" else int(cell["status"]=="right")
 
@@ -72,6 +103,9 @@ def score(panel,bank,replies,judge,parser):
         order="plain_first" if i%2 else "evidence_first"
         need([k for k,_ in bank[2*i-2:2*i]]==(keys if i%2 else keys[::-1]),"Pair mismatch")
         cells=[outcome(mapped.get(k),r,grade,parser) for k in keys]
+        for c,k in zip(cells,keys):
+            if c["status"]=="invalid":
+                c["diagnostic"]=diagnostic(mapped[k],r,parser)
         ab=[value(c) for c in cells]
         pooled.append((case,*ab))
         timing="at_decision" if r["n"]==r["start"]+1 else "after_symptom"

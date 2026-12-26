@@ -1,4 +1,4 @@
-name: Score phase 76 matched next decisions without model access
+name: Classify invalid phase 76 responses with unchanged scoring
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
