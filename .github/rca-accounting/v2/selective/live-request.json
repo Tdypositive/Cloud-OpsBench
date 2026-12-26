@@ -1,8 +1,1 @@
-{
-  "schema": 2,
-  "owner": "research/rca-selective-intervention-2026-12-17",
-  "mode": "live",
-  "parent": "5adc1ed8675c584c3d8b81c8b33c5544ad0d1489",
-  "plan": "7bb5869dcfca5bca94370d36c813bae44c8ed7f347793d499a185034a1a038c6",
-  "approval_sha256": "999ded1f0dee15d7dbf1ee32c58c209b7b71f50ff5752710bfb2a31ca5710200"
-}
+{"approval_sha256":"06f9498779dd7c136b080582983885aa0fc84445d3c982aabf3d109e6df9c932","mode":"live","owner":"research/rca-selective-intervention-2026-12-17","parent":"2d01e4dccdc254adf3423b25698e4c65fd461ce1","plan":"7b670dbfdb2acd80f6d67dd2caf7ebd0b118f7b1034f5e301f40450707d5bb59","schema":2}
