@@ -1,0 +1,311 @@
+name: One development capture – official source route metadata
+on:
+  push:
+    branches: ['research/rca-evidence-validation-2026-12-14']
+    paths: ['.github/rq1-one-capture-source-route/request.json']
+permissions:
+  contents: read
+jobs:
+  one_route:
+    if: >-
+      github.repository == 'Tdypositive/Cloud-OpsBench' &&
+      github.ref == 'refs/heads/research/rca-evidence-validation-2026-12-14' &&
+      github.actor_id == '150166460' && github.run_attempt == 1 &&
+      !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Bind one official source after both consumers attest readiness
+        shell: bash
+        env:
+          ROUTE_REPO_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ulimit -c 0
+          runner="$(mktemp "$RUNNER_TEMP/rq1-route-static.XXXXXX")"
+          trap 'rm -f -- "$runner"' EXIT
+          cat > "$runner" <<'PY'
+          """Versioned one-case, directory-index-only source binding. No model, funding, file-content API or labels."""
+          import hashlib,json,os,re,sys,tempfile
+          from pathlib import Path
+          BASE='533ee1ec605cefc2c4dcc23e5f16b21477af3287';BASEROOT='4d61419cc542763226f14d0f0ae67e346a34d6bd'
+          BR='research/rca-evidence-validation-2026-12-14';REPO='Tdypositive/Cloud-OpsBench'
+          WF='.github/workflows/rq1-one-capture-source-route.yml';MARK='.github/rq1-one-capture-source-route/request.json'
+          DATA='05374aec478145dadc1ca97db8dbb5b1335c6e03';LABEL='8ed07209857ff3db3756b6407272128e9c00980d'
+          CASE='2ddb6980270336d0ea21';CAP='cd56ba9af64934ac3c13256ec12fec6a31ddd64b';N=550
+          INPUT='ecd2e61691dd443ad820932364880691a5e2b20377ec92e0a5794951e24527c0';IRUN='51816279527'
+          RULE='ae67abb880414c842abbd1d6bef38629c02639d75a9d0a9a8468a4e476a02178'
+          PINS={'benchmark':('040000',DATA),'process-label':('040000',LABEL),'agents/cloudops_skill_agent':('040000','05145558db04ae478da622583e0617d95ae3e5af'),'agents/cloudops_skill_agent/tools/cloudops.py':('100644','a71674b94bf7da28d583d551e72a2b5821519a50'),'agents/cloudops_skill_agent/evaluation.py':('100644','50e8af6f3b8d1df2cc3066e3aed356cd2cd8297b'),'agents/cloudops_skill_agent/evaluation_utils':('040000','fd3ab5d82dc31b8d22c4149aaee1eb60bfa44129')}
+          class Denied(Exception):pass
+          def need(x):
+              if not x:raise Denied()
+          def canon(x):return (json.dumps(x,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False)+'\n').encode()
+          def strict(z):
+              def pairs(ps):
+                  d={}
+                  for k,v in ps:need(k not in d);d[k]=v
+                  return d
+              def bad(_):raise Denied()
+              return json.loads(z,object_pairs_hook=pairs,parse_constant=bad)
+          def oid(s):return type(s)is str and re.fullmatch('[0-9a-f]{40}',s) is not None
+          def gid(t,b):return hashlib.sha1(t.encode()+b' '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          def _tree(v,h,limit=1024):
+              need(oid(h) and v['sha']==h and v['truncated'] is False and type(v['tree'])is list and len(v['tree'])<=limit)
+              out={};raw=[]
+              for x in v['tree']:
+                  n,m,k,t=x['path'],x['mode'],x['sha'],x['type'];need(type(n)is str and n not in {'','.','..'} and n not in out and '/' not in n and '\0' not in n and oid(k) and (m,t) in {('100644','blob'),('100755','blob'),('120000','blob'),('040000','tree'),('160000','commit')})
+                  b=n.encode();raw.append((b+(b'/' if t=='tree' else b''),m.lstrip('0').encode()+b' '+b+b'\0'+bytes.fromhex(k)));out[n]=(m,k,x.get('size'))
+              need(gid('tree',b''.join(x for _,x in sorted(raw)))==h);return out
+          def sub(items,n):
+              q=items.get(n);need(q is not None and q[0]=='040000');return q[1]
+          def scan(get,data,cap,case,total):
+              """Allowed DATA area only: root -> boutique -> category indexes; no index leaf is ever requested."""
+              need(type(total)is int and 0<total<=550)
+              root=_tree(get(data),data,32);s=sub(root,'boutique');need(s not in (cap,LABEL,data))
+              categories=_tree(get(s),s,48);cats=[];reserved={s,data,LABEL,cap}
+              for k,row in categories.items():
+                  if row[0]!='040000':continue # regular metadata sibling; not fetched
+                  need(re.fullmatch('[A-Za-z][A-Za-z0-9_-]{0,63}',k) and row[1] not in reserved)
+                  reserved.add(row[1]);cats.append((k,row[1]))
+              need(0<len(cats)<=32);ncase=0;matches=[];leaves=set()
+              indices={h for _,h in cats}|{s,data,LABEL}
+              for k,h in sorted(cats):
+                  need(ncase<total and h not in leaves)
+                  # Direct rows only. The frozen source directory count is 550; unknown oversized input stops.
+                  # Strict bound BEFORE inspecting any individual entry in a too-large response.
+                  # Unexpected non-case entries inside a category are unsupported; fail closed.
+                  idx=_tree(get(h),h,total-ncase);nums=0
+                  for n,(mode,child,_) in idx.items():
+                      need(mode=='040000' and re.fullmatch('[0-9]{1,12}',n) and child not in indices);ncase+=1;nums+=1;need(ncase<=total)
+                      leaves.add(child)
+                      if child==cap:matches.append((k,n))
+                  need(nums>0)
+              need(ncase==total and len(matches)==1)
+              cat,n=matches[0];p='boutique/'+cat+'/'+n
+              # One forward check, after UNIQUE tree equality across the full fixed scope. Never test candidate hashes.
+              need(hashlib.sha256(p.encode()).hexdigest()[:20]==case)
+              return (cat,n),leaves,indices
+          def label_chain(get,label,loc,leaves,indices):
+              """Only label collection -> boutique -> matched category -> matched case directory. Never a blob."""
+              cat,n=loc;forbidden=leaves|(indices-{label});h=label;seen=set()
+              for key in ('boutique',cat,n):
+                  need(h not in forbidden and h not in seen);seen.add(h);h=sub(_tree(get(h),h,1024),key)
+              need(h not in forbidden and h not in seen);row=_tree(get(h),h,192).get('milestone.json')
+              need(row and row[0]=='100644' and type(row[2])is int and 0<row[2]<=2_000_000)
+              return row[1] # private, never emitted; the immutable label collection root commits to this object.
+          def frozen_registry_route(cat):
+              # Frozen cloudops.py (pinned above), Boutique branch. This private value cannot be printed or hashed alone.
+              return 'V2' if (cat or '').strip().lower() in {'codedefect','code_defect','code-defect'} else 'V1'
+          def receipt(head,run):
+              need(oid(head) and type(run)is str and run.isascii() and run.isdigit() and 1<=len(run)<=20)
+              # No hidden category, locator, registry digest, per-case label OID, label text or bounded count here.
+              return hashlib.sha256(canon(['repo-delayed-route-attestation-v1',REPO,BASE,CASE,CAP,INPUT,IRUN,DATA,LABEL,RULE,head,run])).hexdigest()
+          def bind_one(treegetter,pair,fresh,head,run):
+              need(pair.ready('locate') and pair.ready('finish') and fresh());table={};locating=True
+              def collect(h):
+                  need(oid(h) and len(table)<70)
+                  if h not in table:
+                      need((not locating or pair.ready('locate')) and pair.ready('finish') and fresh());table[h]=treegetter(h)
+                  return table[h]
+              # Trusted read-only broker inside the ephemeral VM independently enforces the admission edges;
+              # isolated worker receives a private copy of the allowed parents only; it has neither token nor network.
+              loc,leaves,inds=scan(collect,DATA,CAP,CASE,N);need(fresh())
+              asked=pair.send('locate',{'trees':table});locating=False
+              need(type(asked)is dict and set(asked)=={'matched'} and asked['matched']==list(loc))
+              need(fresh());leaf=label_chain(collect,LABEL,loc,leaves,inds)
+              need(oid(leaf) and leaf not in table and fresh())
+              final=pair.send('finish',{'trees':table,'head':head,'run':run})
+              need(final=={'status':'OFFICIAL_SOURCE_ROUTE_METADATA_BOUND','receipt':receipt(head,run)} and fresh())
+              return final['receipt']
+          def manifest_child(phase,pkg):
+              need(phase in ('locate','finish') and set(pkg)==({'trees'} if phase=='locate' else {'trees','head','run'}))
+              seen=set();ts=pkg['trees']
+              def take(h):seen.add(h);return ts[h]
+              loc,leaves,inds=scan(take,DATA,CAP,CASE,N)
+              if phase=='locate':need(seen==set(ts));return {'matched':list(loc)}
+              leaf=label_chain(take,LABEL,loc,leaves,inds);need(seen==set(ts) and oid(leaf) and frozen_registry_route(loc[0]) in ('V1','V2'))
+              return {'status':'OFFICIAL_SOURCE_ROUTE_METADATA_BOUND','receipt':receipt(pkg['head'],pkg['run'])}
+          def fixture_index(duplicate=False):
+              trees={};obj=lambda x:gid('tree',x.encode())
+              def tree(rows):
+                  raw=[];zs=[]
+                  for n,m,h,size in rows:
+                      b=n.encode();raw.append((b+(b'/' if m=='040000' else b''),m.lstrip('0').encode()+b' '+b+b'\0'+bytes.fromhex(h)))
+                      zs.append({'path':n,'mode':m,'sha':h,'type':'tree' if m=='040000' else 'blob','size':size})
+                  h=gid('tree',b''.join(v for _,v in sorted(raw)));trees[h]={'sha':h,'truncated':False,'tree':zs};return h
+              T=lambda n,h:(n,'040000',h,None);cap=obj('invented-selected');other=obj('invented-other');label=gid('blob',b'INVENTED LABEL BODY NEVER FETCH')
+              cat='invented-cat';name='90123456';case=hashlib.sha256(('boutique/'+cat+'/'+name).encode()).hexdigest()[:20]
+              a=tree([T(name,cap)]);b=tree([T('90123457',cap if duplicate else other)]);d=tree([T('boutique',tree([T(cat,a),T('another',b)]))])
+              ll=tree([('milestone.json','100644',label,30)]);l=tree([T('boutique',tree([T(cat,tree([T(name,ll),T('90123457',other)]))]))])
+              return d,l,cap,case,trees,{cap,other,label}
+          def synthetic_probe():
+              for duplicate in (False,True):
+                  d,l,c,t,ts,banned=fixture_index(duplicate)
+                  def get(h):need(h not in banned);return ts[h]
+                  try:loc,leaves,ids=scan(get,d,c,t,2)
+                  except Denied:need(duplicate);continue
+                  need(not duplicate);leaf=label_chain(get,l,loc,leaves,ids);need(leaf in banned)
+          
+          import contextlib,subprocess,urllib.request,signal,time,select
+          # Trusted isolated worker: OS namespace/capability/chroot prelude runs before reading any packet.
+          import base64,ctypes,errno,os,resource,socket,sys,typing,signal
+          from pathlib import Path
+          def b64dec(z):
+              need(type(z)is str);return base64.b64decode(z,validate=True)
+          def isolate(mountpoint,net_before):
+              libc=ctypes.CDLL(None,use_errno=True);pr=libc.prctl
+              need(sys.platform=='linux' and os.uname().machine=='x86_64' and os.getuid()==os.geteuid()==0 and os.stat('/proc/self/ns/net').st_ino!=int(net_before))
+              p=Path(mountpoint);need(p.parent==Path('/dev/shm') and p.name.startswith('rq1-private-') and p.resolve(strict=True)==p and p.is_dir() and not any(p.iterdir()))
+              need(libc.mount(b'tmpfs',os.fsencode(p),b'tmpfs',2|4|8,b'size=72m,mode=0755')==0)
+              (p/'tmp').mkdir();(p/'tmp').chmod(0o1777)
+              resource.setrlimit(resource.RLIMIT_AS,(430_000_000,430_000_000));resource.setrlimit(resource.RLIMIT_CPU,(45,45));resource.setrlimit(resource.RLIMIT_CORE,(0,0));os.umask(0o077);os.environ.clear();os.environ.update(HOME='/tmp',PATH='',LANG='C.UTF-8')
+              # Import interpreter lazy dependencies before taking away the host filesystem. No repository/case/network.
+              import binascii,encodings.ascii,encodings.utf_8,encodings.latin_1,shutil
+              os.chroot(str(p));os.chdir('/');os.closerange(3,65536)
+              for cap in range(64):
+                  if pr(24,cap,0,0,0)!=0:need(ctypes.get_errno()==errno.EINVAL)
+              os.setgroups([]);os.setgid(65534);os.setuid(65534);need(pr(38,1,0,0,0)==0 and os.geteuid()==65534 and os.getgroups()==[])
+              class F(ctypes.Structure):_fields_=[('code',ctypes.c_ushort),('jt',ctypes.c_ubyte),('jf',ctypes.c_ubyte),('k',ctypes.c_uint32)]
+              class P(ctypes.Structure):_fields_=[('len',ctypes.c_ushort),('filter',ctypes.POINTER(F))]
+              # Dropped creds, private empty-root tmpfs and net namespace; no socket, child creation/exec, tracing or mount.
+              denied=[41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,101,165,166,175,246,272,288,299,304,308,310,311,313,322,323,425,426,427,435,438]
+              filt=[F(0x20,0,0,4),F(0x15,1,0,0xC000003E),F(6,0,0,0x80000000),F(0x20,0,0,0),F(0x35,0,1,0x40000000),F(6,0,0,0x80000000)]
+              for n in denied:filt.extend([F(0x15,0,1,n),F(6,0,0,0x00050000|errno.EPERM)])
+              filt.append(F(6,0,0,0x7fff0000));arr=(F*len(filt))(*filt);need(pr(22,2,ctypes.byref(P(len(arr),arr)),0,0)==0)
+              try:socket.socket()
+              except PermissionError:pass
+              else:raise Denied()
+              need(not os.path.exists('/etc/passwd') and not os.path.exists('/proc') and tempfile.gettempdir()=='/tmp')
+          
+          # Both actual consumers finish a private synthetic exercise before signalling READY.
+          def child_main():
+              phase,nonce=sys.argv[2],sys.argv[5]
+              need(phase in ('locate','finish') and re.fullmatch(r'[0-9a-f]{32}',nonce))
+              isolate(sys.argv[3],sys.argv[4]);synthetic_probe()
+              sys.stdout.buffer.write(('ROUTE_READY_V2 '+phase+' '+nonce+'\n').encode('ascii'));sys.stdout.buffer.flush()
+              raw=sys.stdin.buffer.read(4_000_001);need(0<len(raw)<=4_000_000);pkg=strict(raw)
+              need(set(pkg)=={'phase','nonce','packet'} and pkg['phase']==phase and pkg['nonce']==nonce)
+              out=manifest_child(phase,pkg['packet'])
+              sys.stdout.buffer.write(canon({'phase':phase,'nonce':nonce,'result':out}))
+          class ReadyPair:
+              def __init__(self):self.handles={};self.stack=contextlib.ExitStack();self.entered=False
+              def __enter__(self):
+                  need(not self.entered and os.geteuid()!=0);self.entered=True
+                  try:
+                      for phase in ('locate','finish'):self.start(phase)
+                      need(self.ready('locate') and self.ready('finish'));return self
+                  except BaseException:
+                      self.close();raise
+              def start(self,phase):
+                  need(phase in ('locate','finish') and phase not in self.handles)
+                  net=str(os.stat('/proc/self/ns/net').st_ino);nonce=os.urandom(16).hex()
+                  mp=self.stack.enter_context(tempfile.TemporaryDirectory(prefix='rq1-private-',dir='/dev/shm'))
+                  argv=['/usr/bin/sudo','-n','/usr/bin/unshare','--net','--mount','--propagation','private','--fork','--kill-child=KILL','--','/usr/bin/env','-i','PATH=/usr/bin:/bin','LANG=C.UTF-8','/usr/bin/python3','-I','-B',os.path.realpath(__file__),'--child',phase,mp,net,nonce]
+                  p=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'},close_fds=True,start_new_session=True,bufsize=0)
+                  self.handles[phase]=[p,nonce,False,False];expected=('ROUTE_READY_V2 '+phase+' '+nonce+'\n').encode('ascii')
+                  got=b'';deadline=time.monotonic()+22
+                  while len(got)<len(expected):
+                      remaining=deadline-time.monotonic();need(remaining>0 and select.select([p.stdout.fileno()],[],[],remaining)[0])
+                      part=os.read(p.stdout.fileno(),len(expected)-len(got));need(part);got+=part;need(expected.startswith(got))
+                  need(got==expected and p.poll() is None);self.handles[phase][2]=True
+              def ready(self,phase):
+                  if phase not in self.handles:return False
+                  p,nonce,ready,sent=self.handles[phase]
+                  return ready is True and not sent and p.poll() is None and not select.select([p.stdout.fileno()],[],[],0)[0]
+              def send(self,phase,packet):
+                  need(self.ready(phase));p,nonce,_,_=self.handles[phase];self.handles[phase][3]=True
+                  b=canon({'phase':phase,'nonce':nonce,'packet':packet});need(len(b)<=4_000_000)
+                  out,_=p.communicate(input=b,timeout=65);need(p.returncode==0 and 0<len(out)<=512)
+                  x=strict(out);need(canon(x)==out and type(x)is dict and set(x)=={'phase','nonce','result'} and x['phase']==phase and x['nonce']==nonce)
+                  return x['result']
+              def close(self):
+                  # No private bytes sent to a failed/abandoned consumer; EOF, then bounded kill if needed. No respawn.
+                  failed=False
+                  try:
+                      for p,nonce,ack,sent in self.handles.values():
+                          try:
+                              if p.stdin and not p.stdin.closed:p.stdin.close()
+                              if p.poll() is None:
+                                  try:p.wait(timeout=3)
+                                  except subprocess.TimeoutExpired:
+                                      try:os.killpg(p.pid,signal.SIGKILL)
+                                      except (ProcessLookupError,PermissionError):pass
+                                      p.wait(timeout=6)
+                          except Exception:failed=True
+                          finally:
+                              try:
+                                  if p.stdout and not p.stdout.closed:p.stdout.close()
+                              except Exception:failed=True
+                  finally:
+                      try:self.stack.close()
+                      except Exception:failed=True
+                  need(not failed)
+              def __exit__(self,*args):self.close()
+          
+          def lookup(get,h,path):
+              for i,k in enumerate(path.split('/')):
+                  v=_tree(get('trees',h),h);r=v.get(k);need(r)
+                  if i==len(path.split('/'))-1:return r
+                  need(r[0]=='040000');h=r[1]
+          def add_only(get,old,new,path):
+              for i,k in enumerate(path.split('/')):
+                  a=_tree(get('trees',old),old) if old else {};b=_tree(get('trees',new),new);x=a.pop(k,None);y=b.pop(k,None);need(a==b and y)
+                  if i==len(path.split('/'))-1:need(x is None and y[0]=='100644');return y
+                  need(y[0]=='040000' and (x is None or x[0]=='040000'));old=x[1] if x else None;new=y[1]
+          def marker(parent,w):
+              return canon({'schema':1,'mode':'one-boutique-index-source-route-only','owner':BR,'parent':parent,'workflow_blob':w,'case':CASE,'capture':CAP,'input_receipt':INPUT,'input_run':IRUN,'scoring_source_rule':RULE,'data_tree':DATA,'label_tree':LABEL})
+          def qualify(env,ev,get):
+              h,b=ev['after'],ev['before'];need(env['GITHUB_REPOSITORY']==REPO and env['GITHUB_EVENT_NAME']=='push' and env['GITHUB_REF']=='refs/heads/'+BR and env['GITHUB_RUN_ATTEMPT']=='1' and env['GITHUB_ACTOR_ID']=='150166460')
+              need(oid(h) and oid(b) and env['GITHUB_SHA']==h and ev.get('ref')==env['GITHUB_REF'] and ev.get('forced') is False and ev.get('deleted') is False)
+              def commit(k):
+                  d=get('commits',k);need(d['sha']==k and oid(d['tree']['sha']));return d['tree']['sha'],[v['sha'] for v in d['parents']]
+              hr,hp=commit(h);br,bp=commit(b);sr,_=commit(BASE);need(hp==[b] and bp==[BASE] and sr==BASEROOT)
+              w=add_only(get,sr,br,WF);m=add_only(get,br,hr,MARK);raw=marker(b,w[1]);need(m==('100644',gid('blob',raw),len(raw)))
+              for p,(typ,k) in PINS.items():need(lookup(get,hr,p)[:2]==(typ,k))
+              return hr
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**kw):return None
+          class GitMetadata:
+              # The sole HTTP surface. No arbitrary URL, contents, blob, raw, archive, recursive tree, process launch or write.
+              def __init__(self,token,heads):
+                  self.token=token;self.op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect());self.cache={};self.counts={"ref":0,"trees":0,"commits":0};self.bytes=0
+                  need(len(heads)==3 and all(oid(h) for h in heads));self.heads=frozenset(heads)
+              def _query(self,family,key):
+                  if family=='ref':need(key==BR);p='git/ref/heads/'+BR;limit=16384
+                  elif family=='commits':need(key in self.heads);p='git/commits/'+key;limit=65_536
+                  else:need(family=='trees' and oid(key));p='git/trees/'+key;limit=512_000
+                  need(self.counts[family]<{'ref':70,'trees':65,'commits':3}[family] and self.bytes<4_000_000);self.counts[family]+=1;url='https://api.github.com/repos/'+REPO+'/'+p
+                  req=urllib.request.Request(url,headers={'Authorization':'Bearer '+self.token,'Accept':'application/vnd.github+json','Accept-Encoding':'identity','X-GitHub-Api-Version':'2022-11-28','User-Agent':'one-source-route-metadata'})
+                  with self.op.open(req,timeout=20) as res:
+                      need(res.status==200 and res.geturl()==url and res.headers.get('Content-Encoding','identity')=='identity')
+                      z=res.read(min(limit,4_000_000-self.bytes)+1);self.bytes+=len(z);need(len(z)<=limit and self.bytes<=4_000_000)
+                  return strict(z)
+              def ref(self):d=self._query('ref',BR);need(d['ref']=='refs/heads/'+BR and d['object']['type']=='commit');return d['object']['sha']
+              def meta(self,f,k):
+                  need(f in ('trees','commits'))
+                  if (f,k) not in self.cache:self.cache[f,k]=self._query(f,k)
+                  return self.cache[f,k]
+          
+          def main():
+              env=os.environ;need(env.get('RUNNER_DEBUG') not in ('1','true') and env.get('ACTIONS_STEP_DEBUG','').lower()!='true')
+              token=env.pop('ROUTE_REPO_READ_TOKEN');need(token and token==token.strip());ev=strict(Path(env['GITHUB_EVENT_PATH']).read_bytes())
+              h=env['GITHUB_SHA'];run=env['GITHUB_RUN_ID'];need(oid(h) and run.isascii() and run.isdigit())
+              get=GitMetadata(token,{BASE,ev['before'],h})
+              with ReadyPair() as pair:
+                  # Not even a control ref, commit or directory is requested before both actual consumers are READY.
+                  need(pair.ready('locate') and pair.ready('finish') and get.ref()==h)
+                  def control(family,k):
+                      need(pair.ready('locate') and pair.ready('finish'));return get.meta(family,k)
+                  qualify(env,ev,control)
+                  result=bind_one(lambda oid:get.meta('trees',oid),pair,lambda:get.ref()==h,h,run)
+              print('OFFICIAL_SOURCE_ROUTE_METADATA_BOUND '+result)
+          if __name__=='__main__':
+              try:
+                  if len(sys.argv)>1:need(len(sys.argv)==6 and sys.argv[1]=='--child');child_main()
+                  else:main()
+              except BaseException:
+                  if len(sys.argv)==1:print('SOURCE_ROUTE_NOT_ATTESTED')
+                  sys.exit(1)
+          PY
+          /usr/bin/python3 -I -B "$runner"
