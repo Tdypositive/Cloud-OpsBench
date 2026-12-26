@@ -17,6 +17,9 @@ from branch_ledger import SELECT, digest, fold, need, paths
 COUNT=13
 FROZEN="c10af29192823d3076a8800432e78425ad66b0197a3e22152747e8e563028931"
 
+from branch_ledger import REPO as REPOSITORY, RESERVE, approval, batch_id
+from blind_event_register import LIMIT, stage as seal
+
 RUN76="51926015820"
 PLAN76="b05e4b6edcb092ef8e33020e577d869fb7bef97b62668ddb26c3b6610d65603a"
 
@@ -145,5 +148,30 @@ def inputs(archive):
     return result
 
 
+def documents(payloads,revision,encrypted_digest):
+    study=fingerprint(payloads)
+    slots=[digest(p) for p in payloads]
+    need(study==FROZEN and len(slots)==len(set(slots))==COUNT,"Unexpected study")
+    authority=dict(owner=SELECT,authority="specific-owner-grant",study=study,
+        calls=COUNT,batch_cap=LIMIT,source_commit=revision,model=MODEL,
+        scope="2026-12-26 phase 77 owner grant. One native next decision for nine unfinished paths "
+              "and four matched decisions retaining the same packet after symptom selection. "
+              "At most 13 serial calls and 3000000 ledger tokens including in-flight reservations. "
+              "No retries and no new external tool execution.")
+    grant=digest(authority)
+    auth_id=digest(["owner-grant",grant])
+    pid=batch_id(SELECT,auth_id,study)
+    plan=dict(kind="fixed",plan_id=pid,study_id=study,phase=77,order="source-76-pair-alternating-a-b-keep",
+              serial=True,retries=0,timeout_seconds=300,temperature=0,max_tokens=4096)
+    a=dict(owner=SELECT,repo=REPOSITORY,plan=pid,source_commit=revision,auth_id=auth_id,
+           calls=COUNT,batch_cap=LIMIT,reserve=RESERVE,kind="fixed",model=MODEL,
+           timeout=300,study_id=study,plan_document_sha256=digest(plan),slots=slots,
+           encrypted_input_sha256=encrypted_digest,output_handling="encrypted-new-run-only")
+    reg=dict(approval_sha256=approval(a,SELECT,pid),auth_id=auth_id,
+             authority=authority["authority"],reviewed_authority_ref=grant,
+             calls=COUNT,batch_cap=LIMIT,source_commit=revision)
+    return authority,plan,a,reg
+
+
 if __name__=="__main__":
-    inputs(Path(os.environ["RUNNER_TEMP"])/"saved.tar.gz")
+    seal(inputs,documents,77)

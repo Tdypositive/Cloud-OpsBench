@@ -1,14 +1,14 @@
-name: Verify phase 77 frozen inputs and scoring offline
+name: Register phase 77 matched continuations offline
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
     paths: ['.github/workflows/rca-event77-register.yml']
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
-  score:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'cb1b7dbcb11f40263346a686ea3b020740f1b20c'
+  register:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '8f6f548cf19097208ea1f4d98eeb6d272393ff62'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -17,7 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          persist-credentials: false
           sparse-checkout: |
             .github/rca-accounting/v2/selective
             research/rca_evidence
@@ -47,8 +46,20 @@ jobs:
           umask 077
           test -n "$PASS"
           gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/saved.tar.gz" -d "$RUNNER_TEMP/bundle/v2-sealed.gpg" 3<<<"$PASS"
-      - name: Reconcile previous responses and freeze next prompts without calls
-        run: python -B research/rca_evidence/audits/quiet_continuation.py
-      - if: always()
-        name: Remove plaintext
-        run: rm -f "$RUNNER_TEMP/saved.tar.gz"
+      - name: Validate schedule, simulate v2 receipts and seal the new inputs
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          umask 077
+          python -B research/rca_evidence/audits/quiet_continuation.py
+      - name: Commit only encrypted inputs and scoped registration
+        run: |
+          set -euo pipefail
+          home=.github/rca-accounting/v2/selective
+          git add -- "$home/activation.json" "$home/authority" "$home/approvals" "$home/plans" "$home/inputs"
+          test "$(git diff --cached --name-only | wc -l)" -eq 5
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Register new phase 77 fixed payloads and specific owner grant"
+          git push origin "HEAD:$GITHUB_REF"
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/saved.tar.gz" "$RUNNER_TEMP/new-views.json" "$RUNNER_TEMP/new-views.gpg"
