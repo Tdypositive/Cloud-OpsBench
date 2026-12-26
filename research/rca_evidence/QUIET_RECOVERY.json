@@ -1,0 +1,1240 @@
+{
+  "phase": 78,
+  "source": "7b69c79b0389ab661867c3bdda3e25c506f12ead",
+  "release": "4642262a1ff1d845e4b79d50af1dc789a8aa208c",
+  "analysis": "e5e84028d9d381cc465045e9eec37236abd0fd5e",
+  "runs": {
+    "preview": 51938866487,
+    "register": 51951265771,
+    "preflight": 51951445369,
+    "live": 51951577046,
+    "score": 51952249898
+  },
+  "plan": "26f87790c13da8519f6feb380b895da9419e55a9c0f36ba52d6acee5065e49a3",
+  "study": "04bbedaf954ff8d6848768f015bda1e85b5824652089e70de85f5d439bbbdfc7",
+  "source_runs": [
+    51926015820,
+    51935862304
+  ],
+  "keys": {
+    "a": "original",
+    "b": "one CDEA packet",
+    "keep": "one extra packet after SelectSymptom",
+    "N": "native at step six",
+    "R": "shared reminder at step six only",
+    "rank_scores": "[CA, FA] on parsed or intact standalone predictions; invalid stays invalid",
+    "before": "status through step five",
+    "carried": "terminal in prior batch, no extra request"
+  },
+  "case_group": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    1,
+    3,
+    7,
+    2,
+    7,
+    4,
+    8
+  ],
+  "case_weighted_joint": {
+    "N_a": 0.6875,
+    "N_b": 0.875,
+    "R_a": 0.9375,
+    "R_b": 1
+  },
+  "results": {
+    "totals": {
+      "N_a": {
+        "invalid": 3,
+        "right": 9,
+        "wrong": 1
+      },
+      "N_a_to_b": {
+        "invalid_invalid": 1,
+        "invalid_right": 2,
+        "right_right": 9,
+        "wrong_right": 1
+      },
+      "N_b": {
+        "invalid": 1,
+        "right": 12
+      },
+      "N_b_to_keep": {
+        "right_right": 4
+      },
+      "N_keep": {
+        "right": 4
+      },
+      "N_matched_b": {
+        "right": 4
+      },
+      "R_a": {
+        "right": 12,
+        "wrong": 1
+      },
+      "R_a_to_b": {
+        "right_right": 12,
+        "wrong_right": 1
+      },
+      "R_b": {
+        "right": 13
+      },
+      "R_b_to_keep": {
+        "right_right": 4
+      },
+      "R_keep": {
+        "right": 4
+      },
+      "R_matched_b": {
+        "right": 4
+      },
+      "bare_N": {
+        "invalid": 3,
+        "right": 2
+      },
+      "bare_N_to_R": {
+        "invalid_right": 3,
+        "right_right": 2
+      },
+      "bare_R": {
+        "right": 5
+      },
+      "prior_a": {
+        "invalid": 3,
+        "right": 9,
+        "wrong": 1
+      },
+      "prior_b": {
+        "invalid": 1,
+        "right": 11,
+        "symptom": 1
+      },
+      "prior_keep": {
+        "invalid": 1,
+        "right": 3
+      },
+      "selected_N": {
+        "invalid": 1
+      },
+      "selected_R": {
+        "right": 1
+      }
+    },
+    "costs": {
+      "N": {
+        "charged": 64621,
+        "output": 5406,
+        "prompt": 55541,
+        "reasoning": 3674,
+        "tokens": 60947
+      },
+      "R": {
+        "charged": 67477,
+        "output": 6680,
+        "prompt": 55991,
+        "reasoning": 4806,
+        "tokens": 62671
+      },
+      "bare_N": {
+        "charged": 53280,
+        "output": 4348,
+        "prompt": 46078,
+        "reasoning": 2854,
+        "tokens": 50426
+      },
+      "bare_R": {
+        "charged": 56566,
+        "output": 5854,
+        "prompt": 46453,
+        "reasoning": 4259,
+        "tokens": 52307
+      },
+      "selected_N": {
+        "charged": 11341,
+        "output": 1058,
+        "prompt": 9463,
+        "reasoning": 820,
+        "tokens": 10521
+      },
+      "selected_R": {
+        "charged": 10911,
+        "output": 826,
+        "prompt": 9538,
+        "reasoning": 547,
+        "tokens": 10364
+      }
+    },
+    "accounting": {
+      "held_tokens": 0,
+      "reserved": 12,
+      "saved": 12,
+      "settled": 12,
+      "settled_tokens": 132098,
+      "unreserved": 0
+    },
+    "same_case": [
+      {
+        "decision": [
+          5,
+          4
+        ],
+        "equal_action": [
+          false,
+          true,
+          true
+        ],
+        "equal_observation": [
+          false,
+          true,
+          true
+        ],
+        "equal_step_explanation": [
+          false,
+          false,
+          false
+        ],
+        "first_prompt_equal": true,
+        "first_wide": [
+          true,
+          "omitted"
+        ],
+        "packet_equal": true,
+        "pairs": [
+          1,
+          7
+        ]
+      },
+      {
+        "decision": [
+          4,
+          5
+        ],
+        "equal_action": [
+          false,
+          true,
+          true
+        ],
+        "equal_observation": [
+          false,
+          true,
+          true
+        ],
+        "equal_step_explanation": [
+          false,
+          false,
+          false
+        ],
+        "first_prompt_equal": true,
+        "first_wide": [
+          true,
+          "omitted"
+        ],
+        "packet_equal": true,
+        "pairs": [
+          2,
+          10
+        ]
+      },
+      {
+        "decision": [
+          5,
+          4
+        ],
+        "equal_action": [
+          true,
+          true,
+          true
+        ],
+        "equal_observation": [
+          true,
+          true,
+          true
+        ],
+        "equal_step_explanation": [
+          false,
+          false,
+          false
+        ],
+        "first_prompt_equal": true,
+        "first_wide": [
+          "omitted",
+          "omitted"
+        ],
+        "packet_equal": true,
+        "pairs": [
+          3,
+          8
+        ]
+      },
+      {
+        "decision": [
+          5,
+          5
+        ],
+        "equal_action": [
+          true,
+          true,
+          true
+        ],
+        "equal_observation": [
+          true,
+          true,
+          true
+        ],
+        "equal_step_explanation": [
+          false,
+          false,
+          false
+        ],
+        "first_prompt_equal": true,
+        "first_wide": [
+          true,
+          true
+        ],
+        "packet_equal": false,
+        "pairs": [
+          4,
+          12
+        ]
+      },
+      {
+        "decision": [
+          5,
+          5
+        ],
+        "equal_action": [
+          false,
+          true,
+          true
+        ],
+        "equal_observation": [
+          false,
+          true,
+          true
+        ],
+        "equal_step_explanation": [
+          false,
+          false,
+          false
+        ],
+        "first_prompt_equal": true,
+        "first_wide": [
+          "omitted",
+          true
+        ],
+        "packet_equal": true,
+        "pairs": [
+          9,
+          11
+        ]
+      }
+    ],
+    "1a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 1
+    },
+    "1b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 1
+    },
+    "2a": {
+      "N": {
+        "carried": true,
+        "status": "wrong"
+      },
+      "R": {
+        "carried": true,
+        "status": "wrong"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "wrong",
+      "branch": "a",
+      "pair": 2
+    },
+    "2b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 2
+    },
+    "2keep": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "keep",
+      "pair": 2
+    },
+    "3a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 3
+    },
+    "3b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 3
+    },
+    "4a": {
+      "N": {
+        "carried": false,
+        "charged": 11403,
+        "diagnostic": {
+          "action_markers": 0,
+          "body_first_joint": true,
+          "empty": false,
+          "fence": false,
+          "input_markers": 0,
+          "mentions_cordon": true,
+          "mentions_selector": true,
+          "prediction_field": true,
+          "reason": "fields",
+          "select_token": false,
+          "standalone_valid_body": true,
+          "submit_token": false,
+          "symptom_field": false
+        },
+        "finish": "stop",
+        "output": 1138,
+        "prompt": 9365,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 900,
+        "same_cause_as_body": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": true,
+        "slot": 1,
+        "status": "invalid",
+        "tokens": 10503
+      },
+      "R": {
+        "both_named": false,
+        "carried": false,
+        "charged": 12436,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1670,
+        "prompt": 9440,
+        "rank": 1,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 1326,
+        "same_cause": true,
+        "same_cause_as_body": true,
+        "same_object": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": true,
+        "slot": 2,
+        "status": "right",
+        "tokens": 11110
+      },
+      "actions": [
+        "bare"
+      ],
+      "before": "invalid",
+      "body_correct": true,
+      "branch": "a",
+      "pair": 4
+    },
+    "4b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 4
+    },
+    "5a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 5
+    },
+    "5b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 5
+    },
+    "6a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 6
+    },
+    "6b": {
+      "N": {
+        "both_named": false,
+        "carried": false,
+        "charged": 10294,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 726,
+        "prompt": 9153,
+        "rank": 1,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 415,
+        "same_cause": false,
+        "same_cause_as_body": true,
+        "same_object": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": false,
+        "slot": 9,
+        "status": "right",
+        "tokens": 9879
+      },
+      "R": {
+        "both_named": false,
+        "carried": false,
+        "charged": 11367,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1214,
+        "prompt": 9228,
+        "rank": 1,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 925,
+        "same_cause": false,
+        "same_cause_as_body": true,
+        "same_object": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": false,
+        "slot": 10,
+        "status": "right",
+        "tokens": 10442
+      },
+      "actions": [
+        "symptom",
+        "bare"
+      ],
+      "before": "invalid",
+      "body_correct": true,
+      "branch": "b",
+      "pair": 6
+    },
+    "6keep": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "keep",
+      "pair": 6
+    },
+    "7a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 7
+    },
+    "7b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 7
+    },
+    "7keep": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "keep",
+      "pair": 7
+    },
+    "8a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 8
+    },
+    "8b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "symptom",
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 8
+    },
+    "8keep": {
+      "N": {
+        "both_named": false,
+        "carried": false,
+        "charged": 10740,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1019,
+        "prompt": 9028,
+        "rank": 1,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 693,
+        "same_cause": false,
+        "same_cause_as_body": true,
+        "same_object": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": false,
+        "slot": 4,
+        "status": "right",
+        "tokens": 10047
+      },
+      "R": {
+        "both_named": false,
+        "carried": false,
+        "charged": 10260,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 733,
+        "prompt": 9103,
+        "rank": 1,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "reasoning": 424,
+        "same_cause": false,
+        "same_cause_as_body": true,
+        "same_object": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": false,
+        "slot": 3,
+        "status": "right",
+        "tokens": 9836
+      },
+      "actions": [
+        "symptom",
+        "bare"
+      ],
+      "before": "invalid",
+      "body_correct": true,
+      "branch": "keep",
+      "pair": 8
+    },
+    "9a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 9
+    },
+    "9b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 9
+    },
+    "10a": {
+      "N": {
+        "carried": false,
+        "charged": 9988,
+        "diagnostic": {
+          "action_markers": 0,
+          "body_first_joint": true,
+          "empty": false,
+          "fence": false,
+          "input_markers": 0,
+          "mentions_cordon": true,
+          "mentions_selector": true,
+          "prediction_field": true,
+          "reason": "fields",
+          "select_token": false,
+          "standalone_valid_body": true,
+          "submit_token": false,
+          "symptom_field": false
+        },
+        "finish": "stop",
+        "output": 600,
+        "prompt": 9039,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 349,
+        "same_cause_as_body": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": true,
+        "slot": 12,
+        "status": "invalid",
+        "tokens": 9639
+      },
+      "R": {
+        "both_named": false,
+        "carried": false,
+        "charged": 11081,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1151,
+        "prompt": 9114,
+        "rank": 1,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 816,
+        "same_cause": false,
+        "same_cause_as_body": true,
+        "same_object": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": true,
+        "slot": 11,
+        "status": "right",
+        "tokens": 10265
+      },
+      "actions": [
+        "bare"
+      ],
+      "before": "invalid",
+      "body_correct": true,
+      "branch": "a",
+      "pair": 10
+    },
+    "10b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 10
+    },
+    "11a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 11
+    },
+    "11b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 11
+    },
+    "12a": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "a",
+      "pair": 12
+    },
+    "12b": {
+      "N": {
+        "carried": true,
+        "status": "right"
+      },
+      "R": {
+        "carried": true,
+        "status": "right"
+      },
+      "actions": [
+        "submit"
+      ],
+      "before": "right",
+      "branch": "b",
+      "pair": 12
+    },
+    "13a": {
+      "N": {
+        "carried": false,
+        "charged": 10855,
+        "diagnostic": {
+          "action_markers": 0,
+          "empty": false,
+          "fence": false,
+          "input_markers": 0,
+          "mentions_cordon": true,
+          "mentions_selector": true,
+          "prediction_field": true,
+          "reason": "fields",
+          "select_token": false,
+          "standalone_valid_body": false,
+          "submit_token": true,
+          "symptom_field": false
+        },
+        "finish": "stop",
+        "output": 865,
+        "prompt": 9493,
+        "reasoning": 497,
+        "slot": 8,
+        "status": "invalid",
+        "tokens": 10358
+      },
+      "R": {
+        "both_named": false,
+        "carried": false,
+        "charged": 11422,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1086,
+        "prompt": 9568,
+        "rank": 1,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 768,
+        "same_cause": false,
+        "same_cause_as_body": true,
+        "same_object": true,
+        "same_object_as_body": true,
+        "same_ranking_as_body": false,
+        "slot": 7,
+        "status": "right",
+        "tokens": 10654
+      },
+      "actions": [
+        "symptom",
+        "bare"
+      ],
+      "before": "invalid",
+      "body_correct": true,
+      "branch": "a",
+      "pair": 13
+    },
+    "13b": {
+      "N": {
+        "carried": false,
+        "charged": 11341,
+        "diagnostic": {
+          "action_markers": 0,
+          "body_first_joint": true,
+          "empty": false,
+          "fence": false,
+          "input_markers": 0,
+          "mentions_cordon": true,
+          "mentions_selector": true,
+          "prediction_field": true,
+          "reason": "fields",
+          "select_token": false,
+          "standalone_valid_body": true,
+          "submit_token": false,
+          "symptom_field": false
+        },
+        "finish": "stop",
+        "output": 1058,
+        "prompt": 9463,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 820,
+        "slot": 5,
+        "status": "invalid",
+        "tokens": 10521
+      },
+      "R": {
+        "both_named": false,
+        "carried": false,
+        "charged": 10911,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 826,
+        "prompt": 9538,
+        "rank": 1,
+        "rank_scores": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "reasoning": 547,
+        "same_cause": false,
+        "same_object": true,
+        "slot": 6,
+        "status": "right",
+        "tokens": 10364
+      },
+      "actions": [
+        "invalid",
+        "symptom"
+      ],
+      "before": "symptom",
+      "branch": "b",
+      "pair": 13
+    }
+  }
+}
