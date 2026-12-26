@@ -1,4 +1,4 @@
-name: Score approved native node event development pairs (offline)
+name: Score quiet CDEA placement development pairs (offline)
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -15,8 +15,8 @@ jobs:
     timeout-minutes: 15
     env:
       PYTHONDONTWRITEBYTECODE: '1'
-      SOURCE_RUN: '51061930224'
-      BATCH: '1279e6ac96959aed0d17a6cbbdd0fa112ab82e815bf59a4d173ea03ab3bd521d'
+      SOURCE_RUN: '51922232598'
+      BATCH: '7b670dbfdb2acd80f6d67dd2caf7ebd0b118f7b1034f5e301f40450707d5bb59'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: '9cf98b7652522819848edf3ba1e1059be24b81c9'
+          ref: '02b2768a3ef6b02107e584f923de87dcc549377f'
           path: frozen
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '.head_sha')" = '18eae108376db2e5af2bfc0044d694fcdcf393c2'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '.head_sha')" = 'f0d3040d055e7d5ccd5b120131b81fdb07f4b8fa'
           gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "branch-v2-encrypted-$SOURCE_RUN" -D "$RUNNER_TEMP/bundle"
       - name: Open the temporary archive
         env:
