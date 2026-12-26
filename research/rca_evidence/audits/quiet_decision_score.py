@@ -52,7 +52,7 @@ def outcome(reply,row,grade,parser):
 
 
 
-def diagnostic(reply,row,parser):
+def diagnostic(reply,row,parser,grade=None):
     """Post-score shape only. No recovery, regrading or publication of response text."""
     if reply is None:
         return dict(reason="missing")
@@ -80,6 +80,24 @@ def diagnostic(reply,row,parser):
                           else "count" if "exactly three" in err else "rank" if "rank" in err else "field")
     else:
         detail["reason"]="tool" if name in row["tools"] else "unknown_action"
+    # Inspect intact bodies only, without promoting them to actions.
+    if detail["reason"]=="fields" and grade:
+        try:
+            obj=json.loads(text)
+        except ValueError:
+            obj=None
+        valid=isinstance(obj,dict) and not parser.validate_submit_payload(obj)
+        detail["standalone_valid_body"]=valid
+        if valid:
+            detail["body_first_joint"]=bool(grade(obj["top_3_predictions"][0])["JRA"])
+    if detail["reason"]=="shape_or_tail":
+        clean=parser._markdown_inside.sub(lambda m:f"{m.group(1)}: ",text.strip())
+        clean=parser._markdown_outside.sub(lambda m:f"{m.group(1)}: ",clean)
+        match=parser._input.search(clean)
+        if match:
+            body,tail=parser._parse_input(clean[match.end():].lstrip())
+            detail["trailing_text"]=bool(tail)
+            detail["object_input"]=isinstance(body,dict)
     return detail
 
 def value(cell):
@@ -105,7 +123,7 @@ def score(panel,bank,replies,judge,parser):
         cells=[outcome(mapped.get(k),r,grade,parser) for k in keys]
         for c,k in zip(cells,keys):
             if c["status"]=="invalid":
-                c["diagnostic"]=diagnostic(mapped[k],r,parser)
+                c["diagnostic"]=diagnostic(mapped[k],r,parser,grade)
         ab=[value(c) for c in cells]
         pooled.append((case,*ab))
         timing="at_decision" if r["n"]==r["start"]+1 else "after_symptom"

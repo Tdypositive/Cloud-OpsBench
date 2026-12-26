@@ -72,3 +72,12 @@ class Score(unittest.TestCase):
                           ("Action: Submit","fields"),("Action: Submit\nAction Input: {}","summary"),
                           ("Action: SelectSymptom\nAction Input: {}","symptom_id")]:
             self.assertEqual(diagnostic(reply(text),self.row,self.parser)["reason"],kind)
+
+    def test_standalone_never_scores(self):
+        from quiet_decision_score import diagnostic
+        body=draft(True).split("Action Input: ")[1]
+        d=diagnostic(reply(body),self.row,self.parser,lambda p:judge(None,p))
+        self.assertTrue(d["body_first_joint"])
+        self.assertEqual(self.cell(body)["status"],"invalid")
+        d=diagnostic(reply(draft(True)+" trailing"),self.row,self.parser)
+        self.assertTrue(d["object_input"] and d["trailing_text"])

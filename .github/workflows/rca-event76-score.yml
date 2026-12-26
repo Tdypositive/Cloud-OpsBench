@@ -1,4 +1,4 @@
-name: Classify invalid phase 76 responses with unchanged scoring
+name: Distinguish intact bodies from invalid phase 76 action envelopes
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
