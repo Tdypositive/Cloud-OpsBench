@@ -1,0 +1,321 @@
+{
+  "histories": 139,
+  "offer_traces": 25,
+  "ordered_trace": {
+    "combined": [
+      {
+        "bounded": false,
+        "historical": false,
+        "role": "quota_list",
+        "status": "observed",
+        "strict": false
+      },
+      {
+        "bounded": false,
+        "historical": true,
+        "role": "account_identity",
+        "status": "observed",
+        "strict": false
+      },
+      {
+        "bounded": true,
+        "historical": true,
+        "role": "current_named_quota",
+        "status": "observed",
+        "strict": false
+      },
+      {
+        "bounded": true,
+        "historical": true,
+        "role": "endpoints",
+        "status": "observed",
+        "strict": false
+      }
+    ],
+    "contrast": [
+      {
+        "bounded": false,
+        "historical": false,
+        "role": "quota_list",
+        "status": "observed",
+        "strict": false
+      },
+      {
+        "bounded": false,
+        "historical": true,
+        "role": "account_identity",
+        "status": "observed",
+        "strict": false
+      },
+      {
+        "bounded": true,
+        "historical": true,
+        "role": "current_named_quota",
+        "status": "observed",
+        "strict": false
+      }
+    ],
+    "coverage": [
+      {
+        "bounded": false,
+        "historical": false,
+        "role": "quota_list",
+        "status": "observed",
+        "strict": false
+      },
+      {
+        "bounded": false,
+        "historical": false,
+        "role": "endpoints",
+        "status": "observed",
+        "strict": false
+      },
+      {
+        "bounded": false,
+        "historical": false,
+        "role": "selectors",
+        "status": "observed",
+        "strict": false
+      }
+    ],
+    "current": [
+      {
+        "bounded": false,
+        "historical": false,
+        "role": "quota_list",
+        "status": "observed",
+        "strict": false
+      },
+      {
+        "bounded": false,
+        "historical": false,
+        "role": "endpoints",
+        "status": "observed",
+        "strict": false
+      }
+    ],
+    "handoff": [
+      {
+        "bounded": false,
+        "historical": false,
+        "role": "quota_list",
+        "status": "observed",
+        "strict": false
+      }
+    ],
+    "prefix": []
+  },
+  "paid_calls": 0,
+  "panel": {
+    "all_first_correct_cases": 6,
+    "cases": 6,
+    "historical_first_correct": 12,
+    "linked_pair_correct": 12,
+    "missing_service_account": 6,
+    "multiple_BM": 1,
+    "multiple_BM_cases": 1,
+    "namespace_cpu_quota_exceeded": 6,
+    "ordered_pair": 1,
+    "singleton_BM": 11,
+    "sole_BML": 12,
+    "strict_X": 0,
+    "traces": 12
+  },
+  "scripted": {
+    "combined": {
+      "account_identity": 1,
+      "bounded": 1,
+      "current_named_quota": 1,
+      "endpoints": 12,
+      "explicit_empty": 12,
+      "historical": 1,
+      "matched_empty": 1,
+      "mean_milestone_coverage": 0.916667,
+      "process_complete": 8,
+      "quota_list": 6,
+      "relation_changed": 1,
+      "selectors": 0,
+      "steps": 20,
+      "strict_X": 0,
+      "unverifiable": 0
+    },
+    "contrast": {
+      "account_identity": 1,
+      "bounded": 1,
+      "current_named_quota": 1,
+      "endpoints": 0,
+      "explicit_empty": 1,
+      "historical": 1,
+      "matched_empty": 0,
+      "mean_milestone_coverage": 0.770833,
+      "process_complete": 5,
+      "quota_list": 6,
+      "relation_changed": 1,
+      "selectors": 0,
+      "steps": 8,
+      "strict_X": 0,
+      "unverifiable": 0
+    },
+    "coverage": {
+      "account_identity": 0,
+      "bounded": 0,
+      "current_named_quota": 0,
+      "endpoints": 11,
+      "explicit_empty": 12,
+      "historical": 0,
+      "matched_empty": 12,
+      "mean_milestone_coverage": 0.916667,
+      "process_complete": 8,
+      "quota_list": 6,
+      "relation_changed": 0,
+      "selectors": 11,
+      "steps": 28,
+      "strict_X": 0,
+      "unverifiable": 0
+    },
+    "current": {
+      "account_identity": 0,
+      "bounded": 0,
+      "current_named_quota": 0,
+      "endpoints": 12,
+      "explicit_empty": 12,
+      "historical": 0,
+      "matched_empty": 1,
+      "mean_milestone_coverage": 0.916667,
+      "process_complete": 8,
+      "quota_list": 6,
+      "relation_changed": 0,
+      "selectors": 0,
+      "steps": 18,
+      "strict_X": 0,
+      "unverifiable": 0
+    },
+    "handoff": {
+      "account_identity": 0,
+      "bounded": 0,
+      "current_named_quota": 0,
+      "endpoints": 0,
+      "explicit_empty": 1,
+      "historical": 0,
+      "matched_empty": 0,
+      "mean_milestone_coverage": 0.770833,
+      "process_complete": 5,
+      "quota_list": 6,
+      "relation_changed": 0,
+      "selectors": 0,
+      "steps": 6,
+      "strict_X": 0,
+      "unverifiable": 0
+    },
+    "prefix": {
+      "account_identity": 0,
+      "bounded": 0,
+      "current_named_quota": 0,
+      "endpoints": 0,
+      "explicit_empty": 1,
+      "historical": 0,
+      "matched_empty": 0,
+      "mean_milestone_coverage": 0.645833,
+      "process_complete": 2,
+      "quota_list": 0,
+      "relation_changed": 0,
+      "selectors": 0,
+      "steps": 0,
+      "strict_X": 0,
+      "unverifiable": 0
+    }
+  },
+  "synthetic": {
+    "fixture_count": 1,
+    "source_controls": {
+      "missing_account": {
+        "bounded": false,
+        "historical": false
+      },
+      "wrong_account": {
+        "bounded": false,
+        "historical": false
+      },
+      "wrong_namespace": {
+        "bounded": false,
+        "historical": false
+      },
+      "wrong_quota": {
+        "bounded": false,
+        "historical": true
+      }
+    },
+    "timing_by_service": {
+      "account_recent": 10,
+      "empty": 6,
+      "mismatched_selector": 6,
+      "missing": 6,
+      "overlap": 10,
+      "populated": 6,
+      "quota_recent": 10,
+      "two_matching": 6
+    }
+  },
+  "vs_current": {
+    "combined": {
+      "earlier": 0,
+      "gained_milestones": 0,
+      "later": 1,
+      "lost_empty_rows": 0,
+      "lost_matched": 0,
+      "lost_milestones": 0,
+      "process_gains": 0,
+      "process_regressions": 0
+    },
+    "contrast": {
+      "earlier": 11,
+      "gained_milestones": 0,
+      "later": 1,
+      "lost_empty_rows": 12,
+      "lost_matched": 1,
+      "lost_milestones": 7,
+      "process_gains": 0,
+      "process_regressions": 3
+    },
+    "coverage": {
+      "earlier": 0,
+      "gained_milestones": 0,
+      "later": 10,
+      "lost_empty_rows": 0,
+      "lost_matched": 0,
+      "lost_milestones": 0,
+      "process_gains": 0,
+      "process_regressions": 0
+    },
+    "current": {
+      "earlier": 0,
+      "gained_milestones": 0,
+      "later": 0,
+      "lost_empty_rows": 0,
+      "lost_matched": 0,
+      "lost_milestones": 0,
+      "process_gains": 0,
+      "process_regressions": 0
+    },
+    "handoff": {
+      "earlier": 12,
+      "gained_milestones": 0,
+      "later": 0,
+      "lost_empty_rows": 12,
+      "lost_matched": 1,
+      "lost_milestones": 7,
+      "process_gains": 0,
+      "process_regressions": 3
+    },
+    "prefix": {
+      "earlier": 12,
+      "gained_milestones": 0,
+      "later": 0,
+      "lost_empty_rows": 12,
+      "lost_matched": 1,
+      "lost_milestones": 13,
+      "process_gains": 0,
+      "process_regressions": 6
+    }
+  }
+}
