@@ -1,0 +1,55 @@
+name: Score phase 76 matched next decisions without model access
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-event76-score.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  score:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EVENT_RUN: '51926015820'
+      EVENT_PLAN: 'b05e4b6edcb092ef8e33020e577d869fb7bef97b62668ddb26c3b6610d65603a'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/rca-accounting/v2/selective
+            research/rca_evidence
+            agents/cloudops_skill_agent
+            benchmark/boutique
+            process-label/boutique
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install offline dependencies
+        run: |
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
+          echo "PYTHONPATH=$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting" >> "$GITHUB_ENV"
+      - name: Test decision scoring and receipt binding
+        run: python -m unittest test_quiet_decision test_quiet_decision_score test_cdea_quiet_placement test_blind_event_score
+      - name: Fetch only this encrypted response bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$EVENT_RUN" --jq '.head_sha')" = '0e9e1297ec08262cc272f322c7bf31086b179dda'
+          gh run download "$EVENT_RUN" --repo "$GITHUB_REPOSITORY" -n "branch-v2-encrypted-$EVENT_RUN" -D "$RUNNER_TEMP/bundle"
+      - name: Open this temporary response archive
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          test -n "$PASS"
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/event76.tar.gz" -d "$RUNNER_TEMP/bundle/v2-sealed.gpg" 3<<<"$PASS"
+      - name: Match input, request and settlement identities before official scoring
+        run: python -B research/rca_evidence/audits/quiet_decision_score.py
+      - if: always()
+        name: Remove plaintext
+        run: rm -f "$RUNNER_TEMP/event76.tar.gz"
