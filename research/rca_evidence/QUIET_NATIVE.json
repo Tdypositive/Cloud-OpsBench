@@ -1,0 +1,1061 @@
+{
+  "phase": 79,
+  "source": "55d61fc057d1f7caba1dbb28905ef99093e7b2a9",
+  "study": "c2d7b53eeee0927949dfa7e003f4645dbb92b6c40b8addfd3963c0fb00c0f793",
+  "plan": "e05fbaaf35cf6aaf972dfefeb916b7573b1825ba5af075014f08f3bb6017fc69",
+  "release": "af8b9fbf74041895326f1dbc8149412cee7e237c",
+  "analysis": "b629aa5b4a46d244b077254239489a4a76f4aacc",
+  "runs": {
+    "simulation": 51956494202,
+    "offline_checks": 51956494092,
+    "preflight": 51956632902,
+    "live": 51956771259,
+    "initial_check": 51957973119,
+    "score": 51958109953
+  },
+  "scope": "Four paired exposed development cases, official native scores. No ASRS or cross-turn repetition.",
+  "order": [
+    [
+      "boutique/scheduling/145",
+      "native_cdea"
+    ],
+    [
+      "boutique/scheduling/145",
+      "native_baseline"
+    ],
+    [
+      "boutique/scheduling/10",
+      "native_cdea"
+    ],
+    [
+      "boutique/scheduling/10",
+      "native_baseline"
+    ],
+    [
+      "boutique/scheduling/15",
+      "native_baseline"
+    ],
+    [
+      "boutique/scheduling/15",
+      "native_cdea"
+    ],
+    [
+      "boutique/admission/19",
+      "native_baseline"
+    ],
+    [
+      "boutique/admission/19",
+      "native_cdea"
+    ]
+  ],
+  "fields": {
+    "reads": "Additional CDEA snapshot reads within total tools",
+    "notice": "Full quiet evidence packet delivered to this request",
+    "fixed_replay": "Hold this arm's replies fixed and use quiet CDEA offline, no more model calls",
+    "first_text": "first differing model reply, one-based",
+    "first_tool_args": "ordinal among native tools, excluding SelectSymptom, Submit and automatic reads",
+    "first_tool_receipt": "first unequal observation among native tools, including missing tool",
+    "event_in_response": "literal NodeNotSchedulable in model content",
+    "debit": "conservative ledger tokens, includes reasoning again"
+  },
+  "cases": {
+    "boutique/admission/19": {
+      "native_baseline": {
+        "status": "accept",
+        "stop": "submit",
+        "steps": [
+          {
+            "step": 1,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pods",
+            "wide": true
+          },
+          {
+            "step": 2,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "deployments",
+            "wide": true
+          },
+          {
+            "step": 3,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "deployment",
+            "wide": null
+          },
+          {
+            "step": 4,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "replicaset",
+            "wide": null
+          },
+          {
+            "step": 5,
+            "kind": "internal",
+            "action": "SelectSymptom",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          },
+          {
+            "step": 6,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "resourcequotas",
+            "wide": null
+          },
+          {
+            "step": 7,
+            "kind": "submit",
+            "action": "Submit",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          }
+        ],
+        "auto": [],
+        "tools": 5,
+        "reads": 0,
+        "calls": 7,
+        "seconds": 61.53,
+        "prompt": 50311,
+        "output": 2288,
+        "tokens": 52599,
+        "debit": 54184,
+        "metrics": {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 0.75,
+          "EOC": 0,
+          "ECR": 0,
+          "EE": 0.8,
+          "steps": 6,
+          "RAR": 0,
+          "invalid_actions": 0
+        },
+        "ranks": [
+          {
+            "cause": "namespace_cpu_quota_exceeded",
+            "CA": 1,
+            "FA": 1,
+            "JRA": 1
+          },
+          {
+            "cause": "namespace_pod_quota_exceeded",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          },
+          {
+            "cause": "deployment_zero_replicas",
+            "CA": 0,
+            "FA": 0,
+            "JRA": 0
+          }
+        ],
+        "fixed_replay": {
+          "visible": [],
+          "tools": 5
+        }
+      },
+      "native_cdea": {
+        "status": "accept",
+        "stop": "submit",
+        "steps": [
+          {
+            "step": 1,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pods",
+            "wide": true
+          },
+          {
+            "step": 2,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "deployments",
+            "wide": true
+          },
+          {
+            "step": 3,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "deployment",
+            "wide": null
+          },
+          {
+            "step": 4,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "replicaset",
+            "wide": null
+          },
+          {
+            "step": 5,
+            "kind": "internal",
+            "action": "SelectSymptom",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          },
+          {
+            "step": 6,
+            "kind": "submit",
+            "action": "Submit",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          }
+        ],
+        "auto": [],
+        "tools": 4,
+        "reads": 0,
+        "calls": 6,
+        "seconds": 54.66,
+        "prompt": 40890,
+        "output": 1949,
+        "tokens": 42839,
+        "debit": 44143,
+        "metrics": {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 0.5,
+          "EOC": 0,
+          "ECR": 0,
+          "EE": 0.75,
+          "steps": 5,
+          "RAR": 0,
+          "invalid_actions": 0
+        },
+        "ranks": [
+          {
+            "cause": "namespace_cpu_quota_exceeded",
+            "CA": 1,
+            "FA": 1,
+            "JRA": 1
+          },
+          {
+            "cause": "namespace_pod_quota_exceeded",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          },
+          {
+            "cause": "namespace_memory_quota_exceeded",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          }
+        ],
+        "fixed_replay": {
+          "visible": [],
+          "tools": 4
+        }
+      },
+      "differences": {
+        "first_text": 1,
+        "first_prompt": 2,
+        "first_non_submit_action": 6,
+        "first_tool_args": 5,
+        "first_tool_receipt": 5
+      }
+    },
+    "boutique/scheduling/10": {
+      "native_baseline": {
+        "status": "accept",
+        "stop": "submit",
+        "steps": [
+          {
+            "step": 1,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pods",
+            "wide": true
+          },
+          {
+            "step": 2,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pod",
+            "wide": null
+          },
+          {
+            "step": 3,
+            "kind": "tool",
+            "action": "GetClusterConfiguration",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": null,
+            "wide": null
+          },
+          {
+            "step": 4,
+            "kind": "internal",
+            "action": "SelectSymptom",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          },
+          {
+            "step": 5,
+            "kind": "submit",
+            "action": "Submit",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          }
+        ],
+        "auto": [],
+        "tools": 3,
+        "reads": 0,
+        "calls": 5,
+        "seconds": 77.72,
+        "prompt": 33385,
+        "output": 4597,
+        "tokens": 37982,
+        "debit": 41940,
+        "metrics": {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 1,
+          "EOC": 1,
+          "ECR": 1,
+          "EE": 1,
+          "steps": 4,
+          "RAR": 0,
+          "invalid_actions": 0
+        },
+        "ranks": [
+          {
+            "cause": "node_cordon_mismatch",
+            "CA": 1,
+            "FA": 1,
+            "JRA": 1
+          },
+          {
+            "cause": "node_selector_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          },
+          {
+            "cause": "taint_toleration_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          }
+        ],
+        "fixed_replay": {
+          "visible": [
+            4
+          ],
+          "tools": 5
+        }
+      },
+      "native_cdea": {
+        "status": "accept",
+        "stop": "submit",
+        "steps": [
+          {
+            "step": 1,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pods",
+            "wide": true
+          },
+          {
+            "step": 2,
+            "kind": "internal",
+            "action": "SelectSymptom",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          },
+          {
+            "step": 3,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pod",
+            "wide": null
+          },
+          {
+            "step": 4,
+            "kind": "tool",
+            "action": "GetClusterConfiguration",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": null,
+            "wide": null
+          },
+          {
+            "step": 5,
+            "kind": "submit",
+            "action": "Submit",
+            "error": false,
+            "notice": true,
+            "event_in_input": true,
+            "event_in_response": false
+          }
+        ],
+        "auto": [
+          {
+            "after": 4,
+            "resource": "replicaset",
+            "status": "observed"
+          },
+          {
+            "after": 4,
+            "resource": "nodes",
+            "status": "observed",
+            "transition": "toward_disabled",
+            "displayed_at": 5
+          }
+        ],
+        "tools": 5,
+        "reads": 2,
+        "calls": 5,
+        "seconds": 47.08,
+        "prompt": 36783,
+        "output": 1845,
+        "tokens": 38628,
+        "debit": 39835,
+        "metrics": {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 1,
+          "EOC": 1,
+          "ECR": 1,
+          "EE": 1,
+          "steps": 4,
+          "RAR": 0,
+          "invalid_actions": 0
+        },
+        "ranks": [
+          {
+            "cause": "node_cordon_mismatch",
+            "CA": 1,
+            "FA": 1,
+            "JRA": 1
+          },
+          {
+            "cause": "node_selector_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          },
+          {
+            "cause": "kubelet_unavailable",
+            "CA": 0,
+            "FA": 0,
+            "JRA": 0
+          }
+        ],
+        "fixed_replay": {
+          "visible": [
+            5
+          ],
+          "tools": 5
+        }
+      },
+      "differences": {
+        "first_text": 1,
+        "first_prompt": 2,
+        "first_non_submit_action": 2,
+        "first_tool_args": null,
+        "first_tool_receipt": null
+      }
+    },
+    "boutique/scheduling/145": {
+      "native_baseline": {
+        "status": "accept",
+        "stop": "submit",
+        "steps": [
+          {
+            "step": 1,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pods",
+            "wide": true
+          },
+          {
+            "step": 2,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pod",
+            "wide": null
+          },
+          {
+            "step": 3,
+            "kind": "internal",
+            "action": "SelectSymptom",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          },
+          {
+            "step": 4,
+            "kind": "tool",
+            "action": "GetClusterConfiguration",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": null,
+            "wide": null
+          },
+          {
+            "step": 5,
+            "kind": "submit",
+            "action": "Submit",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          }
+        ],
+        "auto": [],
+        "tools": 3,
+        "reads": 0,
+        "calls": 5,
+        "seconds": 65.5,
+        "prompt": 34757,
+        "output": 3655,
+        "tokens": 38412,
+        "debit": 41407,
+        "metrics": {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 1,
+          "EOC": 1,
+          "ECR": 1,
+          "EE": 1,
+          "steps": 4,
+          "RAR": 0,
+          "invalid_actions": 0
+        },
+        "ranks": [
+          {
+            "cause": "taint_toleration_mismatch",
+            "CA": 1,
+            "FA": 1,
+            "JRA": 1
+          },
+          {
+            "cause": "node_cordon_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          },
+          {
+            "cause": "cpu_capacity_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          }
+        ],
+        "fixed_replay": {
+          "visible": [],
+          "tools": 5
+        }
+      },
+      "native_cdea": {
+        "status": "accept",
+        "stop": "submit",
+        "steps": [
+          {
+            "step": 1,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pods",
+            "wide": true
+          },
+          {
+            "step": 2,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pod",
+            "wide": null
+          },
+          {
+            "step": 3,
+            "kind": "tool",
+            "action": "GetClusterConfiguration",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": null,
+            "wide": null
+          },
+          {
+            "step": 4,
+            "kind": "internal",
+            "action": "SelectSymptom",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          },
+          {
+            "step": 5,
+            "kind": "tool",
+            "action": "GetAppYAML",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": null,
+            "wide": null
+          },
+          {
+            "step": 6,
+            "kind": "submit",
+            "action": "Submit",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          }
+        ],
+        "auto": [
+          {
+            "after": 3,
+            "resource": "replicaset",
+            "status": "observed"
+          },
+          {
+            "after": 3,
+            "resource": "nodes",
+            "status": "observed",
+            "transition": "no_pair"
+          }
+        ],
+        "tools": 6,
+        "reads": 2,
+        "calls": 6,
+        "seconds": 70.11,
+        "prompt": 42868,
+        "output": 3157,
+        "tokens": 46025,
+        "debit": 48428,
+        "metrics": {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 1,
+          "EOC": 1,
+          "ECR": 1,
+          "EE": 0.75,
+          "steps": 5,
+          "RAR": 0,
+          "invalid_actions": 0
+        },
+        "ranks": [
+          {
+            "cause": "taint_toleration_mismatch",
+            "CA": 1,
+            "FA": 1,
+            "JRA": 1
+          },
+          {
+            "cause": "node_cordon_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          },
+          {
+            "cause": "cpu_capacity_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          }
+        ],
+        "fixed_replay": {
+          "visible": [],
+          "tools": 6
+        }
+      },
+      "differences": {
+        "first_text": 1,
+        "first_prompt": 2,
+        "first_non_submit_action": 3,
+        "first_tool_args": 4,
+        "first_tool_receipt": 4
+      }
+    },
+    "boutique/scheduling/15": {
+      "native_baseline": {
+        "status": "accept",
+        "stop": "submit",
+        "steps": [
+          {
+            "step": 1,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pods",
+            "wide": true
+          },
+          {
+            "step": 2,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pod",
+            "wide": null
+          },
+          {
+            "step": 3,
+            "kind": "tool",
+            "action": "GetClusterConfiguration",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": null,
+            "wide": null
+          },
+          {
+            "step": 4,
+            "kind": "internal",
+            "action": "SelectSymptom",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          },
+          {
+            "step": 5,
+            "kind": "submit",
+            "action": "Submit",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          }
+        ],
+        "auto": [],
+        "tools": 3,
+        "reads": 0,
+        "calls": 5,
+        "seconds": 57.18,
+        "prompt": 33082,
+        "output": 2828,
+        "tokens": 35910,
+        "debit": 38082,
+        "metrics": {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 1,
+          "EOC": 1,
+          "ECR": 1,
+          "EE": 1,
+          "steps": 4,
+          "RAR": 0,
+          "invalid_actions": 0
+        },
+        "ranks": [
+          {
+            "cause": "node_cordon_mismatch",
+            "CA": 1,
+            "FA": 1,
+            "JRA": 1
+          },
+          {
+            "cause": "node_selector_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          },
+          {
+            "cause": "taint_toleration_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          }
+        ],
+        "fixed_replay": {
+          "visible": [
+            4
+          ],
+          "tools": 5
+        }
+      },
+      "native_cdea": {
+        "status": "accept",
+        "stop": "submit",
+        "steps": [
+          {
+            "step": 1,
+            "kind": "tool",
+            "action": "GetResources",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pods",
+            "wide": true
+          },
+          {
+            "step": 2,
+            "kind": "internal",
+            "action": "SelectSymptom",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false
+          },
+          {
+            "step": 3,
+            "kind": "tool",
+            "action": "DescribeResource",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": "pod",
+            "wide": null
+          },
+          {
+            "step": 4,
+            "kind": "tool",
+            "action": "GetClusterConfiguration",
+            "error": false,
+            "notice": false,
+            "event_in_input": false,
+            "event_in_response": false,
+            "resource": null,
+            "wide": null
+          },
+          {
+            "step": 5,
+            "kind": "submit",
+            "action": "Submit",
+            "error": false,
+            "notice": true,
+            "event_in_input": true,
+            "event_in_response": false
+          }
+        ],
+        "auto": [
+          {
+            "after": 4,
+            "resource": "replicaset",
+            "status": "observed"
+          },
+          {
+            "after": 4,
+            "resource": "nodes",
+            "status": "observed",
+            "transition": "toward_disabled",
+            "displayed_at": 5
+          }
+        ],
+        "tools": 5,
+        "reads": 2,
+        "calls": 5,
+        "seconds": 52.47,
+        "prompt": 36711,
+        "output": 2568,
+        "tokens": 39279,
+        "debit": 41224,
+        "metrics": {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 1,
+          "EOC": 1,
+          "ECR": 1,
+          "EE": 1,
+          "steps": 4,
+          "RAR": 0,
+          "invalid_actions": 0
+        },
+        "ranks": [
+          {
+            "cause": "node_cordon_mismatch",
+            "CA": 1,
+            "FA": 1,
+            "JRA": 1
+          },
+          {
+            "cause": "node_selector_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          },
+          {
+            "cause": "taint_toleration_mismatch",
+            "CA": 1,
+            "FA": 0,
+            "JRA": 0
+          }
+        ],
+        "fixed_replay": {
+          "visible": [
+            5
+          ],
+          "tools": 5
+        }
+      },
+      "differences": {
+        "first_text": 1,
+        "first_prompt": 2,
+        "first_non_submit_action": 1,
+        "first_tool_args": 1,
+        "first_tool_receipt": null
+      }
+    }
+  },
+  "totals": {
+    "native_baseline": {
+      "calls": 22,
+      "tools": 14,
+      "reads": 0,
+      "tokens": 164903,
+      "prompt": 151535,
+      "output": 13368,
+      "debit": 175613,
+      "seconds": 261.93
+    },
+    "native_cdea": {
+      "calls": 22,
+      "tools": 20,
+      "reads": 6,
+      "tokens": 166771,
+      "prompt": 157252,
+      "output": 9519,
+      "debit": 173630,
+      "seconds": 224.32
+    }
+  },
+  "account": {
+    "reserved": 44,
+    "settled": 44,
+    "charged": 349243,
+    "held": 0,
+    "bound_complete": 44,
+    "outside_completed": []
+  },
+  "official": {
+    "native_baseline": {
+      "CA": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 0.9375,
+      "EOC": 0.75,
+      "ECR": 0.75,
+      "EE": 0.95,
+      "steps": 4.5,
+      "RAR": 0,
+      "invalid_actions": 0
+    },
+    "native_cdea": {
+      "CA": 1,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 0.875,
+      "EOC": 0.75,
+      "ECR": 0.75,
+      "EE": 0.875,
+      "steps": 4.5,
+      "RAR": 0,
+      "invalid_actions": 0
+    }
+  }
+}

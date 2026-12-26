@@ -31,6 +31,7 @@
 | 同一份历史下，证据能否改变下一步选择 | [第七十六阶段配对决策](QUIET_DECISION.md) · [预登记](QUIET_DECISION_PLAN.md) |
 | 选症状后再展示证据，能否改变首选 | [第七十七阶段配对结果](QUIET_CONTINUATION.md) · [冻结方案](QUIET_CONTINUATION_PLAN.md) |
 | 正文正确但未提交，下一步能否恢复 | [第七十八阶段恢复结果](QUIET_RECOVERY.md) · [冻结方案](QUIET_RECOVERY_PLAN.md) |
+| 从首轮统一格式提醒后，静默 CDEA 是否改善完整诊断 | [第七十九阶段双组在线结果](QUIET_NATIVE.md) · [冻结方案](QUIET_NATIVE_PLAN.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
