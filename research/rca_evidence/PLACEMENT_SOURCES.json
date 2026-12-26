@@ -1,0 +1,137 @@
+{
+  "counts_unit": "one replay per distinct case after checking repeats",
+  "groups": {
+    "offer": {
+      "activity": {
+        "kube-scheduler_mutation_hint": 0,
+        "kube-scheduler_status": 8,
+        "kube-scheduler_target_or_failure": 0,
+        "kubelet_mutation_hint": 0,
+        "kubelet_status": 32,
+        "kubelet_target_or_failure": 0,
+        "node_event_mutation_hint": 0,
+        "node_state": 32
+      },
+      "calls": {
+        "CheckNodeServiceStatus": 40,
+        "DescribeResource": 56,
+        "GetResources": 128
+      },
+      "cases": 8,
+      "controller_minus_pod_intervals": {
+        "[8, 12]": 6,
+        "[9, 13]": 2
+      },
+      "controller_older_all_six": 8,
+      "disabled_age_minus_controller_age_seconds": {
+        "[-1, 3]": 1,
+        "[0, 4]": 1,
+        "[1, 5]": 1,
+        "[2, 6]": 1,
+        "[3, 7]": 2,
+        "[8, 12]": 2
+      },
+      "displayed_controller_minus_pod_seconds": {
+        "10": 6,
+        "11": 2
+      },
+      "event_lists": {
+        "empty_message": 72,
+        "error": 0,
+        "observed": 0,
+        "unknown": 72
+      },
+      "failure_names_a_node": 0,
+      "named_pod_vs_failure_overlap": 8,
+      "no_old_rs_displayed": 8,
+      "node_event_reasons": {
+        "InvalidDiskCapacity": 21,
+        "NodeAllocatableEnforced": 28,
+        "NodeHasNoDiskPressure": 28,
+        "NodeHasSufficientMemory": 28,
+        "NodeHasSufficientPID": 28,
+        "NodeNotSchedulable": 31,
+        "NodeSchedulable": 24,
+        "Rebooted": 28,
+        "RegisteredNode": 28,
+        "Starting": 56
+      },
+      "pod_age_range_seconds": {
+        "0": 1,
+        "1": 5,
+        "2": 2
+      },
+      "synthetic_checks": {
+        "already_blocked": 64,
+        "conflict": 64,
+        "missing": 64,
+        "ordered": 64,
+        "overlap": 64,
+        "unverified_clock": 64,
+        "wrong_nodes": 64
+      }
+    },
+    "reuse": {
+      "activity": {
+        "kube-scheduler_mutation_hint": 0,
+        "kube-scheduler_status": 5,
+        "kube-scheduler_target_or_failure": 0,
+        "kubelet_mutation_hint": 0,
+        "kubelet_status": 20,
+        "kubelet_target_or_failure": 0,
+        "node_event_mutation_hint": 0,
+        "node_state": 20
+      },
+      "calls": {
+        "CheckNodeServiceStatus": 25,
+        "DescribeResource": 35,
+        "GetResources": 80
+      },
+      "cases": 5,
+      "controller_minus_pod_intervals": {
+        "[9, 13]": 5
+      },
+      "controller_older_all_six": 5,
+      "disabled_age_minus_controller_age_seconds": {
+        "unknown": 5
+      },
+      "displayed_controller_minus_pod_seconds": {
+        "11": 5
+      },
+      "event_lists": {
+        "empty_message": 45,
+        "error": 0,
+        "observed": 0,
+        "unknown": 45
+      },
+      "failure_names_a_node": 0,
+      "named_pod_vs_failure_overlap": 5,
+      "no_old_rs_displayed": 5,
+      "node_event_reasons": {
+        "NodeNotSchedulable": 1,
+        "NodeSchedulable": 1
+      },
+      "pod_age_range_seconds": {
+        "1": 1,
+        "2": 3,
+        "3": 1
+      },
+      "synthetic_checks": {
+        "already_blocked": 40,
+        "conflict": 40,
+        "missing": 40,
+        "ordered": 40,
+        "overlap": 40,
+        "unverified_clock": 40,
+        "wrong_nodes": 40
+      }
+    }
+  },
+  "histories": 139,
+  "paid_calls": 0,
+  "tool_executions_with_repeats": 560,
+  "traces": {
+    "offer": 13,
+    "reuse": 7
+  }
+}
