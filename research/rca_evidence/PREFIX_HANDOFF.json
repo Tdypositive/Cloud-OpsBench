@@ -1,0 +1,2871 @@
+{
+  "delay": {
+    "equal": 6,
+    "higher": 0,
+    "loss": 13,
+    "lower": 7,
+    "matched": 0,
+    "shorter": 13
+  },
+  "freeze": {
+    "history": [
+      "768e99b8e88102eded999f64dc7d9133e52dcac7b62c17b9bc6b8b7ee9b51477",
+      "2f031fab844f2c6ffde293a192acb72b08a79d00fdeb2f3ab59d520879dac7d2",
+      "b15eea85c3a7077e14084629f54032e4e5ba50d9f064090a6d7da6e30e9ff587"
+    ],
+    "notices": "efa3fc92024debf544910c0e7b15517cf5c4bbb988bc1958f56d557ef93ccca5",
+    "observations": "6214e26b0f095a8657c1fef2fbadfce4d69c9a77990813fe70cb8e9c50f5a370",
+    "paths": "a62289c82346b3393b59c3cc04e8410279f43156e3c1af97785598e2827b9de1"
+  },
+  "model_calls": 0,
+  "outside": {
+    "controller": {
+      "active": 96,
+      "bml": 0,
+      "bounded": 0,
+      "cases": 71,
+      "complete": 88,
+      "eoc": 93.33333333333333,
+      "mc": 96.33333333333333,
+      "n": 101,
+      "reads": 190,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "original": {
+      "active": 0,
+      "bml": 0,
+      "bounded": 0,
+      "cases": 71,
+      "complete": 80,
+      "eoc": 90.66666666666667,
+      "mc": 93.66666666666667,
+      "n": 101,
+      "reads": 0,
+      "rival_bml": 0,
+      "strict": 0
+    }
+  },
+  "paired": {
+    "1": {
+      "bml": {
+        "down": 0,
+        "up": 0
+      },
+      "bounded": {
+        "down": 0,
+        "up": 0
+      },
+      "complete": {
+        "down": 0,
+        "up": 4
+      },
+      "eoc": {
+        "down": 0,
+        "up": 4
+      },
+      "mc": {
+        "down": 0,
+        "up": 6
+      },
+      "n": 7,
+      "rival_bml": {
+        "down": 0,
+        "up": 0
+      },
+      "strict": {
+        "down": 0,
+        "up": 0
+      }
+    },
+    "2": {
+      "bml": {
+        "down": 0,
+        "up": 0
+      },
+      "bounded": {
+        "down": 0,
+        "up": 0
+      },
+      "complete": {
+        "down": 0,
+        "up": 0
+      },
+      "eoc": {
+        "down": 0,
+        "up": 0
+      },
+      "mc": {
+        "down": 0,
+        "up": 0
+      },
+      "n": 6,
+      "rival_bml": {
+        "down": 0,
+        "up": 0
+      },
+      "strict": {
+        "down": 0,
+        "up": 0
+      }
+    },
+    "3": {
+      "bml": {
+        "down": 0,
+        "up": 0
+      },
+      "bounded": {
+        "down": 0,
+        "up": 0
+      },
+      "complete": {
+        "down": 0,
+        "up": 0
+      },
+      "eoc": {
+        "down": 0,
+        "up": 0
+      },
+      "mc": {
+        "down": 0,
+        "up": 0
+      },
+      "n": 6,
+      "rival_bml": {
+        "down": 0,
+        "up": 0
+      },
+      "strict": {
+        "down": 0,
+        "up": 0
+      }
+    }
+  },
+  "phase": 74,
+  "selected": {
+    "base1": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 1,
+      "cases": 26,
+      "complete": 12,
+      "eoc": 18.35,
+      "mc": 27.9,
+      "n": 38,
+      "reads": 45,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "base2": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 1,
+      "cases": 26,
+      "complete": 16,
+      "eoc": 19.35,
+      "mc": 29.4,
+      "n": 38,
+      "reads": 51,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "base3": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 7,
+      "cases": 26,
+      "complete": 16,
+      "eoc": 19.35,
+      "mc": 29.4,
+      "n": 38,
+      "reads": 57,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "conditional": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 5,
+      "cases": 26,
+      "complete": 16,
+      "eoc": 19.35,
+      "mc": 29.15,
+      "n": 38,
+      "reads": 53,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "controller": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 0,
+      "cases": 26,
+      "complete": 12,
+      "eoc": 18.35,
+      "mc": 27.9,
+      "n": 38,
+      "reads": 38,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "only_unique": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 0,
+      "cases": 26,
+      "complete": 16,
+      "eoc": 19.35,
+      "mc": 29.4,
+      "n": 38,
+      "reads": 44,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "original": {
+      "active": 0,
+      "bml": 12,
+      "bounded": 0,
+      "cases": 26,
+      "complete": 11,
+      "eoc": 16.35,
+      "mc": 24.9,
+      "n": 38,
+      "reads": 0,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "priority1": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 1,
+      "cases": 26,
+      "complete": 16,
+      "eoc": 19.35,
+      "mc": 29.4,
+      "n": 38,
+      "reads": 45,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "priority2": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 1,
+      "cases": 26,
+      "complete": 16,
+      "eoc": 19.35,
+      "mc": 29.4,
+      "n": 38,
+      "reads": 51,
+      "rival_bml": 0,
+      "strict": 0
+    },
+    "priority3": {
+      "active": 27,
+      "bml": 21,
+      "bounded": 7,
+      "cases": 26,
+      "complete": 16,
+      "eoc": 19.35,
+      "mc": 29.4,
+      "n": 38,
+      "reads": 57,
+      "rival_bml": 0,
+      "strict": 0
+    }
+  },
+  "traces": [
+    {
+      "base": [
+        "DescribeResource/serviceaccount",
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota"
+      ],
+      "binding": "exact_receipt",
+      "case": 13,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.25,
+        "native": 0.25,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "no_accepted_answer",
+      "historical_later_reads": 0,
+      "lead": "object",
+      "notice": {
+        "base": {
+          "correct": true,
+          "rank": null
+        },
+        "base_local": {
+          "correct": true,
+          "rank": null
+        },
+        "controller": {
+          "correct": true,
+          "rank": null
+        },
+        "priority": {
+          "correct": true,
+          "rank": null
+        },
+        "priority_local": {
+          "correct": true,
+          "rank": null
+        }
+      },
+      "preferred": [
+        true,
+        true,
+        false
+      ],
+      "priority": [
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota",
+        "DescribeResource/serviceaccount"
+      ],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.25,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 3,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 5,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": true,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 6,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "GetResources/deployments",
+        "DescribeResource/deployments",
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 3,
+        "base2": 4,
+        "base3": 5,
+        "conditional": 5,
+        "controller": 1,
+        "only_unique": 2,
+        "original": 0,
+        "priority1": 2,
+        "priority2": 4,
+        "priority3": 5
+      }
+    },
+    {
+      "base": [
+        "DescribeResource/serviceaccount",
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota"
+      ],
+      "binding": "exact_receipt",
+      "case": 14,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.0,
+        "native": 0.0,
+        "native_reads": 0,
+        "order_loss": false,
+        "reads": 0,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [
+        true,
+        true,
+        false
+      ],
+      "priority": [
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota",
+        "DescribeResource/serviceaccount"
+      ],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 3,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.75,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.75,
+          "reads": 5,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": true,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.75,
+          "reads": 6,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "GetResources/deployments",
+        "DescribeResource/deployments",
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 3,
+        "base2": 4,
+        "base3": 5,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 2,
+        "original": 0,
+        "priority1": 2,
+        "priority2": 4,
+        "priority3": 5
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 15,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 3,
+        "order_loss": false,
+        "reads": 3,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 17,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [
+        "DescribeResource/serviceaccount",
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota"
+      ],
+      "binding": "exact_receipt",
+      "case": 18,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.25,
+        "native": 0.25,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "no_accepted_answer",
+      "historical_later_reads": 0,
+      "lead": "object",
+      "notice": {
+        "base": {
+          "correct": true,
+          "rank": null
+        },
+        "base_local": {
+          "correct": true,
+          "rank": null
+        },
+        "controller": {
+          "correct": true,
+          "rank": null
+        },
+        "priority": {
+          "correct": true,
+          "rank": null
+        },
+        "priority_local": {
+          "correct": true,
+          "rank": null
+        }
+      },
+      "preferred": [
+        true,
+        true,
+        false
+      ],
+      "priority": [
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota",
+        "DescribeResource/serviceaccount"
+      ],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.25,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 3,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 5,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": true,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 6,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "GetResources/deployments",
+        "DescribeResource/deployments",
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 3,
+        "base2": 4,
+        "base3": 5,
+        "conditional": 5,
+        "controller": 1,
+        "only_unique": 2,
+        "original": 0,
+        "priority1": 2,
+        "priority2": 4,
+        "priority3": 5
+      }
+    },
+    {
+      "base": [
+        "DescribeResource/serviceaccount",
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota"
+      ],
+      "binding": "exact_receipt",
+      "case": 15,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.25,
+        "native": 0.25,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "no_accepted_answer",
+      "historical_later_reads": 0,
+      "lead": "object",
+      "notice": {
+        "base": {
+          "correct": true,
+          "rank": null
+        },
+        "base_local": {
+          "correct": true,
+          "rank": null
+        },
+        "controller": {
+          "correct": true,
+          "rank": null
+        },
+        "priority": {
+          "correct": true,
+          "rank": null
+        },
+        "priority_local": {
+          "correct": true,
+          "rank": null
+        }
+      },
+      "preferred": [
+        true,
+        true,
+        false
+      ],
+      "priority": [
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota",
+        "DescribeResource/serviceaccount"
+      ],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.25,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 3,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 5,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": true,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 6,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "GetResources/deployments",
+        "DescribeResource/deployments",
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 3,
+        "base2": 4,
+        "base3": 5,
+        "conditional": 5,
+        "controller": 1,
+        "only_unique": 2,
+        "original": 0,
+        "priority1": 2,
+        "priority2": 4,
+        "priority3": 5
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 17,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "no_accepted_answer",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 17,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.25,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "wrong",
+      "historical_later_reads": 0,
+      "lead": "mechanism",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.5,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 15,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 3,
+        "order_loss": false,
+        "reads": 3,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 46,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 4,
+        "same_path": true
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 46,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 0.75,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 0.75,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 49,
+      "delay": {
+        "delay": 0.25,
+        "equal": 0.25,
+        "native": 0.25,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.75,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.75,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 50,
+      "delay": {
+        "delay": 0.3333333333333333,
+        "equal": 0.3333333333333333,
+        "native": 1.0,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 58,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.0,
+        "native": 0.75,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 59,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.25,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.75,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.75,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [
+        "DescribeResource/serviceaccount",
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota"
+      ],
+      "binding": "exact_receipt",
+      "case": 60,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.25,
+        "native": 0.25,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "wrong",
+      "historical_later_reads": 0,
+      "lead": "object",
+      "notice": {
+        "base": {
+          "correct": true,
+          "rank": null
+        },
+        "base_local": {
+          "correct": true,
+          "rank": null
+        },
+        "controller": {
+          "correct": true,
+          "rank": null
+        },
+        "priority": {
+          "correct": true,
+          "rank": null
+        },
+        "priority_local": {
+          "correct": true,
+          "rank": null
+        }
+      },
+      "preferred": [
+        true,
+        true,
+        false
+      ],
+      "priority": [
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota",
+        "DescribeResource/serviceaccount"
+      ],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.5,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 2,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 3,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 3,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": true,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 5,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "DescribeResource/deployments",
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 3,
+        "base2": 4,
+        "base3": 5,
+        "conditional": 5,
+        "controller": 1,
+        "only_unique": 2,
+        "original": 0,
+        "priority1": 2,
+        "priority2": 4,
+        "priority3": 5
+      }
+    },
+    {
+      "base": [
+        "DescribeResource/serviceaccount"
+      ],
+      "binding": "exact_receipt",
+      "case": 60,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.25,
+        "native": 0.25,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [
+        false
+      ],
+      "priority": [
+        "DescribeResource/serviceaccount"
+      ],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.5,
+          "mc": 0.75,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 0.75,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": true,
+          "complete": true,
+          "eoc": 0.75,
+          "mc": 1.0,
+          "reads": 2,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 2,
+        "base2": 2,
+        "base3": 2,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 2,
+        "priority2": 2,
+        "priority3": 2
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 68,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 3,
+        "order_loss": false,
+        "reads": 3,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 68,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 0.75,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 0.75,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 69,
+      "delay": {
+        "delay": 0.2,
+        "equal": 0.2,
+        "native": 0.4,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.2,
+          "mc": 0.6,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.2,
+          "mc": 0.6,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 69,
+      "delay": {
+        "delay": 0.2,
+        "equal": 0.2,
+        "native": 0.4,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.4,
+          "mc": 0.8,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.4,
+          "mc": 0.8,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 70,
+      "delay": {
+        "delay": 0.3333333333333333,
+        "equal": 0.3333333333333333,
+        "native": 1.0,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 68,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 3,
+        "order_loss": false,
+        "reads": 3,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 68,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 3,
+        "order_loss": false,
+        "reads": 3,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 76,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 78,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.5,
+        "native": 1.0,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 80,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.5,
+        "native": 0.75,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 81,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 4,
+        "same_path": true
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [
+        "DescribeResource/serviceaccount",
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota"
+      ],
+      "binding": "exact_receipt",
+      "case": 82,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.0,
+        "native": 0.0,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "wrong",
+      "historical_later_reads": 0,
+      "lead": "object",
+      "notice": {
+        "base": {
+          "correct": true,
+          "rank": null
+        },
+        "base_local": {
+          "correct": true,
+          "rank": null
+        },
+        "controller": {
+          "correct": true,
+          "rank": null
+        },
+        "priority": {
+          "correct": true,
+          "rank": null
+        },
+        "priority_local": {
+          "correct": true,
+          "rank": null
+        }
+      },
+      "preferred": [
+        true,
+        true,
+        false
+      ],
+      "priority": [
+        "GetResources/resourcequota",
+        "DescribeResource/resourcequota",
+        "DescribeResource/serviceaccount"
+      ],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 3,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.75,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.5,
+          "reads": 4,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.75,
+          "reads": 5,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": true,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.75,
+          "reads": 6,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "GetResources/deployments",
+        "DescribeResource/deployments",
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 3,
+        "base2": 4,
+        "base3": 5,
+        "conditional": 5,
+        "controller": 1,
+        "only_unique": 2,
+        "original": 0,
+        "priority1": 2,
+        "priority2": 4,
+        "priority3": 5
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 83,
+      "delay": {
+        "delay": 0.75,
+        "equal": 0.75,
+        "native": 0.75,
+        "native_reads": 3,
+        "order_loss": false,
+        "reads": 3,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.75,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.75,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 86,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.5,
+        "native": 1.0,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 87,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.5,
+        "native": 1.0,
+        "native_reads": 3,
+        "order_loss": true,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 88,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.0,
+        "native": 0.75,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 1.0,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 15,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.25,
+        "native": 0.25,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [],
+      "windows": {
+        "base1": 0,
+        "base2": 0,
+        "base3": 0,
+        "conditional": 0,
+        "controller": 0,
+        "only_unique": 0,
+        "original": 0,
+        "priority1": 0,
+        "priority2": 0,
+        "priority3": 0
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 17,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.25,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "wrong",
+      "historical_later_reads": 0,
+      "lead": "object",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.75,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.25,
+          "mc": 0.75,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 89,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.25,
+        "native": 0.25,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.75,
+          "mc": 0.75,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 90,
+      "delay": {
+        "delay": 0.5,
+        "equal": 0.5,
+        "native": 0.5,
+        "native_reads": 4,
+        "order_loss": true,
+        "reads": 4,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": true,
+          "eoc": 0.75,
+          "mc": 1.0,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": true,
+          "bounded": false,
+          "complete": true,
+          "eoc": 0.75,
+          "mc": 1.0,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "owner_read",
+      "walk": [
+        "DescribeResource/replicasets"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    },
+    {
+      "base": [],
+      "binding": "exact_receipt",
+      "case": 94,
+      "delay": {
+        "delay": 0.0,
+        "equal": 0.0,
+        "native": 0.0,
+        "native_reads": 4,
+        "order_loss": false,
+        "reads": 2,
+        "same_path": false
+      },
+      "draft_size": 3,
+      "historical_final": "correct",
+      "historical_later_reads": 0,
+      "lead": "correct",
+      "notice": {},
+      "preferred": [],
+      "priority": [],
+      "same_final_receipts": true,
+      "states": [
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.25,
+          "reads": 0,
+          "rival_bml": false,
+          "strict": false
+        },
+        {
+          "bml": false,
+          "bounded": false,
+          "complete": false,
+          "eoc": 0.0,
+          "mc": 0.25,
+          "reads": 1,
+          "rival_bml": false,
+          "strict": false
+        }
+      ],
+      "stop": "no_offer",
+      "walk": [
+        "GetResources/deployments"
+      ],
+      "windows": {
+        "base1": 1,
+        "base2": 1,
+        "base3": 1,
+        "conditional": 1,
+        "controller": 1,
+        "only_unique": 1,
+        "original": 0,
+        "priority1": 1,
+        "priority2": 1,
+        "priority3": 1
+      }
+    }
+  ]
+}
