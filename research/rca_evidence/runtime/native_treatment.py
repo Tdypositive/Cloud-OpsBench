@@ -56,7 +56,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False):
+    if type(retain_after_symptom) is not bool or (retain_after_symptom and not quiet_placement):
+        raise ValueError("Symptom retention requires quiet placement")
     if type(quiet_placement) is not bool or (quiet_placement and (
             not cdea or asrs or stateful_cdea or focused_cdea or node_event_lines)):
         raise ValueError("Quiet placement requires standalone CDEA")
@@ -183,10 +185,12 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             class Context:
                 def build(self,state):
                     if quiet_placement:
-                        from cdea_quiet_placement import advance
+                        from cdea_quiet_placement import advance, after_symptom
                         prompt=base.build(state)
-                        return add_reminder(prompt+advance(acquisition,state.history,agent.remaining),
-                                            shared_output_protocol)
+                        notice=advance(acquisition,state.history,agent.remaining)
+                        if retain_after_symptom and not notice:
+                            notice=after_symptom(state.history,acquisition.records,prompt)
+                        return add_reminder(prompt+notice,shared_output_protocol)
                     frame=None
                     if semantic_audit is not None and state.history:
                         frame=semantic_audit.consume(state.history[-1])
@@ -326,8 +330,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "joint_observable_v1" if joint_review else
                 "adaptive_observable_v1" if adaptive_review else "ranked_observable_v1")
         if quiet_placement:
-            from cdea_quiet_placement import POLICY
-            result["cdea_policy_version"]=POLICY
+            from cdea_quiet_placement import POLICY, RETENTION_POLICY
+            result["cdea_policy_version"]=RETENTION_POLICY if retain_after_symptom else POLICY
         if stateful_cdea:
             from cdea_online_state import POLICY
             result["cdea_policy_version"]=POLICY

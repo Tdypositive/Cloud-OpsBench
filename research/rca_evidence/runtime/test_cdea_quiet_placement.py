@@ -3,9 +3,10 @@ import unittest
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
-from cdea_quiet_placement import MARKER, POLICY, advance, render, verify, scoped_witness
+from cdea_quiet_placement import (MARKER, POLICY, RETENTION_POLICY, advance, after_symptom,
+                                  render, verify, scoped_witness)
 from asrs_scheduling import CORDON
-from native_main_experiment import make_plan
+from native_main_experiment import make_plan, frozen_cdea_policy
 
 
 class QuietPlacementTest(unittest.TestCase):
@@ -47,3 +48,67 @@ class QuietPlacementTest(unittest.TestCase):
                 make_plan(None,[],quiet_placement=True,cohort_digest="",model="",temperature=0,
                           qwen=False,settings={},seed=0,
                           **(dict(selected_arms=["native_cdea"])|options))
+
+    def test_retention_needs_the_immediately_preceding_delivery(self):
+        packet = dict(initiating_change="unknown")
+        records = [dict(trigger=POLICY, source_step=3, packet=packet)]
+        notice = render(packet)
+        step = dict(action_type="internal", action_name="SelectSymptom", error=None,
+                    prompt="original"+notice, step_id=4)
+        def project(**changes):
+            return after_symptom([NS(**(step | changes))], records, "new")
+        self.assertEqual(project(), notice)
+        for delta in (dict(error="invalid"), dict(step_id=5), dict(action_name="Other"),
+                      dict(action_type="invalid"), dict(action_type="tool"),
+                      dict(prompt="no prior delivery"), dict(prompt=MARKER+"altered")):
+            self.assertEqual(project(**delta), "")
+        for bad in ([], [dict(records[0], trigger="other")], [dict(records[0], packet=None)]):
+            self.assertEqual(after_symptom([NS(**step)], bad, "new"), "")
+        self.assertEqual(after_symptom([NS(**step)], records, "new"+notice), "")
+
+    def test_verify_one_repeat_and_no_stale_carry(self):
+        packet = dict(initiating_change="unknown")
+        records = [dict(trigger=POLICY, source_step=1, packet=packet)]
+        notice = render(packet)
+        choice = dict(action_type="internal", action_name="SelectSymptom", error=None)
+        steps = [dict(step_id=1,prompt="read"), dict(choice,step_id=2,prompt="first"+notice),
+                 dict(choice,step_id=3,prompt="second"+notice), dict(step_id=4,prompt="next")]
+        verify(dict(steps=steps), records, retain_after_symptom=True)
+        with self.assertRaises(ValueError):
+            verify(dict(steps=steps), records)
+        for idx,change in ((1,dict(error="bad")), (2,dict(prompt="missing")),
+                           (2,dict(prompt=notice*2)), (3,dict(prompt=notice))):
+            changed = list(steps)
+            changed[idx] = dict(steps[idx], **change)
+            with self.assertRaises(ValueError):
+                verify(dict(steps=changed), records, retain_after_symptom=True)
+
+    def test_explicit_mode_and_distinct_policy(self):
+        with self.assertRaisesRegex(ValueError,"Symptom retention"):
+            make_plan(None, [], retain_after_symptom=True, cohort_digest="",model="",
+                      temperature=0, qwen=False,settings={},seed=0)
+        plan = dict(quiet_placement=True)
+        self.assertEqual(frozen_cdea_policy(plan, True), POLICY)
+        plan.update(retain_after_symptom=True)
+        self.assertEqual(frozen_cdea_policy(plan, True), RETENTION_POLICY)
+        self.assertIsNone(frozen_cdea_policy(plan, False))
+
+    def test_plan_binds_option_without_changing_legacy_default(self):
+        import native_main_experiment as main
+        kwargs = dict(cohort_digest="f"*64, model="offline", temperature=0, qwen=False,
+                      settings=dict(tools=10, models=10, diagnostic_tokens=100, review_tokens=100),
+                      selected_arms=["native_baseline","native_cdea"], seed=0, quiet_placement=True)
+        with patch.object(main,"revision",return_value="revision"), \
+                patch.object(main,"case_fingerprint",return_value={}), \
+                patch.object(main,"native_source_fingerprint",return_value="agent"), \
+                patch.object(main,"research_source_fingerprint",return_value="research"), \
+                patch.object(main,"PROTOCOL") as protocol:
+            protocol.read_bytes.return_value = b"offline"
+            old = make_plan(None, ["case"], **kwargs)
+            new = make_plan(None, ["case"], retain_after_symptom=True, **kwargs)
+            self.assertNotIn("retain_after_symptom", old)
+            self.assertEqual(old, make_plan(None, ["case"], retain_after_symptom=False, **kwargs))
+            self.assertNotEqual(old["plan_id"], new["plan_id"])
+            self.assertEqual(new, main.verify_plan(None, new))
+            with self.assertRaises(ValueError):
+                main.verify_plan(None, dict(new, retain_after_symptom=False))

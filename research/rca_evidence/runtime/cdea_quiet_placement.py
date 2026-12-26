@@ -10,6 +10,7 @@ from observation_helpers import cluster_snapshot, label_map, resource_type
 from placement_observations import displayed_values, parse_node_taints, parse_tolerations, tolerated
 
 POLICY = "quiet_placement_v1"
+RETENTION_POLICY = "quiet_placement_after_symptom_v1"
 MARKER = "\n\n## Captured placement evidence\n"
 
 
@@ -141,7 +142,23 @@ def advance(acquisition, history, remaining_models):
     return render(packet)
 
 
-def verify(trace, advice):
+def after_symptom(history, records, prompt):
+    """Project one previously delivered packet across one successful internal step."""
+    if not history or not records or MARKER in prompt:
+        return ""
+    last = history[-1]
+    record = records[-1]
+    if (last.action_type != "internal" or last.action_name != "SelectSymptom" or last.error
+            or record.get("trigger") != POLICY or not record.get("packet")
+            or record.get("source_step") != last.step_id - 1):
+        return ""
+    packet = render(record["packet"])
+    if last.prompt.count(MARKER) != 1 or packet not in last.prompt:
+        return ""
+    return packet
+
+
+def verify(trace, advice, *, retain_after_symptom=False):
     packets = {}
     for row in advice:
         if row.get("trigger") != POLICY:
@@ -151,10 +168,16 @@ def verify(trace, advice):
             if ref in packets:
                 raise ValueError("Duplicate placement notice")
             packets[ref] = render(row["packet"])
+    carry = ""
     for step in trace["steps"]:
         prompt = step["prompt"]
         block = packets.pop(step["step_id"], "")
-        if prompt.count(MARKER) != int(bool(block)) or block not in prompt:
+        if block and carry:
+            raise ValueError("Unexpected acquisition across internal step")
+        expected = block or carry
+        if prompt.count(MARKER) != int(bool(expected)) or expected not in prompt:
             raise ValueError("Unbound placement notice")
+        carry = (block if retain_after_symptom and step.get("action_type") == "internal"
+                 and step.get("action_name") == "SelectSymptom" and not step.get("error") else "")
     if packets:
         raise ValueError("Missing placement request")

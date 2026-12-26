@@ -6,7 +6,8 @@ from pathlib import Path
 import sys
 
 from quiet_continuation import REPO, inputs, recover, need, sha, event
-from quiet_decision_score import outcome, diagnostic
+from quiet_decision_score import outcome, diagnostic, MARKER
+from asrs_scheduling import CORDON, SELECTOR
 
 
 def summarize(rows,bank,replies,parser,judge):
@@ -26,8 +27,17 @@ def summarize(rows,bank,replies,parser,judge):
             if reply is not None:
                 parsed=parser.parse(reply.get("text") or "")
                 c["event_in_reply"]=event(reply.get("text") or "")
+                if c["status"] == "tool":
+                    args=parsed.get("action_input") or {}
+                    packet=json.JSONDecoder().raw_decode(row["msg"][len(MARKER):])[0]
+                    c["describes_packet_node"]=(c["tool"]=="DescribeResource" and
+                        args.get("resource_type")=="nodes" and args.get("name")==packet["node_observed"])
+                    c["same_native_query"]=any(s["action_name"]==c["tool"] and s["action_input"]==args
+                        for s in row.get("trace",{}).get("steps",[])[:3])
                 if c["status"] in ("right","wrong"):
                     predictions=parsed["action_input"]["top_3_predictions"]
+                    c["rank_mechanisms"]=[{CORDON:"cordon",SELECTOR:"selector"}.get(p["root_cause"],"other")
+                                          for p in predictions]
                     c["rank_scores"]=[[int(g["CA"]),int(g["FA"])] for g in map(grade,predictions)]
             return c
         before={k:classify(reply) for k,reply in item["source"].items()}
@@ -48,7 +58,11 @@ def summarize(rows,bank,replies,parser,judge):
             b,keep=final["b"]["status"],final["keep"]["status"]
             totals["b_matched"][b]+=1
             totals["b_to_keep"][b+"_"+keep]+=1
-        details.append(dict(pair=item["pair"],history="right" if grade(row["history"])["JRA"] else "wrong",
+        same_symptom=None
+        if all(c["status"]=="symptom" for c in before.values()):
+            same_symptom=len({parser.parse(r["text"])["action_input"]["symptom_id"]
+                              for r in item["source"].values()})==1
+        details.append(dict(same_symptom=same_symptom,pair=item["pair"],history="right" if grade(row["history"])["JRA"] else "wrong",
                             prior_differences=row["prior_differences"],prefix=row["steps"],
                             decision4=before,transfer=item["info"],horizon5=final))
     usage=Counter()
