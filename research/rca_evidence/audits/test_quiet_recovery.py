@@ -36,3 +36,25 @@ class Recovery(unittest.TestCase):
         self.assertEqual(ContextBuilder._format_step(step),
                          "Step 5\nError: Expected exactly one Action and Action Input block")
         self.assertNotIn(text,ContextBuilder._format_step(step))
+
+    def test_horizon_keeps_wrong_submit_and_separates_missing_from_bare(self):
+        from quiet_recovery_score import summarize
+        row = dict(case=("x","1"),msg=MARKER+'{"node_observed":"n0"}',
+                   history=dict(root_cause="node_selector_mismatch",fault_object="app/x"),
+                   tools=(),symptoms=("valid",))
+        raw = draft(True).split("Action Input: ")[-1]
+        paths = [dict(pair=1,branch="a",row=row,plain=None,actions=["submit"],last=reply(draft(False))),
+                 dict(pair=1,branch="b",row=row,plain="fix",actions=["bare"],last=reply(raw))]
+        bank,_ = schedule(paths)
+        replies = [dict(reply(raw),prompt_sha256=sha("fix"))]
+        partial = summarize(paths,bank,replies,OutputParser(),judge)
+        self.assertEqual(partial["totals"]["bare_N_to_R"],{"invalid_missing":1})
+        replies.append(dict(reply(draft(False)),prompt_sha256=sha("fix"+REMINDER)))
+        result = summarize(paths,bank,replies,OutputParser(),judge)
+        self.assertEqual(result["totals"]["R_a_to_b"],{"wrong_wrong":1})
+        self.assertTrue(result["paths"][0]["N"]["carried"])
+        self.assertTrue(result["paths"][1]["N"]["same_ranking_as_body"])
+        self.assertFalse(result["paths"][1]["R"]["same_cause_as_body"])
+        self.assertEqual(result["costs"]["N"]["tokens"],19)
+        with self.assertRaises(Denied):
+            summarize(paths,bank,replies[::-1],OutputParser(),judge)
