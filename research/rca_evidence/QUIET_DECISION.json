@@ -1,0 +1,777 @@
+{
+  "phase": 76,
+  "plan": "b05e4b6edcb092ef8e33020e577d869fb7bef97b62668ddb26c3b6610d65603a",
+  "study": "42269109eeb1c8b136a8c1b75d3cd7c138234412badb44fa2b6533ed81a70508",
+  "source": "3d220ea7eee82e3706ff2ec2ac0561aa18c47e5a",
+  "analysis": "ba36677422df05dd1e25712e58f9f32859f0a7e0",
+  "runs": {
+    "register": 51925725401,
+    "preflight": 51925886071,
+    "live": 51926015820,
+    "score": 51927325234,
+    "format": 51927547662,
+    "intact": 51927753572
+  },
+  "results": {
+    "stats": {
+      "after_symptom": {
+        "invalid_right": 1,
+        "right_right": 6
+      },
+      "all": {
+        "invalid_right": 2,
+        "right_right": 6,
+        "symptom_invalid": 1,
+        "symptom_symptom": 3,
+        "wrong_symptom": 1
+      },
+      "at_decision": {
+        "invalid_right": 1,
+        "symptom_invalid": 1,
+        "symptom_symptom": 3,
+        "wrong_symptom": 1
+      },
+      "evidence": {
+        "both_named": 0,
+        "charged": 159510,
+        "event_named": 4,
+        "finish_stop": 13,
+        "invalid": 1,
+        "joint_in_three": 8,
+        "mech": 8,
+        "node_named": 8,
+        "obj": 8,
+        "output": 25575,
+        "prompt": 111898,
+        "reasoning": 22037,
+        "right": 8,
+        "submits": 8,
+        "symptom": 4,
+        "tokens": 137473
+      },
+      "evidence_first": {
+        "invalid_right": 2,
+        "right_right": 1,
+        "symptom_symptom": 2,
+        "wrong_symptom": 1
+      },
+      "history_right": {
+        "invalid_right": 1,
+        "right_right": 1
+      },
+      "history_wrong": {
+        "invalid_right": 1,
+        "right_right": 5,
+        "symptom_invalid": 1,
+        "symptom_symptom": 3,
+        "wrong_symptom": 1
+      },
+      "plain": {
+        "both_named": 0,
+        "charged": 149831,
+        "event_named": 0,
+        "finish_stop": 13,
+        "invalid": 2,
+        "joint_in_three": 7,
+        "mech": 6,
+        "node_named": 7,
+        "obj": 7,
+        "output": 22315,
+        "prompt": 108534,
+        "reasoning": 18982,
+        "right": 6,
+        "submits": 7,
+        "symptom": 4,
+        "tokens": 130849,
+        "wrong": 1
+      },
+      "plain_first": {
+        "right_right": 5,
+        "symptom_invalid": 1,
+        "symptom_symptom": 1
+      },
+      "prior_changed": {
+        "invalid_right": 2,
+        "right_right": 5,
+        "symptom_symptom": 2,
+        "wrong_symptom": 1
+      },
+      "reproduced_all": {
+        "right_right": 1,
+        "symptom_invalid": 1,
+        "symptom_symptom": 1
+      }
+    },
+    "case_weighted": {
+      "best": 0.125,
+      "better": 2,
+      "case_delta": 0.125,
+      "cases": 8,
+      "leave_max": 0.14285714285714285,
+      "leave_min": 0.07142857142857142,
+      "matched": 13,
+      "matched_cases": 8,
+      "planned": 13,
+      "tied": 6,
+      "worse": 0,
+      "worst": 0.125
+    },
+    "accounting": {
+      "held_tokens": 0,
+      "reserved": 26,
+      "saved": 26,
+      "settled": 26,
+      "settled_tokens": 309341,
+      "unreserved": 0
+    },
+    "pair1": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom"
+      ],
+      "available_after": 3,
+      "case_group": 1,
+      "decision": 5,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "both_named": false,
+        "charged": 12387,
+        "event_named": true,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1579,
+        "prompt": 9574,
+        "rank": 1,
+        "reasoning": 1234,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 11153
+      },
+      "first": "plain_first",
+      "history": "wrong",
+      "pair": 1,
+      "plain": {
+        "both_named": false,
+        "charged": 12251,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1648,
+        "prompt": 9317,
+        "rank": 1,
+        "reasoning": 1286,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10965
+      }
+    },
+    "pair2": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "available_after": 3,
+      "case_group": 2,
+      "decision": 4,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "charged": 10656,
+        "finish": "stop",
+        "output": 1788,
+        "prompt": 7237,
+        "reasoning": 1631,
+        "status": "symptom",
+        "tokens": 9025
+      },
+      "first": "evidence_first",
+      "history": "wrong",
+      "pair": 2,
+      "plain": {
+        "both_named": false,
+        "charged": 9157,
+        "event_named": false,
+        "family": "selector",
+        "finish": "stop",
+        "kind": "app",
+        "mech": false,
+        "node_named": true,
+        "obj": true,
+        "output": 1283,
+        "prompt": 6977,
+        "rank": 2,
+        "reasoning": 897,
+        "same_cause": true,
+        "same_object": true,
+        "status": "wrong",
+        "tokens": 8260
+      }
+    },
+    "pair3": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom"
+      ],
+      "available_after": 3,
+      "case_group": 3,
+      "decision": 5,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "both_named": false,
+        "charged": 11868,
+        "event_named": true,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1430,
+        "prompt": 9387,
+        "rank": 1,
+        "reasoning": 1051,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10817
+      },
+      "first": "plain_first",
+      "history": "wrong",
+      "pair": 3,
+      "plain": {
+        "both_named": false,
+        "charged": 11616,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1406,
+        "prompt": 9129,
+        "rank": 1,
+        "reasoning": 1081,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10535
+      }
+    },
+    "pair4": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "SelectSymptom",
+        "GetClusterConfiguration"
+      ],
+      "available_after": 4,
+      "case_group": 4,
+      "decision": 5,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "both_named": false,
+        "charged": 11955,
+        "event_named": true,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1385,
+        "prompt": 9611,
+        "rank": 1,
+        "reasoning": 959,
+        "same_cause": true,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10996
+      },
+      "first": "evidence_first",
+      "history": "right",
+      "pair": 4,
+      "plain": {
+        "charged": 12539,
+        "diagnostic": {
+          "action_markers": 0,
+          "body_first_joint": true,
+          "empty": false,
+          "fence": false,
+          "input_markers": 0,
+          "mentions_cordon": true,
+          "mentions_selector": true,
+          "prediction_field": true,
+          "reason": "fields",
+          "select_token": false,
+          "standalone_valid_body": true,
+          "submit_token": false,
+          "symptom_field": false
+        },
+        "finish": "stop",
+        "output": 1722,
+        "prompt": 9350,
+        "reasoning": 1467,
+        "status": "invalid",
+        "tokens": 11072
+      }
+    },
+    "pair5": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom"
+      ],
+      "available_after": 3,
+      "case_group": 5,
+      "decision": 5,
+      "earlier_differences": [],
+      "evidence": {
+        "both_named": false,
+        "charged": 11667,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1201,
+        "prompt": 9627,
+        "rank": 1,
+        "reasoning": 839,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10828
+      },
+      "first": "plain_first",
+      "history": "wrong",
+      "pair": 5,
+      "plain": {
+        "both_named": false,
+        "charged": 11088,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1023,
+        "prompt": 9371,
+        "rank": 1,
+        "reasoning": 694,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10394
+      }
+    },
+    "pair6": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "available_after": 3,
+      "case_group": 6,
+      "decision": 4,
+      "earlier_differences": [],
+      "evidence": {
+        "charged": 8490,
+        "finish": "stop",
+        "output": 799,
+        "prompt": 7021,
+        "reasoning": 670,
+        "status": "symptom",
+        "tokens": 7820
+      },
+      "first": "evidence_first",
+      "history": "wrong",
+      "pair": 6,
+      "plain": {
+        "charged": 7931,
+        "finish": "stop",
+        "output": 626,
+        "prompt": 6761,
+        "reasoning": 544,
+        "status": "symptom",
+        "tokens": 7387
+      }
+    },
+    "pair7": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "available_after": 3,
+      "case_group": 1,
+      "decision": 4,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "charged": 10683,
+        "finish": "stop",
+        "output": 1942,
+        "prompt": 6872,
+        "reasoning": 1869,
+        "status": "symptom",
+        "tokens": 8814
+      },
+      "first": "plain_first",
+      "history": "wrong",
+      "pair": 7,
+      "plain": {
+        "charged": 9601,
+        "finish": "stop",
+        "output": 1524,
+        "prompt": 6615,
+        "reasoning": 1462,
+        "status": "symptom",
+        "tokens": 8139
+      }
+    },
+    "pair8": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "available_after": 3,
+      "case_group": 3,
+      "decision": 4,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "charged": 11659,
+        "finish": "stop",
+        "output": 2393,
+        "prompt": 6948,
+        "reasoning": 2318,
+        "status": "symptom",
+        "tokens": 9341
+      },
+      "first": "evidence_first",
+      "history": "wrong",
+      "pair": 8,
+      "plain": {
+        "charged": 10457,
+        "finish": "stop",
+        "output": 1961,
+        "prompt": 6690,
+        "reasoning": 1806,
+        "status": "symptom",
+        "tokens": 8651
+      }
+    },
+    "pair9": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom"
+      ],
+      "available_after": 3,
+      "case_group": 7,
+      "decision": 5,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "both_named": false,
+        "charged": 12720,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1698,
+        "prompt": 9706,
+        "rank": 1,
+        "reasoning": 1316,
+        "same_cause": true,
+        "same_object": true,
+        "status": "right",
+        "tokens": 11404
+      },
+      "first": "plain_first",
+      "history": "right",
+      "pair": 9,
+      "plain": {
+        "both_named": false,
+        "charged": 11113,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 992,
+        "prompt": 9447,
+        "rank": 1,
+        "reasoning": 674,
+        "same_cause": true,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10439
+      }
+    },
+    "pair10": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom"
+      ],
+      "available_after": 3,
+      "case_group": 2,
+      "decision": 5,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "both_named": false,
+        "charged": 12425,
+        "event_named": true,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1741,
+        "prompt": 9284,
+        "rank": 1,
+        "reasoning": 1400,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 11025
+      },
+      "first": "evidence_first",
+      "history": "wrong",
+      "pair": 10,
+      "plain": {
+        "charged": 13531,
+        "diagnostic": {
+          "action_markers": 0,
+          "body_first_joint": true,
+          "empty": false,
+          "fence": false,
+          "input_markers": 0,
+          "mentions_cordon": true,
+          "mentions_selector": true,
+          "prediction_field": true,
+          "reason": "fields",
+          "select_token": false,
+          "standalone_valid_body": true,
+          "submit_token": false,
+          "symptom_field": false
+        },
+        "finish": "stop",
+        "output": 2386,
+        "prompt": 9024,
+        "reasoning": 2121,
+        "status": "invalid",
+        "tokens": 11410
+      }
+    },
+    "pair11": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom"
+      ],
+      "available_after": 3,
+      "case_group": 7,
+      "decision": 5,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "both_named": false,
+        "charged": 11946,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1353,
+        "prompt": 9594,
+        "rank": 1,
+        "reasoning": 999,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10947
+      },
+      "first": "plain_first",
+      "history": "wrong",
+      "pair": 11,
+      "plain": {
+        "both_named": false,
+        "charged": 11702,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1363,
+        "prompt": 9335,
+        "rank": 1,
+        "reasoning": 1004,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10698
+      }
+    },
+    "pair12": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "SelectSymptom"
+      ],
+      "available_after": 3,
+      "case_group": 4,
+      "decision": 5,
+      "earlier_differences": [
+        2,
+        3
+      ],
+      "evidence": {
+        "both_named": false,
+        "charged": 17874,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 4282,
+        "prompt": 9637,
+        "rank": 1,
+        "reasoning": 3955,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 13919
+      },
+      "first": "evidence_first",
+      "history": "wrong",
+      "pair": 12,
+      "plain": {
+        "both_named": false,
+        "charged": 12004,
+        "event_named": false,
+        "family": "cordon",
+        "finish": "stop",
+        "kind": "app",
+        "mech": true,
+        "node_named": true,
+        "obj": true,
+        "output": 1488,
+        "prompt": 9376,
+        "rank": 1,
+        "reasoning": 1140,
+        "same_cause": false,
+        "same_object": true,
+        "status": "right",
+        "tokens": 10864
+      }
+    },
+    "pair13": {
+      "actions": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "available_after": 3,
+      "case_group": 8,
+      "decision": 4,
+      "earlier_differences": [],
+      "evidence": {
+        "charged": 15180,
+        "diagnostic": {
+          "action_markers": 1,
+          "empty": false,
+          "fence": false,
+          "input_markers": 1,
+          "mentions_cordon": false,
+          "mentions_selector": true,
+          "object_input": true,
+          "prediction_field": false,
+          "reason": "shape_or_tail",
+          "select_token": true,
+          "submit_token": true,
+          "symptom_field": true,
+          "trailing_text": true
+        },
+        "finish": "stop",
+        "output": 3984,
+        "prompt": 7400,
+        "reasoning": 3796,
+        "status": "invalid",
+        "tokens": 11384
+      },
+      "first": "plain_first",
+      "history": "wrong",
+      "pair": 13,
+      "plain": {
+        "charged": 16841,
+        "finish": "stop",
+        "output": 4893,
+        "prompt": 7142,
+        "reasoning": 4806,
+        "status": "symptom",
+        "tokens": 12035
+      }
+    }
+  }
+}

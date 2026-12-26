@@ -26,6 +26,9 @@
 | 如果原首稿就选错对象，最早缺了什么证据 | [第七十一阶段对象反例与轨迹分歧](OBJECT_TRAJECTORY.md) |
 | 缺副本时能否取到拒绝证据，早查会挤掉哪一步 | [第七十二阶段控制器查询对照](PREFIX_CREATION.md) |
 | 介入时机如何影响官方过程证据，报错应用与配置归属是否一致 | [第七十三阶段共同步数与应用对象复核](PREFIX_HORIZON.md) |
+| 保留原调查到首稿，何时需要交付新候选 | [第七十四阶段首稿补查与交还](PREFIX_HANDOFF.md) |
+| 静默 CDEA 是否在真实诊断中帮助纠错 | [第七十五阶段四对真实实验](QUIET_PLACEMENT.md) |
+| 同一份历史下，证据能否改变下一步选择 | [第七十六阶段配对决策](QUIET_DECISION.md) · [预登记](QUIET_DECISION_PLAN.md) |
 
 代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
 
