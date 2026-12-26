@@ -1,0 +1,36 @@
+{
+  "phase": 80,
+  "parent": "a6c3328d92c41b19a04e49a6d9fad848b72e4aa7",
+  "policy": "scoped_gap_guidance_v1",
+  "scope": "Exposed development prefixes, fixed replies and separate scripted continuations",
+  "paid_requests": 0,
+  "tests": 45,
+  "offline": {
+    "carry": 12,
+    "independent_state": 2,
+    "no_admissible_check": 211,
+    "no_new_receipt": 60,
+    "offer": 14,
+    "owner_binding": 12,
+    "requests": 362,
+    "reuse": 4,
+    "scripted_independent_state": 14,
+    "scripted_owner_binding": 12,
+    "scripted_return_no_admissible_check": 14,
+    "scripted_return_offer": 14,
+    "scripted_service_impact": 2,
+    "terminal_notice": 18,
+    "tools": 244,
+    "traces": 61,
+    "with_notice": 18
+  },
+  "paired": {
+    "offer_old_shown": 12,
+    "offer_old_shown_cases": 7,
+    "old_reads": 32,
+    "reuse_old_silent": 4,
+    "reuse_old_silent_cases": 3,
+    "traces": 61,
+    "unique_cases": 45
+  }
+}

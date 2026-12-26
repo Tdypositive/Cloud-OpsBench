@@ -56,7 +56,10 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False):
+    if type(gap_guidance) is not bool or (gap_guidance and (
+            not cdea or asrs or quiet_placement or stateful_cdea or focused_cdea or node_event_lines)):
+        raise ValueError("Gap guidance requires standalone CDEA")
     if type(retain_after_symptom) is not bool or (retain_after_symptom and not quiet_placement):
         raise ValueError("Symptom retention requires quiet placement")
     if type(quiet_placement) is not bool or (quiet_placement and (
@@ -119,7 +122,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                       f"A high-level symptom has been reported: '{query}'. Diagnose the root cause of this incident."),
             case_path=str(root/"benchmark"/case),max_steps=settings["models"],
             metadata={"namespace":namespace,"query":query,"fault_category":category,"model_name":model})
-        if quiet_placement:
+        if quiet_placement or gap_guidance:
             from cdea_quiet_placement import PlacementLedger
             ledger=PlacementLedger(namespace,runtime.component,runtime.component.load_rules())
         elif stateful_cdea:
@@ -184,6 +187,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             interventions, semantic_use = [], []
             class Context:
                 def build(self,state):
+                    if gap_guidance:
+                        from cdea_gap_guidance import advance
+                        return add_reminder(base.build(state)+advance(acquisition,state.history),
+                                            shared_output_protocol)
                     if quiet_placement:
                         from cdea_quiet_placement import advance, after_symptom
                         prompt=base.build(state)
@@ -298,7 +305,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             # Only native model-directed reads use this wrapper. CDEA's own
             # admitted reads still use the charged underlying executor.
             boundary=ExecutionHooks(hooks)
-            reuse=NativeReceiptReuse(tools,ledger,registry,boundary) if cdea and not quiet_placement else None
+            reuse=NativeReceiptReuse(tools,ledger,registry,boundary) if cdea and not (quiet_placement or gap_guidance) else None
             logger=native.TraceLogger(output/"native")
             final=native.CloudOpsHarness(Context(),agent,parser,reuse or tools,logger,skills,
                                          hooks=reuse or boundary).run_case(state)
@@ -329,6 +336,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "bounded_observable_v1" if bounded_code_review else
                 "joint_observable_v1" if joint_review else
                 "adaptive_observable_v1" if adaptive_review else "ranked_observable_v1")
+        if gap_guidance:
+            from cdea_gap_guidance import POLICY
+            result["cdea_policy_version"]=POLICY
         if quiet_placement:
             from cdea_quiet_placement import POLICY, RETENTION_POLICY
             result["cdea_policy_version"]=RETENTION_POLICY if retain_after_symptom else POLICY
