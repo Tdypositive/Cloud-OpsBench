@@ -14,6 +14,9 @@ from quiet_decision import REPO, MODEL, MARKER, sha, fingerprint, engine, stage,
 from blind_event_score import reconcile
 from branch_ledger import SELECT, digest, fold, need, paths
 
+COUNT=13
+FROZEN="c10af29192823d3076a8800432e78425ad66b0197a3e22152747e8e563028931"
+
 RUN76="51926015820"
 PLAN76="b05e4b6edcb092ef8e33020e577d869fb7bef97b62668ddb26c3b6610d65603a"
 
@@ -138,6 +141,7 @@ def inputs(archive):
     for x in rows:
         print("STEP77",x["pair"],json.dumps(x["info"],sort_keys=True,separators=(",",":")))
     print("PREVIEW77",len(bank),fingerprint(payloads))
+    need(len(payloads)==COUNT and fingerprint(payloads)==FROZEN,"Continuation drift")
     return result
 
 

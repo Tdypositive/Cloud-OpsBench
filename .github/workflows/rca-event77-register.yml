@@ -1,4 +1,4 @@
-name: Replay phase 76 native steps and freeze continuations offline
+name: Verify phase 77 frozen inputs and scoring offline
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   score:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '419bccae5ecd7b0bac6c5b4e3397dad715d21dd2'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'cb1b7dbcb11f40263346a686ea3b020740f1b20c'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -31,7 +31,7 @@ jobs:
           python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
           echo "PYTHONPATH=$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting" >> "$GITHUB_ENV"
       - name: Test decision scoring and receipt binding
-        run: python -m unittest test_quiet_decision test_quiet_decision_score test_cdea_quiet_placement test_blind_event_score
+        run: python -m unittest test_quiet_continuation test_quiet_decision test_quiet_decision_score test_cdea_quiet_placement test_blind_event_score
       - name: Fetch only this encrypted response bundle
         env:
           GH_TOKEN: ${{ github.token }}
