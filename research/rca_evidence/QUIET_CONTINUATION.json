@@ -1,0 +1,963 @@
+{
+  "phase": 77,
+  "plan": "b3c88b4453cf4a595ea6109abd65f056e41d2c65bcb7525688ab1d63e44e3b38",
+  "study": "c10af29192823d3076a8800432e78425ad66b0197a3e22152747e8e563028931",
+  "source": "7604bea530a8e7d0c47a652ad6aae8b5b5339b13",
+  "release": "b83990149a1de93b4c4defcd621b45320f2bbbae",
+  "analysis": "f921d0f8a2a4665bfa1a1ca9d2375552bbb4b8f8",
+  "runs": {
+    "register": 51935580305,
+    "preflight": 51935727431,
+    "live": 51935862304,
+    "score": 51936525119
+  },
+  "source_phase": 76,
+  "source_run": 51926015820,
+  "scope": "development; horizon through step 5; no execution of step 5 actions",
+  "keys": {
+    "a": "original",
+    "b": "single delivery at step 4",
+    "keep": "same B history plus one copy at step 5",
+    "carried": "terminal at step 4, no new call",
+    "rank_scores": "[CA, FA] for each valid prediction",
+    "b_matched": "B restricted to histories with a B+ match"
+  },
+  "new_requests_usage": {
+    "a": {
+      "prompt": 36587,
+      "output": 4067,
+      "tokens": 40654,
+      "reasoning": 2801,
+      "charged": 43455,
+      "obj": 3,
+      "mech": 3,
+      "event_named": 0,
+      "both_named": 0,
+      "node_named": 3,
+      "event_in_reply": 0
+    },
+    "b": {
+      "prompt": 43628,
+      "output": 4774,
+      "tokens": 48402,
+      "reasoning": 3527,
+      "charged": 51929,
+      "obj": 3,
+      "mech": 3,
+      "event_named": 0,
+      "both_named": 0,
+      "node_named": 3,
+      "event_in_reply": 0
+    },
+    "keep": {
+      "prompt": 37503,
+      "output": 3988,
+      "tokens": 41491,
+      "reasoning": 2634,
+      "charged": 44125,
+      "obj": 3,
+      "mech": 3,
+      "event_named": 2,
+      "both_named": 0,
+      "node_named": 3,
+      "event_in_reply": 2
+    },
+    "b_matched": {
+      "prompt": 36468,
+      "output": 3870,
+      "tokens": 40338,
+      "reasoning": 2678,
+      "charged": 43016,
+      "obj": 3,
+      "mech": 3,
+      "event_named": 0,
+      "both_named": 0,
+      "node_named": 3,
+      "event_in_reply": 0
+    }
+  },
+  "native_offline": {
+    "retained": [
+      2,
+      6,
+      7,
+      8
+    ],
+    "unchanged": [
+      13
+    ],
+    "modes_per_history": 2,
+    "comparison": "Match requests 4 and 5 after aligning namespace backticks for comparison only. No format reminder."
+  },
+  "results": {
+    "totals": {
+      "a": {
+        "invalid": 1,
+        "right": 3,
+        "wrong": 1
+      },
+      "a_to_b": {
+        "invalid_symptom": 1,
+        "right_invalid": 1,
+        "right_right": 2,
+        "wrong_right": 1
+      },
+      "b": {
+        "invalid": 1,
+        "right": 3,
+        "symptom": 1
+      },
+      "b_matched": {
+        "invalid": 1,
+        "right": 3
+      },
+      "b_to_keep": {
+        "invalid_right": 1,
+        "right_invalid": 1,
+        "right_right": 2
+      },
+      "keep": {
+        "invalid": 1,
+        "right": 3
+      }
+    },
+    "usage": {
+      "output": 12829,
+      "prompt": 117718,
+      "reasoning": 8962,
+      "tokens": 130547
+    },
+    "accounting": {
+      "held_tokens": 0,
+      "reserved": 13,
+      "saved": 13,
+      "settled": 13,
+      "settled_tokens": 139509,
+      "unreserved": 0
+    },
+    "pair2": {
+      "decision4": {
+        "a": {
+          "both_named": false,
+          "charged": 9157,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "selector",
+          "finish": "stop",
+          "kind": "app",
+          "mech": false,
+          "node_named": true,
+          "obj": true,
+          "output": 1283,
+          "prompt": 6977,
+          "rank": 2,
+          "rank_mechanisms": [
+            "selector",
+            "cordon",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 897,
+          "same_cause": true,
+          "same_object": true,
+          "status": "wrong",
+          "tokens": 8260
+        },
+        "b": {
+          "charged": 10656,
+          "event_in_reply": true,
+          "finish": "stop",
+          "output": 1788,
+          "prompt": 7237,
+          "reasoning": 1631,
+          "status": "symptom",
+          "tokens": 9025
+        }
+      },
+      "history": "wrong",
+      "horizon5": {
+        "a": {
+          "both_named": false,
+          "carried": true,
+          "charged": 9157,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "selector",
+          "finish": "stop",
+          "kind": "app",
+          "mech": false,
+          "node_named": true,
+          "obj": true,
+          "output": 1283,
+          "prompt": 6977,
+          "rank": 2,
+          "rank_mechanisms": [
+            "selector",
+            "cordon",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 897,
+          "same_cause": true,
+          "same_object": true,
+          "status": "wrong",
+          "tokens": 8260
+        },
+        "b": {
+          "both_named": false,
+          "carried": false,
+          "charged": 10553,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 742,
+          "prompt": 9381,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "selector",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 430,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 1,
+          "status": "right",
+          "tokens": 10123
+        },
+        "keep": {
+          "both_named": false,
+          "carried": false,
+          "charged": 10958,
+          "event_in_reply": true,
+          "event_named": true,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 834,
+          "prompt": 9641,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "selector",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 483,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 2,
+          "status": "right",
+          "tokens": 10475
+        }
+      },
+      "pair": 2,
+      "prefix": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "prior_differences": [
+        2,
+        3
+      ],
+      "same_symptom": null,
+      "transfer": {
+        "a": {
+          "action": "submit"
+        },
+        "b": {
+          "action": "symptom",
+          "error_visible": false,
+          "event_after": true,
+          "event_before": false,
+          "event_in_step": true,
+          "graph": true,
+          "packet": false
+        }
+      }
+    },
+    "pair6": {
+      "decision4": {
+        "a": {
+          "charged": 7931,
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 626,
+          "prompt": 6761,
+          "reasoning": 544,
+          "status": "symptom",
+          "tokens": 7387
+        },
+        "b": {
+          "charged": 8490,
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 799,
+          "prompt": 7021,
+          "reasoning": 670,
+          "status": "symptom",
+          "tokens": 7820
+        }
+      },
+      "history": "wrong",
+      "horizon5": {
+        "a": {
+          "both_named": false,
+          "carried": false,
+          "charged": 10671,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 958,
+          "prompt": 9091,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "selector",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 622,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 5,
+          "status": "right",
+          "tokens": 10049
+        },
+        "b": {
+          "carried": false,
+          "charged": 10452,
+          "diagnostic": {
+            "action_markers": 0,
+            "body_first_joint": true,
+            "empty": false,
+            "fence": false,
+            "input_markers": 0,
+            "mentions_cordon": true,
+            "mentions_selector": true,
+            "prediction_field": true,
+            "reason": "fields",
+            "select_token": false,
+            "standalone_valid_body": true,
+            "submit_token": false,
+            "symptom_field": false
+          },
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 777,
+          "prompt": 9138,
+          "reasoning": 537,
+          "slot": 4,
+          "status": "invalid",
+          "tokens": 9915
+        },
+        "keep": {
+          "both_named": false,
+          "carried": false,
+          "charged": 10453,
+          "event_in_reply": true,
+          "event_named": true,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 721,
+          "prompt": 9398,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "selector",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 334,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 3,
+          "status": "right",
+          "tokens": 10119
+        }
+      },
+      "pair": 6,
+      "prefix": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "prior_differences": [],
+      "same_symptom": true,
+      "transfer": {
+        "a": {
+          "action": "symptom",
+          "error_visible": false,
+          "event_after": false,
+          "event_before": false,
+          "event_in_step": false,
+          "graph": true,
+          "packet": false
+        },
+        "b": {
+          "action": "symptom",
+          "error_visible": false,
+          "event_after": false,
+          "event_before": false,
+          "event_in_step": false,
+          "graph": true,
+          "packet": false
+        }
+      }
+    },
+    "pair7": {
+      "decision4": {
+        "a": {
+          "charged": 9601,
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 1524,
+          "prompt": 6615,
+          "reasoning": 1462,
+          "status": "symptom",
+          "tokens": 8139
+        },
+        "b": {
+          "charged": 10683,
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 1942,
+          "prompt": 6872,
+          "reasoning": 1869,
+          "status": "symptom",
+          "tokens": 8814
+        }
+      },
+      "history": "wrong",
+      "horizon5": {
+        "a": {
+          "both_named": false,
+          "carried": false,
+          "charged": 10955,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 1175,
+          "prompt": 8925,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "other",
+            "selector"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 855,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 6,
+          "status": "right",
+          "tokens": 10100
+        },
+        "b": {
+          "both_named": false,
+          "carried": false,
+          "charged": 10676,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 1035,
+          "prompt": 8936,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "selector",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 705,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 7,
+          "status": "right",
+          "tokens": 9971
+        },
+        "keep": {
+          "both_named": false,
+          "carried": false,
+          "charged": 11531,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 1351,
+          "prompt": 9193,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "selector",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "reasoning": 987,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 8,
+          "status": "right",
+          "tokens": 10544
+        }
+      },
+      "pair": 7,
+      "prefix": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "prior_differences": [
+        2,
+        3
+      ],
+      "same_symptom": true,
+      "transfer": {
+        "a": {
+          "action": "symptom",
+          "error_visible": false,
+          "event_after": false,
+          "event_before": false,
+          "event_in_step": false,
+          "graph": true,
+          "packet": false
+        },
+        "b": {
+          "action": "symptom",
+          "error_visible": false,
+          "event_after": false,
+          "event_before": false,
+          "event_in_step": false,
+          "graph": true,
+          "packet": false
+        }
+      }
+    },
+    "pair8": {
+      "decision4": {
+        "a": {
+          "charged": 10457,
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 1961,
+          "prompt": 6690,
+          "reasoning": 1806,
+          "status": "symptom",
+          "tokens": 8651
+        },
+        "b": {
+          "charged": 11659,
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 2393,
+          "prompt": 6948,
+          "reasoning": 2318,
+          "status": "symptom",
+          "tokens": 9341
+        }
+      },
+      "history": "wrong",
+      "horizon5": {
+        "a": {
+          "both_named": false,
+          "carried": false,
+          "charged": 11085,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 1169,
+          "prompt": 9093,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "selector",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 823,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 11,
+          "status": "right",
+          "tokens": 10262
+        },
+        "b": {
+          "both_named": false,
+          "carried": false,
+          "charged": 11335,
+          "event_in_reply": false,
+          "event_named": false,
+          "family": "cordon",
+          "finish": "stop",
+          "kind": "app",
+          "mech": true,
+          "node_named": true,
+          "obj": true,
+          "output": 1316,
+          "prompt": 9013,
+          "rank": 1,
+          "rank_mechanisms": [
+            "cordon",
+            "selector",
+            "other"
+          ],
+          "rank_scores": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "reasoning": 1006,
+          "same_cause": false,
+          "same_object": true,
+          "slot": 10,
+          "status": "right",
+          "tokens": 10329
+        },
+        "keep": {
+          "carried": false,
+          "charged": 11183,
+          "diagnostic": {
+            "action_markers": 0,
+            "body_first_joint": true,
+            "empty": false,
+            "fence": false,
+            "input_markers": 0,
+            "mentions_cordon": true,
+            "mentions_selector": true,
+            "prediction_field": true,
+            "reason": "fields",
+            "select_token": false,
+            "standalone_valid_body": true,
+            "submit_token": false,
+            "symptom_field": false
+          },
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 1082,
+          "prompt": 9271,
+          "reasoning": 830,
+          "slot": 9,
+          "status": "invalid",
+          "tokens": 10353
+        }
+      },
+      "pair": 8,
+      "prefix": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "prior_differences": [
+        2,
+        3
+      ],
+      "same_symptom": true,
+      "transfer": {
+        "a": {
+          "action": "symptom",
+          "error_visible": false,
+          "event_after": false,
+          "event_before": false,
+          "event_in_step": false,
+          "graph": true,
+          "packet": false
+        },
+        "b": {
+          "action": "symptom",
+          "error_visible": false,
+          "event_after": false,
+          "event_before": false,
+          "event_in_step": false,
+          "graph": true,
+          "packet": false
+        }
+      }
+    },
+    "pair13": {
+      "decision4": {
+        "a": {
+          "charged": 16841,
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 4893,
+          "prompt": 7142,
+          "reasoning": 4806,
+          "status": "symptom",
+          "tokens": 12035
+        },
+        "b": {
+          "charged": 15180,
+          "diagnostic": {
+            "action_markers": 1,
+            "empty": false,
+            "fence": false,
+            "input_markers": 1,
+            "mentions_cordon": false,
+            "mentions_selector": true,
+            "object_input": true,
+            "prediction_field": false,
+            "reason": "shape_or_tail",
+            "select_token": true,
+            "submit_token": true,
+            "symptom_field": true,
+            "trailing_text": true
+          },
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 3984,
+          "prompt": 7400,
+          "reasoning": 3796,
+          "status": "invalid",
+          "tokens": 11384
+        }
+      },
+      "history": "wrong",
+      "horizon5": {
+        "a": {
+          "carried": false,
+          "charged": 10744,
+          "diagnostic": {
+            "action_markers": 0,
+            "body_first_joint": true,
+            "empty": false,
+            "fence": false,
+            "input_markers": 0,
+            "mentions_cordon": true,
+            "mentions_selector": true,
+            "prediction_field": true,
+            "reason": "fields",
+            "select_token": false,
+            "standalone_valid_body": true,
+            "submit_token": false,
+            "symptom_field": false
+          },
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 765,
+          "prompt": 9478,
+          "reasoning": 501,
+          "slot": 12,
+          "status": "invalid",
+          "tokens": 10243
+        },
+        "b": {
+          "carried": false,
+          "charged": 8913,
+          "event_in_reply": false,
+          "finish": "stop",
+          "output": 904,
+          "prompt": 7160,
+          "reasoning": 849,
+          "slot": 13,
+          "status": "symptom",
+          "tokens": 8064
+        }
+      },
+      "pair": 13,
+      "prefix": [
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration"
+      ],
+      "prior_differences": [],
+      "same_symptom": null,
+      "transfer": {
+        "a": {
+          "action": "symptom",
+          "error_visible": false,
+          "event_after": false,
+          "event_before": false,
+          "event_in_step": false,
+          "graph": true,
+          "packet": false
+        },
+        "b": {
+          "action": "invalid",
+          "error_visible": true,
+          "event_after": false,
+          "event_before": false,
+          "event_in_step": false,
+          "graph": false,
+          "packet": false
+        }
+      }
+    }
+  }
+}
