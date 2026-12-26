@@ -56,7 +56,10 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False):
+    if type(quiet_placement) is not bool or (quiet_placement and (
+            not cdea or asrs or stateful_cdea or focused_cdea or node_event_lines)):
+        raise ValueError("Quiet placement requires standalone CDEA")
     if type(node_event_lines) is not bool or (node_event_lines and (asrs or not stateful_cdea or not cdea)):
         raise ValueError("Node event lines require standalone stateful CDEA")
     if source_batch_pause is not None and (source_batch_pause not in ("one_file","polling")
@@ -114,7 +117,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                       f"A high-level symptom has been reported: '{query}'. Diagnose the root cause of this incident."),
             case_path=str(root/"benchmark"/case),max_steps=settings["models"],
             metadata={"namespace":namespace,"query":query,"fault_category":category,"model_name":model})
-        if stateful_cdea:
+        if quiet_placement:
+            from cdea_quiet_placement import PlacementLedger
+            ledger=PlacementLedger(namespace,runtime.component,runtime.component.load_rules())
+        elif stateful_cdea:
             from cdea_online_state import OnlineLedger
             from runtime.contracts import root_cause_list_str, VALID_NODES, SYSTEM_VALID_SERVICES, SYSTEM_VALID_NAMESPACES
             from semantic_candidate_check import public_catalog
@@ -176,6 +182,11 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             interventions, semantic_use = [], []
             class Context:
                 def build(self,state):
+                    if quiet_placement:
+                        from cdea_quiet_placement import advance
+                        prompt=base.build(state)
+                        return add_reminder(prompt+advance(acquisition,state.history,agent.remaining),
+                                            shared_output_protocol)
                     frame=None
                     if semantic_audit is not None and state.history:
                         frame=semantic_audit.consume(state.history[-1])
@@ -283,7 +294,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             # Only native model-directed reads use this wrapper. CDEA's own
             # admitted reads still use the charged underlying executor.
             boundary=ExecutionHooks(hooks)
-            reuse=NativeReceiptReuse(tools,ledger,registry,boundary) if cdea else None
+            reuse=NativeReceiptReuse(tools,ledger,registry,boundary) if cdea and not quiet_placement else None
             logger=native.TraceLogger(output/"native")
             final=native.CloudOpsHarness(Context(),agent,parser,reuse or tools,logger,skills,
                                          hooks=reuse or boundary).run_case(state)
@@ -314,6 +325,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "bounded_observable_v1" if bounded_code_review else
                 "joint_observable_v1" if joint_review else
                 "adaptive_observable_v1" if adaptive_review else "ranked_observable_v1")
+        if quiet_placement:
+            from cdea_quiet_placement import POLICY
+            result["cdea_policy_version"]=POLICY
         if stateful_cdea:
             from cdea_online_state import POLICY
             result["cdea_policy_version"]=POLICY

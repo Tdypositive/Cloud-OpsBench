@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 
 from evidence_ledger import EvidenceLedger
-from asrs_scheduling import scheduling_conditions, SELECTOR, TAINT, ANTI, CPU
+from asrs_scheduling import scheduling_conditions, CORDON, SELECTOR, TAINT, ANTI, CPU
 from asrs_decision import decide
 
 
@@ -53,6 +53,40 @@ class SchedulingIntegrationTest(unittest.TestCase):
         _, after = self.evaluate(SELECTOR)
         self.assertNotIn("advisor_read_batch", after)
         self.assertEqual([c["tool"] for c in after["next_checks"]], ["DescribeResource"])
+
+    def test_partial_selector_cannot_refute_cordon(self):
+        from cdea_quiet_placement import PlacementLedger
+        self.ledger = PlacementLedger("demo")
+        self.pending("0/2 nodes are available: 1 node(s) were unschedulable, "
+                     "1 node(s) didn't match Pod's node affinity/selector.")
+        self.cluster(self.node("a", "slow"),
+                     self.node("b", "fast", ["node.kubernetes.io/unschedulable:NoSchedule"]))
+        for cause in (SELECTOR, CORDON):
+            candidate, info = self.evaluate(cause)
+            self.assertEqual(candidate.conditions, dict(B="supported", M="supported", L="unknown", X="unknown"))
+            self.assertEqual(info["displayed_removal_witnesses"], {CORDON:["b"], SELECTOR:["a"], TAINT:[]})
+            self.assertNotIn("bounded_discrimination", info)
+
+    def test_taint_only_on_remaining_nodes_is_conditional(self):
+        from cdea_quiet_placement import PlacementLedger
+        self.ledger = PlacementLedger("demo")
+        self.pending("0/2 nodes are available: 1 node(s) were unschedulable, "
+                     "1 node(s) had untolerated taint {compute: reserved}.")
+        self.cluster(self.node("a", "fast", ["compute=reserved:NoSchedule"]),
+                     self.node("b", "fast", ["node.kubernetes.io/unschedulable:NoSchedule"]))
+        self.assertEqual(self.evaluate(TAINT)[0].conditions["L"], "unknown")
+        self.assertEqual(self.evaluate(CORDON)[0].conditions["X"], "unknown")
+
+    def test_selector_also_blocks_disabled_node(self):
+        from cdea_quiet_placement import PlacementLedger
+        self.ledger = PlacementLedger("demo")
+        self.pending("0/2 nodes are available: 1 node(s) were unschedulable, "
+                     "1 node(s) didn't match Pod's node affinity/selector.")
+        self.cluster(self.node("a", "slow"),
+                     self.node("b", "slow", ["node.kubernetes.io/unschedulable:NoSchedule"]))
+        candidate, info = self.evaluate(SELECTOR)
+        self.assertEqual(candidate.conditions["L"], "supported")
+        self.assertEqual(info["displayed_removal_witnesses"][CORDON], [])
 
     def test_single_selector_witness_remains_local(self):
         self.pending("0/2 nodes are available: 2 node(s) didn't match Pod's node affinity/selector.")

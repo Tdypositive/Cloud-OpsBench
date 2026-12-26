@@ -426,19 +426,6 @@ def scheduling_conditions(ledger, proposal):
             for key, value in clear.items()}
     if blockers[cause]:
         m = Finding(frozenset(refs[cause]))
-    # A local single-cause witness requires a matching scheduler event count
-    # and an independently sufficient verified set, without unclassified
-    # non-cordon restrictions. Affinity template-only evidence remains M.
-    supported = set()
-    if cordoned == domain and set(counts) == {CORDON} and not unknown:
-        supported.add(CORDON)
-    if remaining and not unknown:
-        for mechanism in (SELECTOR, TAINT, CPU, MEMORY):
-            if (blockers[mechanism] == remaining and counts.get(mechanism) == len(remaining)
-                    and not (set(counts) - {CORDON, mechanism})):
-                supported.add(mechanism)
-    if cause in supported:
-        l = Finding(frozenset(refs[cause]))
     # These three predicates are explicitly observed on every captured
     # node. This is a finite predicate domain, NOT all scheduler plugins.
     # Compute independently of scheduler-reported counts/omissions.
@@ -451,6 +438,33 @@ def scheduling_conditions(ledger, proposal):
             and not tolerated((key, value, effect), tolerations)
             for key, value, effect in parsed[n])},
     }
+    # A restriction on survivors alone cannot disprove the restriction
+    # which removed the other nodes. Recheck fully displayed predicates
+    # against the original inventory, including every cordoned node.
+    # Opt-in acquisition policy only. Leave the historical ASRS
+    # interpretation of linkage on the residual domain unchanged.
+    require_full = getattr(ledger, "require_full_placement_domain", False)
+    if require_full and cordoned and remaining:
+        info["displayed_removal_witnesses"] = {
+            k: sorted(nodes - set().union(*(v for other, v in captured_blocks.items() if other != k)))
+            for k, nodes in captured_blocks.items()
+        }
+    # A local single-cause witness requires a matching scheduler event count
+    # and an independently sufficient verified set, without unclassified
+    # non-cordon restrictions. Affinity template-only evidence remains M.
+    supported = set()
+    if cordoned == domain and set(counts) == {CORDON} and not unknown:
+        supported.add(CORDON)
+    if remaining and not unknown:
+        for mechanism in (SELECTOR, TAINT, CPU, MEMORY):
+            if (blockers[mechanism] == remaining and counts.get(mechanism) == len(remaining)
+                    and not (set(counts) - {CORDON, mechanism})):
+                if require_full and mechanism in captured_blocks and captured_blocks[mechanism] != domain:
+                    info["link_limit"] = "residual_coverage_only"
+                    continue
+                supported.add(mechanism)
+    if cause in supported:
+        l = Finding(frozenset(refs[cause]))
     predicate_causes = frozenset(captured_blocks)
     info["captured_placement_predicates"] = {
         "nodes": sorted(domain), "refs": sorted({pod_ref, rs_ref, cluster_ref}),
