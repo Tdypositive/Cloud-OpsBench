@@ -9,6 +9,7 @@ on:
       - .github/rca-accounting/v2/selective/live-request.json
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: rca-accounting-v2-${{ github.ref }}
   cancel-in-progress: false
@@ -18,14 +19,584 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      status: ${{ steps.gate.outputs.status }}
-      source: ${{ steps.gate.outputs.source_commit }}
+      status: ${{ steps.gate.outputs.status || steps.triple.outputs.status }}
+      route: ${{ steps.route.outputs.route }}
+      source: ${{ steps.gate.outputs.source_commit || steps.triple.outputs.source_commit }}
     steps:
+      - name: Bind the sole marker and choose the precheckout lane
+        id: route
+        shell: bash
+        env:
+          RQ1_ROUTE_CONTENTS_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          """Single development block. Shape recognition is not an authorization. No registration/writes/network."""
+          import hashlib,json,re
+          OWNER='research/rca-evidence-validation-2026-12-14'
+          REPO='Tdypositive/Cloud-OpsBench';HOME='.github/rca-accounting/v2/validation/'
+          DOMAIN='rq1-development-triple-v1';ROLE=('A0','K0','KC-parent')
+          CASE='2ddb6980270336d0ea21';CAPTURE='cd56ba9af64934ac3c13256ec12fec6a31ddd64b'
+          INPUT='ecd2e61691dd443ad820932364880691a5e2b20377ec92e0a5794951e24527c0'
+          ROUTE='16aca8f5bc7b53484547cf10cb91f38af0658d762b948f8326e36b518b9ffa00'
+          RULE='ae67abb880414c842abbd1d6bef38629c02639d75a9d0a9a8468a4e476a02178'
+          K='5ef2848306eb98294e3e225c0c19ccc4a1acfdf674a0c7392f33895ae259606b'
+          J='9eb422c55b7e2a2e74436b033f8bfcfa9422a2aa';RESERVE=1385024
+          CEILING=200;ARM=4000000;CAP=12000000;STOP='seal-arm-continue-frozen-order'
+          MODEL='qwen3.8-flash';ENDPOINT='https://dashscope.aliyuncs.com/compatible-mode/v1'
+          class Denied(Exception):pass
+          def require(x):
+              if not x:raise Denied('RQ1 release ineligible')
+          def canon(x):return (json.dumps(x,sort_keys=True,separators=(',',':'),allow_nan=False,ensure_ascii=True)+'\n').encode()
+          def dig(x):return hashlib.sha256(canon(x)).hexdigest()
+          def hexid(x,n):return type(x)is str and re.fullmatch('[0-9a-f]{%d}'%n,x) is not None
+          def same(a,b):return canon(a)==canon(b)
+          def study(source,closure):
+              require(hexid(source,40) and hexid(closure,64))
+              return {'domain':DOMAIN,'case':CASE,'capture':CAPTURE,'source':source,'source_closure':closure,'order':list(ROLE),
+                'input_receipt':[51816279527,INPUT],'source_receipt':[51935200277,ROUTE],'scoring_rule':RULE,
+                'knowledge_by_role':[None,K,K],'controller_by_role':[False,False,True],'bridge':False,'handoff':False,'asrs':False,
+                'model':{'model':MODEL,'temperature':0.0,'max_tokens':4096,'timeout':180,'retries':0,'extra_settings':None},
+                'limits':{'models':CEILING,'tools':CEILING,'arm':ARM,'batch':CAP,'branch':30000000},
+                'purpose':'nonblind-single-fixed-development-block','outcome_selection':False,'replacement':False}
+          def bind(s,r):require(r in ROLE);return dig([dig(s),CASE,r])
+          def slots(s):return [bind(s,r) for r in ROLE for _ in range(CEILING)]
+          def owner_scope(source,closure,owner_ref):
+              require(hexid(owner_ref,64));return {'schema':1,'domain':'specific-rq1-owner-permissions-v1','owner':OWNER,'case':CASE,'capture':CAPTURE,'study_id':dig(study(source,closure)),'decision_ref':owner_ref,
+                'permissions':['one-frozen-directory-route-in-private','one-native-input-snapshot-rebuild','three-diagnoses-in-frozen-order','native-visible-output-to-exact-provider','post-reap-one-official-leaf-read','encrypted-new-output-only','trusted-original-finance-fold-and-claim'],
+                'provider':ENDPOINT,'model':MODEL,'caps':[ARM,CAP,30000000],'journal_git':J,'p1_unresolved_retained':RESERVE,'retry':False}
+          def validate_registration(pid,outer,grant,rec,scope,closure):
+              require(hexid(pid,64) and isinstance(rec,dict) and isinstance(grant,dict) and isinstance(outer,dict) and isinstance(scope,dict))
+              s=study(grant['source_commit'],closure);sid=dig(s);ref=rec.get('reviewed_authority_ref')
+              require(same(scope,owner_scope(s['source'],closure,ref)))
+              aid=dig({'domain':'one-explicit-owner-rq1-v1','scope':dig(scope),'study':sid})
+              require(pid==dig({'schema':2,'domain':'billable-batch','owner':OWNER,'authorization':aid,'study':sid}))
+              base={'domain':DOMAIN,'kind':'native','plan_id':pid,'study':s,'owner_scope':dig(scope),'arm_token_cap':ARM,'on_clean_arm_cap':STOP,'accounting':{'journal_git':J,'retain_existing':True,'minimum_unresolved':RESERVE}}
+              require(same(outer,base))
+              g={'repo':REPO,'owner':OWNER,'plan':pid,'auth_id':aid,'study_id':sid,'source_commit':s['source'],'calls':len(slots(s)),'slots':slots(s),'kind':'native','model':MODEL,'timeout':180,'reserve':RESERVE,'batch_cap':CAP,'arm_token_cap':ARM,'on_clean_arm_cap':STOP,'plan_document_sha256':dig(outer),'output_handling':'encrypted-new-run-only'}
+              require(same(grant,g))
+              r={k:g[k] for k in ('auth_id','source_commit','calls','batch_cap','arm_token_cap','on_clean_arm_cap','plan_document_sha256')}
+              r.update(profile=DOMAIN,authority='specific-owner-grant',reviewed_authority_ref=ref,approval_sha256=dig(g),scope_sha256=dig(scope))
+              require(same(rec,r));return s
+          
+          """Read-only pre-checkout classification; output is NOT a payment or data-access decision."""
+          import base64, hashlib, json, os, pathlib, re, urllib.request
+          REPO="Tdypositive/Cloud-OpsBench"
+          BR="research/rca-evidence-validation-2026-12-14"
+          HOME=".github/rca-accounting/v2/validation/"
+          PEER="research/rca-selective-intervention-2026-12-17"
+          OTHER=".github/rca-accounting/v2/selective/"
+          CONTRACT="research/rca_evidence/kc_v4_rq1_prep/contract.json"
+          PLAN_BASE="c228f926c383cc1481ec97beb6aa640dd7d15021"
+          APPROVAL_BASE="38a6d3105fd9a67cdf89bc77d49caad6d3048096"
+          PREP_SHA="CONTRACTSHA"
+          PREP_GIT="CONTRACTGIT"
+          def need(ok):
+              if not ok:raise ValueError("unqualified preparation or legacy routing metadata")
+          def oid(x,n):return type(x) is str and re.fullmatch("[0-9a-f]{"+str(n)+"}",x) is not None
+          def enc(x):return (json.dumps(x,ensure_ascii=True,sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode()
+          def digest(x):return hashlib.sha256(enc(x)).hexdigest()
+          def obj(k,b):return hashlib.sha1(k.encode()+b" "+str(len(b)).encode()+b"\0"+b).hexdigest()
+          def parse(b):
+              def pairs(seq):
+                  d={}
+                  for k,v in seq:need(k not in d);d[k]=v
+                  return d
+              return json.loads(b,object_pairs_hook=pairs,parse_constant=lambda _:need(False))
+          class Reader:
+              def __init__(self,get,home):self.get=get;self.home=home;self.cache={}
+              def tree(self,h):
+                  need(oid(h,40))
+                  if h not in self.cache:
+                      doc=self.get("trees",h);need(doc["sha"]==h and doc.get("truncated") is False)
+                      d={};data=[]
+                      for r in doc["tree"]:
+                          k,md,t,s=r["path"],r["mode"],r["type"],r["sha"]
+                          need(type(k)is str and k and k not in d and "/" not in k and "\0" not in k and oid(s,40) and (md,t) in (("040000","tree"),("100644","blob"),("100755","blob"),("120000","blob"),("160000","commit")))
+                          n=r.get("size");d[k]=(md,t,s,n)
+                          data.append((k.encode()+(b"/" if t=="tree" else b""),md.lstrip("0").encode()+b" "+k.encode()+b"\0"+bytes.fromhex(s)))
+                      need(obj("tree",b"".join(v for _,v in sorted(data)))==h);self.cache[h]=d
+                  return self.cache[h]
+              def entry(self,root,path):
+                  parts=path.split("/");d=root
+                  for i,k in enumerate(parts):
+                      e=self.tree(d).get(k)
+                      if not e:return None
+                      if i!=len(parts)-1:need(e[:2]==("040000","tree"));d=e[2]
+                  return e
+              def json_at(self,root,path):
+                  if path==CONTRACT and self.home==HOME:limit=2048
+                  elif path in (self.home+"preflight-request.json",self.home+"live-request.json"):limit=2048
+                  elif re.fullmatch(re.escape(HOME)+r"rq1-owner-grants/[0-9a-f]{64}\.json",path):limit=65536
+                  elif self.home==OTHER and re.fullmatch(re.escape(OTHER)+r"plans/[0-9a-f]{64}\.json",path):limit=1000000
+                  elif path==HOME+"activation.json":limit=262144
+                  elif re.fullmatch(re.escape(HOME)+r"approvals/[0-9a-f]{64}\.json",path):limit=300000
+                  elif re.fullmatch(re.escape(HOME)+r"plans/[0-9a-f]{64}\.json",path):limit=1000000
+                  else:raise ValueError("unapproved routing document")
+                  e=self.entry(root,path);need(e and e[:2]==("100644","blob") and type(e[3]) is int and 0<e[3]<=limit)
+                  if path==CONTRACT:need(e[2]==PREP_GIT)
+                  v=self.get("blobs",e[2]);need(v.get("sha")==e[2] and v.get("encoding")=="base64" and type(v.get("size")) is int and v["size"]==e[3])
+                  b=base64.b64decode("".join(v["content"].split()),validate=True)
+                  need(len(b)==e[3] and obj("blob",b)==e[2])
+                  if path==CONTRACT:need(hashlib.sha256(b).hexdigest()==PREP_SHA)
+                  return parse(b)
+              def sole(self,old,new):
+                  for path in self.home.rstrip("/").split("/"):
+                      a,b=self.tree(old),self.tree(new)
+                      need({k:v for k,v in a.items() if k!=path}=={k:v for k,v in b.items() if k!=path})
+                      need(path in a and path in b and a[path][:2]==b[path][:2]==("040000","tree") and a[path][2]!=b[path][2])
+                      old,new=a[path][2],b[path][2]
+                  a,b=self.tree(old),self.tree(new);changed=[k for k in a.keys()|b.keys() if a.get(k)!=b.get(k)]
+                  need(len(changed)==1);k=changed[0]
+                  need(k in ("preflight-request.json","live-request.json") and k in b and b[k][:2]==("100644","blob") and (k not in a or a[k][:2]==("100644","blob")))
+                  return self.home+k
+          RESERVED={"execution_profile","executor_profile","rq1_profile","deferred_handoff","inventory_ablation","private_evaluation_commitment","entry_points","controller_profile"}
+          OBSERVERS={"anonymous-existing-record-counters-v1","anonymous-optional-prerequisite-v1","anonymous-current-scope-contrast-v2","anonymous-whole-incident-paired-v1","anonymous-typed-source-paired-or-arm-v1"}
+          PROVENANCE=set("actual_science_binding_sha256 actual_study_spec_sha256 arm_external_cap between_arm_feedback campaign_denominator_diagnoses campaign_denominator_pairs campaign_planned_pairs campaign_science_id case_fingerprint_sha256 cohort_sha256 denominator_diagnoses denominator_pairs frozen_study_spec_campaign_sha256 independent_cdea_epoch joined_with_previous_campaign known_development_only mechanism_denominator_pairs native_plan_file_sha256 no_between_pair_changes observer_control_base_commit observer_control_binding_sha256 observer_control_commit pair_external_headroom_required pair_id pair_slot primary_denominator_pairs primary_or_mechanism prospective_development_not_blind_certified prospective_observer prospective_observer_protocol_sha256 replacement reuse_previous_output reviewed_observer_base_files reviewed_observer_base_manifest_sha256 reviewed_observer_files roles scientific_binding_sha256 scientific_campaign scientific_plan_file_sha256 scope_specific_measures selection_protocol_sha256 standing_scope_reference study_external_cap study_position typed_source_observer_campaign typed_source_observer_role typed_source_observer_selection typed_source_observer_layout whole_incident_selection".split())
+          def foreign_profile(v):
+              if isinstance(v,dict):
+                  return any(k in RESERVED or k in ("profile","domain") or k.lower().endswith("_profile") or k.lower().startswith("profile_") for k in v) or any(foreign_profile(x) for x in v.values())
+              if isinstance(v,list):return any(foreign_profile(x) for x in v)
+              return False
+          APPROVAL_FIELDS=set("repo owner plan auth_id study_id source_commit calls slots kind model timeout reserve batch_cap arm_token_cap on_clean_arm_cap plan_document_sha256 encrypted_input_sha256 output_handling".split())
+          RECORD_FIELDS=set("approval_sha256 auth_id authority reviewed_authority_ref calls batch_cap arm_token_cap on_clean_arm_cap source_commit".split())
+          def known_pair(r,key,pnode,anode):
+              return bool(pnode and anode and r.tree(PLAN_BASE).get(key)==pnode and r.tree(APPROVAL_BASE).get(key)==anode)
+          def future_legacy(p,a):
+              """Positive recognition of the existing writer's formats, not 'profile missing => legacy'."""
+              if type(p) is not dict or foreign_profile(p):return False
+              if a["kind"]=="fixed":
+                  return set(p)=={"kind","plan_id","study_id"} and p["study_id"]==a["study_id"]==digest({"schema":1,"domain":"fixed","payload_sha256":a["slots"]})
+              if a["kind"]!="native" or not {"plan_id","kind","study"}<=p.keys()<= {"plan_id","kind","study","cohort","registration_provenance","arm_token_cap","on_clean_arm_cap"}:return False
+              provenance=p.get("registration_provenance",{})
+              if type(provenance) is not dict or not provenance.keys()<=PROVENANCE:return False
+              if provenance and provenance.get("prospective_observer") not in OBSERVERS:return False
+              if "typed_source_observer_layout" in provenance and (provenance["typed_source_observer_layout"]!="canonical-shared-reminder-v2" or provenance.get("prospective_observer")!="anonymous-typed-source-paired-or-arm-v1"):return False
+              s=p["study"]
+              required=set("schema purpose code_revision native_source_fingerprint research_source_fingerprint protocol_sha256 cohort_sha256 seed model temperature qwen settings arms arm_flags assignments automatic_retries provider_timeout_seconds plan_id".split())
+              optional=set("shared_output_protocol ranked_asrs adaptive_asrs joint_asrs selective_asrs bounded_asrs stateful_cdea focused_cdea query_identity_version typed_source_version".split())
+              if type(s) is not dict or not required<=s.keys()<=required|optional:return False
+              arms=s["arms"]
+              if not (type(s["schema"]) is int and s["schema"]==1 and s["purpose"]=="native_main_development_only_not_confirmatory"
+                      and s["code_revision"]==a["source_commit"] and s["model"]==a["model"] and type(s["automatic_retries"]) is int and s["automatic_retries"]==0
+                      and type(arms)is list and len(arms)==len(set(arms)) and 0<len(arms)<=2 and set(arms)<={"native_baseline","native_cdea"}
+                      and s["plan_id"]==a["study_id"] and oid(s["plan_id"],64)):return False
+              fmap=lambda x:type(x)is dict and bool(x) and all(type(k)is str and bool(k) and oid(v,64) for k,v in x.items())
+              if (not fmap(s["native_source_fingerprint"]) or not fmap(s["research_source_fingerprint"]) or not oid(s["protocol_sha256"],64) or not oid(s["cohort_sha256"],64)
+                  or type(s["seed"]) is not int or type(s["qwen"]) is not bool or type(s["temperature"]) not in (int,float) or not 0<=s["temperature"]<=2
+                  or type(s["provider_timeout_seconds"]) is not int or s["provider_timeout_seconds"]!=a["timeout"]
+                  or type(s["settings"]) is not dict or set(s["settings"])!={"tools","models","diagnostic_tokens","review_tokens"} or
+                  any(type(n)is not int or n<1 for n in s["settings"].values()) or s["settings"]["tools"]!=s["settings"]["models"]
+                  or enc(s["arm_flags"])!=enc({arm:{"cdea":arm=="native_cdea","asrs":False} for arm in arms})
+                  or type(s["assignments"]) is not list or not s["assignments"]):return False
+              cases=set()
+              for assignment in s["assignments"]:
+                  if (type(assignment)is not dict or set(assignment)!={"case","arms","files"} or type(assignment["case"])is not str
+                      or not assignment["case"] or assignment["case"] in cases or type(assignment["arms"])is not list
+                      or len(assignment["arms"])!=len(arms) or set(assignment["arms"])!=set(arms) or not fmap(assignment["files"])):return False
+                  cases.add(assignment["case"])
+              for k in optional.intersection(s)-{"query_identity_version","typed_source_version"}:
+                  if s[k] is not True:return False  # positive opt-ins of the old writer; false is omitted
+              if "query_identity_version" in s and s["query_identity_version"]!="native_registered_query_v1":return False
+              if "typed_source_version" in s and s["typed_source_version"]!="typed-local-effect-source-inquiry-v1":return False
+              if {"query_identity_version","typed_source_version"}&s.keys() and (s.get("stateful_cdea") is not True or "native_cdea" not in arms or s.get("focused_cdea") is True or any(s.get(k) is True for k in ("ranked_asrs","adaptive_asrs","joint_asrs","bounded_asrs","selective_asrs"))):return False
+              core={k:v for k,v in s.items() if k!="plan_id"}
+              return hashlib.sha256(json.dumps(core,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()).hexdigest()==s["plan_id"]
+          def classify(get,event,ctx):
+              need(ctx["repo"]==REPO and ctx["ref"] in ("refs/heads/"+BR,"refs/heads/"+PEER) and ctx["actor"]=="150166460" and ctx["attempt"]=="1")
+              before,after=event["before"],event["after"]
+              need(oid(before,40) and oid(after,40) and before!=after and ctx["head"]==after and event["ref"]==ctx["ref"] and event.get("forced") is False and event.get("deleted") is False)
+              commits=[get("commits",x) for x in (before,after)]
+              need(all(c.get("sha")==h and oid(c["tree"]["sha"],40) for c,h in zip(commits,(before,after))) and [p["sha"] for p in commits[1]["parents"]]==[before])
+              branch=ctx["ref"].removeprefix("refs/heads/");home=HOME if branch==BR else OTHER
+              old,new=(c["tree"]["sha"] for c in commits);r=Reader(get,home);path=r.sole(old,new);req=r.json_at(new,path)
+              free=path==home+"preflight-request.json"
+              if type(req) is not dict:need(False)
+              # Free technical proof only; a single canonical marker from a source installation directly on CONTROL.
+              # Neither a paid approval nor a second paid entry. The opaque prior financial job cannot be reached.
+              if type(req.get("schema")) is int and req["schema"]==4:
+                  need(branch==BR and free and r.entry(new,path)[2]==obj("blob",enc(req)))
+                  need(enc(req)==enc({"schema":4,"owner":BR,"mode":"one-public-commit-transport-only","parent":before,"subject":"56dbd964845ede7e7be73f7c3d82ce833dc27dfe"}))
+                  need([p["sha"] for p in commits[0]["parents"]]==[req["subject"]])
+                  node=r.entry(old,"research/rca_evidence/rq1_release/MANIFEST.json");need(node and node[:3]==("100644","blob","527fc5cf98a43767453552aaeb2ad87d7e652d0e"))
+                  return "rq1-public-technical"
+              need(type(req.get("schema")) is int and req["schema"]==2 and req.get("owner")==branch and req.get("parent")==before)
+              if free and enc(req)==enc({"schema":2,"owner":branch,"mode":"accounting-readback","parent":before}):return "legacy"
+              need(set(req)=={"schema","owner","mode","parent","plan","approval_sha256"} and req["mode"]==("offline" if free else "live") and oid(req["plan"],64) and oid(req["approval_sha256"],64))
+              if branch==PEER:
+                  # No new RQ1 route on the selective branch. Exact original envelope and own
+                  # marker path only, then its own original native verifier still decides.
+                  pp=home+"plans/"+req["plan"]+".json"
+                  if r.entry(old,pp):
+                      peerplan=r.json_at(old,pp);need(type(peerplan)is dict and "domain" not in peerplan and "execution_profile" not in peerplan)
+                  return "legacy"
+              pid=req["plan"];key=pid+".json"
+              ap=HOME+"approvals/"+key;pp=HOME+"plans/"+key
+              decision=r.json_at(old,ap);need(digest(decision)==req["approval_sha256"] and decision.get("plan")==pid and decision.get("repo")==REPO and decision.get("owner")==BR and decision.get("kind") in ("fixed","native"))
+              need(not foreign_profile(decision))
+              weighted=not free or (decision["kind"]=="native" and "arm_token_cap" in decision)
+              activation=r.json_at(old,HOME+"activation.json");rec=activation.get("authorized_plans",{}).get(pid)
+              if type(rec)is dict and rec.get("profile")==DOMAIN:
+                  ref=rec.get("reviewed_authority_ref");need(oid(ref,64) and rec.get("authority")=="specific-owner-grant" and r.entry(old,HOME+"journal.json")[2]==J)
+                  scope=r.json_at(old,HOME+"rq1-owner-grants/"+ref+".json")
+                  verify=validate_registration(pid,r.json_at(old,pp),decision,rec,scope,"f77a8b8f8bfa8c4ca1e9e5cd1cbb39b2e75f274b7c8a8bb123969123aadc9559")
+                  need(verify["case"]==CASE and r.entry(old,"research/rca_evidence/rq1_release/MANIFEST.json")[2]=="527fc5cf98a43767453552aaeb2ad87d7e652d0e")
+                  return "rq1-registered"
+              need(rec is None or type(rec) is dict and not foreign_profile(rec))
+              if weighted:
+                  need(rec is not None)
+                  need(activation.get("mode")=="active" and activation.get("branch")==BR and rec["approval_sha256"]==req["approval_sha256"] and rec["auth_id"]==decision["auth_id"] and rec["authority"] in ("specific-owner-grant","existing-standing-scope") and oid(rec["reviewed_authority_ref"],64))
+                  need(all(enc(rec.get(k))==enc(decision.get(k)) for k in ("calls","batch_cap","source_commit","on_clean_arm_cap")))
+                  if activation.get("validation_accounting_policy") is not None and decision["kind"]=="native":
+                      need("arm_token_cap" in decision and enc(rec.get("arm_token_cap"))==enc(decision["arm_token_cap"]))
+              pnode=r.entry(old,pp);anode=r.entry(old,ap)
+              if pnode is None:
+                  # The previous free fixed / un-capped native allowance may have no plan yet.
+                  # It never qualifies dispatch; preserve only the old financial schema with no profile.
+                  need(free and not weighted and decision.keys()<=APPROVAL_FIELDS)
+                  need(rec is None or rec.keys()<=RECORD_FIELDS)
+                  return "legacy"
+              need(pnode[:2]==("100644","blob"))
+              # Old exact plan/approval blob pair can be recognized via immutable tree metadata
+              # without reading its study/case list. An old plan ID alone cannot grandfather edits.
+              if known_pair(r,key,pnode,anode):return "legacy"
+              need(decision.keys()<=APPROVAL_FIELDS and (rec is None or rec.keys()<=RECORD_FIELDS))
+              p=r.json_at(old,pp)
+              need(type(p)is dict and p.get("plan_id")==pid and p.get("kind")==decision["kind"] and digest(p)==decision["plan_document_sha256"])
+              need(future_legacy(p,decision));return "legacy"
+          def main():
+              class NoRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self,*args):return None
+              go=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect());token=os.environ.pop("RQ1_ROUTE_CONTENTS_READ_TOKEN")
+              need(bool(token) and token.strip()==token)
+              def get(family,h):
+                  need(family in ("commits","trees","blobs") and oid(h,40))
+                  url="https://api.github.com/repos/"+REPO+"/git/"+family+"/"+h
+                  req=urllib.request.Request(url,headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"scoped-rq1-precheckout"})
+                  with go.open(req,timeout=20) as resp:
+                      need(resp.status==200 and resp.geturl()==url);b=resp.read(2000001);need(len(b)<=2000000)
+                  return parse(b)
+              ctx={k:os.environ[v] for k,v in (("repo","GITHUB_REPOSITORY"),("ref","GITHUB_REF"),("actor","GITHUB_ACTOR_ID"),("attempt","GITHUB_RUN_ATTEMPT"),("head","GITHUB_SHA"))}
+              route=classify(get,parse(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()),ctx)
+              need(route in ("legacy","rq1-public-technical","rq1-registered"))
+              with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as f:f.write("route="+route+"\n")
+              print("Precheckout profile classified; this is not a release qualification.")
+          if __name__=="__main__":
+              try:main()
+              except Exception:raise SystemExit("Pre-checkout routing denied; no fallback or authorization.")
+          PY
+      - name: Confirm read-only access to this running financial workflow
+        if: steps.route.outputs.route == 'rq1-public-technical'
+        env:
+          RQ1_ACTIONS_READ_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          import re,os,json,http.client,ssl
+          def ok(x):
+              if not x:raise ValueError()
+          def main():
+              h=os.environ['GITHUB_SHA'];rid=os.environ['GITHUB_RUN_ID'];tok=os.environ.pop('RQ1_ACTIONS_READ_TOKEN')
+              ok(re.fullmatch('[0-9a-f]{40}',h) and rid.isascii() and rid.isdigit() and tok)
+              repo='Tdypositive/Cloud-OpsBench';branch='research/rca-evidence-validation-2026-12-14'
+              def get(s): 
+                  c=http.client.HTTPSConnection('api.github.com',443,context=ssl.create_default_context(),timeout=15)
+                  try:
+                      c.request('GET','/repos/'+repo+s,headers={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','User-Agent':'rq1-own-run-only','Accept-Encoding':'identity'});r=c.getresponse();ok(r.status==200 and not r.getheader('Location') and r.getheader('Content-Encoding','identity')=='identity');b=r.read(500001);ok(len(b)<=500000);return json.loads(b)
+                  finally:c.close()
+              ref=get('/git/ref/heads/'+branch);ok(ref['ref']=='refs/heads/'+branch and ref['object']['sha']==h)
+              u=get('/actions/runs/'+rid);ok(str(u['id'])==rid and u['head_sha']==h and u['head_branch']==branch and u['event']=='push' and u['run_attempt']==1 and str(u['actor']['id'])=='150166460' and u['path']=='.github/workflows/rca-branch-accounting-v2.yml' and u['repository']['full_name']==repo)
+              j=get('/actions/runs/'+rid+'/attempts/1/jobs?per_page=5');ok(1<=j['total_count']<=2 and any(z['name']=='verify' and str(z['run_id'])==rid for z in j['jobs']))
+              print('PUBLIC_RUNNING_FINANCE_CONTEXT_VERIFIED')
+          try:main()
+          except BaseException:raise SystemExit('PUBLIC_RUNNING_FINANCE_CONTEXT_UNAVAILABLE')
+          PY
+      - name: Check one public commit header with no token and no checkout
+        if: steps.route.outputs.route == 'rq1-public-technical'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          """Strict bounded reader for one ORIGINAL Git commit's raw bytes, not a repository fetch/clone.
+          No HTTP client, repo credential, data/label/journal reader or branch mutation. Transport contract:
+          authenticated authorized repo only; no redirects/retries/fallback; stream (do not buffer a whole
+          server pack); caller supplies a preapproved corridor of control commit OIDs. Private finance plane only.
+          """
+          import hashlib,io,re,struct,zlib
+          class Reject(ValueError):pass
+          def must(p):
+              if not p:raise Reject('unqualified object transport')
+          def oid(x):return type(x)is str and re.fullmatch(r'[0-9a-f]{40}',x) is not None
+          def read(f,n):
+              out=b''
+              while len(out)<n:
+                  z=f.read(n-len(out));must(z and type(z)is bytes);out+=z
+              return out
+          def plen(f):
+              h=read(f,4);must(re.fullmatch(b'[0-9a-f]{4}',h));n=int(h,16);must(n in (0,1,2) or 4<=n<=65520);return n
+          def capabilities(f):
+              rows=[]
+              for _ in range(32):
+                  n=plen(f)
+                  if n==0:break
+                  must(4<n<=1024);rows.append(read(f,n-4).rstrip(b'\n'))
+              else:raise Reject()
+              fetch=[v.removeprefix(b'fetch=').split() for v in rows if v.startswith(b'fetch=')]
+              must(rows and rows[0]==b'version 2' and rows.count(b'object-format=sha1')==1 and len(fetch)==1 and {b'filter',b'shallow'}<=set(fetch[0]))
+          def wire_request(want):
+              must(oid(want))
+              def line(s):
+                  b=s+b'\n';return f'{len(b)+4:04x}'.encode()+b
+              return line(b'command=fetch')+b'0001'+b''.join(line(s) for s in [b'no-progress',b'filter tree:0',b'deepen 1',b'want '+want.encode(),b'done'])+b'0000'
+          class Sideband:
+              def __init__(self,f):self.f=f;self.left=0;self.total=0;self.sha=hashlib.sha1()
+              def take(self,n,*,hashit=True):
+                  out=b''
+                  while len(out)<n:
+                      if not self.left:
+                          size=plen(self.f);must(size>=6 and read(self.f,1)==b'\1');self.left=size-5
+                      a=min(n-len(out),self.left);out+=read(self.f,a);self.left-=a;self.total+=a;must(self.total<=150000)
+                  if hashit:self.sha.update(out)
+                  return out
+          def commit_from_response(f,want):
+              must(oid(want))
+              def control():
+                  n=plen(f);must(n in (0,1,2) or 4<n<=85);return n if n in (0,1,2) else read(f,n-4).rstrip(b'\n')
+              first=control()
+              if first==b'shallow-info':
+                  # Root commits may have no shallow record. No other history IDs or progress channels.
+                  s=control()
+                  if s!=1:must(s==b'shallow '+want.encode() and control()==1)
+                  first=control()
+              must(first==b'packfile');p=Sideband(f)
+              must(p.take(12)==b'PACK'+struct.pack('>II',2,1))
+              hdr=p.take(1)[0];must((hdr>>4)&7==1) # reject tree/blob/tag/any delta before its compressed bytes
+              n=hdr&15;shift=4
+              while hdr&128:
+                  hdr=p.take(1)[0];n|=(hdr&127)<<shift;shift+=7;must(shift<=25)
+              must(0<n<=131072);z=zlib.decompressobj();out=bytearray()
+              # Exact streaming stop at end of this one object's compressed representation, never slurp a whole pack.
+              while not z.eof:
+                  out.extend(z.decompress(p.take(1),n+1-len(out)));must(len(out)<=n and not z.unconsumed_tail)
+              must(len(out)==n and not z.unused_data);trailer=p.take(20,hashit=False)
+              must(trailer==p.sha.digest() and not p.left and plen(f)==0 and f.read(1)==b'')
+              b=bytes(out);must(hashlib.sha1(b'commit '+str(n).encode()+b'\0'+b).hexdigest()==want and re.match(b'tree [0-9a-f]{40}\n',b))
+              return b
+          def request_commit(want,allowed,advertise,fetch):
+              must(isinstance(allowed,frozenset) and 0<len(allowed)<=98 and want in allowed and all(oid(x) for x in allowed))
+              with advertise() as f:capabilities(f)
+              with fetch(wire_request(want)) as f:return commit_from_response(f,want)
+          
+          """Standard smart HTTPS for the fixed trusted repository. No clone, auth material, redirect, retry, URL parameters from callers or pack buffering."""
+          import contextlib,http.client,ssl,time
+          HOST='github.com'
+          REPO_PATH='/Tdypositive/Cloud-OpsBench.git'
+          CONTROL='56dbd964845ede7e7be73f7c3d82ce833dc27dfe'
+          CONTROL_ROOT='fe81b01bae2efb2f50a21a5df687f02bb9cf24e0'
+          CONTROL_PARENT='092818226732406f5e384183906c4ce5511cb11a'
+          class Limited:
+              def __init__(self,f,n):self.f=f;self.remaining=n;self.end=time.monotonic()+45
+              def read(self,n):
+                  must(type(n)is int and 0<n<=self.remaining and time.monotonic()<self.end)
+                  b=self.f.read(n);must(type(b)is bytes and len(b)<=n);self.remaining-=len(b);return b
+          class Prefix:
+              def __init__(self,p,f):self.prefix=p;self.f=f
+              def read(self,n):
+                  if not self.prefix:return self.f.read(n)
+                  a=self.prefix[:n];self.prefix=self.prefix[n:];return a+(self.f.read(n-len(a)) if len(a)<n else b'')
+          @contextlib.contextmanager
+          def _https(fetch=False,payload=None):
+              method='POST' if fetch else 'GET';path=REPO_PATH+('/git-upload-pack' if fetch else '/info/refs?service=git-upload-pack')
+              ty='application/x-git-upload-pack-'+('result' if fetch else 'advertisement')
+              c=http.client.HTTPSConnection(HOST,443,timeout=12,context=ssl.create_default_context())
+              headers={'Git-Protocol':'version=2','User-Agent':'rq1-commit-view/1','Accept':ty,'Accept-Encoding':'identity','Connection':'close'}
+              if fetch:headers['Content-Type']='application/x-git-upload-pack-request'
+              try:
+                  c.request(method,path,body=payload,headers=headers);resp=c.getresponse()
+                  must(resp.status==200 and resp.getheader('Location') is None and resp.getheader('Content-Encoding','identity')=='identity' and resp.getheader('Content-Type','').lower()==ty)
+                  budget=160000 if fetch else 32768;cl=resp.getheader('Content-Length')
+                  must(cl is None or cl.isascii() and cl.isdigit() and 0<int(cl)<=budget)
+                  f=Limited(resp,budget+1)
+                  if not fetch:
+                      first=f.read(4)
+                      if first==b'001e':
+                          must(f.read(26)==b'# service=git-upload-pack\n' and f.read(4)==b'0000')
+                      else:f=Prefix(first,f)
+                  yield f
+              finally:c.close()
+          def _read_registered(want,approved):
+              # Do not call except from an authenticated control-plane admission with exact captured ancestors.
+              def fetch(req):
+                  must(req==wire_request(want));return _https(True,req)
+              return request_commit(want,approved,lambda:_https(),fetch)
+          def public_probe():
+              # Commit message never leaves this function. Other repos, OIDs, credentials and official data are not parameters.
+              raw=_read_registered(CONTROL,frozenset([CONTROL]));head=raw.split(b'\n\n',1)[0].splitlines()
+              must([x[5:].decode() for x in head if x.startswith(b'tree ')]==[CONTROL_ROOT] and
+                   [x[7:].decode() for x in head if x.startswith(b'parent ')]==[CONTROL_PARENT])
+              return 'PUBLIC_CONTROL_COMMIT_VERIFIED'
+          try:print(public_probe())
+          except Exception:raise SystemExit('PUBLIC_CONTROL_TRANSPORT_UNAVAILABLE')
+          PY
+      - name: Check RQ1 host isolation and synthetic output custody
+        if: steps.route.outputs.route == 'rq1-public-technical'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          import ctypes,ctypes as C,errno,os,socket,resource,sys,sysconfig,subprocess,tempfile
+          from pathlib import Path
+          def require(x):
+              if not x:raise ValueError('host feature unavailable')
+          def need(x,reason=''):
+              require(x)
+          def limit(source,case):
+              require(sys.platform=='linux' and os.uname().machine=='x86_64')
+              c=ctypes.CDLL(None,use_errno=True);sc=c.syscall
+              ver=sc(444,0,0,1);require(ver>=1)
+              # Rights 0..12 available in ABI1; optionally REFER/TRUNCATE. Deny writes everywhere.
+              rights=(1<<13)-1
+              if ver>=2:rights|=1<<13
+              if ver>=3:rights|=1<<14
+              attr=ctypes.c_uint64(rights);rs=sc(444,ctypes.byref(attr),ctypes.sizeof(attr),0);require(rs>=0)
+              class Rule(ctypes.Structure):_pack_=1;_fields_=[('access',ctypes.c_uint64),('fd',ctypes.c_int32)]
+              try:
+                  # No broad /usr or user's home, site root, /proc or machine account workspace.
+                  # Libraries come from the pinned Python installation, not from case metadata.
+                  paths={Path(source).resolve(),Path(case).resolve(),Path(sysconfig.get_path('purelib')).resolve(),Path(sysconfig.get_path('platlib')).resolve()}
+                  for libpath in {Path(sysconfig.get_path('stdlib')).resolve(),Path(sysconfig.get_path('platstdlib')).resolve()}:
+                      for child in libpath.iterdir():
+                          if child.name not in ('site-packages','dist-packages') and not child.is_symlink() and (child.is_dir() or child.is_file()):paths.add(child)
+                  for p in paths:
+                      require((p.is_dir() or p.is_file()) and p!=Path('/') and p!=Path('/proc'));fd=os.open(p,os.O_PATH|os.O_CLOEXEC)
+                      try:require(sc(445,rs,1,ctypes.byref(Rule(((1<<2)|(1<<3)) if p.is_dir() else (1<<2),fd)),0)==0)
+                      finally:os.close(fd)
+                  require(c.prctl(38,1,0,0,0)==0 and sc(446,rs,0)==0)
+              finally:os.close(rs)
+              resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+              try:os.open('/proc/self/environ',os.O_RDONLY)
+              except PermissionError:pass
+              else:raise RuntimeError('worker filesystem scope not enforced')
+          def lock_science(network_only=False):
+              if sys.platform!="linux":raise RuntimeError("offline child needs kernel syscall filter")
+              # All imports and immutable case/skills construction are finished. From this point only
+              # inherited protocol streams and in-memory evidence are needed; no filesystem read or sockets.
+              lib=C.CDLL("libseccomp.so.2",use_errno=True)
+              lib.seccomp_init.argtypes=[C.c_uint32];lib.seccomp_init.restype=C.c_void_p
+              lib.seccomp_rule_add.argtypes=[C.c_void_p,C.c_uint32,C.c_int,C.c_uint]
+              lib.seccomp_syscall_resolve_name.argtypes=[C.c_char_p];lib.seccomp_load.argtypes=[C.c_void_p]
+              lib.seccomp_release.argtypes=[C.c_void_p]
+              f=lib.seccomp_init(0x7fff0000);need(f,"seccomp unavailable")
+              critical={"open","openat","socket","connect","execve","fork","clone","ptrace","process_vm_readv","pidfd_getfd","io_uring_setup"}
+              names=("open openat openat2 creat open_by_handle_at name_to_handle_at socket socketpair connect bind listen accept accept4 sendto sendmsg sendmmsg recvmsg recvmmsg execve execveat fork vfork clone clone3 ptrace process_vm_readv process_vm_writev pidfd_open pidfd_getfd io_uring_setup io_uring_register io_uring_enter mount umount2 unshare setns bpf perf_event_open kill tgkill userfaultfd readlink readlinkat link linkat symlink symlinkat rename renameat renameat2 unlink unlinkat mkdir mkdirat mknod mknodat truncate ftruncate chmod fchmod chown fchown fchmodat chdir fchdir statx getdents getdents64 keyctl add_key request_key").split()
+              if network_only:
+                  names="socket socketpair connect bind listen accept accept4 sendto sendmsg sendmmsg recvmsg recvmmsg execve execveat fork vfork clone clone3 ptrace process_vm_readv process_vm_writev pidfd_open pidfd_getfd io_uring_setup mount setns unshare bpf".split()
+              for n in names:
+                  nr=lib.seccomp_syscall_resolve_name(n.encode())
+                  if nr<0:need(n not in critical,"required syscall unknown");continue
+                  need(lib.seccomp_rule_add(f,0x50000|errno.EPERM,nr,0)==0,"seccomp rule")
+              need(lib.seccomp_load(f)==0,"seccomp load refused");lib.seccomp_release(f)
+              def blocked(op):
+                  try:op()
+                  except OSError as e:return e.errno==errno.EPERM
+                  return False
+              if network_only:return {"socket":blocked(lambda:socket.socket(socket.AF_INET,socket.SOCK_STREAM))}
+              return {"open":blocked(lambda:os.open("invented-canary",os.O_RDONLY)),"socket":blocked(lambda:socket.socket(socket.AF_INET,socket.SOCK_STREAM))}
+          def seal_payload(home,plain,target,pw):
+              require(type(pw)is str and pw and '\n' not in pw and Path(home).is_dir() and not Path(target).exists())
+              subprocess.run(['/usr/bin/gpg','--batch','--quiet','--pinentry-mode','loopback','--passphrase-fd','0','--symmetric','--cipher-algo','AES256','--output',str(target),str(plain)],input=(pw+'\n').encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env={'PATH':'/usr/bin:/bin','HOME':str(home.parent),'GNUPGHOME':str(home),'LANG':'C'},check=True,timeout=45)
+              require(target.is_file() and target.stat().st_size>0)
+              target.chmod(0o400)
+          try:
+              with tempfile.TemporaryDirectory(prefix='rq1-host-') as td:
+                  t=Path(td);c=t/'gh';c.mkdir(mode=0o700);z=t/'sample';b=b'public one-shot host proof';z.write_bytes(b);sealed=t/'sealed';pw='unprivileged-synthetic-only'
+                  seal_payload(c,z,sealed,pw)
+                  output=subprocess.run(['/usr/bin/gpg','--batch','--quiet','--pinentry-mode','loopback','--passphrase-fd','0','--decrypt',str(sealed)],input=(pw+'\n').encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env={'HOME':str(t),'GNUPGHOME':str(c),'PATH':'/usr/bin:/bin','LANG':'C'},timeout=30,check=True).stdout
+                  require(output==b)
+                  # Restricted child itself must be able to read scope, cannot read another fixture, cannot create socket.
+                  child=os.fork()
+                  if child==0:
+                      try:
+                          require(lock_science(network_only=True)=={'socket':True});limit(c,c)
+                          try:z.read_bytes()
+                          except PermissionError:pass
+                          else:raise ValueError('scope not isolated')
+                          require(all(lock_science().values()));os._exit(0)
+                      except BaseException:os._exit(1)
+                  _,rc=os.waitpid(child,0);require(rc==0)
+              print('PUBLIC_HOST_PRECONDITIONS_VERIFIED')
+          except BaseException:raise SystemExit('PUBLIC_HOST_PRECONDITIONS_UNAVAILABLE')
+          PY
+      - name: Materialize only the checked RQ1 source allowlist
+        if: steps.route.outputs.route == 'rq1-registered'
+        shell: bash
+        env:
+          RQ1_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          import os, pathlib, re, json, hashlib, base64, ssl, http.client
+          def ok(x):
+              if not x:raise ValueError('source bootstrap denied')
+          def git(t,b):return hashlib.sha1(t.encode()+b' '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          def H(b):return hashlib.sha256(b).hexdigest()
+          def hex40(x):return type(x)is str and re.fullmatch('[0-9a-f]{40}',x)
+          def decode(z):
+              def pairs(l):
+                  d={}
+                  for k,v in l:ok(k not in d);d[k]=v
+                  return d
+              return json.loads(z,object_pairs_hook=pairs,parse_constant=lambda _:ok(False))
+          def main():
+              os.umask(0o077);env=os.environ;token=env.pop('RQ1_READ_TOKEN')
+              ev=decode(pathlib.Path(env['GITHUB_EVENT_PATH']).read_bytes());before=ev['before'];h=ev['after'];br='research/rca-evidence-validation-2026-12-14';repo='Tdypositive/Cloud-OpsBench'
+              ok(env['GITHUB_REPOSITORY']==repo and env['GITHUB_REF']==ev['ref']=='refs/heads/'+br and env['GITHUB_RUN_ATTEMPT']=='1' and env['GITHUB_ACTOR_ID']=='150166460' and h==env['GITHUB_SHA'] and hex40(h) and hex40(before) and ev.get('forced') is False and ev.get('deleted') is False)
+              def query(kind,k,n):
+                  ok(kind in ('trees','commits','blobs') and hex40(k) and n<=2_000_000)
+                  c=http.client.HTTPSConnection('api.github.com',443,context=ssl.create_default_context(),timeout=15)
+                  try:
+                      url='/repos/'+repo+'/git/'+kind+'/'+k;c.request('GET',url,headers={'Authorization':'Bearer '+token,'User-Agent':'rq1-source-manifest','Accept':'application/vnd.github+json','Accept-Encoding':'identity'});r=c.getresponse();ok(r.status==200 and not r.getheader('Location') and r.getheader('Content-Encoding','identity')=='identity');z=r.read(n+1);ok(len(z)<=n);return decode(z)
+                  finally:c.close()
+              c=query('commits',h,64000);ok(c['sha']==h and [p['sha'] for p in c['parents']]==[before]);parent=query('commits',before,64000);ok(parent['sha']==before and hex40(parent['tree']['sha']))
+              cache={}
+              def entry(path):
+                  key=parent['tree']['sha'];parts=path.split('/');ok(all(re.fullmatch('[A-Za-z0-9_.-]+',p) and p not in ('.','..') for p in parts))
+                  for i,n in enumerate(parts):
+                      if key not in cache:
+                          v=query('trees',key,1000000);ok(v['sha']==key and v['truncated'] is False);rows={};w=[]
+                          for x in v['tree']:
+                              k=x['path'];m=x['mode'];s=x['sha'];ok(k and k not in rows and '/' not in k and '\0' not in k and hex40(s));b=k.encode();w.append((b+(b'/' if m=='040000' else b''),m.lstrip('0').encode()+b' '+b+b'\0'+bytes.fromhex(s)));rows[k]=(m,s,x.get('size'))
+                          ok(git('tree',b''.join(z for _,z in sorted(w)))==key);cache[key]=rows
+                      m,key,size=cache[key][n]
+                      if i==len(parts)-1:return m,key,size
+                      ok(m=='040000')
+              def blob(path,row):
+                  k,n,f=row;ok(type(n)is int and 0<n<=600000 and entry(path)==('100644',k,n))
+                  a=query('blobs',k,2*n+5000);ok(a['sha']==k and a['encoding']=='base64' and a['size']==n);b=base64.b64decode(''.join(a['content'].split()),validate=True);ok(len(b)==n and git('blob',b)==k and H(b)==f);return b
+              mpath='research/rca_evidence/rq1_release/MANIFEST.json';data=blob(mpath,('527fc5cf98a43767453552aaeb2ad87d7e652d0e',10871,'f77a8b8f8bfa8c4ca1e9e5cd1cbb39b2e75f274b7c8a8bb123969123aadc9559'));pins=decode(data);ok(len(pins)<80 and len(pins)>40 and mpath not in pins)
+              # Validate every single source locator before acquiring the first source body.
+              for p,(k,n,f) in pins.items():ok(entry(p)==('100644',k,n))
+              root=pathlib.Path(env['RUNNER_TEMP'])/'rq1-source';root.mkdir(mode=0o700,exist_ok=False)
+              for p,b in [(mpath,data)]+[(p,blob(p,row)) for p,row in pins.items()]:
+                  path=root/p;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(b);path.chmod(0o400)
+          try:main()
+          except BaseException:raise SystemExit('RQ1 source bootstrap denied.')
+          PY
+      - name: Run the original gate on the exact RQ1 finance view
+        id: triple
+        if: steps.route.outputs.route == 'rq1-registered'
+        env:
+          RQ1_READ_TOKEN: ${{ github.token }}
+          RQ1_CLOSURE: 'f77a8b8f8bfa8c4ca1e9e5cd1cbb39b2e75f274b7c8a8bb123969123aadc9559'
+        run: python3 -I -B "$RUNNER_TEMP/rq1-source/research/rca_evidence/rq1_release/entry.py" gate
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: steps.route.outputs.route == 'legacy'
         with:
           persist-credentials: false
           fetch-depth: 2
       - name: Check only the event branch and use the parent verifier
+        if: steps.route.outputs.route == 'legacy'
         env:
           PARENT: ${{ github.event.before }}
         run: |
@@ -33,6 +604,7 @@ jobs:
           git fetch --unshallow --no-tags origin "$GITHUB_REF"
           git checkout -q --detach "$PARENT"
       - id: gate
+        if: steps.route.outputs.route == 'legacy'
         name: Validate the sole request marker and pre-existing authority
         run: python3 -B research/rca_evidence/accounting/branch_preflight.py
   authorized_batch:
@@ -40,17 +612,20 @@ jobs:
     if: needs.verify.outputs.status == 'approved-live'
     permissions:
       contents: write
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 270
     env:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: needs.verify.outputs.route == 'legacy'
         with:
           path: gate
           persist-credentials: false
           fetch-depth: 2
       - name: Rebind the parent and this branch's immutable history
+        if: needs.verify.outputs.route == 'legacy'
         working-directory: gate
         env:
           PARENT: ${{ github.event.before }}
@@ -59,16 +634,84 @@ jobs:
           git fetch --unshallow --no-tags origin "$GITHUB_REF"
           git checkout -q --detach "$PARENT"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: needs.verify.outputs.route == 'legacy'
         with:
           path: frozen
           ref: ${{ needs.verify.outputs.source }}
           persist-credentials: false
+      - name: Rebind and materialize only the registered RQ1 source
+        if: needs.verify.outputs.route == 'rq1-registered'
+        shell: bash
+        env:
+          RQ1_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          import os, pathlib, re, json, hashlib, base64, ssl, http.client
+          def ok(x):
+              if not x:raise ValueError('source bootstrap denied')
+          def git(t,b):return hashlib.sha1(t.encode()+b' '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          def H(b):return hashlib.sha256(b).hexdigest()
+          def hex40(x):return type(x)is str and re.fullmatch('[0-9a-f]{40}',x)
+          def decode(z):
+              def pairs(l):
+                  d={}
+                  for k,v in l:ok(k not in d);d[k]=v
+                  return d
+              return json.loads(z,object_pairs_hook=pairs,parse_constant=lambda _:ok(False))
+          def main():
+              os.umask(0o077);env=os.environ;token=env.pop('RQ1_READ_TOKEN')
+              ev=decode(pathlib.Path(env['GITHUB_EVENT_PATH']).read_bytes());before=ev['before'];h=ev['after'];br='research/rca-evidence-validation-2026-12-14';repo='Tdypositive/Cloud-OpsBench'
+              ok(env['GITHUB_REPOSITORY']==repo and env['GITHUB_REF']==ev['ref']=='refs/heads/'+br and env['GITHUB_RUN_ATTEMPT']=='1' and env['GITHUB_ACTOR_ID']=='150166460' and h==env['GITHUB_SHA'] and hex40(h) and hex40(before) and ev.get('forced') is False and ev.get('deleted') is False)
+              def query(kind,k,n):
+                  ok(kind in ('trees','commits','blobs') and hex40(k) and n<=2_000_000)
+                  c=http.client.HTTPSConnection('api.github.com',443,context=ssl.create_default_context(),timeout=15)
+                  try:
+                      url='/repos/'+repo+'/git/'+kind+'/'+k;c.request('GET',url,headers={'Authorization':'Bearer '+token,'User-Agent':'rq1-source-manifest','Accept':'application/vnd.github+json','Accept-Encoding':'identity'});r=c.getresponse();ok(r.status==200 and not r.getheader('Location') and r.getheader('Content-Encoding','identity')=='identity');z=r.read(n+1);ok(len(z)<=n);return decode(z)
+                  finally:c.close()
+              c=query('commits',h,64000);ok(c['sha']==h and [p['sha'] for p in c['parents']]==[before]);parent=query('commits',before,64000);ok(parent['sha']==before and hex40(parent['tree']['sha']))
+              cache={}
+              def entry(path):
+                  key=parent['tree']['sha'];parts=path.split('/');ok(all(re.fullmatch('[A-Za-z0-9_.-]+',p) and p not in ('.','..') for p in parts))
+                  for i,n in enumerate(parts):
+                      if key not in cache:
+                          v=query('trees',key,1000000);ok(v['sha']==key and v['truncated'] is False);rows={};w=[]
+                          for x in v['tree']:
+                              k=x['path'];m=x['mode'];s=x['sha'];ok(k and k not in rows and '/' not in k and '\0' not in k and hex40(s));b=k.encode();w.append((b+(b'/' if m=='040000' else b''),m.lstrip('0').encode()+b' '+b+b'\0'+bytes.fromhex(s)));rows[k]=(m,s,x.get('size'))
+                          ok(git('tree',b''.join(z for _,z in sorted(w)))==key);cache[key]=rows
+                      m,key,size=cache[key][n]
+                      if i==len(parts)-1:return m,key,size
+                      ok(m=='040000')
+              def blob(path,row):
+                  k,n,f=row;ok(type(n)is int and 0<n<=600000 and entry(path)==('100644',k,n))
+                  a=query('blobs',k,2*n+5000);ok(a['sha']==k and a['encoding']=='base64' and a['size']==n);b=base64.b64decode(''.join(a['content'].split()),validate=True);ok(len(b)==n and git('blob',b)==k and H(b)==f);return b
+              mpath='research/rca_evidence/rq1_release/MANIFEST.json';data=blob(mpath,('527fc5cf98a43767453552aaeb2ad87d7e652d0e',10871,'f77a8b8f8bfa8c4ca1e9e5cd1cbb39b2e75f274b7c8a8bb123969123aadc9559'));pins=decode(data);ok(len(pins)<80 and len(pins)>40 and mpath not in pins)
+              # Validate every single source locator before acquiring the first source body.
+              for p,(k,n,f) in pins.items():ok(entry(p)==('100644',k,n))
+              root=pathlib.Path(env['RUNNER_TEMP'])/'rq1-source';root.mkdir(mode=0o700,exist_ok=False)
+              for p,b in [(mpath,data)]+[(p,blob(p,row)) for p,row in pins.items()]:
+                  path=root/p;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(b);path.chmod(0o400)
+          try:main()
+          except BaseException:raise SystemExit('RQ1 source bootstrap denied.')
+          PY
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        if: needs.verify.outputs.route == 'legacy'
         with:
           python-version: '3.11'
       - name: Install the reviewed runtime dependencies (no model credential)
+        if: needs.verify.outputs.route == 'legacy'
         run: |
           python -m pip install --only-binary=:all: openai==2.44.0 httpx==0.28.1 pydantic==2.13.4 PyYAML==6.0.3
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        if: needs.verify.outputs.route == 'rq1-registered'
+        with:
+          python-version: '3.11'
+          token: ''
+      - name: Install qualified RQ1 dependencies by reviewed wheel digest
+        if: needs.verify.outputs.route == 'rq1-registered'
+        run: |
+          python -m venv "$RUNNER_TEMP/rq1-venv"
+          "$RUNNER_TEMP/rq1-venv/bin/python" -m pip --isolated --disable-pip-version-check install --index-url https://pypi.org/simple --only-binary=:all: --no-deps --require-hashes -r "$RUNNER_TEMP/rq1-source/research/rca_evidence/rq1_release/requirements.lock"
       - name: Verify encrypted output is available before dispatch
         env:
           PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
@@ -78,6 +721,7 @@ jobs:
           printf 'v2 offline storage check' > "$RUNNER_TEMP/v2-store-check"
           gpg --batch --quiet --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/v2-store-check.gpg" "$RUNNER_TEMP/v2-store-check" 3<<<"$PASS"
       - name: Run the bound plan through its native or fixed accounting hook
+        if: needs.verify.outputs.route == 'legacy'
         env:
           V2_MODEL_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
           V2_LEDGER_TOKEN: ${{ github.token }}
@@ -86,6 +730,16 @@ jobs:
           umask 077
           mkdir -m 700 "$RUNNER_TEMP/v2-run"
           python -B gate/research/rca_evidence/accounting/branch_live_release.py gate frozen "$RUNNER_TEMP/v2-run"
+      - name: Run the registered whole RQ1 block with the original financial guard
+        if: needs.verify.outputs.route == 'rq1-registered'
+        env:
+          V2_MODEL_KEY: ${{ secrets.RCA_QWEN38_PILOT_KEY }}
+          V2_LEDGER_TOKEN: ${{ github.token }}
+          RQ1_READ_TOKEN: ${{ github.token }}
+          V2_ARCHIVE_PASSWORD: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+          RQ1_CLOSURE: 'f77a8b8f8bfa8c4ca1e9e5cd1cbb39b2e75f274b7c8a8bb123969123aadc9559'
+        run: |
+          "$RUNNER_TEMP/rq1-venv/bin/python" -I -B "$RUNNER_TEMP/rq1-source/research/rca_evidence/rq1_release/entry.py" live
       - name: Seal the new run only, including recoverable receipt identities
         if: always()
         env:
