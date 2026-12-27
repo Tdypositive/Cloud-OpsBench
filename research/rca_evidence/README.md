@@ -6,6 +6,7 @@
 
 | 研究问题 | 入口 |
 | --- | --- |
+| 在线证据状态摘要能否改善 LLM 的下一步选择和首选诊断 | [第一百阶段计划](STATE_GUIDANCE_PLAN.md) |
 | CDEA 需要再次提醒吗，首次就采纳会怎样 | [第九十九阶段](PENDING_CHECKS.md) |
 | 调查快结束时遗漏了什么，哪些旧建议值得再检查 | [第九十八阶段](MISSED_EVIDENCE.md) |
 | 哪些检查 Agent 自己就会做，怎样避免不断加规则 | [第九十七阶段](GENERAL_EVIDENCE.md) |
