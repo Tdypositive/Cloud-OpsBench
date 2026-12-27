@@ -68,3 +68,36 @@ if __name__=="__main__":
                           ("full",[r for r in rows if not r["short"]])]:
         print(group)
         report(subset)
+
+    print("exploratory comparisons with existing v3 goals")
+    print("goal, relation, shared, actual two-step dependency",
+          Counter((r["goal"][0],r["relation"],r["shared"],r["dependent"]) for r in rows))
+    outcomes = read("FORECAST_PAIRS103")
+    for r,p in zip(rows,outcomes,strict=True):
+        require((r["trace"],r["request"])==(p["trace"],p["request"]))
+        require(p["equal_reads"]==min(p["remaining"],2,len(r["joint"])-1))
+        if not p["remaining"]:
+            require(p["history_joint"]==p["history_final"]==r["joint"][0])
+    for label,choose in [("focused",RULES["focused"]),("dependent",lambda r:r["dependent"]),
+                         ("inventory",lambda r:r["relation"]=="inventory"),("all",lambda r:True)]:
+        selected=[(r,p) for r,p in zip(rows,outcomes,strict=True) if choose(r)]
+        print(label,"n",len(selected),"groups",len({r["group"] for r,p in selected}))
+        print("window, history support, branch support",
+              Counter((p["equal_reads"],p["history_joint"],r["joint"][p["equal_reads"]]) for r,p in selected))
+        print("milestones gained, lost", Counter((p["gained"],p["lost"]) for r,p in selected if p["equal_reads"]))
+        print("wrong, history final support",Counter((p["wrong"],p["history_final"]) for r,p in selected))
+
+    for label,goals in [("focused",{"anti_owner","readiness","shared_binding"}),
+                        ("relations",{"anti_owner","readiness","shared_binding","coverage"})]:
+        print(label,"disagreements with goal-only projection",
+              sum(RULES[label](r)!=(r["goal"][0] in goals) for r in rows))
+    gains=[]
+    for r,p in zip(rows,outcomes,strict=True):
+        n=p["equal_reads"]
+        if RULES["focused"](r) and n and not p["history_joint"] and r["joint"][n]:
+            gains.append((r["trace"],p["wrong"],p["history_final"],p["lost"]))
+    print("early gains: trace, wrong original, history eventually supported, lost milestones",gains)
+    print("first step no automatic gain among dependent",
+          sum(r["dependent"] and not r["first_gain"] for r in rows))
+    print("no automatic gain in either step among dependent",
+          sum(r["dependent"] and not (r["first_gain"] or r["further_gain"]) for r in rows))
