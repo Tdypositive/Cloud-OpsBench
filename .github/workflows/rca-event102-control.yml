@@ -1,0 +1,39 @@
+name: Phase 102 reproduce rationale carry control without archives
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-event102-control.yml']
+permissions:
+  contents: read
+jobs:
+  score:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'fe11332d1457aa00104161d87cdd429316e25be3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research/rca_evidence
+            agents/cloudops_skill_agent
+            benchmark/boutique
+            process-label/boutique
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install offline dependencies
+        run: |
+          python -m pip install -q -r research/rca_evidence/runtime/requirements.txt Pygments==2.19.2
+          echo "PYTHONPATH=$PWD:$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting" >> "$GITHUB_ENV"
+      - name: Check boundary conditions and compare all 909 input positions
+        run: |
+          set -euo pipefail
+          python -m unittest test_carry102 test_symptom102 test_gap101
+          export PYTHONHASHSEED=99
+          for audit in symptom102 carry102
+          do
+            python -B -c 'import block_models88,runpy,sys;runpy.run_module(sys.argv[1],run_name="__main__")' "$audit" > "$RUNNER_TEMP/$audit.json"
+          done
+          cmp "$RUNNER_TEMP/symptom102.json" research/rca_evidence/SYMPTOM_HISTORY102.json
+          cmp "$RUNNER_TEMP/carry102.json" research/rca_evidence/SYMPTOM_CARRY102.json
