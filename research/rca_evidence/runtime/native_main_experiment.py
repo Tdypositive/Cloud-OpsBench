@@ -44,7 +44,7 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False):
     if type(retain_after_symptom) is not bool or (retain_after_symptom and not quiet_placement):
         raise ValueError("Symptom retention requires quiet placement")
     selected_arms=ARMS if selected_arms is None else selected_arms
@@ -53,6 +53,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
             or len(set(selected_arms))!=len(selected_arms)):
         raise ValueError("Select distinct known development arms")
     selected_arms=tuple(a for a in ARMS if a in selected_arms)
+    if type(address_guidance) is not bool or (address_guidance and evidence_guidance is not True):
+        raise ValueError("Address comparison requires standalone evidence guidance")
     if type(evidence_guidance) is not bool or (evidence_guidance and gap_guidance is not False):
         raise ValueError("Select only one CDEA guidance version")
     if type(gap_guidance) is not bool or ((gap_guidance or evidence_guidance) and (
@@ -124,6 +126,8 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
         plan["bounded_asrs"]=True
     if stateful_cdea:
         plan["stateful_cdea"]=True
+    if address_guidance:
+        plan["address_guidance"]=True
     if evidence_guidance:
         plan["evidence_guidance"]=True
     if gap_guidance:
@@ -148,6 +152,7 @@ def verify_plan(root,plan):
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
         ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"],selective_asrs=plan.get("selective_asrs",False),stateful_cdea=plan.get("stateful_cdea",False),node_event_lines=plan.get("node_event_lines",False),quiet_placement=plan.get("quiet_placement",False),
+        address_guidance=plan.get("address_guidance",False),
         evidence_guidance=plan.get("evidence_guidance",False),
         gap_guidance=plan.get("gap_guidance",False),retain_after_symptom=plan.get("retain_after_symptom",False))
     if regenerated!=plan:
@@ -174,8 +179,8 @@ def frozen_asrs_policy(plan,asrs):
 
 def frozen_cdea_policy(plan,cdea):
     if cdea and plan.get("evidence_guidance"):
-        from cdea_integrated import POLICY
-        return POLICY
+        from cdea_integrated import POLICY, ADDRESS_POLICY
+        return ADDRESS_POLICY if plan.get("address_guidance") else POLICY
     if cdea and plan.get("gap_guidance"):
         from cdea_gap_guidance import POLICY
         return POLICY
@@ -234,6 +239,7 @@ def worker(root,plan,case,arm,path,api_base):
                     selective_review=asrs and plan.get("selective_asrs",False),
                     focused_cdea=cdea and plan.get("focused_cdea",False),
                     stateful_cdea=cdea and plan.get("stateful_cdea",False),
+                    address_guidance=cdea and plan.get("address_guidance",False),
                     evidence_guidance=cdea and plan.get("evidence_guidance",False),
                     gap_guidance=cdea and plan.get("gap_guidance",False),
                     quiet_placement=cdea and plan.get("quiet_placement",False),
@@ -388,7 +394,7 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
                 raise ValueError("Raw observation receipt mismatch")
         if cdea and plan.get("evidence_guidance"):
             from cdea_integrated import verify
-            verify(trace,ledger,advice)
+            verify(trace,ledger,advice,address=plan.get("address_guidance",False))
         if cdea and plan.get("gap_guidance"):
             from cdea_gap_guidance import verify as verify_gaps
             verify_gaps(trace,ledger,advice)
@@ -564,6 +570,7 @@ def main():
     prepare.add_argument("--selective-asrs",action="store_true",help="Use selective review including ranked, adaptive, joint and bounded policies")
     prepare.add_argument("--retain-after-symptom",action="store_true",
                           help="Repeat the same quiet placement packet once following a successful symptom choice")
+    prepare.add_argument("--address-guidance",action="store_true",help="Extend --evidence-guidance with scoped service address comparisons")
     prepare.add_argument("--evidence-guidance",action="store_true",help="CDEA v2: compare observed restrictions or suggest one missing check")
     prepare.add_argument("--gap-guidance",action="store_true",help="Suggest one scoped evidence check without executing it")
     prepare.add_argument("--quiet-placement",action="store_true",help="Only present corroborated joint placement evidence")
@@ -595,7 +602,7 @@ def main():
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
             ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms,selective_asrs=args.selective_asrs,stateful_cdea=args.stateful_cdea,node_event_lines=args.node_event_lines,quiet_placement=args.quiet_placement,
-            evidence_guidance=args.evidence_guidance,gap_guidance=args.gap_guidance,retain_after_symptom=args.retain_after_symptom)
+            address_guidance=args.address_guidance,evidence_guidance=args.evidence_guidance,gap_guidance=args.gap_guidance,retain_after_symptom=args.retain_after_symptom)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))
     elif args.command=="preflight":

@@ -56,7 +56,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False):
+    if type(address_guidance) is not bool or (address_guidance and evidence_guidance is not True):
+        raise ValueError("Address comparison requires standalone evidence guidance")
     if type(evidence_guidance) is not bool or (evidence_guidance and gap_guidance is not False):
         raise ValueError("Select only one CDEA guidance version")
     if type(gap_guidance) is not bool or ((gap_guidance or evidence_guidance) and (
@@ -190,11 +192,14 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             class Context:
                 def build(self,state):
                     if gap_guidance or evidence_guidance:
+                        original=base.build(state)
                         if evidence_guidance:
                             from cdea_integrated import advance
+                            notice=advance(acquisition,state.history,address=address_guidance)
                         else:
                             from cdea_gap_guidance import advance
-                        return add_reminder(base.build(state)+advance(acquisition,state.history),
+                            notice=advance(acquisition,state.history)
+                        return add_reminder(original+notice,
                                             shared_output_protocol)
                     if quiet_placement:
                         from cdea_quiet_placement import advance, after_symptom
@@ -342,8 +347,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 "joint_observable_v1" if joint_review else
                 "adaptive_observable_v1" if adaptive_review else "ranked_observable_v1")
         if evidence_guidance:
-            from cdea_integrated import POLICY
-            result["cdea_policy_version"]=POLICY
+            from cdea_integrated import POLICY, ADDRESS_POLICY
+            result["cdea_policy_version"]=ADDRESS_POLICY if address_guidance else POLICY
         if gap_guidance:
             from cdea_gap_guidance import POLICY
             result["cdea_policy_version"]=POLICY

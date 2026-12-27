@@ -14,6 +14,7 @@ from cdea_workload_checks import agreement, annotate, discovery
 from observation_helpers import resource_type
 
 POLICY = "scoped_evidence_guidance_v2"
+ADDRESS_POLICY = "scoped_address_guidance_v3"
 EMPTY = ([], "no_admissible_check")
 
 
@@ -55,7 +56,7 @@ def compare_filters(facts):
     return [msg], "reuse"
 
 
-def decide(ledger, registry):
+def decide(ledger, registry, *, address=False):
     rows, reason = gap.frontier(ledger, registry)
     if reason in ("conflict", "unresolved_tie"):
         return rows, reason
@@ -119,6 +120,11 @@ def decide(ledger, registry):
         return proposal(ledger, registry, anti)
     logs = [n["ref"] for n in annotate(ledger) if n["code"] == "lookup"]
     if logs and not supported:
+        if address:
+            from cdea_address_comparison import compare
+            comparison = compare(ledger)
+            if comparison:
+                return [comparison], "reuse"
         action, delta = route(ledger, registry)
         if delta and ledger.entries[-1]["step"] in delta["refs"]:
             return [
@@ -160,9 +166,9 @@ def matches(entry, name, args, raw, error):
     )
 
 
-def advance(acquisition, history):
+def advance(acquisition, history, *, address=False):
     def planner(ledger, registry):
-        rows, reason = decide(ledger, registry)
+        rows, reason = decide(ledger, registry, address=address)
         if reason in ("offer", "reuse"):
             refs = set(rows[0]["refs"])
             if not refs or not refs <= usable_refs(ledger):
@@ -175,11 +181,11 @@ def advance(acquisition, history):
                         return EMPTY
         return rows, reason
 
-    return gap.advance(acquisition, history, policy=POLICY, planner=planner, repeated=repeated)
+    return gap.advance(acquisition, history, policy=ADDRESS_POLICY if address else POLICY, planner=planner, repeated=repeated)
 
 
-def verify(trace, ledger, records):
-    gap.verify(trace, ledger, records, policy=POLICY)
+def verify(trace, ledger, records, *, address=False):
+    gap.verify(trace, ledger, records, policy=ADDRESS_POLICY if address else POLICY)
     steps = {s["step_id"]: s for s in trace["steps"] if s["action_type"] == "tool"}
     entries = {e["step"]: e for e in ledger}
     seen = []
