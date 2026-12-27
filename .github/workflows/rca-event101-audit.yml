@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   score:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'b4720d2bc825452a54c72d83a294a5cdef895ae7'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '2d399ef2b35169a80f8d8d004c874f645eafc8a8'
     timeout-minutes: 20
     runs-on: ubuntu-24.04
     env:
@@ -48,6 +48,7 @@ jobs:
           set -euo pipefail
           export PYTHONPATH="$PWD:$PYTHONPATH:$PWD/research/rca_evidence/audits"
           PYTHONHASHSEED=33 python -B -c 'import block_models88,runpy;runpy.run_module("survey101",run_name="__main__")' > "$RUNNER_TEMP/recheck.json"
+          python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["exact"],d["frozen"])' "$RUNNER_TEMP/recheck.json"
           cmp "$RUNNER_TEMP/recheck.json" "$GITHUB_WORKSPACE/report/research/rca_evidence/GAP_AUDIT101.json"
       - name: Fetch the encrypted bundle from the single release
         env:

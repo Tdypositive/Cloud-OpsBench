@@ -26,6 +26,8 @@ def sha(s):
 
 def observe(case, ns, steps, advice):
     """At each request, record legal queries from the prefix only. Execute off-trajectory."""
+    need((REPO/"benchmark"/"boutique"/case[0]/case[1]/"raw_data/logs.json").is_file(),
+         "Historical and alternative reads require the complete log snapshot")
     reg = registry(case)
     def key(check):
         return canonical(check["tool"],check["arguments"],reg,ns)
