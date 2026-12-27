@@ -2,7 +2,11 @@ name: Check phase 91 conditional notice delivery (offline only)
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
-    paths: ['.github/workflows/rca-event91-notice.yml']
+    paths:
+      - '.github/workflows/rca-event91-notice.yml'
+      - 'research/rca_evidence/PLACEMENT_NOTICE.json'
+      - 'research/rca_evidence/audits/*91.py'
+      - 'research/rca_evidence/audits/verify91.sh'
 permissions:
   contents: read
 jobs:

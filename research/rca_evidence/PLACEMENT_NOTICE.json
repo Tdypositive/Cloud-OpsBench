@@ -1,5 +1,5 @@
 {
-  "freeze": "9113c7b179f34b55abe42ae115f24c414911480df6b46a05c9536a244351c415",
+  "freeze": "4d01b3240f6612ac05c0c76a9bfe815e19b1a3a39e8046e6f5495151ffc0fd56",
   "identical_tool_pairs": [
     {
       "correct": 18,
@@ -1555,9 +1555,7 @@
       "correct": false,
       "delivered": false,
       "drift": [
-        2,
-        3,
-        7
+        2
       ],
       "extra": 0,
       "id": 66,
@@ -1570,12 +1568,7 @@
       "case": 49,
       "correct": true,
       "delivered": false,
-      "drift": [
-        3,
-        8,
-        10,
-        14
-      ],
+      "drift": [],
       "extra": 0,
       "id": 67,
       "omitted": null,
@@ -1635,9 +1628,7 @@
       "case": 54,
       "correct": true,
       "delivered": false,
-      "drift": [
-        2
-      ],
+      "drift": [],
       "extra": 2,
       "id": 72,
       "omitted": null,
@@ -1788,9 +1779,7 @@
       "correct": false,
       "delivered": false,
       "drift": [
-        3,
-        5,
-        7
+        3
       ],
       "extra": 0,
       "id": 80,
@@ -1803,11 +1792,7 @@
       "case": 61,
       "correct": true,
       "delivered": false,
-      "drift": [
-        4,
-        6,
-        7
-      ],
+      "drift": [],
       "extra": 0,
       "id": 81,
       "omitted": null,
@@ -1819,9 +1804,7 @@
       "case": 62,
       "correct": false,
       "delivered": false,
-      "drift": [
-        3
-      ],
+      "drift": [],
       "extra": 2,
       "id": 82,
       "omitted": null,
@@ -1833,10 +1816,7 @@
       "case": 62,
       "correct": false,
       "delivered": false,
-      "drift": [
-        2,
-        5
-      ],
+      "drift": [],
       "extra": 2,
       "id": 83,
       "omitted": null,
@@ -1860,9 +1840,7 @@
       "case": 63,
       "correct": true,
       "delivered": false,
-      "drift": [
-        2
-      ],
+      "drift": [],
       "extra": 2,
       "id": 85,
       "omitted": null,
@@ -2006,9 +1984,7 @@
       "case": 69,
       "correct": true,
       "delivered": false,
-      "drift": [
-        11
-      ],
+      "drift": [],
       "extra": 0,
       "id": 97,
       "omitted": null,
@@ -2082,9 +2058,7 @@
       "case": 72,
       "correct": true,
       "delivered": false,
-      "drift": [
-        2
-      ],
+      "drift": [],
       "extra": 2,
       "id": 103,
       "omitted": null,
@@ -2596,9 +2570,7 @@
       "case": 84,
       "correct": true,
       "delivered": false,
-      "drift": [
-        2
-      ],
+      "drift": [],
       "extra": 2,
       "id": 123,
       "omitted": null,
@@ -2805,8 +2777,8 @@
       "compact_chars": 7331,
       "conditional_chars": 13970,
       "delivered": 19,
-      "drift_count": 12,
-      "drift_steps": 22,
+      "drift_count": 3,
+      "drift_steps": 3,
       "extra": 159,
       "n": 139,
       "needs_rebinding": 11,
@@ -2822,8 +2794,8 @@
       "compact_chars": 2105,
       "conditional_chars": 3904,
       "delivered": 6,
-      "drift_count": 8,
-      "drift_steps": 13,
+      "drift_count": 1,
+      "drift_steps": 1,
       "extra": 87,
       "n": 113,
       "needs_rebinding": 3,
@@ -2839,8 +2811,8 @@
       "compact_chars": 7019,
       "conditional_chars": 13401,
       "delivered": 18,
-      "drift_count": 12,
-      "drift_steps": 22,
+      "drift_count": 3,
+      "drift_steps": 3,
       "extra": 141,
       "n": 134,
       "needs_rebinding": 10,
@@ -2873,8 +2845,8 @@
       "compact_chars": 5226,
       "conditional_chars": 10066,
       "delivered": 13,
-      "drift_count": 4,
-      "drift_steps": 9,
+      "drift_count": 2,
+      "drift_steps": 2,
       "extra": 72,
       "n": 26,
       "needs_rebinding": 8,
