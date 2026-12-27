@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+p=research/rca_evidence
+export PYTHONPATH=.:$p/accounting:$p/runtime:$p/audits PYTHONDONTWRITEBYTECODE=1
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+python -c 'import block_models88,unittest;unittest.main(module=None)' test_opportunities98 test_questions97 test_address96 test_integrated93 test_cdea_gap_guidance
+for seed in 12 33; do
+  PYTHONHASHSEED=$seed python -c 'import block_models88,runpy;runpy.run_module("replay98",run_name="__main__")' > "$tmp/results.json"
+  cmp "$p/MISSED_EVIDENCE.json" "$tmp/results.json"
+  echo "Reproduced phase 98 including unresolved checks and tool comparisons, seed $seed"
+done
