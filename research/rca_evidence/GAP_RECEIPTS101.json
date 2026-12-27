@@ -1,0 +1,650 @@
+{
+  "account": {
+    "bound_complete": 59,
+    "charged": 511793,
+    "held": 0,
+    "outside_completed": [],
+    "reserved": 59,
+    "settled": 59
+  },
+  "frozen": "259c1a5ba33d102fc4488ea606235233791a118cdf2aa6aed56e908836640038",
+  "stats": {
+    "at_submit": 4,
+    "close_shown": 4,
+    "closes": 4,
+    "distinct": 539,
+    "gain_shown": 4,
+    "incomplete": 4,
+    "matched": 12,
+    "offers": 24,
+    "requests": 59,
+    "tools": 42,
+    "traces": 8,
+    "untried": 594,
+    "useful": 4,
+    "valid": 541
+  },
+  "rows": [
+    {
+      "arm": "A",
+      "base": [
+        0.75,
+        0,
+        0.75
+      ],
+      "case": "36",
+      "distinct": 106,
+      "events": [
+        [
+          3,
+          [
+            "coverage"
+          ],
+          [],
+          "offer",
+          "GetResources/deployments/list",
+          "tool",
+          false,
+          0,
+          0
+        ],
+        [
+          8,
+          [
+            "readiness"
+          ],
+          [],
+          "offer",
+          "DescribeResource/deployments/named",
+          "match",
+          false,
+          0,
+          0
+        ],
+        [
+          9,
+          [
+            "rejection"
+          ],
+          [],
+          "offer",
+          "DescribeResource/replicasets/named",
+          "match",
+          false,
+          1,
+          0
+        ],
+        [
+          10,
+          [
+            "independent_state"
+          ],
+          [
+            "service_impact"
+          ],
+          "offer",
+          "GetResources/resourcequota/list",
+          "internal",
+          false,
+          0,
+          0
+        ],
+        [
+          11,
+          [
+            "independent_state"
+          ],
+          [
+            "service_impact"
+          ],
+          "carry",
+          "GetResources/resourcequota/list",
+          "submit",
+          false,
+          0,
+          0
+        ]
+      ],
+      "family": "admission",
+      "requests": 11,
+      "tools": 9,
+      "untaken": 117,
+      "useful": [
+        {
+          "action": "GetResources/resourcequota/list",
+          "added": 1,
+          "closes": true,
+          "early": [
+            1,
+            1,
+            0.75
+          ],
+          "frontier": [
+            10,
+            11
+          ],
+          "late": [
+            1,
+            1,
+            1
+          ],
+          "legal": 1,
+          "shown": [
+            10,
+            11
+          ]
+        }
+      ],
+      "valid": 106
+    },
+    {
+      "arm": "B",
+      "base": [
+        0.75,
+        0,
+        0
+      ],
+      "case": "36",
+      "distinct": 109,
+      "events": [
+        [
+          4,
+          [
+            "coverage"
+          ],
+          [],
+          "offer",
+          "GetResources/deployments/list",
+          "internal",
+          true,
+          0,
+          1
+        ],
+        [
+          5,
+          [
+            "coverage"
+          ],
+          [],
+          "carry",
+          "GetResources/deployments/list",
+          "match",
+          false,
+          1,
+          0
+        ],
+        [
+          6,
+          [
+            "readiness"
+          ],
+          [],
+          "offer",
+          "DescribeResource/deployments/named",
+          "match",
+          false,
+          0,
+          1
+        ],
+        [
+          7,
+          [
+            "rejection"
+          ],
+          [],
+          "offer",
+          "DescribeResource/replicasets/named",
+          "match",
+          false,
+          1,
+          1
+        ],
+        [
+          8,
+          [
+            "independent_state"
+          ],
+          [
+            "service_impact"
+          ],
+          "offer",
+          "GetResources/resourcequota/list",
+          "internal",
+          true,
+          0,
+          1
+        ],
+        [
+          9,
+          [
+            "independent_state"
+          ],
+          [
+            "service_impact"
+          ],
+          "carry",
+          "GetResources/resourcequota/list",
+          "match",
+          false,
+          1,
+          0
+        ],
+        [
+          10,
+          [
+            "service_impact"
+          ],
+          [],
+          "offer",
+          "GetResources/endpoints/list",
+          "submit",
+          false,
+          0,
+          1
+        ]
+      ],
+      "family": "admission",
+      "requests": 10,
+      "tools": 7,
+      "untaken": 120,
+      "useful": [
+        {
+          "action": "GetErrorLogs",
+          "added": 1,
+          "closes": true,
+          "early": [
+            1,
+            1,
+            1
+          ],
+          "frontier": [],
+          "late": [
+            1,
+            1,
+            0.25
+          ],
+          "legal": 3,
+          "shown": []
+        },
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": true,
+          "early": [
+            1,
+            1,
+            1
+          ],
+          "frontier": [
+            8,
+            9,
+            10
+          ],
+          "late": [
+            1,
+            1,
+            0.25
+          ],
+          "legal": 1,
+          "shown": [
+            10
+          ]
+        }
+      ],
+      "valid": 109
+    },
+    {
+      "arm": "B",
+      "base": [
+        1,
+        1,
+        1
+      ],
+      "case": "158",
+      "distinct": 31,
+      "events": [],
+      "family": "scheduling",
+      "requests": 5,
+      "tools": 3,
+      "untaken": 33,
+      "useful": [],
+      "valid": 31
+    },
+    {
+      "arm": "A",
+      "base": [
+        1,
+        1,
+        1
+      ],
+      "case": "158",
+      "distinct": 35,
+      "events": [],
+      "family": "scheduling",
+      "requests": 6,
+      "tools": 4,
+      "untaken": 40,
+      "useful": [],
+      "valid": 35
+    },
+    {
+      "arm": "B",
+      "base": [
+        0.75,
+        0,
+        0
+      ],
+      "case": "19",
+      "distinct": 86,
+      "events": [
+        [
+          3,
+          [
+            "coverage"
+          ],
+          [],
+          "offer",
+          "GetResources/deployments/list",
+          "tool",
+          false,
+          1,
+          1
+        ],
+        [
+          4,
+          [
+            "readiness"
+          ],
+          [],
+          "offer",
+          "DescribeResource/deployments/named",
+          "match",
+          false,
+          0,
+          1
+        ],
+        [
+          5,
+          [
+            "rejection"
+          ],
+          [],
+          "offer",
+          "DescribeResource/replicasets/named",
+          "match",
+          false,
+          1,
+          1
+        ],
+        [
+          6,
+          [
+            "independent_state"
+          ],
+          [
+            "service_impact"
+          ],
+          "offer",
+          "GetResources/resourcequota/list",
+          "internal",
+          true,
+          0,
+          1
+        ],
+        [
+          7,
+          [
+            "independent_state"
+          ],
+          [
+            "service_impact"
+          ],
+          "carry",
+          "GetResources/resourcequota/list",
+          "match",
+          false,
+          1,
+          0
+        ],
+        [
+          8,
+          [
+            "service_impact"
+          ],
+          [],
+          "offer",
+          "GetResources/endpoints/list",
+          "submit",
+          false,
+          0,
+          1
+        ]
+      ],
+      "family": "admission",
+      "requests": 8,
+      "tools": 6,
+      "untaken": 97,
+      "useful": [
+        {
+          "action": "GetErrorLogs",
+          "added": 1,
+          "closes": true,
+          "early": [
+            1,
+            1,
+            1
+          ],
+          "frontier": [],
+          "late": [
+            1,
+            1,
+            0.25
+          ],
+          "legal": 4,
+          "shown": []
+        },
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": true,
+          "early": [
+            1,
+            1,
+            1
+          ],
+          "frontier": [
+            6,
+            7,
+            8
+          ],
+          "late": [
+            1,
+            1,
+            0.25
+          ],
+          "legal": 1,
+          "shown": [
+            8
+          ]
+        }
+      ],
+      "valid": 87
+    },
+    {
+      "arm": "A",
+      "base": [
+        0.75,
+        0,
+        0
+      ],
+      "case": "19",
+      "distinct": 110,
+      "events": [
+        [
+          3,
+          [
+            "coverage"
+          ],
+          [],
+          "offer",
+          "GetResources/deployments/list",
+          "tool",
+          false,
+          0,
+          0
+        ],
+        [
+          5,
+          [
+            "readiness"
+          ],
+          [],
+          "offer",
+          "DescribeResource/deployments/named",
+          "match",
+          false,
+          0,
+          0
+        ],
+        [
+          6,
+          [
+            "rejection"
+          ],
+          [],
+          "offer",
+          "DescribeResource/replicasets/named",
+          "match",
+          false,
+          1,
+          0
+        ],
+        [
+          7,
+          [
+            "independent_state"
+          ],
+          [
+            "service_impact"
+          ],
+          "offer",
+          "GetResources/resourcequota/list",
+          "match",
+          false,
+          1,
+          0
+        ],
+        [
+          8,
+          [
+            "service_impact"
+          ],
+          [],
+          "offer",
+          "GetResources/endpoints/list",
+          "internal",
+          false,
+          0,
+          0
+        ],
+        [
+          9,
+          [
+            "service_impact"
+          ],
+          [],
+          "carry",
+          "GetResources/endpoints/list",
+          "submit",
+          false,
+          0,
+          0
+        ]
+      ],
+      "family": "admission",
+      "requests": 9,
+      "tools": 7,
+      "untaken": 121,
+      "useful": [
+        {
+          "action": "GetErrorLogs",
+          "added": 1,
+          "closes": true,
+          "early": [
+            1,
+            1,
+            1
+          ],
+          "frontier": [],
+          "late": [
+            1,
+            1,
+            0.25
+          ],
+          "legal": 4,
+          "shown": []
+        },
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": true,
+          "early": [
+            1,
+            1,
+            1
+          ],
+          "frontier": [
+            7,
+            8,
+            9
+          ],
+          "late": [
+            1,
+            1,
+            0.25
+          ],
+          "legal": 1,
+          "shown": [
+            8,
+            9
+          ]
+        }
+      ],
+      "valid": 111
+    },
+    {
+      "arm": "A",
+      "base": [
+        1,
+        1,
+        1
+      ],
+      "case": "11",
+      "distinct": 31,
+      "events": [],
+      "family": "scheduling",
+      "requests": 5,
+      "tools": 3,
+      "untaken": 33,
+      "useful": [],
+      "valid": 31
+    },
+    {
+      "arm": "B",
+      "base": [
+        1,
+        1,
+        1
+      ],
+      "case": "11",
+      "distinct": 31,
+      "events": [],
+      "family": "scheduling",
+      "requests": 5,
+      "tools": 3,
+      "untaken": 33,
+      "useful": [],
+      "valid": 31
+    }
+  ]
+}
