@@ -1,4 +1,4 @@
-name: Phase 103 verify follow-up paths and remove the first receipt
+name: Phase 103.3 forecast prerequisites from historical prefixes
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   score:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'ff77e44009a5014dca5ad6555741ece19627907b'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '20b39ec0528638b437c9854ab73df56148a10834'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -29,9 +29,6 @@ jobs:
       - name: Test evidence scope and replay all development prefixes offline
         run: |
           set -euo pipefail
-          python -m unittest test_gap101 test_symptom102 test_carry102 test_reuse103
+          python -m unittest test_gap101 test_symptom102 test_carry102 test_reuse103 test_forecast103
           export PYTHONHASHSEED=99
-          python -B -c 'import block_models88,runpy;runpy.run_module("audit103",run_name="__main__")' > "$RUNNER_TEMP/paths103"
-          python -c 'import sys,json; assert json.loads(open(sys.argv[1]).read().split("RESULT103 ")[1]) == json.load(open("research/rca_evidence/EVIDENCE_REUSE103.json"))' "$RUNNER_TEMP/paths103"
-          python research/rca_evidence/audits/aggregate103.py
-          python -B -c 'import block_models88,runpy;runpy.run_module("dependency103",run_name="__main__")'
+          python -B -c 'import block_models88,runpy;runpy.run_module("prospective103",run_name="__main__")'
