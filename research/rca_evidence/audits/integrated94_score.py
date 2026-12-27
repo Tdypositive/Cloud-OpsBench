@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -77,6 +78,69 @@ def replay(case, arm, study, original):
         return dict(hypothetical=arm == "native_baseline", **effects)
 
 
+def public_actions(trace):
+    """Whitelist only names of public tool types. Never log free-form tool arguments."""
+    known = {
+        "GetResources",
+        "DescribeResource",
+        "GetClusterConfiguration",
+        "GetAlerts",
+        "GetRecentLogs",
+        "GetErrorLogs",
+        "GetAppYAML",
+        "GetServiceDependencies",
+        "CheckServiceConnectivity",
+        "GetSourceCode",
+        "ListCodeFiles",
+        "GetTrace",
+        "GetMetrics",
+        "SelectSymptom",
+        "Submit",
+    }
+    resources = {
+        "service",
+        "deployment",
+        "pod",
+        "replicaset",
+        "resourcequota",
+        "node",
+        "endpoint",
+        "serviceaccount",
+        "event",
+        "namespace",
+        "configmap",
+    }
+    out = []
+    for step in trace["steps"]:
+        args = step.get("action_input") or {}
+        name = step.get("action_name")
+        tag = name if name in known else "other"
+        kind = args.get("resource_type") if isinstance(args, dict) else None
+        if isinstance(kind, str) and kind.lower().rstrip("s") in resources:
+            tag += "/" + kind.lower()
+        out.append(tag)
+    return out
+
+
+def ranked(trace, case):
+    from evaluation import extract_final_answer_payload, load_ground_truth, prediction_scores
+    from runtime.contracts import root_cause_list_str
+
+    allowed = set(re.findall(r"(?m)^- ([a-z_0-9]+) ", root_cause_list_str))
+    _, category, name = case.split("/")
+    target = load_ground_truth(n.ROOT / "process-label/boutique" / category, name)
+    payload, _ = extract_final_answer_payload(trace)
+    items = (payload or {}).get("top_3_predictions") or []
+    return [
+        dict(
+            cause=p.get("root_cause") if p.get("root_cause") in allowed else "other",
+            **prediction_scores([p], target),
+        )
+        for p in items[:3]
+        if isinstance(p, dict)
+    ]
+
+
 def summarize(out, study, seq, data, account):
     need(study["plan_id"] == STUDY and len(seq) == 8, "Unexpected study")
     shutil.copyfile(out / "frozen-native-plan.json", out / "plan.json")
@@ -102,7 +166,8 @@ def summarize(out, study, seq, data, account):
             tokens=rec["model_accounting"]["total_tokens"],
             debit=cost,
             seconds=round(n.read(path / "execution.json")["elapsed_seconds"], 2),
-            actions=[s["action_type"] for s in trace["steps"]],
+            actions=public_actions(trace),
+            ranks=ranked(trace, case) if rec["status"] == "accept" else [],
         )
         try:
             row["evidence"] = replay(case, arm, study, trace)

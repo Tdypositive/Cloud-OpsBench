@@ -1,0 +1,64 @@
+name: Score bound phase 94 traces and replay fixed responses offline
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-event94-score.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  score:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '94ac6405cb0679d8dd446f86f539afd4df6ad488'
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    env:
+      RUN94: '52097581563'
+      PLAN94: 'd2ea03aba26cc636cffb477e565202a65b33890902cf4a8cca6647f2438819a2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: report
+          persist-credentials: false
+          sparse-checkout: |
+            .github/rca-accounting/v2/selective
+            research/rca_evidence/audits
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: frozen
+          ref: 'a0afc5b762fe4f5abfb609fab4edc6623b34ab1e'
+          persist-credentials: false
+          sparse-checkout: |
+            research/rca_evidence
+            agents/cloudops_skill_agent
+            benchmark/boutique
+            process-label/boutique
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Test trajectory checks and original runtime controls
+        run: |
+          src=$PWD/frozen/research/rca_evidence
+          python -m pip install -q -r "$src/runtime/requirements.txt" Pygments==2.19.2
+          export PYTHONPATH="$src/runtime:$PWD/report/research/rca_evidence/audits:$src/accounting"
+          echo "PYTHONPATH=$PYTHONPATH" >> "$GITHUB_ENV"
+          python -m unittest test_integrated93 test_gap_native81 test_cdea_gap_guidance test_quiet_native79 test_quiet_recovery test_quiet_continuation test_quiet_decision test_quiet_decision_score test_cdea_quiet_placement test_blind_event_score test_cdea_event_delivery
+      - name: Fetch the encrypted bundle from the single release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN94" --jq '.head_sha')" = '2fb5b76ff01f40645430c9d4f75f465ca5af95a7'
+          gh run download "$RUN94" --repo "$GITHUB_REPOSITORY" -n "branch-v2-encrypted-$RUN94" -D "$RUNNER_TEMP/bundle"
+      - name: Decrypt only inside the runner
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -eu
+          umask 077
+          test -n "$PASS"
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 -o "$RUNNER_TEMP/native94.tar.gz" -d "$RUNNER_TEMP/bundle/v2-sealed.gpg" 3<<<"$PASS"
+      - name: Verify request identity and action history before official scoring and fixed replay
+        run: python -B report/research/rca_evidence/audits/integrated94_score.py
+      - if: always()
+        name: Remove plaintext
+        run: rm -f "$RUNNER_TEMP/native94.tar.gz"
