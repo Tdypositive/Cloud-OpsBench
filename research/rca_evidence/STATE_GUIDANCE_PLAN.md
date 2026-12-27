@@ -2,7 +2,7 @@
 
 [研究路线](RESEARCH_ROADMAP.md) · [第 99 阶段](PENDING_CHECKS.md) · [算法设计](ALGORITHM_DESIGN.md) · [实验协议](EXPERIMENT_PROTOCOL.md)
 
-**2026-12-28 启动，100.1 和 100.2 首批已完成。** 基线为 [620dc35](https://github.com/Tdypositive/Cloud-OpsBench/commit/620dc35b9c1da3b563ae7aa1a1a1c6c5e70b1ac6) 的 CDEA v3。见[离线核查结果](STATE_GUIDANCE.md)、[100.2 固定前缀计划](STATE_PANEL_PLAN.md)和[真实结果](STATE_PANEL_RESULTS.md)。100.3 未启动。
+**2026-12-28 启动，100.1 和 100.2 首批已完成。** 基线为 [620dc35](https://github.com/Tdypositive/Cloud-OpsBench/commit/620dc35b9c1da3b563ae7aa1a1a1c6c5e70b1ac6) 的 CDEA v3。见[离线核查结果](STATE_GUIDANCE.md)、[100.2 固定前缀计划](STATE_PANEL_PLAN.md)和[真实结果](STATE_PANEL_RESULTS.md)。[100.3 完整在线方案](STATE_ONLINE_PLAN.md)已冻结，离线演练已通过。
 
 ## 1. 要回答的问题
 
