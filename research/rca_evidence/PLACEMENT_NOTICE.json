@@ -1,0 +1,2889 @@
+{
+  "freeze": "9113c7b179f34b55abe42ae115f24c414911480df6b46a05c9536a244351c415",
+  "identical_tool_pairs": [
+    {
+      "correct": 18,
+      "same_comparison": true,
+      "wrong": 17
+    }
+  ],
+  "model_calls": 0,
+  "phase90": "557840bfeb9ffb4333a315a4fbba2b47ccf6131740861a03ea32044e6a7bc6a3",
+  "rows": [
+    {
+      "case": 1,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "test": "Required self anti-affinity, 5 desired replicas. With this template and 4 domains fixed, enabling all nodes leaves a shortfall of at least 1. Cordon may still contribute."
+      },
+      "compact_chars": 333,
+      "conditional_chars": 571,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "cordon",
+      "drift": [],
+      "extra": 5,
+      "historical_refs": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "id": 1,
+      "kind": "self_capacity",
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold the captured domains fixed and apply that template to every desired replica.",
+        "implication": "Even with all nodes enabled, at least 1 replica(s) lack a distinct domain.",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "5 desired replicas, 4 captured topology domains. Required anti-affinity matches the template itself.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "unresolved": "Cordon may still contribute to the observed shortfall."
+      },
+      "projection_chars": 278,
+      "refs": [
+        2,
+        3,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "request": 13,
+      "requests": 13,
+      "shifted": 5,
+      "source": "full"
+    },
+    {
+      "case": 1,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "test": "Required self anti-affinity, 5 desired replicas. With this template and 4 domains fixed, enabling all nodes leaves a shortfall of at least 1. Cordon may still contribute."
+      },
+      "compact_chars": 330,
+      "conditional_chars": 568,
+      "correct": true,
+      "delivered": true,
+      "draft_role": "anti",
+      "drift": [],
+      "extra": 4,
+      "historical_refs": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "id": 2,
+      "kind": "self_capacity",
+      "omitted": null,
+      "original": 4,
+      "packet": {
+        "assume": "Hold the captured domains fixed and apply that template to every desired replica.",
+        "implication": "Even with all nodes enabled, at least 1 replica(s) lack a distinct domain.",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "5 desired replicas, 4 captured topology domains. Required anti-affinity matches the template itself.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "unresolved": "Cordon may still contribute to the observed shortfall."
+      },
+      "projection_chars": 275,
+      "refs": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "request": 9,
+      "requests": 9,
+      "shifted": 0,
+      "source": "full"
+    },
+    {
+      "case": 2,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 3,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 2,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 4,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 3,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "selector",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 5,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "request": 6,
+      "requests": 6,
+      "shifted": 0,
+      "source": "full"
+    },
+    {
+      "case": 3,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "selector",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 6,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "request": 7,
+      "requests": 7,
+      "shifted": 2,
+      "source": "full"
+    },
+    {
+      "case": 4,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 7,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 4,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 8,
+      "omitted": null,
+      "original": 4,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 5,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 9,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 5,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 10,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 6,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 11,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 6,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 12,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 7,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 13,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 7,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 14,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 8,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 15,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 8,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 16,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 9,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "selector",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 17,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "request": 7,
+      "requests": 7,
+      "shifted": 2,
+      "source": "full"
+    },
+    {
+      "case": 9,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          4,
+          5,
+          6
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": true,
+      "delivered": true,
+      "draft_role": "cordon",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        4,
+        5,
+        6
+      ],
+      "id": 18,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          4,
+          5,
+          6
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        4,
+        5,
+        6
+      ],
+      "request": 7,
+      "requests": 7,
+      "shifted": 0,
+      "source": "full"
+    },
+    {
+      "case": 10,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": true,
+      "delivered": true,
+      "draft_role": "cordon",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 19,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "request": 7,
+      "requests": 7,
+      "shifted": 2,
+      "source": "full"
+    },
+    {
+      "case": 10,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "taint",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 20,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "request": 7,
+      "requests": 7,
+      "shifted": 2,
+      "source": "full"
+    },
+    {
+      "case": 11,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "taint",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 21,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "request": 6,
+      "requests": 6,
+      "shifted": 0,
+      "source": "full"
+    },
+    {
+      "case": 11,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "selector",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 22,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "request": 7,
+      "requests": 7,
+      "shifted": 2,
+      "source": "full"
+    },
+    {
+      "case": 12,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "selector",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 23,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "request": 6,
+      "requests": 6,
+      "shifted": 0,
+      "source": "full"
+    },
+    {
+      "case": 12,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "selector",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 24,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "request": 7,
+      "requests": 7,
+      "shifted": 2,
+      "source": "full"
+    },
+    {
+      "case": 13,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 5,
+      "id": 25,
+      "omitted": "reuse",
+      "original": 13,
+      "requests": 19,
+      "source": "tool_only"
+    },
+    {
+      "case": 14,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 26,
+      "omitted": "reuse",
+      "original": 1,
+      "requests": 2,
+      "source": "tool_only"
+    },
+    {
+      "case": 15,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 27,
+      "omitted": null,
+      "original": 4,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 16,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 28,
+      "omitted": null,
+      "original": 8,
+      "requests": 10,
+      "source": "full"
+    },
+    {
+      "case": 17,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 3,
+      "id": 29,
+      "omitted": "reuse",
+      "original": 7,
+      "requests": 11,
+      "source": "tool_only"
+    },
+    {
+      "case": 18,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 5,
+      "id": 30,
+      "omitted": null,
+      "original": 10,
+      "requests": 17,
+      "source": "full"
+    },
+    {
+      "case": 15,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 5,
+      "id": 31,
+      "omitted": null,
+      "original": 10,
+      "requests": 17,
+      "source": "full"
+    },
+    {
+      "case": 17,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 4,
+      "id": 32,
+      "omitted": "reuse",
+      "original": 6,
+      "requests": 11,
+      "source": "tool_only"
+    },
+    {
+      "case": 19,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "selector",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 33,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "request": 6,
+      "requests": 6,
+      "shifted": 0,
+      "source": "full"
+    },
+    {
+      "case": 20,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 34,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 21,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "taint",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 35,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "request": 7,
+      "requests": 7,
+      "shifted": 2,
+      "source": "full"
+    },
+    {
+      "case": 22,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 36,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 17,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 3,
+      "id": 37,
+      "omitted": null,
+      "original": 9,
+      "requests": 18,
+      "source": "full"
+    },
+    {
+      "case": 23,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 38,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 24,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 39,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 25,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 40,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 26,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 41,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 27,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 42,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 28,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 43,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 29,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 44,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 30,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 45,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 31,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 46,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 32,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 47,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 33,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 48,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 34,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 49,
+      "omitted": null,
+      "original": 2,
+      "requests": 3,
+      "source": "full"
+    },
+    {
+      "case": 35,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 50,
+      "omitted": null,
+      "original": 7,
+      "requests": 10,
+      "source": "full"
+    },
+    {
+      "case": 36,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 51,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 37,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 52,
+      "omitted": null,
+      "original": 4,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 15,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 53,
+      "omitted": null,
+      "original": 4,
+      "requests": 9,
+      "source": "full"
+    },
+    {
+      "case": 38,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 54,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 39,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 55,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 40,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 56,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 41,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 57,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 42,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 58,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 43,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 59,
+      "omitted": null,
+      "original": 5,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 44,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 60,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 45,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 61,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 46,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 62,
+      "omitted": null,
+      "original": 5,
+      "requests": 7,
+      "source": "full"
+    },
+    {
+      "case": 46,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 63,
+      "omitted": null,
+      "original": 14,
+      "requests": 17,
+      "source": "full"
+    },
+    {
+      "case": 47,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 64,
+      "omitted": null,
+      "original": 2,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 47,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 65,
+      "omitted": null,
+      "original": 4,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 48,
+      "correct": false,
+      "delivered": false,
+      "drift": [
+        2,
+        3,
+        7
+      ],
+      "extra": 0,
+      "id": 66,
+      "omitted": null,
+      "original": 7,
+      "requests": 9,
+      "source": "full"
+    },
+    {
+      "case": 49,
+      "correct": true,
+      "delivered": false,
+      "drift": [
+        3,
+        8,
+        10,
+        14
+      ],
+      "extra": 0,
+      "id": 67,
+      "omitted": null,
+      "original": 15,
+      "requests": 18,
+      "source": "full"
+    },
+    {
+      "case": 50,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 68,
+      "omitted": null,
+      "original": 5,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 51,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 69,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 52,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 70,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 53,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 71,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 54,
+      "correct": true,
+      "delivered": false,
+      "drift": [
+        2
+      ],
+      "extra": 2,
+      "id": 72,
+      "omitted": null,
+      "original": 5,
+      "requests": 9,
+      "source": "full"
+    },
+    {
+      "case": 55,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 73,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 56,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 74,
+      "omitted": null,
+      "original": 4,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 57,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "test": "1/4 nodes matches. It became cordoned. Count its unschedulable taint once. No separate ordinary taint blocker seen. For these two filters alone, uncordoning admits 1 node, dropping the selector admits 2. Other filters may block. Ages cannot order the incident."
+      },
+      "compact_chars": 416,
+      "conditional_chars": 811,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "selector",
+      "drift": [],
+      "extra": 2,
+      "historical_refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "id": 75,
+      "kind": "matches_disabled",
+      "mentions": {
+        "disabled": true,
+        "selector": true,
+        "unique": true
+      },
+      "omitted": null,
+      "original": 3,
+      "packet": {
+        "assume": "Hold other facts fixed. Test only the selector and cordon predicates, relaxing one at a time.",
+        "distinction": "Identify the blocker on the matching node. Count node.kubernetes.io/unschedulable:NoSchedule as the cordon signal only once.",
+        "implication": "Uncordoning the match admits 1 node. Dropping the selector admits 2 node(s).",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "1 of 4 captured nodes matches the selector. That node is cordoned. A transition to disabled is recorded. No independent ordinary taint blocker was identified.",
+        "pending_pod_step": 2,
+        "refs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "unresolved": "Other checks may still prevent scheduling. Receipt ages cannot establish incident order."
+      },
+      "projection_chars": 439,
+      "refs": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "request": 6,
+      "requests": 6,
+      "shifted": 0,
+      "source": "full"
+    },
+    {
+      "case": 58,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 76,
+      "omitted": null,
+      "original": 6,
+      "requests": 9,
+      "source": "full"
+    },
+    {
+      "case": 59,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 77,
+      "omitted": null,
+      "original": 11,
+      "requests": 19,
+      "source": "full"
+    },
+    {
+      "case": 60,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 4,
+      "id": 78,
+      "omitted": null,
+      "original": 12,
+      "requests": 18,
+      "source": "full"
+    },
+    {
+      "case": 60,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 79,
+      "omitted": null,
+      "original": 10,
+      "requests": 14,
+      "source": "full"
+    },
+    {
+      "case": 61,
+      "correct": false,
+      "delivered": false,
+      "drift": [
+        3,
+        5,
+        7
+      ],
+      "extra": 0,
+      "id": 80,
+      "omitted": null,
+      "original": 6,
+      "requests": 11,
+      "source": "full"
+    },
+    {
+      "case": 61,
+      "correct": true,
+      "delivered": false,
+      "drift": [
+        4,
+        6,
+        7
+      ],
+      "extra": 0,
+      "id": 81,
+      "omitted": null,
+      "original": 6,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 62,
+      "correct": false,
+      "delivered": false,
+      "drift": [
+        3
+      ],
+      "extra": 2,
+      "id": 82,
+      "omitted": null,
+      "original": 4,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 62,
+      "correct": false,
+      "delivered": false,
+      "drift": [
+        2,
+        5
+      ],
+      "extra": 2,
+      "id": 83,
+      "omitted": null,
+      "original": 5,
+      "requests": 9,
+      "source": "full"
+    },
+    {
+      "case": 63,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 84,
+      "omitted": null,
+      "original": 2,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 63,
+      "correct": true,
+      "delivered": false,
+      "drift": [
+        2
+      ],
+      "extra": 2,
+      "id": 85,
+      "omitted": null,
+      "original": 3,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 64,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 86,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 64,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 87,
+      "omitted": null,
+      "original": 3,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 65,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 88,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 65,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 89,
+      "omitted": null,
+      "original": 4,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 66,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 90,
+      "omitted": null,
+      "original": 2,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 66,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 91,
+      "omitted": null,
+      "original": 2,
+      "requests": 3,
+      "source": "full"
+    },
+    {
+      "case": 67,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 92,
+      "omitted": null,
+      "original": 2,
+      "requests": 3,
+      "source": "full"
+    },
+    {
+      "case": 67,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 93,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 68,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 94,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 68,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 95,
+      "omitted": null,
+      "original": 9,
+      "requests": 11,
+      "source": "full"
+    },
+    {
+      "case": 69,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 96,
+      "omitted": null,
+      "original": 6,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 69,
+      "correct": true,
+      "delivered": false,
+      "drift": [
+        11
+      ],
+      "extra": 0,
+      "id": 97,
+      "omitted": null,
+      "original": 17,
+      "requests": 20,
+      "source": "full"
+    },
+    {
+      "case": 70,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 98,
+      "omitted": null,
+      "original": 5,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 70,
+      "correct": true,
+      "delivered": false,
+      "drift": [
+        3
+      ],
+      "extra": 0,
+      "id": 99,
+      "omitted": null,
+      "original": 6,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 71,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 100,
+      "omitted": null,
+      "original": 4,
+      "requests": 7,
+      "source": "full"
+    },
+    {
+      "case": 71,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 101,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 72,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 102,
+      "omitted": null,
+      "original": 2,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 72,
+      "correct": true,
+      "delivered": false,
+      "drift": [
+        2
+      ],
+      "extra": 2,
+      "id": 103,
+      "omitted": null,
+      "original": 3,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 73,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 104,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 73,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 105,
+      "omitted": null,
+      "original": 2,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 74,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          5,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24
+        ],
+        "test": "Conflicts verified in all 4 domains including cordoned locations. With rule, topology and peers fixed, enabling all nodes leaves no open domain."
+      },
+      "compact_chars": 317,
+      "conditional_chars": 574,
+      "correct": false,
+      "delivered": true,
+      "draft_role": "cordon",
+      "drift": [],
+      "extra": 7,
+      "historical_refs": [
+        2,
+        3,
+        5,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "id": 106,
+      "kind": "occupied_all",
+      "omitted": null,
+      "original": 5,
+      "packet": {
+        "assume": "Hold the required rule, topology and conflicting Pods fixed.",
+        "implication": "Even with all nodes enabled, this Pod has no conflict-free captured domain.",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "All 4 captured topology domains have a verified anti-affinity conflict, including those of cordoned nodes.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          5,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24
+        ],
+        "unresolved": "When the rule or the conflicting Pods took effect is unknown."
+      },
+      "projection_chars": 301,
+      "refs": [
+        2,
+        3,
+        5,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
+      ],
+      "request": 25,
+      "requests": 25,
+      "shifted": 7,
+      "source": "full"
+    },
+    {
+      "case": 74,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 107,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 75,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 108,
+      "omitted": null,
+      "original": 5,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 75,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 109,
+      "omitted": null,
+      "original": 5,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 74,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "test": "Conflicts verified in all 4 domains including cordoned locations. With rule, topology and peers fixed, enabling all nodes leaves no open domain."
+      },
+      "compact_chars": 315,
+      "conditional_chars": 572,
+      "correct": true,
+      "delivered": true,
+      "draft_role": "anti",
+      "drift": [],
+      "extra": 6,
+      "historical_refs": [
+        2,
+        3,
+        4,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "id": 110,
+      "kind": "occupied_all",
+      "omitted": null,
+      "original": 6,
+      "packet": {
+        "assume": "Hold the required rule, topology and conflicting Pods fixed.",
+        "implication": "Even with all nodes enabled, this Pod has no conflict-free captured domain.",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "All 4 captured topology domains have a verified anti-affinity conflict, including those of cordoned nodes.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "unresolved": "When the rule or the conflicting Pods took effect is unknown."
+      },
+      "projection_chars": 299,
+      "refs": [
+        2,
+        3,
+        4,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "request": 15,
+      "requests": 15,
+      "shifted": 0,
+      "source": "full"
+    },
+    {
+      "case": 68,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 111,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 68,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 112,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 74,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          6,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "test": "Conflicts verified in all 4 domains including cordoned locations. With rule, topology and peers fixed, enabling all nodes leaves no open domain."
+      },
+      "compact_chars": 316,
+      "conditional_chars": 573,
+      "correct": true,
+      "delivered": true,
+      "draft_role": "anti",
+      "drift": [],
+      "extra": 7,
+      "historical_refs": [
+        2,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "id": 113,
+      "kind": "occupied_all",
+      "omitted": null,
+      "original": 4,
+      "packet": {
+        "assume": "Hold the required rule, topology and conflicting Pods fixed.",
+        "implication": "Even with all nodes enabled, this Pod has no conflict-free captured domain.",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "All 4 captured topology domains have a verified anti-affinity conflict, including those of cordoned nodes.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          6,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "unresolved": "When the rule or the conflicting Pods took effect is unknown."
+      },
+      "projection_chars": 300,
+      "refs": [
+        2,
+        3,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "request": 16,
+      "requests": 16,
+      "shifted": 7,
+      "source": "full"
+    },
+    {
+      "case": 74,
+      "compact": {
+        "limit": "Snapshot only. Trigger unknown. No sole cause or exclusion.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "test": "Conflicts verified in all 4 domains including cordoned locations. With rule, topology and peers fixed, enabling all nodes leaves no open domain."
+      },
+      "compact_chars": 312,
+      "conditional_chars": 569,
+      "correct": true,
+      "delivered": true,
+      "draft_role": "anti",
+      "drift": [],
+      "extra": 6,
+      "historical_refs": [
+        2,
+        3,
+        4,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "id": 114,
+      "kind": "occupied_all",
+      "omitted": "review",
+      "original": 5,
+      "packet": {
+        "assume": "Hold the required rule, topology and conflicting Pods fixed.",
+        "implication": "Even with all nodes enabled, this Pod has no conflict-free captured domain.",
+        "limit": "The initiating change is unknown. No sole cause or exclusion follows. Keep other supported explanations open.",
+        "observed": "All 4 captured topology domains have a verified anti-affinity conflict, including those of cordoned nodes.",
+        "pending_pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "unresolved": "When the rule or the conflicting Pods took effect is unknown."
+      },
+      "projection_chars": 296,
+      "refs": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "request": 12,
+      "requests": 12,
+      "shifted": 7,
+      "source": "tool_only"
+    },
+    {
+      "case": 76,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 115,
+      "omitted": null,
+      "original": 9,
+      "requests": 13,
+      "source": "full"
+    },
+    {
+      "case": 77,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 116,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 78,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 117,
+      "omitted": null,
+      "original": 5,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 79,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 118,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 80,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 119,
+      "omitted": null,
+      "original": 6,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 81,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 120,
+      "omitted": null,
+      "original": 6,
+      "requests": 10,
+      "source": "full"
+    },
+    {
+      "case": 82,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 5,
+      "id": 121,
+      "omitted": null,
+      "original": 6,
+      "requests": 13,
+      "source": "full"
+    },
+    {
+      "case": 83,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 122,
+      "omitted": null,
+      "original": 4,
+      "requests": 7,
+      "source": "full"
+    },
+    {
+      "case": 84,
+      "correct": true,
+      "delivered": false,
+      "drift": [
+        2
+      ],
+      "extra": 2,
+      "id": 123,
+      "omitted": null,
+      "original": 3,
+      "requests": 7,
+      "source": "full"
+    },
+    {
+      "case": 85,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 124,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 86,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 125,
+      "omitted": null,
+      "original": 5,
+      "requests": 7,
+      "source": "full"
+    },
+    {
+      "case": 87,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 126,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 88,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 1,
+      "id": 127,
+      "omitted": null,
+      "original": 6,
+      "requests": 9,
+      "source": "full"
+    },
+    {
+      "case": 47,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 128,
+      "omitted": null,
+      "original": 2,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 15,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 129,
+      "omitted": null,
+      "original": 12,
+      "requests": 18,
+      "source": "full"
+    },
+    {
+      "case": 38,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 130,
+      "omitted": null,
+      "original": 3,
+      "requests": 5,
+      "source": "full"
+    },
+    {
+      "case": 17,
+      "correct": false,
+      "delivered": false,
+      "drift": [],
+      "extra": 3,
+      "id": 131,
+      "omitted": null,
+      "original": 9,
+      "requests": 15,
+      "source": "full"
+    },
+    {
+      "case": 89,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 132,
+      "omitted": null,
+      "original": 12,
+      "requests": 16,
+      "source": "full"
+    },
+    {
+      "case": 90,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 133,
+      "omitted": null,
+      "original": 11,
+      "requests": 19,
+      "source": "full"
+    },
+    {
+      "case": 91,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 3,
+      "id": 134,
+      "omitted": null,
+      "original": 2,
+      "requests": 7,
+      "source": "full"
+    },
+    {
+      "case": 92,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 135,
+      "omitted": null,
+      "original": 2,
+      "requests": 3,
+      "source": "full"
+    },
+    {
+      "case": 93,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 136,
+      "omitted": null,
+      "original": 4,
+      "requests": 6,
+      "source": "full"
+    },
+    {
+      "case": 94,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 137,
+      "omitted": null,
+      "original": 6,
+      "requests": 8,
+      "source": "full"
+    },
+    {
+      "case": 95,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 0,
+      "id": 138,
+      "omitted": null,
+      "original": 2,
+      "requests": 4,
+      "source": "full"
+    },
+    {
+      "case": 96,
+      "correct": true,
+      "delivered": false,
+      "drift": [],
+      "extra": 2,
+      "id": 139,
+      "omitted": null,
+      "original": 4,
+      "requests": 8,
+      "source": "full"
+    }
+  ],
+  "summary": {
+    "all": {
+      "cases": 96,
+      "compact_chars": 7331,
+      "conditional_chars": 13970,
+      "delivered": 19,
+      "drift_count": 12,
+      "drift_steps": 22,
+      "extra": 159,
+      "n": 139,
+      "needs_rebinding": 11,
+      "original": 639,
+      "projection_chars": 7456,
+      "refs": 119,
+      "requests_per_main_arm": 1068,
+      "selector_cues": 13,
+      "shifted": 40
+    },
+    "correct": {
+      "cases": 85,
+      "compact_chars": 2105,
+      "conditional_chars": 3904,
+      "delivered": 6,
+      "drift_count": 8,
+      "drift_steps": 13,
+      "extra": 87,
+      "n": 113,
+      "needs_rebinding": 3,
+      "original": 501,
+      "projection_chars": 2048,
+      "refs": 47,
+      "requests_per_main_arm": 790,
+      "selector_cues": 2,
+      "shifted": 16
+    },
+    "full": {
+      "cases": 94,
+      "compact_chars": 7019,
+      "conditional_chars": 13401,
+      "delivered": 18,
+      "drift_count": 12,
+      "drift_steps": 22,
+      "extra": 141,
+      "n": 134,
+      "needs_rebinding": 10,
+      "original": 607,
+      "projection_chars": 7160,
+      "refs": 109,
+      "requests_per_main_arm": 1013,
+      "selector_cues": 13,
+      "shifted": 33
+    },
+    "tool_only": {
+      "cases": 4,
+      "compact_chars": 312,
+      "conditional_chars": 569,
+      "delivered": 1,
+      "drift_count": 0,
+      "drift_steps": 0,
+      "extra": 18,
+      "n": 5,
+      "needs_rebinding": 1,
+      "original": 32,
+      "projection_chars": 296,
+      "refs": 10,
+      "requests_per_main_arm": 55,
+      "selector_cues": 0,
+      "shifted": 7
+    },
+    "wrong": {
+      "cases": 20,
+      "compact_chars": 5226,
+      "conditional_chars": 10066,
+      "delivered": 13,
+      "drift_count": 4,
+      "drift_steps": 9,
+      "extra": 72,
+      "n": 26,
+      "needs_rebinding": 8,
+      "original": 138,
+      "projection_chars": 5408,
+      "refs": 72,
+      "requests_per_main_arm": 278,
+      "selector_cues": 11,
+      "shifted": 24
+    }
+  }
+}
