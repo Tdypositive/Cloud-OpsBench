@@ -18,7 +18,7 @@ import overnight_budget as budget
 SOURCE = os.environ["GITHUB_SHA"]
 SAMPLE = {30: "boutique/admission/36", 58: "boutique/scheduling/158",
           31: "boutique/admission/19", 17: "boutique/scheduling/11"}
-CASES = list(SAMPLE)
+CASES = list(SAMPLE.values())
 
 
 def panel(temp):
@@ -61,6 +61,7 @@ def check(temp):
     with redirect_stdout(StringIO()):
         saved, expected = panel(temp / "history")
     study = make_study()
+    need([row["case"] for row in study["assignments"]] == list(saved), "Panel mismatch")
     limit, seq, slots = native_spec(native, native.ROOT, study)
     need(limit == 40 and len(seq) == 8 and len(slots) == 320, "Invalid plan")
     auth = digest(["fixture-only", study["plan_id"]])
