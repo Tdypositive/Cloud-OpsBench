@@ -54,5 +54,21 @@ def main():
                                                 for r in rows if r["projection"]))
 
 
+    deletion = ROOT / "DEPENDENCY103.json"
+    if deletion.exists():
+        comparisons = Counter()
+        for r, d in zip(rows, read("DEPENDENCY103")["rows"], strict=True):
+            check((r["trace"], r["group"]) == (d["trace"], d["group"]))
+            check(len(d["candidates"]) == len(r["path"])+1)
+            if len(r["path"]) < 2:
+                check(d["second_prior"] is None and d["second_after"] is None)
+                check(d["joint_without_first"] == r["joint_before"])
+                continue
+            new = not r["joint_before"] and r["path"][-1]["joint"]
+            first = next((i for i,s in enumerate(r["path"],1) if new and s["joint"]), None)
+            comparisons[first, d["second_prior"], d["second_after"], d["joint_without_first"]] += 1
+        print("first new joint step, second available before/after, joint after deletion", comparisons)
+
+
 if __name__ == "__main__":
     main()
