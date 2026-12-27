@@ -1,0 +1,119 @@
+{
+  "phase": 96,
+  "source_commit": "52d5dbde7f69495455c0e16e2442b7fb44c63910",
+  "run": 52117748274,
+  "fixed_response_replay": [
+    {
+      "case": "boutique/scheduling/145",
+      "arm": "native_cdea",
+      "requests": 5,
+      "tools": 3,
+      "changed": []
+    },
+    {
+      "case": "boutique/scheduling/145",
+      "arm": "native_baseline",
+      "requests": 5,
+      "tools": 3,
+      "changed": []
+    },
+    {
+      "case": "boutique/scheduling/119",
+      "arm": "native_cdea",
+      "requests": 6,
+      "tools": 4,
+      "changed": []
+    },
+    {
+      "case": "boutique/scheduling/119",
+      "arm": "native_baseline",
+      "requests": 6,
+      "tools": 4,
+      "changed": []
+    },
+    {
+      "case": "boutique/service/6",
+      "arm": "native_baseline",
+      "requests": 12,
+      "tools": 10,
+      "changed": []
+    },
+    {
+      "case": "boutique/service/6",
+      "arm": "native_cdea",
+      "requests": 13,
+      "tools": 11,
+      "changed": [
+        {
+          "request": 9,
+          "refs": [
+            3,
+            4,
+            5,
+            8
+          ],
+          "pod": false,
+          "chars": 610,
+          "replaced": false
+        }
+      ]
+    },
+    {
+      "case": "boutique/admission/36",
+      "arm": "native_baseline",
+      "requests": 10,
+      "tools": 8,
+      "changed": []
+    },
+    {
+      "case": "boutique/admission/36",
+      "arm": "native_cdea",
+      "requests": 9,
+      "tools": 7,
+      "changed": []
+    }
+  ],
+  "fixed_three_observations": [
+    {
+      "case": 2,
+      "permutations": 6,
+      "comparisons": 0
+    },
+    {
+      "case": 6,
+      "permutations": 6,
+      "comparisons": 6
+    },
+    {
+      "case": 10,
+      "permutations": 6,
+      "comparisons": 0
+    },
+    {
+      "case": 17,
+      "permutations": 6,
+      "comparisons": 0
+    },
+    {
+      "case": 25,
+      "permutations": 6,
+      "comparisons": 0
+    },
+    {
+      "case": 33,
+      "permutations": 6,
+      "comparisons": 0
+    },
+    {
+      "case": 41,
+      "permutations": 6,
+      "comparisons": 0
+    },
+    {
+      "case": 49,
+      "permutations": 6,
+      "comparisons": 0
+    }
+  ],
+  "new_paid_calls": 0
+}

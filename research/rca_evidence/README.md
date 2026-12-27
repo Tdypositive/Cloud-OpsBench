@@ -6,6 +6,7 @@
 
 | 研究问题 | 入口 |
 | --- | --- |
+| 服务 6 如何复用已有配置，区分 DNS 报错与下游端口差异 | [第九十六阶段](SERVICE_ADDRESS.md) |
 | 怎样选择下一项检查，何时交还控制权，何时停止 | [算法设计](ALGORITHM_DESIGN.md) |
 | 哪些领域知识可以使用，怎样防止针对案例写规则 | [领域知识边界](DOMAIN_KNOWLEDGE.md) |
 | 怎样区分知识、CDEA 和 ASRS 的贡献 | [实验协议](EXPERIMENT_PROTOCOL.md) |
