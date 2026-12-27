@@ -121,7 +121,13 @@ def main():
         _,records=stage(root)
         with engine(REPO) as rt, patch("native_treatment.engine",lambda root:nullcontext(rt)):
             data=[pair(ref,rec,root/str(ref["trace"])) for ref,rec in zip(expected,records,strict=True)]
-    frozen=sha(encode(data))
+    # Snapshot latency varies. Bind every action, receipt, error and both request hashes.
+    def stable(item):
+        notes, probes, changes = item
+        return (notes, [(event, list(map(fixture.signature, before)), list(map(fixture.signature, after)),
+                         fixture.signature(probe), fixture.signature(baseline) if baseline else None)
+                        for event,before,after,probe,baseline in probes], changes)
+    frozen=sha(encode(list(map(stable,data))))
     rows=[]
     for rec,ref,(notes,probes,changes) in zip(records,expected,data,strict=True):
         rows.append(dict(trace=ref["trace"],group=ref["group"],notes=notes,changes=changes,probes=measure(rec[1],probes)))

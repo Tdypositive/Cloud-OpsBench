@@ -1,6 +1,6 @@
 # 第 101 阶段 · 关键缺口与下一步选择
 
-[上一批结果](STATE_ONLINE_RESULTS.md) · [实验协议](EXPERIMENT_PROTOCOL.md) · [算法设计](ALGORITHM_DESIGN.md)
+[离线核验结果](GAP_DECISION_RESULTS.md) · [固定前缀方案](GAP_PANEL_PLAN.md) · [上一批结果](STATE_ONLINE_RESULTS.md) · [实验协议](EXPERIMENT_PROTOCOL.md) · [算法设计](ALGORITHM_DESIGN.md)
 
 目标是定位必要观测从可查到被利用之间的损失。在已暴露开发集上区分动作生成、选择、提示送达、模型采纳与获得证据。保持原 Agent、评分器和快照不变。决策不得读取故障族、身份编号、标签、未来回复、评分或剩余预算。ASRS 关闭。建议允许拒绝，禁止自动补查或截获提交。
 

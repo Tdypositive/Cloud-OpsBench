@@ -30,7 +30,7 @@ jobs:
           export PYTHONPATH="$PWD:$PWD/$p/runtime:$PWD/$p/audits:$PWD/$p/accounting"
           echo "PYTHONPATH=$PYTHONPATH" >> "$GITHUB_ENV"
           python -B -m unittest test_gap101 test_state100 test_state_online test_cdea_gap_guidance test_integrated93 test_remind99 test_opportunities98 test_questions97 test_address96
-      - name: Reproduce frozen histories, compare actions, check delivery
+      - name: Reproduce action and receipt hashes independently of execution times
         run: |
           set -euo pipefail
           PYTHONHASHSEED=12 python -B -c 'import block_models88,runpy;runpy.run_module("replay101",run_name="__main__")' > "$RUNNER_TEMP/pairs.json"
