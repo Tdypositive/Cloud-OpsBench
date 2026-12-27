@@ -1,0 +1,1332 @@
+{
+  "summary": {
+    "account": {
+      "reserved": 66,
+      "settled": 66,
+      "charged": 671442,
+      "held": 0,
+      "bound_complete": 66,
+      "outside_completed": []
+    },
+    "planned": 8,
+    "complete": 8,
+    "pairs": {
+      "boutique/scheduling/145": {
+        "first_text": 1,
+        "first_prompt": 2,
+        "first_non_submit_action": 2,
+        "first_tool_args": null,
+        "first_tool_receipt": null
+      },
+      "boutique/scheduling/119": {
+        "first_text": 1,
+        "first_prompt": 2,
+        "first_non_submit_action": null,
+        "first_tool_args": null,
+        "first_tool_receipt": null
+      },
+      "boutique/service/6": {
+        "first_text": 1,
+        "first_prompt": 2,
+        "first_non_submit_action": 6,
+        "first_tool_args": 6,
+        "first_tool_receipt": 6
+      },
+      "boutique/admission/36": {
+        "first_text": 1,
+        "first_prompt": 2,
+        "first_non_submit_action": 2,
+        "first_tool_args": 2,
+        "first_tool_receipt": 2
+      }
+    },
+    "common": {
+      "native_baseline": {
+        "CA": 0.75,
+        "FA": 0.75,
+        "JRA": 0.75,
+        "MC": 0.8125,
+        "EOC": 0.75,
+        "ECR": 0.5,
+        "EE": 0.6125,
+        "steps": 7.25,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "native_cdea": {
+        "CA": 0.75,
+        "FA": 0.75,
+        "JRA": 0.75,
+        "MC": 0.875,
+        "EOC": 0.5625,
+        "ECR": 0.5,
+        "EE": 0.6712662337662338,
+        "steps": 7.25,
+        "RAR": 0,
+        "invalid_actions": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "case": "boutique/scheduling/145",
+      "arm": "native_cdea",
+      "status": "accept",
+      "metrics": {
+        "CA": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "EOC": 1,
+        "ECR": 1,
+        "EE": 1,
+        "steps": 4,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "tools": 3,
+      "calls": 5,
+      "tokens": 37052,
+      "debit": 40072,
+      "seconds": 84.84,
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "ranks": [
+        {
+          "cause": "taint_toleration_mismatch",
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "cause": "node_cordon_mismatch",
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "kube_scheduler_unavailable",
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "evidence": {
+        "hypothetical": false,
+        "opportunities": [
+          {
+            "request": 4,
+            "kind": "reuse",
+            "goals": [],
+            "pending": [],
+            "refs": [
+              2,
+              3
+            ],
+            "next": 5,
+            "comparison": "node_filters"
+          }
+        ],
+        "receipts": [
+          {
+            "step": 1,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M1"
+            ]
+          },
+          {
+            "step": 2,
+            "observed": true,
+            "witness": null,
+            "effect": "candidate_or_relation_change",
+            "changes": [],
+            "added": [
+              "M2"
+            ]
+          },
+          {
+            "step": 3,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M3"
+            ]
+          }
+        ],
+        "carry": [
+          5
+        ]
+      }
+    },
+    {
+      "case": "boutique/scheduling/145",
+      "arm": "native_baseline",
+      "status": "accept",
+      "metrics": {
+        "CA": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "EOC": 1,
+        "ECR": 1,
+        "EE": 1,
+        "steps": 4,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "tools": 3,
+      "calls": 5,
+      "tokens": 39177,
+      "debit": 41404,
+      "seconds": 74.63,
+      "actions": [
+        "GetResources/pods",
+        "SelectSymptom",
+        "DescribeResource/pod",
+        "GetClusterConfiguration",
+        "Submit"
+      ],
+      "ranks": [
+        {
+          "cause": "taint_toleration_mismatch",
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "cause": "node_cordon_mismatch",
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "cpu_capacity_mismatch",
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "evidence": {
+        "hypothetical": true,
+        "opportunities": [
+          {
+            "request": 5,
+            "kind": "reuse",
+            "goals": [],
+            "pending": [],
+            "refs": [
+              3,
+              4
+            ],
+            "next": 5,
+            "comparison": "node_filters"
+          }
+        ],
+        "receipts": [
+          {
+            "step": 1,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M1"
+            ]
+          },
+          {
+            "step": 3,
+            "observed": true,
+            "witness": null,
+            "effect": "candidate_or_relation_change",
+            "changes": [],
+            "added": [
+              "M2"
+            ]
+          },
+          {
+            "step": 4,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M3"
+            ]
+          }
+        ],
+        "carry": []
+      }
+    },
+    {
+      "case": "boutique/scheduling/119",
+      "arm": "native_cdea",
+      "status": "accept",
+      "metrics": {
+        "CA": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "EOC": 1,
+        "ECR": 1,
+        "EE": 0.75,
+        "steps": 5,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "tools": 4,
+      "calls": 6,
+      "tokens": 51189,
+      "debit": 55722,
+      "seconds": 106.37,
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "SelectSymptom",
+        "GetAppYAML",
+        "GetClusterConfiguration",
+        "Submit"
+      ],
+      "ranks": [
+        {
+          "cause": "pod_anti_affinity_conflict",
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "cause": "node_cordon_mismatch",
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "cpu_capacity_mismatch",
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "evidence": {
+        "hypothetical": false,
+        "opportunities": [
+          {
+            "request": 6,
+            "kind": "offer",
+            "goals": [
+              "anti_owner"
+            ],
+            "pending": [],
+            "refs": [
+              2
+            ],
+            "next": 6,
+            "tool": "DescribeResource",
+            "resource": "replicasets",
+            "match": "submit"
+          }
+        ],
+        "receipts": [
+          {
+            "step": 1,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M1"
+            ]
+          },
+          {
+            "step": 2,
+            "observed": true,
+            "witness": null,
+            "effect": "candidate_or_relation_change",
+            "changes": [],
+            "added": [
+              "M2"
+            ]
+          },
+          {
+            "step": 4,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M3"
+            ]
+          },
+          {
+            "step": 5,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          }
+        ],
+        "carry": []
+      }
+    },
+    {
+      "case": "boutique/scheduling/119",
+      "arm": "native_baseline",
+      "status": "accept",
+      "metrics": {
+        "CA": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "EOC": 1,
+        "ECR": 1,
+        "EE": 0.75,
+        "steps": 5,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "tools": 4,
+      "calls": 6,
+      "tokens": 50736,
+      "debit": 55074,
+      "seconds": 100.73,
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "SelectSymptom",
+        "GetAppYAML",
+        "GetClusterConfiguration",
+        "Submit"
+      ],
+      "ranks": [
+        {
+          "cause": "pod_anti_affinity_conflict",
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "cause": "node_cordon_mismatch",
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "taint_toleration_mismatch",
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "evidence": {
+        "hypothetical": true,
+        "opportunities": [
+          {
+            "request": 6,
+            "kind": "offer",
+            "goals": [
+              "anti_owner"
+            ],
+            "pending": [],
+            "refs": [
+              2
+            ],
+            "next": 6,
+            "tool": "DescribeResource",
+            "resource": "replicasets",
+            "match": "submit"
+          }
+        ],
+        "receipts": [
+          {
+            "step": 1,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M1"
+            ]
+          },
+          {
+            "step": 2,
+            "observed": true,
+            "witness": null,
+            "effect": "candidate_or_relation_change",
+            "changes": [],
+            "added": [
+              "M2"
+            ]
+          },
+          {
+            "step": 4,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M3"
+            ]
+          },
+          {
+            "step": 5,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          }
+        ],
+        "carry": []
+      }
+    },
+    {
+      "case": "boutique/service/6",
+      "arm": "native_baseline",
+      "status": "accept",
+      "metrics": {
+        "CA": 0,
+        "FA": 0,
+        "JRA": 0,
+        "MC": 0.5,
+        "EOC": 0.25,
+        "ECR": 0,
+        "EE": 0.2,
+        "steps": 11,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "tools": 10,
+      "calls": 12,
+      "tokens": 112805,
+      "debit": 133016,
+      "seconds": 343.06,
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetErrorLogs",
+        "GetResources/services",
+        "DescribeResource/service",
+        "CheckServiceConnectivity",
+        "GetAppYAML",
+        "other",
+        "SelectSymptom",
+        "GetResources/endpoints",
+        "GetResources/services",
+        "Submit"
+      ],
+      "ranks": [
+        {
+          "cause": "service_dns_resolution_failure",
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "kube_proxy_unavailable",
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "service_env_var_address_mismatch",
+          "CA": 0,
+          "FA": 1,
+          "JRA": 0
+        }
+      ],
+      "evidence": {
+        "hypothetical": true,
+        "opportunities": [
+          {
+            "request": 3,
+            "kind": "offer",
+            "goals": [
+              "coverage"
+            ],
+            "pending": [],
+            "refs": [
+              1,
+              2
+            ],
+            "next": 3,
+            "tool": "GetResources",
+            "resource": "deployments",
+            "match": "different"
+          },
+          {
+            "request": 5,
+            "kind": "offer",
+            "goals": [
+              "route_service"
+            ],
+            "pending": [],
+            "refs": [
+              3,
+              4
+            ],
+            "next": 5,
+            "tool": "DescribeResource",
+            "resource": "service",
+            "match": "exact"
+          },
+          {
+            "request": 6,
+            "kind": "offer",
+            "goals": [
+              "route_pod"
+            ],
+            "pending": [],
+            "refs": [
+              1,
+              3
+            ],
+            "next": 6,
+            "tool": "DescribeResource",
+            "resource": "pods",
+            "match": "different"
+          }
+        ],
+        "receipts": [
+          {
+            "step": 1,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 2,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 3,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M1"
+            ]
+          },
+          {
+            "step": 4,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M4"
+            ]
+          },
+          {
+            "step": 5,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 6,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 7,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 8,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 10,
+            "observed": false,
+            "witness": null,
+            "effect": "unavailable",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 11,
+            "observed": false,
+            "witness": null,
+            "effect": "unavailable",
+            "changes": [],
+            "added": []
+          }
+        ],
+        "carry": []
+      }
+    },
+    {
+      "case": "boutique/service/6",
+      "arm": "native_cdea",
+      "status": "accept",
+      "metrics": {
+        "CA": 0,
+        "FA": 0,
+        "JRA": 0,
+        "MC": 0.75,
+        "EOC": 0.25,
+        "ECR": 0,
+        "EE": 0.36363636363636365,
+        "steps": 12,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "tools": 11,
+      "calls": 13,
+      "tokens": 148695,
+      "debit": 190237,
+      "seconds": 579.89,
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetErrorLogs",
+        "GetResources/services",
+        "DescribeResource/service",
+        "SelectSymptom",
+        "GetAppYAML",
+        "GetAppYAML",
+        "CheckServiceConnectivity",
+        "GetErrorLogs",
+        "GetAppYAML",
+        "other",
+        "Submit"
+      ],
+      "ranks": [
+        {
+          "cause": "service_dns_resolution_failure",
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "service_env_var_address_mismatch",
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "cause": "node_network_packet_loss",
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "evidence": {
+        "hypothetical": false,
+        "opportunities": [
+          {
+            "request": 3,
+            "kind": "offer",
+            "goals": [
+              "coverage"
+            ],
+            "pending": [],
+            "refs": [
+              1,
+              2
+            ],
+            "next": 3,
+            "tool": "GetResources",
+            "resource": "deployments",
+            "match": "different"
+          },
+          {
+            "request": 5,
+            "kind": "offer",
+            "goals": [
+              "route_service"
+            ],
+            "pending": [],
+            "refs": [
+              3,
+              4
+            ],
+            "next": 5,
+            "tool": "DescribeResource",
+            "resource": "service",
+            "match": "exact"
+          },
+          {
+            "request": 6,
+            "kind": "offer",
+            "goals": [
+              "route_pod"
+            ],
+            "pending": [],
+            "refs": [
+              1,
+              3
+            ],
+            "next": 7,
+            "tool": "DescribeResource",
+            "resource": "pods",
+            "match": "different"
+          }
+        ],
+        "receipts": [
+          {
+            "step": 1,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 2,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 3,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M1"
+            ]
+          },
+          {
+            "step": 4,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M4"
+            ]
+          },
+          {
+            "step": 5,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 7,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 8,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M3"
+            ]
+          },
+          {
+            "step": 9,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 10,
+            "observed": false,
+            "witness": null,
+            "effect": "unavailable",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 11,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 12,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          }
+        ],
+        "carry": [
+          7
+        ]
+      }
+    },
+    {
+      "case": "boutique/admission/36",
+      "arm": "native_baseline",
+      "status": "accept",
+      "metrics": {
+        "CA": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 0.75,
+        "EOC": 0.75,
+        "ECR": 0,
+        "EE": 0.5,
+        "steps": 9,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "tools": 8,
+      "calls": 10,
+      "tokens": 79075,
+      "debit": 82893,
+      "seconds": 130.12,
+      "actions": [
+        "GetResources/pods",
+        "GetResources/services",
+        "GetAlerts",
+        "GetResources/pods",
+        "GetResources/endpoints",
+        "GetResources/deployments",
+        "DescribeResource/deployment",
+        "DescribeResource/replicaset",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "ranks": [
+        {
+          "cause": "namespace_pod_quota_exceeded",
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "cause": "deployment_zero_replicas",
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "service_selector_mismatch",
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "evidence": {
+        "hypothetical": true,
+        "opportunities": [
+          {
+            "request": 4,
+            "kind": "offer",
+            "goals": [
+              "coverage"
+            ],
+            "pending": [],
+            "refs": [
+              1,
+              3
+            ],
+            "next": 4,
+            "tool": "GetResources",
+            "resource": "deployments",
+            "match": "different"
+          },
+          {
+            "request": 7,
+            "kind": "offer",
+            "goals": [
+              "readiness"
+            ],
+            "pending": [],
+            "refs": [
+              6
+            ],
+            "next": 7,
+            "tool": "DescribeResource",
+            "resource": "deployments",
+            "match": "exact"
+          },
+          {
+            "request": 8,
+            "kind": "offer",
+            "goals": [
+              "rejection"
+            ],
+            "pending": [],
+            "refs": [
+              7
+            ],
+            "next": 8,
+            "tool": "DescribeResource",
+            "resource": "replicasets",
+            "match": "exact"
+          },
+          {
+            "request": 9,
+            "kind": "offer",
+            "goals": [
+              "independent_state"
+            ],
+            "pending": [],
+            "refs": [
+              7,
+              8
+            ],
+            "next": 10,
+            "tool": "GetResources",
+            "resource": "resourcequota",
+            "match": "submit"
+          }
+        ],
+        "receipts": [
+          {
+            "step": 1,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 2,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 3,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 4,
+            "observed": true,
+            "witness": null,
+            "effect": "candidate_or_relation_change",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 5,
+            "observed": true,
+            "witness": "empty_backend_row_only",
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M0"
+            ]
+          },
+          {
+            "step": 6,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M1"
+            ]
+          },
+          {
+            "step": 7,
+            "observed": true,
+            "witness": null,
+            "effect": "candidate_or_relation_change",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 8,
+            "observed": true,
+            "witness": "deployment_owner",
+            "effect": "receipt_bound_key_verdict",
+            "changes": [
+              "B=supported",
+              "B=supported",
+              "B=supported",
+              "B=supported",
+              "L=supported",
+              "M=supported",
+              "X=refuted",
+              "X=refuted",
+              "X=refuted"
+            ],
+            "added": [
+              "M2"
+            ]
+          }
+        ],
+        "carry": [
+          10
+        ]
+      }
+    },
+    {
+      "case": "boutique/admission/36",
+      "arm": "native_cdea",
+      "status": "accept",
+      "metrics": {
+        "CA": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 0.75,
+        "EOC": 0,
+        "ECR": 0,
+        "EE": 0.5714285714285714,
+        "steps": 8,
+        "RAR": 0,
+        "invalid_actions": 0
+      },
+      "tools": 7,
+      "calls": 9,
+      "tokens": 70199,
+      "debit": 73024,
+      "seconds": 101.57,
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetResources/services",
+        "GetResources/deployments",
+        "DescribeResource/deployment",
+        "DescribeResource/replicaset",
+        "SelectSymptom",
+        "GetResources/resourcequotas",
+        "Submit"
+      ],
+      "ranks": [
+        {
+          "cause": "namespace_pod_quota_exceeded",
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "cause": "deployment_zero_replicas",
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "cause": "namespace_service_quota_exceeded",
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "evidence": {
+        "hypothetical": false,
+        "opportunities": [
+          {
+            "request": 3,
+            "kind": "offer",
+            "goals": [
+              "coverage"
+            ],
+            "pending": [],
+            "refs": [
+              1,
+              2
+            ],
+            "next": 3,
+            "tool": "GetResources",
+            "resource": "deployments",
+            "match": "different"
+          },
+          {
+            "request": 5,
+            "kind": "offer",
+            "goals": [
+              "readiness"
+            ],
+            "pending": [],
+            "refs": [
+              4
+            ],
+            "next": 5,
+            "tool": "DescribeResource",
+            "resource": "deployments",
+            "match": "exact"
+          },
+          {
+            "request": 6,
+            "kind": "offer",
+            "goals": [
+              "rejection"
+            ],
+            "pending": [],
+            "refs": [
+              5
+            ],
+            "next": 6,
+            "tool": "DescribeResource",
+            "resource": "replicasets",
+            "match": "exact"
+          },
+          {
+            "request": 7,
+            "kind": "offer",
+            "goals": [
+              "independent_state"
+            ],
+            "pending": [
+              "service_impact"
+            ],
+            "refs": [
+              5,
+              6
+            ],
+            "next": 8,
+            "tool": "GetResources",
+            "resource": "resourcequota",
+            "match": "exact"
+          },
+          {
+            "request": 9,
+            "kind": "offer",
+            "goals": [
+              "service_impact"
+            ],
+            "pending": [],
+            "refs": [
+              5,
+              6
+            ],
+            "next": 9,
+            "tool": "GetResources",
+            "resource": "endpoints",
+            "match": "submit"
+          }
+        ],
+        "receipts": [
+          {
+            "step": 1,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 2,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 3,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 4,
+            "observed": true,
+            "witness": null,
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M1"
+            ]
+          },
+          {
+            "step": 5,
+            "observed": true,
+            "witness": null,
+            "effect": "candidate_or_relation_change",
+            "changes": [],
+            "added": []
+          },
+          {
+            "step": 6,
+            "observed": true,
+            "witness": "deployment_owner",
+            "effect": "receipt_bound_key_verdict",
+            "changes": [
+              "B=supported",
+              "B=supported",
+              "B=supported",
+              "B=supported",
+              "L=supported",
+              "M=supported",
+              "X=refuted",
+              "X=refuted",
+              "X=refuted"
+            ],
+            "added": [
+              "M2"
+            ]
+          },
+          {
+            "step": 8,
+            "observed": true,
+            "witness": "displayed_values_agree",
+            "effect": "no_tracked_diagnostic_effect",
+            "changes": [],
+            "added": [
+              "M3"
+            ]
+          }
+        ],
+        "carry": [
+          8
+        ]
+      }
+    }
+  ],
+  "provenance": {
+    "phase": 94,
+    "run": 52097581563,
+    "source": "a0afc5b762fe4f5abfb609fab4edc6623b34ab1e",
+    "launch": "2fb5b76ff01f40645430c9d4f75f465ca5af95a7",
+    "score_run": 52100822759,
+    "score_commit": "bbefa104d4132b482586ebb69b7dca33cd3b561c",
+    "batch": "d2ea03aba26cc636cffb477e565202a65b33890902cf4a8cca6647f2438819a2",
+    "archive_id": 17972397483,
+    "archive_digest": "sha256:28dfdc868d649cd7e475dafb3a3efdf71d411ed089fb0d1483a3294e96cb9839",
+    "scope": "exposed_development_only"
+  }
+}
