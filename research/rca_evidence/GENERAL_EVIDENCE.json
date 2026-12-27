@@ -1,0 +1,6652 @@
+{
+  "cases": 95,
+  "controls": [
+    {
+      "case": "service/2",
+      "channels": {
+        "DescribeResource": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetAppYAML": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetServiceDependencies": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        }
+      },
+      "literal": 1,
+      "targets": 1
+    },
+    {
+      "case": "service/6",
+      "channels": {
+        "DescribeResource": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetAppYAML": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetServiceDependencies": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        }
+      },
+      "literal": 1,
+      "targets": 1
+    },
+    {
+      "case": "service/10",
+      "channels": {
+        "DescribeResource": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetAppYAML": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetServiceDependencies": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        }
+      },
+      "literal": 0,
+      "targets": 1
+    },
+    {
+      "case": "service/17",
+      "channels": {
+        "DescribeResource": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetAppYAML": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetServiceDependencies": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        }
+      },
+      "literal": 0,
+      "targets": 1
+    },
+    {
+      "case": "service/25",
+      "channels": {
+        "DescribeResource": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetAppYAML": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetServiceDependencies": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        }
+      },
+      "literal": 0,
+      "targets": 1
+    },
+    {
+      "case": "service/33",
+      "channels": {
+        "DescribeResource": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetAppYAML": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetServiceDependencies": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        }
+      },
+      "literal": 0,
+      "targets": 1
+    },
+    {
+      "case": "service/41",
+      "channels": {
+        "DescribeResource": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetAppYAML": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetServiceDependencies": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        }
+      },
+      "literal": 0,
+      "targets": 1
+    },
+    {
+      "case": "service/49",
+      "channels": {
+        "DescribeResource": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetAppYAML": {
+          "gain": 1,
+          "queries": 1,
+          "usable": 1
+        },
+        "GetServiceDependencies": {
+          "gain": 0,
+          "queries": 1,
+          "usable": 1
+        }
+      },
+      "literal": 0,
+      "targets": 1
+    },
+    {
+      "case": "performance/24",
+      "channels": {
+        "DescribeResource": {
+          "gain": 0,
+          "queries": 8,
+          "usable": 8
+        },
+        "GetAppYAML": {
+          "gain": 0,
+          "queries": 8,
+          "usable": 8
+        },
+        "GetServiceDependencies": {
+          "gain": 0,
+          "queries": 8,
+          "usable": 8
+        }
+      },
+      "literal": 8,
+      "targets": 8
+    }
+  ],
+  "frozen_choices": "b4a4380bc7e29358ef5d0fc7d9c8564ca07dfc667f6dc1a47ce0ee264cfd9def",
+  "historical_cases": 96,
+  "inventory": {
+    "called_files": 23,
+    "decisions": {
+      "no_admissible_check": 365,
+      "no_new_receipt": 53,
+      "offer": 88,
+      "reuse": 25,
+      "unchanged": 108
+    },
+    "files": {
+      "cdea": {
+        "group": "common",
+        "traces": 0
+      },
+      "cdea_actions": {
+        "group": "common",
+        "traces": 139
+      },
+      "cdea_address_comparison": {
+        "group": "domain",
+        "traces": 6
+      },
+      "cdea_advisor": {
+        "group": "mixed",
+        "traces": 139
+      },
+      "cdea_backend_routes": {
+        "group": "domain",
+        "traces": 1
+      },
+      "cdea_binding_followup": {
+        "group": "common",
+        "traces": 0
+      },
+      "cdea_bound_source_identity": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_candidate_projection": {
+        "group": "common",
+        "traces": 0
+      },
+      "cdea_candidate_sets": {
+        "group": "mixed",
+        "traces": 139
+      },
+      "cdea_certificate_pairs": {
+        "group": "offline_or_paired",
+        "traces": 0
+      },
+      "cdea_comparison_inputs": {
+        "group": "mixed",
+        "traces": 0
+      },
+      "cdea_component_discovery": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_component_pairs": {
+        "group": "offline_or_paired",
+        "traces": 0
+      },
+      "cdea_conditional": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_context_matrix": {
+        "group": "common",
+        "traces": 0
+      },
+      "cdea_contrast": {
+        "group": "mixed",
+        "traces": 0
+      },
+      "cdea_creation_contrast": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_dependency_plan": {
+        "group": "mixed",
+        "traces": 0
+      },
+      "cdea_diagnostic_goals": {
+        "group": "mixed",
+        "traces": 139
+      },
+      "cdea_endpoint_discovery": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_entry_logs": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_event_delivery": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_filters": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_focused_progress": {
+        "group": "mixed",
+        "traces": 0
+      },
+      "cdea_gap_guidance": {
+        "group": "mixed",
+        "traces": 139
+      },
+      "cdea_integrated": {
+        "group": "mixed",
+        "traces": 139
+      },
+      "cdea_latency_contrast": {
+        "group": "domain",
+        "traces": 3
+      },
+      "cdea_log_roles": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_manifest_route": {
+        "group": "domain",
+        "traces": 1
+      },
+      "cdea_mechanism_context": {
+        "group": "mixed",
+        "traces": 0
+      },
+      "cdea_native_pairs": {
+        "group": "offline_or_paired",
+        "traces": 0
+      },
+      "cdea_node_probe": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_observation_goals": {
+        "group": "mixed",
+        "traces": 139
+      },
+      "cdea_observed_coverage": {
+        "group": "domain",
+        "traces": 26
+      },
+      "cdea_offer_pairs": {
+        "group": "offline_or_paired",
+        "traces": 0
+      },
+      "cdea_online_state": {
+        "group": "mixed",
+        "traces": 139
+      },
+      "cdea_placement_contrast": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_placement_controls": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_pod_views": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_prompt_context": {
+        "group": "common",
+        "traces": 0
+      },
+      "cdea_quality": {
+        "group": "common",
+        "traces": 0
+      },
+      "cdea_question_frontier": {
+        "group": "mixed",
+        "traces": 0
+      },
+      "cdea_quiet_placement": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_ranking_ablation": {
+        "group": "offline_or_paired",
+        "traces": 0
+      },
+      "cdea_resource_contrast": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_route_comparison": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_route_continuation": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_route_inventory": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_scope_comparison": {
+        "group": "mixed",
+        "traces": 0
+      },
+      "cdea_scoped_checks": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_selector_context": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_selector_continuation": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_service_parameters": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_source_effect_contrast": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_stagnation": {
+        "group": "mixed",
+        "traces": 139
+      },
+      "cdea_static_contrast": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_topology": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_workload_checks": {
+        "group": "domain",
+        "traces": 139
+      },
+      "cdea_workload_discovery": {
+        "group": "domain",
+        "traces": 0
+      },
+      "cdea_workload_pairs": {
+        "group": "offline_or_paired",
+        "traces": 0
+      }
+    },
+    "groups": {
+      "common": 7,
+      "domain": 32,
+      "mixed": 15,
+      "offline_or_paired": 6
+    },
+    "prefix_tools": 639
+  },
+  "rows": [
+    {
+      "arms": {
+        "attention": [
+          15,
+          2
+        ],
+        "deficit": [
+          2,
+          2
+        ],
+        "selective": [
+          2,
+          2
+        ],
+        "shortage_only": [
+          2,
+          2
+        ],
+        "uniform": [
+          15,
+          2
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 2,
+      "returned": 15,
+      "trace": 1
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          2
+        ],
+        "deficit": [
+          2,
+          2
+        ],
+        "selective": [
+          2,
+          2
+        ],
+        "shortage_only": [
+          2,
+          2
+        ],
+        "uniform": [
+          15,
+          2
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 2,
+      "returned": 15,
+      "trace": 2
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 3
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 4
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 5
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 6
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 7
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 8
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 9
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 10
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 11
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 12
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 13
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 14
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 15
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 16
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 17
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 18
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 19
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 20
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 21
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 22
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 23
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 24
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 25
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 26
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 27
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          1,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          1,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": false,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 27
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 28
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 29
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 29
+    },
+    {
+      "arms": {
+        "attention": [
+          2,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          2,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 5,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 29
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 30
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 30
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 31
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 32
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 32
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 32
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 33
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 34
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 35
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 36
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 37
+    },
+    {
+      "arms": {
+        "attention": [
+          2,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          2,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 4,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": false,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 37
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 38
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 39
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 40
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 41
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 42
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 43
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 44
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 45
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 46
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 47
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 48
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 49
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 50
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 51
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 52
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 53
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          1,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          1,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": false,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 53
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 54
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 55
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 56
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 57
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 58
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 59
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 60
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 61
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 62
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 62
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 63
+    },
+    {
+      "arms": {
+        "attention": [
+          1,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 4,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 63
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 64
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 65
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 67
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 68
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 69
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 70
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 71
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 72
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 73
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 74
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 75
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 76
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 77
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 77
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 78
+    },
+    {
+      "arms": {
+        "attention": [
+          2,
+          0
+        ],
+        "deficit": [
+          1,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          1,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 12,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 78
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 79
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 79
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 81
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 82
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 83
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          11,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 84
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          11,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 85
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 86
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 87
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 88
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 89
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 90
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 91
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 92
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 93
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 94
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 94
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 95
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 95
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 96
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 97
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 98
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 100
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 101
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          11,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 102
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          11,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 103
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 104
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 105
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 106
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 107
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 108
+    },
+    {
+      "arms": {
+        "attention": [
+          1,
+          0
+        ],
+        "deficit": [
+          1,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          1,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 5,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 108
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 109
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 110
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 111
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 111
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 112
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 112
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 113
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 114
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 115
+    },
+    {
+      "arms": {
+        "attention": [
+          1,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 4,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 115
+    },
+    {
+      "arms": {
+        "attention": [
+          1,
+          0
+        ],
+        "deficit": [
+          1,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          1,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 5,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": false,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 115
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 116
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          11,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 117
+    },
+    {
+      "arms": {
+        "attention": [
+          3,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          3,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 4,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 117
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 118
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          11,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 119
+    },
+    {
+      "arms": {
+        "attention": [
+          1,
+          0
+        ],
+        "deficit": [
+          12,
+          1
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          1
+        ]
+      },
+      "at": 4,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 1,
+      "returned": 12,
+      "trace": 119
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 120
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 120
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          1,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          1,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": false,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 120
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 121
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 121
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 122
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 2,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 122
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          11,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 123
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 124
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 125
+    },
+    {
+      "arms": {
+        "attention": [
+          1,
+          0
+        ],
+        "deficit": [
+          12,
+          1
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          1
+        ]
+      },
+      "at": 4,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 1,
+      "returned": 12,
+      "trace": 125
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 126
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 127
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 128
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 129
+    },
+    {
+      "arms": {
+        "attention": [
+          2,
+          0
+        ],
+        "deficit": [
+          1,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          1,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 12,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": false,
+      "kind": "deployments",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 129
+    },
+    {
+      "arms": {
+        "attention": [
+          15,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          15,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 15,
+      "positive": 1,
+      "returned": 15,
+      "trace": 130
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 131
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 131
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 132
+    },
+    {
+      "arms": {
+        "attention": [
+          10,
+          0
+        ],
+        "deficit": [
+          10,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          10,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 10,
+      "positive": 0,
+      "returned": 10,
+      "trace": 133
+    },
+    {
+      "arms": {
+        "attention": [
+          1,
+          0
+        ],
+        "deficit": [
+          12,
+          0
+        ],
+        "selective": [
+          1,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          0
+        ]
+      },
+      "at": 4,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "services",
+      "options": 12,
+      "positive": 0,
+      "returned": 12,
+      "trace": 133
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          11,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 134
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 135
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 136
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          0
+        ],
+        "deficit": [
+          11,
+          0
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          11,
+          0
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "pods",
+      "options": 11,
+      "positive": 0,
+      "returned": 11,
+      "trace": 137
+    },
+    {
+      "arms": {
+        "attention": [
+          12,
+          1
+        ],
+        "deficit": [
+          12,
+          1
+        ],
+        "selective": [
+          0,
+          0
+        ],
+        "shortage_only": [
+          0,
+          0
+        ],
+        "uniform": [
+          12,
+          1
+        ]
+      },
+      "at": 3,
+      "direct_overlap": 0,
+      "extra_milestone": 0,
+      "future_overlap": 0,
+      "historical_next_hit": false,
+      "kind": "services",
+      "options": 12,
+      "positive": 1,
+      "returned": 12,
+      "trace": 137
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 138
+    },
+    {
+      "arms": {
+        "attention": [
+          11,
+          1
+        ],
+        "deficit": [
+          1,
+          1
+        ],
+        "selective": [
+          1,
+          1
+        ],
+        "shortage_only": [
+          1,
+          1
+        ],
+        "uniform": [
+          11,
+          1
+        ]
+      },
+      "at": 1,
+      "direct_overlap": 1,
+      "extra_milestone": 0,
+      "future_overlap": 1,
+      "historical_next_hit": true,
+      "kind": "pods",
+      "options": 11,
+      "positive": 1,
+      "returned": 11,
+      "trace": 139
+    }
+  ],
+  "signals": {
+    "binding": {
+      "exact_receipt": 137,
+      "path_query_only": 2
+    },
+    "original_path_only": {
+      "mechanism_literal": 0,
+      "n": 6,
+      "named": 6,
+      "previous_literal": 6,
+      "reason_field": 18,
+      "structured_proposal": 0,
+      "symptom": 3,
+      "symptom_attempts": 3,
+      "tools": 18
+    },
+    "steps": {
+      "mechanism_literal": 32,
+      "named": 334,
+      "previous_literal": 282,
+      "reason_field": 576,
+      "review": 1,
+      "structured_proposal": 0,
+      "symptom": 87,
+      "symptom_attempts": 88,
+      "tools": 639
+    },
+    "traces": {
+      "mechanism_literal": 24,
+      "named": 138,
+      "previous_literal": 136,
+      "reason_field": 139,
+      "review": 1,
+      "symptom": 87,
+      "symptom_attempts": 87,
+      "tools": 139
+    },
+    "traces_by_family": {
+      "admission": 21,
+      "codedefect": 9,
+      "infrastructure": 4,
+      "runtime": 14,
+      "scheduling": 70,
+      "service": 12,
+      "startup": 9
+    }
+  },
+  "totals": {
+    "all": {
+      "attention_hit": 9.25909,
+      "attention_reads": 167,
+      "attention_tie": 160,
+      "deficit_hit": 96.97727,
+      "deficit_reads": 167,
+      "deficit_tie": 66,
+      "historical_next_hit": 119,
+      "historical_next_present": 164,
+      "multiple": 167,
+      "new_object": 5,
+      "novel": 0,
+      "options": 1901,
+      "positive_options": 109,
+      "returned": 1901,
+      "same_later": 99,
+      "same_next": 96,
+      "selective_hit": 96.0,
+      "selective_later_same": 100.5,
+      "selective_native_gain": 100,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 97.5,
+      "selective_only_native": 6.0,
+      "selective_only_probe": 2.0,
+      "selective_reads": 111,
+      "selective_tie": 5,
+      "shortage_only_hit": 96.0,
+      "shortage_only_later_same": 100.0,
+      "shortage_only_native_gain": 94,
+      "shortage_only_new_milestone": 0.0,
+      "shortage_only_next_same": 97.0,
+      "shortage_only_only_native": 0.0,
+      "shortage_only_only_probe": 2.0,
+      "shortage_only_reads": 103,
+      "shortage_only_tie": 2,
+      "uniform_hit": 9.42576,
+      "uniform_reads": 167,
+      "uniform_tie": 167,
+      "unique": 106,
+      "v3_extra": 0,
+      "v3_increment": 5,
+      "v3_observed": 15,
+      "v3_offers": 15,
+      "windows": 167,
+      "with_hit": 107
+    },
+    "deployments": {
+      "attention_hit": 0.45455,
+      "attention_reads": 14,
+      "attention_tie": 12,
+      "deficit_hit": 5.0,
+      "deficit_reads": 14,
+      "deficit_tie": 2,
+      "historical_next_hit": 6,
+      "historical_next_present": 12,
+      "multiple": 14,
+      "new_object": 0,
+      "novel": 0,
+      "options": 154,
+      "positive_options": 5,
+      "returned": 154,
+      "same_later": 10,
+      "same_next": 9,
+      "selective_hit": 5.0,
+      "selective_later_same": 10.0,
+      "selective_native_gain": 5,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 9.0,
+      "selective_only_native": 0.0,
+      "selective_only_probe": 0.0,
+      "selective_reads": 12,
+      "selective_tie": 0,
+      "shortage_only_hit": 5.0,
+      "shortage_only_later_same": 10.0,
+      "shortage_only_native_gain": 5,
+      "shortage_only_new_milestone": 0.0,
+      "shortage_only_next_same": 9.0,
+      "shortage_only_only_native": 0.0,
+      "shortage_only_only_probe": 0.0,
+      "shortage_only_reads": 12,
+      "shortage_only_tie": 0,
+      "uniform_hit": 0.45455,
+      "uniform_reads": 14,
+      "uniform_tie": 14,
+      "unique": 12,
+      "v3_extra": 0,
+      "v3_increment": 5,
+      "v3_observed": 12,
+      "v3_offers": 12,
+      "windows": 14,
+      "with_hit": 5
+    },
+    "family_admission": {
+      "attention_hit": 0.45455,
+      "attention_reads": 40,
+      "attention_tie": 36,
+      "deficit_hit": 5.0,
+      "deficit_reads": 40,
+      "deficit_tie": 29,
+      "historical_next_hit": 17,
+      "historical_next_present": 38,
+      "multiple": 40,
+      "new_object": 0,
+      "novel": 0,
+      "options": 427,
+      "positive_options": 5,
+      "returned": 427,
+      "same_later": 10,
+      "same_next": 9,
+      "selective_hit": 5.0,
+      "selective_later_same": 10.0,
+      "selective_native_gain": 8,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 9.0,
+      "selective_only_native": 3.0,
+      "selective_only_probe": 0.0,
+      "selective_reads": 14,
+      "selective_tie": 0,
+      "shortage_only_hit": 5.0,
+      "shortage_only_later_same": 10.0,
+      "shortage_only_native_gain": 5,
+      "shortage_only_new_milestone": 0.0,
+      "shortage_only_next_same": 9.0,
+      "shortage_only_only_native": 0.0,
+      "shortage_only_only_probe": 0.0,
+      "shortage_only_reads": 11,
+      "shortage_only_tie": 0,
+      "uniform_hit": 0.45455,
+      "uniform_reads": 40,
+      "uniform_tie": 40,
+      "unique": 14,
+      "v3_extra": 0,
+      "v3_increment": 5,
+      "v3_observed": 11,
+      "v3_offers": 11,
+      "windows": 40,
+      "with_hit": 5
+    },
+    "family_codedefect": {
+      "attention_hit": 0.0,
+      "attention_reads": 6,
+      "attention_tie": 6,
+      "deficit_hit": 0.0,
+      "deficit_reads": 6,
+      "deficit_tie": 6,
+      "historical_next_hit": 5,
+      "historical_next_present": 6,
+      "multiple": 6,
+      "new_object": 0,
+      "options": 66,
+      "positive_options": 0,
+      "returned": 66,
+      "selective_hit": 0.0,
+      "selective_reads": 0,
+      "selective_tie": 0,
+      "shortage_only_hit": 0.0,
+      "shortage_only_reads": 0,
+      "shortage_only_tie": 0,
+      "uniform_hit": 0.0,
+      "uniform_reads": 6,
+      "uniform_tie": 6,
+      "windows": 6,
+      "with_hit": 0
+    },
+    "family_infrastructure": {
+      "attention_hit": 0.36364,
+      "attention_reads": 4,
+      "attention_tie": 4,
+      "deficit_hit": 4.0,
+      "deficit_reads": 4,
+      "deficit_tie": 0,
+      "historical_next_hit": 4,
+      "historical_next_present": 4,
+      "multiple": 4,
+      "new_object": 0,
+      "novel": 0,
+      "options": 44,
+      "positive_options": 4,
+      "returned": 44,
+      "same_later": 4,
+      "same_next": 4,
+      "selective_hit": 4.0,
+      "selective_later_same": 4.0,
+      "selective_native_gain": 4,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 4.0,
+      "selective_only_native": 0.0,
+      "selective_only_probe": 0,
+      "selective_reads": 4,
+      "selective_tie": 0,
+      "shortage_only_hit": 4.0,
+      "shortage_only_later_same": 4.0,
+      "shortage_only_native_gain": 4,
+      "shortage_only_new_milestone": 0.0,
+      "shortage_only_next_same": 4.0,
+      "shortage_only_only_native": 0.0,
+      "shortage_only_only_probe": 0,
+      "shortage_only_reads": 4,
+      "shortage_only_tie": 0,
+      "uniform_hit": 0.36364,
+      "uniform_reads": 4,
+      "uniform_tie": 4,
+      "unique": 4,
+      "windows": 4,
+      "with_hit": 4
+    },
+    "family_runtime": {
+      "attention_hit": 1.27273,
+      "attention_reads": 14,
+      "attention_tie": 14,
+      "deficit_hit": 8.54545,
+      "deficit_reads": 14,
+      "deficit_tie": 6,
+      "historical_next_hit": 9,
+      "historical_next_present": 14,
+      "multiple": 14,
+      "new_object": 0,
+      "novel": 0,
+      "options": 154,
+      "positive_options": 14,
+      "returned": 154,
+      "same_later": 8,
+      "same_next": 6,
+      "selective_hit": 8.0,
+      "selective_later_same": 8.0,
+      "selective_native_gain": 6,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 6.0,
+      "selective_only_native": 0.0,
+      "selective_only_probe": 2.0,
+      "selective_reads": 8,
+      "selective_tie": 0,
+      "shortage_only_hit": 8.0,
+      "shortage_only_later_same": 8.0,
+      "shortage_only_native_gain": 6,
+      "shortage_only_new_milestone": 0.0,
+      "shortage_only_next_same": 6.0,
+      "shortage_only_only_native": 0.0,
+      "shortage_only_only_probe": 2.0,
+      "shortage_only_reads": 8,
+      "shortage_only_tie": 0,
+      "uniform_hit": 1.27273,
+      "uniform_reads": 14,
+      "uniform_tie": 14,
+      "unique": 8,
+      "windows": 14,
+      "with_hit": 14
+    },
+    "family_scheduling": {
+      "attention_hit": 6.08485,
+      "attention_reads": 71,
+      "attention_tie": 70,
+      "deficit_hit": 70.0,
+      "deficit_reads": 71,
+      "deficit_tie": 2,
+      "historical_next_hit": 70,
+      "historical_next_present": 70,
+      "multiple": 71,
+      "new_object": 2,
+      "novel": 0,
+      "options": 849,
+      "positive_options": 72,
+      "returned": 849,
+      "same_later": 68,
+      "same_next": 68,
+      "selective_hit": 70.0,
+      "selective_later_same": 69.0,
+      "selective_native_gain": 70,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 69.0,
+      "selective_only_native": 0.0,
+      "selective_only_probe": 0.0,
+      "selective_reads": 71,
+      "selective_tie": 2,
+      "shortage_only_hit": 70.0,
+      "shortage_only_later_same": 69.0,
+      "shortage_only_native_gain": 70,
+      "shortage_only_new_milestone": 0.0,
+      "shortage_only_next_same": 69.0,
+      "shortage_only_only_native": 0.0,
+      "shortage_only_only_probe": 0.0,
+      "shortage_only_reads": 71,
+      "shortage_only_tie": 2,
+      "uniform_hit": 6.08485,
+      "uniform_reads": 71,
+      "uniform_tie": 71,
+      "unique": 69,
+      "v3_extra": 0,
+      "v3_increment": 0,
+      "v3_observed": 1,
+      "v3_offers": 1,
+      "windows": 71,
+      "with_hit": 70
+    },
+    "family_service": {
+      "attention_hit": 0.26515,
+      "attention_reads": 23,
+      "attention_tie": 21,
+      "deficit_hit": 0.43182,
+      "deficit_reads": 23,
+      "deficit_tie": 23,
+      "historical_next_hit": 5,
+      "historical_next_present": 23,
+      "multiple": 23,
+      "new_object": 3,
+      "novel": 0,
+      "options": 262,
+      "positive_options": 5,
+      "returned": 262,
+      "same_later": 0,
+      "same_next": 0,
+      "selective_hit": 0.0,
+      "selective_later_same": 0.5,
+      "selective_native_gain": 3,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 0.5,
+      "selective_only_native": 3.0,
+      "selective_only_probe": 0.0,
+      "selective_reads": 5,
+      "selective_tie": 3,
+      "shortage_only_hit": 0.0,
+      "shortage_only_reads": 0,
+      "shortage_only_tie": 0,
+      "uniform_hit": 0.43182,
+      "uniform_reads": 23,
+      "uniform_tie": 23,
+      "unique": 2,
+      "v3_extra": 0,
+      "v3_increment": 0,
+      "v3_observed": 3,
+      "v3_offers": 3,
+      "windows": 23,
+      "with_hit": 5
+    },
+    "family_startup": {
+      "attention_hit": 0.81818,
+      "attention_reads": 9,
+      "attention_tie": 9,
+      "deficit_hit": 9.0,
+      "deficit_reads": 9,
+      "deficit_tie": 0,
+      "historical_next_hit": 9,
+      "historical_next_present": 9,
+      "multiple": 9,
+      "new_object": 0,
+      "novel": 0,
+      "options": 99,
+      "positive_options": 9,
+      "returned": 99,
+      "same_later": 9,
+      "same_next": 9,
+      "selective_hit": 9.0,
+      "selective_later_same": 9.0,
+      "selective_native_gain": 9,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 9.0,
+      "selective_only_native": 0.0,
+      "selective_only_probe": 0,
+      "selective_reads": 9,
+      "selective_tie": 0,
+      "shortage_only_hit": 9.0,
+      "shortage_only_later_same": 9.0,
+      "shortage_only_native_gain": 9,
+      "shortage_only_new_milestone": 0.0,
+      "shortage_only_next_same": 9.0,
+      "shortage_only_only_native": 0.0,
+      "shortage_only_only_probe": 0,
+      "shortage_only_reads": 9,
+      "shortage_only_tie": 0,
+      "uniform_hit": 0.81818,
+      "uniform_reads": 9,
+      "uniform_tie": 9,
+      "unique": 9,
+      "windows": 9,
+      "with_hit": 9
+    },
+    "pods": {
+      "attention_hit": 8.72121,
+      "attention_reads": 136,
+      "attention_tie": 136,
+      "deficit_hit": 91.72727,
+      "deficit_reads": 136,
+      "deficit_tie": 47,
+      "historical_next_hit": 103,
+      "historical_next_present": 135,
+      "multiple": 136,
+      "new_object": 4,
+      "novel": 0,
+      "options": 1543,
+      "positive_options": 101,
+      "returned": 1543,
+      "same_later": 89,
+      "same_next": 87,
+      "selective_hit": 91.0,
+      "selective_later_same": 90.0,
+      "selective_native_gain": 89,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 88.0,
+      "selective_only_native": 0.0,
+      "selective_only_probe": 2.0,
+      "selective_reads": 91,
+      "selective_tie": 2,
+      "shortage_only_hit": 91.0,
+      "shortage_only_later_same": 90.0,
+      "shortage_only_native_gain": 89,
+      "shortage_only_new_milestone": 0.0,
+      "shortage_only_next_same": 88.0,
+      "shortage_only_only_native": 0.0,
+      "shortage_only_only_probe": 2.0,
+      "shortage_only_reads": 91,
+      "shortage_only_tie": 2,
+      "uniform_hit": 8.72121,
+      "uniform_reads": 136,
+      "uniform_tie": 136,
+      "unique": 89,
+      "windows": 136,
+      "with_hit": 99
+    },
+    "services": {
+      "attention_hit": 0.08333,
+      "attention_reads": 17,
+      "attention_tie": 12,
+      "deficit_hit": 0.25,
+      "deficit_reads": 17,
+      "deficit_tie": 17,
+      "historical_next_hit": 10,
+      "historical_next_present": 17,
+      "multiple": 17,
+      "new_object": 1,
+      "novel": 0,
+      "options": 204,
+      "positive_options": 3,
+      "returned": 204,
+      "same_later": 0,
+      "same_next": 0,
+      "selective_hit": 0.0,
+      "selective_later_same": 0.5,
+      "selective_native_gain": 6,
+      "selective_new_milestone": 0.0,
+      "selective_next_same": 0.5,
+      "selective_only_native": 6.0,
+      "selective_only_probe": 0.0,
+      "selective_reads": 8,
+      "selective_tie": 3,
+      "shortage_only_hit": 0.0,
+      "shortage_only_reads": 0,
+      "shortage_only_tie": 0,
+      "uniform_hit": 0.25,
+      "uniform_reads": 17,
+      "uniform_tie": 17,
+      "unique": 5,
+      "v3_extra": 0,
+      "v3_increment": 0,
+      "v3_observed": 3,
+      "v3_offers": 3,
+      "windows": 17,
+      "with_hit": 3
+    }
+  },
+  "traces": 136
+}
