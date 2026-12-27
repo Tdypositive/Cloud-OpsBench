@@ -52,7 +52,7 @@ def request_id(run,pid,index,slot,study,prompt,arm):
 
 
 def check_run(out, home, pid, run, *, phase=79):
-    need(phase in (79, 81), "Unexpected native study")
+    need(phase in (79, 81, 94), "Unexpected native study")
     def read(key):
         return n.read(home/(key+".json"))
     act,opening,doc=map(read,("activation","opening","journal"))
@@ -64,6 +64,7 @@ def check_run(out, home, pid, run, *, phase=79):
          and plan["study"]==study and study["plan_id"]==a["study_id"]
          and study["shared_output_protocol"] and bool(study.get("quiet_placement"))==(phase==79)
          and bool(study.get("gap_guidance"))==(phase==81)
+         and bool(study.get("evidence_guidance"))==(phase==94)
          and not study.get("retain_after_symptom") and not study["qwen"],"Study mismatch")
     limit,seq,slots=native_spec(n,n.ROOT,study)
     need(slots==a["slots"] and len(slots)==a["calls"]==320,"Assignment mismatch")

@@ -1,0 +1,40 @@
+name: Phase 94 paired worker and scoring rehearsal (offline)
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-event94-dry.yml']
+permissions:
+  contents: read
+jobs:
+  dry:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.run_attempt == 1 && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: report
+          persist-credentials: false
+          sparse-checkout: |
+            research/rca_evidence/audits
+            research/rca_evidence/preflight
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: frozen
+          ref: 'a0afc5b762fe4f5abfb609fab4edc6623b34ab1e'
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Exercise all native workers with archived responses and an in-memory journal
+        working-directory: frozen
+        run: |
+          set -euo pipefail
+          src=$PWD/research/rca_evidence
+          aux=$GITHUB_WORKSPACE/report/research/rca_evidence
+          python -m pip install -q -r "$src/runtime/requirements.txt" Pygments==2.19.2
+          export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD:$src/runtime:$src/accounting:$RUNNER_TEMP/check94:$src/audits"
+          mkdir "$RUNNER_TEMP/check94"
+          cp "$aux/audits/quiet_native79_score.py" "$aux/audits/integrated94_score.py" "$RUNNER_TEMP/check94/"
+          python -m unittest test_gap_native81 test_quiet_native79 test_integrated93
+          python "$aux/preflight/integrated94.py"
