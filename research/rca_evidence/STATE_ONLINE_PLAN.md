@@ -1,6 +1,6 @@
 # 第 100.3 阶段 · 完整在线配对诊断
 
-[总计划](STATE_GUIDANCE_PLAN.md) · [固定前缀结果](STATE_PANEL_RESULTS.md) · [离线演练](preflight/state_online.py) · [核验与评分](audits/state_online_score.py)
+[首批结果](STATE_ONLINE_RESULTS.md) · [总计划](STATE_GUIDANCE_PLAN.md) · [固定前缀结果](STATE_PANEL_RESULTS.md) · [离线演练](preflight/state_online.py) · [核验与评分](audits/state_online_score.py)
 
 2026-12-28 冻结开发集方案。真实执行须有独立单批授权、模拟通过、登记和账本预检通过。此文档本身不授予额度。
 

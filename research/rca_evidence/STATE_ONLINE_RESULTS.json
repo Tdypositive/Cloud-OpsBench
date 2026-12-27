@@ -1,0 +1,1832 @@
+{
+  "account": {
+    "bound_complete": 59,
+    "charged": 511793,
+    "held": 0,
+    "outside_completed": [],
+    "peak_with_inflight": 1882626,
+    "reserved": 59,
+    "settled": 59
+  },
+  "analysis": {
+    "cases": {
+      "boutique/admission/19": 0,
+      "boutique/admission/36": 0,
+      "boutique/scheduling/11": 0,
+      "boutique/scheduling/158": 0
+    },
+    "family": {
+      "admission": {
+        "difference": 0,
+        "exact_p": 1,
+        "gain": 0,
+        "leave_one_out": [
+          0,
+          0
+        ],
+        "loss": 0,
+        "n": 2
+      },
+      "scheduling": {
+        "difference": 0,
+        "exact_p": 1,
+        "gain": 0,
+        "leave_one_out": [
+          0,
+          0
+        ],
+        "loss": 0,
+        "n": 2
+      }
+    },
+    "groups": {
+      "A": {
+        "added": 12,
+        "calls": 31,
+        "chars": 0,
+        "correct": 4,
+        "debit": 275122,
+        "delivered": 0,
+        "finished": 4,
+        "matched": 5,
+        "offered": 11,
+        "output": 22755,
+        "prompt": 232804,
+        "reasoning": 19563,
+        "repeated": 0,
+        "seconds": 476.71,
+        "steps": 31,
+        "submitted": 4,
+        "tokens": 255559,
+        "tools": 23,
+        "verified": 4,
+        "visible": 23,
+        "with_next": 23,
+        "with_summary": 0
+      },
+      "B": {
+        "added": 12,
+        "calls": 28,
+        "chars": 4329,
+        "correct": 4,
+        "debit": 236671,
+        "delivered": 12,
+        "finished": 4,
+        "matched": 7,
+        "offered": 13,
+        "output": 19230,
+        "prompt": 201130,
+        "reasoning": 16311,
+        "repeated": 0,
+        "seconds": 413.32,
+        "steps": 28,
+        "submitted": 4,
+        "tokens": 220360,
+        "tools": 19,
+        "verified": 4,
+        "visible": 19,
+        "with_next": 19,
+        "with_summary": 4
+      }
+    },
+    "planned": {
+      "difference": 0,
+      "exact_p": 1,
+      "gain": 0,
+      "leave_one_out": [
+        0,
+        0
+      ],
+      "loss": 0,
+      "n": 4
+    },
+    "submitted": {
+      "difference": 0,
+      "exact_p": 1,
+      "gain": 0,
+      "leave_one_out": [
+        0,
+        0
+      ],
+      "loss": 0,
+      "n": 4
+    }
+  },
+  "common": {
+    "native_baseline": {
+      "CA": 1,
+      "ECR": 0.5,
+      "EE": 0.691468253968254,
+      "EOC": 0.6875,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 0.875,
+      "RAR": 0,
+      "invalid_actions": 0,
+      "steps": 6.75
+    },
+    "native_cdea": {
+      "CA": 1,
+      "ECR": 0.5,
+      "EE": 0.8095238095238095,
+      "EOC": 0.5,
+      "FA": 1,
+      "JRA": 1,
+      "MC": 0.875,
+      "RAR": 0,
+      "invalid_actions": 0,
+      "steps": 5.75
+    }
+  },
+  "complete": 8,
+  "pairs": {
+    "boutique/admission/19": {
+      "first_action": 3,
+      "first_non_submit_action": 3,
+      "first_prompt": 2,
+      "first_summary": 3,
+      "first_text": 1,
+      "first_tool_args": 3,
+      "first_tool_receipt": 3,
+      "same_input_without_first_summary": false,
+      "same_mechanism": true,
+      "same_object": true
+    },
+    "boutique/admission/36": {
+      "first_action": 2,
+      "first_non_submit_action": 2,
+      "first_prompt": 2,
+      "first_summary": 4,
+      "first_text": 1,
+      "first_tool_args": 2,
+      "first_tool_receipt": 2,
+      "same_input_without_first_summary": false,
+      "same_mechanism": true,
+      "same_object": true
+    },
+    "boutique/scheduling/11": {
+      "first_action": 5,
+      "first_non_submit_action": null,
+      "first_prompt": 2,
+      "first_summary": 4,
+      "first_text": 1,
+      "first_tool_args": null,
+      "first_tool_receipt": null,
+      "same_input_without_first_summary": false,
+      "same_mechanism": true,
+      "same_object": true
+    },
+    "boutique/scheduling/158": {
+      "first_action": 2,
+      "first_non_submit_action": 2,
+      "first_prompt": 2,
+      "first_summary": 4,
+      "first_text": 1,
+      "first_tool_args": 4,
+      "first_tool_receipt": 4,
+      "same_input_without_first_summary": false,
+      "same_mechanism": true,
+      "same_object": true
+    }
+  },
+  "phase": "100.3",
+  "plan": "50ee63d61587d3968765f9dd3ec5d4cbeea5ea84cbb38e7a3640217099455d6d",
+  "planned": 8,
+  "rows": [
+    {
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetResources/services",
+        "GetClusterConfiguration",
+        "GetErrorLogs",
+        "DescribeResource/service",
+        "GetResources/deployments",
+        "DescribeResource/deployment",
+        "DescribeResource/replicaset",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "calls": 11,
+      "case": "boutique/admission/36",
+      "debit": 101565,
+      "evidence": [
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 1,
+          "v3": "initial",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 2,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            1,
+            2
+          ],
+          "repeated": false,
+          "request": 3,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 4,
+          "v3": "unchanged",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "milestone": "M0",
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 5,
+          "v3": "unchanged",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 6,
+          "v3": "unchanged",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "milestone": "M1",
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 7,
+          "v3": "unchanged",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": true,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            7
+          ],
+          "repeated": false,
+          "request": 8,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": true,
+          "milestone": "M2",
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            8
+          ],
+          "repeated": false,
+          "request": 9,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "bm": 1,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "L",
+              "unknown",
+              "supported"
+            ],
+            [
+              "M",
+              "unknown",
+              "supported"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ]
+          ],
+          "matched": false,
+          "offered": true,
+          "reason": "verdict",
+          "refs": [
+            8,
+            9
+          ],
+          "repeated": false,
+          "request": 10,
+          "v3": "offer"
+        },
+        {
+          "bm": 1,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": true,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 11,
+          "v3": "carry"
+        }
+      ],
+      "metrics": {
+        "CA": 1,
+        "ECR": 0,
+        "EE": 0.4444444444444444,
+        "EOC": 0.75,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 0.75,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 10
+      },
+      "output": 7366,
+      "prompt": 87847,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "cause": "namespace_pod_quota_exceeded"
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "deployment_zero_replicas"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "namespace_service_quota_exceeded"
+        }
+      ],
+      "reasoning": 6352,
+      "seconds": 164.53,
+      "status": "accept",
+      "steps": 11,
+      "tokens": 95213,
+      "tools": 9
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "GetResources/services",
+        "GetAlerts",
+        "SelectSymptom",
+        "GetResources/deployments",
+        "DescribeResource/deployment",
+        "DescribeResource/replicaset",
+        "SelectSymptom",
+        "GetResources/resourcequotas",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "calls": 10,
+      "case": "boutique/admission/36",
+      "debit": 90372,
+      "evidence": [
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 1,
+          "v3": "initial",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 2,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 3,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "bm": 0,
+          "candidates": 0,
+          "chars": 230,
+          "delivered": true,
+          "delta": [],
+          "matched": false,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            1,
+            3
+          ],
+          "repeated": false,
+          "request": 4,
+          "v3": "offer"
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": true,
+          "milestone": "M1",
+          "offered": true,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 5,
+          "v3": "carry",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 178,
+          "delivered": true,
+          "delta": [],
+          "matched": true,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            5
+          ],
+          "repeated": false,
+          "request": 6,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 4,
+          "chars": 323,
+          "delivered": true,
+          "delta": [],
+          "matched": true,
+          "milestone": "M2",
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            6
+          ],
+          "repeated": false,
+          "request": 7,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "bm": 1,
+          "candidates": 4,
+          "chars": 753,
+          "delivered": true,
+          "delta": [
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "L",
+              "unknown",
+              "supported"
+            ],
+            [
+              "M",
+              "unknown",
+              "supported"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ]
+          ],
+          "matched": false,
+          "offered": true,
+          "reason": "verdict",
+          "refs": [
+            6,
+            7
+          ],
+          "repeated": false,
+          "request": 8,
+          "v3": "offer"
+        },
+        {
+          "added": 1,
+          "bm": 1,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": true,
+          "milestone": "M3",
+          "offered": true,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 9,
+          "v3": "carry",
+          "visible_next": true
+        },
+        {
+          "bm": 1,
+          "candidates": 4,
+          "chars": 306,
+          "delivered": true,
+          "delta": [],
+          "matched": false,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            6,
+            7
+          ],
+          "repeated": false,
+          "request": 10,
+          "v3": "offer"
+        }
+      ],
+      "metrics": {
+        "CA": 1,
+        "ECR": 0,
+        "EE": 0.5714285714285714,
+        "EOC": 0,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 0.75,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 8
+      },
+      "output": 7292,
+      "prompt": 76731,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "cause": "namespace_pod_quota_exceeded"
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "missing_service_account"
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "deployment_zero_replicas"
+        }
+      ],
+      "reasoning": 6349,
+      "seconds": 155.24,
+      "status": "accept",
+      "steps": 10,
+      "tokens": 84023,
+      "tools": 7
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "calls": 5,
+      "case": "boutique/scheduling/158",
+      "debit": 39574,
+      "evidence": [
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 1,
+          "v3": "initial",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 2,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 3,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "bm": 0,
+          "candidates": 7,
+          "chars": 367,
+          "delivered": true,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "comparison",
+          "refs": [
+            2,
+            3
+          ],
+          "repeated": false,
+          "request": 4,
+          "v3": "reuse"
+        },
+        {
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 5,
+          "v3": "carry"
+        }
+      ],
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 1,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 4
+      },
+      "output": 3471,
+      "prompt": 33209,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "cause": "taint_toleration_mismatch"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "node_selector_mismatch"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "node_cordon_mismatch"
+        }
+      ],
+      "reasoning": 2894,
+      "seconds": 71.16,
+      "status": "accept",
+      "steps": 5,
+      "tokens": 36680,
+      "tools": 3
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "SelectSymptom",
+        "DescribeResource/pod",
+        "GetClusterConfiguration",
+        "GetAppYAML",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "calls": 6,
+      "case": "boutique/scheduling/158",
+      "debit": 51112,
+      "evidence": [
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 1,
+          "v3": "initial",
+          "visible_next": true
+        },
+        {
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 2,
+          "v3": "no_admissible_check"
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 3,
+          "v3": "no_new_receipt",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 4,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "comparison",
+          "refs": [
+            3,
+            4
+          ],
+          "repeated": false,
+          "request": 5,
+          "v3": "reuse",
+          "visible_next": true
+        },
+        {
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 6,
+          "v3": "no_admissible_check"
+        }
+      ],
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 0.75,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 5
+      },
+      "output": 2857,
+      "prompt": 46136,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "cause": "taint_toleration_mismatch"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "node_selector_mismatch"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "node_cordon_mismatch"
+        }
+      ],
+      "reasoning": 2119,
+      "seconds": 72.39,
+      "status": "accept",
+      "steps": 6,
+      "tokens": 48993,
+      "tools": 4
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetResources/deployments",
+        "DescribeResource/deployment",
+        "DescribeResource/replicaset",
+        "SelectSymptom",
+        "GetResources/resourcequotas",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "calls": 8,
+      "case": "boutique/admission/19",
+      "debit": 63820,
+      "evidence": [
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 1,
+          "v3": "initial",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 2,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 230,
+          "delivered": true,
+          "delta": [],
+          "matched": false,
+          "milestone": "M1",
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            1,
+            2
+          ],
+          "repeated": false,
+          "request": 3,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 178,
+          "delivered": true,
+          "delta": [],
+          "matched": true,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            3
+          ],
+          "repeated": false,
+          "request": 4,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 4,
+          "chars": 329,
+          "delivered": true,
+          "delta": [],
+          "matched": true,
+          "milestone": "M2",
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            4
+          ],
+          "repeated": false,
+          "request": 5,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "bm": 1,
+          "candidates": 4,
+          "chars": 775,
+          "delivered": true,
+          "delta": [
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "L",
+              "unknown",
+              "supported"
+            ],
+            [
+              "M",
+              "unknown",
+              "supported"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ]
+          ],
+          "matched": false,
+          "offered": true,
+          "reason": "verdict",
+          "refs": [
+            4,
+            5
+          ],
+          "repeated": false,
+          "request": 6,
+          "v3": "offer"
+        },
+        {
+          "added": 1,
+          "bm": 1,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": true,
+          "milestone": "M3",
+          "offered": true,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 7,
+          "v3": "carry",
+          "visible_next": true
+        },
+        {
+          "bm": 1,
+          "candidates": 4,
+          "chars": 312,
+          "delivered": true,
+          "delta": [],
+          "matched": false,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            4,
+            5
+          ],
+          "repeated": false,
+          "request": 8,
+          "v3": "offer"
+        }
+      ],
+      "metrics": {
+        "CA": 1,
+        "ECR": 0,
+        "EE": 0.6666666666666666,
+        "EOC": 0,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 0.75,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 7
+      },
+      "output": 3474,
+      "prompt": 57638,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "cause": "namespace_cpu_quota_exceeded"
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "cpu_capacity_mismatch"
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "deployment_zero_replicas"
+        }
+      ],
+      "reasoning": 2708,
+      "seconds": 97.43,
+      "status": "accept",
+      "steps": 8,
+      "tokens": 61112,
+      "tools": 6
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetResources/services",
+        "GetResources/deployments",
+        "DescribeResource/deployment",
+        "DescribeResource/replicaset",
+        "GetResources/resourcequota",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "calls": 9,
+      "case": "boutique/admission/19",
+      "debit": 73049,
+      "evidence": [
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 1,
+          "v3": "initial",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 2,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            1,
+            2
+          ],
+          "repeated": false,
+          "request": 3,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "milestone": "M1",
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 4,
+          "v3": "unchanged",
+          "visible_next": true
+        },
+        {
+          "added": 0,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": true,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            4
+          ],
+          "repeated": false,
+          "request": 5,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": true,
+          "milestone": "M2",
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            5
+          ],
+          "repeated": false,
+          "request": 6,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 1,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "B",
+              "unknown",
+              "supported"
+            ],
+            [
+              "L",
+              "unknown",
+              "supported"
+            ],
+            [
+              "M",
+              "unknown",
+              "supported"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ],
+            [
+              "X",
+              "unknown",
+              "refuted"
+            ]
+          ],
+          "matched": true,
+          "milestone": "M3",
+          "offered": true,
+          "reason": "verdict",
+          "refs": [
+            5,
+            6
+          ],
+          "repeated": false,
+          "request": 7,
+          "v3": "offer",
+          "visible_next": true
+        },
+        {
+          "bm": 1,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": true,
+          "reason": "gap",
+          "refs": [
+            5,
+            6
+          ],
+          "repeated": false,
+          "request": 8,
+          "v3": "offer"
+        },
+        {
+          "bm": 1,
+          "candidates": 4,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": true,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 9,
+          "v3": "carry"
+        }
+      ],
+      "metrics": {
+        "CA": 1,
+        "ECR": 0,
+        "EE": 0.5714285714285714,
+        "EOC": 0,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 0.75,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 8
+      },
+      "output": 4258,
+      "prompt": 65375,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "cause": "namespace_cpu_quota_exceeded"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "namespace_pod_quota_exceeded"
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "missing_service_account"
+        }
+      ],
+      "reasoning": 3416,
+      "seconds": 112.59,
+      "status": "accept",
+      "steps": 9,
+      "tokens": 69633,
+      "tools": 7
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "calls": 5,
+      "case": "boutique/scheduling/11",
+      "debit": 49396,
+      "evidence": [
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 1,
+          "v3": "initial",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 2,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 3,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "comparison",
+          "refs": [
+            2,
+            3
+          ],
+          "repeated": false,
+          "request": 4,
+          "v3": "reuse"
+        },
+        {
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 5,
+          "v3": "carry"
+        }
+      ],
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 1,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 4
+      },
+      "output": 8274,
+      "prompt": 33446,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "cause": "node_cordon_mismatch"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "node_selector_mismatch"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "taint_toleration_mismatch"
+        }
+      ],
+      "reasoning": 7676,
+      "seconds": 127.2,
+      "status": "accept",
+      "steps": 5,
+      "tokens": 41720,
+      "tools": 3
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "calls": 5,
+      "case": "boutique/scheduling/11",
+      "debit": 42905,
+      "evidence": [
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 1,
+          "v3": "initial",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 0,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 2,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "added": 1,
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_update",
+          "refs": [],
+          "repeated": false,
+          "request": 3,
+          "v3": "no_admissible_check",
+          "visible_next": true
+        },
+        {
+          "bm": 0,
+          "candidates": 7,
+          "chars": 348,
+          "delivered": true,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "comparison",
+          "refs": [
+            2,
+            3
+          ],
+          "repeated": false,
+          "request": 4,
+          "v3": "reuse"
+        },
+        {
+          "bm": 0,
+          "candidates": 7,
+          "chars": 0,
+          "delivered": false,
+          "delta": [],
+          "matched": false,
+          "offered": false,
+          "reason": "no_tool",
+          "refs": [],
+          "repeated": false,
+          "request": 5,
+          "v3": "carry"
+        }
+      ],
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 1,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 4
+      },
+      "output": 4993,
+      "prompt": 33552,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1,
+          "cause": "node_cordon_mismatch"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "node_selector_mismatch"
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0,
+          "cause": "taint_toleration_mismatch"
+        }
+      ],
+      "reasoning": 4360,
+      "seconds": 89.49,
+      "status": "accept",
+      "steps": 5,
+      "tokens": 38545,
+      "tools": 3
+    }
+  ],
+  "run": 52144883343,
+  "scope": "exposed_development_paired_exploratory",
+  "score": 52147030463,
+  "slot_labels": {
+    "native_baseline": "A: CDEA v3",
+    "native_cdea": "B: CDEA v3 + local_evidence_delta_v1"
+  },
+  "source": "362a87e18acc73c27794ac994e23d299e8fb1531",
+  "study": "40b43daf8027db4433334376b5e79e6b13c380d670f81f2e79ef0f18d10c06a5"
+}
