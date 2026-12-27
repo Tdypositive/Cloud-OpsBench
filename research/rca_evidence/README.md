@@ -1,26 +1,46 @@
-# 微服务根因诊断研究 · v4.0 论文方案
+# 微服务根因诊断研究 · CDEA 与 ASRS
 
-算法设计已更新至 [v4.1](ALGORITHM_DESIGN.md)。CDEA 提供可选建议，ASRS 区分严格确认、局部接受、有限证据提交与未决。新规则先做离线验证。
+**继续研究请先打开[当前任务与验收条件](RESEARCH_ROADMAP.md#当前任务)。** 本分支在[研究路线](RESEARCH_ROADMAP.md)集中维护任务顺序、代码接入、离线证据和真实模型结果。历史报告保留当时的结论，不单独安排后续工作。
 
-从[研究总方案](RESEARCH_PLAN.md)开始。当前处于开发验证阶段。正式评测样本、实验配置与实现快照尚未冻结。
+研究先验证 CDEA 能否让原始 Agent 更早取得关键证据并提高诊断准确率，再固定 CDEA，验证 ASRS 能否减少过早提交和过度调查。当前为开发验证，正式样本、配置和算法版本尚未冻结。
+
+| 要解决的问题 | 去哪里看 |
+| --- | --- |
+| 研究目标是什么，怎样判断没有增益 | [研究总方案 v4.0](RESEARCH_PLAN.md) |
+| 何时补查、何时交还控制权、何时可以提交 | [算法设计 v4.1](ALGORITHM_DESIGN.md) · [领域知识边界](DOMAIN_KNOWLEDGE.md) |
+| 怎样设置对照、核算失败、隔离开发样本 | [实验协议](EXPERIMENT_PROTOCOL.md) · [泛化协议](GENERALIZATION_PROTOCOL.md) · [暴露台账](EXPOSURE_INVENTORY.md) |
+| 如何追踪实际运行和复算 | [原生实验封装](runtime/native_treatment.py) · [运行代码](runtime/) · [离线审计](audits/) · [历史实验](pilots/) |
+
+## 文档索引
+
+按问题查阅。阶段计划用于核对当时承诺做什么，结果用于核对做到了哪一步。需要按时间浏览时，打开[阶段记录](RESEARCH_ROADMAP.md#阶段记录)。
+
+| 近期问题 | 计划与证据 |
+| --- | --- |
+| 前置动作是否有用，已有观测能否复用 | [103.1–2 复用与依赖](EVIDENCE_REUSE103.md) · [103.3 计划](FORECAST103_PLAN.md) · [离线结果](FORECAST103.md) |
+| 选择症状后丢失了哪些提示 | [102 真实回执与离线对照](SYMPTOM_TRANSITIONS.md) |
+| 缺口管理、动作排序与提示分别验证了什么 | [101 计划](GAP_DECISION_PLAN.md) · [离线结果](GAP_DECISION_RESULTS.md) · [101.4 计划](GAP_PANEL_PLAN.md) · [真实单步结果](GAP_PANEL_RESULTS.md) |
+| 状态摘要是否改变下一步和完整诊断 | [100 计划](STATE_GUIDANCE_PLAN.md) · [离线核查](STATE_GUIDANCE.md) · [单步计划](STATE_PANEL_PLAN.md) · [单步结果](STATE_PANEL_RESULTS.md) · [完整计划](STATE_ONLINE_PLAN.md) · [完整结果](STATE_ONLINE_RESULTS.md) |
+
+<details>
+<summary>第 81–99 阶段 · 从检查建议到完整诊断</summary>
+
+- CDEA 需要再次提醒吗，首次就采纳会怎样　[第九十九阶段](PENDING_CHECKS.md)
+- 调查快结束时遗漏了什么，哪些旧建议值得再检查　[第九十八阶段](MISSED_EVIDENCE.md)
+- 哪些检查 Agent 自己就会做，怎样避免不断加规则　[第九十七阶段](GENERAL_EVIDENCE.md)
+- 服务 6 如何复用已有配置，区分 DNS 报错与下游端口差异　[第九十六阶段](SERVICE_ADDRESS.md)
+- [95 判定边界](ALGORITHM_DESIGN.md) · [94 配对计划](INTEGRATED_NATIVE_PLAN.md) · [94 真实诊断](INTEGRATED_NATIVE.md) · [93 集成回放](INTEGRATED_GUIDANCE.md)
+- [92 约束重叠数据](PLACEMENT_SETS.json) · [91 提示交付](PLACEMENT_NOTICE.md) · [90 竞争证据](PLACEMENT_GAPS.md) · [89 竞争解释](EVIDENCE_CONTRAST.md)
+- [88 追加补查](EVIDENCE_REPLAY.md) · [87 副本查询](CONTROLLER_TIMING.md) · [86 创建失败](CREATION_RIVALS.md) · [85 提示价值](SUGGESTION_PURPOSE.md)
+- [84 调度来源](PLACEMENT_SOURCES.md) · [83 节点事件](PLACEMENT_CONTRAST.md) · [82 候选交付](CANDIDATE_CONTEXT.md) · [81 计划](GAP_GUIDANCE_NATIVE_PLAN.md) · [81 结果](GAP_GUIDANCE_NATIVE.md)
+
+</details>
+
+<details>
+<summary>第 57–80 阶段 · 事件盲评、三组对照与选择性介入</summary>
 
 | 研究问题 | 入口 |
 | --- | --- |
-| 选择症状后，原建议是否保留，第一项外部检查是否补齐证据 | [第 102 阶段回执与离线对照](SYMPTOM_TRANSITIONS.md) |
-| 哪些证据缺口可补齐，模型实际收到过哪些建议 | [第 101 阶段离线结果](GAP_DECISION_RESULTS.md) · [真实模型结果](GAP_PANEL_RESULTS.md) |
-| 状态摘要能否影响完整诊断和最终首选 | [第 100.3 阶段完整诊断结果](STATE_ONLINE_RESULTS.md) |
-| 同一段调查历史下，摘要是否改变了真实模型的下一步 | [第 100.2 阶段真实配对](STATE_PANEL_RESULTS.md) |
-| 哪些状态进入了模型输入，哪些位置保持静默 | [第 100.1 阶段离线核查](STATE_GUIDANCE.md) |
-| 在线证据状态摘要能否改善 LLM 的下一步选择和首选诊断 | [第一百阶段计划](STATE_GUIDANCE_PLAN.md) |
-| CDEA 需要再次提醒吗，首次就采纳会怎样 | [第九十九阶段](PENDING_CHECKS.md) |
-| 调查快结束时遗漏了什么，哪些旧建议值得再检查 | [第九十八阶段](MISSED_EVIDENCE.md) |
-| 哪些检查 Agent 自己就会做，怎样避免不断加规则 | [第九十七阶段](GENERAL_EVIDENCE.md) |
-| 服务 6 如何复用已有配置，区分 DNS 报错与下游端口差异 | [第九十六阶段](SERVICE_ADDRESS.md) |
-| 怎样选择下一项检查，何时交还控制权，何时停止 | [算法设计](ALGORITHM_DESIGN.md) |
-| 哪些领域知识可以使用，怎样防止针对案例写规则 | [领域知识边界](DOMAIN_KNOWLEDGE.md) |
-| 怎样区分知识、CDEA 和 ASRS 的贡献 | [实验协议](EXPERIMENT_PROTOCOL.md) |
-| 哪些案例还能用于独立验证 | [泛化与样本隔离](GENERALIZATION_PROTOCOL.md) |
-| 当前进度与下一步验收 | [研究路线](RESEARCH_ROADMAP.md) |
 | 查询是否重复，证据是否送达，精简提示能省多少 | [第五十七阶段开发回放](CDEA_DELIVERY_RESULTS.md) |
 | 事件是否改变首选，回答引用了哪条证据 | [第五十八阶段历史回答复算](BLIND_EVENT_ATTRIBUTION.md) |
 | 较早事件是否提供额外信息 | [第五十九阶段真实盲评](BLIND_EVENT_RESULTS.md) |
@@ -45,10 +65,124 @@
 | 正文正确但未提交，下一步能否恢复 | [第七十八阶段恢复结果](QUIET_RECOVERY.md) · [冻结方案](QUIET_RECOVERY_PLAN.md) |
 | 从首轮统一格式提醒后，静默 CDEA 是否改善完整诊断 | [第七十九阶段双组在线结果](QUIET_NATIVE.md) · [冻结方案](QUIET_NATIVE_PLAN.md) |
 | 什么时候建议独立核验，什么时候复用已有观测 | [第八十阶段 CDEA 缺口建议与离线回放](GAP_GUIDANCE.md) |
+| [RESEARCH_PLAN_v3.1.md](RESEARCH_PLAN_v3.1.md) | 当前方案、研究问题、CDEA、ASRS、双诊断范围和未来正式实验条件 |
+| [runtime/](runtime/) | 启动入口、CDEA 选查实现、ASRS 路由、证据账本和模型适配 |
+| [pilots/](pilots/) | 实验协议和结果、历史来源索引、可恢复的完整归档 |
+| [故障知识](evidence_rules.json) · [工具能力](tool_capabilities.json) | 既有规则草案和工具元数据。实际程序核验覆盖随各实验登记 |
 
-代码见 [runtime/](runtime/)，离线分析见 [audits/](audits/)，历史实验见 [pilots/](pilots/)。
+</details>
+
+<details>
+<summary>第 44–56 阶段 · 问题规划、对象核验与候选交付</summary>
+
+- [第四十四阶段 · 诊断问题规划的独立贡献](QUESTION_ROUTING_RESULTS.md)
+- [第四十五阶段 · 诊断问题规划与模型请求中的证据](QUESTION_DELIVERY_RESULTS.md)
+- [第四十六阶段 · 固定候选核验与重复呈现消融](QUESTION_VALUE_RESULTS.md)
+- [第四十七阶段 · 对象核验为什么没有执行](BINDING_PATH_RESULTS.md)
+- [第四十八阶段 · 独立对象核验的闭环回放](BINDING_LOOP_RESULTS.md)
+- [第四十九阶段 · 自动读取后还需要再查一次对象吗？](BINDING_BATCH_RESULTS.md)
+- [第五十阶段 · 选择性语义复核能否区分机制](REVIEW_SENSITIVITY_RESULTS.md)
+- [第五十一阶段 · 首稿、真实编号复核和最终提交](ARCHIVE_REVIEW_RESULTS.md)
+- [第五十二阶段 · 正确候选为什么没有获得核验](REVIEW_CANDIDATE_GAP.md)
+- [第五十三阶段 · 节点事件与候选扩展的开发对照](BLIND_NODE_REVIEW.md)
+- [第五十三阶段 · 候选扩展和节点事件的三组盲评](BLIND_NODE_REVIEW_RESULTS.md)
+- [第五十四阶段 · 盲评中断复盘与证据对照](BLIND_PAIR_DIAGNOSIS.md)
+- [第五十五阶段 · CDEA 证据价值开发对照](BLIND_FACTORS.md)
+- [第五十五阶段 · CDEA 节点事件的配对盲评结果](BLIND_FACTORS_RESULTS.md)
+- [第五十六阶段 · CDEA 在提交前交付节点事件](NODE_EVENT_NATIVE_RESULTS.md)
+
+</details>
+
+<details>
+<summary>历史研究计划、配置与实验规范</summary>
+
+- [算法通用性与诊断信息隔离审计](GENERALIZATION_AUDIT.md)
+- [Hard-only native four-arm development pilot (round 10)](HARD_DEVELOPMENT_PROTOCOL.md)
+- [Main Agent-level factorial experiment (development round 8)](MAIN_EXPERIMENT_PROTOCOL.md)
+- [CDEA / ASRS：基于已验证故障的改进顺序](NEXT_RESEARCH_PRIORITIES.md)
+- [Progressive research design and research-content-one freeze](PROGRESSIVE_RESEARCH_PROTOCOL.md)
+- [Raw development experiment retention](RAW_TRACE_RETENTION.md)
+- [CDEA and ASRS: decision-level validation plan](RCA_ALGORITHM_VALIDATION_PLAN.md)
+- [Round 11: fixed development regression and separate fresh candidate sample](ROUND11_REGRESSION_PROTOCOL.md)
+- [Round 12: fixed three-case development regression](ROUND12_REGRESSION_PROTOCOL.md)
+- [Round 13 interrupted-session recovery boundary](ROUND13_RECOVERY_PROTOCOL.md)
+- [Round 13: progressive ASRS recovery development regression](ROUND13_REGRESSION_PROTOCOL.md)
+- [Round 14: frozen CDEA discriminative-evidence regression](ROUND14_REGRESSION_PROTOCOL.md)
+- [Round 15: joint-context efficiency development regression](ROUND15_REGRESSION_PROTOCOL.md)
+- [Round 16 expanded native development evaluation (proposed, not authorized)](ROUND16_DEVELOPMENT_PROTOCOL.md)
+- [Unified configuration for subsequent native Agent experiments](UNIFIED_NATIVE_CONFIG.md)
+
+</details>
+
+<details>
+<summary>取证算法与动作选择的历史实现</summary>
+
+- [CDEA certificate reuse: expansion result and component path](CDEA_CERTIFICATE_EXPANSION_RESULTS.md)
+- [CDEA observed certificate offer recovery](CDEA_CERTIFICATE_OFFER_RECOVERY.md)
+- [CDEA joint nominal competition planning](CDEA_JOINT_COMPETITION_REFACTOR.md)
+- [CDEA native ranking comparison and observed offer recovery](CDEA_NATIVE_PAIR_RESULTS_AND_OFFER_RECOVERY.md)
+- [CDEA 在线诊断状态与执行反馈](CDEA_ONLINE_STATE.md)
+- [CDEA open candidate sets and nominal discriminators](CDEA_OPEN_CANDIDATE_SETS.md)
+- [CDEA proactive node component discovery](CDEA_PROACTIVE_COMPONENT_DISCOVERY.md)
+- [CDEA-bound diagnostic recovery](CDEA_PROGRESS_RECOVERY.md)
+- [CDEA quality-first evidence acquisition: first implementation](CDEA_QUALITY_FIRST_REFACTOR.md)
+- [CDEA ranking-only ablation](CDEA_RANKING_ABLATION_DESIGN.md)
+- [CDEA ranking-only results and ceiling sensitivity](CDEA_RANKING_RESULTS_AND_SENSITIVITY.md)
+- [CDEA proactive workload discovery](CDEA_WORKLOAD_DISCOVERY_RESULTS.md)
+- [继续核验对象归属与调度竞争解释](DEPENDENCY_CHAIN_RESULTS.md)
+- [Pre-submit diagnostic progress recovery (experimental)](DIAGNOSTIC_PROGRESS_RECOVERY.md)
+- [57 条领域知识与快照验证器对照](KNOWLEDGE_SCOPE_AUDIT.md)
+- [CDEA 动作选择与参数依赖回放](SELECTION_FEEDBACK_RESULTS.md)
+- [第四十三阶段 · CDEA 在哪些步骤真正改变了动作](SELECTION_FUNNEL_RESULTS.md)
+- [证据来源可获取性审计](SOURCE_REACHABILITY.md)
+
+</details>
+
+<details>
+<summary>停止判定与语义复核的历史实现</summary>
+
+- [ASRS 工作负载绑定恢复与 Liveness 探针有界确认](ASRS_BINDING_AND_PROBE_REFINEMENT.md)
+- [ASRS 容量与创建失败有界确认扩展](ASRS_CAPACITY_AND_CREATION_REFINEMENT.md)
+- [ASRS exact-revision paired replay and supplementary draft evaluation](ASRS_EXACT_REVISION_PAIRED_REPLAY.md)
+- [第四轮真实开发试点前冻结与剩余证据限制](ASRS_FOURTH_PILOT_BOUNDARY.md)
+- [Inventory evidence source availability and ASRS abstention](ASRS_INVENTORY_SOURCE_BOUNDARY.md)
+- [ASRS 固定证据纠错：离线验收和下一次真实对照](ASRS_MATCHED_CORRECTION_VALIDATION.md)
+- [ASRS 过度拒绝改进：有界确认域扩展与证据合格候选修复](ASRS_OVERREJECTION_REFINEMENT.md)
+- [ASRS experimental submission policy](ASRS_RANKED_STOP.md)
+- [ASRS pairwise relation and stop-obligation refactoring](ASRS_RELATION_REFACTOR.md)
+- [ASRS 真实运行时失败机制审计](ASRS_RUNTIME_AUDIT.md)
+- [Native source limits and pre-submit progress audit](ASRS_SOURCE_CDEA_AUDIT.md)
+- [ASRS unified proof and condition-obligation refactoring](ASRS_UNIFIED_PROOF_REFACTOR.md)
+- [Unified ASRS stop controller and fixed-prefix qualification comparison](ASRS_UNIFIED_STOP_REFACTOR.md)
+- [固定草稿的 ASRS 判定与官方正确性](FROZEN_GATE_RESULTS.md)
+- [Stage 2: Semantic fact admission (offline prototype)](SEMANTIC_FACT_STAGE2.md)
+- [Independent semantic comparison development pilot](SEMANTIC_PILOT.md)
+
+</details>
+
+<details>
+<summary>早期试点与补充实验协议</summary>
+
+- [第 59 阶段 · 双组开发盲评批次登记](BLIND_EVENT_BATCH.md)
+- [第五十九阶段 · 较早事件是否提供了增量信息](BLIND_EVENT_PREVIEW.md)
+- [第六十阶段 · 同输入复测与顺序交叉](BLIND_EVENT_REPEAT_PLAN.md)
+- [第六十三阶段 · 开发样本覆盖核查方案](EVENT_COVERAGE_PLAN.md)
+- [第六十四阶段 · 取证对象、最少来源与同前缀对照](EVIDENCE_BINDING_PLAN.md)
+- [第二轮 Qwen 真实模型开发试点：带审计的重复运行](QWEN38_AUDITED_PILOT_RESULTS.md)
+- [Qwen 3.8 Flash 首轮真实模型开发试点](QWEN38_DEVELOPMENT_PILOT_RESULTS.md)
+- [Qwen 3.8 Flash fifth matched development pilot](QWEN38_FIFTH_PILOT_RESULTS.md)
+- [第三轮 Qwen 真实开发试点：ASRS 过度拒绝改进验证](QWEN38_REFINED_PILOT_RESULTS.md)
+- [Sixth pilot: ranked factorial execution readiness](QWEN38_SIXTH_PILOT_READINESS.md)
+- [Sixth live development pilot: recovered evidence and analysis](QWEN38_SIXTH_PILOT_RESULTS.md)
+- [第六十八阶段 · 续批前的分析约定](THREE_ARM_CONTINUATION_PROTOCOL.md)
+- [第六十五阶段 · 三组开发对照预先约定](THREE_ARM_PROTOCOL.md)
+
+</details>
 
 ## 历史版本与复现说明
+
+<details>
+<summary>展开 v3.1 原始说明、旧版运行命令及开发期四组对照</summary>
 
 以下保留 v3.1 原始说明，文中的“当前”、起始预算、样本范围及分组均以当时版本为准。旧组别不能直接映射到 v4.0。后续正式实验以新版协议和具体冻结清单为准。
 
@@ -141,3 +275,5 @@ python research/rca_evidence/runtime/run_development.py score \
 ```
 
 计划绑定当前代码提交和案例文件哈希。诊断阶段不读取评分标签，评分阶段调用原版评分器。工具实际收费计数、原生轨迹步骤、补查账本记录分别报告；官方过程指标仍以未修改的原生轨迹为输入。保留缺失运行及异常状态，不能只报告成功提交。此开发对照不替代研究方案要求的正式数据划分和冻结后实验。
+
+</details>
