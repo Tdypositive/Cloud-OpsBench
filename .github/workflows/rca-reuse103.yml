@@ -1,4 +1,4 @@
-name: Phase 103.3 forecast prerequisites from historical prefixes
+name: Phase 103.3 verify fixed forecasts and compare historical continuations
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   score:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '20b39ec0528638b437c9854ab73df56148a10834'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '538444ea9cee5b6c05778731961c7d75a6ce4ba9'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -31,4 +31,5 @@ jobs:
           set -euo pipefail
           python -m unittest test_gap101 test_symptom102 test_carry102 test_reuse103 test_forecast103
           export PYTHONHASHSEED=99
-          python -B -c 'import block_models88,runpy;runpy.run_module("prospective103",run_name="__main__")'
+          python research/rca_evidence/audits/aggregate_forecast103.py
+          python -B -c 'import block_models88,runpy;runpy.run_module("paired_forecast103",run_name="__main__")'
