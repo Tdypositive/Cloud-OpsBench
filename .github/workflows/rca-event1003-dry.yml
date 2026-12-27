@@ -1,0 +1,29 @@
+name: Phase 100.3 paired v3 rehearsal (offline only)
+on:
+  push:
+    branches: [research/rca-selective-intervention-2026-12-17]
+    paths: ['.github/workflows/rca-event1003-dry.yml']
+permissions:
+  contents: read
+jobs:
+  dry:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Test runtime, state and v3 decisions
+        run: |
+          set -euo pipefail
+          src=$PWD/research/rca_evidence
+          python -m pip install -q -r "$src/runtime/requirements.txt" Pygments==2.19.2
+          export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD:$src/runtime:$src/accounting:$src/audits:$src/preflight"
+          echo "PYTHONPATH=$PYTHONPATH" >> "$GITHUB_ENV"
+          python -m unittest test_state100 test_gap_native81 test_quiet_native79 test_integrated93 test_cdea_gap_guidance
+      - name: Verify both prompt hashes and rehearse eight workers, journal and official scoring
+        run: python -B research/rca_evidence/preflight/state_online.py

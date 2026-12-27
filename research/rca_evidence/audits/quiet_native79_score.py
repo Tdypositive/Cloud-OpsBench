@@ -45,14 +45,14 @@ def unpack(file, directory):
 
 def request_id(run,pid,index,slot,study,prompt,arm):
     # Original run.py builds a float. The treatment passes the stored number unchanged.
-    temperature=float(study["temperature"]) if arm=="native_baseline" else study["temperature"]
+    temperature=float(study["temperature"]) if arm=="native_baseline" and not study.get("state_summary_pair") else study["temperature"]
     payload=dict(model=study["model"],messages=[dict(role="user",content=prompt)],
                  temperature=temperature,max_tokens=study["settings"]["diagnostic_tokens"])
     return digest([SELECT,run,pid,slot,index,payload])
 
 
 def check_run(out, home, pid, run, *, phase=79):
-    need(phase in (79, 81, 94), "Unexpected native study")
+    need(phase in (79, 81, 94, "100.3"), "Unexpected native study")
     def read(key):
         return n.read(home/(key+".json"))
     act,opening,doc=map(read,("activation","opening","journal"))
@@ -64,7 +64,9 @@ def check_run(out, home, pid, run, *, phase=79):
          and plan["study"]==study and study["plan_id"]==a["study_id"]
          and study["shared_output_protocol"] and bool(study.get("quiet_placement"))==(phase==79)
          and bool(study.get("gap_guidance"))==(phase==81)
-         and bool(study.get("evidence_guidance"))==(phase==94)
+         and bool(study.get("evidence_guidance"))==(phase in (94, "100.3"))
+         and bool(study.get("address_guidance"))==(phase=="100.3")
+         and bool(study.get("state_summary_pair"))==(phase=="100.3")
          and not study.get("retain_after_symptom") and not study["qwen"],"Study mismatch")
     limit,seq,slots=native_spec(n,n.ROOT,study)
     need(slots==a["slots"] and len(slots)==a["calls"]==320,"Assignment mismatch")

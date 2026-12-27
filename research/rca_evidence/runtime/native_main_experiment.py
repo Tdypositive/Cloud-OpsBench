@@ -44,7 +44,7 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary_pair=False):
     if type(retain_after_symptom) is not bool or (retain_after_symptom and not quiet_placement):
         raise ValueError("Symptom retention requires quiet placement")
     selected_arms=ARMS if selected_arms is None else selected_arms
@@ -53,6 +53,10 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
             or len(set(selected_arms))!=len(selected_arms)):
         raise ValueError("Select distinct known development arms")
     selected_arms=tuple(a for a in ARMS if a in selected_arms)
+    if type(state_summary_pair) is not bool or (state_summary_pair and (
+            selected_arms != ARMS[:2] or address_guidance is not True or not shared_output_protocol
+            or ranked_asrs or adaptive_asrs or joint_asrs or bounded_asrs or selective_asrs)):
+        raise ValueError("Summary comparison requires paired v3 slots with the shared format and no ASRS")
     if type(address_guidance) is not bool or (address_guidance and evidence_guidance is not True):
         raise ValueError("Address comparison requires standalone evidence guidance")
     if type(evidence_guidance) is not bool or (evidence_guidance and gap_guidance is not False):
@@ -112,6 +116,11 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
           "temperature":temperature,"qwen":qwen,"settings":settings,
           "arms":list(selected_arms),"arm_flags":{k:dict(cdea=FLAGS[k][0],asrs=FLAGS[k][1]) for k in selected_arms},
           "assignments":assignments,"automatic_retries":0,"provider_timeout_seconds":provider_timeout_seconds}
+    if state_summary_pair:
+        # The branch ledger has two native execution slots. Both run the v3 harness here.
+        plan["state_summary_pair"]=True
+        plan["arm_flags"]={k:dict(cdea=True,asrs=False,state_summary=k=="native_cdea")
+                           for k in selected_arms}
     if shared_output_protocol:
         plan["shared_output_protocol"]=True
     if ranked_asrs:
@@ -152,6 +161,7 @@ def verify_plan(root,plan):
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
         ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"],selective_asrs=plan.get("selective_asrs",False),stateful_cdea=plan.get("stateful_cdea",False),node_event_lines=plan.get("node_event_lines",False),quiet_placement=plan.get("quiet_placement",False),
+        state_summary_pair=plan.get("state_summary_pair",False),
         address_guidance=plan.get("address_guidance",False),
         evidence_guidance=plan.get("evidence_guidance",False),
         gap_guidance=plan.get("gap_guidance",False),retain_after_symptom=plan.get("retain_after_symptom",False))
@@ -194,8 +204,12 @@ def frozen_cdea_policy(plan,cdea):
     return POLICY if cdea and plan.get("focused_cdea",False) else None
 
 
+def arm_flags(plan,arm):
+    return (True,False) if plan.get("state_summary_pair") else FLAGS[arm]
+
+
 def write_execution(path,arm,plan,elapsed,*,fixture=False):
-    cdea,asrs=FLAGS[arm]
+    cdea,asrs=arm_flags(plan,arm)
     write(path/"execution.json",{"plan_id":plan["plan_id"],"arm":arm,"cdea":cdea,"asrs":asrs,
         "semantic_mode":"assisted" if asrs else "off","elapsed_seconds":elapsed,
         "fixture":fixture,**({"asrs_policy_version":frozen_asrs_policy(plan,asrs)}
@@ -211,10 +225,10 @@ def worker(root,plan,case,arm,path,api_base):
     if not any(a["case"]==case and arm in a["arms"] for a in plan["assignments"]):
         raise ValueError("Worker assignment absent from frozen plan")
     endpoint,secret=model_configuration(SimpleNamespace(model=plan["model"],api_base=api_base))
-    cdea,asrs=FLAGS[arm]
+    cdea,asrs=arm_flags(plan,arm)
     settings=plan["settings"]
     start=time.perf_counter()
-    if arm=="native_baseline":
+    if not (cdea or asrs):
         from native_baseline import execute
         execute(root,case,path,model=plan["model"],temperature=plan["temperature"],
                 steps=settings["models"],diagnostic_tokens=settings["diagnostic_tokens"],
@@ -239,6 +253,7 @@ def worker(root,plan,case,arm,path,api_base):
                     selective_review=asrs and plan.get("selective_asrs",False),
                     focused_cdea=cdea and plan.get("focused_cdea",False),
                     stateful_cdea=cdea and plan.get("stateful_cdea",False),
+                    state_summary=plan.get("state_summary_pair",False) and arm=="native_cdea",
                     address_guidance=cdea and plan.get("address_guidance",False),
                     evidence_guidance=cdea and plan.get("evidence_guidance",False),
                     gap_guidance=cdea and plan.get("gap_guidance",False),
@@ -312,7 +327,7 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
         return None
     result=read(result_path)
     execution=read(path/"execution.json")
-    cdea,asrs=FLAGS[arm]
+    cdea,asrs=arm_flags(plan,arm)
     if (execution.get("plan_id")!=plan["plan_id"] or execution.get("arm")!=arm
             or (execution.get("cdea"),execution.get("asrs"))!=(cdea,asrs)
             or (execution.get("fixture") is not False and not allow_fixture)
@@ -326,12 +341,19 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     if execution.get("cdea_policy_version")!=cdea_policy or result.get("cdea_policy_version")!=cdea_policy:
         raise ValueError("Native CDEA policy differs from frozen assignment")
     settings=plan["settings"]
-    expected=settings if arm!="native_baseline" else {k:settings[k] for k in ("tools","models","diagnostic_tokens")}
+    summary=bool(plan.get("state_summary_pair") and arm=="native_cdea")
+    if result.get("state_summary_version")!=("local_evidence_delta_v1" if summary else None):
+        raise ValueError("Unexpected state summary assignment")
+    expected=settings if (cdea or asrs) else {k:settings[k] for k in ("tools","models","diagnostic_tokens")}
     if result.get("settings")!=expected:
         raise ValueError("Native arm settings differ")
     trace=read(path/"trace.json")
     name=case.split("/")[-1]
-    if arm=="native_baseline":
+    if plan.get("state_summary_pair"):
+        from cdea_state_summary import MARK
+        if any(s["prompt"].count(MARK)>int(summary) for s in trace["steps"]):
+            raise ValueError("Unexpected state summary in paired prompt")
+    if not (cdea or asrs):
         system,category,_=case.split("/")
         raw=path/"native"/system/plan["model"]/category/name/(name+".json")
         entry="agents/cloudops_skill_agent/run.py:run_case"
@@ -353,9 +375,9 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
             or not 0<=result["tools"]<=settings["tools"]):
         raise ValueError("Native shared budget or journal mismatch")
     native_reads=sum(s.get("action_type")=="tool" for s in trace["steps"])
-    events=read(path/"reviews.json") if arm!="native_baseline" else []
-    ledger=read(path/"ledger.json") if arm!="native_baseline" else []
-    advice=read(path/"advice.json") if arm!="native_baseline" else []
+    events=read(path/"reviews.json") if (cdea or asrs) else []
+    ledger=read(path/"ledger.json") if (cdea or asrs) else []
+    advice=read(path/"advice.json") if (cdea or asrs) else []
     automatic=[e for e in ledger if e["step"]<0]
     if not cdea and (automatic or advice):
         raise ValueError("Acquisition disabled but CDEA artifacts present")
@@ -378,12 +400,12 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     if not asrs and (events or any(r.get("request_kind")=="performance_semantic_shadow" for r in journal)):
         raise ValueError("Stopping disabled but ASRS artifacts present")
     blocked=sum(s.get("action_type")=="tool" and s.get("error")=="Shared tool budget exhausted"
-                for s in trace["steps"]) if arm!="native_baseline" else 0
+                for s in trace["steps"]) if (cdea or asrs) else 0
     from native_receipt_reuse import verify_reuse
     verify_reuse(trace,ledger,result.get("reused_native_attempts",0),cdea=cdea)
     if result.get("budget_blocked_native_attempts",0)!=blocked or result["tools"]!=native_reads+len(automatic)-blocked:
         raise ValueError("Native and automatic read accounting mismatch")
-    if arm!="native_baseline":
+    if (cdea or asrs):
         observations=read(path/"observations.json")
         if len(observations)!=len(ledger):
             raise ValueError("Missing observation receipt")
