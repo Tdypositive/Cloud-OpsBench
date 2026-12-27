@@ -1,6 +1,6 @@
 # 第 101.1–101.3 阶段 · 提醒漏在哪一步？
 
-[阶段方案](GAP_DECISION_PLAN.md) · [历史逐轨迹](GAP_AUDIT101.json) · [真实回执复核](GAP_RECEIPTS101.json) · [原型及反事实对照](GAP_PAIRS101.json) · [下一步实验](GAP_PANEL_PLAN.md)
+[阶段方案](GAP_DECISION_PLAN.md) · [历史逐轨迹](GAP_AUDIT101.json) · [真实回执复核](GAP_RECEIPTS101.json) · [原型及反事实对照](GAP_PAIRS101.json) · [固定前缀实验结果](GAP_PANEL_RESULTS.md)
 
 **有两类不同的问题。** 在历史重放中，22 条未闭合轨迹有可单步补齐的观测，其中 11 条重放时已经建议过有效动作，另外 11 条的有效动作没有进入记录的候选集合。回查 100.3 的真实请求后发现，4 条未闭合轨迹在提交当轮都收到了可以补齐的建议。直接提高服务影响检查的优先级有挤掉机制证据的风险。先隔离检验说明检查价值的效果，保持原排序。
 
@@ -56,6 +56,6 @@
 ## 复算与限制
 
 - [历史审计](audits/survey101.py) · [加密回执审计](audits/receipts101.py) · [GitHub 全量复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52163710698)。第一次本地副本缺 63 份原始日志，核对失败后补齐，替代读取中可用观测由 6,154 修正为 6,222，单步闭合分组不变。现已加入原始日志存在性校验。
-- [固定回复回放](audits/replay101.py) · [回归测试](audits/test_gap101.py) · [原运行时回归](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52164160429)。从仓库根目录执行 `python research/rca_evidence/audits/aggregate_gap101.py` 可从脱敏记录复算主要统计。原始回复留在原有加密归档。
+- [固定回复回放](audits/replay101.py) · [回归测试](audits/test_gap101.py) · [新策略及固定输入复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52164525842) · [原运行时回归](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52164160429)。从仓库根目录执行 `python research/rca_evidence/audits/aggregate_gap101.py` 可从脱敏记录复算主要统计。原始回复留在原有加密归档。
 - 两份审计数据中，base、late、early 依次记录原始、末尾追加、最早参数可用处插入后的 [MC, ECR, EOC]。events 各列为请求号、目标、其他目标、触发原因、检查类型、当步吻合或动作类别、之后是否查过、当步自动增量、是否带 100.3 摘要。legal、frontier、shown 区分最早参数可用、进入候选、具体建议。早插入时固定后续全部动作，仅用于检查顺序效应。
 - 首版 101.3 指纹包含随执行环境变化的耗时，未通过跨环境比较。改用动作、参数、观测、错误、提示摘要和候选变化校验。两种随机种子逐字一致，逐轨迹结论没有改变。原运行时 1,369 项测试和 58 项旧阶段专项测试通过。
