@@ -22,16 +22,28 @@ from shared_output_protocol import REMINDER
 def replay(case, arm, study, original):
     steps = original["steps"]
     events = []
+    from replay98 import bound, canonical, registry
     project = summary.project
+    reg = registry(case.split("/")[1:])
+    seen = set()
 
     def capture(ledger, history, advice, prompt, fmt):
         kind, data, refs = project(ledger, history, advice, prompt, fmt)
         block = summary.render(kind, data, refs)
         changes = ledger.state["P"]["changes"] if history and history[-1].action_type == "tool" else []
-        events.append(dict(block=block, reason="length" if data and not block else kind,
+        check = (advice.get("packet") or {}).get("check")
+        ns = ledger.namespace
+        expected = canonical(check["tool"], check["arguments"], reg, ns) if check else None
+        step = steps[len(events)]
+        choice = (canonical(step["action_name"], step["action_input"], reg, ns)
+                  if step["action_type"]=="tool" else None)
+        events.append(dict(block=block, offered=bool(check), matched=bool(expected and expected==choice),
+                           repeated=bool(choice and choice in seen), bm=len(bound(ledger)), reason="length" if data and not block else kind,
                            refs=refs if block else [], candidates=len(ledger.state["V"]),
                            v3=advice.get("reason", "initial"),
                            delta=sorted([axis, old or "unknown", new or "unknown"] for _,axis,old,new in changes)))
+        if choice:
+            seen.add(choice)
         return kind, data, refs
 
     with TemporaryDirectory() as temp, redirect_stdout(StringIO()), patch.object(summary, "project", capture):
@@ -51,6 +63,13 @@ def replay(case, arm, study, original):
         expected = s["prompt"] if arm == "native_cdea" else s["prompt"].removesuffix(REMINDER)+block+REMINDER
         need(t["prompt"] == expected and all(s.get(k)==t.get(k) for k in
              ("action_type","action_name","action_input","observation","error","raw_model_output")), "Replay drift")
+        if delivered:
+            for ref in e["refs"]:
+                source = steps[ref-1]
+                need(0 < ref <= i and source["step_id"] == ref and not source.get("error")
+                     and source["action_type"] == "tool" and source["observation"]
+                     and ContextBuilder._format_step(SimpleNamespace(**source)) in s["prompt"],
+                     "Unverified summary source")
         e.update(request=i+1, delivered=delivered, chars=len(block) if delivered else 0)
         if s["action_type"]=="tool":
             prefix = [x for x in steps[:i+1] if x["action_type"]=="tool"]
@@ -61,6 +80,15 @@ def replay(case, arm, study, original):
             e["visible_next"] = (ContextBuilder._format_step(SimpleNamespace(**s)) in steps[i+1]["prompt"]
                                  if i+1<len(steps) else None)
     return events
+
+
+def first_pick(trace):
+    from evaluation import extract_final_answer_payload, normalize_text
+    payload, _ = extract_final_answer_payload(trace)
+    predictions = (payload or {}).get("top_3_predictions")
+    if predictions and isinstance(predictions[0], dict):
+        return tuple(normalize_text(predictions[0].get(k)) for k in ("fault_object","root_cause"))
+    return None
 
 
 def summarize(out, study, seq, data, account):
@@ -87,6 +115,8 @@ def summarize(out, study, seq, data, account):
             calls=len(calls),
             steps=len(trace["steps"]),
             prompt=sum(c["usage"]["prompt_tokens"] for c in calls),
+            reasoning=sum((c["usage"].get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
+                          for c in calls),
             output=sum(c["usage"]["completion_tokens"] for c in calls),
             tokens=rec["model_accounting"]["total_tokens"],
             debit=cost,
@@ -105,6 +135,15 @@ def summarize(out, study, seq, data, account):
         if all((case, arm) in data for arm in study["arms"]):
             a,b = [data[case, arm][3]["steps"] for arm in study["arms"]]
             pairs[case] = compare(a,b)
+            pairs[case]["first_summary"] = next((i for i,s in enumerate(b,1)
+                                                  if summary.MARK in s["prompt"]),None)
+            first = pairs[case]["first_summary"]
+            if first and first <= len(a):
+                baseline = b[first-1]["prompt"].split(summary.MARK)[0]+REMINDER
+                pairs[case]["same_input_without_first_summary"] = baseline == a[first-1]["prompt"]
+            left, right = [first_pick(data[case, arm][3]) for arm in study["arms"]]
+            if left and right:
+                pairs[case].update(same_object=left[0]==right[0], same_mechanism=left[1]==right[1])
             pairs[case]["first_action"] = first_difference(*[
                 [(s.get("action_type"),s.get("action_name"),s.get("action_input")) for s in seqs]
                 for seqs in (a,b)])
