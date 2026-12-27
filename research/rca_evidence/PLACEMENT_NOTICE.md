@@ -56,7 +56,7 @@
 
 [首次独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52088025005)的 347 项测试通过，JSON 比对失败。本地工作区缺少仓库中的 9 份日志和 4 份源码快照，导致初版把 12 条轨迹的 22 次查询计为差异。按原提交补齐并核对文件后，剩余 3 条轨迹各 1 次差异。前后逐字段比对，只有回执差异记录、对应计数和冻结摘要改变。提示、证据引用和投递结果保持一致。
 
-本地测试 347/347 通过。两个哈希种子的 JSON 逐字节一致，SHA-256 为 `cf93158175d36c33443f455e88ac9a703a5c1c7ffe872af753751c5280139089`。
+本地及[更正后的独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52088594482)均通过 347 项测试。两个哈希种子的结果与提交的 JSON 逐字节一致，SHA-256 为 `cf93158175d36c33443f455e88ac9a703a5c1c7ffe872af753751c5280139089`。
 
 按[工作流](../../.github/workflows/rca-event91-notice.yml)配置环境，在仓库根目录执行 `bash research/rca_evidence/audits/verify91.sh`。脚本先运行测试，再以 Python 哈希种子 12、33 重放并与提交结果逐字节比较。测试包括方向相反、独立普通污点、容量边界、缺失或移动的冲突 Pod、引用错位、重复或过早提示。合成测试只验证逻辑边界。
 
