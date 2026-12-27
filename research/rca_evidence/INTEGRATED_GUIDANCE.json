@@ -1,0 +1,4538 @@
+{
+  "all": {
+    "after": {
+      "events": {
+        "anti_deployment": 6,
+        "anti_inventory": 6,
+        "anti_peer": 14,
+        "anti_template": 5,
+        "excluded_domain": 4,
+        "independent_state": 12,
+        "local_link": 1,
+        "readiness": 13,
+        "rejection": 20,
+        "route_delta": 2,
+        "route_inventory": 1,
+        "route_owner": 2,
+        "route_pod": 2,
+        "service_impact": 20,
+        "shared_binding": 13,
+        "topology": 6
+      },
+      "refs": 256,
+      "traces": 41
+    },
+    "changed": 77,
+    "drift": 3,
+    "failed": 0,
+    "followed": 52,
+    "n": 139,
+    "scripted": 171,
+    "tool_only": 5,
+    "tools": 639,
+    "unknown": 1,
+    "v1": {
+      "events": {
+        "independent_state": 12,
+        "owner_binding": 20,
+        "reuse": 12,
+        "service_impact": 6
+      },
+      "refs": 100,
+      "traces": 32
+    },
+    "v2": {
+      "events": {
+        "anti_owner": 6,
+        "coverage": 23,
+        "filters": 39,
+        "independent_state": 11,
+        "readiness": 14,
+        "rejection": 15,
+        "route_inventory": 1,
+        "route_service": 6,
+        "service_impact": 6,
+        "shared_binding": 19
+      },
+      "refs": 226,
+      "traces": 77
+    }
+  },
+  "correct": {
+    "after": {
+      "events": {
+        "anti_deployment": 4,
+        "anti_inventory": 4,
+        "anti_peer": 10,
+        "anti_template": 3,
+        "excluded_domain": 3,
+        "independent_state": 7,
+        "local_link": 1,
+        "readiness": 8,
+        "rejection": 15,
+        "route_delta": 2,
+        "route_inventory": 1,
+        "route_owner": 2,
+        "route_pod": 2,
+        "service_impact": 15,
+        "shared_binding": 9,
+        "topology": 4
+      },
+      "refs": 186,
+      "traces": 30
+    },
+    "changed": 53,
+    "drift": 1,
+    "failed": 0,
+    "followed": 39,
+    "n": 113,
+    "scripted": 123,
+    "tool_only": 4,
+    "tools": 501,
+    "unknown": 1,
+    "v1": {
+      "events": {
+        "independent_state": 12,
+        "owner_binding": 3,
+        "reuse": 12,
+        "service_impact": 6
+      },
+      "refs": 66,
+      "traces": 21
+    },
+    "v2": {
+      "events": {
+        "anti_owner": 4,
+        "coverage": 16,
+        "filters": 22,
+        "independent_state": 11,
+        "readiness": 12,
+        "rejection": 15,
+        "route_service": 4,
+        "service_impact": 6,
+        "shared_binding": 14
+      },
+      "refs": 163,
+      "traces": 53
+    }
+  },
+  "frozen": "270ca7c3c49c0756ced2db6f26258d1822b2993727d478caaf59b99a4fe6d2ee",
+  "model_calls": 0,
+  "policy": "scoped_evidence_guidance_v2",
+  "rows": [
+    {
+      "after": [
+        [
+          5,
+          "anti_deployment",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "anti_template",
+          1,
+          "offer"
+        ],
+        [
+          7,
+          "anti_inventory",
+          1,
+          "offer"
+        ],
+        [
+          8,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          9,
+          "topology",
+          7,
+          "reuse"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 1,
+      "original_correct": false,
+      "scripted": [
+        "anti_owner",
+        "anti_deployment",
+        "anti_template",
+        "anti_inventory",
+        "anti_peer"
+      ],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "anti_owner",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "anti_deployment",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "anti_template",
+          1,
+          "offer"
+        ],
+        [
+          7,
+          "anti_inventory",
+          1,
+          "offer"
+        ],
+        [
+          8,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          9,
+          "topology",
+          7,
+          "reuse"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 2,
+      "original_correct": true,
+      "scripted": [
+        "anti_owner",
+        "anti_deployment",
+        "anti_template",
+        "anti_inventory",
+        "anti_peer"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "anti_owner",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 3,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "reuse",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "reuse",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 4,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "reuse",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "reuse",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 5,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 6,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "owner_binding",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 7,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 8,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 9,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 10,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 11,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 12,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 13,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 14,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 15,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 16,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 17,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "owner_binding",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 18,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          5,
+          "owner_binding",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          5,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 19,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "owner_binding",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 20,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "owner_binding",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 21,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 22,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "owner_binding",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 23,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 24,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "owner_binding",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 25,
+      "original_correct": false,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": true,
+      "tools": 13,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 26,
+      "original_correct": true,
+      "scripted": [],
+      "short": true,
+      "tools": 1,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          6,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 27,
+      "original_correct": true,
+      "scripted": [
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [
+        [
+          5,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 28,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 8,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          7,
+          "route_pod",
+          2,
+          "offer"
+        ],
+        [
+          8,
+          "route_owner",
+          2,
+          "offer"
+        ],
+        [
+          9,
+          "route_delta",
+          6,
+          "reuse"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 6,
+      "id": 29,
+      "original_correct": true,
+      "scripted": [
+        "route_service",
+        "route_pod",
+        "route_owner"
+      ],
+      "short": true,
+      "tools": 7,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          6,
+          "route_service",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          7,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          8,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 30,
+      "original_correct": false,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 10,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 31,
+      "original_correct": false,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 10,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          7,
+          "route_inventory",
+          2,
+          "offer"
+        ],
+        [
+          8,
+          "route_pod",
+          2,
+          "offer"
+        ],
+        [
+          9,
+          "route_owner",
+          2,
+          "offer"
+        ],
+        [
+          10,
+          "route_delta",
+          6,
+          "reuse"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 6,
+      "id": 32,
+      "original_correct": true,
+      "scripted": [
+        "route_service",
+        "route_inventory",
+        "route_pod",
+        "route_owner"
+      ],
+      "short": true,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          6,
+          "route_service",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 33,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 34,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 35,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "owner_binding",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 36,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 3,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 37,
+      "original_correct": false,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 9,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "route_service",
+          2,
+          "offer"
+        ],
+        [
+          6,
+          "route_inventory",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 38,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 39,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          5,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 40,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 41,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 42,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 43,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 44,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 45,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 46,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 47,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 48,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 49,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 50,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 7,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 51,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 52,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          6,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 53,
+      "original_correct": true,
+      "scripted": [
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 54,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 55,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 56,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "reuse",
+          2,
+          "reuse"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 57,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "reuse",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "reuse",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 58,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 59,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 60,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 61,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 3,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 62,
+      "original_correct": true,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [
+        [
+          6,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 63,
+      "original_correct": true,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 14,
+      "unknown": 0,
+      "v1": [
+        [
+          16,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          15,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          16,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 64,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "shared_binding",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "shared_binding",
+          1,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 65,
+      "original_correct": false,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [
+        2
+      ],
+      "failed": 0,
+      "fork": null,
+      "id": 66,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 7,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 67,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 15,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 68,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 69,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 70,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 71,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          6,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 5,
+      "id": 72,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          5,
+          "shared_binding",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "shared_binding",
+          1,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 73,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "reuse",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "reuse",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 74,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 75,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "owner_binding",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 76,
+      "original_correct": true,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 77,
+      "original_correct": true,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 11,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          6,
+          "route_service",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 3,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 78,
+      "original_correct": false,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 12,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          13,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          14,
+          "readiness",
+          1,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 79,
+      "original_correct": true,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 10,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          8,
+          "rejection",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [
+        3
+      ],
+      "failed": 0,
+      "fork": null,
+      "id": 80,
+      "original_correct": false,
+      "scripted": [],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 81,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 82,
+      "original_correct": false,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 83,
+      "original_correct": false,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 84,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "shared_binding",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "shared_binding",
+          1,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 85,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 86,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "reuse",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "reuse",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ],
+        [
+          5,
+          "filters",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 87,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [
+        [
+          4,
+          "reuse",
+          2,
+          "reuse"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "filters",
+          2,
+          "reuse"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 88,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 89,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 90,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 91,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 92,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 93,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 94,
+      "original_correct": true,
+      "scripted": [
+        "readiness",
+        "rejection",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 95,
+      "original_correct": true,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 9,
+      "unknown": 0,
+      "v1": [
+        [
+          10,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          9,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          10,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 96,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 97,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 17,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 98,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [
+        3
+      ],
+      "failed": 0,
+      "fork": null,
+      "id": 99,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 100,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 101,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 102,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "shared_binding",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "shared_binding",
+          1,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 103,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 104,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 105,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          5,
+          "anti_deployment",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "anti_template",
+          1,
+          "offer"
+        ],
+        [
+          7,
+          "anti_inventory",
+          1,
+          "offer"
+        ],
+        [
+          8,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          9,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          10,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          11,
+          "excluded_domain",
+          9,
+          "offer"
+        ],
+        [
+          12,
+          "topology",
+          10,
+          "reuse"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 106,
+      "original_correct": false,
+      "scripted": [
+        "anti_owner",
+        "anti_deployment",
+        "anti_template",
+        "anti_inventory",
+        "anti_peer",
+        "anti_peer",
+        "anti_peer",
+        "excluded_domain"
+      ],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "anti_owner",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 107,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 6,
+      "id": 108,
+      "original_correct": true,
+      "scripted": [
+        "readiness"
+      ],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          6,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          7,
+          "readiness",
+          1,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 109,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          6,
+          "anti_deployment",
+          1,
+          "offer"
+        ],
+        [
+          7,
+          "anti_inventory",
+          1,
+          "offer"
+        ],
+        [
+          8,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          9,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          10,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          11,
+          "excluded_domain",
+          9,
+          "offer"
+        ],
+        [
+          12,
+          "topology",
+          10,
+          "reuse"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 5,
+      "id": 110,
+      "original_correct": true,
+      "scripted": [
+        "anti_owner",
+        "anti_deployment",
+        "anti_inventory",
+        "anti_peer",
+        "anti_peer",
+        "anti_peer",
+        "excluded_domain"
+      ],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          5,
+          "anti_owner",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 111,
+      "original_correct": true,
+      "scripted": [
+        "readiness",
+        "rejection",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 112,
+      "original_correct": true,
+      "scripted": [
+        "readiness",
+        "rejection",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "anti_deployment",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "anti_template",
+          1,
+          "offer"
+        ],
+        [
+          7,
+          "anti_inventory",
+          1,
+          "offer"
+        ],
+        [
+          8,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          9,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          10,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          11,
+          "excluded_domain",
+          9,
+          "offer"
+        ],
+        [
+          12,
+          "topology",
+          10,
+          "reuse"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 113,
+      "original_correct": true,
+      "scripted": [
+        "anti_owner",
+        "anti_deployment",
+        "anti_template",
+        "anti_inventory",
+        "anti_peer",
+        "anti_peer",
+        "anti_peer",
+        "excluded_domain"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "anti_owner",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "anti_deployment",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "anti_template",
+          1,
+          "offer"
+        ],
+        [
+          7,
+          "anti_inventory",
+          1,
+          "offer"
+        ],
+        [
+          8,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          9,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          10,
+          "anti_peer",
+          1,
+          "offer"
+        ],
+        [
+          11,
+          "excluded_domain",
+          9,
+          "offer"
+        ],
+        [
+          12,
+          "topology",
+          10,
+          "reuse"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 114,
+      "original_correct": true,
+      "scripted": [
+        "anti_owner",
+        "anti_deployment",
+        "anti_template",
+        "anti_inventory",
+        "anti_peer",
+        "anti_peer",
+        "anti_peer",
+        "excluded_domain"
+      ],
+      "short": true,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "anti_owner",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 3,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 115,
+      "original_correct": true,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 9,
+      "unknown": 0,
+      "v1": [
+        [
+          10,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          11,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          6,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          9,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          10,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          11,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 116,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 117,
+      "original_correct": true,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          5,
+          "route_service",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 118,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 119,
+      "original_correct": true,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 3,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 120,
+      "original_correct": true,
+      "scripted": [
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "independent_state",
+          2,
+          "carry"
+        ],
+        [
+          8,
+          "independent_state",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 121,
+      "original_correct": false,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 122,
+      "original_correct": true,
+      "scripted": [
+        "readiness",
+        "rejection",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "rejection",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          5,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 123,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "shared_binding",
+          1,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 124,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 125,
+      "original_correct": true,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 5,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 126,
+      "original_correct": true,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 127,
+      "original_correct": true,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 128,
+      "original_correct": false,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "shared_binding",
+          1,
+          "offer"
+        ],
+        [
+          4,
+          "shared_binding",
+          1,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 3,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 129,
+      "original_correct": true,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 12,
+      "unknown": 0,
+      "v1": [
+        [
+          15,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          16,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          13,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          14,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          15,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          16,
+          "independent_state",
+          2,
+          "carry"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 130,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 3,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 131,
+      "original_correct": false,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 9,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "route_service",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "independent_state",
+          2,
+          "offer"
+        ],
+        [
+          7,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 132,
+      "original_correct": true,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "independent_state",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 12,
+      "unknown": 0,
+      "v1": [
+        [
+          14,
+          "independent_state",
+          2,
+          "offer"
+        ]
+      ],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          13,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          14,
+          "independent_state",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "readiness",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "rejection",
+          1,
+          "offer"
+        ],
+        [
+          6,
+          "service_impact",
+          2,
+          "offer"
+        ]
+      ],
+      "diff": 2,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 133,
+      "original_correct": true,
+      "scripted": [
+        "coverage",
+        "readiness",
+        "rejection",
+        "service_impact"
+      ],
+      "short": false,
+      "tools": 11,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ],
+        [
+          15,
+          "rejection",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ],
+        [
+          5,
+          "local_link",
+          3,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 134,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding",
+        "local_link"
+      ],
+      "short": false,
+      "tools": 2,
+      "unknown": 1,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 135,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 136,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 3,
+      "id": 137,
+      "original_correct": true,
+      "scripted": [
+        "coverage"
+      ],
+      "short": false,
+      "tools": 6,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          3,
+          "coverage",
+          2,
+          "offer"
+        ]
+      ]
+    },
+    {
+      "after": [],
+      "diff": 0,
+      "drift": [],
+      "failed": 0,
+      "fork": null,
+      "id": 138,
+      "original_correct": true,
+      "scripted": [],
+      "short": false,
+      "tools": 2,
+      "unknown": 0,
+      "v1": [],
+      "v2": []
+    },
+    {
+      "after": [
+        [
+          5,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ],
+      "diff": 1,
+      "drift": [],
+      "failed": 0,
+      "fork": 4,
+      "id": 139,
+      "original_correct": true,
+      "scripted": [
+        "shared_binding",
+        "shared_binding"
+      ],
+      "short": false,
+      "tools": 4,
+      "unknown": 0,
+      "v1": [],
+      "v2": [
+        [
+          4,
+          "shared_binding",
+          1,
+          "offer"
+        ]
+      ]
+    }
+  ],
+  "wrong": {
+    "after": {
+      "events": {
+        "anti_deployment": 2,
+        "anti_inventory": 2,
+        "anti_peer": 4,
+        "anti_template": 2,
+        "excluded_domain": 1,
+        "independent_state": 5,
+        "readiness": 5,
+        "rejection": 5,
+        "service_impact": 5,
+        "shared_binding": 4,
+        "topology": 2
+      },
+      "refs": 70,
+      "traces": 11
+    },
+    "changed": 24,
+    "drift": 2,
+    "failed": 0,
+    "followed": 13,
+    "n": 26,
+    "scripted": 48,
+    "tool_only": 1,
+    "tools": 138,
+    "unknown": 0,
+    "v1": {
+      "events": {
+        "owner_binding": 17
+      },
+      "refs": 34,
+      "traces": 11
+    },
+    "v2": {
+      "events": {
+        "anti_owner": 2,
+        "coverage": 7,
+        "filters": 17,
+        "readiness": 2,
+        "route_inventory": 1,
+        "route_service": 2,
+        "shared_binding": 5
+      },
+      "refs": 63,
+      "traces": 24
+    }
+  }
+}

@@ -135,7 +135,7 @@ def render(packet):
     return MARKER + json.dumps(packet, sort_keys=True, separators=(",", ":")) + "\n" + GUIDANCE
 
 
-def advance(acquisition, history):
+def advance(acquisition, history, *, policy=POLICY, planner=None, repeated=None):
     ledger, records = acquisition.ledger, acquisition.records
     if not history:
         return ""
@@ -145,24 +145,25 @@ def advance(acquisition, history):
     if (last.action_type == "tool" and ledger.entries
             and ledger.entries[-1]["step"] == last.step_id and not last.error
             and ledger.entries[-1]["status"] == "observed"):
-        rows, reason = frontier(ledger, acquisition.registry)
+        rows, reason = (frontier if planner is None else planner)(ledger, acquisition.registry)
         if reason in ("offer", "reuse"):
             best = rows[0]
             packet = dict(best, other_open_goals=sorted({g for r in rows[1:] for g in r["goals"]}))
             last_view = next((r for r in reversed(records) if r["reason"] != "no_new_receipt"), {})
-            if last_view.get("frontier") == rows:
+            if last_view.get("frontier") == rows or (repeated is not None and any(
+                    r["packet"] and repeated(r["packet"], packet) for r in records)):
                 packet, reason = None, "unchanged"
     elif (last.action_type == "internal" and last.action_name == "SelectSymptom"
           and not last.error and previous.get("reason") in ("offer", "reuse")
           and previous["request"] == last.step_id and render(previous["packet"]) in last.prompt):
         packet, rows, reason = previous["packet"], previous["frontier"], "carry"
-    records.append(dict(trigger=POLICY, request=last.step_id + 1, reason=reason,
+    records.append(dict(trigger=policy, request=last.step_id + 1, reason=reason,
                         frontier=rows, packet=packet,
                         effect=ledger.actions[-1]["effect"] if last.action_type == "tool" and ledger.actions else None))
     return render(packet)
 
 
-def verify(trace, ledger, records):
+def verify(trace, ledger, records, *, policy=POLICY):
     """Check delivery, earlier receipt provenance and the one permitted carry."""
     steps = trace["steps"]
     if len(records) != max(0, len(steps)-1) or any(e["step"] <= 0 for e in ledger):
@@ -177,7 +178,7 @@ def verify(trace, ledger, records):
         if not i:
             continue
         prior = steps[i-1]
-        if (row["trigger"] != POLICY or row["request"] != step["step_id"]
+        if (row["trigger"] != policy or row["request"] != step["step_id"]
                 or row["reason"] not in {"offer", "reuse", "carry", "unchanged", "no_new_receipt",
                                          "no_admissible_check", "unresolved_tie", "conflict"}
                 or bool(packet) != (row["reason"] in ("offer", "reuse", "carry"))):

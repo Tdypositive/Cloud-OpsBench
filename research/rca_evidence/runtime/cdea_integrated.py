@@ -1,0 +1,199 @@
+"""CDEA v2. Read the current ledger only. Return one optional action or a scoped comparison."""
+
+import hashlib
+
+from asrs_scheduling import ANTI
+import cdea_gap_guidance as gap
+from cdea_actions import select_check, validated_arguments
+from cdea_candidate_sets import usable_refs
+from cdea_conditional import compact
+from cdea_filters import packet as filter_packet
+from cdea_scoped_checks import anti_path, description, route
+from cdea_topology import scope, topology
+from cdea_workload_checks import agreement, annotate, discovery
+from observation_helpers import resource_type
+
+POLICY = "scoped_evidence_guidance_v2"
+EMPTY = ([], "no_admissible_check")
+
+
+def proposal(ledger, registry, choice, refs=()):
+    if not choice or not choice[1]:
+        return EMPTY
+    goal, wire = choice
+    check, _ = select_check([wire], ledger, registry)
+    if not check:
+        return EMPTY
+    tool = check["tool"]
+    key = gap.identity(tool, validated_arguments(tool, check["arguments"], registry, ledger.namespace))
+    for e in ledger.entries:
+        args = validated_arguments(e["tool"], e["args"], registry, ledger.namespace)
+        if args is not None and gap.identity(e["tool"], args) == key:
+            return EMPTY
+    return [dict(goals=[goal], check=check, refs=sorted(set(refs) | {check["basis"]}))], "offer"
+
+
+def compare_filters(facts):
+    # Only include present restrictions. Zero counts for absent filters can suggest false rivals.
+    keys = sorted(k for k, count in facts["blocked"].items() if count)
+    msg = dict(
+        refs=facts["refs"],
+        pod_step=facts["pod_step"],
+        scope=facts["scope"],
+        nodes=facts["nodes"],
+        blocked={k: facts["blocked"][k] for k in keys},
+        passing_if_only_this_filter_is_relaxed={k: facts["alone"][k] for k in keys},
+        minimal_relaxations=facts["minimal"],
+        limit=facts["limit"],
+    )
+    if "selector" in keys:
+        msg["matching_selector"] = facts["nodes"] - facts["blocked"]["selector"]
+    if "cordon" in keys:
+        msg["distinction"] = "Count the unschedulable taint once as the cordon signal."
+    if "ordinary_taint" not in keys:
+        msg["ordinary_taint_blockers_observed"] = 0
+    return [msg], "reuse"
+
+
+def decide(ledger, registry):
+    rows, reason = gap.frontier(ledger, registry)
+    if reason in ("conflict", "unresolved_tie"):
+        return rows, reason
+
+    # Avoid extra controller/node requests when the question is already answerable locally.
+    facts = filter_packet(ledger)
+    if facts and ledger.entries[-1]["step"] in facts["refs"]:
+        placement_only = reason != "offer" or all(
+            r["goals"] == ["owner_binding"] or resource_type(r["check"]["arguments"]) in ("node", "nodes")
+            for r in rows
+        )
+        if placement_only:
+            # A single independently sufficient relaxation needs no competitive comparison.
+            if len(facts["minimal"]) == 1 and len(facts["minimal"][0]) == 1:
+                return rows, reason
+            return compare_filters(facts)
+
+    bound = scope(ledger)
+    if bound and bound["other"] == ANTI:
+        report, missing = topology(ledger, bound)
+        if report:
+            test = compact(report, len(bound["nodes"]), bound["p"][0])
+            if test and ledger.entries[-1]["step"] in test["refs"]:
+                return [test], "reuse"
+            if report["result"] == "open" and missing and reason == "no_admissible_check":
+                ref, name = missing
+                return proposal(
+                    ledger,
+                    registry,
+                    description(
+                        ledger,
+                        registry,
+                        "excluded_domain",
+                        "pod",
+                        name,
+                        ref,
+                        "Would required anti-affinity still block this domain if nodes were enabled?",
+                    ),
+                    report["refs"],
+                )
+            if test:
+                return rows, reason
+    if reason != "no_admissible_check":
+        return rows, reason
+
+    shared = agreement(ledger, registry, "direct")
+    if shared:
+        return proposal(ledger, registry, ("shared_binding", shared))
+
+    # A concrete failure in an active controller takes precedence over a broad inventory.
+    supported = any(all(c.conditions.get(k) == "supported" for k in "BM") for c, _ in ledger.evaluated)
+    choice = None
+    if not supported and all(
+        getattr(registry.get(k), "args_schema", None) for k in ("GetResources", "DescribeResource")
+    ):
+        choice = discovery(ledger, registry)
+        if choice and choice[0] != "coverage":
+            return proposal(ledger, registry, choice)
+    anti = anti_path(ledger, registry)
+    if anti:
+        return proposal(ledger, registry, anti)
+    logs = [n["ref"] for n in annotate(ledger) if n["code"] == "lookup"]
+    if logs and not supported:
+        action, delta = route(ledger, registry)
+        if delta and ledger.entries[-1]["step"] in delta["refs"]:
+            return [
+                dict(
+                    refs=delta["refs"],
+                    limit=delta["limit"],
+                    observation="Backend environment port differs from the captured Service. "
+                    "Verify actual client use before attribution.",
+                )
+            ], "reuse"
+        return proposal(ledger, registry, action, logs)
+    if choice and choice[0] == "coverage":
+        return proposal(
+            ledger, registry, choice, [e["step"] for e in ledger.entries if e["tool"] == "GetAlerts"]
+        )
+    return EMPTY
+
+
+def repeated(old, new):
+    if "check" in old or "check" in new:
+        if "check" not in old or "check" not in new:
+            return False
+        return all(old["check"][k] == new["check"][k] for k in ("tool", "arguments"))
+
+    # An owner lookup can strengthen provenance without changing any comparison.
+    def content(p):
+        return {k: v for k, v in p.items() if k not in ("refs", "scope", "other_open_goals")}
+
+    return content(old) == content(new)
+
+
+def matches(entry, name, args, raw, error):
+    return (
+        not error
+        and raw
+        and entry["tool"] == name
+        and entry["args"] == args
+        and entry["observation_sha256"] == hashlib.sha256(raw.encode()).hexdigest()
+    )
+
+
+def advance(acquisition, history):
+    def planner(ledger, registry):
+        rows, reason = decide(ledger, registry)
+        if reason in ("offer", "reuse"):
+            refs = set(rows[0]["refs"])
+            if not refs or not refs <= usable_refs(ledger):
+                return EMPTY
+            steps = {s.step_id: s for s in history if s.action_type == "tool"}
+            for e in ledger.entries:
+                if e["step"] in refs:
+                    s = steps.get(e["step"])
+                    if not s or not matches(e, s.action_name, s.action_input, s.observation, s.error):
+                        return EMPTY
+        return rows, reason
+
+    return gap.advance(acquisition, history, policy=POLICY, planner=planner, repeated=repeated)
+
+
+def verify(trace, ledger, records):
+    gap.verify(trace, ledger, records, policy=POLICY)
+    steps = {s["step_id"]: s for s in trace["steps"] if s["action_type"] == "tool"}
+    entries = {e["step"]: e for e in ledger}
+    seen = []
+    for row in records:
+        packet = row["packet"]
+        if not packet:
+            continue
+        if row["reason"] != "carry":
+            if any(repeated(old, packet) for old in seen):
+                raise ValueError("Duplicate evidence guidance")
+            seen.append(packet)
+        for ref in packet["refs"]:
+            s = steps.get(ref)
+            if not s or not matches(
+                entries[ref], s["action_name"], s["action_input"], s.get("observation"), s.get("error")
+            ):
+                raise ValueError("Evidence guidance source mismatch")
