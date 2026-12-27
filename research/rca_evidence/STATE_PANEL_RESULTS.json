@@ -1,0 +1,220 @@
+{
+  "account": {
+    "held_tokens": 0,
+    "reserved": 40,
+    "saved": 40,
+    "settled": 40,
+    "settled_tokens": 406862,
+    "unreserved": 0
+  },
+  "frozen": "271093f4649ab8ce536582e786da11e4e3dfe42a8d3ef53a5d876363f94a3905",
+  "run": 52140629586,
+  "scoring": 52142466230,
+  "stats": {
+    "all": {
+      "a": {
+        "added": 5,
+        "charged": 208075,
+        "matches": 1,
+        "new_joint": 0,
+        "offered": 8,
+        "output": 26066,
+        "planned": 20,
+        "prompt": 157924,
+        "reasoning": 24085,
+        "repeated": 0,
+        "right": 2,
+        "symptom": 9,
+        "tokens": 183990,
+        "tool": 9,
+        "with_milestone": 5
+      },
+      "b": {
+        "added": 7,
+        "charged": 198787,
+        "matches": 3,
+        "new_joint": 0,
+        "offered": 8,
+        "output": 20660,
+        "planned": 20,
+        "prompt": 159432,
+        "reasoning": 18695,
+        "repeated": 0,
+        "right": 2,
+        "symptom": 10,
+        "tokens": 180092,
+        "tool": 8,
+        "with_milestone": 7
+      },
+      "cases": 10,
+      "decisions": {
+        "across": {
+          "changed": 5,
+          "planned": 20,
+          "valid": 20
+        },
+        "within": {
+          "changed": 10,
+          "planned": 20,
+          "valid": 20
+        }
+      },
+      "transitions": {
+        "right->right": 2,
+        "symptom->symptom": 8,
+        "symptom->tool": 1,
+        "tool->symptom": 2,
+        "tool->tool": 7
+      }
+    },
+    "silent": {
+      "a": {
+        "added": 3,
+        "charged": 26037,
+        "matches": 0,
+        "new_joint": 0,
+        "offered": 0,
+        "output": 1970,
+        "planned": 4,
+        "prompt": 22452,
+        "reasoning": 1615,
+        "repeated": 0,
+        "symptom": 1,
+        "tokens": 24422,
+        "tool": 3,
+        "with_milestone": 3
+      },
+      "b": {
+        "added": 3,
+        "charged": 25575,
+        "matches": 0,
+        "new_joint": 0,
+        "offered": 0,
+        "output": 1725,
+        "planned": 4,
+        "prompt": 22452,
+        "reasoning": 1398,
+        "repeated": 0,
+        "symptom": 1,
+        "tokens": 24177,
+        "tool": 3,
+        "with_milestone": 3
+      },
+      "cases": 2,
+      "decisions": {
+        "across": {
+          "changed": 0,
+          "planned": 4,
+          "valid": 4
+        },
+        "within": {
+          "changed": 2,
+          "planned": 4,
+          "valid": 4
+        }
+      },
+      "transitions": {
+        "symptom->symptom": 1,
+        "tool->tool": 3
+      }
+    },
+    "summary": {
+      "a": {
+        "added": 2,
+        "charged": 182038,
+        "matches": 1,
+        "new_joint": 0,
+        "offered": 8,
+        "output": 24096,
+        "planned": 16,
+        "prompt": 135472,
+        "reasoning": 22470,
+        "repeated": 0,
+        "right": 2,
+        "symptom": 8,
+        "tokens": 159568,
+        "tool": 6,
+        "with_milestone": 2
+      },
+      "b": {
+        "added": 4,
+        "charged": 173212,
+        "matches": 3,
+        "new_joint": 0,
+        "offered": 8,
+        "output": 18935,
+        "planned": 16,
+        "prompt": 136980,
+        "reasoning": 17297,
+        "repeated": 0,
+        "right": 2,
+        "symptom": 9,
+        "tokens": 155915,
+        "tool": 5,
+        "with_milestone": 4
+      },
+      "cases": 8,
+      "decisions": {
+        "across": {
+          "changed": 5,
+          "planned": 16,
+          "valid": 16
+        },
+        "within": {
+          "changed": 8,
+          "planned": 16,
+          "valid": 16
+        }
+      },
+      "transitions": {
+        "right->right": 2,
+        "symptom->symptom": 7,
+        "symptom->tool": 1,
+        "tool->symptom": 2,
+        "tool->tool": 4
+      }
+    }
+  },
+  "rows": [
+    {"added":0,"arm":"a","change":"no_tracked_verdict_or_scope_change","charged":19823,"decision":1,"finish":"stop","goals":[],"index":0,"kind":"comparison","matches":false,"new_joint":false,"offered":false,"output":6332,"prompt":7232,"reasoning":6259,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":13564,"tool":"DescribeResource/nodes/named","trace":17},
+    {"arm":"b","charged":13648,"decision":2,"finish":"stop","goals":[],"index":1,"kind":"comparison","offered":false,"output":3206,"prompt":7314,"reasoning":3128,"rep":1,"status":"symptom","tokens":10520,"trace":17},
+    {"added":1,"arm":"b","change":"scope_or_candidate_changed","charged":6044,"decision":1,"finish":"stop","goals":[],"index":2,"kind":"no_update","matches":false,"new_joint":false,"offered":false,"output":252,"prompt":5632,"reasoning":160,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":5884,"tool":"DescribeResource/pods/named","trace":105},
+    {"added":1,"arm":"a","change":"scope_or_candidate_changed","charged":7022,"decision":1,"finish":"stop","goals":[],"index":3,"kind":"no_update","matches":false,"new_joint":false,"offered":false,"output":742,"prompt":5632,"reasoning":648,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":6374,"tool":"DescribeResource/pods/named","trace":105},
+    {"added":0,"arm":"a","change":"no_tracked_verdict_or_scope_change","charged":7581,"decision":1,"finish":"stop","goals":["coverage"],"index":4,"kind":"gap","matches":false,"new_joint":false,"offered":true,"output":1093,"prompt":5465,"reasoning":1023,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":6558,"tool":"GetResources/services/list","trace":31},
+    {"added":0,"arm":"b","change":"no_tracked_verdict_or_scope_change","charged":7411,"decision":2,"finish":"stop","goals":["coverage"],"index":5,"kind":"gap","matches":false,"new_joint":false,"offered":true,"output":987,"prompt":5518,"reasoning":906,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":6505,"tool":"GetResources/services/list","trace":31},
+    {"arm":"b","charged":14485,"decision":1,"finish":"stop","goals":[],"index":6,"kind":"binding","mechanism":true,"obj":true,"offered":false,"output":1975,"prompt":10859,"reasoning":1651,"rep":1,"status":"right","tokens":12834,"trace":100},
+    {"arm":"a","charged":13597,"decision":1,"finish":"stop","goals":[],"index":7,"kind":"binding","mechanism":true,"obj":true,"offered":false,"output":1546,"prompt":10810,"reasoning":1241,"rep":1,"status":"right","tokens":12356,"trace":100},
+    {"arm":"a","charged":8858,"decision":1,"finish":"stop","goals":[],"index":8,"kind":"binding","offered":false,"output":456,"prompt":8005,"reasoning":397,"rep":1,"status":"symptom","tokens":8461,"trace":69},
+    {"arm":"b","charged":9048,"decision":1,"finish":"stop","goals":[],"index":9,"kind":"binding","offered":false,"output":537,"prompt":8054,"reasoning":457,"rep":1,"status":"symptom","tokens":8591,"trace":69},
+    {"added":1,"arm":"b","change":"scope_or_candidate_changed","charged":6362,"decision":1,"finish":"stop","goals":[],"index":10,"kind":"no_update","matches":false,"new_joint":false,"offered":false,"output":430,"prompt":5594,"reasoning":338,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":6024,"tool":"DescribeResource/pods/named","trace":58},
+    {"added":1,"arm":"a","change":"scope_or_candidate_changed","charged":6124,"decision":1,"finish":"stop","goals":[],"index":11,"kind":"no_update","matches":false,"new_joint":false,"offered":false,"output":311,"prompt":5594,"reasoning":219,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":5905,"tool":"DescribeResource/pods/named","trace":58},
+    {"arm":"a","charged":9331,"decision":1,"finish":"stop","goals":[],"index":12,"kind":"comparison","offered":false,"output":1302,"prompt":6805,"reasoning":1224,"rep":1,"status":"symptom","tokens":8107,"trace":56},
+    {"arm":"b","charged":10165,"decision":1,"finish":"stop","goals":[],"index":13,"kind":"comparison","offered":false,"output":1685,"prompt":6889,"reasoning":1591,"rep":1,"status":"symptom","tokens":8574,"trace":56},
+    {"added":1,"arm":"b","change":"no_tracked_verdict_or_scope_change","charged":6811,"decision":1,"finish":"stop","goals":["coverage"],"index":14,"kind":"gap","matches":false,"new_joint":false,"offered":true,"output":407,"prompt":6067,"reasoning":337,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":6474,"tool":"GetResources/endpoints/list","trace":30},
+    {"added":1,"arm":"a","change":"no_tracked_verdict_or_scope_change","charged":7319,"decision":1,"finish":"stop","goals":["coverage"],"index":15,"kind":"gap","matches":false,"new_joint":false,"offered":true,"output":686,"prompt":6014,"reasoning":619,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":6700,"tool":"GetResources/endpoints/list","trace":30},
+    {"added":1,"arm":"a","change":"no_tracked_verdict_or_scope_change","charged":17979,"decision":1,"finish":"stop","goals":["independent_state"],"index":16,"kind":"verdict","matches":true,"new_joint":false,"offered":true,"output":818,"prompt":16413,"reasoning":748,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":17231,"tool":"GetResources/resourcequota/list","trace":132},
+    {"added":1,"arm":"b","change":"no_tracked_verdict_or_scope_change","charged":19785,"decision":1,"finish":"stop","goals":["independent_state"],"index":17,"kind":"verdict","matches":true,"new_joint":false,"offered":true,"output":1615,"prompt":16620,"reasoning":1550,"receipt":"observed","rep":1,"repeated":false,"status":"tool","tokens":18235,"tool":"GetResources/resourcequota/list","trace":132},
+    {"arm":"b","charged":8117,"decision":1,"finish":"stop","goals":["service_impact"],"index":18,"kind":"verdict","offered":true,"output":507,"prompt":7169,"reasoning":441,"rep":1,"status":"symptom","tokens":7676,"trace":111},
+    {"arm":"a","charged":7722,"decision":1,"finish":"stop","goals":["service_impact"],"index":19,"kind":"verdict","offered":true,"output":396,"prompt":6992,"reasoning":334,"rep":1,"status":"symptom","tokens":7388,"trace":111},
+    {"arm":"b","charged":11456,"decision":2,"finish":"stop","goals":[],"index":20,"kind":"comparison","offered":false,"output":2103,"prompt":7314,"reasoning":2039,"rep":2,"status":"symptom","tokens":9417,"trace":17},
+    {"arm":"a","charged":13047,"decision":2,"finish":"stop","goals":[],"index":21,"kind":"comparison","offered":false,"output":2948,"prompt":7232,"reasoning":2867,"rep":2,"status":"symptom","tokens":10180,"trace":17},
+    {"arm":"a","charged":6372,"decision":2,"finish":"stop","goals":[],"index":22,"kind":"no_update","offered":false,"output":406,"prompt":5632,"reasoning":334,"rep":2,"status":"symptom","tokens":6038,"trace":105},
+    {"arm":"b","charged":7086,"decision":2,"finish":"stop","goals":[],"index":23,"kind":"no_update","offered":false,"output":761,"prompt":5632,"reasoning":693,"rep":2,"status":"symptom","tokens":6393,"trace":105},
+    {"added":1,"arm":"b","change":"no_tracked_verdict_or_scope_change","charged":6241,"decision":3,"finish":"stop","goals":["coverage"],"index":24,"kind":"gap","matches":true,"new_joint":false,"offered":true,"output":393,"prompt":5518,"reasoning":330,"receipt":"observed","rep":2,"repeated":false,"status":"tool","tokens":5911,"tool":"GetResources/deployments/list","trace":31},
+    {"added":0,"arm":"a","change":"no_tracked_verdict_or_scope_change","charged":7453,"decision":4,"finish":"stop","goals":["coverage"],"index":25,"kind":"gap","matches":false,"new_joint":false,"offered":true,"output":1030,"prompt":5465,"reasoning":958,"receipt":"observed","rep":2,"repeated":false,"status":"tool","tokens":6495,"tool":"DescribeResource/services/named","trace":31},
+    {"arm":"a","charged":12897,"decision":1,"finish":"stop","goals":[],"index":26,"kind":"binding","mechanism":true,"obj":true,"offered":false,"output":1212,"prompt":10810,"reasoning":875,"rep":2,"status":"right","tokens":12022,"trace":100},
+    {"arm":"b","charged":12852,"decision":1,"finish":"stop","goals":[],"index":27,"kind":"binding","mechanism":true,"obj":true,"offered":false,"output":1140,"prompt":10859,"reasoning":853,"rep":2,"status":"right","tokens":11999,"trace":100},
+    {"arm":"b","charged":8981,"decision":1,"finish":"stop","goals":[],"index":28,"kind":"binding","offered":false,"output":504,"prompt":8054,"reasoning":423,"rep":2,"status":"symptom","tokens":8558,"trace":69},
+    {"arm":"a","charged":9354,"decision":1,"finish":"stop","goals":[],"index":29,"kind":"binding","offered":false,"output":712,"prompt":8005,"reasoning":637,"rep":2,"status":"symptom","tokens":8717,"trace":69},
+    {"added":1,"arm":"a","change":"scope_or_candidate_changed","charged":6519,"decision":1,"finish":"stop","goals":[],"index":30,"kind":"no_update","matches":false,"new_joint":false,"offered":false,"output":511,"prompt":5594,"reasoning":414,"receipt":"observed","rep":2,"repeated":false,"status":"tool","tokens":6105,"tool":"DescribeResource/pods/named","trace":58},
+    {"added":1,"arm":"b","change":"scope_or_candidate_changed","charged":6083,"decision":1,"finish":"stop","goals":[],"index":31,"kind":"no_update","matches":false,"new_joint":false,"offered":false,"output":282,"prompt":5594,"reasoning":207,"receipt":"observed","rep":2,"repeated":false,"status":"tool","tokens":5876,"tool":"DescribeResource/pods/named","trace":58},
+    {"arm":"b","charged":10784,"decision":1,"finish":"stop","goals":[],"index":32,"kind":"comparison","offered":false,"output":1985,"prompt":6889,"reasoning":1910,"rep":2,"status":"symptom","tokens":8874,"trace":56},
+    {"added":0,"arm":"a","change":"no_tracked_verdict_or_scope_change","charged":12746,"decision":2,"finish":"stop","goals":[],"index":33,"kind":"comparison","matches":false,"new_joint":false,"offered":false,"output":3022,"prompt":6805,"reasoning":2919,"receipt":"observed","rep":2,"repeated":false,"status":"tool","tokens":9827,"tool":"GetResources/pods/list","trace":56},
+    {"arm":"a","charged":7712,"decision":2,"finish":"stop","goals":["coverage"],"index":34,"kind":"gap","offered":true,"output":879,"prompt":6014,"reasoning":819,"rep":2,"status":"symptom","tokens":6893,"trace":30},
+    {"added":1,"arm":"b","change":"no_tracked_verdict_or_scope_change","charged":7668,"decision":3,"finish":"stop","goals":["coverage"],"index":35,"kind":"gap","matches":true,"new_joint":false,"offered":true,"output":834,"prompt":6067,"reasoning":767,"receipt":"observed","rep":2,"repeated":false,"status":"tool","tokens":6901,"tool":"GetResources/deployments/list","trace":30},
+    {"arm":"b","charged":18017,"decision":2,"finish":"stop","goals":["independent_state"],"index":36,"kind":"verdict","offered":true,"output":738,"prompt":16620,"reasoning":659,"rep":2,"status":"symptom","tokens":17358,"trace":132},
+    {"arm":"a","charged":19098,"decision":2,"finish":"stop","goals":["independent_state"],"index":37,"kind":"verdict","offered":true,"output":1369,"prompt":16413,"reasoning":1316,"rep":2,"status":"symptom","tokens":17782,"trace":132},
+    {"arm":"a","charged":7521,"decision":1,"finish":"stop","goals":["service_impact"],"index":38,"kind":"verdict","offered":true,"output":295,"prompt":6992,"reasoning":234,"rep":2,"status":"symptom","tokens":7287,"trace":111},
+    {"arm":"b","charged":7743,"decision":1,"finish":"stop","goals":["service_impact"],"index":39,"kind":"verdict","offered":true,"output":319,"prompt":7169,"reasoning":255,"rep":2,"status":"symptom","tokens":7488,"trace":111}
+  ]
+}
