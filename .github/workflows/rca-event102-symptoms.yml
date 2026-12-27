@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   score:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'a9a9a71589c2504a755f8a96259d42b95740b964'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '079b130b8b6088d782a3afd80504e895233dbee1'
     timeout-minutes: 20
     runs-on: ubuntu-24.04
     env:
@@ -16,6 +16,7 @@ jobs:
       PLAN1003: '50ee63d61587d3968765f9dd3ec5d4cbeea5ea84cbb38e7a3640217099455d6d'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        timeout-minutes: 3
         with:
           path: report
           persist-credentials: false
@@ -23,6 +24,7 @@ jobs:
             .github/rca-accounting/v2/selective
             research/rca_evidence
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        timeout-minutes: 3
         with:
           path: frozen
           ref: '362a87e18acc73c27794ac994e23d299e8fb1531'
@@ -73,8 +75,7 @@ jobs:
         name: Remove plaintext
         run: rm -f "$RUNNER_TEMP/native1003.tar.gz"
   panel:
-    needs: score
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'a9a9a71589c2504a755f8a96259d42b95740b964'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '079b130b8b6088d782a3afd80504e895233dbee1'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -82,6 +83,7 @@ jobs:
       EVENT_PLAN: '93b39d35b092444cea77e19c9f16ef5dcedef44d3054af411113beb725b14fa5'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        timeout-minutes: 3
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -99,6 +101,8 @@ jobs:
           echo "PYTHONPATH=$PWD:$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting" >> "$GITHUB_ENV"
       - name: Test decision scoring and receipt binding
         run: python -m unittest test_gap_panel101 test_gap101 test_panel100 test_state100 test_cdea_quiet_placement test_blind_event_score
+      - name: Reproduce registered inputs before archive access
+        run: python -B -c 'import block_models88,runpy;runpy.run_module("gap_panel101",run_name="__main__")'
       - name: Fetch only this encrypted response bundle
         env:
           GH_TOKEN: ${{ github.token }}
