@@ -1,0 +1,584 @@
+{
+  "account": {
+    "bound_complete": 59,
+    "charged": 511793,
+    "held": 0,
+    "outside_completed": [],
+    "reserved": 59,
+    "settled": 59
+  },
+  "frozen": "0b1fb968d963379481ad37c834ef4ed66a89d62a1ac83d3eb614c41e99c5746f",
+  "stats": {
+    "after_select": {
+      "carries": 5,
+      "close_at_submit": 2,
+      "outcomes": {
+        "match": 3,
+        "submit": 2
+      },
+      "overlap": 3,
+      "recovered": 3,
+      "target": 5,
+      "verified": 5
+    },
+    "direct": {
+      "carries": 0,
+      "close_at_submit": 2,
+      "outcomes": {
+        "match": 9,
+        "submit": 2,
+        "tool": 3
+      },
+      "overlap": 6,
+      "recovered": 8,
+      "target": 10,
+      "verified": 14
+    },
+    "graphs": 9,
+    "offers": 19,
+    "requests": 59,
+    "selections": {
+      "load": 8,
+      "switch": 1
+    },
+    "traces": 8
+  },
+  "rows": [
+    {
+      "arm": "A",
+      "case": "36",
+      "complete": false,
+      "events": [
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": false,
+          "closes": false,
+          "first": "GetResources/services/list",
+          "first_added": 0,
+          "goals": [
+            "coverage"
+          ],
+          "late_added": 0,
+          "outcome": "tool",
+          "overlap": 0,
+          "proposed": "GetResources/deployments/list",
+          "request": 3,
+          "selects": 0,
+          "summary": false,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 0,
+          "carry": false,
+          "closes": false,
+          "first": "DescribeResource/deployments/named",
+          "first_added": 0,
+          "goals": [
+            "readiness"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 0,
+          "proposed": "DescribeResource/deployments/named",
+          "request": 8,
+          "selects": 0,
+          "summary": false,
+          "target": 0,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": false,
+          "closes": false,
+          "first": "DescribeResource/replicasets/named",
+          "first_added": 1,
+          "goals": [
+            "rejection"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 1,
+          "proposed": "DescribeResource/replicasets/named",
+          "request": 9,
+          "selects": 0,
+          "summary": false,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 0,
+          "carry": true,
+          "closes": true,
+          "first": null,
+          "first_added": 0,
+          "goals": [
+            "independent_state"
+          ],
+          "late_added": 1,
+          "outcome": "submit",
+          "overlap": 0,
+          "proposed": "GetResources/resourcequota/list",
+          "request": 10,
+          "selects": 1,
+          "summary": false,
+          "target": 1,
+          "verified": true
+        }
+      ],
+      "family": "admission",
+      "requests": 11,
+      "selections": [
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "submit",
+          "request": 10,
+          "transition": "load"
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "case": "36",
+      "complete": false,
+      "events": [
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": true,
+          "closes": false,
+          "first": "GetResources/deployments/list",
+          "first_added": 1,
+          "goals": [
+            "coverage"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 1,
+          "proposed": "GetResources/deployments/list",
+          "request": 4,
+          "selects": 1,
+          "summary": true,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": true,
+          "by_end": 0,
+          "carry": false,
+          "closes": false,
+          "first": "DescribeResource/deployments/named",
+          "first_added": 0,
+          "goals": [
+            "readiness"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 0,
+          "proposed": "DescribeResource/deployments/named",
+          "request": 6,
+          "selects": 0,
+          "summary": true,
+          "target": 0,
+          "verified": true
+        },
+        {
+          "active": true,
+          "by_end": 1,
+          "carry": false,
+          "closes": false,
+          "first": "DescribeResource/replicasets/named",
+          "first_added": 1,
+          "goals": [
+            "rejection"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 1,
+          "proposed": "DescribeResource/replicasets/named",
+          "request": 7,
+          "selects": 0,
+          "summary": true,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": true,
+          "by_end": 1,
+          "carry": true,
+          "closes": false,
+          "first": "GetResources/resourcequota/list",
+          "first_added": 1,
+          "goals": [
+            "independent_state"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 1,
+          "proposed": "GetResources/resourcequota/list",
+          "request": 8,
+          "selects": 1,
+          "summary": true,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": true,
+          "by_end": 0,
+          "carry": false,
+          "closes": true,
+          "first": null,
+          "first_added": 0,
+          "goals": [
+            "service_impact"
+          ],
+          "late_added": 1,
+          "outcome": "submit",
+          "overlap": 0,
+          "proposed": "GetResources/endpoints/list",
+          "request": 10,
+          "selects": 0,
+          "summary": true,
+          "target": 1,
+          "verified": true
+        }
+      ],
+      "family": "admission",
+      "requests": 10,
+      "selections": [
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "tool",
+          "request": 4,
+          "transition": "load"
+        },
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "tool",
+          "request": 8,
+          "transition": "switch"
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "complete": true,
+      "events": [],
+      "family": "scheduling",
+      "requests": 5,
+      "selections": [
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "submit",
+          "request": 4,
+          "transition": "load"
+        }
+      ]
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "complete": true,
+      "events": [],
+      "family": "scheduling",
+      "requests": 6,
+      "selections": [
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "tool",
+          "request": 2,
+          "transition": "load"
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "case": "19",
+      "complete": false,
+      "events": [
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": false,
+          "closes": false,
+          "first": "GetResources/deployments/list",
+          "first_added": 1,
+          "goals": [
+            "coverage"
+          ],
+          "late_added": 0,
+          "outcome": "tool",
+          "overlap": 1,
+          "proposed": "GetResources/deployments/list",
+          "request": 3,
+          "selects": 0,
+          "summary": true,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 0,
+          "carry": false,
+          "closes": false,
+          "first": "DescribeResource/deployments/named",
+          "first_added": 0,
+          "goals": [
+            "readiness"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 0,
+          "proposed": "DescribeResource/deployments/named",
+          "request": 4,
+          "selects": 0,
+          "summary": true,
+          "target": 0,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": false,
+          "closes": false,
+          "first": "DescribeResource/replicasets/named",
+          "first_added": 1,
+          "goals": [
+            "rejection"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 1,
+          "proposed": "DescribeResource/replicasets/named",
+          "request": 5,
+          "selects": 0,
+          "summary": true,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": true,
+          "closes": false,
+          "first": "GetResources/resourcequota/list",
+          "first_added": 1,
+          "goals": [
+            "independent_state"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 1,
+          "proposed": "GetResources/resourcequota/list",
+          "request": 6,
+          "selects": 1,
+          "summary": true,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": true,
+          "by_end": 0,
+          "carry": false,
+          "closes": true,
+          "first": null,
+          "first_added": 0,
+          "goals": [
+            "service_impact"
+          ],
+          "late_added": 1,
+          "outcome": "submit",
+          "overlap": 0,
+          "proposed": "GetResources/endpoints/list",
+          "request": 8,
+          "selects": 0,
+          "summary": true,
+          "target": 1,
+          "verified": true
+        }
+      ],
+      "family": "admission",
+      "requests": 8,
+      "selections": [
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "tool",
+          "request": 6,
+          "transition": "load"
+        }
+      ]
+    },
+    {
+      "arm": "A",
+      "case": "19",
+      "complete": false,
+      "events": [
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": false,
+          "closes": false,
+          "first": "GetResources/services/list",
+          "first_added": 0,
+          "goals": [
+            "coverage"
+          ],
+          "late_added": 0,
+          "outcome": "tool",
+          "overlap": 0,
+          "proposed": "GetResources/deployments/list",
+          "request": 3,
+          "selects": 0,
+          "summary": false,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 0,
+          "carry": false,
+          "closes": false,
+          "first": "DescribeResource/deployments/named",
+          "first_added": 0,
+          "goals": [
+            "readiness"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 0,
+          "proposed": "DescribeResource/deployments/named",
+          "request": 5,
+          "selects": 0,
+          "summary": false,
+          "target": 0,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": false,
+          "closes": false,
+          "first": "DescribeResource/replicasets/named",
+          "first_added": 1,
+          "goals": [
+            "rejection"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 1,
+          "proposed": "DescribeResource/replicasets/named",
+          "request": 6,
+          "selects": 0,
+          "summary": false,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 1,
+          "carry": false,
+          "closes": false,
+          "first": "GetResources/resourcequota/list",
+          "first_added": 1,
+          "goals": [
+            "independent_state"
+          ],
+          "late_added": 0,
+          "outcome": "match",
+          "overlap": 1,
+          "proposed": "GetResources/resourcequota/list",
+          "request": 7,
+          "selects": 0,
+          "summary": false,
+          "target": 1,
+          "verified": true
+        },
+        {
+          "active": false,
+          "by_end": 0,
+          "carry": true,
+          "closes": true,
+          "first": null,
+          "first_added": 0,
+          "goals": [
+            "service_impact"
+          ],
+          "late_added": 1,
+          "outcome": "submit",
+          "overlap": 0,
+          "proposed": "GetResources/endpoints/list",
+          "request": 8,
+          "selects": 1,
+          "summary": false,
+          "target": 1,
+          "verified": true
+        }
+      ],
+      "family": "admission",
+      "requests": 9,
+      "selections": [
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "submit",
+          "request": 8,
+          "transition": "load"
+        }
+      ]
+    },
+    {
+      "arm": "A",
+      "case": "11",
+      "complete": true,
+      "events": [],
+      "family": "scheduling",
+      "requests": 5,
+      "selections": [
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "submit",
+          "request": 4,
+          "transition": "load"
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "case": "11",
+      "complete": true,
+      "events": [],
+      "family": "scheduling",
+      "requests": 5,
+      "selections": [
+        {
+          "gap": 0,
+          "next_graph": true,
+          "next_summary": false,
+          "outcome": "submit",
+          "request": 4,
+          "transition": "load"
+        }
+      ]
+    }
+  ]
+}

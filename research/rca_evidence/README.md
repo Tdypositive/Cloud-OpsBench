@@ -6,6 +6,7 @@
 
 | 研究问题 | 入口 |
 | --- | --- |
+| 选择症状后，原建议是否保留，第一项外部检查是否补齐证据 | [第 102 阶段回执与离线对照](SYMPTOM_TRANSITIONS.md) |
 | 哪些证据缺口可补齐，模型实际收到过哪些建议 | [第 101 阶段离线结果](GAP_DECISION_RESULTS.md) · [真实模型结果](GAP_PANEL_RESULTS.md) |
 | 状态摘要能否影响完整诊断和最终首选 | [第 100.3 阶段完整诊断结果](STATE_ONLINE_RESULTS.md) |
 | 同一段调查历史下，摘要是否改变了真实模型的下一步 | [第 100.2 阶段真实配对](STATE_PANEL_RESULTS.md) |
