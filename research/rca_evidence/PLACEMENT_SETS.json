@@ -1,0 +1,6192 @@
+{
+  "controls": {
+    "grid": {
+      "already_clear": 1695,
+      "covered": 2401,
+      "joint_only": 256,
+      "order_checks": 24576
+    },
+    "invalid": {
+      "count": "abstain",
+      "duplicate": "abstain",
+      "key": "abstain",
+      "missing": "abstain",
+      "not_ready": "abstain",
+      "opposite": "abstain",
+      "owner": "abstain",
+      "tolerated": "abstain",
+      "unknown": "abstain"
+    },
+    "raw": [
+      {
+        "case": "selector_only",
+        "event": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "inputs": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 0,
+            "ordinary_taint": 0,
+            "selector": 4
+          },
+          "blocked": {
+            "cordon": 0,
+            "ordinary_taint": 0,
+            "selector": 4
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "selector"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "taint_only",
+        "event": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "inputs": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 0,
+            "ordinary_taint": 4,
+            "selector": 0
+          },
+          "blocked": {
+            "cordon": 0,
+            "ordinary_taint": 4,
+            "selector": 0
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "ordinary_taint"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "cordon_only",
+        "event": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "inputs": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 4,
+            "ordinary_taint": 0,
+            "selector": 0
+          },
+          "blocked": {
+            "cordon": 4,
+            "ordinary_taint": 0,
+            "selector": 0
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "cordon"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "cordon_or_selector",
+        "event": [
+          1,
+          2,
+          2,
+          2
+        ],
+        "inputs": [
+          1,
+          2,
+          2,
+          2
+        ],
+        "legacy": "matches_disabled",
+        "new": {
+          "alone": {
+            "cordon": 1,
+            "ordinary_taint": 0,
+            "selector": 3
+          },
+          "blocked": {
+            "cordon": 1,
+            "ordinary_taint": 0,
+            "selector": 3
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "cordon"
+            ],
+            [
+              "selector"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "cordon_also_fails_selector",
+        "event": [
+          1,
+          2,
+          2,
+          2
+        ],
+        "inputs": [
+          3,
+          2,
+          2,
+          2
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 0,
+            "ordinary_taint": 0,
+            "selector": 3
+          },
+          "blocked": {
+            "cordon": 1,
+            "ordinary_taint": 0,
+            "selector": 4
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "selector"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "taint_or_selector",
+        "event": [
+          4,
+          2,
+          2,
+          2
+        ],
+        "inputs": [
+          4,
+          2,
+          2,
+          2
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 0,
+            "ordinary_taint": 1,
+            "selector": 3
+          },
+          "blocked": {
+            "cordon": 0,
+            "ordinary_taint": 1,
+            "selector": 3
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "ordinary_taint"
+            ],
+            [
+              "selector"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "taint_also_fails_selector",
+        "event": [
+          4,
+          2,
+          2,
+          2
+        ],
+        "inputs": [
+          6,
+          2,
+          2,
+          2
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 0,
+            "ordinary_taint": 0,
+            "selector": 3
+          },
+          "blocked": {
+            "cordon": 0,
+            "ordinary_taint": 1,
+            "selector": 4
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "selector"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "cordon_or_taint",
+        "event": [
+          1,
+          4,
+          4,
+          4
+        ],
+        "inputs": [
+          1,
+          4,
+          4,
+          4
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 1,
+            "ordinary_taint": 3,
+            "selector": 0
+          },
+          "blocked": {
+            "cordon": 1,
+            "ordinary_taint": 3,
+            "selector": 0
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "cordon"
+            ],
+            [
+              "ordinary_taint"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "each_works",
+        "event": [
+          1,
+          4,
+          2,
+          2
+        ],
+        "inputs": [
+          1,
+          4,
+          2,
+          2
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 1,
+            "ordinary_taint": 1,
+            "selector": 2
+          },
+          "blocked": {
+            "cordon": 1,
+            "ordinary_taint": 1,
+            "selector": 2
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "cordon"
+            ],
+            [
+              "ordinary_taint"
+            ],
+            [
+              "selector"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "joint_required",
+        "event": [
+          1,
+          1,
+          2,
+          2
+        ],
+        "inputs": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 0,
+            "ordinary_taint": 0,
+            "selector": 0
+          },
+          "blocked": {
+            "cordon": 4,
+            "ordinary_taint": 0,
+            "selector": 4
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "cordon",
+              "selector"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "scope": "owner_bound"
+        }
+      },
+      {
+        "case": "three_joint_pairs",
+        "event": [
+          1,
+          4,
+          2,
+          1
+        ],
+        "inputs": [
+          3,
+          5,
+          6,
+          5
+        ],
+        "legacy": null,
+        "new": {
+          "alone": {
+            "cordon": 0,
+            "ordinary_taint": 0,
+            "selector": 0
+          },
+          "blocked": {
+            "cordon": 3,
+            "ordinary_taint": 3,
+            "selector": 2
+          },
+          "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+          "minimal": [
+            [
+              "cordon",
+              "ordinary_taint"
+            ],
+            [
+              "cordon",
+              "selector"
+            ],
+            [
+              "ordinary_taint",
+              "selector"
+            ]
+          ],
+          "nodes": 4,
+          "pod_step": 1,
+          "refs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "scope": "owner_bound"
+        }
+      }
+    ],
+    "topology": {
+      "different_label": "open",
+      "missing_domain": null,
+      "moved": null,
+      "occupied": "occupied_all",
+      "partial": "open",
+      "self": "self_capacity"
+    },
+    "variants_per_case": 2
+  },
+  "count_control": {
+    "highest": 23,
+    "n": 41,
+    "old": 30,
+    "right_to_wrong": 7,
+    "single_support": 40,
+    "wrong_to_right": 0
+  },
+  "freeze": "d0db003e707bddca018766153da72c408e76d3907b71ff4efbfe6048bbbbb234",
+  "model_calls": 0,
+  "phase91": "cf93158175d36c33443f455e88ac9a703a5c1c7ffe872af753751c5280139089",
+  "rows": [
+    {
+      "case": 1,
+      "correct": false,
+      "first": null,
+      "id": 1,
+      "independent": [],
+      "legacy": "self_capacity",
+      "local": null,
+      "original": 3,
+      "prior_extra": 5,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.375,
+          "mc": 1.0,
+          "owner": false,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 1,
+      "correct": true,
+      "first": null,
+      "id": 2,
+      "independent": [],
+      "legacy": "self_capacity",
+      "local": null,
+      "original": 4,
+      "prior_extra": 4,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.5,
+          "mc": 1.0,
+          "owner": false,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 2,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "ordinary_taint",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 3,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "ordinary_taint"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 2,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "ordinary_taint",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 4,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "ordinary_taint"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 3,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 5,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 3,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 6,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 4,
+      "correct": true,
+      "first": null,
+      "id": 7,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 4,
+      "correct": true,
+      "first": null,
+      "id": 8,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 5,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 9,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 5,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 10,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 6,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 11,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 6,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 12,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 7,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 13,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 7,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 14,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 8,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 15,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 8,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 16,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 9,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 17,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 9,
+      "correct": true,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 18,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          4,
+          5,
+          6
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 10,
+      "correct": true,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 19,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 10,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 20,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 11,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 21,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 11,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 22,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 12,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 23,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 12,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 24,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 13,
+      "correct": false,
+      "first": null,
+      "id": 25,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 13,
+      "prior_extra": 5,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.3333333333333333,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 14,
+      "correct": true,
+      "first": null,
+      "id": 26,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 1,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.0,
+          "mc": 0.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 15,
+      "correct": true,
+      "first": null,
+      "id": 27,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.8333333333333334,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 16,
+      "correct": true,
+      "first": null,
+      "id": 28,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 8,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.375,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 17,
+      "correct": true,
+      "first": null,
+      "id": 29,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 7,
+      "prior_extra": 3,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.2,
+          "mc": 0.5,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 18,
+      "correct": false,
+      "first": null,
+      "id": 30,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 10,
+      "prior_extra": 5,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.4666666666666667,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 15,
+      "correct": false,
+      "first": null,
+      "id": 31,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 10,
+      "prior_extra": 5,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.4666666666666667,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 17,
+      "correct": true,
+      "first": null,
+      "id": 32,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 4,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.2,
+          "mc": 0.5,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 19,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 33,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 20,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 34,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 21,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 35,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 22,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 36,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 17,
+      "correct": false,
+      "first": null,
+      "id": 37,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 9,
+      "prior_extra": 3,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.16666666666666666,
+          "mc": 0.5,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 23,
+      "correct": true,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 38,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 1,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 1,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "ordinary_taint"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 24,
+      "correct": true,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 39,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 1,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 1,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "ordinary_taint"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 3,
+        "refs": [
+          3,
+          4
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 25,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 40,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 26,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 41,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 2,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 27,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 42,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 2,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 28,
+      "correct": true,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 43,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 1,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 1,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "ordinary_taint"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 29,
+      "correct": true,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 44,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 1,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 1,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "ordinary_taint"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 30,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 45,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 2,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 31,
+      "correct": true,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": false,
+        "unique": true
+      },
+      "first": 3,
+      "id": 46,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": true
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 1,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 32,
+      "correct": true,
+      "first": null,
+      "id": 47,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 33,
+      "correct": true,
+      "first": null,
+      "id": 48,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 34,
+      "correct": true,
+      "first": null,
+      "id": 49,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 1.0,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 35,
+      "correct": true,
+      "first": null,
+      "id": 50,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 7,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.42857142857142855,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 36,
+      "correct": true,
+      "first": null,
+      "id": 51,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 37,
+      "correct": true,
+      "first": null,
+      "id": 52,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 15,
+      "correct": true,
+      "first": null,
+      "id": 53,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.8333333333333334,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 38,
+      "correct": true,
+      "first": null,
+      "id": 54,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 39,
+      "correct": true,
+      "first": null,
+      "id": 55,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 40,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "ordinary_taint",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 56,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "ordinary_taint"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 41,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "ordinary_taint",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 57,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "ordinary_taint"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 42,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "ordinary_taint",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 58,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 2,
+          "selector": 1
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 2,
+          "selector": 2
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "ordinary_taint"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 43,
+      "correct": true,
+      "first": null,
+      "id": 59,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 44,
+      "correct": true,
+      "first": null,
+      "id": 60,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 45,
+      "correct": true,
+      "first": null,
+      "id": 61,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 46,
+      "correct": true,
+      "first": null,
+      "id": 62,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": false,
+          "ee": 0.6666666666666666,
+          "mc": 0.75,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 46,
+      "correct": true,
+      "first": null,
+      "id": 63,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 14,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.6666666666666666,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 47,
+      "correct": true,
+      "first": null,
+      "id": 64,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": false,
+          "ee": 0.5,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 47,
+      "correct": false,
+      "first": null,
+      "id": 65,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.5,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 48,
+      "correct": false,
+      "first": null,
+      "id": 66,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 7,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.42857142857142855,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 49,
+      "correct": true,
+      "first": null,
+      "id": 67,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 15,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.2,
+          "mc": 0.75,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 50,
+      "correct": true,
+      "first": null,
+      "id": 68,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 51,
+      "correct": true,
+      "first": null,
+      "id": 69,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 52,
+      "correct": true,
+      "first": null,
+      "id": 70,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 53,
+      "correct": true,
+      "first": null,
+      "id": 71,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 54,
+      "correct": true,
+      "first": null,
+      "id": 72,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.7142857142857143,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 55,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "ordinary_taint",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 73,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "ordinary_taint"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 56,
+      "correct": true,
+      "first": null,
+      "id": 74,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 57,
+      "correct": false,
+      "count_control": {
+        "hit": false,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 75,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": "matches_disabled",
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 2
+        },
+        "blocked": {
+          "cordon": 2,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "scope": "owner_bound"
+      },
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 58,
+      "correct": true,
+      "first": null,
+      "id": 76,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.42857142857142855,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 59,
+      "correct": true,
+      "first": null,
+      "id": 77,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 11,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.3076923076923077,
+          "mc": 0.75,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 60,
+      "correct": false,
+      "first": null,
+      "id": 78,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 12,
+      "prior_extra": 4,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.5,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 60,
+      "correct": true,
+      "first": null,
+      "id": 79,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 10,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.5833333333333334,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 61,
+      "correct": false,
+      "first": null,
+      "id": 80,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.5,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 61,
+      "correct": true,
+      "first": null,
+      "id": 81,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.3333333333333333,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 62,
+      "correct": false,
+      "first": null,
+      "id": 82,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.8333333333333334,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 62,
+      "correct": false,
+      "first": null,
+      "id": 83,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.5714285714285714,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 63,
+      "correct": true,
+      "first": null,
+      "id": 84,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 63,
+      "correct": true,
+      "first": null,
+      "id": 85,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.8,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 64,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "ordinary_taint",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 86,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "ordinary_taint"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 64,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "ordinary_taint",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 87,
+      "independent": [],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 3,
+          "selector": 0
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "cordon"
+          ],
+          [
+            "ordinary_taint"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        },
+        "multiple": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 65,
+      "correct": true,
+      "first": null,
+      "id": 88,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 65,
+      "correct": true,
+      "first": null,
+      "id": 89,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 66,
+      "correct": true,
+      "first": null,
+      "id": 90,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 1.0,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 66,
+      "correct": true,
+      "first": null,
+      "id": 91,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 1.0,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 67,
+      "correct": true,
+      "first": null,
+      "id": 92,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 1.0,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 67,
+      "correct": true,
+      "first": null,
+      "id": 93,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 68,
+      "correct": true,
+      "first": null,
+      "id": 94,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": false,
+          "ee": 0.8,
+          "mc": 0.75,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 68,
+      "correct": true,
+      "first": null,
+      "id": 95,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 9,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.7,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 69,
+      "correct": true,
+      "first": null,
+      "id": 96,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.5,
+          "mc": 0.6,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 69,
+      "correct": true,
+      "first": null,
+      "id": 97,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 17,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.23529411764705882,
+          "mc": 0.8,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 70,
+      "correct": true,
+      "first": null,
+      "id": 98,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 70,
+      "correct": true,
+      "first": null,
+      "id": 99,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.5,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 71,
+      "correct": true,
+      "first": null,
+      "id": 100,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.75,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 71,
+      "correct": true,
+      "first": null,
+      "id": 101,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.5,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 72,
+      "correct": true,
+      "first": null,
+      "id": 102,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 72,
+      "correct": true,
+      "first": null,
+      "id": 103,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.8,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 73,
+      "correct": true,
+      "first": null,
+      "id": 104,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 73,
+      "correct": true,
+      "first": null,
+      "id": 105,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 1.0,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 74,
+      "correct": false,
+      "first": null,
+      "id": 106,
+      "independent": [],
+      "legacy": "occupied_all",
+      "local": null,
+      "original": 5,
+      "prior_extra": 7,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.16666666666666666,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 74,
+      "correct": true,
+      "first": null,
+      "id": 107,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 75,
+      "correct": true,
+      "first": null,
+      "id": 108,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.6666666666666666,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 75,
+      "correct": true,
+      "first": null,
+      "id": 109,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 74,
+      "correct": true,
+      "first": null,
+      "id": 110,
+      "independent": [],
+      "legacy": "occupied_all",
+      "local": null,
+      "original": 6,
+      "prior_extra": 6,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.25,
+          "mc": 1.0,
+          "owner": false,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 68,
+      "correct": true,
+      "first": null,
+      "id": 111,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": false,
+          "ee": 0.8,
+          "mc": 0.75,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 68,
+      "correct": true,
+      "first": null,
+      "id": 112,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": false,
+          "ee": 0.8,
+          "mc": 0.75,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 74,
+      "correct": true,
+      "first": null,
+      "id": 113,
+      "independent": [],
+      "legacy": "occupied_all",
+      "local": null,
+      "original": 4,
+      "prior_extra": 7,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.2727272727272727,
+          "mc": 1.0,
+          "owner": false,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 74,
+      "correct": true,
+      "first": null,
+      "id": 114,
+      "independent": [],
+      "legacy": "occupied_all",
+      "local": null,
+      "original": 5,
+      "prior_extra": 6,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.2727272727272727,
+          "mc": 1.0,
+          "owner": false,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 76,
+      "correct": true,
+      "first": null,
+      "id": 115,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 9,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.5454545454545454,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 77,
+      "correct": true,
+      "count_control": {
+        "hit": true,
+        "selected": "selector",
+        "supported_by_single": true,
+        "unique": true
+      },
+      "first": 3,
+      "id": 116,
+      "independent": [
+        {
+          "found": 0,
+          "missing": 1,
+          "readable": true,
+          "value_looks_like_name": false
+        }
+      ],
+      "legacy": null,
+      "local": {
+        "alone": {
+          "cordon": 0,
+          "ordinary_taint": 0,
+          "selector": 3
+        },
+        "blocked": {
+          "cordon": 1,
+          "ordinary_taint": 0,
+          "selector": 4
+        },
+        "limit": "Displayed filters only. Counts do not rank causes. Other constraints, incident order and the initiating change remain unresolved.",
+        "minimal": [
+          [
+            "selector"
+          ]
+        ],
+        "nodes": 4,
+        "pod_step": 2,
+        "refs": [
+          2,
+          3
+        ],
+        "scope": "pod_only"
+      },
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "all": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": true,
+          "rival": true,
+          "status": "observed",
+          "strict": false
+        },
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 78,
+      "correct": true,
+      "first": null,
+      "id": 117,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.42857142857142855,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 79,
+      "correct": true,
+      "first": null,
+      "id": 118,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 80,
+      "correct": true,
+      "first": null,
+      "id": 119,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.42857142857142855,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 81,
+      "correct": true,
+      "first": null,
+      "id": 120,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.75,
+          "mc": 1.0,
+          "owner": false,
+          "rival": true,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 82,
+      "correct": false,
+      "first": null,
+      "id": 121,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 5,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.45454545454545453,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 83,
+      "correct": true,
+      "first": null,
+      "id": 122,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.8333333333333334,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 84,
+      "correct": true,
+      "first": null,
+      "id": 123,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.8,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 85,
+      "correct": true,
+      "first": null,
+      "id": 124,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 86,
+      "correct": true,
+      "first": null,
+      "id": 125,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 5,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.3333333333333333,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 87,
+      "correct": true,
+      "first": null,
+      "id": 126,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.4,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 88,
+      "correct": true,
+      "first": null,
+      "id": 127,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 1,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.42857142857142855,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 47,
+      "correct": false,
+      "first": null,
+      "id": 128,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": false,
+          "ee": 0.5,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 15,
+      "correct": true,
+      "first": null,
+      "id": 129,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 12,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.42857142857142855,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 38,
+      "correct": true,
+      "first": null,
+      "id": 130,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 3,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 17,
+      "correct": false,
+      "first": null,
+      "id": 131,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 9,
+      "prior_extra": 3,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.3333333333333333,
+          "mc": 0.75,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 89,
+      "correct": true,
+      "first": null,
+      "id": 132,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 12,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.42857142857142855,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 90,
+      "correct": true,
+      "first": null,
+      "id": 133,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 11,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.5384615384615384,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 91,
+      "correct": true,
+      "first": null,
+      "id": 134,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 3,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": false,
+          "ecr": true,
+          "ee": 0.8,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 92,
+      "correct": true,
+      "first": null,
+      "id": 135,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 1.0,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 93,
+      "correct": true,
+      "first": null,
+      "id": 136,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": true,
+          "ee": 1.0,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 94,
+      "correct": true,
+      "first": null,
+      "id": 137,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 6,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 0.16666666666666666,
+          "mc": 0.25,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 95,
+      "correct": true,
+      "first": null,
+      "id": 138,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 2,
+      "prior_extra": 0,
+      "probes": {
+        "local": {
+          "bm": false,
+          "bml": false,
+          "ecr": false,
+          "ee": 1.0,
+          "mc": 0.6666666666666666,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    },
+    {
+      "case": 96,
+      "correct": true,
+      "first": null,
+      "id": 139,
+      "independent": [],
+      "legacy": null,
+      "local": null,
+      "original": 4,
+      "prior_extra": 2,
+      "probes": {
+        "local": {
+          "bm": true,
+          "bml": true,
+          "ecr": true,
+          "ee": 0.5,
+          "mc": 1.0,
+          "owner": false,
+          "rival": false,
+          "status": null,
+          "strict": false
+        }
+      }
+    }
+  ],
+  "summary": {
+    "all": {
+      "all": {
+        "added": 28,
+        "additional": 187,
+        "bm": 78,
+        "bml": 44,
+        "cases": 96,
+        "changed_cases": 22,
+        "comparisons": 41,
+        "ecr": 112,
+        "ee": 0.677515,
+        "ee_down": 28,
+        "mc": 0.928537,
+        "n": 139,
+        "new_bm": 28,
+        "new_bml": 15,
+        "new_ecr": 0,
+        "new_owner": 28,
+        "new_rival": 28,
+        "new_strict": 0,
+        "old": 19,
+        "owner": 41,
+        "preexisting": 41,
+        "rival": 48,
+        "strict": 0,
+        "unobserved": 0
+      },
+      "local": {
+        "added": 0,
+        "additional": 159,
+        "bm": 50,
+        "bml": 29,
+        "cases": 96,
+        "changed_cases": 0,
+        "comparisons": 41,
+        "ecr": 112,
+        "ee": 0.727874,
+        "ee_down": 0,
+        "mc": 0.928537,
+        "n": 139,
+        "new_bm": 0,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 0,
+        "new_rival": 0,
+        "new_strict": 0,
+        "old": 19,
+        "owner": 13,
+        "preexisting": 41,
+        "rival": 20,
+        "strict": 0,
+        "unobserved": 0
+      },
+      "multiple": {
+        "added": 12,
+        "additional": 171,
+        "bm": 62,
+        "bml": 29,
+        "cases": 96,
+        "changed_cases": 10,
+        "comparisons": 41,
+        "ecr": 112,
+        "ee": 0.706292,
+        "ee_down": 12,
+        "mc": 0.928537,
+        "n": 139,
+        "new_bm": 12,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 12,
+        "new_rival": 12,
+        "new_strict": 0,
+        "old": 19,
+        "owner": 25,
+        "preexisting": 41,
+        "rival": 32,
+        "strict": 0,
+        "unobserved": 0
+      }
+    },
+    "correct": {
+      "all": {
+        "added": 28,
+        "additional": 115,
+        "bm": 58,
+        "bml": 37,
+        "cases": 85,
+        "changed_cases": 22,
+        "comparisons": 30,
+        "ecr": 90,
+        "ee": 0.716622,
+        "ee_down": 28,
+        "mc": 0.924631,
+        "n": 113,
+        "new_bm": 28,
+        "new_bml": 15,
+        "new_ecr": 0,
+        "new_owner": 28,
+        "new_rival": 28,
+        "new_strict": 0,
+        "old": 6,
+        "owner": 30,
+        "preexisting": 30,
+        "rival": 35,
+        "strict": 0,
+        "unobserved": 0
+      },
+      "local": {
+        "added": 0,
+        "additional": 87,
+        "bm": 30,
+        "bml": 22,
+        "cases": 85,
+        "changed_cases": 0,
+        "comparisons": 30,
+        "ecr": 90,
+        "ee": 0.778569,
+        "ee_down": 0,
+        "mc": 0.924631,
+        "n": 113,
+        "new_bm": 0,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 0,
+        "new_rival": 0,
+        "new_strict": 0,
+        "old": 6,
+        "owner": 2,
+        "preexisting": 30,
+        "rival": 7,
+        "strict": 0,
+        "unobserved": 0
+      },
+      "multiple": {
+        "added": 12,
+        "additional": 99,
+        "bm": 42,
+        "bml": 22,
+        "cases": 85,
+        "changed_cases": 10,
+        "comparisons": 30,
+        "ecr": 90,
+        "ee": 0.75202,
+        "ee_down": 12,
+        "mc": 0.924631,
+        "n": 113,
+        "new_bm": 12,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 12,
+        "new_rival": 12,
+        "new_strict": 0,
+        "old": 6,
+        "owner": 14,
+        "preexisting": 30,
+        "rival": 19,
+        "strict": 0,
+        "unobserved": 0
+      }
+    },
+    "new_panel": {
+      "all": {
+        "added": 28,
+        "additional": 28,
+        "bm": 28,
+        "bml": 15,
+        "cases": 22,
+        "changed_cases": 22,
+        "comparisons": 28,
+        "ecr": 28,
+        "ee": 0.75,
+        "ee_down": 28,
+        "mc": 1.0,
+        "n": 28,
+        "new_bm": 28,
+        "new_bml": 15,
+        "new_ecr": 0,
+        "new_owner": 28,
+        "new_rival": 28,
+        "new_strict": 0,
+        "old": 0,
+        "owner": 28,
+        "preexisting": 28,
+        "rival": 28,
+        "strict": 0,
+        "unobserved": 0
+      },
+      "local": {
+        "added": 0,
+        "additional": 0,
+        "bm": 0,
+        "bml": 0,
+        "cases": 22,
+        "changed_cases": 0,
+        "comparisons": 28,
+        "ecr": 28,
+        "ee": 1.0,
+        "ee_down": 0,
+        "mc": 1.0,
+        "n": 28,
+        "new_bm": 0,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 0,
+        "new_rival": 0,
+        "new_strict": 0,
+        "old": 0,
+        "owner": 0,
+        "preexisting": 28,
+        "rival": 0,
+        "strict": 0,
+        "unobserved": 0
+      },
+      "multiple": {
+        "added": 12,
+        "additional": 12,
+        "bm": 12,
+        "bml": 0,
+        "cases": 22,
+        "changed_cases": 10,
+        "comparisons": 28,
+        "ecr": 28,
+        "ee": 0.892857,
+        "ee_down": 12,
+        "mc": 1.0,
+        "n": 28,
+        "new_bm": 12,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 12,
+        "new_rival": 12,
+        "new_strict": 0,
+        "old": 0,
+        "owner": 12,
+        "preexisting": 28,
+        "rival": 12,
+        "strict": 0,
+        "unobserved": 0
+      }
+    },
+    "wrong": {
+      "all": {
+        "added": 0,
+        "additional": 72,
+        "bm": 20,
+        "bml": 7,
+        "cases": 20,
+        "changed_cases": 0,
+        "comparisons": 11,
+        "ecr": 22,
+        "ee": 0.507547,
+        "ee_down": 0,
+        "mc": 0.945513,
+        "n": 26,
+        "new_bm": 0,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 0,
+        "new_rival": 0,
+        "new_strict": 0,
+        "old": 13,
+        "owner": 11,
+        "preexisting": 11,
+        "rival": 13,
+        "strict": 0,
+        "unobserved": 0
+      },
+      "local": {
+        "added": 0,
+        "additional": 72,
+        "bm": 20,
+        "bml": 7,
+        "cases": 20,
+        "changed_cases": 0,
+        "comparisons": 11,
+        "ecr": 22,
+        "ee": 0.507547,
+        "ee_down": 0,
+        "mc": 0.945513,
+        "n": 26,
+        "new_bm": 0,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 0,
+        "new_rival": 0,
+        "new_strict": 0,
+        "old": 13,
+        "owner": 11,
+        "preexisting": 11,
+        "rival": 13,
+        "strict": 0,
+        "unobserved": 0
+      },
+      "multiple": {
+        "added": 0,
+        "additional": 72,
+        "bm": 20,
+        "bml": 7,
+        "cases": 20,
+        "changed_cases": 0,
+        "comparisons": 11,
+        "ecr": 22,
+        "ee": 0.507547,
+        "ee_down": 0,
+        "mc": 0.945513,
+        "n": 26,
+        "new_bm": 0,
+        "new_bml": 0,
+        "new_ecr": 0,
+        "new_owner": 0,
+        "new_rival": 0,
+        "new_strict": 0,
+        "old": 13,
+        "owner": 11,
+        "preexisting": 11,
+        "rival": 13,
+        "strict": 0,
+        "unobserved": 0
+      }
+    }
+  }
+}
