@@ -1,0 +1,562 @@
+{
+  "exact": 136,
+  "frozen": "a2576a924b02f39b79af366dd40da194f25d4210c4f856b4619fd187d3d170a0",
+  "requests": 909,
+  "rows": [
+    {
+      "carry": true,
+      "correct": true,
+      "group": 27,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/resourcequota/list",
+          "added": 1,
+          "closes": false,
+          "goals": [
+            "independent_state"
+          ],
+          "joint": true
+        },
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 2,
+          "closes": true,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 6,
+      "trace": 27
+    },
+    {
+      "carry": true,
+      "correct": true,
+      "group": 27,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/resourcequota/list",
+          "added": 1,
+          "closes": false,
+          "goals": [
+            "independent_state"
+          ],
+          "joint": true
+        },
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 2,
+          "closes": true,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 7,
+      "trace": 53
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 62,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": false,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": {
+        "refs": [],
+        "status": "open"
+      },
+      "request": 6,
+      "trace": 62
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 62,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 0,
+          "closes": false,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": {
+        "refs": [
+          5,
+          9,
+          14,
+          15
+        ],
+        "status": "empty_row"
+      },
+      "request": 16,
+      "trace": 63
+    },
+    {
+      "carry": true,
+      "correct": true,
+      "group": 64,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/replicasets/named",
+          "added": 0,
+          "closes": false,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": false
+        },
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 0,
+          "closes": false,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 4,
+      "trace": 64
+    },
+    {
+      "carry": true,
+      "correct": false,
+      "group": 78,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 0,
+          "closes": false,
+          "goals": [
+            "readiness"
+          ],
+          "joint": false
+        },
+        {
+          "action": "DescribeResource/replicasets/named",
+          "added": 1,
+          "closes": false,
+          "goals": [
+            "rejection"
+          ],
+          "joint": true
+        },
+        {
+          "action": "GetResources/resourcequota/list",
+          "added": 2,
+          "closes": true,
+          "goals": [
+            "independent_state"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 14,
+      "trace": 78
+    },
+    {
+      "carry": true,
+      "correct": true,
+      "group": 84,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/replicasets/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": false
+        },
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 4,
+      "trace": 84
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 84,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/replicasets/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": false
+        },
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 4,
+      "trace": 85
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 94,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": false,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": {
+        "refs": [],
+        "status": "open"
+      },
+      "request": 5,
+      "trace": 94
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 94,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 0,
+          "closes": false,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": {
+        "refs": [
+          3,
+          4,
+          7,
+          8,
+          9
+        ],
+        "status": "symptom_only"
+      },
+      "request": 10,
+      "trace": 95
+    },
+    {
+      "carry": true,
+      "correct": true,
+      "group": 102,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/replicasets/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": false
+        },
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 4,
+      "trace": 102
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 102,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/replicasets/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": false
+        },
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 4,
+      "trace": 103
+    },
+    {
+      "carry": true,
+      "correct": true,
+      "group": 108,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 0,
+          "closes": false,
+          "goals": [
+            "readiness"
+          ],
+          "joint": false
+        }
+      ],
+      "projection": null,
+      "request": 7,
+      "trace": 108
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 94,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": false,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": {
+        "refs": [],
+        "status": "open"
+      },
+      "request": 5,
+      "trace": 111
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 94,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": false,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": {
+        "refs": [],
+        "status": "open"
+      },
+      "request": 5,
+      "trace": 112
+    },
+    {
+      "carry": true,
+      "correct": true,
+      "group": 115,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/resourcequota/list",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "independent_state"
+          ],
+          "joint": true
+        },
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 11,
+      "trace": 115
+    },
+    {
+      "carry": true,
+      "correct": true,
+      "group": 123,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/replicasets/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": false
+        },
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 5,
+      "trace": 123
+    },
+    {
+      "carry": true,
+      "correct": false,
+      "group": 64,
+      "joint_before": false,
+      "path": [
+        {
+          "action": "DescribeResource/replicasets/named",
+          "added": 0,
+          "closes": false,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": false
+        },
+        {
+          "action": "DescribeResource/deployments/named",
+          "added": 0,
+          "closes": false,
+          "goals": [
+            "shared_binding"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 4,
+      "trace": 128
+    },
+    {
+      "carry": true,
+      "correct": true,
+      "group": 27,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/resourcequota/list",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "independent_state"
+          ],
+          "joint": true
+        },
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 16,
+      "trace": 129
+    },
+    {
+      "carry": false,
+      "correct": true,
+      "group": 132,
+      "joint_before": true,
+      "path": [
+        {
+          "action": "GetResources/resourcequota/list",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "independent_state"
+          ],
+          "joint": true
+        },
+        {
+          "action": "GetResources/endpoints/list",
+          "added": 1,
+          "closes": true,
+          "goals": [
+            "service_impact"
+          ],
+          "joint": true
+        }
+      ],
+      "projection": null,
+      "request": 14,
+      "trace": 132
+    }
+  ]
+}
