@@ -375,6 +375,7 @@ def main():
                 return sha(encode([(s.trace,s.panel) for s in strict]))
             plans=freeze()
             for s in strict:
+                s.terminal=prior.rank.terminal(s,rt,rules)
                 with fixture.metadata_canary(REPO/"benchmark/boutique"/s.case[0]/s.case[1]) as guard:
                     s.results={arm:probe(s,arm,tok) for arm in ARMS}
                     s.dep=dependency(s,rt,rules)
