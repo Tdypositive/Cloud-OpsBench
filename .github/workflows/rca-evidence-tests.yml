@@ -53,6 +53,44 @@ jobs:
           PYTHONHASHSEED=99 python -B "$p/audits/stages_100_114/generation114.py" > "$RUNNER_TEMP/replay.json"
           cmp "$p/experiments/results/GENERATION114.json" "$RUNNER_TEMP/replay.json"
 
+  usage-audit:
+    if: github.ref_name == 'research/rca-docs-2026-12-29' && contains(github.event.head_commit.message, '[audit-usage]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install offline replay dependencies
+        run: |
+          p=research/rca_evidence
+          python -m pip install -q -r "$p/runtime/requirements.txt" Pygments==2.19.2 tiktoken==0.9.0
+          python -c 'import tiktoken; tiktoken.get_encoding("cl100k_base")'
+          paths=$(python -B "$p/runtime/rca_layout.py" --tests)
+          echo "PYTHONPATH=$paths" >> "$GITHUB_ENV"
+      - name: Profile frozen CDEA and ASRS paths without a provider
+        env:
+          PYTHONHASHSEED: '99'
+        run: |
+          set -eu
+          for scope in gates combined acquisition; do
+            echo "Measuring $scope"
+            python -B research/rca_evidence/audits/analysis/runtime_usage.py "$scope" > "$RUNNER_TEMP/$scope.json"
+            python - "$RUNNER_TEMP/$scope.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as data:
+              for arm, result in json.load(data).items():
+                  print("COVERAGE", arm, result["runs"], "runs", len(result["modules"]), "modules")
+                  for kind in ("modules", "functions"):
+                      entries = sorted(result[kind].items())
+                      for i in range(0, len(entries), 20):
+                          print("RCA_USAGE", arm, kind, json.dumps(dict(entries[i:i+20]), sort_keys=True))
+          PY
+          done
+
   unit:
     if: github.ref_name != 'research/rca-docs-2026-12-29'
     runs-on: ubuntu-latest
