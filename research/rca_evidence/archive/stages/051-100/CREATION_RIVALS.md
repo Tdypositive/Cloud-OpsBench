@@ -1,6 +1,6 @@
 # 第 86 阶段 · 哪些证据能区分 Pod 创建失败的原因？
 
-2026-12-27 · [上阶段](SUGGESTION_PURPOSE.md) · [分组数据](../../../experiments/results/CREATION_RIVALS.json) · [离线策略](../../../audits/creation_purpose86.py) · [回放](../../../audits/replay_creation86.py) · [合成对照](../../../audits/controls86.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51991940814)
+2026-12-27 · [上阶段](SUGGESTION_PURPOSE.md) · [分组数据](../../../experiments/results/CREATION_RIVALS.json) · [离线策略](../../../audits/stages_071_099/creation_purpose86.py) · [回放](../../../audits/stages_071_099/replay_creation86.py) · [合成对照](../../../audits/stages_071_099/controls86.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51991940814)
 
 **端点检查能补充服务影响证据，直接核对账号和配额能帮助区分创建失败原因。** 删除全部端点检查使官方过程完成数从 8 条降至 5 条。在保留端点查询的基础上，只有 1 条存在可核验的历史竞争记录。在这条路径上多查两次，已有核验器能把旧的账号缺失与近期的 CPU 配额拒绝分开。这个结果只涉及一次快照，没有完成同次准入的竞争排除。
 
@@ -37,7 +37,7 @@
 2. 若只查端点和选择器，该关系保持不变。若改查控制器明确配置的账号，返回了同一命名空间、同一名称的账号详情。结合既有时间顺序，配对核验器将旧拒绝归为历史记录。
 3. 再读拒绝事件中所指的配额详情。清单、详情及拒绝记录在已展示的配额维度和数值上一致，得到限定在快照范围内的核验依据。没有可靠的同次准入身份，仍不能确认故障时刻账号存在或其他解释已排除。
 
-离线原型复用了已有的[时序关系](../../../runtime/asrs_relations.py)和[按依赖补查](../../../runtime/cdea_creation_contrast.py)逻辑。只有唯一的局部解释、已绑定的同范围历史记录、可执行的具名核验同时成立时才提出直接检查。每次读取后重新规划。检查只用于取证和离线评估，没有启用 ASRS 停止控制。
+离线原型复用了已有的[时序关系](../../../runtime/stopping/asrs_relations.py)和[按依赖补查](../../../runtime/acquisition/cdea_creation_contrast.py)逻辑。只有唯一的局部解释、已绑定的同范围历史记录、可执行的具名核验同时成立时才提出直接检查。每次读取后重新规划。检查只用于取证和离线评估，没有启用 ASRS 停止控制。
 
 ## 4. 反例与边界
 

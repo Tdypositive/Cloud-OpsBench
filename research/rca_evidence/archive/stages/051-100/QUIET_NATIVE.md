@@ -59,7 +59,7 @@ B 的总工具调用增加 42.9%。调度三个案例合计多用 11,628 Token�
 
 ## 复现
 
-[原生模拟与登记代码](../../../preflight/quiet_native79.py) · [评分与轨迹回放](../../../audits/quiet_native79_score.py) · [核验测试](../../../audits/test_quiet_native79.py)
+[原生模拟与登记代码](../../../preflight/stages/quiet_native79.py) · [评分与轨迹回放](../../../audits/stages_071_099/quiet_native79_score.py) · [核验测试](../../../tests/audits/test_quiet_native79.py)
 
 [原生模拟及登记](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51956494202) · [账本回归](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51956494092) · [只读预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51956632902) · [真实运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51956771259) · [首次离线核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51957973119) · [最终核验与官方评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51958109953)
 

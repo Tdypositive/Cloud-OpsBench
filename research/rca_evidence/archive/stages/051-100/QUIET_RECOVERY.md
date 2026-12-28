@@ -56,7 +56,7 @@
 
 只比较主要 5 对，N 和 R 分别用 50,426、52,307 Token。每次提醒多 75 个输入 Token。所有 12 次均已结算，账本在总量上另计 8,480 个推理 Token，未核销预留 0，重试 0。两批历史的费用不重复计入。40 项测试通过，逐条结果与前两批的 30 条路径状态、12 个新请求的结算金额相符。
 
-[输入重建](../../../audits/quiet_recovery.py) · [评分与同案例对照](../../../audits/quiet_recovery_score.py) · [回归测试](../../../audits/test_quiet_recovery.py)
+[输入重建](../../../audits/stages_071_099/quiet_recovery.py) · [评分与同案例对照](../../../audits/stages_071_099/quiet_recovery_score.py) · [回归测试](../../../tests/audits/test_quiet_recovery.py)
 
 [原生回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51938866487) · [加密登记](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51951265771) · [只读预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51951445369) · [真实请求](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51951577046) · [评分核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51952249898)
 

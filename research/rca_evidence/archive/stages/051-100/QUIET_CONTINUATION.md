@@ -40,11 +40,11 @@ A 采用原文。B 在第 4 步只展示一次证据，随后让原始 Agent 自
 
 ## 在线实现与实验边界
 
-[静默 CDEA](../../../runtime/cdea_quiet_placement.py) 新增 `--retain-after-symptom`，必须与 `--quiet-placement` 一起使用。仅在上一轮真实提示中出现过同一证据段、紧接着成功执行 SelectSymptom、且下一轮还没有该段时，复用已保存的证据一次。出错、其他动作、再下一轮或没有原证据时均不追加。该开关独立绑定实验计划与策略版本，默认关闭。没有修改原始 Agent、Benchmark 或官方评分器，没有打开 ASRS。该实现覆盖一次内部动作，不负责长期证据更新、冲突撤回或把节点事件完整写入事实集合。
+[静默 CDEA](../../../runtime/acquisition/cdea_quiet_placement.py) 新增 `--retain-after-symptom`，必须与 `--quiet-placement` 一起使用。仅在上一轮真实提示中出现过同一证据段、紧接着成功执行 SelectSymptom、且下一轮还没有该段时，复用已保存的证据一次。出错、其他动作、再下一轮或没有原证据时均不追加。该开关独立绑定实验计划与策略版本，默认关闭。没有修改原始 Agent、Benchmark 或官方评分器，没有打开 ASRS。该实现覆盖一次内部动作，不负责长期证据更新、冲突撤回或把节点事件完整写入事实集合。
 
 本批是冻结历史下的一步真实决策，在线开关另做离线验证。回放原生入口时，当前版本为问题中的命名空间增加了一对反引号。仅在比对时对齐这两个字符，未改动付费输入。两边均关闭额外格式提醒。回放工具只在本地快照上读取历史数据，不执行第 5 步的新动作。该验证不能替代新开关的端到端模型实验。
 
-[续跑生成器](../../../audits/quiet_continuation.py) · [评分代码](../../../audits/quiet_continuation_score.py) · [原生入口回放](../../../audits/quiet_retention_replay.py) · [逐对结果与账本](../../../experiments/results/QUIET_CONTINUATION.json)
+[续跑生成器](../../../audits/stages_071_099/quiet_continuation.py) · [评分代码](../../../audits/stages_071_099/quiet_continuation_score.py) · [原生入口回放](../../../audits/stages_071_099/quiet_retention_replay.py) · [逐对结果与账本](../../../experiments/results/QUIET_CONTINUATION.json)
 
 36 项测试通过。原生入口用 5 条真实 B 回复分别打开、关闭开关回放，10 条路径在上述问题格式对齐后，第 4、5 步均与冻结预期一致。4 条成功选择症状的路径各多保留一次，1 条无效动作没有追加。另在本地对 5 条历史分别模拟合法选择和格式错误，开关各跑一次，20 项均符合预期。
 

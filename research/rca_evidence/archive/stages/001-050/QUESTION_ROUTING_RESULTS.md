@@ -45,4 +45,4 @@
 
 下一步应在完全相同的模型请求构造流程中核查独有观测是否送达，分别标记实际可见、摘要丢失、后续重复及未覆盖。再用同一组候选进行盲化证据比较，保留支持、反驳和不确定的结果。在完成该核查前保持现有运行策略，不根据工具名称设置优先级。
 
-[审计代码](../../../audits/question_routing.py)复用[普通补查回放](../../../audits/selection_dispatch.py)。执行环境见[工作流](../../../../../.github/workflows/rca-polling-accounting.yml)。[主对照](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50797923297) · [扩展核查](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50798226301)。
+[审计代码](../../../audits/diagnosis/question_routing.py)复用[普通补查回放](../../../audits/diagnosis/selection_dispatch.py)。执行环境见[工作流](../../../../../.github/workflows/rca-polling-accounting.yml)。[主对照](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50797923297) · [扩展核查](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50798226301)。

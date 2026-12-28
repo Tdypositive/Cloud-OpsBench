@@ -1,6 +1,6 @@
 # 第 84 阶段 · 调度限制的变化时间能从快照中取得吗？
 
-2026-12-27 · [上阶段](PLACEMENT_CONTRAST.md) · [分组统计](../../../experiments/results/PLACEMENT_SOURCES.json) · [快照试验](../../../audits/placement_sources84.py) · [时间核验](../../../audits/placement_window84.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51989108031)
+2026-12-27 · [上阶段](PLACEMENT_CONTRAST.md) · [分组统计](../../../experiments/results/PLACEMENT_SOURCES.json) · [快照试验](../../../audits/stages_071_099/placement_sources84.py) · [时间核验](../../../audits/stages_071_099/placement_window84.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51989108031)
 
 **在本次检查的 13 个开发案例中，可以核实哪些条件共同阻止了调度，仍无法确认哪项变更引发故障。** 发现两项限制。第一，已查回执没有提供竞争条件的完整变更记录。第二，同一 Pod 的两种时间读数在 13 个案例中全部不相容。不能用固定秒数校准，也不宜把“最近一次禁调早于最近一次调度失败”直接写成故障因果链。
 

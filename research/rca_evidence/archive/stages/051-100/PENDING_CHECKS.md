@@ -1,6 +1,6 @@
 # 第 99 阶段 · CDEA 什么时候值得再提醒一次？
 
-[第 98 阶段](MISSED_EVIDENCE.md) · [逐条数据](../../../experiments/results/PENDING_CHECKS.json) · [提醒原型](../../../audits/remind99.py) · [对照回放](../../../audits/replay99.py)
+[第 98 阶段](MISSED_EVIDENCE.md) · [逐条数据](../../../experiments/results/PENDING_CHECKS.json) · [提醒原型](../../../audits/stages_071_099/remind99.py) · [对照回放](../../../audits/stages_071_099/replay99.py)
 
 **是否值得再提醒，取决于它能不能改变 Agent 的选择。** 在 16 条触发主要策略的历史路径里，第一次就照建议查，和等到再次提醒才查，后续工具序列完全相同。模拟采纳能补到部分准入证据，但没有验证重复提醒能提高采纳率或首选准确率。
 
@@ -73,7 +73,7 @@
 ## 6. 复现与范围
 
 - 本轮使用 96 个已接触的 Boutique 开发案例、139 条混合历史路径。共重建 909 个模拟请求位置、639 次原工具动作。5 条只能按工具序列重放，3 条有快照返回差异，后者用历史返回核对提示，未纳入模拟补查效果。136 条满足严格重放条件。三组所有触发路径均符合严格重放条件。
-- [回放代码](../../../audits/replay99.py)的 paired 核对原生模型接口收到的输入。branch 使用截断后的前缀独立重建建议。先冻结各个建议与模拟结果，再打开评分数据。核对首次输入摘要时，取 play 返回的 steps 中第 offered 个请求，与同条记录 steps 前 n 个 prompt_sha256 对照，按 UTF-8 编码计算。
+- [回放代码](../../../audits/stages_071_099/replay99.py)的 paired 核对原生模型接口收到的输入。branch 使用截断后的前缀独立重建建议。先冻结各个建议与模拟结果，再打开评分数据。核对首次输入摘要时，取 play 返回的 steps 中第 offered 个请求，与同条记录 steps 前 n 个 prompt_sha256 对照，按 UTF-8 编码计算。
 - 数据中 error、unobserved、broad 对应三种触发条件。eligible 是去重前满足条件的时点数。extra、lost 对照历史调查全部返回，more、less 对照等长查询。early_same 只比较从两个时点开始的模拟查询序列。short 标识只能按工具顺序重放的路径。
-- 在仓库根目录按[工作流](../../../../../.github/workflows/rca-event99-pending.yml)安装依赖，执行 `bash research/rca_evidence/audits/verify99.sh`。见[专项测试](../../../audits/test_remind99.py)。未改动原始 Agent、Benchmark、官方评分器和线上研究算法。ASRS 关闭，付费模型请求为零。
+- 在仓库根目录按[工作流](../../../../../.github/workflows/rca-event99-pending.yml)安装依赖，执行 `bash research/rca_evidence/audits/verify/verify99.sh`。见[专项测试](../../../tests/audits/test_remind99.py)。未改动原始 Agent、Benchmark、官方评分器和线上研究算法。ASRS 关闭，付费模型请求为零。
 - [GitHub Actions 独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52131942946)通过 1,369 项运行时回归、45 项专项测试。种子 12 和 33 的原生输入对照与模拟补查结果均同提交数据逐字节一致。历史提示摘要对照是另做的本地核查。

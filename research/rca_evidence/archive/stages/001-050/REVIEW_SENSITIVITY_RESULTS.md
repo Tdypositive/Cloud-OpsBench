@@ -40,16 +40,16 @@
 | 与首稿同名，禁止复用 | 0/3 | 3 次请求编号复核 |
 | 与首稿同名，仅限制无区分力引用 | 0/3 | 3 次请求编号复核 |
 
-三次直接接受时，独立 M、L 都仍是未知。程序并未把这两项写成支持。被接受的是[语义辅助停止路径](../../../runtime/asrs.py)的局部判断。现有[复用条件](../../../runtime/asrs_selective.py)要求比较结果匹配当前候选、输入有效且没有未决竞争或后续检查，但结构校验无法判定所引代码行是否真的表达所称故障。由此可见，不能仅依据语义结论与首稿同名及引用可定位，就断言它提供了独立的纠错依据。
+三次直接接受时，独立 M、L 都仍是未知。程序并未把这两项写成支持。被接受的是[语义辅助停止路径](../../../runtime/stopping/asrs.py)的局部判断。现有[复用条件](../../../runtime/stopping/asrs_selective.py)要求比较结果匹配当前候选、输入有效且没有未决竞争或后续检查，但结构校验无法判定所引代码行是否真的表达所称故障。由此可见，不能仅依据语义结论与首稿同名及引用可定位，就断言它提供了独立的纠错依据。
 
 ## 4. 离线试验与局限性
 
-[选择性限制](../../../audits/review_reuse_probe.py)仅在原策略已许可复用时生效。对代码比较，依据原有兼容性定义检查所引异常允许的机制集合。要求集合包含所选机制，并且至少排除公开代码机制表中的一种机制，同时重新绑定材料和引用。该限制没有新的接受权限，不改变原候选和判定向量。
+[选择性限制](../../../audits/diagnosis/review_reuse_probe.py)仅在原策略已许可复用时生效。对代码比较，依据原有兼容性定义检查所引异常允许的机制集合。要求集合包含所选机制，并且至少排除公开代码机制表中的一种机制，同时重新绑定材料和引用。该限制没有新的接受权限，不改变原候选和判定向量。
 
 两种限制条件分别形成 3 次编号复核请求，每组累计 84,536 个 UTF-8 字节。只构造并截获请求，没有让模型执行编号复核，因此未测量实际 Token、回答、纠错效果或最终准确率。完整回归 1344 项、对象核验专项 13 项、复用限制专项 7 项和台账 754 行均通过。
 
 完整代码机制表并不等同于本次诊断的实际竞争候选。通用症状也可能配合强源码证据形成有效判断，类型专属异常仍可能缺少执行因果证据。7 项合成测试覆盖无区分力、特异性、过期引用和非代码路径等边界。样本只有两个开发案例，没有独立对照证明限制后的正确率更高。三次限制与完全关闭复用在这批输入上的效果相同。后续应使用真实、盲化的比较回答核对正确草稿损失、错误草稿纠正及额外复核消耗，并审核代码行与实际调用路径的对应关系。保留为离线试验，不加入默认运行策略。
 
-[首轮完整路径日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50830074788) · [专项测试](../../../audits/test_review_reuse_probe.py)
+[首轮完整路径日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50830074788) · [专项测试](../../../tests/audits/test_review_reuse_probe.py)
 
-[材料审计](../../../audits/review_sensitivity.py) · [模拟提交流程](../../../audits/review_boundary_controls.py) · [材料对照日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50829618125) · [提交流程日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50830556028)
+[材料审计](../../../audits/diagnosis/review_sensitivity.py) · [模拟提交流程](../../../audits/diagnosis/review_boundary_controls.py) · [材料对照日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50829618125) · [提交流程日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50830556028)

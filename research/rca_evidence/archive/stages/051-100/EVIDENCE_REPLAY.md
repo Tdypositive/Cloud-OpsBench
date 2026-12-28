@@ -2,7 +2,7 @@
 
 2026 年 12 月 27 日 · Cloud-OpsBench · CDEA 离线开发回放
 
-[上一阶段](CONTROLLER_TIMING.md) · [匿名数据](../../../experiments/results/EVIDENCE_REPLAY.json) · [候选与证据规划](../../../audits/evidence88.py) · [回放脚本](../../../audits/replay88.py) · [测试](../../../audits/test_evidence88.py) · [离线复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52002601187)
+[上一阶段](CONTROLLER_TIMING.md) · [匿名数据](../../../experiments/results/EVIDENCE_REPLAY.json) · [候选与证据规划](../../../audits/stages_071_099/evidence88.py) · [回放脚本](../../../audits/stages_071_099/replay88.py) · [测试](../../../tests/audits/test_evidence88.py) · [离线复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52002601187)
 
 **5 条配额错例都能沿控制器找到拒绝原因。最大的未解问题转向了如何解释同时成立的事实。** 在 26 条首稿错例中，收紧条件的方案给 18 条补到了正确对象和机制的局部支持。其中 11 条还有其他解释得到同级支持，7 条能把正确机制连到局部症状。其余 8 条仍缺少正确组合的支持。没有让模型重答，不能据此计算纠错率。
 
@@ -106,4 +106,4 @@
 - 规划仅使用可见工具前缀与工具接口。先冻结所有组结果，再加载官方答案和过程标注。每组最多观察 6 次新增读取，实际无一触顶。未使用预算、案例身份、服务名、已知答案或未来工具选择来筛动作。按轨迹等权平均 MC、EE，ECR 按过程完成条数计算。
 - EVIDENCE_REPLAY.json 中 summary 为汇总，additive87 为原时机追加对照，pairs 为正误配对。shared 是相同工具记录的位置对，common 是相同前缀长度。rows 内 first 按工具位置计，notes、basis、ref 按历史步骤编号计，可用 historical_refs 映射。events.score 为逐次追加后的累计过程分。feedback 为反馈集合的事后检查，shown 仅表示可生成。没有向模型投递。
 - 本地 Python 3.12.16 与 [GitHub Actions](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52002601187) 的 Python 3.11 均通过 280 项测试。两地分别用两个 Python 哈希种子进行全量回放，结果均与[代码和数据提交](https://github.com/Tdypositive/Cloud-OpsBench/commit/ce0afbb772458e643c232dfea207e26ca8ddd543)中的 JSON 逐字节一致。
-- 在仓库根目录按[工作流](../../../../../.github/workflows/rca-event88-evidence.yml)准备依赖，运行 `bash research/rca_evidence/audits/verify88.sh`。脚本禁用模型客户端构造，分别使用哈希种子 12 和 33 重新生成结果，并与保存的 JSON 逐字节比较。
+- 在仓库根目录按[工作流](../../../../../.github/workflows/rca-event88-evidence.yml)准备依赖，运行 `bash research/rca_evidence/audits/verify/verify88.sh`。脚本禁用模型客户端构造，分别使用哈希种子 12 和 33 重新生成结果，并与保存的 JSON 逐字节比较。

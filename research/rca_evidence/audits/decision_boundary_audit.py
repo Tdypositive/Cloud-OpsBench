@@ -4,6 +4,9 @@ import json
 import re
 
 from generalization_audit import HERE, audit
+from rca_layout import module_files
+
+SOURCES = module_files(HERE)
 import asrs_snapshot as snapshot
 from asrs_code_defect import CAUSES
 from asrs_component_effect import NODE_COMPONENTS
@@ -15,7 +18,7 @@ for name in ("SCHEDULING","SERVICE","STARTUP","RUNTIME","PERFORMANCE","CREATION"
 
 
 def literals(module, pattern):
-    tree=ast.parse((HERE/(module+".py")).read_text())
+    tree=ast.parse(SOURCES[module].read_text())
     docs={id(n.body[0].value) for n in ast.walk(tree)
           if isinstance(n,(ast.Module,ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)) and n.body and isinstance(n.body[0],ast.Expr) and isinstance(n.body[0].value,ast.Constant)}
     for node in ast.walk(tree):

@@ -15,6 +15,10 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 from unittest.mock import patch
+from rca_layout import activate
+
+activate()
+
 from shared_output_protocol import add_reminder
 
 

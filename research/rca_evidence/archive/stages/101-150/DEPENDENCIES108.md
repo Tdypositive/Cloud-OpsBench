@@ -1,6 +1,6 @@
 # CDEA-03.3.1 · 哪些前置查询可以提前识别？
 
-[研究清单](../../../RESEARCH_ROADMAP.md) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52303713049) · [依赖识别代码](../../../audits/dependencies108.py) · [测试](../../../audits/test_dependencies108.py) · [参数依赖明细](../../../experiments/results/IDENTITY108.json) · [证据组合明细](../../../experiments/results/COMBINATION108.json)
+[研究清单](../../../RESEARCH_ROADMAP.md) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52303713049) · [依赖识别代码](../../../audits/stages_100_114/dependencies108.py) · [测试](../../../tests/audits/test_dependencies108.py) · [参数依赖明细](../../../experiments/results/IDENTITY108.json) · [证据组合明细](../../../experiments/results/COMBINATION108.json)
 
 **可以在执行前发现一部分依赖，但不能仅凭存在依赖决定是否补查。** 在固定原动作的 136 条开发轨迹中，标记覆盖了此前全部 46 条延迟新增正确支持的轨迹，涉及 34 个案例。另有 26 条也被标记。标记范围与“存在对象归属补查”逐轨迹一致，未证明能节省查询或提高诊断准确率。
 
@@ -13,7 +13,7 @@
 
 ## 参数依赖
 
-[回放程序](../../../audits/identity108.py)沿用 103.3 的三种资源关系，在原生建议发出时重新核对参数、来源与既往尝试。锁定全体预测后独立运行快照分支。第二项具名查询必须同时满足以下要求。
+[回放程序](../../../audits/stages_100_114/identity108.py)沿用 103.3 的三种资源关系，在原生建议发出时重新核对参数、来源与既往尝试。锁定全体预测后独立运行快照分支。第二项具名查询必须同时满足以下要求。
 
 1. 按既有动作枚举器，第一项执行前不能生成，执行后可生成。
 2. 单独保留第一项回执，仍能生成完全相同的具名查询。资源类型、命名空间及所需字段都符合预报。
@@ -30,7 +30,7 @@
 
 ## 证据组合依赖
 
-[固定回放与组合实验](../../../audits/combination108.py)复现了 139 条控制轨迹的 909 个模型请求指纹，主分析采用回执严格一致的 136 条、95 个案例。其余 3 条只核对控制。先在直接补查执行前截取每个计划，核对预测前后计划不变。每个标记保留来源、同一范围内的目标候选和两项检查的规范化身份。收齐预测后才做独立组合实验，读标注前固定分支结果。完整回放须与上轮 FIXED107.json 一致。
+[固定回放与组合实验](../../../audits/stages_100_114/combination108.py)复现了 139 条控制轨迹的 909 个模型请求指纹，主分析采用回执严格一致的 136 条、95 个案例。其余 3 条只核对控制。先在直接补查执行前截取每个计划，核对预测前后计划不变。每个标记保留来源、同一范围内的目标候选和两项检查的规范化身份。收齐预测后才做独立组合实验，读标注前固定分支结果。完整回放须与上轮 FIXED107.json 一致。
 
 判定需要验证器明确列出两项检查，当前归属检查与计划相符、机制尚待核实，两项检查均有同一真实观测作为依据，参数合法、互不等价、尚未执行且能独立调用。多个候选共用一对检查只记录一次。依据不足或存在相互竞争的配对时保持未知。当前仓库中只有调度验证器提供了这种批量声明，不能推广为所有故障类别均已覆盖。
 
@@ -76,12 +76,12 @@
 ```bash
 set -euo pipefail
 p=research/rca_evidence
-export PYTHONPATH="$PWD:$PWD/$p/runtime:$PWD/$p/audits:$PWD/$p/accounting"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 tmp=$(mktemp -d)
 python -B -m unittest test_dependencies108
 for seed in 99 731; do
   for audit in identity108 combination108; do
-    PYTHONHASHSEED=$seed python -B "$p/audits/$audit.py" > "$tmp/$audit-$seed.json"
+    PYTHONHASHSEED=$seed python -B "$p/audits/stages_100_114/$audit.py" > "$tmp/$audit-$seed.json"
     cmp "$tmp/$audit-$seed.json" "$p/${audit^^}.json"
   done
 done

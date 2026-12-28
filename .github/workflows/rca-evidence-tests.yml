@@ -27,18 +27,31 @@ jobs:
         run: |
           p=research/rca_evidence
           python -m pip install -q -r "$p/runtime/requirements.txt" Pygments==2.19.2 tiktoken==0.9.0
-          echo "PYTHONPATH=$PWD:$PWD/$p/runtime:$PWD/$p/audits:$PWD/$p/accounting" >> "$GITHUB_ENV"
+          paths=$(python -B "$p/runtime/rca_layout.py" --tests)
+          echo "PYTHONPATH=$paths" >> "$GITHUB_ENV"
       - name: Check runtime and protocol paths
         run: python -B -m unittest discover -s research/rca_evidence/runtime
       - name: Exercise offline evidence and result readers
         run: |
           python -B -m unittest test_intent114 test_node_scope113 test_cdea_node_history test_causal112 test_ranking111 test_discrimination110 test_inheritance109 test_dependencies108 test_fixed107 test_selective107 test_supplement106 test_priority105 test_lifecycle104 test_gap101 test_symptom102 test_carry102 test_reuse103 test_forecast103 test_panel100 test_gap_panel101 test_prefix_handoff
+      - name: Check preflight fixtures and script paths without launching an experiment
+        run: |
+          python -B -m unittest test_branch_budget test_cdea_process_metrics test_continuous_cas_wire test_provider_reply_escrow
+          python -B research/rca_evidence/tests/check_layout.py
+          python -B research/rca_evidence/runtime/generalization_audit.py --out "$RUNNER_TEMP/graph.json"
       - name: Recompute published summaries from local data
         run: |
           for script in research/rca_evidence/audits/aggregate*.py; do
             echo "Checking $script"
             python -B "$script" > /dev/null
           done
+
+      - name: Compare offline action replay with the archived phase 114 report
+        if: contains(github.event.head_commit.message, '[replay-114]')
+        run: |
+          p=research/rca_evidence
+          PYTHONHASHSEED=99 python -B "$p/audits/stages_100_114/generation114.py" > "$RUNNER_TEMP/replay.json"
+          cmp "$p/experiments/results/GENERATION114.json" "$RUNNER_TEMP/replay.json"
 
   unit:
     if: github.ref_name != 'research/rca-docs-2026-12-29'

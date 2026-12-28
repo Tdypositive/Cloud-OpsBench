@@ -1,6 +1,6 @@
 # 第七十七阶段 · 症状选择后还能看到原证据吗
 
-2026-12-26 · 开发期事后子集 · [第七十六阶段](QUIET_DECISION.md) · [原生回放](../../../audits/quiet_continuation.py)
+2026-12-26 · 开发期事后子集 · [第七十六阶段](QUIET_DECISION.md) · [原生回放](../../../audits/stages_071_099/quiet_continuation.py)
 
 ## 问题与范围
 

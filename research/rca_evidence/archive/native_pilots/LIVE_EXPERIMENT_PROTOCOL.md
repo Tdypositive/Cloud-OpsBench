@@ -57,9 +57,9 @@ python research/rca_evidence/runtime/run_development.py report \
   --output results/rca-live-ab --out results/rca-live-ab-report.json
 python research/rca_evidence/runtime/run_development.py score \
   --output results/rca-live-ab --out results/rca-live-ab-score.json
-python research/rca_evidence/runtime/native_reference.py run \
+python research/rca_evidence/runtime/offline/native_reference.py run \
   --plan results/rca-live-ab-plan.json --output results/rca-live-native
-python research/rca_evidence/runtime/native_reference.py score \
+python research/rca_evidence/runtime/offline/native_reference.py score \
   --output results/rca-live-native --out results/rca-live-native-score.json
 ```
 
@@ -70,17 +70,17 @@ python research/rca_evidence/runtime/native_reference.py score \
 在真实 A/B 运行后，下面的同前缀门控比较使用自主提交的原始候选及同一份证据账本，不调用模型、不产生新读取；它只验证 ASRS 门控部分，不是完整 ASRS 复核或续查效果。
 
 ```bash
-python research/rca_evidence/runtime/fixed_prefix_review.py \
+python research/rca_evidence/runtime/offline/fixed_prefix_review.py \
   --output results/rca-live-ab --official results/rca-live-ab-score.json \
   --out results/rca-live-ab-prefix.json
-python research/rca_evidence/runtime/independent_evidence.py export \
+python research/rca_evidence/runtime/offline/independent_evidence.py export \
   --output results/rca-live-ab --destination results/rca-live-ab-review
 ```
 
 将 review_packets.json 和 review_template.json 提供给独立审核者；private_mapping.json 不提供给审核者。审核者核验 B/M/L/X、引用实际观测并给出理由，未知与冲突保留。原始工具响应可能含应用配置，材料应限制在批准的研究环境，不上传到未批准服务。策略字段隐藏不等于从证据内容绝对无法推断策略。真实独立审核完成后：
 
 ```bash
-python research/rca_evidence/runtime/independent_evidence.py assess \
+python research/rca_evidence/runtime/offline/independent_evidence.py assess \
   --directory results/rca-live-ab-review --ratings results/independent-ratings.json \
   --official results/rca-live-ab-score.json --out results/rca-live-ab-evidence-score.json
 ```

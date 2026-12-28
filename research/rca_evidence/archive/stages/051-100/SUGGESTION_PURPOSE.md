@@ -1,6 +1,6 @@
 # 第 85 阶段 · 哪些补查可以省，哪些会丢证据？
 
-2026-12-27 · [上阶段](PLACEMENT_SOURCES.md) · [分组统计](../../../experiments/results/SUGGESTION_PURPOSE.json) · [策略原型](../../../audits/purpose85.py) · [回放程序](../../../audits/replay_purpose85.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51990617026)
+2026-12-27 · [上阶段](PLACEMENT_SOURCES.md) · [分组统计](../../../experiments/results/SUGGESTION_PURPOSE.json) · [策略原型](../../../audits/stages_071_099/purpose85.py) · [回放程序](../../../audits/stages_071_099/replay_purpose85.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51990617026)
 
 **本轮找到一处可以消除的重复提示，未找到既能减少模拟查询又能完整保留已测证据的方案。** 现行建议下 44 次模拟补查中有 31 次没有改变 B/M/L/X。其中 13 次提供了可排序的节点事件，6 次取得了解析有效的配额清单，12 次取得了明确的空端点记录。用四项判定是否变化来决定删哪些动作，会丢掉这些信息。
 

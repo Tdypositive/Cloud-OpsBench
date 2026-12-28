@@ -1,6 +1,6 @@
 # 第 89 阶段｜哪些补查能帮助区分竞争根因？
 
-2026 年 12 月 27 日 · [上一阶段](EVIDENCE_REPLAY.md) · [匿名逐轨迹结果](../../../experiments/results/EVIDENCE_CONTRAST.json) · [离线策略](../../../audits/contrast89.py) · [复算脚本](../../../audits/replay89.py) · [测试](../../../audits/test_contrast89.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52081163247)
+2026 年 12 月 27 日 · [上一阶段](EVIDENCE_REPLAY.md) · [匿名逐轨迹结果](../../../experiments/results/EVIDENCE_CONTRAST.json) · [离线策略](../../../audits/stages_071_099/contrast89.py) · [复算脚本](../../../audits/stages_071_099/replay89.py) · [测试](../../../tests/audits/test_contrast89.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52081163247)
 
 **本轮新增 2 条调度错例获得正确对象与机制的局部支持，仍有竞争解释。最有直接用途的改进是识别证据比较尚未完成的时刻。** 在 6 条反亲和轨迹上，若只查到同节点 Pod 清单就展示已有支持的解释，6 条都只会展示与标准答案不符的候选。新检查将这 6 组候选暂缓展示，保留未核实的问题。继续核验实际 Pod 后，6 条都有两个解释获支持。没有证据证明模型能据此正确排序。
 
@@ -83,7 +83,7 @@
 - 不使用首稿、案例编号、服务名称常量、标准答案、未来工具记录或官方预算筛选动作。只从可见工具回执生成参数。每次追加后重新规划，验证作用域、参数、来源与重复。12 次观察上限没有触发。第 134 条的一次连通检查未产生有效观察，保留该记录后交还。
 - 先冻结全部动作与反馈，再加载标准答案和过程标注。MC、EE 为逐轨迹等权均值。首稿角色和候选是否匹配答案仅用于事后分析。所有组均保留原查询，新增结果不能用于推断模型会继续原路径。未运行模型、在线策略或 ASRS 停止控制。未更改原始 Agent、Benchmark、官方评分器。付费请求为 0。
 - 数据中 rows 的 id 与上一阶段一致。某组的 same_as 指向该行内内容相同的完整组。events 为每次追加后的评分，feedback 是核验前的局部备选，review 是比较完整性检查后的结果。context 单列事实、结构线索和局部变更方向。为了隔离动作影响，所有组都事后提取同样的 context 和 review，旧组并未实际获得这些提示。summary 的 shown 和 held 分别指过滤前可以生成、过滤后暂缓展示的轨迹。
-- 在仓库根目录按[工作流](../../../../../.github/workflows/rca-event89-contrast.yml)准备依赖，执行 `bash research/rca_evidence/audits/verify89.sh`。固定哈希种子 12、33 分别重放所有组，逐字节比较匿名结果。
+- 在仓库根目录按[工作流](../../../../../.github/workflows/rca-event89-contrast.yml)准备依赖，执行 `bash research/rca_evidence/audits/verify/verify89.sh`。固定哈希种子 12、33 分别重放所有组，逐字节比较匿名结果。
 - 本地与 [GitHub Actions](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52081163247) 均通过 305 项测试。两种哈希种子的结果均与[代码和数据提交](https://github.com/Tdypositive/Cloud-OpsBench/commit/e3764c8cfffdf206bbc946f6832e1e2096cec407)中的 JSON 逐字节一致。
 
 下一步先测试两种错误风险。其一是面对相同的证据，能否明确标出首选判断缺少的前提，同时保留正确首选。其二是遇到只验证一处的结果，能否避免把局部事实写成全局原因。先做离线反例与输入交付验证，真实改答另行授权。

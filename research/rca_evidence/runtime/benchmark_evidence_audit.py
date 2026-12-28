@@ -15,6 +15,10 @@ from pathlib import Path
 import re
 from types import SimpleNamespace
 
+from rca_layout import activate
+
+activate()
+
 from observation_helpers import response_status
 
 ROOT = Path(__file__).resolve().parents[3]

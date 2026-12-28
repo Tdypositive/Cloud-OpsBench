@@ -1,6 +1,6 @@
 # 证据来源可获取性审计
 
-2026-12-21 · [上一轮依赖链](DEPENDENCY_CHAIN_RESULTS.md) · [全节点对照](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50655229745) · [审计代码](../../audits/source_reachability.py)
+2026-12-21 · [上一轮依赖链](DEPENDENCY_CHAIN_RESULTS.md) · [全节点对照](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50655229745) · [审计代码](../../audits/diagnosis/source_reachability.py)
 
 ## 研究问题
 
@@ -20,7 +20,7 @@
 
 ### 服务端口与探针端口
 
-[现有核验](../../runtime/asrs_runtime_faults.py)在具备就绪对照时可能直接使用 Pod 里另一探针的端口做服务连接检查。[原生工具](../../../../agents/cloudops_skill_agent/tools/snapshot.py)按服务名称和请求端口检索，缺键也可能返回连接失败。已看到一份原先直接查询无有效结果、改查 Service 对外端口后得到成功返回的草稿。
+[现有核验](../../runtime/stopping/asrs_runtime_faults.py)在具备就绪对照时可能直接使用 Pod 里另一探针的端口做服务连接检查。[原生工具](../../../../agents/cloudops_skill_agent/tools/snapshot.py)按服务名称和请求端口检索，缺键也可能返回连接失败。已看到一份原先直接查询无有效结果、改查 Service 对外端口后得到成功返回的草稿。
 
 审计先从已绑定的工作负载提出同名 Service 详情读取，再核对命名空间、名称、单条数值 TCP 映射、唯一端点 IP 和目标端口。仅按确认后的对外端口查询，且成功回包中的服务、IP 和端口必须完全匹配。多端点、映射含糊、未知返回均不记成功。TCP 可达不能证明 gRPC 健康，也不能排除网络波动。审计仅标注新增信息，不直接支持 L。
 
@@ -49,9 +49,9 @@
 在完整仓库 [e310bbe](https://github.com/Tdypositive/Cloud-OpsBench/commit/e310bbef13a86ffc9b4409576232af7f725dd380) 安装运行依赖后执行以下命令。全量节点对照使用 [1ba1522](https://github.com/Tdypositive/Cloud-OpsBench/commit/1ba1522ccec05b4d78f7b0767074438a1e62c59c)。
 
 ```bash
-export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 python -m unittest test_source_reachability
-python research/rca_evidence/audits/source_reachability.py
+python research/rca_evidence/audits/diagnosis/source_reachability.py
 ```
 
 脚本只输出脱敏的观测摘要，不加载评分标签。正确性沿用上一轮固定顺序的评分记录并在取证后核对。这些检查未接入在线策略，不改变历史评分。后续对照应分别测量定向取证能否改变复核请求、错误草稿纠正率和正确草稿退化率。

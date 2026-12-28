@@ -47,10 +47,10 @@
 
 ```bash
 R=research/rca_evidence
-export PYTHONPATH="$R/runtime:$R/audits:$R/preflight:$R/accounting:${PYTHONPATH:-}"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 python -m unittest test_cdea_gap_guidance test_cdea_quiet_placement test_cdea_event_delivery test_quiet_native79 test_quiet_continuation test_quiet_decision test_quiet_decision_score test_quiet_recovery
-python "$R/audits/gap_guidance80.py"
-python "$R/audits/gap_guidance80_compare.py"
+python "$R/audits/stages_071_099/gap_guidance80.py"
+python "$R/audits/stages_071_099/gap_guidance80_compare.py"
 ```
 
 本地 45 项测试通过。未调用付费模型，未修改原始 Agent、数据、评分器和授权账本。下一步应在新授权的配对实验中检查原生动作是否采纳建议、是否引入额外调用、是否错失节点变化证据，以及答案和 MC、EE、ECR、官方预算表现。先按完整轨迹核对首次分歧，再解释结果。尚不升级为默认策略。

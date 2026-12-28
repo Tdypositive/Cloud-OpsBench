@@ -49,7 +49,7 @@
 
 ## 探索性分析一　建议覆盖哪些历史错误
 
-以下分析在启动后增加，和本批 8 次真实诊断分开。用[历史检查脚本](../../../audits/gap_history81.py)恢复 96 个已暴露开发案例、按首稿响应去重的 139 条轨迹。只向冻结策略输入首稿之前的既有工具回执，检查当时能否提出建议。旧提示无法验证新建议的跨轮投递。离线按首个具体建议分组，没有具体动作时区分复用和未提示。全部生成结束后才按原版评分函数核对首稿。这里的首稿可能经过后续修正，不代表旧实验最终成绩。
+以下分析在启动后增加，和本批 8 次真实诊断分开。用[历史检查脚本](../../../audits/stages_071_099/gap_history81.py)恢复 96 个已暴露开发案例、按首稿响应去重的 139 条轨迹。只向冻结策略输入首稿之前的既有工具回执，检查当时能否提出建议。旧提示无法验证新建议的跨轮投递。离线按首个具体建议分组，没有具体动作时区分复用和未提示。全部生成结束后才按原版评分函数核对首稿。这里的首稿可能经过后续修正，不代表旧实验最终成绩。
 
 | 首次建议 | 轨迹数 | 首选联合错误 | 其中对象错 | 官方过程完成 | 首次建议位置后原轨迹还查工具 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -91,10 +91,10 @@
 
 [冻结算法](https://github.com/Tdypositive/Cloud-OpsBench/commit/92513904d0d0a313b80bb9e854085c4605db8b45) · [预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51966181528) · [正式执行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51966292914) · [独立账本末次结算](https://github.com/Tdypositive/Cloud-OpsBench/commit/8785caff9e1f53ec6775f7f8e3a283d1989cdafa) · [只读评分和回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51967815802)
 
-评分作业通过 58 项测试。原始回答仅保留在加密归档，公开数据不含原文。复核代码见[评分与回放](../../../audits/gap_native81_score.py)和[账本与请求核对](../../../audits/quiet_native79_score.py)。在本地已有归档和研究依赖时，可从仓库根目录重算历史部分，结果对应数据文件的 history。历史脚本在本地独立复算两遍，汇总完全相同。
+评分作业通过 58 项测试。原始回答仅保留在加密归档，公开数据不含原文。复核代码见[评分与回放](../../../audits/stages_071_099/gap_native81_score.py)和[账本与请求核对](../../../audits/stages_071_099/quiet_native79_score.py)。在本地已有归档和研究依赖时，可从仓库根目录重算历史部分，结果对应数据文件的 history。历史脚本在本地独立复算两遍，汇总完全相同。
 
 ```bash
 R=research/rca_evidence
-export PYTHONPATH="$R/runtime:$R/audits:$R/preflight:$R/accounting:${PYTHONPATH:-}"
-python -B "$R/audits/gap_history81.py"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
+python -B "$R/audits/stages_071_099/gap_history81.py"
 ```

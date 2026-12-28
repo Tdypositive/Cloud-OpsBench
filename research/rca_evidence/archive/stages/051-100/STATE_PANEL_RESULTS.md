@@ -1,6 +1,6 @@
 # 第 100.2 阶段 · 证据状态摘要是否改变了模型的下一步？
 
-[预先方案](STATE_PANEL_PLAN.md) · [100.1 离线验证](STATE_GUIDANCE.md) · [脱敏逐次数据](../../../experiments/results/STATE_PANEL_RESULTS.json) · [评分程序](../../../audits/score_panel100.py) · [汇总复算](../../../audits/aggregate_panel100.py)
+[预先方案](STATE_PANEL_PLAN.md) · [100.1 离线验证](STATE_GUIDANCE.md) · [脱敏逐次数据](../../../experiments/results/STATE_PANEL_RESULTS.json) · [评分程序](../../../audits/stages_100_114/score_panel100.py) · [汇总复算](../../../audits/aggregate_panel100.py)
 
 **摘要组多了两次与建议吻合的查询，各补到一项官方自动判定的里程碑。两次都发生在第二轮的准入案例上，第一轮没有出现这项差异。** 只有一个案例产生了可比较的提交，双方两轮都答对。当前证据支持继续检验取证行为，尚无法判断摘要能否改善最终诊断。
 

@@ -6,16 +6,16 @@
 
 ## CDEA-03.5.1 与 03.5.2 动作来源和历史模型行为
 
-[回放与来源追踪](../audits/generation114.py) · [文本匹配口径](../audits/intent114.py) · [测试](../audits/test_intent114.py) · [逐轨迹统计](../experiments/results/GENERATION114.json) · [首次复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52352714284) · [补充核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52353382938)
+[回放与来源追踪](../audits/stages_100_114/generation114.py) · [文本匹配口径](../audits/stages_100_114/intent114.py) · [测试](../tests/audits/test_intent114.py) · [逐轨迹统计](../experiments/results/GENERATION114.json) · [首次复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52352714284) · [补充核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52353382938)
 
 **03.5.1 代码审计。** 接续[第 97 阶段](stages/051-100/GENERAL_EVIDENCE.md)，按主要职责将 66 个 `runtime/cdea*.py` 分为通用处理 10、领域处理 32、混合 18、离线或配对 6。新增的 lifecycle、priority、inheritance 列为通用，state_summary、gap_decision、supplement 列为混合。分类是人工判断，文件数不能折算成规则数或算法贡献比例。对 4 个入口及本地静态导入的 100 个模块运行[静态检查](../runtime/generalization_audit.py)，未命中预设案例标识与标签访问等检查项。动态加载、外部依赖和计算得到的标识不在此保证范围内。
 
 | 环节 | 代码实际做了什么 | 通用性边界 |
 | --- | --- | --- |
-| 提出候选根因 | [快照验证](../runtime/asrs_snapshot.py)从 Pod 状态、控制器事件等映射到预设机制集合 | 依赖领域知识。共用验证器不代表开启了 ASRS 停止决策 |
-| 提出具体检查 | [调度验证器](../runtime/asrs_scheduling.py)等产生 next_checks 与适用命题。[检查建议](../runtime/cdea_gap_guidance.py)和[v3](../runtime/cdea_integrated.py)还会调用工作负载、拓扑、服务等分支 | 具体工具与触发条件主要由代码提供，许多对象参数来自真实回执 |
-| 动作准入与选取 | [准入](../runtime/cdea_actions.py)检查注册工具、参数、范围、依据和重复。[缺口跟踪](../runtime/cdea_lifecycle.py)记录命题与动作的关系，[直接补查](../runtime/cdea_supplement.py)在符合条件且只有一个合格动作时追加 | 校验与集合操作可复用，工具别名、作用域和证据绑定仍需适配 |
-| 排序与可达性 | [通用规划](../runtime/cdea.py)与[优先级继承](../runtime/cdea_inheritance.py)都以给定动作或依赖为输入 | 在被跟踪的建议生成和补查规划入口中，19 个 cdea 模块有函数调用，未记录到这两个模块。跟踪含回放监测，不能外推到所有入口 |
+| 提出候选根因 | [快照验证](../runtime/stopping/asrs_snapshot.py)从 Pod 状态、控制器事件等映射到预设机制集合 | 依赖领域知识。共用验证器不代表开启了 ASRS 停止决策 |
+| 提出具体检查 | [调度验证器](../runtime/stopping/asrs_scheduling.py)等产生 next_checks 与适用命题。[检查建议](../runtime/acquisition/cdea_gap_guidance.py)和[v3](../runtime/acquisition/cdea_integrated.py)还会调用工作负载、拓扑、服务等分支 | 具体工具与触发条件主要由代码提供，许多对象参数来自真实回执 |
+| 动作准入与选取 | [准入](../runtime/acquisition/cdea_actions.py)检查注册工具、参数、范围、依据和重复。[缺口跟踪](../runtime/state/cdea_lifecycle.py)记录命题与动作的关系，[直接补查](../runtime/acquisition/cdea_supplement.py)在符合条件且只有一个合格动作时追加 | 校验与集合操作可复用，工具别名、作用域和证据绑定仍需适配 |
+| 排序与可达性 | [通用规划](../runtime/acquisition/cdea.py)与[优先级继承](../runtime/acquisition/cdea_inheritance.py)都以给定动作或依赖为输入 | 在被跟踪的建议生成和补查规划入口中，19 个 cdea 模块有函数调用，未记录到这两个模块。跟踪含回放监测，不能外推到所有入口 |
 
 **来源实测。** 136 条严格轨迹、95 个开发案例，两套固定历史各 569 个有效规划位置。原始查询顺序固定，v3 历史未追加自动补查，direct 历史保留原查询并追加现有策略选中的检查。先冻结候选再统计后续行为，复核第 109 阶段结果与第 113 阶段节点面板。
 
@@ -40,15 +40,15 @@
 
 **错答子集。** 历史首选错误的 24 条轨迹中，回放有 13 次自动补查。匹配历史中没有提前命中检查方向或对象，也没有随后执行同一检查。另有 11 次节点历史候选进入局部比较分支，9 次先前说明命中相关检查方向，0 次点名目标节点。由此优先验证“模型给出方向、程序从可见证据绑定对象”是否可行。保留原规则作为对照，不将关键词匹配接入运行时。
 
-**复现。** 按[工作流](../../../.github/workflows/rca-generation114.yml)准备环境，运行 `python -B research/rca_evidence/audits/generation114.py`。通过 1,369 项运行时测试及 173 项专项与关联测试。哈希种子 99、731 的结果逐字节一致。逐轨迹计数字段省略零值。没有调用付费模型、改运行时代码或增加诊断规则。
+**复现。** 按[工作流](../../../.github/workflows/rca-generation114.yml)准备环境，运行 `python -B research/rca_evidence/audits/stages_100_114/generation114.py`。通过 1,369 项运行时测试及 173 项专项与关联测试。哈希种子 99、731 的结果逐字节一致。逐轨迹计数字段省略零值。没有调用付费模型、改运行时代码或增加诊断规则。
 
 ## CDEA-03.4.1 节点检查的生成与交付
 
-[逐步回放](../audits/node_prefix113.py) · [单项限制与删除对照](../audits/node_scope113.py) · [测试](../audits/test_node_scope113.py) · [统计与逐轨迹记录](../experiments/results/NODE_PREFIX113.json) · [首次复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52346177398) · [补充复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52346791818)
+[逐步回放](../audits/stages_100_114/node_prefix113.py) · [单项限制与删除对照](../audits/stages_100_114/node_scope113.py) · [测试](../tests/audits/test_node_scope113.py) · [统计与逐轨迹记录](../experiments/results/NODE_PREFIX113.json) · [首次复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52346177398) · [补充复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52346791818)
 
-**证据在哪一步消失。** 136 条严格轨迹、95 个开发案例，两个固定历史各 620 次原生工具调用、569 个有效规划位置。逐次冻结当时可见的范围、动作与回执，先隔离探查再按标注分组。仅 v3 历史中，本轮限定的节点路径没有合格动作。保留直接补查的历史中，[已有节点检查](../runtime/cdea_node_probe.py)有 20 次进入原生候选池，最终展示 0 次。两个历史分别读过节点详情 2 次和 5 次，均可在下一请求找到回执，均未取得目标方向。
+**证据在哪一步消失。** 136 条严格轨迹、95 个开发案例，两个固定历史各 620 次原生工具调用、569 个有效规划位置。逐次冻结当时可见的范围、动作与回执，先隔离探查再按标注分组。仅 v3 历史中，本轮限定的节点路径没有合格动作。保留直接补查的历史中，[已有节点检查](../runtime/acquisition/cdea_node_probe.py)有 20 次进入原生候选池，最终展示 0 次。两个历史分别读过节点详情 2 次和 5 次，均可在下一请求找到回执，均未取得目标方向。
 
-上轮发现的 13 条信号均出现在后一个历史，分属 8 个案例。13 条都在候选池中有正确节点，[v3 的局部比较分支](../runtime/cdea_integrated.py)在这 13 处均返回 `reuse`，只展示约束比较。原历史随后均未查询该节点，6 条紧接着提交，其中 5 条首选错误。未观察到这 13 条中同轮有另一项补查占用机会。没有依据将遗漏归因于模型拒绝执行节点建议。
+上轮发现的 13 条信号均出现在后一个历史，分属 8 个案例。13 条都在候选池中有正确节点，[v3 的局部比较分支](../runtime/acquisition/cdea_integrated.py)在这 13 处均返回 `reuse`，只展示约束比较。原历史随后均未查询该节点，6 条紧接着提交，其中 5 条首选错误。未观察到这 13 条中同轮有另一项补查占用机会。没有依据将遗漏归因于模型拒绝执行节点建议。
 
 | 直接补查历史上的对照 | 涉及轨迹 | 案例 | 查节点次数 | 由可调度转向不可调度 | 首次请求新增 Token 估算 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -61,17 +61,17 @@
 
 **追加与交付。** 在 20 次交集检查上，逐次删除先前单份补查，固定其余观测。去掉 ReplicaSet 归属回执，20 次都无法再生成同一节点检查。这验证了当前规划路径对前置证据的依赖，不能据此要求每条诊断都查归属。20 次均保留已有局部比较与所有先前输入，仅追加带来源的完整事件段。相对相同 20 次完整回传，首次请求新增输入共减少 29,751 Token（81.5%），节点工具调用数相同。空事件段也保留，事件不直接升级为 L 或 X。
 
-**复算边界。** 先冻结完整回放，再对每条符合条件的轨迹只在首个合格位置追加一次。用模拟 SDK 验证原生执行器的实际请求，保留旧回答到首次改动为止，随后用占位提交结束。首轮完成后才增加交集与[事件摘录](../runtime/cdea_event_delivery.py)对照，复核首轮 136 行结果指纹。新增量以 cl100k_base 计改动请求与原请求之差，不含后续上下文、模型回答及此前直接补查的成本。
+**复算边界。** 先冻结完整回放，再对每条符合条件的轨迹只在首个合格位置追加一次。用模拟 SDK 验证原生执行器的实际请求，保留旧回答到首次改动为止，随后用占位提交结束。首轮完成后才增加交集与[事件摘录](../runtime/acquisition/cdea_event_delivery.py)对照，复核首轮 136 行结果指纹。新增量以 cl100k_base 计改动请求与原请求之差，不含后续上下文、模型回答及此前直接补查的成本。
 
 **重复样本与风险。** 按原首稿响应编号重建[第 53 阶段候选样本](stages/051-100/BLIND_NODE_REVIEW_RESULTS.md)与[第 57 阶段](stages/051-100/CDEA_DELIVERY_RESULTS.md)，16 条轨迹、10 个案例及事件状态全部重合。这里统计入选前缀，不代表第 53 阶段取得了全部模型回答。本轮 13 条信号中有 12 条来自这批旧轨迹，另 1 条只相对该面板新增。旧面板的 4 条无成对事件对照在本轮仍被选中。该面板之外的 4 次交集读取仅 1 次出现同向信号。[样本台账](../EXPOSURE_INVENTORY.md)没有确认独立的开发验证簇。[第 55 阶段](stages/051-100/BLIND_FACTORS_RESULTS.md)固定候选时出现过对转错，[第 56 阶段](stages/051-100/NODE_EVENT_NATIVE_RESULTS.md)三对完整诊断两组均答对。此处不能外推线上净收益。
 
 **机制 M 的依赖。** 13 条归属检查中 12 条具有唯一可配对的模板。固定其余观测，将这两份回执放到序列最后交换顺序，再分别删除一份或两份。两种顺序的目标 M、L 支持集合 12/12 一致。两份都在时 6 条获得正确 M 支持，去掉任意一份均降至 0。6 条原首选都正确，所有对照均没有正确目标 L 支持。缺模板的 1 条不计入顺序对照。
 
-**验收。** [工作流](../../../.github/workflows/rca-node-prefix113.yml)运行时回归 1,369 项、专项及关联测试 163 项通过，哈希种子 99、731 输出逐字节一致。复算命令为 `python -B research/rca_evidence/audits/node_prefix113.py`。仅离线回放，未启用线上策略或发起付费调用。
+**验收。** [工作流](../../../.github/workflows/rca-node-prefix113.yml)运行时回归 1,369 项、专项及关联测试 163 项通过，哈希种子 99、731 输出逐字节一致。复算命令为 `python -B research/rca_evidence/audits/stages_100_114/node_prefix113.py`。仅离线回放，未启用线上策略或发起付费调用。
 
 ## CDEA-03.4 机制与关联证据核查
 
-[实现](../audits/linkage112.py) · [条件覆盖与事件核对](../audits/causal112.py) · [测试](../audits/test_causal112.py) · [逐轨迹统计](../experiments/results/LINKAGE112.json) · [首轮复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52333508002) · [补充核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52334159783)
+[实现](../audits/stages_100_114/linkage112.py) · [条件覆盖与事件核对](../audits/stages_100_114/causal112.py) · [测试](../tests/audits/test_causal112.py) · [逐轨迹统计](../experiments/results/LINKAGE112.json) · [首轮复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52333508002) · [补充核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52334159783)
 
 **范围和对照。** 复现 03.3.5 的完整回放，在 136 条严格轨迹、95 个开发案例上，以直接补查历史末尾的观测为基准。固定原查询和先前补查，不读取提交来触发动作。只用当前可见的候选、范围、参数和已注册来源冻结检查。每个分叉分别从同一份账本追加一项，按规范化动作去重，不续接旧模型回复。冻结计划和回执后，逐项核对 03.3.5 的统计，再用标注分组。下表的 164 次是 69 条轨迹的独立探查总数，不能视为一次策略运行的额外成本。另 67 条未追加。
 
@@ -87,18 +87,18 @@
 - **机制 M。** 23 条目标轨迹中，10 条已有直接检查，13 条有未绑定命题的前置建议。后者的 13 次新增读取均确认了 Deployment 当前的 ReplicaSet。12 条事先已读同应用的 YAML，6 条新增正确机制支持，均同时引用已有 YAML 与新增归属回执，且历史首选已正确。 两条原首选错误轨迹均未新增正确联合支持，其中一条解锁了同范围的 GetAppYAML，未在同一分叉继续调用。解锁不代表已经取得目标证据。
 - **判定与成本。** 6 条新增正确联合支持的原首选均正确，且仍有其他获支持的候选。全部分叉未新增错误联合支持、未丢失正确联合支持，未新增正确或错误的 B/M/L 联合支持，官方自动里程碑没有增减。按 cl100k_base 计原始回执文本，未计模型上下文或输出。无真实调用，不能推断 JRA 或实际节省。未发现合格检查、缺少跨源核验器、已证明来源耗尽应分别记录。本轮未证明来源耗尽。
 
-补充分析在首轮观察结果后提出，锁定首轮计划和回执指纹，仍属开发集复核。运行时回归 1,369 项、专项及关联测试 139 项通过，哈希种子 99 和 731 输出逐字节一致。按[工作流](../../../.github/workflows/rca-linkage112.yml)配置环境并执行 `python -B research/rca_evidence/audits/linkage112.py`，可与统计文件逐字节比较。
+补充分析在首轮观察结果后提出，锁定首轮计划和回执指纹，仍属开发集复核。运行时回归 1,369 项、专项及关联测试 139 项通过，哈希种子 99 和 731 输出逐字节一致。按[工作流](../../../.github/workflows/rca-linkage112.yml)配置环境并执行 `python -B research/rca_evidence/audits/stages_100_114/linkage112.py`，可与统计文件逐字节比较。
 
 ## CDEA-03.3.5 动态排序复核
 
-[报告](stages/101-150/RANKING111.md) · [回放](../audits/ranking111.py) · [统计](../experiments/results/RANKING111.json) · [测试](../audits/test_ranking111.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52327376008)
+[报告](stages/101-150/RANKING111.md) · [回放](../audits/stages_100_114/ranking111.py) · [统计](../experiments/results/RANKING111.json) · [测试](../tests/audits/test_ranking111.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52327376008)
 
 - 136 条严格轨迹，95 个案例，每种历史 569 个有效规划位置。原生多动作建议各 7 处，均未完整绑定。直接补查面板 80 处单项执行，18 处同范围并列。五维排序和动态分级未改变唯一选择或并列集合。没有新增分支调用。
 - 23 条机制未决轨迹中，13 条曾有直接检查，均为原首选正确。26 条关联未决轨迹都没有直接针对正确候选关联缺口的合格检查。两组分别有 2 条和 11 条原首选错误轨迹。排序对准确率和成本的独立作用仍无法估计。
 
 ## CDEA-03.3.3 竞争解释与独立分支
 
-[报告](stages/101-150/DISCRIMINATION110.md) · [证据判定](../audits/competition110.py) · [回放](../audits/discrimination110.py) · [统计](../experiments/results/DISCRIMINATION110.json) · [测试](../audits/test_discrimination110.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52311973928)
+[报告](stages/101-150/DISCRIMINATION110.md) · [证据判定](../audits/stages_100_114/competition110.py) · [回放](../audits/stages_100_114/discrimination110.py) · [统计](../experiments/results/DISCRIMINATION110.json) · [测试](../tests/audits/test_discrimination110.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52311973928)
 
 - 136 条严格轨迹，95 个案例。直接补查后 18 个并列位置各有三种独立读法，54 个分支均取得正确机制支持，均未新增局部因果关联或排除另一候选，自动里程碑未变。涉及的 9 条历史首选均正确。另 2 处独立佐证来自同一轨迹，分别增加一项自动里程碑，候选判定未变。
 - 46 条延迟获得正确联合支持的轨迹中，20 条有正确局部因果关联与范围内反例，原首选均正确。另 26 条仍缺关联，包含全部 11 条原首选错误的路径。仅新增错误候选联合支持的 23 条中，正确候选均已确认对象，机制仍未知。
@@ -106,7 +106,7 @@
 
 ## CDEA-03.3.2 优先级继承对照
 
-[报告](stages/101-150/INHERITANCE109.md) · [同池排序器](../runtime/cdea_inheritance.py) · [回放](../audits/inheritance109.py) · [统计](../experiments/results/INHERITANCE109.json) · [测试](../audits/test_inheritance109.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52309792768)
+[报告](stages/101-150/INHERITANCE109.md) · [同池排序器](../runtime/acquisition/cdea_inheritance.py) · [回放](../audits/stages_100_114/inheritance109.py) · [统计](../experiments/results/INHERITANCE109.json) · [测试](../tests/audits/test_inheritance109.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52309792768)
 
 - 在当前已声明路径中，移除某项检查后目标由可达变为不可达，才允许该检查继承受阻目标等级。互补检查不自动继承，共享前置只记最高等级一次。两组共用冻结候选、去重方式和并列静默规则。
 - 136 条严格轨迹各回放 v3 与直接补查历史。两个面板各 620 个原生工具位置、569 次有效规划。均无可比较的前置与直接检查，也没有选择变化。上轮 22 个依赖首步取得正确支持的位置均无可比较的已绑定直接检查。
@@ -129,7 +129,7 @@
 
 ## CDEA-03.1 原生补查验收
 
-[接入 8321eb4](https://github.com/Tdypositive/Cloud-OpsBench/commit/8321eb4ff51d8593a21ba1d82988e2e9b1b2e3b9) · [重复回执修正 8c751af](https://github.com/Tdypositive/Cloud-OpsBench/commit/8c751af6d9ff6a21cbd67efbf455bbe23cc84f7d) · [原生入口](../runtime/native_treatment.py) · [补查代码](../runtime/cdea_supplement.py) · [专项测试](../audits/test_supplement106.py) · [固定回复回放](../audits/replay_supplement106.py) · [验收日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52259204762)
+[接入 8321eb4](https://github.com/Tdypositive/Cloud-OpsBench/commit/8321eb4ff51d8593a21ba1d82988e2e9b1b2e3b9) · [重复回执修正 8c751af](https://github.com/Tdypositive/Cloud-OpsBench/commit/8c751af6d9ff6a21cbd67efbf455bbe23cc84f7d) · [原生入口](../runtime/native_treatment.py) · [补查代码](../runtime/acquisition/cdea_supplement.py) · [专项测试](../tests/audits/test_supplement106.py) · [固定回复回放](../audits/stages_100_114/replay_supplement106.py) · [验收日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52259204762)
 
 - 独立 CDEA v3 启用 `gap_lifecycle=True` 后，可另开 `supplemental_checks=True`。先执行原生工具、写账、更新状态，再在下一次模型请求前检查。仅当原回执可见且有新观测、v3 没有可用检查或复用提示、同范围 B/M/L 未决命题存在唯一合法直接检查时，追加一项。复查依据、参数、规范化动作和既往尝试。选择症状和提交均不触发。执行器单独实施上限，选择器不读取剩余预算。
 - 原生步骤保留正编号，额外读取使用父步骤编号的负值。两者共用工具执行器、证据账本和状态更新。下一次模型输入保留原文并附补查数据。失败与空结果不能判为闭合。执行器拒绝不新增回执。可在运行产物 `supplement.json`、`gap_history.json`、`observations.json` 与 `trace.json` 之间核对。
@@ -147,7 +147,7 @@
 
 ## 保留原查询的补查对照
 
-[追加回放代码](../audits/append105.py) · [实现提交 d114757](https://github.com/Tdypositive/Cloud-OpsBench/commit/d114757f66b7195deed62ee5dc57bf7310076c34) · [双种子结果与 59 项关联测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52254579784)
+[追加回放代码](../audits/stages_100_114/append105.py) · [实现提交 d114757](https://github.com/Tdypositive/Cloud-OpsBench/commit/d114757f66b7195deed62ee5dc57bf7310076c34) · [双种子结果与 59 项关联测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52254579784)
 
 复用原有 75 项遗漏检查及两套冻结候选指纹。比较“原查询序列”和“同一序列再加仍能补缺的合法检查”。逐项核实候选、范围、命题和规范化动作。已有等价证据、查询已执行或当前无法补缺时跳过。每次追加后重建状态。两种时点独立回放，不合并分母。
 
@@ -165,9 +165,9 @@
 
 ## CDEA-02 排序对照记录
 
-[首次提交 83e48fd](https://github.com/Tdypositive/Cloud-OpsBench/commit/83e48fdc28d4978963a4258480f6a94365f271c4) · [主对照复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52251827111) · [运行时回归](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52251827129) · [排序实现](../runtime/cdea_priority.py) · [测试](../audits/test_priority105.py) · [固定回执对照](../audits/replay_priority105.py)
+[首次提交 83e48fd](https://github.com/Tdypositive/Cloud-OpsBench/commit/83e48fdc28d4978963a4258480f6a94365f271c4) · [主对照复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52251827111) · [运行时回归](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52251827129) · [排序实现](../runtime/acquisition/cdea_priority.py) · [测试](../tests/audits/test_priority105.py) · [固定回执对照](../audits/stages_100_114/replay_priority105.py)
 
-在[原生入口](../runtime/native_treatment.py)的单独 CDEA v3 路径同时设置 `gap_lifecycle=True`、`compare_priorities=True`。比较开关默认关闭，开启后在[固定目标排序之前](../runtime/cdea_gap_guidance.py)读取最新缺口，单独输出 `priority_comparison.json`。候选生成、模型输入、工具与原账本不变。排序仅作旁路比较，未替换默认决策，未触发真实模型请求。
+在[原生入口](../runtime/native_treatment.py)的单独 CDEA v3 路径同时设置 `gap_lifecycle=True`、`compare_priorities=True`。比较开关默认关闭，开启后在[固定目标排序之前](../runtime/acquisition/cdea_gap_guidance.py)读取最新缺口，单独输出 `priority_comparison.json`。候选生成、模型输入、工具与原账本不变。排序仅作旁路比较，未替换默认决策，未触发真实模型请求。
 
 | 统计口径 | 结果 |
 | --- | --- |
@@ -184,7 +184,7 @@
 
 - 909 个请求位置中，261 个能读取至少一项可执行检查，包含没有重新规划的时点。只看 586 次实际规划，190 次能从跟踪器提取合法、作用范围明确的对象、机制或关联检查。按工具与规范化参数去重，其中 20 次与主候选集合有交集。计入后续分支后，交集增至 32 次。交集衡量动作相同，不能保证检查目的、证据来源或作用范围也相同。
 - 其余 158 次中，157 次最终候选里没有检查，1 次仅有其他检查。按缺口维度分，155 次只涉及对象 B，2 次涉及 B 和机制 M，1 次只涉及 M。在冻结的历史下一步中，0/158 立即选择了这些动作。这些位置可能重复，不能当成 158 个独立失败案例。
-- [候选生成](../runtime/cdea_gap_guidance.py)的首个循环在对象和机制均已获支持时才继续，独立分支仍可能另行提供检查。上述 158 次中相关候选均存在 B 或 M 尚无支持的情形。这个入口会排除尚需核实对象的候选。不能由此推断放宽入口就能改善诊断。
+- [候选生成](../runtime/acquisition/cdea_gap_guidance.py)的首个循环在对象和机制均已获支持时才继续，独立分支仍可能另行提供检查。上述 158 次中相关候选均存在 B 或 M 尚无支持的情形。这个入口会排除尚需核实对象的候选。不能由此推断放宽入口就能改善诊断。
 - 跟踪器独立集合内只有 2 个规划位置有多个动作，来自同一个开发案例。五维与动态方案选出相同的首选，逐步替换未改变自动里程碑集合。这部分不属于 v3 三组主对照，不为新增动作虚构 v3 排名。
 
 **历史单步替换对照（只衡量被替换查询的即时贡献）。** [补查代码 3f80ad4](https://github.com/Tdypositive/Cloud-OpsBench/commit/3f80ad43a5ec95e21789d211d9b4bcbf34216789) · [最终复算与日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52252633395)
@@ -205,9 +205,9 @@
 
 ## CDEA-01 验收记录
 
-[接入提交 bd5f22e](https://github.com/Tdypositive/Cloud-OpsBench/commit/bd5f22e31661343fd6e56b574861601610b604fb) · [失败动作修正 58b3caa](https://github.com/Tdypositive/Cloud-OpsBench/commit/58b3caa28a72c07cd8527ccc9f3b023d9e76878d) · [最终离线验证](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52248527114) · [合成测试](../audits/test_lifecycle104.py) · [原生配对回放](../audits/replay_lifecycle104.py)
+[接入提交 bd5f22e](https://github.com/Tdypositive/Cloud-OpsBench/commit/bd5f22e31661343fd6e56b574861601610b604fb) · [失败动作修正 58b3caa](https://github.com/Tdypositive/Cloud-OpsBench/commit/58b3caa28a72c07cd8527ccc9f3b023d9e76878d) · [最终离线验证](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52248527114) · [合成测试](../tests/audits/test_lifecycle104.py) · [原生配对回放](../audits/stages_100_114/replay_lifecycle104.py)
 
-- [原生运行入口](../runtime/native_treatment.py)在单独启用 CDEA v3 时可设置 `gap_lifecycle=True`。每次诊断独立创建[状态跟踪器](../runtime/cdea_lifecycle.py)，记录初始待查问题。工具返回写入原账本后更新，在下一轮规划前可读，单独输出 `gap_history.json`。默认关闭。已确认开关两侧的模型输入、固定回复、动作、观测、账本、复核和建议相同。固定回答无法检验新策略对模型决策或 JRA 的影响。
+- [原生运行入口](../runtime/native_treatment.py)在单独启用 CDEA v3 时可设置 `gap_lifecycle=True`。每次诊断独立创建[状态跟踪器](../runtime/state/cdea_lifecycle.py)，记录初始待查问题。工具返回写入原账本后更新，在下一轮规划前可读，单独输出 `gap_history.json`。默认关闭。已确认开关两侧的模型输入、固定回复、动作、观测、账本、复核和建议相同。固定回答无法检验新策略对模型决策或 JRA 的影响。
 - 最终专项与关联回归 49/49 通过，其中新增合成测试 9 项。测试包含缺参数、查询失败后移除已尝试动作并保留替代项、等价取证、反驳、冲突、换范围、来源耗尽和候选替代。首版通过[既有运行时回归](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52248288137)，修正后重新运行专项测试和原生回放。
 - 对照 139 条开发轨迹，909 个请求位置、639 次工具回执、84 次选择症状。136 条历史回执严格一致，其余 3 条依照原回放约定使用归档回执。88 条轨迹至少一次有明确范围的状态。279 个请求位置可读到这类状态，其中 261 个至少有一项可执行检查。这是可读性，不能推断模型已收到或采纳。
 - 排除首次赋值后，共 180 次状态变化。可执行转为已解决 73 次，待查转为已解决 36 次，可执行转回待查 71 次。统计单位为候选、范围和命题的组合。一次观测可以更新多项，不能换算成独立成功案例数。

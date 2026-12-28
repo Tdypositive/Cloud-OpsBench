@@ -59,13 +59,15 @@ def inspect_source(text, name):
 
 def audit(source_root=HERE, roots=ROOTS):
     seen, external, findings = set(), set(), []
+    from rca_layout import module_files
+    sources = module_files(source_root)
     pending = list(roots)
     while pending:
         name = pending.pop()
         if name in seen:
             continue
-        path = source_root/(name+".py")
-        if not path.is_file():
+        path = sources.get(name)
+        if path is None:
             external.add(name)
             continue
         seen.add(name)

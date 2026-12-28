@@ -414,7 +414,10 @@ def main(data_root):
         import runtime_v31
         import shared_gap_loop
         import unified_runtime
-        from test_cdea_actions import ActionGateTests
+        import sys
+        from rca_layout import RESEARCH
+        with patch.object(sys, "path", [str(RESEARCH / "tests/runtime"), *sys.path]):
+            from test_cdea_actions import ActionGateTests
         if any(module.select is not cdea.select for module in (runtime_v31, shared_gap_loop, unified_runtime)):
             raise ValueError("Runtime selector binding differs from CDEA")
         if any(module.select_check is not cdea_actions.select_check for module in

@@ -25,13 +25,13 @@ JSON 的 competitors 是排查提示，Python 的 known_rival_causes 是给定�
 
 分级门另有 91 份需要更多证据、7 份停滞。9 份差异均为 resolved_observable_local，X 均未知。严格确认、有限范围内的局部接受、最终正式提交及官方判对是不同事件。不能把 9 份当作正确诊断、错误放行或准确率增益。
 
-- **账户缺失**。JSON 要求核实创建尝试时同命名空间内的账户情况。[快照实现](../../runtime/asrs_snapshot.py)使用控制器链、创建拒绝记录与副本不足判断局部影响。采集时账户存在会限制当前关联，不能倒推出拒绝时也存在。
+- **账户缺失**。JSON 要求核实创建尝试时同命名空间内的账户情况。[快照实现](../../runtime/stopping/asrs_snapshot.py)使用控制器链、创建拒绝记录与副本不足判断局部影响。采集时账户存在会限制当前关联，不能倒推出拒绝时也存在。
 - **CPU 配额**。JSON 要求核对同次准入的使用量、请求量和硬上限。快照实现从已记录拒绝及约束维度判断，并区分近期拒绝和历史记录。未逐条复核同次准入完整材料前，不得将局部接受升级为穷尽性归因。
 - 对每份局部接受，下一步独立审查对象链、拒绝时点、当前副本缺口、竞争机制和可用反证。优先检查遗漏反证和客观不可达之间的区别。
 
 ## 3. 受控反例
 
-使用[已有合成夹具](../../runtime/test_asrs_workload.py)与[服务验证器](../../runtime/asrs_workload.py)，每个候选分别测试缺少所有者、配置匹配、配置失配，共 9 次。每次单独给出一个候选，没有客户端失败记录。前两类共 6 次均未接受。失配时的结果如下。
+使用[已有合成夹具](../../tests/runtime/test_asrs_workload.py)与[服务验证器](../../runtime/stopping/asrs_workload.py)，每个候选分别测试缺少所有者、配置匹配、配置失配，共 9 次。每次单独给出一个候选，没有客户端失败记录。前两类共 6 次均未接受。失配时的结果如下。
 
 | 失配类型 | M | L | 分级门 | 解释边界 |
 | --- | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ JSON 的 competitors 是排查提示，Python 的 known_rival_causes 是给定�
 在完整仓库根目录安装运行依赖后执行以下命令。
 
 ```bash
-PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python research/rca_evidence/audits/knowledge_scope_audit.py
+PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)" python research/rca_evidence/audits/knowledge_scope_audit.py
 ```
 
 本结果固定在 [05f9234](https://github.com/Tdypositive/Cloud-OpsBench/commit/05f92341fcbd679bb40efa6cb736ff26e1d0fe18)。复现时使用该版本的归档、规则与依赖。新版本应重新核对样本分母与判定范围。

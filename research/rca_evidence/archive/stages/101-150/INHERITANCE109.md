@@ -1,6 +1,6 @@
 # CDEA-03.3.2 · 优先级继承能改变哪一步？
 
-[研究清单](../../../RESEARCH_ROADMAP.md) · [排序器](../../../runtime/cdea_inheritance.py) · [回放代码](../../../audits/inheritance109.py) · [专项测试](../../../audits/test_inheritance109.py) · [统计与复查位置](../../../experiments/results/INHERITANCE109.json) · [GitHub 验收](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52309792768)
+[研究清单](../../../RESEARCH_ROADMAP.md) · [排序器](../../../runtime/acquisition/cdea_inheritance.py) · [回放代码](../../../audits/stages_100_114/inheritance109.py) · [专项测试](../../../tests/audits/test_inheritance109.py) · [统计与复查位置](../../../experiments/results/INHERITANCE109.json) · [GitHub 验收](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52309792768)
 
 **本批无法估计优先级继承的独立收益。** 在同一时点、同一诊断范围内，没有找到一项必要的前置检查与另一项直接检查同时竞争的机会。开关未改变选择。保留离线实现，线上逻辑和默认开关不变。
 
@@ -62,11 +62,11 @@ v3 的三处宽松重合中，轨迹 100、101 的归属检查和节点机制检
 ```bash
 set -euo pipefail
 p=research/rca_evidence
-export PYTHONPATH="$PWD:$PWD/$p/runtime:$PWD/$p/audits:$PWD/$p/accounting"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 tmp=$(mktemp -d)
 python -B -m unittest test_inheritance109
 for seed in 99 731; do
-  PYTHONHASHSEED=$seed python -B "$p/audits/inheritance109.py" > "$tmp/$seed.json"
+  PYTHONHASHSEED=$seed python -B "$p/audits/stages_100_114/inheritance109.py" > "$tmp/$seed.json"
   cmp "$tmp/$seed.json" "$p/INHERITANCE109.json"
 done
 ```

@@ -53,7 +53,7 @@ A 到 B 在 16 条轨迹各多一次调用，合计多 38,112 字节。B 到 C �
 
 ## 自动取证改变了什么
 
-按[现有诊断变化分类器](../../../runtime/diagnostic_effect.py)为每次自动返回记录一个主要类别。判定变化包括支持或反驳，不保证判断正确。
+按[现有诊断变化分类器](../../../runtime/state/diagnostic_effect.py)为每次自动返回记录一个主要类别。判定变化包括支持或反驳，不保证判断正确。
 
 | 主要变化 | 次数 |
 | --- | ---: |
@@ -63,7 +63,7 @@ A 到 B 在 16 条轨迹各多一次调用，合计多 38,112 字节。B 到 C �
 | 没有检测到所跟踪的变化 | 23 |
 | 比较输入变化 | 10 |
 
-把 B 组干预记录中 `scoped_node_history` 的回执编号与同轨迹动作的 `effect.outcome` 关联，16 次事件补查均落在 23 次未检测到变化之内。用[节点历史解析器](../../../runtime/cdea_node_probe.py)独立核对，12 条轨迹（7 个案例）可确认节点从可调度转向不可调度的事件先后顺序，4 条（3 个案例）缺少成对事件。局部时序不能直接证明本次事故的起因。现有探针没有核验裁决权，这也解释了为何能读取新事实却未计入关键判定变化。不能凭此认定补查无用。
+把 B 组干预记录中 `scoped_node_history` 的回执编号与同轨迹动作的 `effect.outcome` 关联，16 次事件补查均落在 23 次未检测到变化之内。用[节点历史解析器](../../../runtime/acquisition/cdea_node_probe.py)独立核对，12 条轨迹（7 个案例）可确认节点从可调度转向不可调度的事件先后顺序，4 条（3 个案例）缺少成对事件。局部时序不能直接证明本次事故的起因。现有探针没有核验裁决权，这也解释了为何能读取新事实却未计入关键判定变化。不能凭此认定补查无用。
 
 补齐源码后，10 次比较输入变化全部来自同一条开发轨迹。不能把这些变化解释为 10 个独立案例上的收益。
 
@@ -78,12 +78,12 @@ A 到 B 在 16 条轨迹各多一次调用，合计多 38,112 字节。B 到 C �
 在仓库根目录按上方工作流安装依赖，运行以下命令。回放使用归档回答和本地快照。汇总中的零计数字段可能省略。
 
 ```bash
-export PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits:research/rca_evidence/accounting
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 python -m unittest test_node_event_delivery_audit
-python -u research/rca_evidence/audits/node_event_wire.py
+python -u research/rca_evidence/audits/diagnosis/node_event_wire.py
 ```
 
-[配对入口](../../../audits/node_event_wire.py) · [说明变体与逐请求断言](../../../audits/node_event_brief.py) · [查询与送达核对](../../../audits/node_event_receipts.py) · [合成反例](../../../audits/test_node_event_delivery_audit.py)
+[配对入口](../../../audits/diagnosis/node_event_wire.py) · [说明变体与逐请求断言](../../../audits/diagnosis/node_event_brief.py) · [查询与送达核对](../../../audits/diagnosis/node_event_receipts.py) · [合成反例](../../../tests/audits/test_node_event_delivery_audit.py)
 
 <details>
 <summary>复现节点事件与动作变化的交叉统计</summary>

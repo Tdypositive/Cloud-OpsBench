@@ -1,6 +1,6 @@
 # 第 82 阶段 · 哪些候选可以交给原始 Agent？
 
-2026-12-27 · [上一阶段](GAP_GUIDANCE_NATIVE.md) · [脱敏统计](../../../experiments/results/CANDIDATE_CONTEXT.json) · [离线原型](../../../audits/candidate_context82.py) · [回放与对照](../../../audits/candidate_replay82.py)
+2026-12-27 · [上一阶段](GAP_GUIDANCE_NATIVE.md) · [脱敏统计](../../../experiments/results/CANDIDATE_CONTEXT.json) · [离线原型](../../../audits/stages_071_099/candidate_context82.py) · [回放与对照](../../../audits/stages_071_099/candidate_replay82.py)
 
 **固定历史路径上，没有一条在首稿前触发有证据支撑的竞争候选展示。** 其中 13 条可以提示归属检查。仅在模拟执行检查后，13 条才都能给出两个有局部依据的候选，其中 10 条补上了模型原先遗漏的正确组合。每条同时展示了一个按官方首选口径不正确的组合。这个实验验证了能否把有出处的候选放进请求，模型会不会采纳以及是否改对没有测量。
 
@@ -53,8 +53,8 @@
 
 ```bash
 R=research/rca_evidence
-export PYTHONPATH="$R/runtime:$R/audits:$R/preflight:$R/accounting:${PYTHONPATH:-}"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 python -m unittest test_candidate_context82 test_gap_native81 test_cdea_gap_guidance test_quiet_native79 test_quiet_recovery test_quiet_continuation test_quiet_decision test_quiet_decision_score test_cdea_quiet_placement test_blind_event_score test_cdea_event_delivery
-python -B "$R/audits/candidate_replay82.py" > /tmp/candidate82.json
+python -B "$R/audits/stages_071_099/candidate_replay82.py" > /tmp/candidate82.json
 diff -u "$R/CANDIDATE_CONTEXT.json" /tmp/candidate82.json
 ```

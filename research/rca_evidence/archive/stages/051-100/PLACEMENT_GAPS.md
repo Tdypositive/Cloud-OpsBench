@@ -1,6 +1,6 @@
 # 第 90 阶段｜解除节点禁调后，调度问题还会存在吗？
 
-2026 年 12 月 27 日 · [上一阶段](EVIDENCE_CONTRAST.md) · [逐轨迹数据](../../../experiments/results/PLACEMENT_GAPS.json) · [证据规划与反馈](../../../audits/discriminate90.py) · [回放与工具核查](../../../audits/replay90.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52085651177)
+2026 年 12 月 27 日 · [上一阶段](EVIDENCE_CONTRAST.md) · [逐轨迹数据](../../../experiments/results/PLACEMENT_GAPS.json) · [证据规划与反馈](../../../audits/stages_071_099/discriminate90.py) · [回放与工具核查](../../../audits/stages_071_099/replay90.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52085651177)
 
 **两条反亲和错例都能检验“仅解除禁调是否足够”。一条可用已有证据推导，另一条需要追加查询。** 在当前模板和已观测节点不变的前提下，即使解除所有节点禁调，仍有副本无法安置。另 11 条标签和禁调并存的错例中，标签能匹配到节点，但匹配节点都被禁调。对这 11 条，不能从快照确定最后发生变化的约束。
 
@@ -100,6 +100,6 @@
 
 建议下一步先用相反机制和不完整观测构造对照，检验模型输入能否保留条件与不确定性。重点检查“解除一个限制仍不够”是否被错误表述为“另一个限制是唯一根因”。原正确路径须与错例共同检查。历史缺失时不再反复读取同一份节点状态。
 
-按[工作流](../../../../../.github/workflows/rca-event90-placement.yml)准备环境，在仓库根目录运行 `bash research/rca_evidence/audits/verify90.sh`。含[合成反例和边界测试](../../../audits/test_discriminate90.py)。
+按[工作流](../../../../../.github/workflows/rca-event90-placement.yml)准备环境，在仓库根目录运行 `bash research/rca_evidence/audits/verify/verify90.sh`。含[合成反例和边界测试](../../../tests/audits/test_discriminate90.py)。
 
 本地及 GitHub Actions 分别通过 328 项测试。Python 哈希种子 12 和 33 的回放结果均与[代码及数据提交](https://github.com/Tdypositive/Cloud-OpsBench/commit/f32c9db824040472d8405ab20b0a71c7d806de22)中的 JSON 逐字节一致。

@@ -62,7 +62,7 @@
 
 第 13 位所在案例有两个目标输入。按 15 个案例等权、案例内前缀等权，其权重为 1/30。**如果其他回答均可计分**，仅第 13 位未知会使 C−B 和 C−A 的最好与最坏界限相差 3.33 个百分点，B−A 不受此处缺失影响。届时最多有 21 个完整三组，A、B 可有 22 对。当前仍只有 4 个完整三组，所有比较的实际缺失界限见[第六十六阶段](THREE_ARM_MAIN_RESULTS.md)。
 
-[顺序核验代码](../../../audits/blind_three_suffix.py)绑定原有账本快照。它只适用于续批前的状态。剩余 53 个请求的有序摘要为 `5bc143faf841b51355dc174d6dec78ef7455d3ca6b9c9d6655d0d41314d3cc40`。后续如获单批授权，在独立账本记录中按原顺序串行执行，失败不重试，分开报告批次和总分母。123 个压力测试位置不在范围内。原批次授权不转用。
+[顺序核验代码](../../../audits/blind/blind_three_suffix.py)绑定原有账本快照。它只适用于续批前的状态。剩余 53 个请求的有序摘要为 `5bc143faf841b51355dc174d6dec78ef7455d3ca6b9c9d6655d0d41314d3cc40`。后续如获单批授权，在独立账本记录中按原顺序串行执行，失败不重试，分开报告批次和总分母。123 个压力测试位置不在范围内。原批次授权不转用。
 
 ## 下一步验证
 
@@ -72,4 +72,4 @@
 
 ## 复现
 
-[候选成员关系](../../../audits/blind_three_roles.py)与[对象交集](../../../audits/blind_three_sets.py)只输出汇总。复算依赖原始加密归档和对应提交的账本状态。[99 项专项测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51806610472)和[35 项离线检查及 1,350 项回归测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51806610327)通过。
+[候选成员关系](../../../audits/blind/blind_three_roles.py)与[对象交集](../../../audits/blind/blind_three_sets.py)只输出汇总。复算依赖原始加密归档和对应提交的账本状态。[99 项专项测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51806610472)和[35 项离线检查及 1,350 项回归测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51806610327)通过。

@@ -13,6 +13,8 @@
 
 [实验数据与复算入口](../experiments/README.md) · [已归档的批次授权](authorizations/) · [语义试点协议](native_pilots/semantic_pilot_protocol.json)
 
+[早期审计记录](reports/) · [按阶段查找复算代码](../audits/README.md)
+
 ## 文档索引
 
 | 研究问题 | 计划与证据 |

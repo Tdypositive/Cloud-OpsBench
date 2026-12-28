@@ -56,6 +56,6 @@ Qwen3.8-Flash，温度 0，独立请求。用官方 prediction_scores 对固定�
 
 ## 复现与下一步
 
-[加密登记](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51778186346)及[只读预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51778368082)先于真实调用。[评分代码](../../../audits/blind_event_repeat_score.py)在原归档可用时按[只读工作流](../../../../../.github/workflows/rca-event60-score.yml)校验输入、响应编号摘要与结算，先复算第 59 阶段全部汇总，再做交叉比较。两轮含原负对照共有 52 个互异回执。25 项专项测试通过，另有[35 项离线检查和 1,350 项回归测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51783758058)通过。
+[加密登记](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51778186346)及[只读预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51778368082)先于真实调用。[评分代码](../../../audits/blind/blind_event_repeat_score.py)在原归档可用时按[只读工作流](../../../../../.github/workflows/rca-event60-score.yml)校验输入、响应编号摘要与结算，先复算第 59 阶段全部汇总，再做交叉比较。两轮含原负对照共有 52 个互异回执。25 项专项测试通过，另有[35 项离线检查和 1,350 项回归测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51783758058)通过。
 
 下一步优先离线复盘两次重复纠正的前缀及首轮出现退化的前缀，核对可见证据、竞争解释与引用关系。在不读取标签的前提下提出可复验的取证条件，使用未参与设计的开发样本再验证。固定候选、单一事件方向和重复开发案例限制结论。本轮未测端到端增益，不据此更改原始 Agent、数据、评分器、CDEA 或 ASRS 的默认策略。

@@ -50,7 +50,7 @@ Qwen3.8-Flash 在每个位置独立选择一个候选或弃权，温度 0，每�
 
 - [授权登记和模拟](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51645008489)通过全部成功、第二次超时停止两条路径。[只读预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51645223185)通过后，按冻结顺序串行执行 28 次，未重试，全部收到有效回答并完成核销。每次先预留 1,385,024 Token，批次占用峰值 2,101,055，低于授权上限 3,000,000。本批授权已执行完毕。
 - [执行时账本](https://github.com/Tdypositive/Cloud-OpsBench/blob/7c235cc4c4a01d333a49248f9b615073f0621300/.github/rca-accounting/v2/selective/journal.json)有 28 对按顺序交替的预留和结算记录，28 个回执摘要互不重复。保守账本按供应商总量再加推理计数 325,003 Token，两个口径不得相加。
-- [离线评分器](../../../audits/blind_event_score.py)按[只读工作流](../../../../../.github/workflows/rca-event59-score.yml)从历史输入归档还原提示，校验全部新请求载荷、回执编号摘要及用量，并仅对本批的加密回答评分。两次复算共用相同的 28 份回答。代码和聚合结果供长期查询，逐项复算依赖两份受保护归档仍可用。
+- [离线评分器](../../../audits/blind/blind_event_score.py)按[只读工作流](../../../../../.github/workflows/rca-event59-score.yml)从历史输入归档还原提示，校验全部新请求载荷、回执编号摘要及用量，并仅对本批的加密回答评分。两次复算共用相同的 28 份回答。代码和聚合结果供长期查询，逐项复算依赖两份受保护归档仍可用。
 - 没有更改原始 Agent、Benchmark、官方评分函数、默认取证或 ASRS 停止策略。未在 CDEA 中使用预算选择动作。
 
 ## 下一步

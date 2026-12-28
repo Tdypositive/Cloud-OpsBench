@@ -57,4 +57,4 @@
 2. 若研究减时方案，另设开发实验。先核实供应商是否提供可独立控制的推理参数，保持问题、候选与观测一致，比较完成率、JRA、对象误改和机制纠正。短输出格式和推理用量控制需分开检验。不得把改动后的请求填入原组。
 3. 当前数据支持优先记录推理用量。响应后的 Token 和耗时只用于事后分析，不进入 CDEA 动作筛选或 ASRS 放行。没有新增准确率结果，也没有改变原始 Agent、Benchmark 或官方评分器。
 
-[用量核验代码](../../../audits/blind_three_latency.py) · [预留模拟代码](../../../audits/blind_three_tail.py) · [113 项专项测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51832398743) · [35 项离线检查与 1,350 项回归测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51832398685)。归档复算依赖原始加密归档、相应提交的账本和完整 Git 历史。仅发布汇总。
+[用量核验代码](../../../audits/blind/blind_three_latency.py) · [预留模拟代码](../../../audits/blind/blind_three_tail.py) · [113 项专项测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51832398743) · [35 项离线检查与 1,350 项回归测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51832398685)。归档复算依赖原始加密归档、相应提交的账本和完整 Git 历史。仅发布汇总。

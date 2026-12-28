@@ -1,6 +1,6 @@
 # 第 94 阶段｜新版 CDEA 开发集配对实验
 
-[冻结版本 a0afc5b](https://github.com/Tdypositive/Cloud-OpsBench/commit/a0afc5b762fe4f5abfb609fab4edc6623b34ab1e) · [第 93 阶段](INTEGRATED_GUIDANCE.md) · [无网络演练](../../../preflight/integrated94.py) · [事后评分](../../../audits/integrated94_score.py)
+[冻结版本 a0afc5b](https://github.com/Tdypositive/Cloud-OpsBench/commit/a0afc5b762fe4f5abfb609fab4edc6623b34ab1e) · [第 93 阶段](INTEGRATED_GUIDANCE.md) · [无网络演练](../../../preflight/stages/integrated94.py) · [事后评分](../../../audits/stages_071_099/integrated94_score.py)
 
 ## 研究问题
 

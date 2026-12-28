@@ -1,6 +1,6 @@
 # 第 74 阶段 · 哪些新证据值得交给 Agent
 
-2026-12-26 · v4.0 开发集 · [第 73 阶段](PREFIX_HORIZON.md) · [匿名结果](../../../experiments/results/PREFIX_HANDOFF.json) · [复现程序](../../../audits/prefix_handoff.py)
+2026-12-26 · v4.0 开发集 · [第 73 阶段](PREFIX_HORIZON.md) · [匿名结果](../../../experiments/results/PREFIX_HANDOFF.json) · [复现程序](../../../audits/stages_071_099/prefix_handoff.py)
 
 **暂不替换默认动作排序。优先验证 Agent 收到新增候选后是否会修正首稿。** 控制器路径新增了 9 条正确组合获 B、M、L 支持的记录。4 条的首选本来就正确。其余 5 条来自 5 个不同案例，正确的对象和机制组合都未进入原首稿前三名。这 5 条历史中，2 条提交错误，3 条没有获接受的答案。尚未产生新回答。
 
@@ -60,9 +60,9 @@ MC 是里程碑覆盖率，EOC 是考虑先后顺序的证据覆盖率。BML 要
 从仓库根目录运行，使用原第 73 阶段依赖与 Pygments。运行时只调用开发集快照，不需要模型密钥。三个历史摘要和回执摘要必须匹配。新增观测及拟提示先生成摘要，再读取评分标签。本地用 Python 3.12 执行。
 
 ```bash
-export PYTHONPATH="$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 python -B -m unittest $(sed -n 's/.*run: python -m unittest //p' .github/workflows/rca-event73-manifest.yml) test_prefix_handoff
-python -B research/rca_evidence/audits/prefix_handoff.py > /tmp/prefix-handoff.json
+python -B research/rca_evidence/audits/stages_071_099/prefix_handoff.py > /tmp/prefix-handoff.json
 cmp /tmp/prefix-handoff.json research/rca_evidence/experiments/results/PREFIX_HANDOFF.json
 ```
 

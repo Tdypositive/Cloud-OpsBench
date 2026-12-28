@@ -8,6 +8,10 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
+from rca_layout import activate
+
+activate()
+
 from ledger import restore
 
 
@@ -161,7 +165,7 @@ def engine(data_root):
         raw_component.KNOWLEDGE = RESEARCH / "configs/evidence_rules.json"
         kernel = component.r6.kernel
         import evidence_ledger
-        if (Path(evidence_ledger.__file__).resolve() != HERE / "evidence_ledger.py"
+        if (Path(evidence_ledger.__file__).resolve() != HERE / "state/evidence_ledger.py"
                 or kernel.core.EvidenceLedger is not evidence_ledger.EvidenceLedger):
             raise RuntimeError("Runtime evidence ledger is not the extracted implementation")
         import claim_review

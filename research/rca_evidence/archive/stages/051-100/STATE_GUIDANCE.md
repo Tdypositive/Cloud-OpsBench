@@ -1,6 +1,6 @@
 # 第 100.1 阶段 · 有哪些在线证据真正进入了模型输入？
 
-[阶段计划](STATE_GUIDANCE_PLAN.md) · [逐请求记录](../../../experiments/results/STATE_GUIDANCE.json) · [摘要实现](../../../runtime/cdea_state_summary.py) · [配对回放](../../../audits/replay100.py) · [100.2 冻结方案](STATE_PANEL_PLAN.md)
+[阶段计划](STATE_GUIDANCE_PLAN.md) · [逐请求记录](../../../experiments/results/STATE_GUIDANCE.json) · [摘要实现](../../../runtime/state/cdea_state_summary.py) · [配对回放](../../../audits/stages_100_114/replay100.py) · [100.2 冻结方案](STATE_PANEL_PLAN.md)
 
 **909 个模拟请求位置中，118 个新增摘要，791 个完全相同。** 其中只有 5 个位置原本没有 v3 提示。其余 113 个主要改变模型看到的信息组织方式。是否影响真实模型决策，需另看固定前缀实验。
 
@@ -35,4 +35,4 @@
 
 ## 复现
 
-按[离线工作流](../../../../../.github/workflows/rca-event100-summary.yml)安装依赖，在仓库根目录运行 `bash research/rca_evidence/audits/verify100.sh`。[GitHub 独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52139962098)通过 1,369 项运行时回归和 58 项专项测试，种子 12、33 均与提交的 JSON 逐字节一致。模拟接口禁用真实模型。记录中 a、b 为实际构建的请求正文摘要值，delta 只保留核验维度及变化，不发布原始回答、对象名或工具结果。触发数不代表采纳数、纠错数或净收益。
+按[离线工作流](../../../../../.github/workflows/rca-event100-summary.yml)安装依赖，在仓库根目录运行 `bash research/rca_evidence/audits/verify/verify100.sh`。[GitHub 独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52139962098)通过 1,369 项运行时回归和 58 项专项测试，种子 12、33 均与提交的 JSON 逐字节一致。模拟接口禁用真实模型。记录中 a、b 为实际构建的请求正文摘要值，delta 只保留核验维度及变化，不发布原始回答、对象名或工具结果。触发数不代表采纳数、纠错数或净收益。

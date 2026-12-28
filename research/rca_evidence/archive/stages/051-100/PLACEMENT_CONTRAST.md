@@ -1,6 +1,6 @@
 # 第 83 阶段 · 节点事件能区分两个调度解释吗？
 
-2026-12-27 · [上一阶段](CANDIDATE_CONTEXT.md) · [分组数据](../../../experiments/results/PLACEMENT_CONTRAST.json) · [离线回放](../../../audits/placement_contrast83.py) · [时序和集合核验](../../../audits/placement_timing83.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51987942162)
+2026-12-27 · [上一阶段](CANDIDATE_CONTEXT.md) · [分组数据](../../../experiments/results/PLACEMENT_CONTRAST.json) · [离线回放](../../../audits/stages_071_099/placement_contrast83.py) · [时序和集合核验](../../../audits/stages_071_099/placement_timing83.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51987942162)
 
 **这组开发案例无法单独测出节点事件的增益。** 全部 13 个案例只出现两种候选组合，每种组合的官方机制都相同。即使不知道节点上发生过什么，只看其他开发案例中同一组合的多数答案，也能猜中全部 13 个机制。交换展示顺序能控制位置影响，仍然保留了这个线索。
 

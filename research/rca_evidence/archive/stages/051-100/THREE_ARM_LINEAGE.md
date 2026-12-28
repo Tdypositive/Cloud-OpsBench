@@ -85,5 +85,5 @@
 
 - [首次逐轨迹回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51834371921)及[归档结局与遮挡复查](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51834601266)均对应原始加密归档。前六个输入各匹配一条去重历史轨迹。原始模型请求全文未逐字验证，首稿、步骤与模型回执按记录对齐，三组盲评请求按冻结载荷摘要验证。未尝试还原私有推理过程。
 - [全量对象和顺序核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51834732294)含 108 项专项测试。[预算检查](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51834732165)含 35 项离线检查和 1,350 项回归测试。
-- [轨迹程序](../../../audits/blind_three_lineage.py) · [旧回答与替换对照](../../../audits/blind_three_lineage_controls.py) · [完整面板核查](../../../audits/blind_three_panel_check.py)。数据中的候选位置按本输入的盲评展示顺序从 1 编号，rank 表示原首稿排名，缺失表示后加候选。states 依次是原工具结束、常规补查结束、节点补查结束，每项为 B、M、L、X 和原因。来源编号按可见观测从 1 编号，A、B 的 cited 指引用片段所属观测。无回答不补位。
+- [轨迹程序](../../../audits/blind/blind_three_lineage.py) · [旧回答与替换对照](../../../audits/blind/blind_three_lineage_controls.py) · [完整面板核查](../../../audits/blind/blind_three_panel_check.py)。数据中的候选位置按本输入的盲评展示顺序从 1 编号，rank 表示原首稿排名，缺失表示后加候选。states 依次是原工具结束、常规补查结束、节点补查结束，每项为 B、M、L、X 和原因。来源编号按可见观测从 1 编号，A、B 的 cited 指引用片段所属观测。无回答不补位。
 - 本阶段新增模型调用 0 次，未打开独立验证集，不改原始 Agent、Benchmark、官方评分器、在线算法、请求顺序或预算账本。第 13、18 位不重试，剩余 48 个位置仍冻结。

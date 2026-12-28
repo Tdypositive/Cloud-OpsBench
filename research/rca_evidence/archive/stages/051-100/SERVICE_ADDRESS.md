@@ -1,6 +1,6 @@
 # 第 96 阶段 · 服务地址比较与两段调用的区分
 
-[第 94 阶段原始对照](INTEGRATED_NATIVE.md) · [算法设计](../../../ALGORITHM_DESIGN.md) · [原生回放](../../../audits/replay96.py) · [对照数据](../../../experiments/results/SERVICE_ADDRESS.json)
+[第 94 阶段原始对照](INTEGRATED_NATIVE.md) · [算法设计](../../../ALGORITHM_DESIGN.md) · [原生回放](../../../audits/stages_071_099/replay96.py) · [对照数据](../../../experiments/results/SERVICE_ADDRESS.json)
 
 ## 服务 6 暴露了什么问题
 
@@ -12,7 +12,7 @@
 
 在原生实验准备命令中同时启用 `--evidence-guidance --address-guidance`，计划会冻结为 `scoped_address_guidance_v3`。单独使用前一个开关仍是 v2。两版均关闭 ASRS。原始 Agent、Benchmark、官方评分器和付费执行授权保持原样。
 
-[比较模块](../../../runtime/cdea_address_comparison.py)只读取当时已有的观测。它在[原生入口](../../../runtime/cdea_integrated.py)已有的查询失败分支中工作。已有受支持的对象与机制、账本冲突或其他优先检查等情况仍会限制触发。
+[比较模块](../../../runtime/acquisition/cdea_address_comparison.py)只读取当时已有的观测。它在[原生入口](../../../runtime/acquisition/cdea_integrated.py)已有的查询失败分支中工作。已有受支持的对象与机制、账本冲突或其他优先检查等情况仍会限制触发。
 
 1. 从日志读取调用方与解析失败的名称，要求目标可在同一命名空间的服务清单中核对。核实应用 YAML 中 Deployment、Service、选择器和模板标签的关系。
 2. 对单容器环境变量中的明确服务名和数字端口，比较目标 Service 对客户端公布的 TCP 端口。仅报告唯一可核对的差异。不同命名空间、多个差异、无法解析的地址或目标未收录时保持沉默。
@@ -36,20 +36,20 @@ GitHub 上 24 项相关测试及 1,369 项运行时回归均通过。模型回�
 
 ## 相同 DNS 报错是否总会引发端口提示
 
-[固定输入对照](../../../audits/service_controls96.py)只取先前检查过的 8 个服务开发案例，每例固定前端错误摘要、服务清单、结算服务应用配置。用空动作注册表单测证据复用，将三份观测按全部 6 种顺序交给两版规划器。这些手工构造的输入不代表真实 Agent 的查询顺序。两个哈希种子 12、33 输出一致。
+[固定输入对照](../../../audits/stages_071_099/service_controls96.py)只取先前检查过的 8 个服务开发案例，每例固定前端错误摘要、服务清单、结算服务应用配置。用空动作注册表单测证据复用，将三份观测按全部 6 种顺序交给两版规划器。这些手工构造的输入不代表真实 Agent 的查询顺序。两个哈希种子 12、33 输出一致。
 
 - 服务 6 的 6 种顺序均新增同一端口差异比较。
 - 服务 2 的地址使用了清单中不存在的主机名。新版没有将它判作端口差异，也未确认该主机名是否有效。
 - 服务 10、17、25、33、41、49 均未新增该提示。连同服务 2 共 42 种输入。无提示不能当作诊断正确。
-- [合成测试](../../../audits/test_address96.py)另测名称替换、端口匹配、多端口、跨命名空间、目标不一致、重复键、Pod 与模板不一致、引用被改动及开关隔离。运行时没有按案例编号、服务名称或已知端口配置例外。
+- [合成测试](../../../tests/audits/test_address96.py)另测名称替换、端口匹配、多端口、跨命名空间、目标不一致、重复键、Pod 与模板不一致、引用被改动及开关隔离。运行时没有按案例编号、服务名称或已知端口配置例外。
 
 在仓库根目录，按运行时依赖准备 Python 后可复算公开部分。
 
 ```bash
 p=research/rca_evidence
-export PYTHONPATH=.:$p/runtime:$p/audits:$p/accounting
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 python -m unittest test_address96 test_integrated93 test_cdea_gap_guidance
-python "$p/audits/service_controls96.py"
+python "$p/audits/stages_071_099/service_controls96.py"
 ```
 
 ## 下一步

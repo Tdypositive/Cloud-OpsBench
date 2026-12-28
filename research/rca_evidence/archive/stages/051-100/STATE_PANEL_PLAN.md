@@ -1,6 +1,6 @@
 # 第 100.2 阶段 · 固定前缀下的真实下一步选择
 
-[阶段计划](STATE_GUIDANCE_PLAN.md) · [冻结输入生成器](../../../audits/state_panel100.py) · [离线逐步索引](../../../experiments/results/STATE_GUIDANCE.json)
+[阶段计划](STATE_GUIDANCE_PLAN.md) · [冻结输入生成器](../../../audits/stages_100_114/state_panel100.py) · [离线逐步索引](../../../experiments/results/STATE_GUIDANCE.json)
 
 2026-12-28，开发集探索。用户已授权本次 10 个不同开发案例、两组各两次、合计最多 40 次下一步决策。含在途预留的账本上限为 2,000,000 Token。仅在 100.1 复算、输入核验、模拟结算和分支预检通过后按序执行。关闭 ASRS、第 99 阶段额外提醒和自动补查。没有授权运行完整诊断或续批。
 

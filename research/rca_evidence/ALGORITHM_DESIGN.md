@@ -33,7 +33,7 @@
 
 把断言限定在具体对象、操作和时间范围。配置存在差异、异常请求经过这条路径、差异导致请求失败，这三件事分别举证。仅有静态依赖关系无法证明某次请求必然到达下游。不同时间或不同调用环节的异常可以并存。
 
-实现入口见[证据账本](runtime/evidence_ledger.py)与[在线状态](runtime/cdea_online_state.py)。
+实现入口见[证据账本](runtime/state/evidence_ledger.py)与[在线状态](runtime/state/cdea_online_state.py)。
 
 ## 2. CDEA 如何决定是否补查
 
@@ -70,11 +70,11 @@
 
 这些量描述潜在作用，不代表成功概率，不能当作已获得的证据。每轮对照动作前后事实、判定、缺口及依赖的变化。仅增加背景文本时不得记为关键核验成功。把新发现的竞争解释和冲突单列，不能用缺口总数减少作为唯一收益标准。
 
-现有[选择器](runtime/cdea.py)、[质量排序](runtime/cdea_quality.py)、[候选检查组](runtime/advisor_plan.py)和[介入控制](runtime/adaptive_intervention.py)分阶段处理可达性、联合义务和反馈。现有部分同分路径仍按签名字典序选择。需对重命名和输入置换做独立测试。严格优先级应保持不变，完全对称时比较同分集合，若采用随机选择须登记种子并报告分布。
+现有[选择器](runtime/acquisition/cdea.py)、[质量排序](runtime/acquisition/cdea_quality.py)、[候选检查组](runtime/integration/advisor_plan.py)和[介入控制](runtime/integration/adaptive_intervention.py)分阶段处理可达性、联合义务和反馈。现有部分同分路径仍按签名字典序选择。需对重命名和输入置换做独立测试。严格优先级应保持不变，完全对称时比较同分集合，若采用随机选择须登记种子并报告分布。
 
 [参数依赖和反馈更新](archive/cdea/SELECTION_FEEDBACK_RESULTS.md)记录了等质量检查之间的证据反馈、Service 端口参数来源与两条规划路径的回放限制。此实现仅覆盖候选设计的一部分。
 
-[第八十阶段开发实现](archive/stages/051-100/GAP_GUIDANCE.md)新增[缺口建议](runtime/cdea_gap_guidance.py)和[观测复用检查](runtime/cdea_observed_coverage.py)。当前按可核验的局部目标给出一个可选动作，缺失与覆盖不足分别保留，遇到冲突或最高优先级并列时不自动选择。此模式只实现上述设计的一部分，不作停止判定。
+[第八十阶段开发实现](archive/stages/051-100/GAP_GUIDANCE.md)新增[缺口建议](runtime/acquisition/cdea_gap_guidance.py)和[观测复用检查](runtime/acquisition/cdea_observed_coverage.py)。当前按可核验的局部目标给出一个可选动作，缺失与覆盖不足分别保留，遇到冲突或最高优先级并列时不自动选择。此模式只实现上述设计的一部分，不作停止判定。
 
 ## 3. ASRS 如何判断停止
 
@@ -117,6 +117,6 @@
 
 ## 5. 实现与验证边界
 
-- [第 94 阶段](archive/stages/051-100/INTEGRATED_NATIVE.md)只启用[新版 CDEA](runtime/cdea_integrated.py)。[现有缺口建议](runtime/cdea_gap_guidance.py)的部分候选检查依赖已支持的 B、M。目标设计允许在此前补对象或机制证据。下一步要核对启用 ASRS 前后 CDEA 的输入、选择和提示是否一致。
-- [严格判定](runtime/asrs_decision.py)保留作对照。[现有分级判定](runtime/asrs_bounded.py)已有局部接受，既有暂定结果仍按未接受处理。v4.1 新增的有限证据提交单列，不能回填为历史成功。四项全支持与仅移除 X 的消融都保留。
-- [离线判定示例](audits/decision_boundary95.py)与[合成对照](audits/test_decision_boundary95.py)检查分工与判定边界。输入由上游提供来源核验、候选唯一性检查、范围审查和动作准入结果。示例不执行工具、不连接模型、不修改正式提交逻辑。实际增益按[实验协议](EXPERIMENT_PROTOCOL.md)验证。
+- [第 94 阶段](archive/stages/051-100/INTEGRATED_NATIVE.md)只启用[新版 CDEA](runtime/acquisition/cdea_integrated.py)。[现有缺口建议](runtime/acquisition/cdea_gap_guidance.py)的部分候选检查依赖已支持的 B、M。目标设计允许在此前补对象或机制证据。下一步要核对启用 ASRS 前后 CDEA 的输入、选择和提示是否一致。
+- [严格判定](runtime/stopping/asrs_decision.py)保留作对照。[现有分级判定](runtime/stopping/asrs_bounded.py)已有局部接受，既有暂定结果仍按未接受处理。v4.1 新增的有限证据提交单列，不能回填为历史成功。四项全支持与仅移除 X 的消融都保留。
+- [离线判定示例](audits/stages_071_099/decision_boundary95.py)与[合成对照](tests/audits/test_decision_boundary95.py)检查分工与判定边界。输入由上游提供来源核验、候选唯一性检查、范围审查和动作准入结果。示例不执行工具、不连接模型、不修改正式提交逻辑。实际增益按[实验协议](EXPERIMENT_PROTOCOL.md)验证。

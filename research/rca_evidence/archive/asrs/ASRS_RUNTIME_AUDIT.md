@@ -9,7 +9,7 @@
 `asrs_runtime_audit.py` 对已运行目录的 plan.json、result.json 和 reviews.json 进行只读后处理。它不读取标准答案、评分标签或未执行工具缓存，也不进入诊断决策路径。固定枚举、计数和布尔值之外，不导出模型提示、诊断草稿、候选对象、工具参数、原始观测、异常消息。仅保留公开 Benchmark 计划案例身份和实验组。异常枚举归入 other，缺失值记为 missing/null，不视为反证。尚未执行的运行不视为 abstain。
 
 ```bash
-python research/rca_evidence/runtime/asrs_runtime_audit.py --output <run_directory> --out <new_audit_json>
+python research/rca_evidence/runtime/offline/asrs_runtime_audit.py --output <run_directory> --out <new_audit_json>
 ```
 
 审计区分每次复核、主候选 B/M/L/X、当前竞争缺口、预算或无有效动作、复核候选一致性、局部证书是否存在、自动读取状态和重复动作尝试。旧记录只含最后一次计划时标记为 partial。相同动作签名计数不等于重复实际读取；缺少复核事件时无法解释模型自主循环或格式失败的内部原因。首轮产物没有 reviews.json，不能对此首轮追溯运行该审计。

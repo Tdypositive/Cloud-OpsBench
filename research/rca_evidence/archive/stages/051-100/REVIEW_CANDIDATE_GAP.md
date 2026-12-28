@@ -1,6 +1,6 @@
 # 第五十二阶段 · 正确候选为什么没有获得核验
 
-本次沿用[历史配对](ARCHIVE_REVIEW_RESULTS.md)的 61 份开发首稿，涉及 45 个案例。固定观测集合的摘要必须与第五十一阶段完全相同。全部 61 份先走同一条离线流程，冻结结果后再读官方标签划分子组。复用已有 [节点事件检查](../../../audits/cdea_node_history.py)，不根据案例名称、服务、节点名、标签或事件间隔设计触发条件。没有新增模型调用，也没有改变默认诊断或接受条件。
+本次沿用[历史配对](ARCHIVE_REVIEW_RESULTS.md)的 61 份开发首稿，涉及 45 个案例。固定观测集合的摘要必须与第五十一阶段完全相同。全部 61 份先走同一条离线流程，冻结结果后再读官方标签划分子组。复用已有 [节点事件检查](../../../audits/diagnosis/cdea_node_history.py)，不根据案例名称、服务、节点名、标签或事件间隔设计触发条件。没有新增模型调用，也没有改变默认诊断或接受条件。
 
 ## 1. 由未知到局部支持
 
@@ -52,7 +52,7 @@
 
 ## 4. 复现及后续
 
-[首稿与证据对照](../../../audits/review_candidate_gap.py) · [边界测试](../../../audits/test_review_candidate_gap.py) · [参考轨迹对照](../../../audits/review_node_controls.py) · [首次回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50857290358) · [定向对照](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50857618244) · [完整日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50857940025)
+[首稿与证据对照](../../../audits/diagnosis/review_candidate_gap.py) · [边界测试](../../../tests/audits/test_review_candidate_gap.py) · [参考轨迹对照](../../../audits/diagnosis/review_node_controls.py) · [首次回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50857290358) · [定向对照](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50857618244) · [完整日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50857940025)
 
 完整回归 1,344 项、专项测试 36 项和台账 754 行均通过。
 

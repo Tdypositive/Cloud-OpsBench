@@ -6,7 +6,7 @@
 
 ## 102.1 从新建议跟到第一项外部检查
 
-原始 Agent 的[系统提示](../../../../../agents/cloudops_skill_agent/harness/system_prompt.md)要求在提交前选择症状，允许根据新证据改选。[内部动作](../../../../../agents/cloudops_skill_agent/harness/harness.py)加载诊断图，不产生快照证据。[v3 建议](../../../runtime/cdea_gap_guidance.py)在成功选择症状后可以原样延续一轮。第 100 阶段的状态摘要和第 101 阶段的[检查理由](../../../runtime/cdea_gap_decision.py)有各自独立的显示条件。
+原始 Agent 的[系统提示](../../../../../agents/cloudops_skill_agent/harness/system_prompt.md)要求在提交前选择症状，允许根据新证据改选。[内部动作](../../../../../agents/cloudops_skill_agent/harness/harness.py)加载诊断图，不产生快照证据。[v3 建议](../../../runtime/acquisition/cdea_gap_guidance.py)在成功选择症状后可以原样延续一轮。第 100 阶段的状态摘要和第 101 阶段的[检查理由](../../../runtime/acquisition/cdea_gap_decision.py)有各自独立的显示条件。
 
 每份新建议只计一次。先检查输入是否完整包含建议、所引用的历史工具回执，以及当前症状对应的完整目录、入口、路径和节点说明。跳过成功的内部症状选择，直到第一项外部工具、提交、异常或记录结束。错误和未知动作单列，不跨过提交续查。原始模型是否阅读、理解或因提示改变选择，不能由输入包含文字推出。
 
@@ -62,7 +62,7 @@
 
 ## 102.3 检查理由延续一次的离线对照
 
-对照沿用 101.3 备注版，试验侧只增加一个变化。成功选择症状后，若 v3 确实延续同一项新建议，且此前显示过检查理由，才尝试在新输入保留原文。核对完整诊断图，用当前可见的回执和账本重新生成理由，逐字验证它在前一轮出现过。来源缺失、建议变化、连续选择或冲突时保持静默。仅在[离线脚本](../../../audits/carry102.py)里替换函数，线上代码未改。
+对照沿用 101.3 备注版，试验侧只增加一个变化。成功选择症状后，若 v3 确实延续同一项新建议，且此前显示过检查理由，才尝试在新输入保留原文。核对完整诊断图，用当前可见的回执和账本重新生成理由，逐字验证它在前一轮出现过。来源缺失、建议变化、连续选择或冲突时保持静默。仅在[离线脚本](../../../audits/stages_100_114/carry102.py)里替换函数，线上代码未改。
 
 [逐处对照](../../../experiments/results/SYMPTOM_CARRY102.json)中，909 处输入只有 13 处改变，合计增加 4,786 个字符。其余 896 处不变。两组的工具、参数、观测、错误、账本和建议记录相同。历史回复固定，不能将同一组 5 次可闭合机会记为原型带来的收益。尤其这 13 处中没有服务影响检查，需要用单步实验中的服务影响前缀独立核验。
 
@@ -75,6 +75,6 @@
 
 ## 复算
 
-- [历史与评分](../../../audits/symptom102.py) · [完整回执](../../../audits/receipts102.py) · [单步重建](../../../audits/panel102.py) · [聚合脚本](../../../audits/aggregate_symptom102.py)。在仓库根目录执行 `python research/rca_evidence/audits/aggregate_symptom102.py`，只依赖脱敏文件和标准库。
+- [历史与评分](../../../audits/stages_100_114/symptom102.py) · [完整回执](../../../audits/stages_100_114/receipts102.py) · [单步重建](../../../audits/stages_100_114/panel102.py) · [聚合脚本](../../../audits/aggregate_symptom102.py)。在仓库根目录执行 `python research/rca_evidence/audits/aggregate_symptom102.py`，只依赖脱敏文件和标准库。
 - 历史记录中的 `target` 为建议在该前缀可新增的自动里程碑数，`overlap` 为第一项实际工具与其重合的数量，`by_end` 为结尾已覆盖的数量，`closes` 表示末尾追加是否使流程闭合。每项建议独立比较，不能把多项单步反事实相加。
 - [历史与理由对照复算，20 项测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52169909912) · [两批加密回执核查，两个作业分别通过 93 和 42 项测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52170073424)。首次工作流在检出冻结代码时等待过长，后续工作流限制了检出时间并独立核对两批记录。未调用模型，未新增付费请求。

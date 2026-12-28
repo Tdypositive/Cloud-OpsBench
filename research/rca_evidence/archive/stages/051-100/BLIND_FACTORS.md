@@ -1,6 +1,6 @@
 # 第五十五阶段 · CDEA 证据价值开发对照
 
-[前期诊断](BLIND_PAIR_DIAGNOSIS.md) · [输入预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51004412417) · [构造](../../../audits/blind_factors.py) · [配对统计](../../../audits/blind_factor_report.py)
+[前期诊断](BLIND_PAIR_DIAGNOSIS.md) · [输入预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51004412417) · [构造](../../../audits/blind/blind_factors.py) · [配对统计](../../../audits/blind/blind_factor_report.py)
 
 本轮沿用已看过结果的 16 条开发轨迹、10 个案例。固定扩展后的候选内容与次序，不重新诊断。预检阶段冻结计划摘要 `92fe78a35b919e11e247b79f84f60be4bb1ea518780158a6601a349c390dcf23`。在读取新回答前确定以下对照。
 

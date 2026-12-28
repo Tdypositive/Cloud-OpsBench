@@ -1,6 +1,6 @@
 # CDEA-03.3.3 · 补齐机制证据后，能否区分根因？
 
-[任务清单](../../../RESEARCH_ROADMAP.md) · [候选与检查](../../../audits/competition110.py) · [独立回放](../../../audits/discrimination110.py) · [测试](../../../audits/test_discrimination110.py) · [汇总与逐轨迹统计](../../../experiments/results/DISCRIMINATION110.json) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52311973928)
+[任务清单](../../../RESEARCH_ROADMAP.md) · [候选与检查](../../../audits/stages_100_114/competition110.py) · [独立回放](../../../audits/stages_100_114/discrimination110.py) · [测试](../../../tests/audits/test_discrimination110.py) · [汇总与逐轨迹统计](../../../experiments/results/DISCRIMINATION110.json) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52311973928)
 
 **保留并列时静默的默认行为。** 18 个并列位置各有三项可查，任取一项都能让正确候选获得对象与机制联合支持。但每次仍有另一个机制获支持，没有一项单查能解释完整故障。9 条相关轨迹的历史首选全部正确。这批数据能说明补查增加了什么证据，尚无法说明强行打破并列会改善答案。
 
@@ -70,11 +70,11 @@ GitHub 运行时回归 1,369 项、专项及关联测试 117 项全部通过。�
 ```bash
 set -euo pipefail
 p=research/rca_evidence
-export PYTHONPATH="$PWD:$PWD/$p/runtime:$PWD/$p/audits:$PWD/$p/accounting"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 tmp=$(mktemp -d)
 python -B -m unittest test_discrimination110
 for seed in 99 731; do
-  PYTHONHASHSEED=$seed python -B "$p/audits/discrimination110.py" > "$tmp/$seed.json"
+  PYTHONHASHSEED=$seed python -B "$p/audits/stages_100_114/discrimination110.py" > "$tmp/$seed.json"
   cmp "$tmp/$seed.json" "$p/DISCRIMINATION110.json"
 done
 ```

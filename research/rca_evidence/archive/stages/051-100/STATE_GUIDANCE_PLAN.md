@@ -26,7 +26,7 @@
 
 ## 3. 摘要怎样生成
 
-在[原生请求构建处](../../../runtime/native_treatment.py)沿用 [v3 决策](../../../runtime/cdea_integrated.py)和[现有提示](../../../runtime/cdea_gap_guidance.py)。从[在线账本](../../../runtime/cdea_online_state.py)只读提取当前状态与本轮变化，记为 $D_t=\operatorname{Project}(S_t,\Delta S_t)$。由 Python 生成，不额外调用模型。旧版 `OnlineLedger.project()` 供核对字段使用，避免同时切换旧版取证策略。
+在[原生请求构建处](../../../runtime/native_treatment.py)沿用 [v3 决策](../../../runtime/acquisition/cdea_integrated.py)和[现有提示](../../../runtime/acquisition/cdea_gap_guidance.py)。从[在线账本](../../../runtime/state/cdea_online_state.py)只读提取当前状态与本轮变化，记为 $D_t=\operatorname{Project}(S_t,\Delta S_t)$。由 Python 生成，不额外调用模型。旧版 `OnlineLedger.project()` 供核对字段使用，避免同时切换旧版取证策略。
 
 | 模型需要知道什么 | 展示条件与边界 |
 | --- | --- |
@@ -44,7 +44,7 @@
 
 ### 100.1　离线核查与原型
 
-- [x] 沿用[第 99 阶段回放入口](../../../audits/replay99.py)和[逐条索引](../../../experiments/results/PENDING_CHECKS.json)，核对 96 个已暴露 Boutique 开发案例的 139 条混合轨迹。对照原有 909 个模拟请求位置和 639 次工具动作，解释分母差异。单列 5 条仅工具顺序可重建、3 条快照差异，严格重放口径沿用 136 条，另报剔除简化轨迹后的结果。
+- [x] 沿用[第 99 阶段回放入口](../../../audits/stages_071_099/replay99.py)和[逐条索引](../../../experiments/results/PENDING_CHECKS.json)，核对 96 个已暴露 Boutique 开发案例的 139 条混合轨迹。对照原有 909 个模拟请求位置和 639 次工具动作，解释分母差异。单列 5 条仅工具顺序可重建、3 条快照差异，严格重放口径沿用 136 条，另报剔除简化轨迹后的结果。
 - [x] 先记录 v3 每轮已有提示及遗漏的关键状态，再实现默认关闭的摘要开关。逐轮导出脱敏记录，包含触发或静默理由、事实来源、候选变化、未解缺口、摘要长度和模型接口输入摘要值。
 - [x] 固定历史回复，逐请求检查 A 与原 v3 一致。移除 B 的摘要块后，两组输入应逐字相同，工具、参数、回执、账本判定及原建议一致。无触发请求完全相同。核对截断后引用仍可见。先冻结结果，再关联评分。
 - [x] 覆盖同名异对象、时间错位、正反证并存、有效空结果、未知返回、等价证据、缺口关闭、已有调查进展、重命名与输入置换。检查候选展示顺序偏差。提交专项测试、回归结果、复算命令和失败清单。

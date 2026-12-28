@@ -1,6 +1,6 @@
 # 第 91 阶段｜证据相同，为什么首选不同？
 
-2026 年 12 月 27 日 · [第 90 阶段](PLACEMENT_GAPS.md) · [逐轨迹记录](../../../experiments/results/PLACEMENT_NOTICE.json) · [条件提示](../../../audits/placement_notice91.py) · [投递检查](../../../audits/replay91.py) · [反例测试](../../../audits/test_placement_notice91.py)
+2026 年 12 月 27 日 · [第 90 阶段](PLACEMENT_GAPS.md) · [逐轨迹记录](../../../experiments/results/PLACEMENT_NOTICE.json) · [条件提示](../../../audits/stages_071_099/placement_notice91.py) · [投递检查](../../../audits/stages_071_099/replay91.py) · [反例测试](../../../tests/audits/test_placement_notice91.py)
 
 **11 条选错标签或普通污点的轨迹，首稿都已提到唯一的标签匹配节点，以及它被禁调或带有禁调标记。** 这组错误发生时，关键事实已经进入了文字解释。重复查询同一张节点表不能解决从事实到候选机制的归类分歧。还有两条反亲和错例，需要分别核算副本容量和确认最后一个拓扑位置。三类问题不能都用同一个补查动作解决。
 
@@ -58,6 +58,6 @@
 
 本地及[更正后的独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52088594482)均通过 347 项测试。两个哈希种子的结果与提交的 JSON 逐字节一致，SHA-256 为 `cf93158175d36c33443f455e88ac9a703a5c1c7ffe872af753751c5280139089`。
 
-按[工作流](../../../../../.github/workflows/rca-event91-notice.yml)配置环境，在仓库根目录执行 `bash research/rca_evidence/audits/verify91.sh`。脚本先运行测试，再以 Python 哈希种子 12、33 重放并与提交结果逐字节比较。测试包括方向相反、独立普通污点、容量边界、缺失或移动的冲突 Pod、引用错位、重复或过早提示。合成测试只验证逻辑边界。
+按[工作流](../../../../../.github/workflows/rca-event91-notice.yml)配置环境，在仓库根目录执行 `bash research/rca_evidence/audits/verify/verify91.sh`。脚本先运行测试，再以 Python 哈希种子 12、33 重放并与提交结果逐字节比较。测试包括方向相反、独立普通污点、容量边界、缺失或移动的冲突 Pod、引用错位、重复或过早提示。合成测试只验证逻辑边界。
 
 下一步优先验证判断是否过度偏向禁调。构造只有标签错误、只有独立普通污点、两项均可解除局部限制，以及解除禁调也无效的同构对照。检验同一套逻辑遇到相反事实时是否能改变结论。模型是否会采纳建议、原来正确的首选是否会改错，须另行授权真实模型对照验证。

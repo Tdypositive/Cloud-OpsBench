@@ -1,6 +1,6 @@
 # CDEA-03.3.5 · 动态排序改变了哪一步？
 
-[研究清单](../../../RESEARCH_ROADMAP.md) · [回放与统计](../../../audits/ranking111.py) · [测试](../../../audits/test_ranking111.py) · [逐轨迹明细](../../../experiments/results/RANKING111.json) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52327376008)
+[研究清单](../../../RESEARCH_ROADMAP.md) · [回放与统计](../../../audits/stages_100_114/ranking111.py) · [测试](../../../tests/audits/test_ranking111.py) · [逐轨迹明细](../../../experiments/results/RANKING111.json) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52327376008)
 
 **本批没有出现可执行的排序差异。** 两个面板中，原生建议都缺少能完整绑定的多动作比较。直接补查后出现 18 个同范围的多动作位置，五维排序和动态分级都保留了相同的三项并列。继续关闭动态接管，暂缓继承消融。当前样本无法估计两种排序对诊断准确率或成本的独立影响。
 
@@ -8,8 +8,8 @@
 
 复用 [107 固定回答与工具序列](../../../experiments/results/FIXED107.json)、[109 原生位置](../../../experiments/results/INHERITANCE109.json) 和 [110 冻结计划](../../../experiments/results/DISCRIMINATION110.json)。139 条原记录、909 个请求，严格集含 136 条轨迹、95 个案例。每种历史有 620 个原生工具位置，51 个没有新可用观测，569 个进入规划。两种历史使用同一批原始轨迹，分别统计。直接补查历史含此前的 80 次追加读取，原生动作不变。所有模型响应均由归档脚本回放。
 
-- 原生建议使用 v3 主候选原有优先级作为对照，在相同检查集合上调用 [CDEA-02](../../../runtime/cdea_priority.py) 的五维和动态评分。保留独立分支提供的建议、证据复用和重复抑制，单列目标绑定不完整的集合。
-- 补查从缺口账本中提取当前可查的 B、M、L 命题，按工具和规范化参数合并并保留所有目标。v3 没有给独立补查集合定义排名，这部分对照沿用[直接补查](../../../runtime/cdea_supplement.py)的单项执行、多项静默。两种排序共享候选、依据和准入条件，不把没有参与原生排序的动作算成 v3 落选。
+- 原生建议使用 v3 主候选原有优先级作为对照，在相同检查集合上调用 [CDEA-02](../../../runtime/acquisition/cdea_priority.py) 的五维和动态评分。保留独立分支提供的建议、证据复用和重复抑制，单列目标绑定不完整的集合。
+- 补查从缺口账本中提取当前可查的 B、M、L 命题，按工具和规范化参数合并并保留所有目标。v3 没有给独立补查集合定义排名，这部分对照沿用[直接补查](../../../runtime/acquisition/cdea_supplement.py)的单项执行、多项静默。两种排序共享候选、依据和准入条件，不把没有参与原生排序的动作算成 v3 落选。
 - 每个规划位置在原查询完成后冻结。只有同范围、完整绑定的多动作集合可比较。分别核对最高分集合、唯一选择和静默。对多动作集合穷举动作顺序，并对动作键、候选与范围做一一改名，保留标识映射后再比较。测试范围为准入后的排序器，未更改快照对象。合成正对照可以触发不同首选。
 - 不开启优先级继承。所有排序输入和终态证据封存后才按原评分规则核对标签。没有使用预算、历史答案、评分或未来回执来分配优先级。未改变原始 Agent、Benchmark、官方评分器、模型输入、提交或默认开关，ASRS 关闭。
 
@@ -61,7 +61,7 @@
 
 ### 关联未决
 
-26 条终态的正确候选都有局部机制支持，验证器记录的阻塞范围均只包含部分节点。26 条均未给出后续直接检查。用现有[节点过滤条件比较](../../../runtime/cdea_filters.py)逐个重算快照中明确显示的条件，25 条（18 个案例）有多个单独放宽就能让部分节点通过所显示条件的选项，包含全部 11 条历史首选错误轨迹。正确候选也是这些选项之一。放宽只在集合上模拟，未改变集群。
+26 条终态的正确候选都有局部机制支持，验证器记录的阻塞范围均只包含部分节点。26 条均未给出后续直接检查。用现有[节点过滤条件比较](../../../runtime/acquisition/cdea_filters.py)逐个重算快照中明确显示的条件，25 条（18 个案例）有多个单独放宽就能让部分节点通过所显示条件的选项，包含全部 11 条历史首选错误轨迹。正确候选也是这些选项之一。放宽只在集合上模拟，未改变集群。
 
 这项观察说明多个限制都可能有贡献。它不能证明现场一定恢复，也无法确定哪次变更触发异常。验证器在循环检查同范围的机制时可能写入共享限制标记。`scope_residual_flag` 仅表示该范围出现剩余节点覆盖限制。对每个候选另行检验其阻塞集合是否恰好等于剩余节点集合，得到 7 条，原首选错误组中为 0 条。不能将共享标记直接当成该候选的个体证据，更不能由此放宽 L 的通过条件。
 
@@ -74,11 +74,11 @@
 ```bash
 set -euo pipefail
 p=research/rca_evidence
-export PYTHONPATH="$PWD:$PWD/$p/runtime:$PWD/$p/audits:$PWD/$p/accounting"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 tmp=$(mktemp -d)
 python -B -m unittest test_ranking111
 for seed in 99 731; do
-  PYTHONHASHSEED=$seed python -B "$p/audits/ranking111.py" > "$tmp/$seed.json"
+  PYTHONHASHSEED=$seed python -B "$p/audits/stages_100_114/ranking111.py" > "$tmp/$seed.json"
   cmp "$tmp/$seed.json" "$p/RANKING111.json"
 done
 ```

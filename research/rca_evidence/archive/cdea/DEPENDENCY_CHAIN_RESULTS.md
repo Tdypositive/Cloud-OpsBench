@@ -1,10 +1,10 @@
 # 继续核验对象归属与调度竞争解释
 
-2026-12-21 · 开发集探索性回放 · [上一轮](../asrs/FROZEN_GATE_RESULTS.md) · [审计代码](../../audits/dependency_chain_audit.py) · [首次运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50654550654)
+2026-12-21 · 开发集探索性回放 · [上一轮](../asrs/FROZEN_GATE_RESULTS.md) · [审计代码](../../audits/analysis/dependency_chain_audit.py) · [首次运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50654550654)
 
 ## 为什么只读取 ReplicaSet 时 22 份草稿没有变化
 
-[工作负载核验](../../runtime/asrs_workload.py)需要确认 Pod 由哪个 ReplicaSet 管理、该 ReplicaSet 归属哪个 Deployment，以及 Deployment 的 NewReplicaSet 是否仍指向它。前两步不能排除滚动更新期间的旧副本。已有的调度核验只需用 ReplicaSet 确认待调度 Pod 的应用归属。两条路径的证据要求不同。
+[工作负载核验](../../runtime/stopping/asrs_workload.py)需要确认 Pod 由哪个 ReplicaSet 管理、该 ReplicaSet 归属哪个 Deployment，以及 Deployment 的 NewReplicaSet 是否仍指向它。前两步不能排除滚动更新期间的旧副本。已有的调度核验只需用 ReplicaSet 确认待调度 Pod 的应用归属。两条路径的证据要求不同。
 
 保留首位候选和历史观测，逐次执行已有规划器选中的合法动作。每次返回后更新观测账本、重建候选并重新判定。未将标签、案例编号或预期答案用于决定补查。未调用模型，未更改运行策略。前一轮 69 份补查记录的序列哈希与原结果一致。
 
@@ -52,7 +52,7 @@
 在安装好运行依赖的完整仓库根目录执行以下命令。
 
 ```bash
-PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python research/rca_evidence/audits/dependency_chain_audit.py
+PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)" python research/rca_evidence/audits/analysis/dependency_chain_audit.py
 ```
 
 本轮冻结后再评分，序列 SHA-256 为 `e09b589c3dbaad6feaa095eb2e45e90a7ba18a6f36cc0b0ca5290637bf1d00ee`。所有补查样本均核对了历史工具返回。样本取自已知开发轨迹，检验问题也来自先前评分结果，不属于独立测试。既未修改在线策略，也没有测量模型重新规划后的准确率和费用。

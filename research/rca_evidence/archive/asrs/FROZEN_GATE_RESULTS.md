@@ -1,6 +1,6 @@
 # 固定草稿的 ASRS 判定与官方正确性
 
-2026-12-21 · 开发集探索性审计 · [第一轮日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50653530165) · [复现程序](../../audits/score_frozen_gates.py)
+2026-12-21 · 开发集探索性审计 · [第一轮日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50653530165) · [复现程序](../../audits/diagnosis/score_frozen_gates.py)
 
 ## 样本与关联
 
@@ -61,7 +61,7 @@
 在完整仓库的 [5a758d0](https://github.com/Tdypositive/Cloud-OpsBench/commit/5a758d0cfb1a85cc3770ed4b676829c4616d6323) 安装运行依赖，执行如下命令。程序对归档样本数和初始判定分布设置了断言。
 
 ```bash
-PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python research/rca_evidence/audits/score_frozen_gates.py
+PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)" python research/rca_evidence/audits/diagnosis/score_frozen_gates.py
 ```
 
 后续见[补查依赖链与调度联合约束审计](../cdea/DEPENDENCY_CHAIN_RESULTS.md)。

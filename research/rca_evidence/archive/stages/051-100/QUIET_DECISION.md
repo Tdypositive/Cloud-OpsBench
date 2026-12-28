@@ -90,4 +90,4 @@
 
 [加密登记](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51925725401) · [只读预检](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51925886071) · [真实请求](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51926015820) · [首次评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51927325234) · [无效格式核对](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51927547662) · [完整 JSON 内容复核](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51927753572)
 
-[生成器](../../../audits/quiet_decision.py)与[评分器](../../../audits/quiet_decision_score.py)均留在本分支。最后一次 21 项测试通过。去掉新增的事后格式字段后，三个评分版本的逐对结果、统计和用量完全一致。没有更改原始 Agent、Benchmark、官方评分器、在线干预或停止策略。
+[生成器](../../../audits/stages_071_099/quiet_decision.py)与[评分器](../../../audits/stages_071_099/quiet_decision_score.py)均留在本分支。最后一次 21 项测试通过。去掉新增的事后格式字段后，三个评分版本的逐对结果、统计和用量完全一致。没有更改原始 Agent、Benchmark、官方评分器、在线干预或停止策略。

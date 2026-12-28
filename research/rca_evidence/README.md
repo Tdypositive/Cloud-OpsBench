@@ -4,6 +4,19 @@
 
 研究分两步进行。先比较原始 Agent 和加入 CDEA 的 Agent，检验关键证据能否更早取得、诊断准确率能否提高。再固定 CDEA，检验 ASRS 能否减少过早提交与过度调查。当前处于开发验证阶段，正式样本、配置与算法版本尚未冻结。
 
+## 从代码看诊断过程
+
+从 [原生 Agent 接入口](runtime/native_treatment.py) 的 `execute` 开始，先看实验开关，再跟踪一条工具回执从进入证据账本到改变下一步检查的过程。
+
+| 问题 | 代码入口 |
+| --- | --- |
+| 工具返回后，哪些证据和缺口发生变化 | [证据账本](runtime/state/evidence_ledger.py) · [在线状态](runtime/state/cdea_online_state.py) · [缺口更新](runtime/state/cdea_lifecycle.py) |
+| CDEA 怎么选择和执行检查 | [动作筛选](runtime/acquisition/cdea_actions.py) · [选择算法](runtime/acquisition/cdea.py) · [按需补查](runtime/acquisition/cdea_supplement.py) |
+| ASRS 怎么判断能否提交 | [停止入口](runtime/stopping/asrs.py) · [候选判定](runtime/stopping/asrs_decision.py) · [停止动作](runtime/stopping/asrs_stop.py) |
+| 算法怎样影响原始 Agent | [取证接入](runtime/integration/native_cdea_acquisition.py) · [调查进度](runtime/integration/native_progress.py) · [停止后续处理](runtime/integration/native_stop_recovery.py) |
+
+[运行代码指南](runtime/README.md) · [测试命令](tests/README.md) · [离线复算](audits/README.md) · [历史预检](preflight/README.md)
+
 ## 从哪里开始
 
 | 想了解什么 | 阅读入口 |

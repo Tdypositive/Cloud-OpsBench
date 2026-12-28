@@ -10,4 +10,4 @@
 - 以官方 prediction_scores 判断选中项的对象与机制是否同时正确。A→B 评估新增候选，B→C 评估可见节点事件。分别记录错转对、对转错、弃权和失败，并与原首稿比较。按全部 16 个位置统计，再在案例内取均值后对 10 个案例等权汇总。缺失、弃权和无效响应均不计正确，不等同于选错。引用 ID 存在不能证明语义支持。记录去重后的实际用量，不能凭提示长度推断费用。
 - 本轮只评价固定证据下的候选选择。扩展组允许超过三个候选。不能声称原 Top-3 改善、在线停止可靠性提高或端到端准确率增益。不得从本批结果导出按案例或故障名称放行的规则。
 
-[输入验证](../../../audits/blind_node_review.py) · [配对汇总](../../../audits/blind_review_scoring.py) · [执行与记账](../../../audits/blind_review_batch.py) · [边界测试](../../../audits/test_blind_node_review.py)
+[输入验证](../../../audits/blind/blind_node_review.py) · [配对汇总](../../../audits/blind/blind_review_scoring.py) · [执行与记账](../../../audits/blind/blind_review_batch.py) · [边界测试](../../../tests/audits/test_blind_node_review.py)

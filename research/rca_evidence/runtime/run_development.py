@@ -23,6 +23,10 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
+from rca_layout import activate
+
+activate()
+
 from acquisition_trace import collect as collect_acquisition_trace, aggregate as aggregate_acquisition_trace
 
 ROOT = Path(__file__).resolve().parents[3]

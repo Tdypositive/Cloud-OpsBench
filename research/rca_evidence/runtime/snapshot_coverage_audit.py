@@ -18,8 +18,10 @@ VALIDATORS = ("asrs_snapshot.py", "asrs_scheduling.py", "asrs_workload.py",
 
 def x_construction_audit(source_root=HERE):
     rows = []
+    from rca_layout import module_files
+    sources = module_files(source_root)
     for name in VALIDATORS:
-        tree = ast.parse((source_root / name).read_text(encoding="utf-8"), filename=name)
+        tree = ast.parse(sources[Path(name).stem].read_text(encoding="utf-8"), filename=name)
         for node in ast.walk(tree):
             if not isinstance(node, ast.Assign) or not any(isinstance(t, ast.Name) and t.id == "x"
                                                             for t in node.targets):

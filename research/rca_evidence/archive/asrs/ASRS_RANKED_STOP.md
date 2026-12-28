@@ -36,7 +36,7 @@ the diagnostic model retains tool control.
 ## Offline checks and evaluation
 
 Run `python -m unittest discover -s research/rca_evidence/runtime -p 'test_*.py'`
-and `python research/rca_evidence/audits/evidence_progress_replay.py` from
+and `python research/rca_evidence/audits/diagnosis/evidence_progress_replay.py` from
 the repository root. Submit-hook tests use scripted review responses.
 The snapshot replay checks candidate inclusion, target and other node
 bindings and unchanged M/L/X. Neither measures model accuracy.

@@ -6,7 +6,7 @@
 
 第 4A、6B、8B+、10A、13A 五条在第 5 步返回完整 JSON，却缺少原生提示明确要求的动作字段。原始回执仍有正文，下一轮仅显示该步编号和错误，未重放这份正文。第 13B 刚选择症状，单列。6 条均已加载诊断图。
 
-每条从同一历史分别生成原生第 6 步输入 N，及末尾仅增加现有 [shared_output_protocol.REMINDER](../../../runtime/shared_output_protocol.py) 的 R。两组都不改解析规则，不回填裸 JSON，不重发 CDEA 证据，不开启 ASRS。按输入哈希排序，交替先后。12 条不同输入的冻结摘要为 `04bbedaf954ff8d6848768f015bda1e85b5824652089e70de85f5d439bbbdfc7`。
+每条从同一历史分别生成原生第 6 步输入 N，及末尾仅增加现有 [shared_output_protocol.REMINDER](../../../runtime/integration/shared_output_protocol.py) 的 R。两组都不改解析规则，不回填裸 JSON，不重发 CDEA 证据，不开启 ASRS。按输入哈希排序，交替先后。12 条不同输入的冻结摘要为 `04bbedaf954ff8d6848768f015bda1e85b5824652089e70de85f5d439bbbdfc7`。
 
 | 请求位 | 路径 | 第 5 步 | 顺序 |
 | --- | --- | --- | --- |

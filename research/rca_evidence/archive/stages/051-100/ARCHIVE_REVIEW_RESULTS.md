@@ -55,4 +55,4 @@
 
 重建[上轮](../001-050/REVIEW_SENSITIVITY_RESULTS.md)的三个代码比较请求，在 pilots 的 model.jsonl、review.jsonl 中核对有调用身份与用量记录的 2,659 行，共 2,162 个不同提示摘要，三个请求均未命中。三份首稿的官方首选均正确，来自两个案例。其中两份有精确工具返回佐证，一份只通过路径和问题核验。这组材料可以研究正确首稿被干预的风险，不能验证把错误首稿改对。旧版编号复核与当前代码比较任务不同，禁止把上表作为当前 ASRS 线上准确率或据此调整接受阈值。
 
-[配对代码](../../../audits/archive_review_pairs.py) · [专项测试](../../../audits/test_archive_review_pairs.py) · [首次配对日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50832704673) · [候选覆盖日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50855798481)
+[配对代码](../../../audits/analysis/archive_review_pairs.py) · [专项测试](../../../tests/audits/test_archive_review_pairs.py) · [首次配对日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50832704673) · [候选覆盖日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/50855798481)

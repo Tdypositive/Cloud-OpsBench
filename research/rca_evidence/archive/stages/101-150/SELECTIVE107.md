@@ -1,6 +1,6 @@
 # CDEA-03.2 · 只看当步收益会漏掉哪些证据？
 
-[研究路线](../../../RESEARCH_ROADMAP.md) · [准入策略](../../../runtime/cdea_supplement.py) · [同前缀对照](../../../audits/selective107.py) · [固定动作回放](../../../audits/fixed107.py) · [逐轨迹统计](../../../experiments/results/FIXED107.json) · [回归与复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52266068153)
+[研究路线](../../../RESEARCH_ROADMAP.md) · [准入策略](../../../runtime/acquisition/cdea_supplement.py) · [同前缀对照](../../../audits/stages_100_114/selective107.py) · [固定动作回放](../../../audits/stages_100_114/fixed107.py) · [逐轨迹统计](../../../experiments/results/FIXED107.json) · [回归与复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52266068153)
 
 **暂不启用本轮选择性规则。** 它省了 79 次补查，却漏掉直接补查带来的 49 条新增正确联合支持中的 48 条。直接补查也有风险。46 条延迟受益轨迹都同时新增了不符合标注的候选。两种策略都没有增加自动里程碑。保留直接补查作实验对照，默认关闭两项开关。
 
@@ -38,7 +38,7 @@ B 在全部 136 条轨迹上增加 12.90% 的工具调用。只看 B 触发的 7
 2. **后续原生回执到达才产生**。B 有 46 条。每条正确候选的对象证明都引用较早的补查，机制证明同时引用该补查和更晚的原查询。对应的 A 组同范围机制在末尾仍为未知。以轨迹 5 为例，第 2 步后的补查补齐归属，第 3 步原查询之后才出现正确联合支持。删除这批轨迹唯一的补查即恢复 A。
 3. **进一步补查才产生**。6 条轨迹在首次补查后又发生 7 次补查。在固定原回执的前提下，逐条移除后续补查并重建账本，正确支持增量从 49 降到 47。轨迹 100、101 依赖后续补查。轨迹 101 中间有一次读取没有新判定。轨迹 60、110 的后续原查询重复了已补查的动作。不能根据未来动作在线过滤。
 
-[调度证据验证器](../../../runtime/asrs_scheduling.py)在归属未核实时先返回对象检查，缺少该证据时不会继续确认机制。C 又要求机制已支持才补对象，这会阻断有用的前置检查。这里需要区分两个过程。补齐对象可能让已有或稍后取得的证据可以共同支持机制，即使工具参数从一开始就齐全。严格解锁则要求命题从 blocked 变为 actionable，并由新回执为新检查提供依据。严格解锁为零与延迟组合 46 条可以同时成立。
+[调度证据验证器](../../../runtime/stopping/asrs_scheduling.py)在归属未核实时先返回对象检查，缺少该证据时不会继续确认机制。C 又要求机制已支持才补对象，这会阻断有用的前置检查。这里需要区分两个过程。补齐对象可能让已有或稍后取得的证据可以共同支持机制，即使工具参数从一开始就齐全。严格解锁则要求命题从 blocked 变为 actionable，并由新回执为新检查提供依据。严格解锁为零与延迟组合 46 条可以同时成立。
 
 另一个风险是候选区分。46 条延迟受益轨迹同时新增了不符合标注的联合支持候选，另有 23 条只新增不符合标注的候选，后者包含 21 条原稿正确轨迹。共享对象归属能支持多个假设，不能替代区分故障机制的检查。这里的“同范围相反判定”要求新判定与同范围另一候选在同一命题上有相反观测，不能解释为已穷尽竞争解释。
 
@@ -55,11 +55,11 @@ B 在全部 136 条轨迹上增加 12.90% 的工具调用。只看 B 触发的 7
 ```bash
 set -euo pipefail
 p=research/rca_evidence
-export PYTHONPATH="$PWD:$PWD/$p/runtime:$PWD/$p/audits:$PWD/$p/accounting"
+export PYTHONPATH="$(python -B research/rca_evidence/runtime/rca_layout.py --tests)"
 tmp=$(mktemp -d)
 for seed in 99 731; do
   for audit in fixed107 selective107; do
-    PYTHONHASHSEED=$seed python -B "$p/audits/$audit.py" > "$tmp/$audit-$seed.json"
+    PYTHONHASHSEED=$seed python -B "$p/audits/stages_100_114/$audit.py" > "$tmp/$audit-$seed.json"
     cmp "$tmp/$audit-$seed.json" "$p/${audit^^}.json"
   done
 done

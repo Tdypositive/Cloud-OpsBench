@@ -36,7 +36,7 @@
 
 ## 101.2 具体改动
 
-[新模块](../../../runtime/cdea_gap_decision.py)的三条路径彼此隔离。
+[新模块](../../../runtime/acquisition/cdea_gap_decision.py)的三条路径彼此隔离。
 
 - **缺口说明。** 在原生研究封装中增加默认关闭的 `decision_gap`。仅针对当轮新发的单一 v3 检查解释判断风险和替代证据，限定引用、无冲突、可见、最多 480 字符。保持同一工具、参数和原建议。延续、并列、无建议、截断或来源不符时不加文字。不能同时开启 100.3 摘要，不拦截提交。
 - **候选生成与优先级。** 只在离线旁路试验。分别观察有单一零就绪工作负载时是否值得提前查询后端，以及独立状态和服务影响同时可查时，切换两者顺序的代价。查询限定在当前命名空间，不从同名推断归属。有服务渠道尝试时保守放弃该旁路，不将其视作已经验证。
@@ -55,7 +55,7 @@
 
 ## 复算与限制
 
-- [历史审计](../../../audits/survey101.py) · [加密回执审计](../../../audits/receipts101.py) · [GitHub 全量复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52163710698)。第一次本地副本缺 63 份原始日志，核对失败后补齐，替代读取中可用观测由 6,154 修正为 6,222，单步闭合分组不变。现已加入原始日志存在性校验。
-- [固定回复回放](../../../audits/replay101.py) · [回归测试](../../../audits/test_gap101.py) · [新策略及固定输入复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52164525842) · [原运行时回归](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52164160429)。从仓库根目录执行 `python research/rca_evidence/audits/aggregate_gap101.py` 可从脱敏记录复算主要统计。原始回复留在原有加密归档。
+- [历史审计](../../../audits/stages_100_114/survey101.py) · [加密回执审计](../../../audits/stages_100_114/receipts101.py) · [GitHub 全量复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52163710698)。第一次本地副本缺 63 份原始日志，核对失败后补齐，替代读取中可用观测由 6,154 修正为 6,222，单步闭合分组不变。现已加入原始日志存在性校验。
+- [固定回复回放](../../../audits/stages_100_114/replay101.py) · [回归测试](../../../tests/audits/test_gap101.py) · [新策略及固定输入复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52164525842) · [原运行时回归](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52164160429)。从仓库根目录执行 `python research/rca_evidence/audits/aggregate_gap101.py` 可从脱敏记录复算主要统计。原始回复留在原有加密归档。
 - 两份审计数据中，base、late、early 依次记录原始、末尾追加、最早参数可用处插入后的 [MC, ECR, EOC]。events 各列为请求号、目标、其他目标、触发原因、检查类型、当步吻合或动作类别、之后是否查过、当步自动增量、是否带 100.3 摘要。legal、frontier、shown 区分最早参数可用、进入候选、具体建议。早插入时固定后续全部动作，仅用于检查顺序效应。
 - 首版 101.3 指纹包含随执行环境变化的耗时，未通过跨环境比较。改用动作、参数、观测、错误、提示摘要和候选变化校验。两种随机种子逐字一致，逐轨迹结论没有改变。原运行时 1,369 项测试和 58 项旧阶段专项测试通过。
