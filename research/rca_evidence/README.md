@@ -17,6 +17,7 @@
 
 | 近期问题 | 计划与证据 |
 | --- | --- |
+| 继承优先级能否改变下一步选择 | [CDEA-03.3.2 固定候选集对照](INHERITANCE109.md) · [候选与并列统计](INHERITANCE109.json) |
 | 哪些前置查询能提前识别，互补证据是否有顺序要求 | [CDEA-03.3.1 参数依赖与证据组合](DEPENDENCIES108.md) · [参数来源复核](IDENTITY108.json) · [组合与删除实验](COMBINATION108.json) |
 | 当步没变的判断会在以后改变吗 | [CDEA-03.2 选择性补查与延迟收益](SELECTIVE107.md) · [固定动作逐轨迹结果](FIXED107.json) |
 | 前置动作是否有用，已有观测能否复用 | [103.1–2 复用与依赖](EVIDENCE_REUSE103.md) · [103.3 计划](FORECAST103_PLAN.md) · [离线结果](FORECAST103.md) |
