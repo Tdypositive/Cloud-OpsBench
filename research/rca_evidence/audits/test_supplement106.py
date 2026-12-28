@@ -75,6 +75,16 @@ class DirectChecks(TestCase):
         self.assertFalse(scoped("DescribeResource", args, "Name: item\nNamespace: other"))
         self.assertFalse(scoped("GetResources", args, "NAME\nitem\nother"))
 
+    def test_repeated_native_receipt_never_triggers(self):
+        self.ledger.actions = [dict(delta=dict(kind="repeat"))]
+        s = Supplements()
+        acc = NS(ledger=self.ledger, registry=REGISTRY)
+        last = NS(action_type="tool", step_id=1, error=None)
+        s.after_native(acc, last, "", None)
+        s.after_native(acc, last, "", None)
+        self.assertEqual([r["reason"] for r in s.events], ["unchanged_native_receipt"])
+        self.assertFalse(s.receipts)
+
     def test_non_tools_ignored(self):
         s = Supplements()
         for kind in ("submit", "internal", "invalid"):

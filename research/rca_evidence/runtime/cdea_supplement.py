@@ -95,6 +95,9 @@ class Supplements:
                 or ledger.entries[-1]["status"] != "observed"):
             event.update(reason="no_observation")
             return
+        if ledger.actions[-1]["delta"]["kind"] == "repeat":
+            event.update(reason="unchanged_native_receipt")
+            return
         if format_step(last) not in original:
             event.update(reason="native_not_visible")
             return

@@ -89,7 +89,10 @@ def trial(rec, base, path, mode="normal", branch=None):
     native = [s for s in steps if s["action_type"] == "tool"]
     need([e["native"] for e in events] == [s["step_id"] for s in native], "Unexpected trigger")
     added = [e for e in events if e["charged"]]
-    need(len(added) == result["supplemental_reads"] == len(rows)-len(native) <= 1, "Recursive dispatch")
+    need(len(added) == result["supplemental_reads"] == len(rows)-len(native) <= 1,
+         f"Unexpected dispatch in {mode}: {[(e['native'], e['reason']) for e in events]}")
+    if mode == "resume":
+        need(events[-1]["reason"] == "unchanged_native_receipt", "Repeated native receipt not recognized")
     need([r["step"] for r in rows if r["step"]>0] == [s["step_id"] for s in native], "Native ids")
     cut = added[0]["native"] if added else branch[0] if mode == "limit" else len(base)
     need([fixture.signature(s) for s in steps[:cut]] == [fixture.signature(s) for s in base[:cut]],
