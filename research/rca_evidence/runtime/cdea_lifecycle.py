@@ -149,6 +149,24 @@ class OnlineGapHistory:
         self.frames.append(frame)
         if entry["status"] != "observed" or entry.get("error"):
             frame["reason"] = "no_usable_observation"
+            # A failed read is an attempt, never a finding. Retain alternatives
+            # but remove the attempted wire under the same admission rules.
+            for key, prior in self._rows.items():
+                if prior["status"] != "actionable":
+                    continue
+                _, remaining = select_check(prior["checks"], ledger, registry)
+                if remaining == prior["checks"]:
+                    continue
+                row = dict(prior, reason="attempt_without_evidence")
+                if remaining:
+                    row["checks"] = remaining
+                else:
+                    row.pop("checks")
+                    row["status"] = "open"
+                    self.history.current[key] = "open"
+                    self.history.transitions.append((step, key, "actionable", "open"))
+                frame["changes"].append(dict(previous="actionable", **row))
+                self._rows[key] = row
             return
 
         valid = usable_refs(ledger)

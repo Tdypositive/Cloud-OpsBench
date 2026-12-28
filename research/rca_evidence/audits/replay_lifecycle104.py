@@ -14,7 +14,7 @@ from replay99 import fixture, play, v3, stage, engine, REPO, need
 from survey101 import sha
 
 
-def compare(ref, record, folder, counts, changes):
+def compare(ref, record, folder, counts, changes, transitions):
     a, b = folder/"off", folder/"on"
     _, base, before = play(record, a)
     need(not (a/"gap_history.json").exists(), "Unexpected tracking by default")
@@ -46,13 +46,22 @@ def compare(ref, record, folder, counts, changes):
     counts["exact"] += int(ref["exact"])
     counts["with_scoped_state"] += int(any(snapshots))
     counts["receipts"] += len(ledger)
+    by_step = {e["step"]:e for e in ledger}
     for frame in side["frames"]:
         counts["unbound_candidate_observations"] += len(frame["unbound"])
         for row in frame["changes"]:
             need(all(0 < r <= frame["step"] for r in row["refs"]), "Future evidence")
+            if row["status"] == "actionable":
+                need(row["verdict"] == "unknown" and row["checks"], "Missing feasible check")
+                for wire in row["checks"]:
+                    need(wire["basis"] <= frame["step"] and by_step[wire["basis"]]["status"] == "observed",
+                         "Check lacks current source")
+            if row["status"] == "resolved":
+                need(row["refs"] and row["verdict"] in ("supported", "refuted"), "Unsupported resolution")
             changes[row["status"]] += 1
             if row["previous"] and row["previous"] != row["status"]:
                 counts["status_changes"] += 1
+                transitions[row["previous"]+"->"+row["status"]] += 1
     for x, y, prior, view in zip(before, after, ref["rows"], snapshots, strict=True):
         need(sha(x["prompt"]) == prior["a"] and x["prompt"] == y["prompt"], "Input changed")
         need(fixture.signature(x) == fixture.signature(y)
@@ -67,15 +76,16 @@ def compare(ref, record, folder, counts, changes):
 def main():
     need(signature(fixture.execute).parameters["gap_lifecycle"].default is False, "Default changed")
     expected = fixture.read(REPO/"research/rca_evidence/STATE_GUIDANCE.json")["traces"]
-    counts, changes = Counter(), Counter()
+    counts, changes, transitions = Counter(), Counter(), Counter()
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root = Path(tmp)
         _, records = stage(root)
         with engine(REPO) as rt, patch("native_treatment.engine", lambda root: nullcontext(rt)):
             for ref, record in zip(expected, records, strict=True):
-                compare(ref, record, root/str(ref["trace"]), counts, changes)
-    print(json.dumps(dict(totals=counts, updates_including_initial=changes), sort_keys=True))
+                compare(ref, record, root/str(ref["trace"]), counts, changes, transitions)
+    print(json.dumps(dict(totals=counts, updates_including_initial=changes, transitions=transitions), sort_keys=True))
     need(counts["trajectories"] == 139 and counts["requests"] == 909, "Cohort drift")
+    need(counts["status_changes"] and counts["requests_with_actionable"], "No usable changes")
     need(counts["with_scoped_state"] > 0 and counts["symptom_selections"] > 0, "Vacuous test")
 
 

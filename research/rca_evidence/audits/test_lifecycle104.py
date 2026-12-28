@@ -86,6 +86,16 @@ class Tracking(TestCase):
         self.assertFalse(self.gaps.frames[-1]["changes"])
         self.assertEqual(self.gaps.frames[-1]["reason"], "no_usable_observation")
 
+    def test_failed_check_no_longer_actionable_but_alternate_survives(self):
+        self.info["next_checks"] = [wire("item"), wire("found")]
+        self.observe()
+        self.observe(error=True, tool="Inspect", args={"name": "item"})
+        self.assertEqual(self.row()["checks"], [wire("found")])
+        self.observe(error=True, tool="Inspect", args={"name": "found"})
+        self.assertEqual(self.row()["status"], "open")
+        self.assertEqual(self.row()["reason"], "attempt_without_evidence")
+        self.assertNotIn("checks", self.row())
+
     def test_partial_or_stale_source_assessment_cannot_close(self):
         audit = dict(refs=[1], sources=["inventory"], sources_exhausted=True)
         self.info["gap_reviews"] = {"L": audit}
