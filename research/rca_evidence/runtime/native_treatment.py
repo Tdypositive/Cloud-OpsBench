@@ -56,7 +56,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary=False,decision_gap=False,gap_lifecycle=False,compare_priorities=False,supplemental_checks=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary=False,decision_gap=False,gap_lifecycle=False,compare_priorities=False,supplemental_checks=False,selective_supplement=False):
+    if type(selective_supplement) is not bool or (selective_supplement and supplemental_checks is not True):
+        raise ValueError("Selective admission requires supplemental reads")
     if type(supplemental_checks) is not bool or (supplemental_checks and (
             gap_lifecycle is not True or compare_priorities or state_summary or decision_gap)):
         raise ValueError("Supplemental reads require standalone v3 with gap tracking")
@@ -151,7 +153,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             ledger=EvidenceLedger(namespace)
         if supplemental_checks:
             from cdea_supplement import Supplements
-            supplements = Supplements()
+            supplements = Supplements(selective=selective_supplement)
         if gap_lifecycle:
             from cdea_lifecycle import OnlineGapHistory
             ledger.gap_history = OnlineGapHistory()
@@ -390,9 +392,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             from cdea_integrated import POLICY, ADDRESS_POLICY
             result["cdea_policy_version"]=ADDRESS_POLICY if address_guidance else POLICY
         if supplemental_checks:
-            from cdea_supplement import POLICY
+            from cdea_supplement import POLICY, SELECTIVE_POLICY
             blocked = sum(e["reason"] == "execution_limit" for e in supplements.events)
-            result.update(supplement_version=POLICY, supplemental_reads=len(supplements.steps),
+            result.update(supplement_version=SELECTIVE_POLICY if selective_supplement else POLICY, supplemental_reads=len(supplements.steps),
                           budget_blocked_supplements=blocked,
                           budget_blocked_native_attempts=tools.budget_blocked-blocked)
             if tools.calls != len(ledger.entries) or len(boundary.limits) != tools.budget_blocked-blocked:

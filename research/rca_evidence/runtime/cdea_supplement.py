@@ -9,6 +9,7 @@ from observation_helpers import field, named, response_status
 
 MARKER = "\n\n## CDEA supplemental tool receipts (observations only)\n"
 POLICY = "direct_supplement_v1"
+SELECTIVE_POLICY = "scoped_joint_impact_v1"
 
 
 def canonical(tool, args, registry, namespace):
@@ -77,8 +78,37 @@ def resolved(targets, snapshot, ref):
             and (r["candidate"], tuple(r["scope"]), r["axis"]) in wanted]
 
 
+def expected_impact(choice, snapshot):
+    """An observed candidate one check from joint support or a grounded link.
+
+    Keep all qualifying targets of the same admitted read. No inference from
+    missing data, no rank guessed from candidate names or iteration order.
+    """
+    state = {(r["candidate"], tuple(r["scope"]), r["axis"]): r for r in snapshot}
+    result = []
+    for target, wire in zip(choice["targets"], choice["checks"], strict=True):
+        name, scope, axis = target["candidate"], tuple(target["scope"]), target["axis"]
+        row = state.get((name, scope, axis))
+        if (not scope or not row or row["status"] != "actionable" or
+                row["verdict"] != "unknown" or wire not in row["checks"]):
+            continue
+        needed = {"B": "M", "M": "B", "L": "BM"}.get(axis)
+        if not needed:
+            continue
+        proof = {a: state.get((name, scope, a), {}) for a in needed}
+        if not all(r.get("status") == "resolved" and r.get("verdict") == "supported"
+                   and r.get("refs") for r in proof.values()):
+            continue
+        result.append(dict(candidate=name, scope=list(scope), axis=axis,
+                           prerequisites={a:r["refs"] for a,r in proof.items()},
+                           supports=wire["supports"], challenges=wire["challenges"],
+                           decision="local_link" if axis == "L" else "joint_object_mechanism"))
+    return result
+
+
 class Supplements:
-    def __init__(self):
+    def __init__(self, *, selective=False):
+        self.selective = selective
         self.events = []
         self.receipts = []
         self.steps = []
@@ -88,30 +118,12 @@ class Supplements:
             return
         if self.events and last.step_id <= self.events[-1]["native"]:
             return
-        event = dict(native=last.step_id, request=last.step_id + 1, charged=False)
+        event = self.plan(acquisition, last, original, format_step)
         self.events.append(event)
+        if event["reason"] != "selected":
+            return
         ledger, registry = acquisition.ledger, acquisition.registry
-        if (last.error or not ledger.entries or ledger.entries[-1]["step"] != last.step_id
-                or ledger.entries[-1]["status"] != "observed"):
-            event.update(reason="no_observation")
-            return
-        if ledger.actions[-1]["delta"]["kind"] == "repeat":
-            event.update(reason="unchanged_native_receipt")
-            return
-        if format_step(last) not in original:
-            event.update(reason="native_not_visible")
-            return
-        advice = acquisition.records[-1]
-        if advice["reason"] != "no_admissible_check" or advice["packet"] or advice["frontier"]:
-            event.update(reason="defer_to_v3")
-            return
-        choice, reason = choose(ledger, registry)
-        event.update(reason=reason)
-        if not choice:
-            return
-        tool, encoded = choice["key"]
-        args = json.loads(encoded)
-        event.update(tool=tool, arguments=args, checks=choice["checks"], targets=choice["targets"])
+        tool, args = event["tool"], event["arguments"]
         # The shared executor alone enforces the run limit. A denial is not evidence.
         before = acquisition.tools.calls
         result = acquisition.tools.execute(tool, args)
@@ -127,11 +139,42 @@ class Supplements:
         ledger.append(step)
         ledger.gap_history.observe(ledger, registry, supplemental=True)
         status = ledger.entries[-1]["status"]
-        closed = resolved(choice["targets"], ledger.gap_history.snapshot(), ref) if status == "observed" else []
+        closed = resolved(event["targets"], ledger.gap_history.snapshot(), ref) if status == "observed" else []
         event.update(charged=True, ref=ref, reason=status, resolved=closed)
         self.steps.append(step)
         self.receipts.append(dict(ref=ref, after_native=last.step_id, tool=tool, arguments=args,
                                   status=status, error=error, observation=raw))
+
+    def plan(self, acquisition, last, original, format_step):
+        """Freeze admission before any read. Called only for a native tool."""
+        event = dict(native=last.step_id, request=last.step_id + 1, charged=False)
+        ledger, registry = acquisition.ledger, acquisition.registry
+        if (last.error or not ledger.entries or ledger.entries[-1]["step"] != last.step_id
+                or ledger.entries[-1]["status"] != "observed"):
+            event.update(reason="no_observation")
+            return event
+        if ledger.actions[-1]["delta"]["kind"] == "repeat":
+            event.update(reason="unchanged_native_receipt")
+            return event
+        if format_step(last) not in original:
+            event.update(reason="native_not_visible")
+            return event
+        advice = acquisition.records[-1]
+        if advice["reason"] != "no_admissible_check" or advice["packet"] or advice["frontier"]:
+            event.update(reason="defer_to_v3")
+            return event
+        choice, reason = choose(ledger, registry)
+        event.update(reason=reason)
+        if not choice:
+            return event
+        tool, encoded = choice["key"]
+        args = json.loads(encoded)
+        event.update(tool=tool, arguments=args, checks=choice["checks"], targets=choice["targets"])
+        if self.selective:
+            event["expected"] = expected_impact(choice, ledger.gap_history.snapshot())
+            if not event["expected"]:
+                event.update(reason="no_grounded_joint_or_link_change")
+        return event
 
     def render(self):
         if not self.receipts:
