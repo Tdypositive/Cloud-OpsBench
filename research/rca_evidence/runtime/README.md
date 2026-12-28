@@ -6,8 +6,10 @@
 
 1. 打开 [native_main_experiment.py](native_main_experiment.py) 查看各实验组的开关。原始组由 [native_baseline.py](native_baseline.py) 接入，研究组由 [native_treatment.py](native_treatment.py) 的 `execute` 接入。
 2. 工具返回后，沿 [EvidenceLedger](state/evidence_ledger.py) 查看观测，再看 [OnlineLedger](state/cdea_online_state.py) 和 [OnlineGapHistory](state/cdea_lifecycle.py) 如何更新候选与缺口。实验是否开启这些模块取决于冻结配置。
-3. 跟踪 [NativeCDEA](integration/native_cdea_acquisition.py) 和 [补查选择](acquisition/cdea_supplement.py)，区分候选生成、建议送达、工具执行和新证据入账。核对动作约束用 [cdea_actions.py](acquisition/cdea_actions.py)，核对排序用 [cdea_priority.py](acquisition/cdea_priority.py)。
-4. 联合组另外跟踪 [ASRS 入口](stopping/asrs.py)、[候选判定](stopping/asrs_decision.py) 和 [停止动作](stopping/asrs_stop.py)。CDEA 独立组不启用 ASRS。
+3. 查看 v3 独立组时，从 `Context.build` 进入 [cdea_integrated.advance](acquisition/cdea_integrated.py)，再看 [缺口建议](acquisition/cdea_gap_guidance.py) 和 [动作筛选](acquisition/cdea_actions.py)。开启补查后，沿 [Supplements.plan](acquisition/cdea_supplement.py) 跟踪准入和选择。[优先级计算](acquisition/cdea_priority.py) 可以为候选打分，多项检查同时可行时该补查策略会放弃选择。
+4. 查看旧版有状态联合组时，再看 [NativeCDEA.advance](integration/native_cdea_acquisition.py)、[cdea.select](acquisition/cdea.py)、[ASRS 入口](stopping/asrs.py)、[候选判定](stopping/asrs_decision.py) 和 [停止动作](stopping/asrs_stop.py)。v3 的 `evidence_guidance` 开关与 ASRS 互斥。
+
+[实际调用与依赖](../audits/README.md#运行时调用审计)列出每组走过的路径和未覆盖的情况。[模块清单](../experiments/results/runtime_inventory.csv)可按目录、入口和实验组筛选。
 
 ## 文件分工
 

@@ -11,11 +11,11 @@
 | 问题 | 代码入口 |
 | --- | --- |
 | 工具返回后，哪些证据和缺口发生变化 | [证据账本](runtime/state/evidence_ledger.py) · [在线状态](runtime/state/cdea_online_state.py) · [缺口更新](runtime/state/cdea_lifecycle.py) |
-| CDEA 怎么选择和执行检查 | [动作筛选](runtime/acquisition/cdea_actions.py) · [选择算法](runtime/acquisition/cdea.py) · [按需补查](runtime/acquisition/cdea_supplement.py) |
+| CDEA v3 怎么产生建议和补查 | [建议生成](runtime/acquisition/cdea_integrated.py) · [动作筛选](runtime/acquisition/cdea_actions.py) · [按需补查](runtime/acquisition/cdea_supplement.py) |
 | ASRS 怎么判断能否提交 | [停止入口](runtime/stopping/asrs.py) · [候选判定](runtime/stopping/asrs_decision.py) · [停止动作](runtime/stopping/asrs_stop.py) |
-| 算法怎样影响原始 Agent | [取证接入](runtime/integration/native_cdea_acquisition.py) · [调查进度](runtime/integration/native_progress.py) · [停止后续处理](runtime/integration/native_stop_recovery.py) |
+| 算法怎样影响原始 Agent | [原生接入](runtime/native_treatment.py) · [调查进度](runtime/integration/native_progress.py) · [停止后续处理](runtime/integration/native_stop_recovery.py) |
 
-[运行代码指南](runtime/README.md) · [测试命令](tests/README.md) · [离线复算](audits/README.md) · [历史预检](preflight/README.md)
+[运行代码指南](runtime/README.md) · [实际调用与依赖](audits/README.md#运行时调用审计) · [测试命令](tests/README.md) · [离线复算](audits/README.md) · [历史预检](preflight/README.md)
 
 ## 从哪里开始
 
