@@ -140,10 +140,15 @@ class OnlineGapHistory:
         return deepcopy([r for r in self._rows.values()
                          if r["status"] not in ("superseded", "untracked")])
 
-    def observe(self, ledger, registry):
+    def observe(self, ledger, registry, *, supplemental=False):
         entry = ledger.entries[-1]
         step = entry["step"]
-        if self.frames and step <= self.frames[-1]["step"]:
+        # A supplement immediately follows its positive native parent once.
+        previous = self.frames[-1]["step"] if self.frames else 0
+        if supplemental:
+            if previous <= 0 or step != -previous:
+                raise ValueError("Expected a unique supplemental receipt after its native parent")
+        elif step <= abs(previous):
             raise ValueError("Expected one ordered update per tool receipt")
         frame = dict(step=step, receipt=entry["status"], changes=[], unbound=[])
         self.frames.append(frame)

@@ -56,7 +56,10 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary=False,decision_gap=False,gap_lifecycle=False,compare_priorities=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary=False,decision_gap=False,gap_lifecycle=False,compare_priorities=False,supplemental_checks=False):
+    if type(supplemental_checks) is not bool or (supplemental_checks and (
+            gap_lifecycle is not True or compare_priorities or state_summary or decision_gap)):
+        raise ValueError("Supplemental reads require standalone v3 with gap tracking")
     if type(compare_priorities) is not bool or (compare_priorities and gap_lifecycle is not True):
         raise ValueError("Priority comparison requires gap tracking")
     if type(gap_lifecycle) is not bool or (gap_lifecycle and address_guidance is not True):
@@ -146,6 +149,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             ledger=OnlineLedger(namespace,runtime.component,runtime.component.load_rules(),candidate_catalog=catalog)
         else:
             ledger=EvidenceLedger(namespace)
+        if supplemental_checks:
+            from cdea_supplement import Supplements
+            supplements = Supplements()
         if gap_lifecycle:
             from cdea_lifecycle import OnlineGapHistory
             ledger.gap_history = OnlineGapHistory()
@@ -211,7 +217,16 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                         original=base.build(state)
                         if evidence_guidance:
                             from cdea_integrated import advance
-                            notice=advance(acquisition,state.history,address=address_guidance)
+                            # Make prior supplemental sources verifiable without
+                            # inserting a synthetic step into the Agent history.
+                            history = state.history
+                            if supplemental_checks and supplements.steps:
+                                history = supplements.steps + history
+                            notice=advance(acquisition,history,address=address_guidance)
+                            if supplemental_checks and state.history:
+                                supplements.after_native(acquisition, state.history[-1], original,
+                                                         native.ContextBuilder._format_step)
+                                notice += supplements.render()
                         else:
                             from cdea_gap_guidance import advance
                             notice=advance(acquisition,state.history)
@@ -374,6 +389,16 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
         if evidence_guidance:
             from cdea_integrated import POLICY, ADDRESS_POLICY
             result["cdea_policy_version"]=ADDRESS_POLICY if address_guidance else POLICY
+        if supplemental_checks:
+            from cdea_supplement import POLICY
+            blocked = sum(e["reason"] == "execution_limit" for e in supplements.events)
+            result.update(supplement_version=POLICY, supplemental_reads=len(supplements.steps),
+                          budget_blocked_supplements=blocked,
+                          budget_blocked_native_attempts=tools.budget_blocked-blocked)
+            if tools.calls != len(ledger.entries) or len(boundary.limits) != tools.budget_blocked-blocked:
+                raise RuntimeError("Supplemental accounting mismatch")
+            (output/"supplement.json").write_text(
+                json.dumps(supplements.events, ensure_ascii=False, sort_keys=True), encoding="utf-8")
         if decision_gap:
             result["decision_gap_version"]="scoped_rationale_v1"
         if state_summary:
