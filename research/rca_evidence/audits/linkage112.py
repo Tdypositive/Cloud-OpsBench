@@ -19,7 +19,7 @@ from cdea_candidate_sets import usable_refs
 from cdea_node_probe import node_history
 from cdea_supplement import canonical
 from observation_helpers import response_status
-from causal112 import geometry, active_owner, event_signals, sourced_followups
+from causal112 import isolated_node, geometry, active_owner, event_signals, sourced_followups
 
 
 def restore(s, rt, rules):
@@ -191,6 +191,30 @@ def grade(s, history):
         for existing in f["existing"]:
             summary.update({"reuse_"+k:int(v) for k,v in existing.items()})
     outputs = []
+    # Secondary descriptive audit. Never feed this grouping to the selector.
+    # Reconstruct the node-only subset from evidence frozen before any outcomes.
+    restricted = []
+    temporal = Counter()
+    for t in s.probes:
+        if not any(g["kind"]=="node" for g in t["goals"]):
+            continue
+        args = t["extra"]["action_input"]
+        disabled = any(g["signals"].get("node_toward_disabled") for g in t["goals"])
+        scope_keys = {g["target"][0] for g in t["goals"] if g["kind"]=="node"}
+        same = [(key,blocks) for key,blocks in s.filters if key[0] in scope_keys
+                and key[1].partition("@")[0]==CORDON and args["name"] in blocks.get(CORDON,())]
+        eligible = bool(same) and all(isolated_node(blocks,CORDON,args["name"]) for _,blocks in same)
+        if eligible:
+            restricted.append(disabled)
+        temporal.update(node_reads=1,order=int(disabled),
+                        observed_cordon=int(bool(same)),
+                        observed_match=int(disabled and any(correct(key[1]) for key,_ in same)),
+                        observed_other=int(disabled and any(not correct(key[1]) for key,_ in same)),
+                        isolated=int(eligible),isolated_order=int(eligible and disabled))
+    if len(restricted)==1:
+        temporal.update(unique=1,unique_order=int(restricted[0]))
+    elif len(restricted)>1:
+        temporal["tie"]=1
     for trial in s.probes:
         e = trial["extra"]
         effects = prev.effects(old,trial["view"],e["step_id"],correct)
@@ -200,6 +224,18 @@ def grade(s, history):
         stats = dict(effects,auto_plus=len(after-base),auto_minus=len(base-after),
                      failed=trial["state"]!="observed", matched=bool(matched),
                      unlock=any(t["unlock"] for t in trial["goals"]))
+        if matched and tag=="DescribeResource_deployments":
+            # Verify a real active revision and a previously read manifest
+            # jointly cited by the same candidate's mechanism validator.
+            yaml_refs = {r["step"] for r in s.arms["direct"].obs
+                         if r["tool"]=="GetAppYAML" and r["status"]=="observed"
+                         and r["arguments"].get("app_name")==e["action_input"]["name"]}
+            if yaml_refs:
+                summary["prior_yaml"]=1
+            for t in matched:
+                result = prev.local(trial["view"]).get(t["target"])
+                if t["M"] and result and yaml_refs.intersection(result["proof"]["M"]["positive"]):
+                    summary["joint_citation"]=1
         outputs.append(dict(source=tag,status=trial["state"],tokens=trial["raw_tokens"],
                             stats=stats,follow=sorted({a for t in trial["goals"] for a in t["unlock"]})))
         for kind in {t["kind"] for t in matched}:
@@ -209,7 +245,7 @@ def grade(s, history):
             summary.update({"unlocks_"+a for t in sub for a in t["unlock"]})
             if any(t[axis] for t in sub):
                 summary["cited_target"] += 1
-    return dict(trace=s.trace,axis=axis,draft=history["draft"],summary=summary,probes=outputs)
+    return dict(trace=s.trace,axis=axis,draft=history["draft"],summary=summary,temporal=temporal,probes=outputs)
 
 
 def report(strict, prior, plans, receipts):
@@ -221,7 +257,9 @@ def report(strict, prior, plans, receipts):
             group = [(s,r) for s,r in zip(strict,rows,strict=True)
                      if (axis=="all" or r["axis"]==axis) and (not wrong or not r["draft"])]
             totals = Counter(traces=len(group),cases=len({tuple(s.case) for s,r in group}))
+            totals.update(order_cases=len({tuple(s.case) for s,r in group if r["temporal"]["order"]}))
             for s,r in group:
+                totals.update({"time_"+k:1 for k,v in r["temporal"].items() if v})
                 trials = r["probes"]
                 totals.update(probed=int(bool(trials)),reads=len(trials))
                 totals.update({k:1 for k,v in r["summary"].items() if v})
@@ -251,6 +289,12 @@ def main():
             for s in strict:
                 s.terminal = rank.terminal(s,rt,rules)
                 s.plan = plan(s,rt,rules)
+                s.filters = sorted([((tuple(info["competition_scope_key"]),c.identity),
+                                     info["captured_placement_predicates"]["blocked"])
+                                    for c,info in restore(s,rt,rules).evaluated
+                                    if info.get("candidate_source")=="observed"
+                                    and info.get("competition_scope_key")
+                                    and info.get("captured_placement_predicates")],key=encode)
             def freeze():
                 return sha(encode([(s.trace,s.plan) for s in strict]))
             plans = freeze()
@@ -260,6 +304,9 @@ def main():
                 need(not guard["label_read_attempts"],"Unexpected evaluation access")
             need(freeze()==plans,"Plan drift")
             receipts = sha(encode([(s.trace,s.probes) for s in strict]))
+        need(plans=="4e098ac804e64685c1a7c8aac1801182bdc6b04ed1c50bc91cbad47f96be4ff9"
+             and receipts=="9aa02e4603a5588e3cb1921ffc638a557ad8bdf2aa03b3adbce3d6adad4997c4",
+             "Secondary audit changed the frozen probes")
         seal = sha(encode([(s.trace,s.ranks,s.terminal) for s in strict]))
         prior = rank.report(strict,fixture.read(BASE/"DISCRIMINATION110.json"),seal)
         need(encode(prior)==encode(fixture.read(BASE/"RANKING111.json")), "Frozen 111 changed")

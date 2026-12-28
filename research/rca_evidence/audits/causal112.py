@@ -54,3 +54,9 @@ def sourced_followups(old, new, key, ref):
     """A fresh, admitted, same-target wire must cite this specific receipt."""
     return sorted({action for target, action, basis in new
                    if target==key and basis==ref and action not in {a for _,a,_ in old}})
+
+
+def isolated_node(blocked, cause, node):
+    """The node is blocked by exactly this displayed filter, independent of event order."""
+    return node in blocked.get(cause,()) and not any(
+        node in v for k,v in blocked.items() if k!=cause)

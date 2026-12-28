@@ -51,3 +51,11 @@ class Contribution(TestCase):
         old=[("other","reuse",1)]
         new=[("other","wrong",2),("goal","reuse",2),("goal","stale",1),("goal","fresh",2)]
         self.assertEqual(sourced_followups(old,new,"goal",2),["fresh"])
+
+    def test_unique_displayed_filter(self):
+        from causal112 import isolated_node
+        blocked={"a":[1,2],"b":[2,3]}
+        self.assertTrue(isolated_node(blocked,"a",1))
+        self.assertFalse(isolated_node(blocked,"a",2))
+        self.assertFalse(isolated_node(blocked,"a",3))
+        self.assertFalse(isolated_node(blocked,"a",4))
