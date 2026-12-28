@@ -1,6 +1,7 @@
 """Read-only decision rationale for a single existing v3 offer. Alternatives stay in shadow."""
 import re
 from cdea_actions import select_check
+from cdea_lifecycle import GapHistory  # phase 101 replay API
 from cdea_state_summary import visible
 from observation_helpers import resource_type
 
@@ -98,50 +99,3 @@ def impact_first(ledger,advice):
     if not set(rows[0]["refs"]).intersection(rows[1]["refs"]):
         return None
     return rows[1]["check"]
-
-
-class GapHistory:
-    """Shadow state per scoped proposition, never equate a received response with resolution."""
-    def __init__(self):
-        self.current = {}
-        self.transitions = []
-
-    def update(self, step, values, scopes, *, actionable=(), blocked=(), exhausted=(), retired=()):
-        marks = [set(g) for g in (actionable,blocked,exhausted,retired)]
-        if any(g & h for i,g in enumerate(marks) for h in marks[:i]):
-            raise ValueError("Ambiguous obligation")
-        current = {}
-        for candidate, axes in values.items():
-            scope = tuple(scopes.get(candidate) or ())
-            for axis, verdict in axes.items():
-                key = (candidate,scope,axis)
-                if verdict in ("supported","refuted"):
-                    status = "resolved"
-                elif verdict == "conflict":
-                    status = "conflict"
-                elif verdict == "unknown":
-                    status = next((s for group,s in zip(marks,("actionable","blocked","unavailable","superseded"))
-                                   if key in group), "open")
-                else:
-                    raise ValueError("Invalid verdict")
-                current[key] = status
-        for key in self.current.keys()-current.keys():
-            current[key] = "superseded" if key in marks[3] else "untracked"
-        for k,new in current.items():
-            old = self.current.get(k)
-            if new!=old:
-                self.transitions.append((step,k,old,new))
-        self.current = current
-
-    def follow(self,ledger,advice):
-        scopes = {k:v.get("scope") for k,v in ledger.state["Q"].items()}
-        actionable = set()
-        # Only direct local-link obligations can be bound without guessing a candidate.
-        for candidate,info in ledger.evaluated:
-            scope = tuple(scopes.get(candidate.identity) or ())
-            if not scope or "L" not in (info.get("next_check_obligations") or []):
-                continue
-            for r in advice.get("frontier",[]):
-                if "local_link" in r.get("goals",[]) and r.get("check") in (info.get("next_checks") or []):
-                    actionable.add((candidate.identity,scope,"L"))
-        self.update(advice["request"],ledger.state["V"],scopes,actionable=actionable)

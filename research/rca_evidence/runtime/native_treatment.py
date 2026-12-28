@@ -56,7 +56,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary=False,decision_gap=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary=False,decision_gap=False,gap_lifecycle=False):
+    if type(gap_lifecycle) is not bool or (gap_lifecycle and address_guidance is not True):
+        raise ValueError("Gap lifecycle requires standalone v3")
     if type(decision_gap) is not bool or (decision_gap and (address_guidance is not True or state_summary)):
         raise ValueError("Decision rationale requires v3 alone")
     if type(state_summary) is not bool or (state_summary and address_guidance is not True):
@@ -142,6 +144,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             ledger=OnlineLedger(namespace,runtime.component,runtime.component.load_rules(),candidate_catalog=catalog)
         else:
             ledger=EvidenceLedger(namespace)
+        if gap_lifecycle:
+            from cdea_lifecycle import OnlineGapHistory
+            ledger.gap_history = OnlineGapHistory()
         tools=ChargedNativeTools(native.ToolExecutor(registry),settings["tools"])
         r=runtime.kernel.r
         options=r.Settings(acquisition="cdea" if cdea else "native",**settings)
@@ -175,6 +180,8 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                     def after_action(self,state,step):
                         if step.action_type=="tool":
                             ledger.append(step)
+                            if gap_lifecycle:
+                                ledger.gap_history.observe(ledger, registry)
                         return step
                 hooks=AcquisitionOnly()
             acquisition=NativeCDEA(ledger,tools,registry,runtime.component,runtime.component.load_rules()) if cdea else None
@@ -386,6 +393,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             result["cdea_policy_version"]=POLICY
         if cdea:
             result["comparison_progress"]=progress.question_events
+        if gap_lifecycle:
+            (output/"gap_history.json").write_text(
+                json.dumps(ledger.gap_history.export(), ensure_ascii=False, sort_keys=True),
+                encoding="utf-8")
         from independent_evidence import observation_rows
         for filename,value in (("result.json",result),("ledger.json",ledger.entries),
                                ("observations.json",observation_rows(ledger)),("reviews.json",hooks.events),
