@@ -17,6 +17,7 @@
 
 | 近期问题 | 计划与证据 |
 | --- | --- |
+| 动态排序能否改变选择，未决缺口是否有可排的动作 | [CDEA-03.3.5 动态排序复核](RANKING111.md) · [分组与逐轨迹统计](RANKING111.json) |
 | 单次补查能否区分共同获支持的机制 | [CDEA-03.3.3 竞争解释与独立分支](DISCRIMINATION110.md) · [位置与逐轨迹统计](DISCRIMINATION110.json) |
 | 继承优先级能否改变下一步选择 | [CDEA-03.3.2 固定候选集对照](INHERITANCE109.md) · [候选与并列统计](INHERITANCE109.json) |
 | 哪些前置查询能提前识别，互补证据是否有顺序要求 | [CDEA-03.3.1 参数依赖与证据组合](DEPENDENCIES108.md) · [参数来源复核](IDENTITY108.json) · [组合与删除实验](COMBINATION108.json) |
