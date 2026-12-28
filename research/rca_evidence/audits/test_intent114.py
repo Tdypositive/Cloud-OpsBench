@@ -39,3 +39,15 @@ class TimingAndScope(unittest.TestCase):
         self.assertEqual(source(dict(cdea=False,asrs=False)),"disabled_unconfirmed")
         self.assertEqual(source({}),"unknown")
         self.assertEqual(source(dict(fixture=True,cdea=False,asrs=False,native_entry="native")),"unknown")
+
+
+class Typed(unittest.TestCase):
+    def test_literal(self):
+        from intent114 import typed_calls
+        self.assertEqual(typed_calls('Read({"id":"a"}) and Info: {}',["Read","Info"]),
+                         [("Read",{"id":"a"}),("Info",{})])
+
+    def test_unknown_or_incomplete(self):
+        from intent114 import typed_calls
+        for s in ('Other({})','Read({','Read(args)','Read({}, x)','ARead({})'):
+            self.assertEqual(typed_calls(s,["Read"]),[])

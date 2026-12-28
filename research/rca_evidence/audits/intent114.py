@@ -59,3 +59,17 @@ def source(result):
     if row["cdea"] or row["asrs"]:
         return "both" if row["cdea"] and row["asrs"] else ("cdea" if row["cdea"] else "asrs")
     return "baseline" if row.get("native_entry") else "disabled_unconfirmed"
+
+
+def typed_calls(text, tools):
+    """Literal inline ToolName({JSON}) or ToolName: {JSON}. Do not guess parameters."""
+    pattern = r"(?<![\w.-])("+"|".join(re.escape(t) for t in sorted(tools))+r")\s*([:(])\s*(?=\{)"
+    out=[]
+    for m in re.finditer(pattern,text or ""):
+        try:
+            obj,end=json.JSONDecoder().raw_decode(text,m.end())
+        except (ValueError,RecursionError):
+            continue
+        if isinstance(obj,dict) and (m[2]!="(" or text[end:].lstrip().startswith(")")):
+            out.append((m[1],obj))
+    return out

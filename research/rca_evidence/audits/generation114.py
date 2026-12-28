@@ -22,7 +22,9 @@ from cdea_priority import direct_pool
 from cdea_candidate_sets import usable_refs
 from cdea_node_probe import opportunity
 from semantic_fact_proposals import parse_protocol
-from intent114 import matches, source
+from intent114 import matches, source, typed_calls, TARGETS
+from cdea_gap_guidance import MARKER
+from ledger import restore
 
 ARMS=("v3","direct")
 
@@ -56,9 +58,15 @@ def capture(acc):
     for item in pool["rows"]:
         validators=set()
         for w,t in zip(item["checks"],item["targets"],strict=True):
-            hits=[info.get("validator","unnamed") for c,info in ledger.evaluated
-                  if c.identity==t["candidate"] and tuple(info.get("competition_scope_key") or ())==tuple(t["scope"])
-                  and w in (info.get("next_checks") or ())]
+            hits=[]
+            for c,info in ledger.evaluated:
+                if c.identity!=t["candidate"] or tuple(info.get("competition_scope_key") or ())!=tuple(t["scope"]):
+                    continue
+                for raw in info.get("next_checks") or ():
+                    if raw==w or (raw.get("cdea_read_capability") and
+                            {k:v for k,v in raw.items() if k!="cdea_read_capability"}==w):
+                        suffix="" if raw==w else "_capability_removed"
+                        hits.append(info.get("validator","unnamed")+suffix)
             validators.update(hits or ["unmatched"])
         direct.append((item["key"],sorted(validators)))
     show=None
@@ -120,7 +128,14 @@ def native_history(s,reg):
     need(len(calls)==len(saved)==n and all(c["text"]==r["raw_model_output"]
          for c,r in zip(calls,saved,strict=True)),"Unbound historical output")
     result=path.with_name("result.json")
-    arm=source(fixture.read(result) if result.exists() else {})
+    attrs=fixture.read(result) if result.exists() else {}
+    arm=source(attrs)
+    # Secondary evidence of intervention, not sufficient to certify a baseline.
+    evidence=path.with_name("advice.json")
+    s.advice="missing" if not evidence.exists() else ("nonempty" if fixture.read(evidence) else "empty")
+    s.request_types=sorted(set(str(c.get("request_kind","absent")) for c in calls))
+    s.flags=sorted(k for k,v in attrs.items() if isinstance(v,bool) and v and
+                   k in ("enable_advisor","advisor_enabled","enable_cdea","enable_asrs","cdea","asrs","use_advisor"))
     from runtime.core import OutputParser
     parser=OutputParser()
     tools=[]
@@ -132,6 +147,9 @@ def native_history(s,reg):
         thought=parser.parse(c["text"]).get("thought") or ""
         text.append(thought)
         counts["responses"]+=1
+        counts["has_prompt_hash"]+=int(bool(c.get("prompt_sha256")))
+        counts["saved_prompt"]+=int(bool(r.get("prompt")))
+        counts["inline_tool_json"]+=int(bool(typed_calls(thought,reg)))
         counts["hash_match"]+=int(bool(r.get("prompt")) and sha(r["prompt"])==c.get("prompt_sha256"))
         if r["action_type"]!="tool":
             continue
@@ -145,6 +163,13 @@ def native_history(s,reg):
     for a in ARMS:
         replay=fixture.read(s.path/a/"trace.json")["steps"]
         native=[r for r in replay if r["action_type"]=="tool"]
+        if a=="v3" and len(replay)==n and all(x["raw_model_output"]==y["raw_model_output"]
+                for x,y in zip(replay,saved,strict=True)):
+            counts["aligned_requests"]=n
+            for x,c in zip(replay,calls,strict=True):
+                plain=x["prompt"].removesuffix(fixture.REMINDER).split(MARKER)[0]
+                counts["native_prompt_match"]+=int(c.get("prompt_sha256") in
+                    (sha(plain),sha(plain+fixture.REMINDER)))
         need(len(native)==len(tools) and all(x["raw_model_output"]==y["raw_model_output"]
              for x,(_,y,_) in zip(native,tools,strict=True)),"Tool order drift")
     return arm,ns,tools,counts,text,raw_by_index
@@ -158,7 +183,8 @@ def metrics(target,j,text,executed):
     until=min(later,default=len(text)-1)
     candidates=[t for n,t in enumerate(text[:until]) if executed.get(n)!=target]
     # Later explanations cannot justify the original decision. Exclude the draft.
-    return dict(total=1,prior_topic=int("topic" in before),prior_object=int("object_word" in before),
+    named=any(json.loads(target[1]).get(x) for x in TARGETS)
+    return dict(total=1,named=int(named),prior_topic=int("topic" in before),prior_object=int("object_word" in before),
                 prior_scoped=int("scoped" in before),prior_named_tool=int("tool_named" in before),
                 prior_events=int("node_events" in before),prior_zero=int("zero_arg" in before),
                 later=int(bool(later)),immediate=int(j+1 in later),
@@ -170,6 +196,9 @@ def grade(s,detail):
     from evaluation import load_process_annotation, agent_trajectory, evaluate_trajectory
     reg=registry(s.case)
     arm,ns,tools,counts,text,executed=native_history(s,reg)
+    detail["advice"][s.advice]+=1
+    detail["request_types"]["+".join(s.request_types)]+=1
+    detail["flags"]["+".join(s.flags) or "none"]+=1
     annotations=load_process_annotation(REPO/"process-label/boutique"/s.case[0],s.case[1])
     def established(prefix):
         result=evaluate_trajectory(annotations,agent_trajectory(dict(steps=prefix)))
@@ -177,7 +206,7 @@ def grade(s,detail):
     prefix=[]
     seen=set()
     prior=set()
-    row=dict(trace=s.trace,source=arm,original_path=s.rec[0].parent.name=="original")
+    row=dict(trace=s.trace,source=arm,advice=s.advice,original_path=s.rec[0].parent.name=="original")
     hist=defaultdict(Counter)
     for a in ARMS:
         steps=fixture.read(s.path/a/"trace.json")["steps"]
@@ -209,6 +238,13 @@ def grade(s,detail):
                                    tag+"_scoped_gain":int(gain and "scoped" in hints),
                                    tag+"_explicit_gain":int(gain and "tool_named" in hints)})
                     if gain:
+                        named=any(json.loads(k[1]).get(x) for x in TARGETS)
+                        counts[tag+"_named_gain"]+=int(named)
+                        counts[tag+"_topic_gain"]+=int("topic" in hints)
+                        counts[tag+"_object_gain"]+=int("object_word" in hints)
+                        counts[tag+"_zero_gain"]+=int("zero_arg" in hints)
+                        if "scoped" in hints:
+                            detail[tag+"_scoped_gain"][kind(k)]+=1
                         detail[tag+"_gain"][kind(k)]+=1
                 else:
                     counts.update(other=1,other_gain=int(gain))
@@ -235,6 +271,8 @@ def grade(s,detail):
                 producers=[v for x,v in p["direct"] if x==key]
                 need(len(producers)==1,"Supplement provenance missing")
                 targets["extra"]=key
+                if resolved:
+                    targets["resolved"]=key
                 detail["extra_sources"]["+".join(producers[0])]+=1
                 counts["extra_resolved"]+=int(resolved)
             for channel,target in targets.items():
@@ -271,7 +309,8 @@ def report(strict):
     need(full["n"]==136 and full["cases"]==95 and full["counts"]["native"]==620 and
          all(full["counts"][a+"_positions"]==569 for a in ARMS),"Changed cohort")
     by={name:summarize([(s,r) for s,r in pairs if r["source"]==name]) for name in sorted({r["source"] for r in rows})}
-    return dict(full=full,by_source=by,original_path=summarize([(s,r) for s,r in pairs if r["original_path"]]),
+    return dict(by_advice={a:summarize([(s,r) for s,r in pairs if s.advice==a])
+                            for a in sorted({s.advice for s in strict})},full=full,by_source=by,original_path=summarize([(s,r) for s,r in pairs if r["original_path"]]),
                 signal=summarize([(s,r) for s,r in pairs if r["historical_signal"]]),details=details,
                 module_traces=Counter(m for s in strict for m in s.modules),rows=rows)
 
@@ -283,6 +322,7 @@ def main():
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root=Path(tmp)
         _,records=stage(root)
+        restore(root,include=lambda p:p.name=="advice.json")
         with engine(REPO) as rt, patch("native_treatment.engine",lambda root:nullcontext(rt)):
             data=[collect(rec,ref,root/str(ref["trace"]),tok,rt) for rec,ref in zip(records,refs,strict=True)]
         strict=[s for s,_ in data if s.strict]
