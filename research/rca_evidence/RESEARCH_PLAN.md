@@ -48,4 +48,4 @@
 | [泛化协议](GENERALIZATION_PROTOCOL.md) | 历史暴露、分组隔离、验证范围 |
 | [研究路线](RESEARCH_ROADMAP.md) | 本分支唯一的[当前任务清单](RESEARCH_ROADMAP.md#当前任务)、实现与验证状态、正式实验准入条件 |
 
-历史复现沿用 [v3.1 原文](RESEARCH_PLAN_v3.1.md)、[开发期四组协议](MAIN_EXPERIMENT_PROTOCOL.md)和各批次清单。新方案不追溯修改旧结果。改变主对照、主要指标或样本边界时须先登记新版本及原因。
+历史复现沿用 [v3.1 原文](archive/early_research/RESEARCH_PLAN_v3.1.md)、[开发期四组协议](archive/native_pilots/MAIN_EXPERIMENT_PROTOCOL.md)和各批次清单。新方案不追溯修改旧结果。改变主对照、主要指标或样本边界时须先登记新版本及原因。

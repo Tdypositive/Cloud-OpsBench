@@ -10,7 +10,7 @@
 
 ## 1. 两层对照
 
-保留[原生四组开发协议](MAIN_EXPERIMENT_PROTOCOL.md)用于与历史实验衔接。正式研究另设等知识对照，避免把额外专业知识的收益全部归于决策算法。
+保留[原生四组开发协议](archive/native_pilots/MAIN_EXPERIMENT_PROTOCOL.md)用于与历史实验衔接。正式研究另设等知识对照，避免把额外专业知识的收益全部归于决策算法。
 
 | 组别 | 原始 Agent | 额外共享知识 K | CDEA | ASRS |
 | --- | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ A0 是原始 Skill Agent，保留其原有知识、工具、提示和提交行�
 
 ### 停止等级单独计数
 
-依据[范围对照](KNOWLEDGE_SCOPE_AUDIT.md)，冻结后续实验时分别记录严格确认（resolved_strict）、有界局部接受（resolved_bounded_local）、可观测局部接受（resolved_observable_local）及其他出口。保留 BMLX 原值、判定范围、待处理竞争解释、复核前后状态和最终是否提交。局部接受不计为严格确认。未识别的出口单独列示。按草稿统计判定，按运行统计最终提交，不能将多次草稿重复计入准确率。最终诊断仍按官方评分器评价，历史评分不变。
+依据[范围对照](archive/early_research/KNOWLEDGE_SCOPE_AUDIT.md)，冻结后续实验时分别记录严格确认（resolved_strict）、有界局部接受（resolved_bounded_local）、可观测局部接受（resolved_observable_local）及其他出口。保留 BMLX 原值、判定范围、待处理竞争解释、复核前后状态和最终是否提交。局部接受不计为严格确认。未识别的出口单独列示。按草稿统计判定，按运行统计最终提交，不能将多次草稿重复计入准确率。最终诊断仍按官方评分器评价，历史评分不变。
 
 ### 算法设计 v4.1 的新增验收
 

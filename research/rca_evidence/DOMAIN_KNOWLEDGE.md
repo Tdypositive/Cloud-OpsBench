@@ -84,4 +84,4 @@ PYTHONPATH=research/rca_evidence/runtime:research/rca_evidence/audits python res
 
 ## 6. 核验范围
 
-[逐条对照与合成反例](KNOWLEDGE_SCOPE_AUDIT.md)区分工具可能提供的字段、验证器实际支持的局部命题和请求级归因。规则名称相同不能代替这三层核查。
+[逐条对照与合成反例](archive/early_research/KNOWLEDGE_SCOPE_AUDIT.md)区分工具可能提供的字段、验证器实际支持的局部命题和请求级归因。规则名称相同不能代替这三层核查。
