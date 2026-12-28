@@ -56,7 +56,9 @@ class ChargedNativeTools:
         return self.executor.execute(action_name,action_input)
 
 
-def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary=False,decision_gap=False,gap_lifecycle=False):
+def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,shared_output_protocol=True,best_effort=False,adaptive_review=False,joint_review=False,bounded_code_review=False,focused_cdea=False,selective_review=False,stateful_cdea=False,source_batch_pause=None,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary=False,decision_gap=False,gap_lifecycle=False,compare_priorities=False):
+    if type(compare_priorities) is not bool or (compare_priorities and gap_lifecycle is not True):
+        raise ValueError("Priority comparison requires gap tracking")
     if type(gap_lifecycle) is not bool or (gap_lifecycle and address_guidance is not True):
         raise ValueError("Gap lifecycle requires standalone v3")
     if type(decision_gap) is not bool or (decision_gap and (address_guidance is not True or state_summary)):
@@ -147,6 +149,9 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
         if gap_lifecycle:
             from cdea_lifecycle import OnlineGapHistory
             ledger.gap_history = OnlineGapHistory()
+            if compare_priorities:
+                from cdea_priority import PriorityAudit
+                ledger.priority_audit = PriorityAudit()
         tools=ChargedNativeTools(native.ToolExecutor(registry),settings["tools"])
         r=runtime.kernel.r
         options=r.Settings(acquisition="cdea" if cdea else "native",**settings)
@@ -393,6 +398,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
             result["cdea_policy_version"]=POLICY
         if cdea:
             result["comparison_progress"]=progress.question_events
+        if compare_priorities:
+            (output/"priority_comparison.json").write_text(
+                json.dumps(ledger.priority_audit.frames, ensure_ascii=False, sort_keys=True),
+                encoding="utf-8")
         if gap_lifecycle:
             (output/"gap_history.json").write_text(
                 json.dumps(ledger.gap_history.export(), ensure_ascii=False, sort_keys=True),

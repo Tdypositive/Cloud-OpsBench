@@ -73,8 +73,14 @@ def proposals(ledger, registry, valid):
 
 
 def frontier(ledger, registry):
+    audit = getattr(ledger, "priority_audit", None)
+    if audit:
+        audit.begin(ledger)
     if (ledger.state.get("conflicts") or ledger.state.get("conflicting_pods")
             or any("conflict" in c.conditions.values() for c, _ in ledger.evaluated)):
+        if audit:
+            audit.capture([], [], ledger)
+            audit.frame["reason"] = "conflict_gate"
         return [], "conflict"
     valid = usable_refs(ledger)
     attempted = set()
@@ -85,13 +91,19 @@ def frontier(ledger, registry):
     groups = {}
     for goal, scope, refs, wire in proposals(ledger, registry, valid):
         if not refs or not refs <= valid or wire.get("basis") not in valid:
+            if audit:
+                audit.reject("invalid_source", wire, refs, goal)
             continue
         admitted, _ = select_check([wire], ledger, registry)
         if not admitted:
+            if audit:
+                audit.reject("admission_failed", wire, refs, goal)
             continue
         tool, args = admitted["tool"], admitted["arguments"]
         key = identity(tool, validated_arguments(tool, args, registry, ledger.namespace))
         if key in attempted:
+            if audit:
+                audit.reject("already_read", wire, refs, goal)
             continue
         group = groups.setdefault(key, dict(goals=set(), refs=set(), scopes=set(), checks=[]))
         group["goals"].add(goal)
@@ -99,18 +111,27 @@ def frontier(ledger, registry):
         group["scopes"].add(tuple(scope))
         group["checks"].append(admitted)
     rows = []
-    for group in groups.values():
+    scopes = []
+    for key, group in groups.items():
         # One wire with ambiguous provenance is not an object binding.
         if len(group["scopes"]) != 1:
+            if audit:
+                audit.reject("ambiguous_scope", group["checks"][0], group["refs"], sorted(group["goals"]))
             continue
         checks = group["checks"]
         if any(w != checks[0] for w in checks):
+            if audit:
+                audit.reject("inconsistent_check", group["checks"][0], group["refs"], sorted(group["goals"]))
             continue
         goals = group["goals"]
         priority = [int(g in goals) for g in
                     ("independent_state", "local_link", "service_impact", "owner_binding")]
         rows.append(dict(goals=sorted(goals), refs=sorted(group["refs"]),
                          priority=priority, check=checks[0]))
+        if audit:
+            scopes.append((key, next(iter(group["scopes"]))))
+    if audit:
+        audit.capture(rows, scopes, ledger)
     rows.sort(key=lambda r: r["priority"], reverse=True)
     if not rows:
         return [], "no_admissible_check"
