@@ -1,4 +1,4 @@
-name: CDEA-02 frozen candidate ranking comparison
+name: CDEA-02 append-only evidence checks
 on:
   push:
     branches: [research/rca-selective-intervention-2026-12-17]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   priority:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'ee0936deb90db4b619ca17cf6b3cb10acd9de5d5'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == '637ae933c5669487b534e3c7c82bc566b1fcbf0c'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -28,10 +28,10 @@ jobs:
           echo "PYTHONPATH=$PWD:$PWD/research/rca_evidence/runtime:$PWD/research/rca_evidence/audits:$PWD/research/rca_evidence/accounting" >> "$GITHUB_ENV"
       - name: Test scoped transitions and existing controls
         run: python -m unittest -v test_priority105 test_lifecycle104 test_gap101 test_symptom102 test_carry102 test_reuse103 test_forecast103
-      - name: Freeze v3 pools, compare both policies and test single-read sensitivity
+      - name: Keep native reads and append only revalidated checks
         run: |
           set -euo pipefail
           for seed in 99 731; do
-            PYTHONHASHSEED=$seed python -B research/rca_evidence/audits/replay_priority105.py | tee "$RUNNER_TEMP/$seed.json"
+            PYTHONHASHSEED=$seed python -B research/rca_evidence/audits/append105.py | tee "$RUNNER_TEMP/$seed.json"
           done
           cmp "$RUNNER_TEMP/99.json" "$RUNNER_TEMP/731.json"
