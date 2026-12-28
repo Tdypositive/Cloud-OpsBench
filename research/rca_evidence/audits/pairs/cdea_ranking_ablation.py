@@ -15,7 +15,7 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from cdea_native_pairs import cases_at, append, digest
+from paired_replay_helpers import append, cases_at, digest
 
 REVISION="96a7b3cbf53ce7704821b20c21811e8e58256e99"
 LIMIT=50

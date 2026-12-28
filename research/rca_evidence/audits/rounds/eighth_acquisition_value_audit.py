@@ -135,7 +135,7 @@ def audit(frozen,runs):
                         from importlib.util import spec_from_file_location,module_from_spec
                         from unittest.mock import patch
                         spec=spec_from_file_location("proposed_service_validator",
-                            (Path(__file__).resolve().parents[1] / "stopping/asrs_workload.py"))
+                            (Path(__file__).resolve().parents[2] / "runtime/stopping/asrs_workload.py"))
                         updated=module_from_spec(spec)
                         spec.loader.exec_module(updated)
                         with patch("asrs_snapshot.service_conditions",updated.service_conditions):

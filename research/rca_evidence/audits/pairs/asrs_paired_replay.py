@@ -6,7 +6,6 @@ observations may diverge due to the policy: do not call those equal prefixes.
 No label access or live provider calls. Private prefix digests stay on runner.
 """
 import argparse
-from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -15,15 +14,13 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from paired_replay_helpers import digest
+
 BASE = "8d8484f09499220cf59487aba0fef06854c166a2"
 NEW = "2d974a04407dacc31331aec1007a6031b6923f28"
 STRATEGIES = ("direct_fill", "cdea")
 FIXTURES = ("stable_route", "unreachable_lead", "no_read_budget", "qualified_alternative",
             "provisional_quota", "component")
-
-
-def digest(value):
-    return sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
 
 
 def fixture(name):

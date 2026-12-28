@@ -14,7 +14,7 @@ RUNTIME_DIRS = (RUNTIME,) + tuple(RUNTIME / name for name in (
     "experiments", "offline",
 ))
 AUDIT_DIRS = tuple(RESEARCH / "audits" / name for name in (
-    ".", "analysis", "diagnosis", "stages_100_114", "stages_071_099", "blind", "rounds",
+    ".", "analysis", "diagnosis", "stages_100_114", "stages_071_099", "blind", "rounds", "pairs",
 ))
 PREFLIGHT_DIRS = (RESEARCH / "preflight/stages", RESEARCH / "preflight/historical")
 TEST_DIRS = tuple(RESEARCH / "tests" / name for name in ("runtime", "audits", "preflight")) + (RESEARCH / "tests",)

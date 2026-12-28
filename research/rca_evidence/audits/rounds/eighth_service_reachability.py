@@ -28,7 +28,7 @@ def audit(frozen,runs):
     from cdea_actions import select_check,validated_arguments
     from observation_helpers import action_key
     from runtime.core import StepRecord
-    spec=spec_from_file_location("proposed_service_validator",(Path(__file__).resolve().parents[1] / "stopping/asrs_workload.py"))
+    spec=spec_from_file_location("proposed_service_validator",(Path(__file__).resolve().parents[2] / "runtime/stopping/asrs_workload.py"))
     updated=module_from_spec(spec)
     spec.loader.exec_module(updated)
     totals=Counter()

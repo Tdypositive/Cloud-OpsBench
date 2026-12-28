@@ -11,6 +11,7 @@
 | [diagnosis](diagnosis/) | CDEA、ASRS、取证来源和提交行为分析 |
 | [analysis](analysis/) | 轨迹读取、通用观测分析与对照工具 |
 | [blind](blind/) | 盲评设计、批次记录和结果分析 |
+| [pairs](pairs/) | 冻结版本的 CDEA 配对、排序消融与 ASRS 配对回放 |
 | [rounds](rounds/) | 历史轮次的专项脚本，含旧批次执行器 |
 | [verify](verify/) | 已有回放结果的逐文件比较脚本 |
 
@@ -48,20 +49,26 @@
 - [首稿回放](diagnosis/score_frozen_gates.py)从 112 条历史记录中取得 107 份首稿。窗口包含提交前的动作重算、分级判定与严格判定对照，均为离线复算。
 - [联合测试](../runtime/offline/native_qualified_feedback_smoke.py)只检查一条脚本化的有状态 CDEA 与 ASRS 反馈路径。[原生入口](../runtime/native_treatment.py)禁止同时开启 v3 的 `evidence_guidance` 与 ASRS，联合测试不能证明两者已接通。
 
-### 如何精简
+### 运行目录与历史实验的边界
 
-运行目录排除路径配置和测试入口后有 222 个 Python 模块。从 `native_main_experiment`、`native_treatment`、`native_baseline` 和 `run_agent` 出发，普通导入共覆盖 156 个模块。五组观测窗口合计覆盖 108 个不同模块，含两个测试辅助模块。
+[迁移前清单](https://github.com/Tdypositive/Cloud-OpsBench/blob/378f3e5ef3502dd5117f9ef3e8c532d371aa4624/research/rca_evidence/experiments/results/runtime_inventory.csv)有 222 个模块。本次把 16 个独立脚本移出运行目录，排除路径配置和测试入口后剩 206 个模块。从 `native_main_experiment`、`native_treatment`、`native_baseline` 和 `run_agent` 出发，普通导入共覆盖 156 个模块。五组观测窗口合计覆盖 108 个不同模块，含两个测试辅助模块。
 
 | CSV 中的 coverage | 数量 | 处理建议 |
 | --- | ---: | --- |
 | `both` | 106 | 入口可达且已执行，保留并区分不同实验开关 |
 | `static_only` | 50 | 入口可达但窗口内未执行，先核对初始化、结果写入、恢复及复核分支 |
 | `observed_only` | 2 | 隔离探针与模拟模型回复由测试注入，单独归类 |
-| `neither` | 64 | 37 个在 offline，其余 27 个分散在其他目录，逐一核对独立运行、测试和历史工作流 |
+| `neither` | 48 | 21 个在 offline，其余 27 个仍要核对独立入口、测试和历史工作流 |
 
-1. **优先处理离线重复。** [cdea_native_pairs.py](../runtime/offline/cdea_native_pairs.py) 和 [cdea_offer_pairs.py](../runtime/offline/cdea_offer_pairs.py) 的 `cases_at`、`append`、`summarize_plan` 语法树完全相同。可抽取公共函数，保留各自的冻结提交和对照逻辑。合并前后分别核对样本、动作及汇总输出。检查只覆盖同名、跨文件、至少五行的顶层函数，未判断语义等价。
+1. **历史配对与轮次回放。** 7 个配对和消融入口在 [pairs](pairs/)，第七轮失败回放和第八轮的 8 个分析脚本在 [rounds](rounds/)。仍可按原模块名导入。按文件路径运行时，将原来的 `runtime/offline/` 改成对应的新目录，参数不变。原批次工作流仍使用各自的冻结提交。
 2. **再区分历史分析和诊断模块。** `cdea_inheritance` 被第 109 阶段分析引用，`cdea_resource_contrast` 和 `cdea_static_contrast` 分别被性能配对和历史前缀分析引用。先保留复算入口。仅凭本次未执行，无法确认任何一个模块可以删除。
 3. **保留跨目录依赖。** [independent_evidence](../runtime/offline/independent_evidence.py) 用于写出观测，[asrs_runtime_audit](../runtime/offline/asrs_runtime_audit.py) 依赖 [pre_submit_audit](../runtime/offline/pre_submit_audit.py)，[semantic_partial_evidence](../runtime/offline/semantic_partial_evidence.py) 由语义复核相关代码引用。整目录移走会遗漏这些调用。
+
+### 配对脚本复现
+
+[原生配对](pairs/cdea_native_pairs.py)要求相同前缀下的动作池和直接填补排序不变。[建议扩展配对](pairs/cdea_offer_pairs.py)允许动作池变化，单独记录机会数。二者共用[样本读取、工具回执、指纹和计划摘要](pairs/paired_replay_helpers.py)，分别保留冻结版本、运行循环和比较规则。
+
+在本分支的提交消息中加入 `[replay-pairs]`，可由[离线验证任务](../../../.github/workflows/rca-evidence-tests.yml)对照迁移前后的两个脚本。各用独立进程加载三个冻结版本，逐字节核对每个版本的轨迹和每组汇总。中间文件只保留在临时目录。该验证仅涉及旧版 Advisor，不能据此推断当前 Agent 的准确率。
 
 ### 范围与复算
 

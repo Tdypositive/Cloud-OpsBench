@@ -22,7 +22,9 @@
 | [evidence](evidence/) | 对象范围、证据来源、候选比较 |
 | [review](review/) | 语义复核、响应解析与证据核验 |
 | [experiments](experiments/) | 实验执行、预检和费用管理 |
-| [offline](offline/) | 历史回放、配对对照、冒烟检查与审计 |
+| [offline](offline/) | 观测写出、提交前审计、语义证据和冒烟检查 |
+
+历史 [CDEA 与 ASRS 配对脚本](../audits/pairs/) 和[第七、八轮分析](../audits/rounds/)已移到运行目录之外。用原模块名导入时，先按下节设置 `PYTHONPATH`。按路径运行时，参见[配对复现说明](../audits/README.md#配对脚本复现)。
 
 ## 导入与复现
 
