@@ -26,5 +26,5 @@ jobs:
       - name: Bind historical tool prefixes and evaluate only development rows
         run: |
           python -B research/rca_evidence/audits/replay_purpose85.py > "$RUNNER_TEMP/purpose.json"
-          diff -u research/rca_evidence/SUGGESTION_PURPOSE.json "$RUNNER_TEMP/purpose.json"
+          diff -u research/rca_evidence/experiments/results/SUGGESTION_PURPOSE.json "$RUNNER_TEMP/purpose.json"
           echo "Reproduced native notices and scripted purpose comparisons."

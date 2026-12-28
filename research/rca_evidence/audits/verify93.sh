@@ -10,6 +10,6 @@ python -c 'import block_models88,unittest;unittest.main(module=None)' \
     test_discriminate90 test_placement_notice91 test_placement_sets92
 for seed in 12 33; do
     PYTHONHASHSEED="$seed" python -c 'import block_models88,runpy;runpy.run_module("replay93",run_name="__main__")' > "$tmp/replay.json"
-    cmp "$p/INTEGRATED_GUIDANCE.json" "$tmp/replay.json"
+    cmp "$p/experiments/results/INTEGRATED_GUIDANCE.json" "$tmp/replay.json"
     echo "Matched native delivery audit (seed $seed)"
 done

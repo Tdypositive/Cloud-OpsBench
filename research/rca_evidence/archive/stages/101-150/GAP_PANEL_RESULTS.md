@@ -1,6 +1,6 @@
 # 第 101.4 阶段 · 解释检查价值后，模型多拿到了多少证据？
 
-[预先登记](GAP_PANEL_PLAN.md) · [离线审计](GAP_DECISION_RESULTS.md) · [脱敏逐次结果](../../../GAP_PANEL_RESULTS.json) · [回执核验与评分](../../../audits/score_gap101.py) · [汇总复算](../../../audits/aggregate_gap_panel101.py)
+[预先登记](GAP_PANEL_PLAN.md) · [离线审计](GAP_DECISION_RESULTS.md) · [脱敏逐次结果](../../../experiments/results/GAP_PANEL_RESULTS.json) · [回执核验与评分](../../../audits/score_gap101.py) · [汇总复算](../../../audits/aggregate_gap_panel101.py)
 
 **未达到扩大实验的条件。** 解释缺口和检查价值后，与建议吻合的动作多 3 次，取得新里程碑的动作净增 1 次。增益集中在一个案例，另一个案例出现退化。服务影响检查仍没有在当步执行。维持默认关闭，本批止于 101.4，不启动 101.5。
 

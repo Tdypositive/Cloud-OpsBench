@@ -39,7 +39,7 @@
 
 ## 4. 代码与审计
 
-[故障知识草案](evidence_rules.json)和[工具描述](tool_capabilities.json)不能代表实际加载的全部知识。应同时盘点验证器、提示词和归档恢复代码。例如[性能验证器](runtime/asrs_performance.py)声明可共享的对象核验，[规划层](runtime/advisor_plan.py)检验声明范围后去重。机制与关联不随之共享。
+[故障知识草案](configs/evidence_rules.json)和[工具描述](configs/tool_capabilities.json)不能代表实际加载的全部知识。应同时盘点验证器、提示词和归档恢复代码。例如[性能验证器](runtime/asrs_performance.py)声明可共享的对象核验，[规划层](runtime/advisor_plan.py)检验声明范围后去重。机制与关联不随之共享。
 
 在仓库根目录、已安装运行依赖的环境下执行以下离线检查。
 

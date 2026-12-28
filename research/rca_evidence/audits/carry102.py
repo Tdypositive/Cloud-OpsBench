@@ -62,8 +62,8 @@ def trial(record, folder, ref, notes):
 
 
 def audit():
-    refs = fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
-    notes = fixture.read(BASE/"GAP_PAIRS101.json")["rows"]
+    refs = fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
+    notes = fixture.read(BASE/"experiments/results/GAP_PAIRS101.json")["rows"]
     changes = []
     with TemporaryDirectory() as d, redirect_stdout(StringIO()):
         root = Path(d)

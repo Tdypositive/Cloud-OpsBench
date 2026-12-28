@@ -34,7 +34,7 @@ def verify(prediction, result):
 
 
 def main():
-    refs = fixture.read(BASE / "STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(BASE / "experiments/results/STATE_GUIDANCE.json")["traces"]
     sessions, predictions = [], []
     original = old.forecast
 
@@ -64,9 +64,9 @@ def main():
             verified = [verify(p, r) for p, r in zip(predictions, probes, strict=True)]
     frozen = sha(encode([(d, c, r, s, o) for d, c, _, r, s, o in probes]))
     # Read previous scores only after all predictions and held-return tests.
-    control = fixture.read(BASE / "FORECAST103.json")
+    control = fixture.read(BASE / "experiments/results/FORECAST103.json")
     need(original_seal == control["predictions"] and frozen == control["frozen"], "103 replay drift")
-    history = fixture.read(BASE / "SYMPTOM_HISTORY102.json")["rows"]
+    history = fixture.read(BASE / "experiments/results/SYMPTOM_HISTORY102.json")["rows"]
     events = {(r["trace"], e["request"]): e for r in history for e in r["events"]}
     known = {r["group"] for r in history if any(e["outcome"] == "submit" for e in r["events"])}
     grades = [

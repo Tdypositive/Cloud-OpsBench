@@ -1,6 +1,6 @@
 # 第 89 阶段｜哪些补查能帮助区分竞争根因？
 
-2026 年 12 月 27 日 · [上一阶段](EVIDENCE_REPLAY.md) · [匿名逐轨迹结果](../../../EVIDENCE_CONTRAST.json) · [离线策略](../../../audits/contrast89.py) · [复算脚本](../../../audits/replay89.py) · [测试](../../../audits/test_contrast89.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52081163247)
+2026 年 12 月 27 日 · [上一阶段](EVIDENCE_REPLAY.md) · [匿名逐轨迹结果](../../../experiments/results/EVIDENCE_CONTRAST.json) · [离线策略](../../../audits/contrast89.py) · [复算脚本](../../../audits/replay89.py) · [测试](../../../audits/test_contrast89.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52081163247)
 
 **本轮新增 2 条调度错例获得正确对象与机制的局部支持，仍有竞争解释。最有直接用途的改进是识别证据比较尚未完成的时刻。** 在 6 条反亲和轨迹上，若只查到同节点 Pod 清单就展示已有支持的解释，6 条都只会展示与标准答案不符的候选。新检查将这 6 组候选暂缓展示，保留未核实的问题。继续核验实际 Pod 后，6 条都有两个解释获支持。没有证据证明模型能据此正确排序。
 

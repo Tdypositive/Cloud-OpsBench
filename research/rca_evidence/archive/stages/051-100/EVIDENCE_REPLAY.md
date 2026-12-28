@@ -2,7 +2,7 @@
 
 2026 年 12 月 27 日 · Cloud-OpsBench · CDEA 离线开发回放
 
-[上一阶段](CONTROLLER_TIMING.md) · [匿名数据](../../../EVIDENCE_REPLAY.json) · [候选与证据规划](../../../audits/evidence88.py) · [回放脚本](../../../audits/replay88.py) · [测试](../../../audits/test_evidence88.py) · [离线复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52002601187)
+[上一阶段](CONTROLLER_TIMING.md) · [匿名数据](../../../experiments/results/EVIDENCE_REPLAY.json) · [候选与证据规划](../../../audits/evidence88.py) · [回放脚本](../../../audits/replay88.py) · [测试](../../../audits/test_evidence88.py) · [离线复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52002601187)
 
 **5 条配额错例都能沿控制器找到拒绝原因。最大的未解问题转向了如何解释同时成立的事实。** 在 26 条首稿错例中，收紧条件的方案给 18 条补到了正确对象和机制的局部支持。其中 11 条还有其他解释得到同级支持，7 条能把正确机制连到局部症状。其余 8 条仍缺少正确组合的支持。没有让模型重答，不能据此计算纠错率。
 

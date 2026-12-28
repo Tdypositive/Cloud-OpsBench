@@ -75,7 +75,7 @@ def compare(ref, record, folder, counts, changes, transitions):
 
 def main():
     need(signature(fixture.execute).parameters["gap_lifecycle"].default is False, "Default changed")
-    expected = fixture.read(REPO/"research/rca_evidence/STATE_GUIDANCE.json")["traces"]
+    expected = fixture.read(REPO/"research/rca_evidence/experiments/results/STATE_GUIDANCE.json")["traces"]
     counts, changes, transitions = Counter(), Counter(), Counter()
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root = Path(tmp)

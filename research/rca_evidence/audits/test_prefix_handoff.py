@@ -126,7 +126,7 @@ class Archive(unittest.TestCase):
         import json
         from pathlib import Path
         from prefix_handoff import summarize, pairs
-        path = Path(__file__).resolve().parents[1]/"PREFIX_HANDOFF.json"
+        path = Path(__file__).resolve().parents[1]/"experiments/results/PREFIX_HANDOFF.json"
         data = json.loads(path.read_text())
         rows = data["traces"]
         for row in rows:

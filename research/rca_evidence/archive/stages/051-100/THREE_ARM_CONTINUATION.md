@@ -1,6 +1,6 @@
 # 第六十八阶段 · 三组主实验续批和对象、机制错误
 
-2026-12-25 · [原协议](THREE_ARM_PROTOCOL.md) · [续批约定](THREE_ARM_CONTINUATION_PROTOCOL.md) · [第一次中断](THREE_ARM_MAIN_RESULTS.md) · [第 67 阶段分析](THREE_ARM_AMBIGUITY.md) · [数据与复现索引](../../../THREE_ARM_CONTINUATION.json)
+2026-12-25 · [原协议](THREE_ARM_PROTOCOL.md) · [续批约定](THREE_ARM_CONTINUATION_PROTOCOL.md) · [第一次中断](THREE_ARM_MAIN_RESULTS.md) · [第 67 阶段分析](THREE_ARM_AMBIGUITY.md) · [数据与复现索引](../../../experiments/results/THREE_ARM_CONTINUATION.json)
 
 **第 18 位读取超时后，本批按约定停止。新增两对 A、B 回答，没有新增 C 回答。** 截至本批，A 和 B 有 6 对可比较首选，三组均可比较的仍只有 4 个输入。B 比 A 多命中一个输入，全部来自前四个配对。主比较 C−B 的全计划缺失界限跨过零，无法确定总体优劣。现有结果不改变 CDEA 或 ASRS 的默认策略。
 

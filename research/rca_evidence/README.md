@@ -14,6 +14,14 @@
 | 如何接入原始 Agent | [运行入口](runtime/run_agent.py) · [原生实验封装](runtime/native_treatment.py) · [运行代码](runtime/) |
 | 如何复算和追溯实验 | [离线分析](audits/) · [执行预检](preflight/) · [实验记账](accounting/) · [早期试点](pilots/) |
 
+## 实验数据与配置
+
+| 用途 | 入口 |
+| --- | --- |
+| 查实验统计、复算结果 | [数据索引](experiments/README.md) · [结果文件](experiments/results/) |
+| 查领域规则、工具能力和观测约束 | [配置目录](configs/) · [领域知识边界](DOMAIN_KNOWLEDGE.md) |
+| 查旧批次的执行依据 | [历史授权](archive/authorizations/) · [旧试点协议](archive/native_pilots/semantic_pilot_protocol.json) |
+
 ## 文档索引
 
 - 按研究问题查阅[历史实验索引](archive/INDEX.md)，按时间查阅[阶段记录](archive/STAGES.md)。
@@ -22,4 +30,4 @@
 
 ## 维护约定
 
-日常进度更新[研究路线](RESEARCH_ROADMAP.md)。算法或评测方法改变时，同步更新对应设计或协议。需要独立留存的方案和报告按阶段放入 `archive/stages/`，并在[历史实验索引](archive/INDEX.md)登记。实验数据、运行配置和授权文件沿用现有路径。
+日常进度更新[研究路线](RESEARCH_ROADMAP.md)。算法或评测方法改变时，同步更新对应设计或协议。需要独立留存的方案和报告按阶段放入 `archive/stages/`，并在[历史实验索引](archive/INDEX.md)登记。统计结果存入 `experiments/results/`，运行配置存入 `configs/`。历史授权只用于追溯，不能用于启动实验。

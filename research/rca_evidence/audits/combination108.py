@@ -160,7 +160,7 @@ def grade(samples, results):
     from evaluation import load_ground_truth, prediction_scores
 
     control = fixed.summarize(samples)
-    need(control == fixture.read(BASE / "FIXED107.json"), "107 control changed")
+    need(control == fixture.read(BASE / "experiments/results/FIXED107.json"), "107 control changed")
     rows = []
     for s, old in zip((s for s in samples if s.strict), control["rows"], strict=True):
         need(s.trace == old["trace"], "Pairing drift")
@@ -245,7 +245,7 @@ def grade(samples, results):
 
 
 def main():
-    refs = fixture.read(BASE / "STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(BASE / "experiments/results/STATE_GUIDANCE.json")["traces"]
     tok = tiktoken.get_encoding("cl100k_base")
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root = Path(tmp)

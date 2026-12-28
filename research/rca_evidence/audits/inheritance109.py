@@ -321,8 +321,8 @@ def report(data):
     seal = sha(encode([(s.trace, p) for s, p in strict]))
     # Post-hoc only. The 108 reference covers actual v3 offers, not the
     # additional per-wire forecasts. No labels enter the live monitor.
-    need(fixed.summarize(samples) == fixture.read(BASE / "FIXED107.json"), "Fixed 107 drift")
-    prior = fixture.read(BASE / "IDENTITY108.json")["rows"]
+    need(fixed.summarize(samples) == fixture.read(BASE / "experiments/results/FIXED107.json"), "Fixed 107 drift")
+    prior = fixture.read(BASE / "experiments/results/IDENTITY108.json")["rows"]
     positions = {
         (s.trace, r["step"] + 1): r for s, p in strict for r in p["v3"] if r["reason"] == "offer"
     }
@@ -364,7 +364,7 @@ def report(data):
 
 def main():
     tok = tiktoken.get_encoding("cl100k_base")
-    refs = fixture.read(BASE / "STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(BASE / "experiments/results/STATE_GUIDANCE.json")["traces"]
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root = Path(tmp)
         _, records = stage(root)

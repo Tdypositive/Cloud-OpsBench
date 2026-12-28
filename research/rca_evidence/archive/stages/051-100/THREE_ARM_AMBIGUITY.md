@@ -1,6 +1,6 @@
 # 第六十七阶段 · 联合约束能否区分根因候选
 
-2026-12-25 · [事前协议](THREE_ARM_PROTOCOL.md) · [冻结清单](../../../THREE_ARM_FREEZE.json) · [中断批次结果](THREE_ARM_MAIN_RESULTS.md) · [汇总数据](../../../THREE_ARM_AMBIGUITY.json)
+2026-12-25 · [事前协议](THREE_ARM_PROTOCOL.md) · [冻结清单](../../../experiments/results/THREE_ARM_FREEZE.json) · [中断批次结果](THREE_ARM_MAIN_RESULTS.md) · [汇总数据](../../../experiments/results/THREE_ARM_AMBIGUITY.json)
 
 **本阶段只做事后离线分析。** 使用已暴露的 22 个目标输入和已结算的 12 份回答，没有新模型调用。原始 Agent、数据、官方评分器、三组请求、计分规则、CDEA 与 ASRS 默认行为保持不变。
 

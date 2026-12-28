@@ -4,7 +4,7 @@ on:
     branches: [research/rca-selective-intervention-2026-12-17]
     paths:
       - '.github/workflows/rca-event91-notice.yml'
-      - 'research/rca_evidence/PLACEMENT_NOTICE.json'
+      - 'research/rca_evidence/experiments/results/PLACEMENT_NOTICE.json'
       - 'research/rca_evidence/audits/*91.py'
       - 'research/rca_evidence/audits/verify91.sh'
 permissions:

@@ -102,7 +102,7 @@ def grade(session, prior, event):
 
 
 def audit():
-    refs = fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
     sessions = []
     with TemporaryDirectory() as d, redirect_stdout(StringIO()):
         root = Path(d)
@@ -116,8 +116,8 @@ def audit():
     # Exclude model text and environment-specific timings from the fingerprint.
     frozen = sha(encode([dict(r, tools=[[s[k] for k in ("step_id","action_name","action_input","observation")]
                                        for s in r["tools"]]) for r in sessions]))
-    prior = fixture.read(BASE/"MISSED_EVIDENCE.json")["rows"]
-    history = fixture.read(BASE/"SYMPTOM_HISTORY102.json")["rows"]
+    prior = fixture.read(BASE/"experiments/results/MISSED_EVIDENCE.json")["rows"]
+    history = fixture.read(BASE/"experiments/results/SYMPTOM_HISTORY102.json")["rows"]
     submits = [(r["trace"],e) for r in history for e in r["events"] if e["outcome"]=="submit"]
     need(len(refs)==139 and sum(len(r["rows"]) for r in refs)==909 and len(sessions)==20
          and [i for i,_ in submits]==[r["trace"] for r in sessions], "Terminal sample drift")

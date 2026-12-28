@@ -158,7 +158,7 @@ def engine(data_root):
         if not Path(raw_component.__file__).is_file():
             importlib.invalidate_caches()
             raw_component = importlib.reload(raw_component)
-        raw_component.KNOWLEDGE = RESEARCH / "evidence_rules.json"
+        raw_component.KNOWLEDGE = RESEARCH / "configs/evidence_rules.json"
         kernel = component.r6.kernel
         import evidence_ledger
         if (Path(evidence_ledger.__file__).resolve() != HERE / "evidence_ledger.py"

@@ -1,6 +1,6 @@
 # 第 93 阶段｜CDEA 如何在调查过程中提供帮助
 
-[运行入口](../../../runtime/native_treatment.py) · [决策代码](../../../runtime/cdea_integrated.py) · [对照数据](../../../INTEGRATED_GUIDANCE.json) · [复算程序](../../../audits/replay93.py)
+[运行入口](../../../runtime/native_treatment.py) · [决策代码](../../../runtime/cdea_integrated.py) · [对照数据](../../../experiments/results/INTEGRATED_GUIDANCE.json) · [复算程序](../../../audits/replay93.py)
 
 新版能在原生诊断循环里读到工具结果，指出缺少的检查，或解释已经看到的限制。139 条开发轨迹中，旧版在 11 条历史错例里提供过提示，新版在 24 条里提供过提示。真实模型是否采纳、能纠正多少错误、会带偏多少正确诊断，目前均未知。
 

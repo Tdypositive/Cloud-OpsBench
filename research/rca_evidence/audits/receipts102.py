@@ -29,7 +29,7 @@ def collect(root):
     frozen = sha(encode([q for _,_,_,q in sessions]))
     rows = [dict(family=case[0],case=case[1],arm=arm,**grade(case,steps,q))
             for case,arm,steps,q in sessions]
-    prior = fixture.read(repo/"research/rca_evidence/GAP_RECEIPTS101.json")
+    prior = fixture.read(repo/"research/rca_evidence/experiments/results/GAP_RECEIPTS101.json")
     need(account==prior["account"], "Wrong account")
     for row, ref in zip(rows, prior["rows"], strict=True):
         need(all(row[k]==ref[k] for k in ("family","case","arm","requests"))

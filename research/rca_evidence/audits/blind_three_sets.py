@@ -81,7 +81,7 @@ def main():
     def judge(c, p):
         return bool(prediction_scores([p], labels[c])["JRA"])
     home = Path(__file__).resolve().parents[1]
-    prior = json.loads((home/"THREE_ARM_FREEZE.json").read_bytes())
+    prior = json.loads((home/"experiments/results/THREE_ARM_FREEZE.json").read_bytes())
     need(headroom(rows, judge) == prior["headroom"], "Frozen ceiling drift")
     grades = [{p["id"] for p in r["body"]["candidates"] if judge(r["case"], p)} for r in rows]
     print("AUDIT67 sets", dump(dict(panel=summarize(rows, views, grades), received=chosen)))

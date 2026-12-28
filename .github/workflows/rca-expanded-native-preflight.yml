@@ -5,7 +5,7 @@ on:
     paths:
       - 'research/rca_evidence/runtime/**'
       - '.github/workflows/rca-expanded-native-preflight.yml'
-      - 'research/rca_evidence/HARD_DEVELOPMENT_PROTOCOL.md'
+      - 'research/rca_evidence/archive/native_pilots/HARD_DEVELOPMENT_PROTOCOL.md'
 permissions:
   contents: read
   actions: read

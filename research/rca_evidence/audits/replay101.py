@@ -115,7 +115,7 @@ def measure(case,probes):
 
 
 def main():
-    expected=fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
+    expected=fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root=Path(tmp)
         _,records=stage(root)

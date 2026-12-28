@@ -1,6 +1,6 @@
 # 第六十五阶段 · 三组开发对照与首稿核查
 
-2026-12-25 · [预先约定](THREE_ARM_PROTOCOL.md) · [冻结摘要与首稿统计](../../../THREE_ARM_FREEZE.json) · [离线运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51796356358)
+2026-12-25 · [预先约定](THREE_ARM_PROTOCOL.md) · [冻结摘要与首稿统计](../../../experiments/results/THREE_ARM_FREEZE.json) · [离线运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51796356358)
 
 ## 研究判断
 
@@ -65,4 +65,4 @@
 
 [78 项专项测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51796667769)、[35 项离线检查及 1,350 项回归测试](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51796667663)均通过。未修改原始 Agent、Benchmark、官方评分器、默认 CDEA 和 ASRS 策略。新增核查只在已用开发样本内进行。没有新增独立验证案例。
 
-优先执行 22 个目标输入的三组主比较，单独报告可纠正的 11 条和需要保护的 11 条。压力测试只用于解释机制，单批另行登记。付费请求仍需新授权，不能转用第 59、60 阶段的额度。未来送出前重新核对冻结摘要、模型参数和分支账本，取得全部已结算回执后再计分。历史结果见[单列汇总](../../../THREE_ARM_HISTORY.json)。
+优先执行 22 个目标输入的三组主比较，单独报告可纠正的 11 条和需要保护的 11 条。压力测试只用于解释机制，单批另行登记。付费请求仍需新授权，不能转用第 59、60 阶段的额度。未来送出前重新核对冻结摘要、模型参数和分支账本，取得全部已结算回执后再计分。历史结果见[单列汇总](../../../experiments/results/THREE_ARM_HISTORY.json)。

@@ -31,5 +31,5 @@ jobs:
           set -euo pipefail
           p=research/rca_evidence
           PYTHONHASHSEED=731 python -B "$p/audits/inheritance109.py" > "$RUNNER_TEMP/109.json"
-          cmp "$RUNNER_TEMP/109.json" "$p/INHERITANCE109.json"
+          cmp "$RUNNER_TEMP/109.json" "$p/experiments/results/INHERITANCE109.json"
           sha256sum "$RUNNER_TEMP/109.json"

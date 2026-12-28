@@ -28,7 +28,7 @@ def analyze(rows):
 
 
 if __name__=="__main__":
-    data=json.loads((Path(__file__).resolve().parents[1]/"GAP_PANEL_RESULTS.json").read_bytes())
+    data=json.loads((Path(__file__).resolve().parents[1]/"experiments/results/GAP_PANEL_RESULTS.json").read_bytes())
     stats=analyze(data["rows"])
     if "stats" in data and data["stats"]!=stats:
         raise ValueError("Summary changed")

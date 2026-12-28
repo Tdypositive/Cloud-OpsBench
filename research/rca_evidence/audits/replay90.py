@@ -104,7 +104,7 @@ def metrics(rows,mode):
 
 
 def score(records,frozen,runs):
-    saved=(old.HERE/"EVIDENCE_CONTRAST.json").read_text()
+    saved=(old.HERE/"experiments/results/EVIDENCE_CONTRAST.json").read_text()
     need(digest(saved)==LOCK,"Phase 89 changed")
     reference=json.loads(saved)
     with patch.object(old,"MODES",MODES):

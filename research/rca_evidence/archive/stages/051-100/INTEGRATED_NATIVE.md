@@ -1,6 +1,6 @@
 # 第 94 阶段｜新版 CDEA 的首次真实配对实验
 
-[预先方案](INTEGRATED_NATIVE_PLAN.md) · [匿名逐步记录](../../../INTEGRATED_NATIVE.json) · [运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52097581563) · [评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52100822759)
+[预先方案](INTEGRATED_NATIVE_PLAN.md) · [匿名逐步记录](../../../experiments/results/INTEGRATED_NATIVE.json) · [运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52097581563) · [评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52100822759)
 
 **原始 Agent 与新版 CDEA 都答对 3/4。三对均对，一对均错，纠错和改错各 0 次。** 新版在服务案例中把正确的对象与故障机制排在第二位。两组总工具数和模型请求数相同，新版实际多用 25,342 Token，增加 8.99%。这四个开发案例都参与过历史分析，每组每例只跑了一次，不能据此推断总体增益或等效。
 

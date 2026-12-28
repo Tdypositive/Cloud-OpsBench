@@ -129,7 +129,7 @@ def main(*, mechanisms=False):
         return bool(prediction_scores([candidate],gt)["JRA"])
 
     previous = score(before[0],before[1],prior,judge)
-    published = json.loads((Path(__file__).resolve().parents[1]/"BLIND_EVENT_RESULTS.json").read_bytes())
+    published = json.loads((Path(__file__).resolve().parents[1]/"experiments/results/BLIND_EVENT_RESULTS.json").read_bytes())
     need(all(value==published["results"][k] for k,value in previous.items()), "Stage 59 drift")
     result = score(after[0],after[1],current,judge)
     for k,v in result.items():
@@ -138,7 +138,7 @@ def main(*, mechanisms=False):
     print("RESULT60 crossover",dump(comparisons))
     if mechanisms:
         from blind_event_mechanisms import audit
-        baseline = json.loads((Path(__file__).resolve().parents[1]/"BLIND_EVENT_REPEAT_RESULTS.json").read_bytes())
+        baseline = json.loads((Path(__file__).resolve().parents[1]/"experiments/results/BLIND_EVENT_REPEAT_RESULTS.json").read_bytes())
         need(all(v==baseline["results"][k] for k,v in result.items())
              and comparisons==baseline["results"]["crossover"], "Stage 60 drift")
         audit(tmp,after[0],[old,new],[prior,current],judge)

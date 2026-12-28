@@ -222,7 +222,7 @@ def check_missing(rt, rules, case, ns, steps, missed):
 
 
 def main():
-    expected = fixture.read(REPO/"research/rca_evidence/STATE_GUIDANCE.json")["traces"]
+    expected = fixture.read(REPO/"research/rca_evidence/experiments/results/STATE_GUIDANCE.json")["traces"]
     stats = {k:Counter() for k in ("totals","delivery","pool","reject","bindings","intersection",
                                    "multi_delivery","multi_binding","winners","sensitivity",
                                    "direct","missing_axes","unsupported_axes","direct_pairs")}

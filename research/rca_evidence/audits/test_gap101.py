@@ -73,8 +73,8 @@ class Decisions(TestCase):
 class FrozenPanel(TestCase):
     def test_blind_reproducible(self):
         from gap_panel101 import BASE,fixture,select,order
-        t=fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
-        g=fixture.read(BASE/"GAP_PAIRS101.json")["rows"]
+        t=fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
+        g=fixture.read(BASE/"experiments/results/GAP_PAIRS101.json")["rows"]
         panel=select(t,g)
         for x in t:
             x.pop("correct")

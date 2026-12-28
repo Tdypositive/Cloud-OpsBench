@@ -97,7 +97,7 @@ def freeze(root, rt, samples):
                 require(prior_key(body) == prefix, "Candidate or pre-read drift")
                 rows.append(dict(case=case, prefix=prefix, kind=kind, uid=token, body=body, focus=name,
                                  source=source, expected=expected, audit=receipts, lead=lead))
-    prior = json.loads((Path(__file__).resolve().parents[1]/"EVIDENCE_BINDING_RESULTS.json").read_bytes())
+    prior = json.loads((Path(__file__).resolve().parents[1]/"experiments/results/EVIDENCE_BINDING_RESULTS.json").read_bytes())
     require(digest(dump(matched_manifest)) == prior["primary"]["results"]["manifest"]["sha256"],
             "Phase 64 pairing drift")
     require(len({k[1] for k in keys}) == 22, "Ambiguous target")

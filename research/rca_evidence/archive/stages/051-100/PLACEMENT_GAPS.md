@@ -1,6 +1,6 @@
 # 第 90 阶段｜解除节点禁调后，调度问题还会存在吗？
 
-2026 年 12 月 27 日 · [上一阶段](EVIDENCE_CONTRAST.md) · [逐轨迹数据](../../../PLACEMENT_GAPS.json) · [证据规划与反馈](../../../audits/discriminate90.py) · [回放与工具核查](../../../audits/replay90.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52085651177)
+2026 年 12 月 27 日 · [上一阶段](EVIDENCE_CONTRAST.md) · [逐轨迹数据](../../../experiments/results/PLACEMENT_GAPS.json) · [证据规划与反馈](../../../audits/discriminate90.py) · [回放与工具核查](../../../audits/replay90.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52085651177)
 
 **两条反亲和错例都能检验“仅解除禁调是否足够”。一条可用已有证据推导，另一条需要追加查询。** 在当前模板和已观测节点不变的前提下，即使解除所有节点禁调，仍有副本无法安置。另 11 条标签和禁调并存的错例中，标签能匹配到节点，但匹配节点都被禁调。对这 11 条，不能从快照确定最后发生变化的约束。
 

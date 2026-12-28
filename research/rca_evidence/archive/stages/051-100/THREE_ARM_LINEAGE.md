@@ -1,6 +1,6 @@
 # 第七十阶段 · 节点和应用为何被混为同一诊断对象
 
-2026-12-26 · [三组输入协议](THREE_ARM_PROTOCOL.md) · [第 68 阶段计分](THREE_ARM_CONTINUATION.md) · [脱敏轨迹数据](../../../THREE_ARM_LINEAGE.json)
+2026-12-26 · [三组输入协议](THREE_ARM_PROTOCOL.md) · [第 68 阶段计分](THREE_ARM_CONTINUATION.md) · [脱敏轨迹数据](../../../experiments/results/THREE_ARM_LINEAGE.json)
 
 **三次 C 组错误都选了被补查的节点。** 原首稿已把该节点列在第 3 位，搭配的机制是节点被禁止调度。首稿没有列出正确的“应用 + 同一机制”组合。离线补查帮助生成了这个正确候选，旧节点候选也保留下来。C 在盲评时把局部事件定位到了正确的节点，却在根因对象字段选择了节点。官方标注在这三个输入上要求的是应用。
 

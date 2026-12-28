@@ -10,7 +10,7 @@ on:
       - 'research/rca_evidence/runtime/test_asrs_competitive_revision.py'
       - 'research/rca_evidence/runtime/asrs.py'
       - 'research/rca_evidence/runtime/native_semantic_recovery_smoke.py'
-      - 'research/rca_evidence/PROGRESSIVE_RESEARCH_PROTOCOL.md'
+      - 'research/rca_evidence/archive/early_research/PROGRESSIVE_RESEARCH_PROTOCOL.md'
       - '.github/workflows/rca-progressive-freeze.yml'
 permissions:
   contents: read

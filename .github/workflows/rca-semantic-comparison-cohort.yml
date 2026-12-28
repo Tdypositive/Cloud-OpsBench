@@ -15,7 +15,7 @@ on:
       - 'research/rca_evidence/runtime/test_semantic_comparison_ablation.py'
       - 'research/rca_evidence/runtime/test_semantic_comparison_run.py'
       - 'research/rca_evidence/runtime/performance_context_sources.py'
-      - 'research/rca_evidence/semantic_pilot_protocol.json'
+      - 'research/rca_evidence/archive/native_pilots/semantic_pilot_protocol.json'
       - '.github/workflows/rca-semantic-comparison-cohort.yml'
   workflow_dispatch:
 permissions:
@@ -114,7 +114,7 @@ jobs:
           design=prepare(cohort,views)
           assert verify_design(cohort,views)==design
           import model_runtime
-          protocol=json.loads((REPO/"research/rca_evidence/semantic_pilot_protocol.json").read_text())
+          protocol=json.loads((REPO/"research/rca_evidence/archive/native_pilots/semantic_pilot_protocol.json").read_text())
           assert design["parent_manifest_id"]==protocol["cohort_manifest_id"]
           assert model_runtime.TEMPERATURE==protocol["temperature"]==0.6
           assert model_runtime.MODEL==protocol["model"]

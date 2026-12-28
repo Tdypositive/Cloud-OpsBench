@@ -26,5 +26,5 @@ jobs:
       - name: Bind historical tool prefixes and evaluate only development rows
         run: |
           python -B research/rca_evidence/audits/controller87.py > "$RUNNER_TEMP/controller87.json"
-          cmp research/rca_evidence/CONTROLLER_TIMING.json "$RUNNER_TEMP/controller87.json"
+          cmp research/rca_evidence/experiments/results/CONTROLLER_TIMING.json "$RUNNER_TEMP/controller87.json"
           echo "Reproduced offline timing, prompt checks and paired milestone scores."

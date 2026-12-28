@@ -1,6 +1,6 @@
 # 第 79 阶段 · 全程统一格式提醒后，静默 CDEA 是否改善诊断？
 
-2026-12-26 · [冻结方案](QUIET_NATIVE_PLAN.md) · [逐步轨迹与指标](../../../QUIET_NATIVE.json) · [上一轮格式恢复](QUIET_RECOVERY.md)
+2026-12-26 · [冻结方案](QUIET_NATIVE_PLAN.md) · [逐步轨迹与指标](../../../experiments/results/QUIET_NATIVE.json) · [上一轮格式恢复](QUIET_RECOVERY.md)
 
 **两组均 4/4 首选联合正确，均无格式错误。静默 CDEA 组总工具调用由 14 次增至 20 次，多用 1,868 Token。** 4 对均为对到对，没有纠错或退化。两个已送达案例的原始组也将正确机制排在第一。本轮验证了原生入口和证据送达，未观察到准确率提升，也未观察到总体工具节省。
 

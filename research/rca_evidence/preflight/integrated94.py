@@ -29,7 +29,7 @@ TAGS = ["filters", "anti_owner", "coverage", "route_service"]
 
 def panel(temp):
     _, records = stage(temp)
-    evidence = read(native.ROOT / "research/rca_evidence/INTEGRATED_GUIDANCE.json")
+    evidence = read(native.ROOT / "research/rca_evidence/experiments/results/INTEGRATED_GUIDANCE.json")
     saved = {}
     for tag in TAGS:
         for row, rec in zip(evidence["rows"], records, strict=True):

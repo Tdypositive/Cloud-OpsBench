@@ -3,7 +3,7 @@ on:
   push:
     branches: [research/rca-cdea-discriminative-evidence]
     paths:
-      - 'research/rca_evidence/ROUND14_REGRESSION_PROTOCOL.md'
+      - 'research/rca_evidence/archive/native_pilots/ROUND14_REGRESSION_PROTOCOL.md'
       - '.github/workflows/rca-native-hard-pilot-14.yml'
       - '.github/workflows/rca-round14-preflight.yml'
       - 'research/rca_evidence/audits/live_progress.py'

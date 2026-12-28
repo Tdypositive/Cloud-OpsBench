@@ -23,7 +23,7 @@ CASES = list(SAMPLE.values())
 
 def panel(temp):
     _, records = stage(temp)
-    evidence = read(native.ROOT / "research/rca_evidence/STATE_GUIDANCE.json")
+    evidence = read(native.ROOT / "research/rca_evidence/experiments/results/STATE_GUIDANCE.json")
     saved, expected = {}, {}
     for index, case in SAMPLE.items():
         rec = records[index-1]

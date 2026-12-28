@@ -368,7 +368,7 @@ def grade(s,arm,correct,reference,legacy_sets):
 
 def report(strict,cohorts):
     from evaluation import load_ground_truth,prediction_scores
-    previous={r["trace"]:r for r in fixture.read(BASE/"LINKAGE112.json")["rows"]}
+    previous={r["trace"]:r for r in fixture.read(BASE/"experiments/results/LINKAGE112.json")["rows"]}
     rows=[]
     dep=Counter()
     for s in strict:
@@ -420,7 +420,7 @@ def report(strict,cohorts):
 
 def main():
     tok=tiktoken.get_encoding("cl100k_base")
-    refs=fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
+    refs=fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root=Path(tmp)
         _,records=stage(root)
@@ -453,7 +453,7 @@ def main():
             receipts=sha(encode([(s.trace,{arm:sorted(s.results[arm].items()) for arm in ARMS},
                                   s.dep,s.sdk) for s in strict]))
             cohorts=past(root,previous,rt,rules)
-        need(encode(base.report(data))==encode(fixture.read(BASE/"INHERITANCE109.json")),"Replay drift")
+        need(encode(base.report(data))==encode(fixture.read(BASE/"experiments/results/INHERITANCE109.json")),"Replay drift")
         output=report(strict,cohorts)
         # This post-hoc projection must reproduce every previously frozen policy result.
         initial=[dict(r,direct={k:v for k,v in r["direct"].items()

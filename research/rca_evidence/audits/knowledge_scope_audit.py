@@ -23,8 +23,8 @@ def missing_bundles(rule, vocabulary):
 
 
 def catalog(rt, rules):
-    data = json.loads((RESEARCH/"evidence_rules.json").read_text())["rules"]
-    tools = json.loads((RESEARCH/"tool_capabilities.json").read_text())
+    data = json.loads((RESEARCH/"configs/evidence_rules.json").read_text())["rules"]
+    tools = json.loads((RESEARCH/"configs/tool_capabilities.json").read_text())
     ids = {r["id"] for r in data}
     assert len(ids)==len(data) and ids
     vocab = {v for c in tools["checks"] for v in c["possible_outputs"]}

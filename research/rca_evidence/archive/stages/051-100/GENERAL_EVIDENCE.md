@@ -1,6 +1,6 @@
 # 第 97 阶段 · CDEA 推荐的检查，Agent 自己会查吗？
 
-[离线数据](../../../GENERAL_EVIDENCE.json) · [第 96 阶段](SERVICE_ADDRESS.md) · [GitHub 独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52126858028)
+[离线数据](../../../experiments/results/GENERAL_EVIDENCE.json) · [第 96 阶段](SERVICE_ADDRESS.md) · [GitHub 独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52126858028)
 
 **先保留通用的证据比较方法，暂不把本轮的推荐策略接入线上。** 在能选出唯一对象的 106 个时点中，历史 Agent 紧接着就查了同一对象的有 96 次。把时间拉长到第一次提交草稿，所有建议合起来也没多覆盖一个官方自动判定的里程碑。把一个有用的检查提前，与为 Agent 找到遗漏的证据，是两件不同的事。
 
@@ -90,6 +90,6 @@
 
 ## 复现
 
-在仓库根目录按[工作流](../../../../../.github/workflows/rca-event97-evidence.yml)安装依赖，运行 `bash research/rca_evidence/audits/verify97.sh`。见[专项测试](../../../audits/test_questions97.py)与[结果文件](../../../GENERAL_EVIDENCE.json)。GitHub Actions 通过了 1,369 项运行时回归和 30 项专项测试。种子 12 和 33 的输出各自与提交文件逐字节一致。复算验证计算可重复，不代表模型准确率提高。
+在仓库根目录按[工作流](../../../../../.github/workflows/rca-event97-evidence.yml)安装依赖，运行 `bash research/rca_evidence/audits/verify97.sh`。见[专项测试](../../../audits/test_questions97.py)与[结果文件](../../../experiments/results/GENERAL_EVIDENCE.json)。GitHub Actions 通过了 1,369 项运行时回归和 30 项专项测试。种子 12 和 33 的输出各自与提交文件逐字节一致。复算验证计算可重复，不代表模型准确率提高。
 
 未修改原始 Agent、Benchmark、官方评分器或在线算法，未新增付费模型请求，未取用新的独立验证案例。

@@ -48,7 +48,7 @@ def reconstruct(rec, root, entry, arm, answer):
 def collect():
     from score_gap101 import cases, read_artifact
     panel, bank, payloads = cases()
-    original = fixture.read(BASE/"GAP_PANEL_RESULTS.json")
+    original = fixture.read(BASE/"experiments/results/GAP_PANEL_RESULTS.json")
     replies, account = read_artifact(os.environ["EVENT_RUN"],os.environ["EVENT_PLAN"],bank,payloads)
     need(account==original["account"] and len(replies)==40, "Incomplete receipts")
     rows = []

@@ -48,7 +48,7 @@ def order(panel):
 
 
 def inputs(_=None):
-    panel = select(fixture.read(BASE/"STATE_GUIDANCE.json")["traces"])
+    panel = select(fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"])
     cache = {}
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root=Path(tmp)

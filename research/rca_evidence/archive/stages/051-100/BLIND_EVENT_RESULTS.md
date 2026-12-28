@@ -1,6 +1,6 @@
 # 第五十九阶段 · 较早事件对根因首选的影响
 
-2026-12-25 · [输入预检](BLIND_EVENT_PREVIEW.md) · [单批登记](BLIND_EVENT_BATCH.md) · [真实执行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51645376056) · [评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51757784435) · [敏感性复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51758010914) · [聚合数据](../../../BLIND_EVENT_RESULTS.json)
+2026-12-25 · [输入预检](BLIND_EVENT_PREVIEW.md) · [单批登记](BLIND_EVENT_BATCH.md) · [真实执行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51645376056) · [评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51757784435) · [敏感性复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51758010914) · [聚合数据](../../../experiments/results/BLIND_EVENT_RESULTS.json)
 
 ## 结论
 

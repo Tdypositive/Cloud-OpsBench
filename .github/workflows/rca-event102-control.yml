@@ -35,5 +35,5 @@ jobs:
           do
             python -B -c 'import block_models88,runpy,sys;runpy.run_module(sys.argv[1],run_name="__main__")' "$audit" > "$RUNNER_TEMP/$audit.json"
           done
-          cmp "$RUNNER_TEMP/symptom102.json" research/rca_evidence/SYMPTOM_HISTORY102.json
-          cmp "$RUNNER_TEMP/carry102.json" research/rca_evidence/SYMPTOM_CARRY102.json
+          cmp "$RUNNER_TEMP/symptom102.json" research/rca_evidence/experiments/results/SYMPTOM_HISTORY102.json
+          cmp "$RUNNER_TEMP/carry102.json" research/rca_evidence/experiments/results/SYMPTOM_CARRY102.json

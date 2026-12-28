@@ -238,7 +238,7 @@ def main():
         with engine(REPO) as rt, patch("native_treatment.engine", lambda root: nullcontext(rt)):
             rows = audit(records, root)
         frozen = digest(dump(rows))
-        source = Path(__file__).resolve().parents[1] / "PLACEMENT_SETS.json"
+        source = Path(__file__).resolve().parents[1] / "experiments/results/PLACEMENT_SETS.json"
         need(
             digest(source.read_text())
             == "2ad86680cc9a64923f825c2b7b8216f8dd676729d04f4b0ea7a3dfa39aeee101",

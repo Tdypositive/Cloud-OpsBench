@@ -101,7 +101,7 @@ def grade(session, event, panel):
 
 
 def main():
-    refs = fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
     sessions = []
     with TemporaryDirectory() as d:
         root = Path(d)
@@ -115,7 +115,7 @@ def main():
             rules = rt.component.load_rules()
             probes = [probe(s,rt,rules) for s in sessions]
     frozen = sha(encode([(data,case,reads,states,omitted) for data,case,_,reads,states,omitted in probes]))
-    history = fixture.read(BASE/"SYMPTOM_HISTORY102.json")["rows"]
+    history = fixture.read(BASE/"experiments/results/SYMPTOM_HISTORY102.json")["rows"]
     events = {(r["trace"],e["request"]):e for r in history for e in r["events"]}
     need(list(events)==[(r["trace"],r["request"]) for r,*_ in probes],"Offer drift")
     known = {r["group"] for r in history if any(e["outcome"]=="submit" for e in r["events"])}

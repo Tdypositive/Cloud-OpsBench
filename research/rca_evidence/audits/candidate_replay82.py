@@ -252,7 +252,7 @@ def main():
         report["first_submit_shifts"] = shifts
         if shifts:
             import gap_history81
-            previous = read(REPO/"research/rca_evidence/GAP_GUIDANCE_NATIVE.json")["history"]
+            previous = read(REPO/"research/rca_evidence/experiments/results/GAP_GUIDANCE_NATIVE.json")["history"]
             comparison = gap_history81.summarize(corrected, gap_history81.inspect(corrected))
             report["same_phase81_historical_aggregates"] = comparison == previous
     print(json.dumps(report, indent=2, sort_keys=True))

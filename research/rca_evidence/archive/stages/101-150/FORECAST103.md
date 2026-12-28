@@ -1,6 +1,6 @@
 # 103.3 · CDEA 能提前识别有价值的前置检查吗？
 
-[预先记录的方案](FORECAST103_PLAN.md) · [预测与分支结果](../../../FORECAST103.json) · [历史窗口对照](../../../FORECAST_PAIRS103.json) · [复算脚本](../../../audits/aggregate_forecast103.py)
+[预先记录的方案](FORECAST103_PLAN.md) · [预测与分支结果](../../../experiments/results/FORECAST103.json) · [历史窗口对照](../../../experiments/results/FORECAST_PAIRS103.json) · [复算脚本](../../../audits/aggregate_forecast103.py)
 
 **能预报一部分动作依赖，但本轮没有发现值得加入线上代码的新筛选条件。** 在这批开发轨迹中，已有 v3 建议分类完全复现了新原型的标记。保留原有排序、工具选择和停止行为。
 

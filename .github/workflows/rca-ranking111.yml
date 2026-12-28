@@ -31,5 +31,5 @@ jobs:
           set -euo pipefail
           p=research/rca_evidence
           PYTHONHASHSEED=731 python -B "$p/audits/ranking111.py" > "$RUNNER_TEMP/111.json"
-          cmp "$RUNNER_TEMP/111.json" "$p/RANKING111.json"
+          cmp "$RUNNER_TEMP/111.json" "$p/experiments/results/RANKING111.json"
           sha256sum "$RUNNER_TEMP/111.json"

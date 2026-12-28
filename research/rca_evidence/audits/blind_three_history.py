@@ -17,7 +17,7 @@ from blind_three_replay import freeze
 
 
 def verify_plan(plan):
-    path = Path(__file__).resolve().parents[1]/"THREE_ARM_FREEZE.json"
+    path = Path(__file__).resolve().parents[1]/"experiments/results/THREE_ARM_FREEZE.json"
     saved = json.loads(path.read_bytes())
     require(saved["plan"] == plan, "Frozen inputs, draft linkage or order changed")
 

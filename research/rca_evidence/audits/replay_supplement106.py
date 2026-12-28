@@ -131,7 +131,7 @@ def trial(rec, base, path, mode="normal", branch=None):
 
 def main():
     need(signature(fixture.execute).parameters["supplemental_checks"].default is False, "Default")
-    refs = fixture.read(REPO/"research/rca_evidence/STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(REPO/"research/rca_evidence/experiments/results/STATE_GUIDANCE.json")["traces"]
     counts, reasons, axes = Counter(), Counter(), Counter()
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root = Path(tmp)

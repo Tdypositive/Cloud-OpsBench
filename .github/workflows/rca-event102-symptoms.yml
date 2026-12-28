@@ -51,7 +51,7 @@ jobs:
           export PYTHONPATH="$PWD:$PYTHONPATH:$PWD/research/rca_evidence/audits"
           PYTHONHASHSEED=33 python -B -c 'import block_models88,runpy;runpy.run_module("symptom102",run_name="__main__")' > "$RUNNER_TEMP/recheck.json"
           python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["exact"],d["frozen"])' "$RUNNER_TEMP/recheck.json"
-          cmp "$RUNNER_TEMP/recheck.json" "$GITHUB_WORKSPACE/report/research/rca_evidence/SYMPTOM_HISTORY102.json"
+          cmp "$RUNNER_TEMP/recheck.json" "$GITHUB_WORKSPACE/report/research/rca_evidence/experiments/results/SYMPTOM_HISTORY102.json"
       - name: Fetch the encrypted bundle from the single release
         env:
           GH_TOKEN: ${{ github.token }}

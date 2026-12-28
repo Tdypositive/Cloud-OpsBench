@@ -1,6 +1,6 @@
 # 第 77 阶段 · 选症状后再展示一次证据，首选诊断有变化吗？
 
-2026-12-26 · 开发验证 · [冻结方案与历史轨迹](QUIET_CONTINUATION_PLAN.md) · [逐对结果](../../../QUIET_CONTINUATION.json)
+2026-12-26 · 开发验证 · [冻结方案与历史轨迹](QUIET_CONTINUATION_PLAN.md) · [逐对结果](../../../experiments/results/QUIET_CONTINUATION.json)
 
 **同一历史下，保留证据前后均为 3/4 有效首选正确。** 每组剩下的 1 条都给出了首选正确的完整 JSON，却缺少原生提交动作。按内容单独检查，两组都是 4/4，已没有可纠正的错误首选。这个子集无法判断跨轮保留能否挽救错误诊断。保留实验开关，默认关闭。
 
@@ -44,7 +44,7 @@ A 采用原文。B 在第 4 步只展示一次证据，随后让原始 Agent 自
 
 本批是冻结历史下的一步真实决策，在线开关另做离线验证。回放原生入口时，当前版本为问题中的命名空间增加了一对反引号。仅在比对时对齐这两个字符，未改动付费输入。两边均关闭额外格式提醒。回放工具只在本地快照上读取历史数据，不执行第 5 步的新动作。该验证不能替代新开关的端到端模型实验。
 
-[续跑生成器](../../../audits/quiet_continuation.py) · [评分代码](../../../audits/quiet_continuation_score.py) · [原生入口回放](../../../audits/quiet_retention_replay.py) · [逐对结果与账本](../../../QUIET_CONTINUATION.json)
+[续跑生成器](../../../audits/quiet_continuation.py) · [评分代码](../../../audits/quiet_continuation_score.py) · [原生入口回放](../../../audits/quiet_retention_replay.py) · [逐对结果与账本](../../../experiments/results/QUIET_CONTINUATION.json)
 
 36 项测试通过。原生入口用 5 条真实 B 回复分别打开、关闭开关回放，10 条路径在上述问题格式对齐后，第 4、5 步均与冻结预期一致。4 条成功选择症状的路径各多保留一次，1 条无效动作没有追加。另在本地对 5 条历史分别模拟合法选择和格式错误，开关各跑一次，20 项均符合预期。
 

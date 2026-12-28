@@ -7,6 +7,6 @@ trap 'rm -rf "$tmp"' EXIT
 python -c 'import block_models88,unittest;unittest.main(module=None)' test_questions97 test_address96 test_integrated93 test_cdea_gap_guidance
 for seed in 12 33; do
   PYTHONHASHSEED=$seed python -c 'import block_models88,runpy;runpy.run_module("replay97",run_name="__main__")' > "$tmp/results.json"
-  cmp "$p/GENERAL_EVIDENCE.json" "$tmp/results.json"
+  cmp "$p/experiments/results/GENERAL_EVIDENCE.json" "$tmp/results.json"
   echo "Reproduced phase 97 including historical choices and process checks, seed $seed"
 done

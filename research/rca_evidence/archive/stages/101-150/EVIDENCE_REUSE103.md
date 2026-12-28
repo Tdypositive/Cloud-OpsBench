@@ -1,6 +1,6 @@
 # 第 103.1–103.2 阶段 · 已有证据能否复用，第一步补查有什么用？
 
-[上一阶段](SYMPTOM_TRANSITIONS.md) · [逐步结果](../../../EVIDENCE_REUSE103.json) · [删除对照](../../../DEPENDENCY103.json) · [研究路线](../../../RESEARCH_ROADMAP.md)
+[上一阶段](SYMPTOM_TRANSITIONS.md) · [逐步结果](../../../experiments/results/EVIDENCE_REUSE103.json) · [删除对照](../../../experiments/results/DEPENDENCY103.json) · [研究路线](../../../RESEARCH_ROADMAP.md)
 
 **建议保留按问题复用证据的方向，暂不据此取消线上查询。** 6 条服务影响建议中，只有一条有明确的目标后端空表记录。另一条只有指向服务地址的连接失败，后端是否为空仍未查明。对 20 条提交路径模拟沿建议继续查，8 条到第二步才新增正确对象与机制的联合支持。第一步没有新增里程碑不足以判定它没有价值。
 

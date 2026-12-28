@@ -26,5 +26,5 @@ jobs:
       - name: Bind historical tool prefixes and evaluate only development rows
         run: |
           python -B research/rca_evidence/audits/replay_creation86.py > "$RUNNER_TEMP/creation.json"
-          diff -u research/rca_evidence/CREATION_RIVALS.json "$RUNNER_TEMP/creation.json"
+          diff -u research/rca_evidence/experiments/results/CREATION_RIVALS.json "$RUNNER_TEMP/creation.json"
           echo "Reproduced admission comparisons and paired process scores."

@@ -76,7 +76,7 @@ def summarize(rows,mode):
 
 def score(records,frozen,runs):
     from evaluation import load_ground_truth,load_process_annotation,prediction_scores
-    saved=(HERE/"EVIDENCE_REPLAY.json").read_bytes()
+    saved=(HERE/"experiments/results/EVIDENCE_REPLAY.json").read_bytes()
     need(digest(saved.decode())==LOCK88,"Reference changed")
     ref=json.loads(saved)
     rows=[]

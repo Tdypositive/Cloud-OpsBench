@@ -68,7 +68,7 @@ def main():
                                  for v in labels.values()), "Missing label")
     def judge(c, p):
         return bool(prediction_scores([p], labels[c])["JRA"])
-    prior = json.loads((Path(__file__).resolve().parents[1]/"THREE_ARM_FREEZE.json").read_bytes())
+    prior = json.loads((Path(__file__).resolve().parents[1]/"experiments/results/THREE_ARM_FREEZE.json").read_bytes())
     need(prior["headroom"] == headroom(rows, judge), "Frozen ceiling drift")
     for name, value in partial(slots, replies, judge).items():
         print("AUDIT66", name, dump(value))

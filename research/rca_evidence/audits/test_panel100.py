@@ -9,7 +9,7 @@ from branch_ledger import Denied
 
 class RegisteredPanel(unittest.TestCase):
     def setUp(self):
-        self.rows=json.loads((BASE/"STATE_GUIDANCE.json").read_text())["traces"]
+        self.rows=json.loads((BASE/"experiments/results/STATE_GUIDANCE.json").read_text())["traces"]
         self.panel=select(self.rows)
 
     def test_assignment_and_reversal(self):

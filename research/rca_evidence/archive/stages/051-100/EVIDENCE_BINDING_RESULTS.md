@@ -1,6 +1,6 @@
 # 第六十四阶段 · 证据能否回答原定检查问题
 
-2026-12-25 · [事前方案](EVIDENCE_BINDING_PLAN.md) · [主回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51794287774) · [聚合结果](../../../EVIDENCE_BINDING_RESULTS.json)
+2026-12-25 · [事前方案](EVIDENCE_BINDING_PLAN.md) · [主回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51794287774) · [聚合结果](../../../experiments/results/EVIDENCE_BINDING_RESULTS.json)
 
 ## 研究决定
 

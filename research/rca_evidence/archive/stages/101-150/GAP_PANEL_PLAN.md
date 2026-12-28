@@ -1,6 +1,6 @@
 # 第 101.4 阶段 · 相同建议下，解释检查价值能否改变决策？
 
-[首批结果](GAP_PANEL_RESULTS.md) · [第 101 阶段](GAP_DECISION_PLAN.md) · [固定输入](../../../audits/gap_panel101.py) · [离线配对](../../../GAP_PAIRS101.json)
+[首批结果](GAP_PANEL_RESULTS.md) · [第 101 阶段](GAP_DECISION_PLAN.md) · [固定输入](../../../audits/gap_panel101.py) · [离线配对](../../../experiments/results/GAP_PAIRS101.json)
 
 开发集探索。已取得首批单独授权。仅在复算、加密登记及分支账本预检通过后执行。此文件不启动付费任务。不能借用 100.2 或 100.3 的额度。
 

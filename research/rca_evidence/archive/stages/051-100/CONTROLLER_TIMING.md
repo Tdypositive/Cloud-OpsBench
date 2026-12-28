@@ -1,6 +1,6 @@
 # 第 87 阶段 · 何时建议检查工作负载副本？
 
-2026-12-27 · [上一阶段](CREATION_RIVALS.md) · [匿名数据](../../../CONTROLLER_TIMING.json) · [离线回放](../../../audits/controller87.py) · [测试](../../../audits/test_controller87.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51995044127)
+2026-12-27 · [上一阶段](CREATION_RIVALS.md) · [匿名数据](../../../experiments/results/CONTROLLER_TIMING.json) · [离线回放](../../../audits/controller87.py) · [测试](../../../audits/test_controller87.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51995044127)
 
 **现有证据支持提醒 Agent 核对副本覆盖范围。三种时机均有打断正确调查的风险，暂不启用自动补查。** 在 5 条配额错例上，等到告警明确为空仍能通过脚本取得 5 份配额拒绝证据。等到应用报错能保护部分日志证据，但漏掉 1 条错例，还会挤掉连通性和配置核验。没有生成新回答。
 

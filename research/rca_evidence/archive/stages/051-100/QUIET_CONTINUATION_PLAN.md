@@ -28,7 +28,7 @@
 
 原生 [ContextBuilder](../../../../../agents/cloudops_skill_agent/harness/context.py) 按步骤重新构建历史，只保留模型说明、动作及参数、观测和错误。CDEA 额外提供的段落属于上一次请求，没有单独进入原生历史。第 2 对 A 的对象正确，错误出在机制排序，正确联合候选位列第二。B 的复述提供了证据传递的例子，但它当步还未提交答案。第 13 对进入错误反馈分支，需要与选症状分开分析。
 
-[两次回放的结构化记录](../../../QUIET_CONTINUATION_REPLAY.json)在上述字段和输入摘要上完全一致。[第二次回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51934560379)通过 26 项测试。两次回放合计新增模型调用 0 次。
+[两次回放的结构化记录](../../../experiments/results/QUIET_CONTINUATION_REPLAY.json)在上述字段和输入摘要上完全一致。[第二次回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51934560379)通过 26 项测试。两次回放合计新增模型调用 0 次。
 
 ## 判读与执行边界
 

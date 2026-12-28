@@ -110,10 +110,10 @@ def run(rec, rt, rules):
 
 def score(records, past, frozen):
     from evaluation import load_ground_truth, load_process_annotation, prediction_scores
-    raw = (previous.replay89.HERE/"PLACEMENT_NOTICE.json").read_text()
+    raw = (previous.replay89.HERE/"experiments/results/PLACEMENT_NOTICE.json").read_text()
     need(digest(raw)==LOCK,"Historical panel changed")
     ref = json.loads(raw)
-    data = (previous.replay89.HERE/"PLACEMENT_GAPS.json").read_text()
+    data = (previous.replay89.HERE/"experiments/results/PLACEMENT_GAPS.json").read_text()
     need(digest(data)==previous.LOCK,"Historical score reference changed")
     control = json.loads(data)
     rows = []

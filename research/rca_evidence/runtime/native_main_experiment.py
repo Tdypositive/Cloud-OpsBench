@@ -30,7 +30,7 @@ ARMS=("native_baseline","native_cdea","native_asrs","native_cdea_asrs")
 FLAGS=dict(zip(ARMS,((False,False),(True,False),(False,True),(True,True))))
 CONTRASTS=((ARMS[0],ARMS[1]),(ARMS[0],ARMS[2]),(ARMS[0],ARMS[3]),
            (ARMS[1],ARMS[3]),(ARMS[2],ARMS[3]))
-PROTOCOL=ROOT/"research/rca_evidence/MAIN_EXPERIMENT_PROTOCOL.md"
+PROTOCOL=ROOT/"research/rca_evidence/archive/native_pilots/MAIN_EXPERIMENT_PROTOCOL.md"
 
 
 def digest(value):

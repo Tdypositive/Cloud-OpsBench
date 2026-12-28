@@ -1,6 +1,6 @@
 # 第 75 阶段 · 静默 CDEA 的真实配对实验
 
-2026-12-26 · [第 74 阶段](PREFIX_HANDOFF.md) · [本轮数据](../../../QUIET_PLACEMENT.json) · [冻结代码](https://github.com/Tdypositive/Cloud-OpsBench/commit/02b2768a3ef6b02107e584f923de87dcc549377f) · [真实运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51922232598) · [独立评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51923407197)
+2026-12-26 · [第 74 阶段](PREFIX_HANDOFF.md) · [本轮数据](../../../experiments/results/QUIET_PLACEMENT.json) · [冻结代码](https://github.com/Tdypositive/Cloud-OpsBench/commit/02b2768a3ef6b02107e584f923de87dcc549377f) · [真实运行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51922232598) · [独立评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51923407197)
 
 **两组首选联合准确率均为 4/4。静默 CDEA 按预期只在两例交付了节点变化证据，额外读取 4 次，未观察到准确率增益。保留为可选实验模式，暂不替换默认策略。**
 

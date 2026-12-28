@@ -63,7 +63,7 @@ def score(raw, prior):
 
 def audit():
     # Select the entire previously audited cohort before reading support or gains.
-    historical = fixture.read(BASE/"SYMPTOM_HISTORY102.json")["rows"]
+    historical = fixture.read(BASE/"experiments/results/SYMPTOM_HISTORY102.json")["rows"]
     indices = [r["trace"] for r in historical if any(e["outcome"]=="submit" for e in r["events"])]
     need(len(indices)==20, "Incomplete panel")
     with TemporaryDirectory() as d:
@@ -72,7 +72,7 @@ def audit():
             rules = rt.component.load_rules()
             frozen = [reconstruct(records[i-1], i, rt, rules) for i in indices]
     digest = sha(encode(frozen))
-    prior = fixture.read(BASE/"EVIDENCE_REUSE103.json")["rows"]
+    prior = fixture.read(BASE/"experiments/results/EVIDENCE_REUSE103.json")["rows"]
     return dict(frozen=digest,rows=[score(r,p) for r,p in zip(frozen,prior,strict=True)])
 
 

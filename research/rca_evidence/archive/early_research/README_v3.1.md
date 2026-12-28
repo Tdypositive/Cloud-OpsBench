@@ -11,7 +11,7 @@
 | [RESEARCH_PLAN_v3.1.md](RESEARCH_PLAN_v3.1.md) | 当前方案、研究问题、CDEA、ASRS、双诊断范围和未来正式实验条件 |
 | [runtime/](../../runtime/) | 启动入口、CDEA 选查实现、ASRS 路由、证据账本和模型适配 |
 | [pilots/](../../pilots/) | 实验协议和结果、历史来源索引、可恢复的完整归档 |
-| [故障知识](../../evidence_rules.json) · [工具能力](../../tool_capabilities.json) | 既有规则草案和工具元数据。实际程序核验覆盖随各实验登记 |
+| [故障知识](../../configs/evidence_rules.json) · [工具能力](../../configs/tool_capabilities.json) | 既有规则草案和工具元数据。实际程序核验覆盖随各实验登记 |
 
 ### 运行与复现
 

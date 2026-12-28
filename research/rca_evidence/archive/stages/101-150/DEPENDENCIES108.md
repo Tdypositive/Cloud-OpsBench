@@ -1,6 +1,6 @@
 # CDEA-03.3.1 · 哪些前置查询可以提前识别？
 
-[研究清单](../../../RESEARCH_ROADMAP.md) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52303713049) · [依赖识别代码](../../../audits/dependencies108.py) · [测试](../../../audits/test_dependencies108.py) · [参数依赖明细](../../../IDENTITY108.json) · [证据组合明细](../../../COMBINATION108.json)
+[研究清单](../../../RESEARCH_ROADMAP.md) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52303713049) · [依赖识别代码](../../../audits/dependencies108.py) · [测试](../../../audits/test_dependencies108.py) · [参数依赖明细](../../../experiments/results/IDENTITY108.json) · [证据组合明细](../../../experiments/results/COMBINATION108.json)
 
 **可以在执行前发现一部分依赖，但不能仅凭存在依赖决定是否补查。** 在固定原动作的 136 条开发轨迹中，标记覆盖了此前全部 46 条延迟新增正确支持的轨迹，涉及 34 个案例。另有 26 条也被标记。标记范围与“存在对象归属补查”逐轨迹一致，未证明能节省查询或提高诊断准确率。
 

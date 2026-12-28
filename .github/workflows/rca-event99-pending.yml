@@ -4,7 +4,7 @@ on:
     branches: [research/rca-selective-intervention-2026-12-17]
     paths:
       - '.github/workflows/rca-event99-pending.yml'
-      - 'research/rca_evidence/PENDING_CHECKS.json'
+      - 'research/rca_evidence/experiments/results/PENDING_CHECKS.json'
       - 'research/rca_evidence/audits/*99.py'
       - 'research/rca_evidence/audits/verify99.sh'
 permissions:

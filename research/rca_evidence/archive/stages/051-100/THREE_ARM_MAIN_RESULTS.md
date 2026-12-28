@@ -1,6 +1,6 @@
 # 第六十六阶段 · 三组主实验中断与已结算结果
 
-2026-12-25 · [事前协议](THREE_ARM_PROTOCOL.md) · [冻结输入](../../../THREE_ARM_FREEZE.json) · [真实执行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51799132983) · [回执核验及评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51804036211) · [数据](../../../THREE_ARM_MAIN_RESULTS.json)
+2026-12-25 · [事前协议](THREE_ARM_PROTOCOL.md) · [冻结输入](../../../experiments/results/THREE_ARM_FREEZE.json) · [真实执行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51799132983) · [回执核验及评分](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51804036211) · [数据](../../../experiments/results/THREE_ARM_MAIN_RESULTS.json)
 
 ## 结论和边界
 

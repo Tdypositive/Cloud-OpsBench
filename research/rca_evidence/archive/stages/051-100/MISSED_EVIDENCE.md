@@ -1,6 +1,6 @@
 # 第 98 阶段 · 调查快结束时，CDEA 还能补到什么？
 
-[第 97 阶段](GENERAL_EVIDENCE.md) · [复算数据](../../../MISSED_EVIDENCE.json) · [回放代码](../../../audits/replay98.py) · [GitHub Actions](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52130271005)
+[第 97 阶段](GENERAL_EVIDENCE.md) · [复算数据](../../../experiments/results/MISSED_EVIDENCE.json) · [回放代码](../../../audits/replay98.py) · [GitHub Actions](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52130271005)
 
 **最值得继续验证的做法，是在最后一次查询没拿到可用信息时，重新检查之前未执行的建议是否仍有用。** 5 条符合条件的历史路径里，4 条原本首选答错。沿着重新核对过的建议最多查三步，其中 3 条拿到了支持正确对象与机制的证据。它们全是准入故障。没有让模型重新回答，不能算作纠正了 3 条。
 
@@ -91,6 +91,6 @@
 ## 6. 复现与数据口径
 
 - 在仓库根目录按[离线工作流](../../../../../.github/workflows/rca-event98-missed.yml)安装依赖，执行 `bash research/rca_evidence/audits/verify98.sh`。[专项测试](../../../audits/test_opportunities98.py)覆盖过期建议、来源失效、跨范围、同名异类、重复查询和目标歧义。
-- [数据](../../../MISSED_EVIDENCE.json)中的 trace 对齐第 97 阶段历史编号，case_group 用同案例首次出现的轨迹编号去重。route 记录每一步的工具类别、目的和累积结果。links 中 null 表示无可用回执，0 表示有回执但没有新增里程碑。matched 是同对象具有多个工具选项的子集，recovered 是两种恢复路径的合计，不能与其子组合计相加。
+- [数据](../../../experiments/results/MISSED_EVIDENCE.json)中的 trace 对齐第 97 阶段历史编号，case_group 用同案例首次出现的轨迹编号去重。route 记录每一步的工具类别、目的和累积结果。links 中 null 表示无可用回执，0 表示有回执但没有新增里程碑。matched 是同对象具有多个工具选项的子集，recovered 是两种恢复路径的合计，不能与其子组合计相加。
 - 记录整理使用历史实验身份、首稿位置和快照注册工具。查询选择函数不接收首稿答案和评分。汇总所有候选、建议路径、账本候选及关联查询的摘要后再对照评分。历史选择来自混合实验，线上是否展示、Agent 是否采纳以及实际成本都不能由此确定。总共 106 次建议路径上的模拟读取，有 1 次返回未通过可用性检查，计入查询次数并停止该路径。
 - GitHub Actions 已通过 1,369 项运行时回归和 38 项专项测试。种子 12 和 33 各自与提交数据逐字节相同。本轮未修改原始 Agent、Benchmark、官方评分器、在线 CDEA 或 ASRS，付费模型请求为零。

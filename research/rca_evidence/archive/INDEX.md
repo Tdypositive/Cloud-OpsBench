@@ -11,18 +11,20 @@
 | 按实验版本 | [早期方案](early_research/) · [真实模型试点与协议](native_pilots/) · [旧版研究方案](early_research/RESEARCH_PLAN_v3.1.md) · [预实验清单](../pilots/README.md) |
 | 按复现要求 | [历史执行协议](native_pilots/LIVE_EXPERIMENT_PROTOCOL.md) · [旧原型清理记录](early_research/CLEANUP.md) · [原始轨迹保留要求](early_research/RAW_TRACE_RETENTION.md) |
 
+[实验数据与复算入口](../experiments/README.md) · [已归档的批次授权](authorizations/) · [语义试点协议](native_pilots/semantic_pilot_protocol.json)
+
 ## 文档索引
 
 | 研究问题 | 计划与证据 |
 | --- | --- |
-| 模型实际执行的动作有多少能提前生成 | [03.5.1–2 来源与历史行为](CDEA_VALIDATION.md#cdea-0351-与-0352-动作来源和历史模型行为) · [逐轨迹统计](../GENERATION114.json) |
-| 节点检查如何交付给模型 | [03.4.1 生成与交付](CDEA_VALIDATION.md#cdea-0341-节点检查的生成与交付) · [回放统计](../NODE_PREFIX113.json) |
-| 机制证据与因果关联还缺什么 | [03.4 机制与关联](CDEA_VALIDATION.md#cdea-034-机制与关联证据核查) · [核查统计](../LINKAGE112.json) |
-| 动态排序能否改变选择，未决缺口是否有可排的动作 | [CDEA-03.3.5 动态排序复核](stages/101-150/RANKING111.md) · [分组与逐轨迹统计](../RANKING111.json) |
-| 单次补查能否区分共同获支持的机制 | [CDEA-03.3.3 竞争解释与独立分支](stages/101-150/DISCRIMINATION110.md) · [位置与逐轨迹统计](../DISCRIMINATION110.json) |
-| 继承优先级能否改变下一步选择 | [CDEA-03.3.2 固定候选集对照](stages/101-150/INHERITANCE109.md) · [候选与并列统计](../INHERITANCE109.json) |
-| 哪些前置查询能提前识别，互补证据是否有顺序要求 | [CDEA-03.3.1 参数依赖与证据组合](stages/101-150/DEPENDENCIES108.md) · [参数来源复核](../IDENTITY108.json) · [组合与删除实验](../COMBINATION108.json) |
-| 当步没变的判断会在以后改变吗 | [CDEA-03.2 选择性补查与延迟收益](stages/101-150/SELECTIVE107.md) · [固定动作逐轨迹结果](../FIXED107.json) |
+| 模型实际执行的动作有多少能提前生成 | [03.5.1–2 来源与历史行为](CDEA_VALIDATION.md#cdea-0351-与-0352-动作来源和历史模型行为) · [逐轨迹统计](../experiments/results/GENERATION114.json) |
+| 节点检查如何交付给模型 | [03.4.1 生成与交付](CDEA_VALIDATION.md#cdea-0341-节点检查的生成与交付) · [回放统计](../experiments/results/NODE_PREFIX113.json) |
+| 机制证据与因果关联还缺什么 | [03.4 机制与关联](CDEA_VALIDATION.md#cdea-034-机制与关联证据核查) · [核查统计](../experiments/results/LINKAGE112.json) |
+| 动态排序能否改变选择，未决缺口是否有可排的动作 | [CDEA-03.3.5 动态排序复核](stages/101-150/RANKING111.md) · [分组与逐轨迹统计](../experiments/results/RANKING111.json) |
+| 单次补查能否区分共同获支持的机制 | [CDEA-03.3.3 竞争解释与独立分支](stages/101-150/DISCRIMINATION110.md) · [位置与逐轨迹统计](../experiments/results/DISCRIMINATION110.json) |
+| 继承优先级能否改变下一步选择 | [CDEA-03.3.2 固定候选集对照](stages/101-150/INHERITANCE109.md) · [候选与并列统计](../experiments/results/INHERITANCE109.json) |
+| 哪些前置查询能提前识别，互补证据是否有顺序要求 | [CDEA-03.3.1 参数依赖与证据组合](stages/101-150/DEPENDENCIES108.md) · [参数来源复核](../experiments/results/IDENTITY108.json) · [组合与删除实验](../experiments/results/COMBINATION108.json) |
+| 当步没变的判断会在以后改变吗 | [CDEA-03.2 选择性补查与延迟收益](stages/101-150/SELECTIVE107.md) · [固定动作逐轨迹结果](../experiments/results/FIXED107.json) |
 | 前置动作是否有用，已有观测能否复用 | [103.1–2 复用与依赖](stages/101-150/EVIDENCE_REUSE103.md) · [103.3 计划](stages/101-150/FORECAST103_PLAN.md) · [离线结果](stages/101-150/FORECAST103.md) |
 | 选择症状后丢失了哪些提示 | [102 真实回执与离线对照](stages/101-150/SYMPTOM_TRANSITIONS.md) |
 | 缺口管理、动作排序与提示分别验证了什么 | [101 计划](stages/101-150/GAP_DECISION_PLAN.md) · [离线结果](stages/101-150/GAP_DECISION_RESULTS.md) · [101.4 计划](stages/101-150/GAP_PANEL_PLAN.md) · [真实单步结果](stages/101-150/GAP_PANEL_RESULTS.md) |
@@ -36,7 +38,7 @@
 - 哪些检查 Agent 自己就会做，怎样避免不断加规则　[第九十七阶段](stages/051-100/GENERAL_EVIDENCE.md)
 - 服务 6 如何复用已有配置，区分 DNS 报错与下游端口差异　[第九十六阶段](stages/051-100/SERVICE_ADDRESS.md)
 - [95 判定边界](../ALGORITHM_DESIGN.md) · [94 配对计划](stages/051-100/INTEGRATED_NATIVE_PLAN.md) · [94 真实诊断](stages/051-100/INTEGRATED_NATIVE.md) · [93 集成回放](stages/051-100/INTEGRATED_GUIDANCE.md)
-- [92 约束重叠数据](../PLACEMENT_SETS.json) · [91 提示交付](stages/051-100/PLACEMENT_NOTICE.md) · [90 竞争证据](stages/051-100/PLACEMENT_GAPS.md) · [89 竞争解释](stages/051-100/EVIDENCE_CONTRAST.md)
+- [92 约束重叠数据](../experiments/results/PLACEMENT_SETS.json) · [91 提示交付](stages/051-100/PLACEMENT_NOTICE.md) · [90 竞争证据](stages/051-100/PLACEMENT_GAPS.md) · [89 竞争解释](stages/051-100/EVIDENCE_CONTRAST.md)
 - [88 追加补查](stages/051-100/EVIDENCE_REPLAY.md) · [87 副本查询](stages/051-100/CONTROLLER_TIMING.md) · [86 创建失败](stages/051-100/CREATION_RIVALS.md) · [85 提示价值](stages/051-100/SUGGESTION_PURPOSE.md)
 - [84 调度来源](stages/051-100/PLACEMENT_SOURCES.md) · [83 节点事件](stages/051-100/PLACEMENT_CONTRAST.md) · [82 候选交付](stages/051-100/CANDIDATE_CONTEXT.md) · [81 计划](stages/051-100/GAP_GUIDANCE_NATIVE_PLAN.md) · [81 结果](stages/051-100/GAP_GUIDANCE_NATIVE.md)
 

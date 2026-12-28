@@ -1,6 +1,6 @@
 # 第 76 阶段 · 同一份提交前历史，新增调度证据能否纠错
 
-2026-12-26 · [实验方案](QUIET_DECISION_PLAN.md) · [脱敏结果](../../../QUIET_DECISION.json) · [第 75 阶段](QUIET_PLACEMENT.md)
+2026-12-26 · [实验方案](QUIET_DECISION_PLAN.md) · [脱敏结果](../../../experiments/results/QUIET_DECISION.json) · [第 75 阶段](QUIET_PLACEMENT.md)
 
 **观察到当步正确提交从 6/13 增至 8/13。没有观察到错误提交直接变为正确提交。** 两个新增正确提交对应原文组的两份无效回答。原文组唯一明确答错的那条，在补充证据后选择先调查，后续结果未知。本轮只问一次下一动作，未改变默认算法。
 

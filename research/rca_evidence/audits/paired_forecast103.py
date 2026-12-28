@@ -12,7 +12,7 @@ from dependency103 import replay
 def collect():
     sessions, controls = [], []
     base = f.play
-    refs = f.fixture.read(f.BASE/"STATE_GUIDANCE.json")["traces"]
+    refs = f.fixture.read(f.BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
     with TemporaryDirectory() as d:
         root = Path(d)
         _, records = f.stage(root)
@@ -52,9 +52,9 @@ def collect():
 
 def main():
     digest,frozen,probes,controls,trials = collect()
-    archived = f.fixture.read(f.BASE/"FORECAST103.json")
+    archived = f.fixture.read(f.BASE/"experiments/results/FORECAST103.json")
     f.need((digest,frozen)==(archived["predictions"],archived["frozen"]), "Reproduction drift")
-    old = f.fixture.read(f.BASE/"MISSED_EVIDENCE.json")["rows"]
+    old = f.fixture.read(f.BASE/"experiments/results/MISSED_EVIDENCE.json")["rows"]
     from evaluation import (agent_trajectory, evaluate_trajectory, load_ground_truth,
                             load_process_annotation, prediction_scores)
     rows = []

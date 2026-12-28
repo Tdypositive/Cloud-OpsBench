@@ -1,6 +1,6 @@
 # 第六十九阶段 · C 组超时与同文复测
 
-2026-12-26 · [三组原协议](THREE_ARM_PROTOCOL.md) · [两次中断和诊断结果](THREE_ARM_CONTINUATION.md) · [汇总与复现索引](../../../THREE_ARM_LATENCY.json)
+2026-12-26 · [三组原协议](THREE_ARM_PROTOCOL.md) · [两次中断和诊断结果](THREE_ARM_CONTINUATION.md) · [汇总与复现索引](../../../experiments/results/THREE_ARM_LATENCY.json)
 
 **C 组已完成的请求耗时较长，新增输出用量主要计入推理。两次超时都没有可核验的用量，无法确定其具体原因。** 第 69 阶段仅复算第 59、60、66、68 阶段的加密归档和不可变账本历史，没有新增模型调用，没有补写回答或更改计分。以下分析是在看到中断后提出的，只用于开发排查。
 

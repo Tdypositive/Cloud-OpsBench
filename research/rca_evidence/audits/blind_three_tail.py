@@ -34,7 +34,7 @@ def verify(archive):
     slots, bank, reqs = original(archive)
     act, doc, balance = ledger()
     check_history(doc["events"])
-    ref = json.loads((HOME/"THREE_ARM_CONTINUATION.json").read_bytes())
+    ref = json.loads((HOME/"experiments/results/THREE_ARM_CONTINUATION.json").read_bytes())
     for phase, part, name in ((66, slots, "prior"), (68, slots[13:], "suffix")):
         _, stats = read_batch(archive.parent, act, doc, part, phase)
         need(stats == ref["results"]["accounting"][name], "Unexpected history")

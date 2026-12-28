@@ -84,7 +84,7 @@ def freeze(cohort_path,plan_path,out):
     assert p["shared_output_protocol"] is True and p["seed"]==SEED
     assert p["settings"]=={"tools":200,"models":200,"diagnostic_tokens":4096,"review_tokens":4096}
     assert tuple(p["arms"])==ARMS and p["automatic_retries"]==0 and p["provider_timeout_seconds"]==60
-    protocol=ROOT/"research/rca_evidence/ROUND16_DEVELOPMENT_PROTOCOL.md"
+    protocol=ROOT/"research/rca_evidence/archive/native_pilots/ROUND16_DEVELOPMENT_PROTOCOL.md"
     body={"schema":1,"purpose":"hard_development_not_confirmatory","plan_id":p["plan_id"],
         "revision":p["code_revision"],"cohort_sha256":p["cohort_sha256"],
         "protocol_sha256":sha256(protocol.read_bytes()).hexdigest(),

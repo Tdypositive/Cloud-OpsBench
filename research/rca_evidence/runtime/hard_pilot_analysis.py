@@ -14,7 +14,7 @@ import os
 from native_main_experiment import ROOT,ARMS,CONTRASTS,FLAGS,digest,verify_plan,envelope,read
 from native_independent_evidence import RUBRIC,CONDITIONS,VERDICTS,observations
 
-PROTOCOL=ROOT/"research/rca_evidence/HARD_DEVELOPMENT_PROTOCOL.md"
+PROTOCOL=ROOT/"research/rca_evidence/archive/native_pilots/HARD_DEVELOPMENT_PROTOCOL.md"
 SEED=20261209
 RESAMPLES=10000
 PROCESS=("MC","EOC","ECR","EE")

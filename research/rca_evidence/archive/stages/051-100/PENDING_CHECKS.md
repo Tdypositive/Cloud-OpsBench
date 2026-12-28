@@ -1,6 +1,6 @@
 # 第 99 阶段 · CDEA 什么时候值得再提醒一次？
 
-[第 98 阶段](MISSED_EVIDENCE.md) · [逐条数据](../../../PENDING_CHECKS.json) · [提醒原型](../../../audits/remind99.py) · [对照回放](../../../audits/replay99.py)
+[第 98 阶段](MISSED_EVIDENCE.md) · [逐条数据](../../../experiments/results/PENDING_CHECKS.json) · [提醒原型](../../../audits/remind99.py) · [对照回放](../../../audits/replay99.py)
 
 **是否值得再提醒，取决于它能不能改变 Agent 的选择。** 在 16 条触发主要策略的历史路径里，第一次就照建议查，和等到再次提醒才查，后续工具序列完全相同。模拟采纳能补到部分准入证据，但没有验证重复提醒能提高采纳率或首选准确率。
 

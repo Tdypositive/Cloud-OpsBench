@@ -34,6 +34,6 @@ jobs:
         run: |
           set -euo pipefail
           PYTHONHASHSEED=12 python -B -c 'import block_models88,runpy;runpy.run_module("replay101",run_name="__main__")' > "$RUNNER_TEMP/pairs.json"
-          cmp "$RUNNER_TEMP/pairs.json" research/rca_evidence/GAP_PAIRS101.json
+          cmp "$RUNNER_TEMP/pairs.json" research/rca_evidence/experiments/results/GAP_PAIRS101.json
       - name: Rebuild ordered panel without provider access
         run: python -B -c 'import block_models88,runpy;runpy.run_module("gap_panel101",run_name="__main__")'

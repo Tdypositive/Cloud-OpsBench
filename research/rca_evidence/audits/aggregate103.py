@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def read(name):
-    return json.loads((ROOT / (name + ".json")).read_text())
+    return json.loads((ROOT / "experiments/results" / (name + ".json")).read_text())
 
 
 def check(condition):
@@ -54,7 +54,7 @@ def main():
                                                 for r in rows if r["projection"]))
 
 
-    deletion = ROOT / "DEPENDENCY103.json"
+    deletion = ROOT / "experiments/results/DEPENDENCY103.json"
     if deletion.exists():
         comparisons = Counter()
         for r, d in zip(rows, read("DEPENDENCY103")["rows"], strict=True):

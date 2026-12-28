@@ -1,12 +1,12 @@
 # CDEA-03.3.3 · 补齐机制证据后，能否区分根因？
 
-[任务清单](../../../RESEARCH_ROADMAP.md) · [候选与检查](../../../audits/competition110.py) · [独立回放](../../../audits/discrimination110.py) · [测试](../../../audits/test_discrimination110.py) · [汇总与逐轨迹统计](../../../DISCRIMINATION110.json) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52311973928)
+[任务清单](../../../RESEARCH_ROADMAP.md) · [候选与检查](../../../audits/competition110.py) · [独立回放](../../../audits/discrimination110.py) · [测试](../../../audits/test_discrimination110.py) · [汇总与逐轨迹统计](../../../experiments/results/DISCRIMINATION110.json) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52311973928)
 
 **保留并列时静默的默认行为。** 18 个并列位置各有三项可查，任取一项都能让正确候选获得对象与机制联合支持。但每次仍有另一个机制获支持，没有一项单查能解释完整故障。9 条相关轨迹的历史首选全部正确。这批数据能说明补查增加了什么证据，尚无法说明强行打破并列会改善答案。
 
 ## 最需要改答的轨迹还缺什么
 
-沿用 [03.2 固定序列](../../../FIXED107.json) 和 [03.3.1 组合与删除实验](../../../COMBINATION108.json) 的分组。历史首选取原记录第一项。判定正确需官方单候选 JRA 同时匹配对象和根因。与标注不符的机制也可能真实存在于快照中。
+沿用 [03.2 固定序列](../../../experiments/results/FIXED107.json) 和 [03.3.1 组合与删除实验](../../../experiments/results/COMBINATION108.json) 的分组。历史首选取原记录第一项。判定正确需官方单候选 JRA 同时匹配对象和根因。与标注不符的机制也可能真实存在于快照中。
 
 | 直接补查后，正确候选取得延迟联合支持 | 轨迹 | 案例 | 历史首选正确 | 历史首选错误 |
 | --- | ---: | ---: | ---: | ---: |

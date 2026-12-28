@@ -284,7 +284,7 @@ def grade(s,detail):
 
 
 def report(strict):
-    previous={r["trace"]:r for r in fixture.read(BASE/"NODE_PREFIX113.json")["rows"]}
+    previous={r["trace"]:r for r in fixture.read(BASE/"experiments/results/NODE_PREFIX113.json")["rows"]}
     details=defaultdict(Counter)
     rows=[]
     for s in strict:
@@ -318,7 +318,7 @@ def report(strict):
 def main():
     inv=inventory()
     tok=tiktoken.get_encoding("cl100k_base")
-    refs=fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
+    refs=fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root=Path(tmp)
         _,records=stage(root)
@@ -329,7 +329,7 @@ def main():
         def freeze():
             return sha(encode([(s.trace,s.panels) for s in strict]))
         plans=freeze()
-        need(encode(base.report(data))==encode(fixture.read(BASE/"INHERITANCE109.json")),"Historical drift")
+        need(encode(base.report(data))==encode(fixture.read(BASE/"experiments/results/INHERITANCE109.json")),"Historical drift")
         result=report(strict)
         need(plans==freeze(),"Panel altered")
     print(encode(dict(inventory=inv,plans=plans,**result)))

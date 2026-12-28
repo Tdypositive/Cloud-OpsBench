@@ -1,6 +1,6 @@
 # 第 86 阶段 · 哪些证据能区分 Pod 创建失败的原因？
 
-2026-12-27 · [上阶段](SUGGESTION_PURPOSE.md) · [分组数据](../../../CREATION_RIVALS.json) · [离线策略](../../../audits/creation_purpose86.py) · [回放](../../../audits/replay_creation86.py) · [合成对照](../../../audits/controls86.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51991940814)
+2026-12-27 · [上阶段](SUGGESTION_PURPOSE.md) · [分组数据](../../../experiments/results/CREATION_RIVALS.json) · [离线策略](../../../audits/creation_purpose86.py) · [回放](../../../audits/replay_creation86.py) · [合成对照](../../../audits/controls86.py) · [独立复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51991940814)
 
 **端点检查能补充服务影响证据，直接核对账号和配额能帮助区分创建失败原因。** 删除全部端点检查使官方过程完成数从 8 条降至 5 条。在保留端点查询的基础上，只有 1 条存在可核验的历史竞争记录。在这条路径上多查两次，已有核验器能把旧的账号缺失与近期的 CPU 配额拒绝分开。这个结果只涉及一次快照，没有完成同次准入的竞争排除。
 

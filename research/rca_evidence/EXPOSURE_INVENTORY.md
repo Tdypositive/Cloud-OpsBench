@@ -23,7 +23,7 @@
 
 [冻结输入回放](archive/stages/051-100/BLIND_EVENT_EVIDENCE.md)按同一套路径摘要与索引核对了 16 个前缀的归属。10 个不同案例全部属于 Boutique 开发集，其中 4 个与前述 81 个普通回放案例重合，6 个不在那批回放中。两批合计 87 个不同案例有明确使用记录，余下 463 个开发案例的使用史仍需核实。204 个隔离样本去向不变，确认独立仍为 0。
 
-保留第一版 CSV 和原有普通回放计数。新增核对只报告两批交集和并集，不公布逐案分组。复核见[聚合数据](BLIND_EVENT_EVIDENCE.json)与[关联程序](audits/blind_event_evidence_replay.py)。这些记录仅用于样本管理。
+保留第一版 CSV 和原有普通回放计数。新增核对只报告两批交集和并集，不公布逐案分组。复核见[聚合数据](experiments/results/BLIND_EVENT_EVIDENCE.json)与[关联程序](audits/blind_event_evidence_replay.py)。这些记录仅用于样本管理。
 
 ## 第六十三阶段使用记录
 

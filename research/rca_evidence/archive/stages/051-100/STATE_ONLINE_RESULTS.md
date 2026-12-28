@@ -1,6 +1,6 @@
 # 第 100.3 阶段 · 状态摘要对完整诊断的影响
 
-[预先方案](STATE_ONLINE_PLAN.md) · [脱敏逐轮数据](../../../STATE_ONLINE_RESULTS.json) · [官方评分与回放入口](../../../audits/state_online_score.py) · [汇总复算](../../../audits/aggregate_state_online.py) · [上一批固定前缀](STATE_PANEL_RESULTS.md)
+[预先方案](STATE_ONLINE_PLAN.md) · [脱敏逐轮数据](../../../experiments/results/STATE_ONLINE_RESULTS.json) · [官方评分与回放入口](../../../audits/state_online_score.py) · [汇总复算](../../../audits/aggregate_state_online.py) · [上一批固定前缀](STATE_PANEL_RESULTS.md)
 
 **两组首选都对了 4/4。摘要组少查了 4 次，实际 Token 少 13.77%，但有一例查到了配额状态却漏掉了服务层症状，证据顺序一致性下降。** 四对在首次摘要出现前都已经产生了不同的回复文本。无法把节省或退化归因于摘要。保留默认关闭。
 

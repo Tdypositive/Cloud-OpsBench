@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def read(name):
-    return json.loads((Path(__file__).resolve().parents[1]/(name+".json")).read_text())
+    return json.loads((Path(__file__).resolve().parents[1] / "experiments/results" / (name + ".json")).read_text())
 
 
 def check(ok):

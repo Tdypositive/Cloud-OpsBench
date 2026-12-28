@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from observation_helpers import response_status
 
 ROOT = Path(__file__).resolve().parents[3]
-RULES = Path(__file__).resolve().parents[1] / "evidence_rules.json"
+RULES = Path(__file__).resolve().parents[1] / "configs/evidence_rules.json"
 RESOURCE_KINDS = {
     "pods": "pod", "services": "service", "deployments": "deployment",
     "statefulsets": "statefulset", "replicasets": "replicaset",

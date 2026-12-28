@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 def load(name):
-    return json.loads((ROOT/(name+".json")).read_bytes())["rows"]
+    return json.loads((ROOT / "experiments/results" / (name + ".json")).read_bytes())["rows"]
 
 
 def audit(rows):

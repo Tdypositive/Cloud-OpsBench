@@ -1,6 +1,6 @@
 # 第六十三阶段 · 节点事件方向和取证范围
 
-2026-12-25 · [事前方案](EVENT_COVERAGE_PLAN.md) · [聚合结果](../../../EVENT_COVERAGE_RESULTS.json) · [主回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51793096297)
+2026-12-25 · [事前方案](EVENT_COVERAGE_PLAN.md) · [聚合结果](../../../experiments/results/EVENT_COVERAGE_RESULTS.json) · [主回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51793096297)
 
 ## 研究决定
 

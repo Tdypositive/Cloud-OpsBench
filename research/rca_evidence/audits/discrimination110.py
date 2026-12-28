@@ -83,7 +83,7 @@ def fork(s, arm, p, rt, rules):
 
 def main():
     tok = tiktoken.get_encoding("cl100k_base")
-    refs = fixture.read(BASE / "STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(BASE / "experiments/results/STATE_GUIDANCE.json")["traces"]
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root = Path(tmp)
         _, records = stage(root)
@@ -133,7 +133,7 @@ def main():
             need(frozen == seal(), "Plans changed")
             outcomes = sha(encode([(s.trace, s.end, s.trials, s.checks) for s in strict]))
         need(
-            encode(prev.report(data)) == encode(fixture.read(BASE / "INHERITANCE109.json")), "109 drift"
+            encode(prev.report(data)) == encode(fixture.read(BASE / "experiments/results/INHERITANCE109.json")), "109 drift"
         )
         result = report(strict, frozen, outcomes)
     print(encode(result))
@@ -244,8 +244,8 @@ def summarize(items, keys):
 def report(strict, frozen, outcomes):
     from evaluation import load_ground_truth, prediction_scores, load_process_annotation
 
-    prior = {r["trace"]: r for r in fixture.read(BASE / "COMBINATION108.json")["rows"]}
-    fixed = {r["trace"]: r for r in fixture.read(BASE / "FIXED107.json")["rows"]}
+    prior = {r["trace"]: r for r in fixture.read(BASE / "experiments/results/COMBINATION108.json")["rows"]}
+    fixed = {r["trace"]: r for r in fixture.read(BASE / "experiments/results/FIXED107.json")["rows"]}
     rows = []
     panels = {}
     for arm in ("v3", "direct"):

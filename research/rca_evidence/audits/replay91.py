@@ -147,7 +147,7 @@ def delivery(rec, arm, report, path):
 def interpret(records, frozen):
     """Labels and text cues are joined after all requests have been frozen."""
     import re
-    raw = (replay89.HERE/"PLACEMENT_GAPS.json").read_text()
+    raw = (replay89.HERE/"experiments/results/PLACEMENT_GAPS.json").read_text()
     need(digest(raw) == LOCK, "Phase 90 changed")
     reference = json.loads(raw)
     rows, groups = [], {}

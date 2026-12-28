@@ -8,6 +8,6 @@ python -c 'import block_models88,unittest;unittest.main(module=None)' test_state
 for seed in 12 33; do
   PYTHONHASHSEED=$seed python -c 'import block_models88,runpy;runpy.run_module("replay100",run_name="__main__")' > "$tmp/results.json"
   python -c 'import json,sys; print(json.load(open(sys.argv[1]))["all"])' "$tmp/results.json"
-  cmp "$p/STATE_GUIDANCE.json" "$tmp/results.json"
+  cmp "$p/experiments/results/STATE_GUIDANCE.json" "$tmp/results.json"
   echo "Reproduced phase 100.1 paired v3 state delivery, seed $seed"
 done

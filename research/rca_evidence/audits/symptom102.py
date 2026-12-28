@@ -129,7 +129,7 @@ def stats(rows):
 
 
 def historical():
-    expected = fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
+    expected = fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
     sessions, excluded = [], []
     with TemporaryDirectory() as d, redirect_stdout(StringIO()):
         folder = Path(d)

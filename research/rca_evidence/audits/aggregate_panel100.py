@@ -39,7 +39,7 @@ def aggregate(rows):
 
 
 if __name__=="__main__":
-    doc=json.loads((Path(__file__).resolve().parents[1]/"STATE_PANEL_RESULTS.json").read_bytes())
+    doc=json.loads((Path(__file__).resolve().parents[1]/"experiments/results/STATE_PANEL_RESULTS.json").read_bytes())
     result=aggregate(doc["rows"])
     if result!=doc["stats"]:
         raise ValueError("Aggregate mismatch")

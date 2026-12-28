@@ -3,7 +3,7 @@ on:
   push:
     branches: [research/rca-joint-context-efficiency]
     paths:
-      - 'research/rca_evidence/ROUND15_REGRESSION_PROTOCOL.md'
+      - 'research/rca_evidence/archive/native_pilots/ROUND15_REGRESSION_PROTOCOL.md'
       - '.github/workflows/rca-native-hard-pilot-15.yml'
       - '.github/workflows/rca-round15-preflight.yml'
       - 'research/rca_evidence/audits/live_progress.py'

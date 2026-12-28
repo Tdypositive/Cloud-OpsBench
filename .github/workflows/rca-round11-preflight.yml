@@ -3,7 +3,7 @@ on:
   push:
     branches: [research/rca-cdea-quality-first]
     paths:
-      - 'research/rca_evidence/ROUND11_REGRESSION_PROTOCOL.md'
+      - 'research/rca_evidence/archive/native_pilots/ROUND11_REGRESSION_PROTOCOL.md'
       - '.github/workflows/rca-native-hard-pilot-11.yml'
       - '.github/workflows/rca-round11-preflight.yml'
       - 'research/rca_evidence/audits/fresh_case_inventory.py'

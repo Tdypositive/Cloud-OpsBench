@@ -157,7 +157,7 @@ def research_source_fingerprint(research=None):
     Only runtime code, configuration, and actual archived source inputs count.
     """
     research = Path(research) if research is not None else ROOT / "research/rca_evidence"
-    paths = [research / "evidence_rules.json", research / "pilots/manifest.csv",
+    paths = [research / "configs/evidence_rules.json", research / "pilots/manifest.csv",
              research / "pilots/evidence/archive.tar.xz"]
     runtime = research / "runtime"
     paths.extend(p for p in runtime.rglob("*") if p.is_file()

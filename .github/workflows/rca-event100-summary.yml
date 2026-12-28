@@ -4,7 +4,7 @@ on:
     branches: [research/rca-selective-intervention-2026-12-17]
     paths:
       - '.github/workflows/rca-event100-summary.yml'
-      - 'research/rca_evidence/STATE_GUIDANCE.json'
+      - 'research/rca_evidence/experiments/results/STATE_GUIDANCE.json'
       - 'research/rca_evidence/audits/*100.py'
       - 'research/rca_evidence/audits/verify100.sh'
       - 'research/rca_evidence/runtime/cdea_state_summary.py'

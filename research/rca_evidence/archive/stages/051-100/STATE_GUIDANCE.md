@@ -1,6 +1,6 @@
 # 第 100.1 阶段 · 有哪些在线证据真正进入了模型输入？
 
-[阶段计划](STATE_GUIDANCE_PLAN.md) · [逐请求记录](../../../STATE_GUIDANCE.json) · [摘要实现](../../../runtime/cdea_state_summary.py) · [配对回放](../../../audits/replay100.py) · [100.2 冻结方案](STATE_PANEL_PLAN.md)
+[阶段计划](STATE_GUIDANCE_PLAN.md) · [逐请求记录](../../../experiments/results/STATE_GUIDANCE.json) · [摘要实现](../../../runtime/cdea_state_summary.py) · [配对回放](../../../audits/replay100.py) · [100.2 冻结方案](STATE_PANEL_PLAN.md)
 
 **909 个模拟请求位置中，118 个新增摘要，791 个完全相同。** 其中只有 5 个位置原本没有 v3 提示。其余 113 个主要改变模型看到的信息组织方式。是否影响真实模型决策，需另看固定前缀实验。
 

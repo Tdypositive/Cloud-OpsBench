@@ -26,5 +26,5 @@ jobs:
       - name: Bind historical tool prefixes and evaluate only development rows
         run: |
           python -B research/rca_evidence/audits/placement_contrast83.py > "$RUNNER_TEMP/contrast.json"
-          diff -u research/rca_evidence/PLACEMENT_CONTRAST.json "$RUNNER_TEMP/contrast.json"
+          diff -u research/rca_evidence/experiments/results/PLACEMENT_CONTRAST.json "$RUNNER_TEMP/contrast.json"
           echo "Reproduced both development groups and all synthetic controls."

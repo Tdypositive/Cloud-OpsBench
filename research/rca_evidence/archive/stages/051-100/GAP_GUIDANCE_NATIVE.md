@@ -1,6 +1,6 @@
 # 第 81 阶段 · CDEA 给出建议后，Agent 实际查了什么？
 
-2026-12-26 · [预先登记](GAP_GUIDANCE_NATIVE_PLAN.md) · [脱敏逐步数据](../../../GAP_GUIDANCE_NATIVE.json) · [冻结策略](GAP_GUIDANCE.md) · [第 79 阶段](QUIET_NATIVE.md)
+2026-12-26 · [预先登记](GAP_GUIDANCE_NATIVE_PLAN.md) · [脱敏逐步数据](../../../experiments/results/GAP_GUIDANCE_NATIVE.json) · [冻结策略](GAP_GUIDANCE.md) · [第 79 阶段](QUIET_NATIVE.md)
 
 **8 次诊断均正常提交。原始 Agent 与 CDEA 都是 4/4 首选联合正确，各调用工具 16 次。4 条具体建议中 1 条与下一次工具调用严格匹配，取得独立的配额证据，新增一个官方里程碑。** 过程指标差异全部来自准入 19。四对均为对到对，没有可观察的纠错，也没有退化。保留为可选模式。
 

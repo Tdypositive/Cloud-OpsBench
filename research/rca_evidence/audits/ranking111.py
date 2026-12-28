@@ -258,7 +258,7 @@ def collect(rec, ref, path, tok, rt):
 
 def main():
     tok = tiktoken.get_encoding("cl100k_base")
-    refs = fixture.read(BASE / "STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(BASE / "experiments/results/STATE_GUIDANCE.json")["traces"]
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root = Path(tmp)
         _, records = stage(root)
@@ -273,10 +273,10 @@ def main():
                     s.terminal = terminal(s, rt, rules)
         strict = [s for s, _ in data if s.strict]
         seal = sha(encode([(s.trace, s.ranks, s.terminal) for s in strict]))
-        reference = fixture.read(BASE / "DISCRIMINATION110.json")
+        reference = fixture.read(BASE / "experiments/results/DISCRIMINATION110.json")
         need(sha(encode([(s.trace, s.plans) for s in strict])) == reference["plans"], "110 plan drift")
         need(
-            encode(replay.report(data)) == encode(fixture.read(BASE / "INHERITANCE109.json")),
+            encode(replay.report(data)) == encode(fixture.read(BASE / "experiments/results/INHERITANCE109.json")),
             "109 drift",
         )
         result = report(strict, reference, seal)

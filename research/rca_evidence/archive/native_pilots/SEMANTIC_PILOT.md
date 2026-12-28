@@ -27,7 +27,7 @@ python - "$P" <<'PY'
 import json, sys
 from pathlib import Path
 p=Path(sys.argv[1])
-protocol=json.loads(Path("research/rca_evidence/semantic_pilot_protocol.json").read_text())
+protocol=json.loads(Path("research/rca_evidence/archive/native_pilots/semantic_pilot_protocol.json").read_text())
 manifest=json.loads((p/"cohort/manifest.json").read_text())
 design=json.loads((p/"views/design.json").read_text())
 assert manifest["manifest_id"]==protocol["cohort_manifest_id"]==design["parent_manifest_id"]

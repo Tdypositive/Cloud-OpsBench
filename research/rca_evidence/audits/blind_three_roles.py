@@ -102,8 +102,8 @@ def main():
     def judge(c, p):
         return bool(scores(c, p)["JRA"])
     home = Path(__file__).resolve().parents[1]
-    prior = json.loads((home/"THREE_ARM_FREEZE.json").read_bytes())
-    previous = json.loads((home/"THREE_ARM_MAIN_RESULTS.json").read_bytes())
+    prior = json.loads((home/"experiments/results/THREE_ARM_FREEZE.json").read_bytes())
+    previous = json.loads((home/"experiments/results/THREE_ARM_MAIN_RESULTS.json").read_bytes())
     need(headroom(rows, judge) == prior["headroom"], "Frozen ceiling drift")
     need(dump(dict(partial(slots, replies, judge), accounting=stats)) == dump(previous["results"]),
          "Published results not reproduced")

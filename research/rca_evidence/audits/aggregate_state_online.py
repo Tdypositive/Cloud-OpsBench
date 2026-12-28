@@ -50,7 +50,7 @@ def calculate(report):
 
 
 if __name__ == "__main__":
-    source = Path(__file__).resolve().parents[1]/"STATE_ONLINE_RESULTS.json"
+    source = Path(__file__).resolve().parents[1]/"experiments/results/STATE_ONLINE_RESULTS.json"
     report = json.loads(source.read_bytes())
     result = calculate(report)
     if "analysis" in report and report["analysis"]!=result:

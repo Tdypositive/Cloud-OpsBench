@@ -90,7 +90,7 @@ def main():
         with engine(REPO) as rt, patch("native_treatment.engine", lambda root:nullcontext(rt)):
             traces = [run_pair(i, rec, root/str(i)) for i, rec in enumerate(records, 1)]
     frozen = summary.fingerprint(traces)
-    previous = fixture.read(BASE/"PENDING_CHECKS.json")
+    previous = fixture.read(BASE/"experiments/results/PENDING_CHECKS.json")
     groups = {}
     for rec, row, ref in zip(records, traces, previous["rows"], strict=True):
         need(all(row[k] == ref[k] for k in ("trace","tools","drift","short","exact")) and

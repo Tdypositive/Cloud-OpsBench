@@ -18,8 +18,8 @@ def controls(slots):
     tmp = Path(os.environ["RUNNER_TEMP"])
     _, doc, _ = ledger()
     out = {}
-    for tag, builder, file in (("59", inputs, "BLIND_EVENT_RESULTS.json"),
-                               ("60", repeated, "BLIND_EVENT_REPEAT_RESULTS.json")):
+    for tag, builder, file in (("59", inputs, "experiments/results/BLIND_EVENT_RESULTS.json"),
+                               ("60", repeated, "experiments/results/BLIND_EVENT_REPEAT_RESULTS.json")):
         meta = json.loads((Path(__file__).resolve().parents[1]/file).read_bytes())
         _, replies = readback(tmp, tag, builder(tmp/"saved.tar.gz"), meta["plan"], str(meta["run"]), doc)
         bank = {p["prompt_sha256"]: p["text"] for p in replies}

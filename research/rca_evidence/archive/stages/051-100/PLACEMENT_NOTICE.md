@@ -1,6 +1,6 @@
 # 第 91 阶段｜证据相同，为什么首选不同？
 
-2026 年 12 月 27 日 · [第 90 阶段](PLACEMENT_GAPS.md) · [逐轨迹记录](../../../PLACEMENT_NOTICE.json) · [条件提示](../../../audits/placement_notice91.py) · [投递检查](../../../audits/replay91.py) · [反例测试](../../../audits/test_placement_notice91.py)
+2026 年 12 月 27 日 · [第 90 阶段](PLACEMENT_GAPS.md) · [逐轨迹记录](../../../experiments/results/PLACEMENT_NOTICE.json) · [条件提示](../../../audits/placement_notice91.py) · [投递检查](../../../audits/replay91.py) · [反例测试](../../../audits/test_placement_notice91.py)
 
 **11 条选错标签或普通污点的轨迹，首稿都已提到唯一的标签匹配节点，以及它被禁调或带有禁调标记。** 这组错误发生时，关键事实已经进入了文字解释。重复查询同一张节点表不能解决从事实到候选机制的归类分歧。还有两条反亲和错例，需要分别核算副本容量和确认最后一个拓扑位置。三类问题不能都用同一个补查动作解决。
 

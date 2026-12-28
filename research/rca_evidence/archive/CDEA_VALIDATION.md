@@ -6,7 +6,7 @@
 
 ## CDEA-03.5.1 与 03.5.2 动作来源和历史模型行为
 
-[回放与来源追踪](../audits/generation114.py) · [文本匹配口径](../audits/intent114.py) · [测试](../audits/test_intent114.py) · [逐轨迹统计](../GENERATION114.json) · [首次复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52352714284) · [补充核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52353382938)
+[回放与来源追踪](../audits/generation114.py) · [文本匹配口径](../audits/intent114.py) · [测试](../audits/test_intent114.py) · [逐轨迹统计](../experiments/results/GENERATION114.json) · [首次复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52352714284) · [补充核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52353382938)
 
 **03.5.1 代码审计。** 接续[第 97 阶段](stages/051-100/GENERAL_EVIDENCE.md)，按主要职责将 66 个 `runtime/cdea*.py` 分为通用处理 10、领域处理 32、混合 18、离线或配对 6。新增的 lifecycle、priority、inheritance 列为通用，state_summary、gap_decision、supplement 列为混合。分类是人工判断，文件数不能折算成规则数或算法贡献比例。对 4 个入口及本地静态导入的 100 个模块运行[静态检查](../runtime/generalization_audit.py)，未命中预设案例标识与标签访问等检查项。动态加载、外部依赖和计算得到的标识不在此保证范围内。
 
@@ -44,7 +44,7 @@
 
 ## CDEA-03.4.1 节点检查的生成与交付
 
-[逐步回放](../audits/node_prefix113.py) · [单项限制与删除对照](../audits/node_scope113.py) · [测试](../audits/test_node_scope113.py) · [统计与逐轨迹记录](../NODE_PREFIX113.json) · [首次复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52346177398) · [补充复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52346791818)
+[逐步回放](../audits/node_prefix113.py) · [单项限制与删除对照](../audits/node_scope113.py) · [测试](../audits/test_node_scope113.py) · [统计与逐轨迹记录](../experiments/results/NODE_PREFIX113.json) · [首次复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52346177398) · [补充复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52346791818)
 
 **证据在哪一步消失。** 136 条严格轨迹、95 个开发案例，两个固定历史各 620 次原生工具调用、569 个有效规划位置。逐次冻结当时可见的范围、动作与回执，先隔离探查再按标注分组。仅 v3 历史中，本轮限定的节点路径没有合格动作。保留直接补查的历史中，[已有节点检查](../runtime/cdea_node_probe.py)有 20 次进入原生候选池，最终展示 0 次。两个历史分别读过节点详情 2 次和 5 次，均可在下一请求找到回执，均未取得目标方向。
 
@@ -71,7 +71,7 @@
 
 ## CDEA-03.4 机制与关联证据核查
 
-[实现](../audits/linkage112.py) · [条件覆盖与事件核对](../audits/causal112.py) · [测试](../audits/test_causal112.py) · [逐轨迹统计](../LINKAGE112.json) · [首轮复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52333508002) · [补充核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52334159783)
+[实现](../audits/linkage112.py) · [条件覆盖与事件核对](../audits/causal112.py) · [测试](../audits/test_causal112.py) · [逐轨迹统计](../experiments/results/LINKAGE112.json) · [首轮复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52333508002) · [补充核验](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52334159783)
 
 **范围和对照。** 复现 03.3.5 的完整回放，在 136 条严格轨迹、95 个开发案例上，以直接补查历史末尾的观测为基准。固定原查询和先前补查，不读取提交来触发动作。只用当前可见的候选、范围、参数和已注册来源冻结检查。每个分叉分别从同一份账本追加一项，按规范化动作去重，不续接旧模型回复。冻结计划和回执后，逐项核对 03.3.5 的统计，再用标注分组。下表的 164 次是 69 条轨迹的独立探查总数，不能视为一次策略运行的额外成本。另 67 条未追加。
 
@@ -91,14 +91,14 @@
 
 ## CDEA-03.3.5 动态排序复核
 
-[报告](stages/101-150/RANKING111.md) · [回放](../audits/ranking111.py) · [统计](../RANKING111.json) · [测试](../audits/test_ranking111.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52327376008)
+[报告](stages/101-150/RANKING111.md) · [回放](../audits/ranking111.py) · [统计](../experiments/results/RANKING111.json) · [测试](../audits/test_ranking111.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52327376008)
 
 - 136 条严格轨迹，95 个案例，每种历史 569 个有效规划位置。原生多动作建议各 7 处，均未完整绑定。直接补查面板 80 处单项执行，18 处同范围并列。五维排序和动态分级未改变唯一选择或并列集合。没有新增分支调用。
 - 23 条机制未决轨迹中，13 条曾有直接检查，均为原首选正确。26 条关联未决轨迹都没有直接针对正确候选关联缺口的合格检查。两组分别有 2 条和 11 条原首选错误轨迹。排序对准确率和成本的独立作用仍无法估计。
 
 ## CDEA-03.3.3 竞争解释与独立分支
 
-[报告](stages/101-150/DISCRIMINATION110.md) · [证据判定](../audits/competition110.py) · [回放](../audits/discrimination110.py) · [统计](../DISCRIMINATION110.json) · [测试](../audits/test_discrimination110.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52311973928)
+[报告](stages/101-150/DISCRIMINATION110.md) · [证据判定](../audits/competition110.py) · [回放](../audits/discrimination110.py) · [统计](../experiments/results/DISCRIMINATION110.json) · [测试](../audits/test_discrimination110.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52311973928)
 
 - 136 条严格轨迹，95 个案例。直接补查后 18 个并列位置各有三种独立读法，54 个分支均取得正确机制支持，均未新增局部因果关联或排除另一候选，自动里程碑未变。涉及的 9 条历史首选均正确。另 2 处独立佐证来自同一轨迹，分别增加一项自动里程碑，候选判定未变。
 - 46 条延迟获得正确联合支持的轨迹中，20 条有正确局部因果关联与范围内反例，原首选均正确。另 26 条仍缺关联，包含全部 11 条原首选错误的路径。仅新增错误候选联合支持的 23 条中，正确候选均已确认对象，机制仍未知。
@@ -106,7 +106,7 @@
 
 ## CDEA-03.3.2 优先级继承对照
 
-[报告](stages/101-150/INHERITANCE109.md) · [同池排序器](../runtime/cdea_inheritance.py) · [回放](../audits/inheritance109.py) · [统计](../INHERITANCE109.json) · [测试](../audits/test_inheritance109.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52309792768)
+[报告](stages/101-150/INHERITANCE109.md) · [同池排序器](../runtime/cdea_inheritance.py) · [回放](../audits/inheritance109.py) · [统计](../experiments/results/INHERITANCE109.json) · [测试](../audits/test_inheritance109.py) · [GitHub 复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52309792768)
 
 - 在当前已声明路径中，移除某项检查后目标由可达变为不可达，才允许该检查继承受阻目标等级。互补检查不自动继承，共享前置只记最高等级一次。两组共用冻结候选、去重方式和并列静默规则。
 - 136 条严格轨迹各回放 v3 与直接补查历史。两个面板各 620 个原生工具位置、569 次有效规划。均无可比较的前置与直接检查，也没有选择变化。上轮 22 个依赖首步取得正确支持的位置均无可比较的已绑定直接检查。
@@ -114,7 +114,7 @@
 
 ## CDEA-03.3.1 依赖识别验收
 
-[报告](stages/101-150/DEPENDENCIES108.md) · [参数依赖](../IDENTITY108.json) · [证据互补](../COMBINATION108.json) · [实现与测试](https://github.com/Tdypositive/Cloud-OpsBench/commit/7f3dcffbed440933062b5465e21486ed8169ef07) · [复算日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52303713049)
+[报告](stages/101-150/DEPENDENCIES108.md) · [参数依赖](../experiments/results/IDENTITY108.json) · [证据互补](../experiments/results/COMBINATION108.json) · [实现与测试](https://github.com/Tdypositive/Cloud-OpsBench/commit/7f3dcffbed440933062b5465e21486ed8169ef07) · [复算日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52303713049)
 
 - 88 个历史建议位置中，54 个预报缺少名称的后续动作，43 个实际解锁，其中 22 个第二步新增正确联合支持且移除首步后消失。复现了 103.3 并核对参数来源。
 - 136 条严格轨迹中标记 72 条。46 条在后续原生查询后新增正确联合支持，另有 23 条只新增不符标注的候选。独立配对实验中，单查任一项均未形成目标联合支持，同时保留两份回执后有 70 个位置形成支持，47 个含正确候选且均混有其他候选。交换回执顺序未改变候选集合。
@@ -122,7 +122,7 @@
 
 ## CDEA-03.2 选择性补查验收
 
-[三组对照报告](stages/101-150/SELECTIVE107.md) · [前缀统计](../SELECTIVE107.json) · [逐轨迹明细](../FIXED107.json) · [运行代码与测试](https://github.com/Tdypositive/Cloud-OpsBench/commit/e2b6a4c959b46f9af4edcd0977c535fbb02567b5) · [复算日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52266068153)
+[三组对照报告](stages/101-150/SELECTIVE107.md) · [前缀统计](../experiments/results/SELECTIVE107.json) · [逐轨迹明细](../experiments/results/FIXED107.json) · [运行代码与测试](https://github.com/Tdypositive/Cloud-OpsBench/commit/e2b6a4c959b46f9af4edcd0977c535fbb02567b5) · [复算日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52266068153)
 
 - 在 136 条严格一致轨迹中固定原动作。v3、直接、选择性三组共用相同的 620 次原查询，分别追加 0、80、1 次。末端至少一个正确对象与机制联合支持的轨迹为 12、61、13。两种补查均无自动里程碑增量。未测模型改答。
 - 直接补查的 49 条新增支持中，首次补查立即获得 1 条，较晚补查获得 2 条，等待后续原生证据组合后获得 46 条。最后这 46 条都同时新增了不符合标注的候选。另有 23 条只新增不符合标注的候选。选择性规则仅保留首次立即受益的 1 条。未达到节省查询且保留收益的目标。

@@ -1,6 +1,6 @@
 # 第 96 阶段 · 服务地址比较与两段调用的区分
 
-[第 94 阶段原始对照](INTEGRATED_NATIVE.md) · [算法设计](../../../ALGORITHM_DESIGN.md) · [原生回放](../../../audits/replay96.py) · [对照数据](../../../SERVICE_ADDRESS.json)
+[第 94 阶段原始对照](INTEGRATED_NATIVE.md) · [算法设计](../../../ALGORITHM_DESIGN.md) · [原生回放](../../../audits/replay96.py) · [对照数据](../../../experiments/results/SERVICE_ADDRESS.json)
 
 ## 服务 6 暴露了什么问题
 

@@ -225,7 +225,7 @@ def summarize(group):
 def main():
     tok = tiktoken.get_encoding("cl100k_base")
     need(signature(fixture.execute).parameters["selective_supplement"].default is False, "Default")
-    refs = fixture.read(REPO/"research/rca_evidence/STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(REPO/"research/rca_evidence/experiments/results/STATE_GUIDANCE.json")["traces"]
     sessions, hashes = [], []
     stats = defaultdict(Counter)
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):

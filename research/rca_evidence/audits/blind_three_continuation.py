@@ -101,8 +101,8 @@ def main(supplement=None):
     def judge(c, p):
         return bool(grades(c, p)["JRA"])
     home = Path(__file__).resolve().parents[1]
-    prior = json.loads((home/"THREE_ARM_FREEZE.json").read_bytes())
-    previous = json.loads((home/"THREE_ARM_MAIN_RESULTS.json").read_bytes())
+    prior = json.loads((home/"experiments/results/THREE_ARM_FREEZE.json").read_bytes())
+    previous = json.loads((home/"experiments/results/THREE_ARM_MAIN_RESULTS.json").read_bytes())
     need(headroom(rows, judge) == prior["headroom"] and
          dump(dict(partial(slots, old, judge), accounting=first)) == dump(previous["results"]),
          "Prior results changed")

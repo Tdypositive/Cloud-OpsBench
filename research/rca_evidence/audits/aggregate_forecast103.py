@@ -14,7 +14,7 @@ RULES = {
 
 
 def read(name):
-    return json.loads((BASE/(name+".json")).read_text())["rows"]
+    return json.loads((BASE / "experiments/results" / (name + ".json")).read_text())["rows"]
 
 
 def require(ok):

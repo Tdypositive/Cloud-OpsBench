@@ -6,7 +6,7 @@ on:
       - '.github/workflows/rca-round16-preflight.yml'
       - '.github/workflows/rca-native-hard-pilot-16.yml'
       - 'research/rca_evidence/audits/round16_design.py'
-      - 'research/rca_evidence/ROUND16_DEVELOPMENT_PROTOCOL.md'
+      - 'research/rca_evidence/archive/native_pilots/ROUND16_DEVELOPMENT_PROTOCOL.md'
 permissions:
   contents: read
   actions: read

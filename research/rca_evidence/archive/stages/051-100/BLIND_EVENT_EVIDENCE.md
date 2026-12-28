@@ -1,6 +1,6 @@
 # 第六十二阶段 · 联合约束和事件变化能否分别举证
 
-2026-12-25 · [第六十一阶段的引用上限](BLIND_EVENT_MECHANISMS.md) · [聚合数据](../../../BLIND_EVENT_EVIDENCE.json) · [只读回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51791545799)
+2026-12-25 · [第六十一阶段的引用上限](BLIND_EVENT_MECHANISMS.md) · [聚合数据](../../../experiments/results/BLIND_EVENT_EVIDENCE.json) · [只读回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51791545799)
 
 ## 研究决定
 

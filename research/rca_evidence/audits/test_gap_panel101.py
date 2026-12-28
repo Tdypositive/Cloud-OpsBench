@@ -5,8 +5,8 @@ from gap_panel101 import BASE,fixture,select,order
 
 class Metrics(unittest.TestCase):
     def setUp(self):
-        self.panel=select(fixture.read(BASE/"STATE_GUIDANCE.json")["traces"],
-                          fixture.read(BASE/"GAP_PAIRS101.json")["rows"])
+        self.panel=select(fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"],
+                          fixture.read(BASE/"experiments/results/GAP_PAIRS101.json")["rows"])
         self.rows=[dict(index=j,trace=self.panel[i]["trace"],kind=self.panel[i]["kind"],
                         rep=r+1,arm=a,status="tool",decision=1)
                    for j,(r,i,a) in enumerate(order(self.panel))]

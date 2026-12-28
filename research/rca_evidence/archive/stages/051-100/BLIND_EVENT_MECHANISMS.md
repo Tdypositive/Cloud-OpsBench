@@ -1,6 +1,6 @@
 # 第六十一阶段 · 重复纠正、退化与证据引用
 
-2026-12-25 · [交叉复测](BLIND_EVENT_REPEAT_RESULTS.md) · [首次复盘](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51790268888) · [来源组合枚举](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51790500073) · [聚合结果](../../../BLIND_EVENT_MECHANISMS.json)
+2026-12-25 · [交叉复测](BLIND_EVENT_REPEAT_RESULTS.md) · [首次复盘](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51790268888) · [来源组合枚举](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51790500073) · [聚合结果](../../../experiments/results/BLIND_EVENT_MECHANISMS.json)
 
 ## 研究决定
 
@@ -29,7 +29,7 @@
 
 全部 12 个前缀都满足四项条件，包括可以重建联合覆盖、目标候选可见、该候选参与联合覆盖、存在同对象的竞争机制。这四个信号在这个面板上完全相同，因而无法区分重复纠正与首轮退化。
 
-把补查前的目标候选单独交给官方评分函数，在这 7 个案例的 12 个有序事件前缀中全部命中，而且只有一种故障机制。这个结果描述了样本构成。它没有显示模型能在不同正确机制间作出区分，也不能据此直接接受该目标。作为对照，[第 58 阶段既有汇总](../../../BLIND_EVENT_ATTRIBUTION.json)中，4 个没有成对事件的前缀均在两组选择了目标以外的候选且答对。后者未并入本轮复测的分母。
+把补查前的目标候选单独交给官方评分函数，在这 7 个案例的 12 个有序事件前缀中全部命中，而且只有一种故障机制。这个结果描述了样本构成。它没有显示模型能在不同正确机制间作出区分，也不能据此直接接受该目标。作为对照，[第 58 阶段既有汇总](../../../experiments/results/BLIND_EVENT_ATTRIBUTION.json)中，4 个没有成对事件的前缀均在两组选择了目标以外的候选且答对。后者未并入本轮复测的分母。
 
 ## 引用容量检查
 

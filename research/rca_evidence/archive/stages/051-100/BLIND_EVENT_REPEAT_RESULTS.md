@@ -1,6 +1,6 @@
 # 第六十阶段 · 交叉复测较早事件对首选的影响
 
-2026-12-25 · [事前方案](BLIND_EVENT_REPEAT_PLAN.md) · [首轮数据](BLIND_EVENT_RESULTS.md) · [本批执行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51778501235) · [离线复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51783758127) · [聚合数据](../../../BLIND_EVENT_REPEAT_RESULTS.json)
+2026-12-25 · [事前方案](BLIND_EVENT_REPEAT_PLAN.md) · [首轮数据](BLIND_EVENT_RESULTS.md) · [本批执行](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51778501235) · [离线复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51783758127) · [聚合数据](../../../experiments/results/BLIND_EVENT_REPEAT_RESULTS.json)
 
 ## 研究决定
 

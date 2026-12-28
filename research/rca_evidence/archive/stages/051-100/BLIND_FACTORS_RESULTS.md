@@ -26,7 +26,7 @@
 
 ## 2. 事后补充分析
 
-[独立归档复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51009853481) · [复算代码](../../../audits/blind_factor_check.py) · [聚合数据](../../../BLIND_FACTORS_RESULTS.json)
+[独立归档复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51009853481) · [复算代码](../../../audits/blind_factor_check.py) · [聚合数据](../../../experiments/results/BLIND_FACTORS_RESULTS.json)
 
 下列组合比较在看到第一轮汇总后追加。对完全相同的 15 个前缀，从只给扩展候选与已有证据，改为同时附加逐行编号的节点事件。联合正确从 6/15 变为 11/15，5 个位置由错转对，没有由对转错。10 个案例中 5 个改善、5 个持平。只保留两侧均来自本批的配对，9 个案例中 4 个改善、5 个持平。该比较同时改变证据可见性与引用边界，效果不能全部归于逐行编号。
 

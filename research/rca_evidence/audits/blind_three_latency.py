@@ -14,8 +14,8 @@ from overnight_budget import billed_tokens
 
 HOME = Path(__file__).resolve().parents[1]
 HISTORICAL = [
-    (59, "d1bb292eb499658414085d8bbed2045045015dcd", "BLIND_EVENT_RESULTS.json", 28),
-    (60, "2f9a70e1eaa8032a1dad9e8268fce6454697c9dc", "BLIND_EVENT_REPEAT_RESULTS.json", 24),
+    (59, "d1bb292eb499658414085d8bbed2045045015dcd", "experiments/results/BLIND_EVENT_RESULTS.json", 28),
+    (60, "2f9a70e1eaa8032a1dad9e8268fce6454697c9dc", "experiments/results/BLIND_EVENT_REPEAT_RESULTS.json", 24),
 ]
 TAIL = "fafbd746a182c409b07a7fe20027253d492df6887b35aecff3f8363632345a32"
 METRICS = ("seconds", "prompt", "completion", "reasoning", "remainder",
@@ -144,7 +144,7 @@ def main():
     slots, _, requests = inputs(tmp/"saved.tar.gz")
     act, doc, balance = ledger()
     check_history(doc["events"])
-    baseline = json.loads((HOME/"THREE_ARM_CONTINUATION.json").read_bytes())
+    baseline = json.loads((HOME/"experiments/results/THREE_ARM_CONTINUATION.json").read_bytes())
     data = {}
     for phase, start, end, pid in HISTORY:
         part = slots if phase == 66 else slots[13:]

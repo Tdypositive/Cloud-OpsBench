@@ -1,6 +1,6 @@
 # 第 101.1–101.3 阶段 · 提醒漏在哪一步？
 
-[阶段方案](GAP_DECISION_PLAN.md) · [历史逐轨迹](../../../GAP_AUDIT101.json) · [真实回执复核](../../../GAP_RECEIPTS101.json) · [原型及反事实对照](../../../GAP_PAIRS101.json) · [固定前缀实验结果](GAP_PANEL_RESULTS.md)
+[阶段方案](GAP_DECISION_PLAN.md) · [历史逐轨迹](../../../experiments/results/GAP_AUDIT101.json) · [真实回执复核](../../../experiments/results/GAP_RECEIPTS101.json) · [原型及反事实对照](../../../experiments/results/GAP_PAIRS101.json) · [固定前缀实验结果](GAP_PANEL_RESULTS.md)
 
 **有两类不同的问题。** 在历史重放中，22 条未闭合轨迹有可单步补齐的观测，其中 11 条重放时已经建议过有效动作，另外 11 条的有效动作没有进入记录的候选集合。回查 100.3 的真实请求后发现，4 条未闭合轨迹在提交当轮都收到了可以补齐的建议。直接提高服务影响检查的优先级有挤掉机制证据的风险。先隔离检验说明检查价值的效果，保持原排序。
 

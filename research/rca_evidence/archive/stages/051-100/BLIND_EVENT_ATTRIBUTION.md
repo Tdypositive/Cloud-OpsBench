@@ -1,6 +1,6 @@
 # 第五十八阶段 · 节点事件、证据引用与首选变化
 
-2026-12-25 · [复算代码](https://github.com/Tdypositive/Cloud-OpsBench/commit/6f3c371dc636ba014a884aab3b48cd87fe258497) · [只读复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51643580027) · [聚合结果](../../../BLIND_EVENT_ATTRIBUTION.json)
+2026-12-25 · [复算代码](https://github.com/Tdypositive/Cloud-OpsBench/commit/6f3c371dc636ba014a884aab3b48cd87fe258497) · [只读复算](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51643580027) · [聚合结果](../../../experiments/results/BLIND_EVENT_ATTRIBUTION.json)
 
 ## 研究结论
 
@@ -44,7 +44,7 @@
 
 ## 历史数字更正
 
-[原始执行日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51005263820)、[历史聚合数据](../../../BLIND_FACTORS_RESULTS.json)与本次复算一致。逐行编号的 8 对同批回答为 4 对保持正确、3 对保持错误、1 对纠正、0 对退化。3 对含历史回答的配对为 2 对纠正、1 对退化。原报告曾将唯一退化误计入同批子集，现已更正。总体数字不变。
+[原始执行日志](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/51005263820)、[历史聚合数据](../../../experiments/results/BLIND_FACTORS_RESULTS.json)与本次复算一致。逐行编号的 8 对同批回答为 4 对保持正确、3 对保持错误、1 对纠正、0 对退化。3 对含历史回答的配对为 2 对纠正、1 对退化。原报告曾将唯一退化误计入同批子集，现已更正。总体数字不变。
 
 ## 复现边界
 

@@ -62,7 +62,7 @@ def restore_inputs(root, rt, samples):
 
     with patch.object(census, "event_body", collect):
         encoded = census.freeze(root, rt, samples)
-    prior = json.loads((Path(__file__).resolve().parents[1]/"EVENT_COVERAGE_RESULTS.json").read_bytes())
+    prior = json.loads((Path(__file__).resolve().parents[1]/"experiments/results/EVENT_COVERAGE_RESULTS.json").read_bytes())
     require(digest(encoded) == prior["main"]["frozen"]["sha256"], "Phase 63 replay changed")
     bank, sources, negative = {}, defaultdict(set), {}
     for s in samples:

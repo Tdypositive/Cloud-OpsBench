@@ -277,7 +277,7 @@ def report(strict, prior, plans, receipts):
 
 def main():
     tok = tiktoken.get_encoding("cl100k_base")
-    refs = fixture.read(BASE/"STATE_GUIDANCE.json")["traces"]
+    refs = fixture.read(BASE/"experiments/results/STATE_GUIDANCE.json")["traces"]
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         root = Path(tmp)
         _, records = stage(root)
@@ -308,8 +308,8 @@ def main():
              and receipts=="9aa02e4603a5588e3cb1921ffc638a557ad8bdf2aa03b3adbce3d6adad4997c4",
              "Secondary audit changed the frozen probes")
         seal = sha(encode([(s.trace,s.ranks,s.terminal) for s in strict]))
-        prior = rank.report(strict,fixture.read(BASE/"DISCRIMINATION110.json"),seal)
-        need(encode(prior)==encode(fixture.read(BASE/"RANKING111.json")), "Frozen 111 changed")
+        prior = rank.report(strict,fixture.read(BASE/"experiments/results/DISCRIMINATION110.json"),seal)
+        need(encode(prior)==encode(fixture.read(BASE/"experiments/results/RANKING111.json")), "Frozen 111 changed")
         results = report(strict,prior,plans,receipts)
     print(encode(results))
 
