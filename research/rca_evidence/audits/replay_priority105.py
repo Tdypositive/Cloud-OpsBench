@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import patch
 
 import block_models88  # noqa: F401
-from replay99 import REPO, stage, engine, need, fixture, v3, registry, canonical, run, trajectory
+from replay99 import PlacementLedger, REPO, stage, engine, need, fixture, v3, registry, canonical, run, trajectory
 from replay101 import measure
 from survey101 import sha, encode
 from cdea_actions import validated_arguments
@@ -59,7 +59,7 @@ def pair(record, ref, folder, stats):
     def key(check):
         name = check["tool"]
         return identity(name, validated_arguments(name,check["arguments"],reg,ns))
-    swaps, comparisons = [], []
+    swaps, comparisons, missing = [], [], {}
     for i,event in enumerate(advice,1):
         need(event["request"] == i+1, "Request drift")
         if i in receipts:
@@ -112,6 +112,9 @@ def pair(record, ref, folder, stats):
             stats["direct"]["same_as_next_tool"] += int(next_matches)
             stats["direct"]["same_as_next_tool_when_absent"] += int(next_matches and not match)
             if not match:
+                if exact:
+                    for d in scoped:
+                        missing.setdefault(tuple(d["key"]), (i+1, d, event["reason"]))
                 stats["missing_axes"]["".join(sorted({t["axis"] for d in scoped for t in d["targets"]}))] += 1
                 flags = set()
                 for d in scoped:
@@ -153,7 +156,7 @@ def pair(record, ref, folder, stats):
                 continue
             wins = [p for p in ("five","dynamic") if f[p]==[j]]
             swaps.append((i+1,pool[original]["check"],r["check"],wins))
-    return frames, (record[1],ns,after,swaps,comparisons)
+    return frames, (record[1],ns,after,swaps,comparisons), list(missing.values())
 
 
 def probe(case,ns,steps,swaps):
@@ -171,21 +174,76 @@ def probe(case,ns,steps,swaps):
     return rows
 
 
+def check_missing(rt, rules, case, ns, steps, missed):
+    """First absent position per strict trajectory and canonical action.
+
+    Make one independent read and replay only the original prefix. Never
+    reattach subsequent historical replies to the changed observation.
+    """
+    reg = registry(case)
+    results = []
+    def action(s):
+        return canonical(s["action_name"],s["action_input"] or {},reg,ns)
+    with fixture.metadata_canary(REPO/"benchmark/boutique"/case[0]/case[1]) as guard:
+        for request,item,reason in missed:
+            before = trajectory(steps[:request-1])
+            later = trajectory(steps[request-1:])
+            wire = item["checks"][0]
+            key = canonical(wire["tool"],wire["arguments"],reg,ns)
+            need(key and all(action(s)!=key for s in before), "Not a novel probe")
+            readout = run(key,reg,request)
+            ledger = PlacementLedger(ns,rt.component,rules)
+            for step in before:
+                ledger.append(NS(**step))
+            def verified(t):
+                name, axis = t["candidate"], t["axis"]
+                q = ledger.state["Q"].get(name,{})
+                if q.get("scope") != t["scope"]:
+                    return None
+                return q["conditions"][axis]
+            need(all((verified(t) or {}).get("verdict")=="unknown" for t in item["targets"]),
+                 "Expected an unresolved scoped proposition")
+            event = dict(later=any(action(s)==key for s in later), silent=reason=="no_admissible_check",
+                         supported=False, refuted=False, binding=False, mechanism=False)
+            if not readout["error"]:
+                ledger.append(NS(prompt="", **readout))
+                for t in item["targets"]:
+                    finding = verified(t) or {}
+                    v = finding.get("verdict")
+                    if v=="supported" and request in finding["positive"]:
+                        event["supported"] = True
+                        event["binding"] |= t["axis"]=="B"
+                        event["mechanism"] |= t["axis"]=="M"
+                    if v=="refuted" and request in finding["negative"]:
+                        event["refuted"] = True
+            results.append((event,before,later,readout,None))
+    need(not guard["label_read_attempts"], "Lookup used labels")
+    return results
+
+
 def main():
     expected = fixture.read(REPO/"research/rca_evidence/STATE_GUIDANCE.json")["traces"]
     stats = {k:Counter() for k in ("totals","delivery","pool","reject","bindings","intersection",
                                    "multi_delivery","multi_binding","winners","sensitivity",
                                    "direct","missing_axes","unsupported_axes","direct_pairs")}
-    sessions, fingerprints, scoped_hashes = [], [], []
+    sessions, fingerprints, scoped_hashes, omissions = [], [], [], []
     with TemporaryDirectory() as d, redirect_stdout(StringIO()):
         root = Path(d)
         _, records = stage(root)
         with engine(REPO) as rt, patch("native_treatment.engine",lambda root:nullcontext(rt)):
             for rec, ref in zip(records,expected,strict=True):
-                frames, planned = pair(rec,ref,root/str(ref["trace"]),stats)
+                frames, planned, missed = pair(rec,ref,root/str(ref["trace"]),stats)
                 scoped_hashes.append(sha(encode([f.pop("diagnostic") for f in frames])))
                 fingerprints.append(sha(encode(frames)))
                 sessions.append(planned)
+                if missed:
+                    omissions.append((ref,planned[:3],missed))
+            need(sha(encode(scoped_hashes))=="8207bee352f5dc3b2682d0d807f69e9050f50bac39317a6e72fb03cfc46bda94"
+                 and sha(encode(fingerprints))=="db13972042563419d66b386988c257252264b45624198a6ff1ae466d9978d1d5",
+                 "Recheck frozen action sets before probing")
+            rules = rt.component.load_rules()
+            samples = [(ref,args[0],check_missing(rt,rules,*args,missed))
+                       for ref,args,missed in omissions]
         frozen = sha(encode(fingerprints))
         need(frozen=="db13972042563419d66b386988c257252264b45624198a6ff1ae466d9978d1d5",
              "The primary comparison has changed")
@@ -193,6 +251,27 @@ def main():
         observations = [(case,probe(case,ns,seq,swaps)) for case,ns,seq,swaps,_ in sessions if swaps]
         additional = [(case,probe(case,ns,seq,pairs)) for case,ns,seq,_,pairs in sessions if pairs]
         # Only now load official annotations. No changed action goes back into replay.
+        note = stats["omissions"] = Counter()
+        note["cases"] = len({tuple(case) for _,case,_ in samples})
+        note["trajectories"] = len(samples)
+        for ref,case,rows in samples:
+            for entry in measure(case,rows):
+                note["checks"] += 1
+                for name in ("valid","later","silent","binding","mechanism","refuted"):
+                    note[name] += int(entry[name])
+                determined = entry["supported"] or entry["refuted"]
+                note["resolved"] += int(determined)
+                note["resolved_not_read_later"] += int(determined and not entry["later"])
+                note["resolved_after_silent"] += int(determined and entry["silent"])
+                note["original_correct"] += int(ref["correct"])
+                if entry["valid"]:
+                    note["new_milestone"] += int(entry["gain"]>0)
+                    note["novel_over_trace"] += int(entry["novel"]>0)
+                    if entry["equal_tools"]:
+                        note["has_next_read"] += 1
+                        note["extra_vs_next"] += int(entry["extra"]>0)
+                        note["loss_vs_next"] += int(entry["lost"]>0)
+                        note["loss_on_correct"] += int(entry["lost"]>0 and ref["correct"])
         stats["direct_pairs"]["cases"] = len({tuple(case) for case,_ in additional})
         for case,rows in additional:
             for entry in measure(case,rows):
