@@ -2,6 +2,7 @@
 import ast
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -15,6 +16,21 @@ class CloudOpsHarness:
 
 
 class InventoryTests(unittest.TestCase):
+    def test_historical_pairs_are_inventoried_once(self):
+        from inventory97 import cdea_sources, GROUPS
+        files = cdea_sources(inventory.RESEARCH)
+        paired = {name for name, path in files.items()
+                  if path.parent == inventory.RESEARCH / "audits/pairs"}
+        self.assertEqual(paired, {"cdea_" + key for key in GROUPS["offline_or_paired"].split()})
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for folder in ("runtime", "audits/pairs"):
+                path = root / folder / "cdea_extra.py"
+                path.parent.mkdir(parents=True)
+                path.touch()
+            with self.assertRaisesRegex(ValueError, "Duplicate CDEA module"):
+                cdea_sources(root)
+
     def test_cycle_and_conditional_import(self):
         tree = ast.parse("import b as alias\nif enabled:\n    from c import fn\n")
         graph = {"a": set(inventory.imports(tree)), "b": {"a"}, "c": set(), "other": set()}

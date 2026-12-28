@@ -26,10 +26,20 @@ GROUPS = {
 }
 
 
+def cdea_sources(base):
+    """Keep paired scripts in the historical inventory, outside runtime imports."""
+    sources = {}
+    for root in (base / "runtime", base / "audits/pairs"):
+        for path in root.rglob("cdea*.py"):
+            if path.stem in sources:
+                raise ValueError(f"Duplicate CDEA module: {path.stem}")
+            sources[path.stem] = path
+    return sources
+
+
 def inventory(records):
     from tools.cloudops import create_k8s_tools, build_tool_registry
-    root = REPO / "research/rca_evidence/runtime"
-    files = {p.stem: p for p in root.rglob("cdea*.py")}
+    files = cdea_sources(REPO / "research/rca_evidence")
     groups = {("cdea_"+s if s != "cdea" else s): cat for cat, words in GROUPS.items() for s in words.split()}
     assert set(groups) == set(files) and len(groups) == sum(len(v.split()) for v in GROUPS.values())
     covered = Counter()

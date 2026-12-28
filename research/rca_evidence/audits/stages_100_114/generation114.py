@@ -13,7 +13,7 @@ import tiktoken
 import inheritance109 as base
 from inheritance109 import BASE, REPO, engine, fixture, stage, encode, sha, need, v3
 from archive_review_pairs import journal
-from inventory97 import GROUPS
+from inventory97 import GROUPS, cdea_sources
 from replay98 import registry
 from generalization_audit import audit
 from cdea_supplement import canonical, Supplements
@@ -33,7 +33,7 @@ def inventory():
     groups={("cdea_"+n if n!="cdea" else n):g for g,names in GROUPS.items() for n in names.split()}
     groups.update(cdea_inheritance="common",cdea_priority="common",cdea_lifecycle="common",
                   cdea_state_summary="mixed",cdea_gap_decision="mixed",cdea_supplement="mixed")
-    files={p.stem for p in (BASE/"runtime").rglob("cdea*.py")}
+    files=set(cdea_sources(BASE))
     need(files==groups.keys(),"Unreviewed module")
     scan=audit(roots=("cdea_integrated","cdea_supplement","cdea_lifecycle","cdea_quiet_placement"))
     return dict(groups=groups,counts=Counter(groups.values()),static_modules=scan["scanned_modules"],
