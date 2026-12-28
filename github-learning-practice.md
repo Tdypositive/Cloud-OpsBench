@@ -18,3 +18,15 @@ learning-github-basics
 - Learn file editing.
 - Learn commit history.
 - Learn branch management.
+
+## Version Management Practice
+
+### Version 2
+- Learned how to view commit history.
+- Learned how to identify commit IDs.
+- Learned how to inspect file differences.
+
+### Research Application
+- Keep algorithm versions traceable.
+- Record experiment configurations.
+- Associate experiment results with code commits.
