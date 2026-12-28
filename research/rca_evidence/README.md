@@ -17,6 +17,7 @@
 
 | 近期问题 | 计划与证据 |
 | --- | --- |
+| 当步没变的判断会在以后改变吗 | [CDEA-03.2 选择性补查与延迟收益](SELECTIVE107.md) · [固定动作逐轨迹结果](FIXED107.json) |
 | 前置动作是否有用，已有观测能否复用 | [103.1–2 复用与依赖](EVIDENCE_REUSE103.md) · [103.3 计划](FORECAST103_PLAN.md) · [离线结果](FORECAST103.md) |
 | 选择症状后丢失了哪些提示 | [102 真实回执与离线对照](SYMPTOM_TRANSITIONS.md) |
 | 缺口管理、动作排序与提示分别验证了什么 | [101 计划](GAP_DECISION_PLAN.md) · [离线结果](GAP_DECISION_RESULTS.md) · [101.4 计划](GAP_PANEL_PLAN.md) · [真实单步结果](GAP_PANEL_RESULTS.md) |
