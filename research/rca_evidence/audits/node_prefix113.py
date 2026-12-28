@@ -15,6 +15,7 @@ import linkage112 as prior
 import archive_review_pairs as archive
 import blind_node_review as blind
 import node_event_wire as legacy
+import cdea_event_delivery as excerpt
 from inheritance109 import REPO, BASE, fixture, stage, engine, need, sha, encode
 from discrimination110 import registry, run, step, local, has, replay
 from cdea_supplement import Supplements, MARKER, canonical
@@ -151,7 +152,39 @@ def dependency(s,rt,rules):
     return outcomes
 
 
-def sdk(s,arm,tok):
+def event_block(row):
+    view=excerpt.event_view(dict(row,args=row["arguments"],step=row["ref"]),row["observation"])
+    need(view and view["spans"],"No bound event section")
+    raw=row["observation"]
+    section="".join(span["text"] for span in view["spans"])
+    offset=len(raw)-len(section)
+    need(raw.endswith(section) and section.startswith("Events:"),"Section changed")
+    for span in view["spans"]:
+        need(span["id"]==f"E{row['ref']}.{offset}","Unbound source id")
+        offset+=len(span["text"])
+    return excerpt.render([view])
+
+
+def drop_test(s,p,rt,rules):
+    """Remove one earlier supplement at a time. Hold other tool results fixed."""
+    prefix=[r for r in s.arms["direct"].obs if abs(r["step"])<=p["i"]]
+    reg=registry(s.case)
+    def eligible(omit):
+        ledger=prior.prev.PlacementLedger(s.ns,rt.component,rules)
+        for r in prefix:
+            if r["step"]!=omit:
+                ledger.append(NS(prompt="",**step(r)))
+        plan=opportunity(ledger,reg)
+        return bool(plan and node_key(plan["wire"],reg,s.ns)==p["old"])
+    need(eligible(None),"Could not restore existing probe")
+    dropped=[]
+    for r in prefix:
+        if r["step"]<0 and not eligible(r["step"]):
+            dropped.append(r["tool"]+"_"+r["arguments"].get("resource_type",""))
+    return sorted(dropped)
+
+
+def sdk(s,arm,tok,*,compact=False):
     """Probe at the first free position. An extra receipt ends scripted historical replies."""
     first=next((p for p in s.panel[arm] if p["free"]),None)
     if not first:
@@ -161,7 +194,14 @@ def sdk(s,arm,tok):
     original=Supplements.plan
     advance=base.v3.advance
     sent,drift=[],[]
-    folder=s.path/("probe-"+arm)
+    folder=s.path/(("compact-" if compact else "probe-")+arm)
+    original_render=Supplements.render
+    projected=[]
+    def deliver(self):
+        if not compact or not projected:
+            return original_render(self)
+        base=NS(receipts=self.receipts[:-1])
+        return original_render(base)+event_block(self.receipts[-1])
     def choose(self,acc,last,prompt,fmt):
         normal=original(self,acc,last,prompt,fmt) if arm=="direct" else dict(
             native=last.step_id,request=last.step_id+1,reason="v3_only",charged=False)
@@ -171,6 +211,11 @@ def sdk(s,arm,tok):
         choice=pick(**screen(acc))
         if not choice:
             return normal
+        if compact:
+            plan=opportunity(acc.ledger,acc.registry)
+            if not plan or node_key(plan["wire"],acc.registry,acc.ledger.namespace)!=choice:
+                return normal
+            projected.append(last.step_id)
         return dict(native=last.step_id,request=last.step_id+1,reason="selected",charged=False,
                     tool=choice[0],arguments=json.loads(choice[1]),targets=[])
     def issue(acc,history,**kw):
@@ -194,7 +239,7 @@ def sdk(s,arm,tok):
                   model="fixture",id=str(j))
     case="boutique/"+"/".join(s.case)
     with fixture.metadata_canary(REPO/"benchmark"/case) as audit, patch.object(
-            Supplements,"plan",choose),patch.object(base.v3,"advance",issue):
+            Supplements,"plan",choose),patch.object(Supplements,"render",deliver),patch.object(base.v3,"advance",issue):
         client=NS(chat=NS(completions=NS(create=fixture.guarded_completion(respond,audit))))
         result=fixture.execute(REPO,case,folder,cdea=True,asrs=False,settings=fixture.SETTINGS,
             model="fixture",temperature=0,qwen=False,sdk=client,evidence_guidance=True,
@@ -206,6 +251,14 @@ def sdk(s,arm,tok):
     need(obs[:-1]==expected and result["tools"]==len(obs) and obs[-1]["step"]==-i,"Prefix or charge")
     need(node_key(obs[-1],registry(s.case),s.ns)==key and
          obs[-1]["observation_sha256"]==s.results[arm][key]["digest"],"Wrong node or receipt")
+    if compact:
+        # Preserve all prior receipts, guidance and native observations byte for byte.
+        need(projected==[i] and not first["show"],"Unexpected compact intervention")
+        event=event_block(dict(obs[-1],ref=-i))
+        baseline=old[i]["prompt"]
+        need(baseline.endswith(fixture.REMINDER) and sent[-1]==
+             baseline.removesuffix(fixture.REMINDER)+event+fixture.REMINDER,"Prompt lost context")
+        return len(tok.encode_ordinary(sent[-1]))-len(tok.encode_ordinary(baseline))
     body=sent[-1].split(MARKER)[-1].removesuffix(fixture.REMINDER)
     receipts=json.loads(body)
     need([x["ref"] for x in receipts]==[r["step"] for r in obs if r["step"]<0] and
@@ -271,6 +324,13 @@ def grade(s,arm,correct,reference,legacy_sets):
     for name,keys in (("legal",all_keys),("unique",unique),("old",older),("shown",seen)):
         tally.update({name+"_distinct":len(keys),name+"_signal":sum(bool(plus(k)) for k in keys),
                       name+"_tokens":sum(outcomes[k]["tokens"] for k in keys)})
+    if arm=="direct" and s.compact:
+        tally.update(compact=1,compact_tokens=s.compact["tokens"],
+                     compact_signal=int(bool(plus(s.compact["key"]))),
+                     compact_submit=int(steps[s.compact["i"]]["action_type"]=="submit"),
+                     compact_compare=int(s.compact["compare"]))
+        for name in s.compact["lost_without"]:
+            tally["lost_without_"+name]+=1
     target=bool(reference["temporal"].get("order"))
     first=next((p for p in positions if p["free"]),None)
     selected=first["free"] if first else None
@@ -381,12 +441,24 @@ def main():
                     s.dep=dependency(s,rt,rules)
                 need(not guard["label_read_attempts"],"Evaluation access")
                 s.sdk={arm:sdk(s,arm,tok) for arm in ARMS}
+                s.compact=None
+                first=next((p for p in s.panel["direct"] if p["free"]),None)
+                if first and first["free"]==first["old"]:
+                    advice=fixture.read(s.path/"direct/advice.json")[first["i"]-1]
+                    compare=advice["reason"]=="reuse" and "minimal_relaxations" in advice["packet"]
+                    s.compact=dict(key=first["free"],i=first["i"],compare=compare,
+                                   lost_without=drop_test(s,first,rt,rules),
+                                   tokens=sdk(s,"direct",tok,compact=True))
             need(plans==freeze(),"Plan changed")
             receipts=sha(encode([(s.trace,{arm:sorted(s.results[arm].items()) for arm in ARMS},
                                   s.dep,s.sdk) for s in strict]))
             cohorts=past(root,previous,rt,rules)
         need(encode(base.report(data))==encode(fixture.read(BASE/"INHERITANCE109.json")),"Replay drift")
         output=report(strict,cohorts)
+        # This post-hoc projection must reproduce every previously frozen policy result.
+        initial=[dict(r,direct={k:v for k,v in r["direct"].items()
+                                 if not k.startswith(("compact","lost_without_"))}) for r in output["rows"]]
+        need(sha(json.dumps(initial,sort_keys=True,separators=(",",":")))=="58c5ad0d90a72fc451baca28ac2bffa9064135e88b573ca86b9ae892e528c1e4","Full panel drift")
     print(encode(dict(plans=plans,receipts=receipts,**output)))
 
 

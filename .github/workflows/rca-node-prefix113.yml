@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   prefix:
-    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'd4e6abb5dde07c3915edcb35b84b55690cd861ae'
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.actor_id == '150166460' && github.run_attempt == 1 && !github.event.forced && github.event.before == 'df60de44625dd581b14834498c1947d6d19e2867'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
