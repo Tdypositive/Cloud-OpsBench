@@ -70,16 +70,47 @@ def score(targets, state):
                 level=next(i for i, t in enumerate(tiers) if t))
 
 
+def _best(vectors, abstain=False):
+    best = max(vectors, default=[])
+    return [] if abstain and not any(best) else [i for i, v in enumerate(vectors) if v == best]
+
+
+def direct_pool(snapshot, key_of, attempted):
+    """Separate diagnostic pool of scoped direct obligations, never a v3 arm.
+
+    Preserve distinct supporting records for a shared check. Reject ambiguous
+    scopes and do not transfer a proposition between sources by action name.
+    """
+    groups = {}
+    state = {(r["candidate"], tuple(r["scope"]), r["axis"]): r for r in snapshot}
+    for (name, scope, axis), row in state.items():
+        if row["status"] != "actionable" or axis not in ("B", "M", "L"):
+            continue
+        for check in row["checks"]:
+            key = key_of(check)
+            if key is None or key in attempted:
+                continue
+            item = groups.setdefault(key, dict(key=key, targets=[], checks=[]))
+            item["targets"].append(Target(name, scope, axis))
+            item["checks"].append(check)
+    rows = []
+    for item in groups.values():
+        targets = item.pop("targets")
+        if len({t.scope for t in targets}) != 1:
+            continue
+        value = score(targets, state)
+        if value:
+            rows.append(dict(item, targets=[vars(t) for t in targets], score=value))
+    return dict(rows=rows, excluded_scopes=len(groups)-len(rows),
+                **{p:_best([r["score"][p] for r in rows], True) for p in ("five","dynamic")})
+
+
 def compare(pool, snapshot):
     """Return sets of best positions. A tie never uses names or input order."""
     state = {(r["candidate"], tuple(r["scope"]), r["axis"]): r for r in snapshot}
     scores = [score(item["targets"], state) for item in pool]
 
-    def winners(vectors, abstain=False):
-        best = max(vectors, default=[])
-        return [] if abstain and not any(best) else [i for i, v in enumerate(vectors) if v == best]
-
-    base = winners([item["priority"] for item in pool])
+    base = _best([item["priority"] for item in pool])
     if not pool:
         reason = "empty"
     elif len(pool) == 1:
@@ -91,7 +122,7 @@ def compare(pool, snapshot):
     result = dict(reason=reason, scores=scores, v3=base, five=base, dynamic=base)
     if reason == "comparable":
         for policy in ("five", "dynamic"):
-            result[policy] = winners([s[policy] for s in scores], abstain=True)
+            result[policy] = _best([s[policy] for s in scores], abstain=True)
     return result
 
 
@@ -123,10 +154,20 @@ class PriorityAudit:
     def __init__(self):
         self.frames = []
 
-    def begin(self, ledger):
+    def begin(self, ledger, registry):
         self.snapshot = ledger.gap_history.snapshot()
         self.frame = dict(step=ledger.entries[-1]["step"], rejected=[], pool=[])
         self.frames.append(self.frame)
+        from cdea_actions import validated_arguments
+        from cdea_gap_guidance import identity
+
+        def key_of(wire):
+            tool = wire["tool"]
+            args = validated_arguments(tool, wire["arguments"], registry, ledger.namespace)
+            return identity(tool, args) if args is not None else None
+
+        prior = {key_of(dict(tool=e["tool"], arguments=e["args"])) for e in ledger.entries}
+        self.frame["diagnostic"] = direct_pool(self.snapshot, key_of, prior)
 
     def reject(self, reason, wire, refs, goal):
         self.frame["rejected"].append(dict(reason=reason, check=wire, refs=sorted(refs), goal=goal))

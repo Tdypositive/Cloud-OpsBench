@@ -75,7 +75,7 @@ def proposals(ledger, registry, valid):
 def frontier(ledger, registry):
     audit = getattr(ledger, "priority_audit", None)
     if audit:
-        audit.begin(ledger)
+        audit.begin(ledger, registry)
     if (ledger.state.get("conflicts") or ledger.state.get("conflicting_pods")
             or any("conflict" in c.conditions.values() for c, _ in ledger.evaluated)):
         if audit:

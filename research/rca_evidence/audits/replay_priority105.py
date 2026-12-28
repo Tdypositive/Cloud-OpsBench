@@ -59,7 +59,7 @@ def pair(record, ref, folder, stats):
     def key(check):
         name = check["tool"]
         return identity(name, validated_arguments(name,check["arguments"],reg,ns))
-    swaps = []
+    swaps, comparisons = [], []
     for i,event in enumerate(advice,1):
         need(event["request"] == i+1, "Request drift")
         if i in receipts:
@@ -87,6 +87,50 @@ def pair(record, ref, folder, stats):
         totals["integrated_multiple"] += int(len(integrated)>1)
         totals["fallback_single"] += int(not pool and len(integrated)==1)
         totals["delivered_check"] += int(event["reason"]=="offer" and bool(event["packet"].get("check")))
+        diag = f["diagnostic"]
+        scoped = diag["rows"]
+        current = {key(r["check"]) for r in integrated}
+        allowed = {tuple(r["key"]) for r in scoped}
+        need(allowed <= actions, "Action added to independent inventory")
+        match = allowed & current
+        if scoped:
+            stats["direct"]["with_checks"] += 1
+            if match:
+                stats["direct"]["in_integrated"] += 1
+            elif current:
+                stats["direct"]["only_different_integrated"] += 1
+            else:
+                stats["direct"]["no_integrated_check"] += 1
+            stats["direct"]["missing_from_main_pool"] += int(not (allowed & keys))
+            stats["direct"]["already_shown"] += int(any(
+                (old["packet"] or {}).get("check") and key(old["packet"]["check"]) in allowed
+                for old in advice[:i-1]))
+            next_key = (canonical(after[i]["action_name"],after[i]["action_input"] or {},reg,ns)
+                        if after[i]["action_type"]=="tool" else None)
+            next_matches = next_key is not None and next_key in {
+                canonical(w["tool"],w["arguments"],reg,ns) for d in scoped for w in d["checks"]}
+            stats["direct"]["same_as_next_tool"] += int(next_matches)
+            stats["direct"]["same_as_next_tool_when_absent"] += int(next_matches and not match)
+            if not match:
+                stats["missing_axes"]["".join(sorted({t["axis"] for d in scoped for t in d["targets"]}))] += 1
+                flags = set()
+                for d in scoped:
+                    for t in d["targets"]:
+                        pair = t["candidate"],tuple(t["scope"])
+                        flags.add("".join(k for k in "BM" if state[pair+(k,)]["verdict"]!="supported") or "both_supported")
+                stats["unsupported_axes"]["+".join(sorted(flags))] += 1
+        if len(scoped)>1:
+            stats["direct"]["multiple"] += 1
+            stats["direct"]["top_set_changes"] += int(diag["dynamic"]!=diag["five"])
+            stats["direct"]["dynamic_tie"] += int(len(diag["dynamic"])>1)
+            if exact:
+                stats["direct"]["strict_multiple"] += 1
+                # Read all alternatives from the same prefix. The first is
+                # only a reference for pairwise measurement, not a v3 winner.
+                for j in range(1,len(scoped)):
+                    event = dict(reference_wins=[p for p in ("five","dynamic") if diag[p]==[0]],
+                                 other_wins=[p for p in ("five","dynamic") if diag[p]==[j]])
+                    comparisons.append((i+1,scoped[0]["checks"][0],scoped[j]["checks"][0],event))
         if len(pool)<2:
             continue
         totals["multi"] += 1
@@ -109,7 +153,7 @@ def pair(record, ref, folder, stats):
                 continue
             wins = [p for p in ("five","dynamic") if f[p]==[j]]
             swaps.append((i+1,pool[original]["check"],r["check"],wins))
-    return frames, [(record[1],ns,after,swaps)] if swaps else []
+    return frames, (record[1],ns,after,swaps,comparisons)
 
 
 def probe(case,ns,steps,swaps):
@@ -130,19 +174,40 @@ def probe(case,ns,steps,swaps):
 def main():
     expected = fixture.read(REPO/"research/rca_evidence/STATE_GUIDANCE.json")["traces"]
     stats = {k:Counter() for k in ("totals","delivery","pool","reject","bindings","intersection",
-                                   "multi_delivery","multi_binding","winners","sensitivity")}
-    sessions, fingerprints = [], []
+                                   "multi_delivery","multi_binding","winners","sensitivity",
+                                   "direct","missing_axes","unsupported_axes","direct_pairs")}
+    sessions, fingerprints, scoped_hashes = [], [], []
     with TemporaryDirectory() as d, redirect_stdout(StringIO()):
         root = Path(d)
         _, records = stage(root)
         with engine(REPO) as rt, patch("native_treatment.engine",lambda root:nullcontext(rt)):
             for rec, ref in zip(records,expected,strict=True):
                 frames, planned = pair(rec,ref,root/str(ref["trace"]),stats)
+                scoped_hashes.append(sha(encode([f.pop("diagnostic") for f in frames])))
                 fingerprints.append(sha(encode(frames)))
-                sessions.extend(planned)
+                sessions.append(planned)
         frozen = sha(encode(fingerprints))
-        observations = [(case,probe(case,ns,seq,swaps)) for case,ns,seq,swaps in sessions]
+        need(frozen=="db13972042563419d66b386988c257252264b45624198a6ff1ae466d9978d1d5",
+             "The primary comparison has changed")
+        direct_digest = sha(encode(scoped_hashes))
+        observations = [(case,probe(case,ns,seq,swaps)) for case,ns,seq,swaps,_ in sessions if swaps]
+        additional = [(case,probe(case,ns,seq,pairs)) for case,ns,seq,_,pairs in sessions if pairs]
         # Only now load official annotations. No changed action goes back into replay.
+        stats["direct_pairs"]["cases"] = len({tuple(case) for case,_ in additional})
+        for case,rows in additional:
+            for entry in measure(case,rows):
+                counts = stats["direct_pairs"]
+                counts["pairs"] += 1
+                if "vs_offer_extra" not in entry:
+                    counts["invalid"] += 1
+                    continue
+                extra, lost = entry["vs_offer_extra"], entry["vs_offer_lost"]
+                counts["different_milestones"] += int(extra+lost>0)
+                for policy in ("five","dynamic"):
+                    if policy in entry["wins"]["reference_wins"]:
+                        counts[policy+"_extra_"+str(lost)+"_lost_"+str(extra)] += 1
+                    elif policy in entry["wins"]["other_wins"]:
+                        counts[policy+"_extra_"+str(extra)+"_lost_"+str(lost)] += 1
         stats["sensitivity"]["cases"] = len({tuple(case) for case,_ in observations})
         for case,rows in observations:
             for entry in measure(case,rows):
@@ -154,7 +219,7 @@ def main():
                 else:
                     counts["extra_"+str(entry["vs_offer_extra"])+"_lost_"+str(entry["vs_offer_lost"])] += 1
     need(stats["totals"]["traces"]==139 and stats["totals"]["requests"]==909, "Archive drift")
-    print(encode(dict(stats, frozen=frozen)))
+    print(encode(dict(stats, frozen=frozen, direct_digest=direct_digest)))
 
 
 if __name__ == "__main__":

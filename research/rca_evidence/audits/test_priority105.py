@@ -2,7 +2,7 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 from unittest import TestCase
 
-from cdea_priority import Target, compare, bind, PriorityAudit
+from cdea_priority import Target, compare, bind, PriorityAudit, direct_pool
 
 S = ("scope", "unit")
 
@@ -104,8 +104,26 @@ class Priorities(TestCase):
         data = [dict(check=dict(basis=1),goals=["local_link"],priority=[1])]
         before = deepcopy(data)
         audit = PriorityAudit()
-        audit.begin(ledger)
+        audit.frame = dict(pool=[])
+        audit.snapshot = history.snapshot()
         audit.capture(data, [(("Read","{}"),S)],ledger)
         self.assertEqual(data,before)
         self.assertEqual(audit.frame["reason"],"single")
         self.assertEqual(audit.frame["scores"][0]["level"],2)
+
+    def test_separate_direct_pool_keeps_scopes_and_attempts(self):
+        wire = dict(basis=1, key="x")
+        other = dict(basis=2, key="y")
+        view = [row("B",checks=[wire]),row("M",checks=[wire]),row("L",checks=[other])]
+        def collect(prior=()):
+            return direct_pool(view,lambda w:w["key"],prior)
+        before = deepcopy(view)
+        result = collect()
+        self.assertEqual(len(result["rows"]),2)
+        self.assertEqual(result["dynamic"],[0])
+        self.assertEqual(len(result["rows"][0]["targets"]),2)
+        self.assertEqual(len(collect({"x"})["rows"]),1)
+        self.assertEqual(view,before)
+        view.append(row("B","b",checks=[wire]) | dict(scope=["other"]))
+        self.assertEqual(collect()["excluded_scopes"],1)
+        self.assertEqual(collect()["rows"][0]["key"],"y")
