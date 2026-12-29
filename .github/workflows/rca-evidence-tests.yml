@@ -29,27 +29,10 @@ jobs:
           python -m pip install -q -r "$p/runtime/requirements.txt" Pygments==2.19.2 tiktoken==0.9.0
           paths=$(python -B "$p/runtime/rca_layout.py" --tests)
           echo "PYTHONPATH=$paths" >> "$GITHUB_ENV"
-      - name: Verify state projection and evidence delivery on frozen histories
-        if: contains(github.event.head_commit.message, '[replay-116]')
-        run: |
-          set -euo pipefail
-          p=research/rca_evidence
-          out="$RUNNER_TEMP/state116.json"
-          PYTHONHASHSEED=99 python -B "$p/audits/analysis/state_delivery116.py" > "$out"
-          python - "$out" <<'PY'
-          from pathlib import Path
-          import base64, hashlib, sys, zlib
-          data = Path(sys.argv[1]).read_bytes()
-          print("SHA116", hashlib.sha256(data).hexdigest())
-          encoded = base64.b64encode(zlib.compress(data, 9)).decode()
-          for i in range(0, len(encoded), 1000):
-              print("DATA116", encoded[i:i+1000])
-          PY
-
       - name: Check runtime and protocol paths
         run: python -B -m unittest discover -s research/rca_evidence/runtime
       - name: Check offline generation and the native single-action protocol
-        run: python -B -m unittest -v test_proposals115
+        run: python -B -m unittest -v test_proposals115 test_state_delivery116
       - name: Exercise offline evidence and result readers
         run: |
           python -B -m unittest test_paired_replay_helpers test_runtime_inventory test_intent114 test_node_scope113 test_cdea_node_history test_causal112 test_ranking111 test_discrimination110 test_inheritance109 test_dependencies108 test_fixed107 test_selective107 test_supplement106 test_priority105 test_lifecycle104 test_gap101 test_symptom102 test_carry102 test_reuse103 test_forecast103 test_panel100 test_gap_panel101 test_prefix_handoff
@@ -85,6 +68,15 @@ jobs:
           out="$RUNNER_TEMP/replay115.json"
           PYTHONHASHSEED=731 python -B "$p/audits/analysis/replay115.py" > "$out"
           cmp "$p/experiments/results/PROPOSALS115.json" "$out"
+
+      - name: Reproduce the evidence delivery audit on frozen histories
+        if: contains(github.event.head_commit.message, '[replay-116]')
+        run: |
+          set -euo pipefail
+          p=research/rca_evidence
+          out="$RUNNER_TEMP/state116.json"
+          PYTHONHASHSEED=731 python -B "$p/audits/analysis/state_delivery116.py" > "$out"
+          cmp "$p/experiments/results/STATE_DELIVERY116.json" "$out"
 
   paired-replay:
     if: github.ref_name == 'research/rca-docs-2026-12-29' && contains(github.event.head_commit.message, '[replay-pairs]')

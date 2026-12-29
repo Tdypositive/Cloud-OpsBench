@@ -19,6 +19,7 @@
 
 | 研究问题 | 计划与证据 |
 | --- | --- |
+| 证据在状态里和在模型输入中有何区别 | [第 116 阶段交付核查](CDEA_VALIDATION.md#在线状态与模型输入核查) · [逐轨迹计数](../experiments/results/STATE_DELIVERY116.json) |
 | 新来源是提前查询还是发现遗漏证据 | [03.5.3–5 候选生成](CDEA_VALIDATION.md#cdea-0353-至-0355-候选动作生成) · [离线数据](../experiments/results/PROPOSALS115.json) |
 | 模型实际执行的动作有多少能提前生成 | [03.5.1–2 来源与历史行为](CDEA_VALIDATION.md#cdea-0351-与-0352-动作来源和历史模型行为) · [逐轨迹统计](../experiments/results/GENERATION114.json) |
 | 节点检查如何交付给模型 | [03.4.1 生成与交付](CDEA_VALIDATION.md#cdea-0341-节点检查的生成与交付) · [回放统计](../experiments/results/NODE_PREFIX113.json) |
