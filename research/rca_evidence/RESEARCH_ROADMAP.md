@@ -1,6 +1,6 @@
 # 研究路线与验收
 
-[目录](README.md) · [研究目标](RESEARCH_PLAN.md) · [算法设计 v4.1](ALGORITHM_DESIGN.md) · [实验协议](EXPERIMENT_PROTOCOL.md) · [阶段记录](archive/STAGES.md#阶段记录)
+[目录](README.md) · [研究目标](RESEARCH_PLAN.md) · [算法设计 v4.1](ALGORITHM_DESIGN.md) · [实验协议](EXPERIMENT_PROTOCOL.md) · [经验检查清单](lessons/CHECKLIST.md) · [阶段记录](archive/STAGES.md#阶段记录)
 
 ## 当前任务
 

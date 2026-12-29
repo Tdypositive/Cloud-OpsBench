@@ -1,6 +1,6 @@
 # 微服务根因诊断研究 · CDEA 与 ASRS
 
-[当前任务与下一步](RESEARCH_ROADMAP.md#当前任务) · [研究总方案](RESEARCH_PLAN.md) · [算法设计](ALGORITHM_DESIGN.md) · [历史实验索引](archive/INDEX.md)
+[当前任务与下一步](RESEARCH_ROADMAP.md#当前任务) · [研究总方案](RESEARCH_PLAN.md) · [算法设计](ALGORITHM_DESIGN.md) · [研究经验库](lessons/README.md) · [历史实验索引](archive/INDEX.md)
 
 研究分两步进行。先比较原始 Agent 和加入 CDEA 的 Agent，检验关键证据能否更早取得、诊断准确率能否提高。再固定 CDEA，检验 ASRS 能否减少过早提交与过度调查。当前处于开发验证阶段，正式样本、配置与算法版本尚未冻结。
 
