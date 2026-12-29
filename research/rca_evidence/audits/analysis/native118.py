@@ -94,9 +94,12 @@ def run_worker(root, mode):
                 native.worker(native.ROOT, study, case, arm, path, "http://127.0.0.1:1/v1")
             row = native.arm_record(path, case, arm, study)
             steps = read(path / "trace.json")["steps"]
-            need(row["status"] == "accept" and row["model_calls"] == len(answers)
-                 and sent == [s["prompt"] for s in steps]
-                 and answers == [s["raw_model_output"] for s in steps], f"Output drift {number} {mode}")
+            need(row["status"] == "accept" and row["model_calls"] == len(answers), f"Status drift {number} {mode}")
+            need(sent == [s["prompt"] for s in steps], f"SDK drift {number} {mode}")
+            # The original ModelRunner strips outer whitespace after receiving content.
+            outputs = [s["raw_model_output"] for s in steps]
+            expected = [x.strip() for x in answers] if mode == "baseline" else answers
+            need(outputs == expected, f"Output drift {number} {mode}")
             if direct:
                 (path / "shadow.json").write_text(encode(shadow), encoding="utf-8")
 
@@ -147,7 +150,7 @@ def inspect_trace(rec, old, controls, folder, tok, rt):
     need([r for r in obs if r["step"] > 0] == read(folder / "v3/observations.json"), "Receipt lost")
     need([e["native"] for e in events] == [r["step"] for r in obs if r["step"] > 0], "Gate coverage")
     need(not any(s.get("error") for s in a if s["action_type"] == "tool"), "Tool error")
-    deltas = Counter()
+    deltas = Counter(trimmed=sum(x["raw_model_output"] != y["raw_model_output"] for x,y in zip(a,b)))
     for i, (x, y, z, ref) in enumerate(zip(a, b, c, old["rows"], strict=True)):
         need(fixture.signature(x) == fixture.signature(y) == fixture.signature(z), "Native action or receipt drift")
         need(sha(y["prompt"]) == ref["a"], "v3 drift")
@@ -191,7 +194,7 @@ def summarize(rows):
     out = dict(traces=len(rows), cases=len({r["group"] for r in rows}),
                triggered=sum(bool(r["extra"]) for r in rows),
                missed=sum("missed" in r for r in rows))
-    for k in ("native","requests","short","extra","deliveries","copies","proxy","later_duplicate",
+    for k in ("native","requests","short","trimmed","extra","deliveries","copies","proxy","later_duplicate",
               "other_changes","v3_changed","direct_changed","same"):
         out[k] = sum(r[k] for r in rows)
     for k in ("shadow","gates","actions"):
