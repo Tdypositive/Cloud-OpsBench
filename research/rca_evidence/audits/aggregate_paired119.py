@@ -1,4 +1,4 @@
-"""Recompute round-one paired summaries from redacted data. No network, SDK or labels."""
+"""Recompute paired rounds and within-case changes from redacted data. No network, SDK or labels."""
 from collections import Counter
 from pathlib import Path
 import json
@@ -11,13 +11,13 @@ def check(ok, label):
         raise ValueError(label)
 
 
-def summarize(data, plan):
-    first = plan["rounds"][0]
+def summarize(data, plan, number=1):
+    first = plan["rounds"][number - 1]
     study = first["study"]
     order = [(r["case"], a) for r in study["assignments"] for a in r["arms"]]
     rows = data["rows"]
     check(data["study"] == study["plan_id"] and data["source"] == study["code_revision"]
-          and data["stage"] == "119.1" and first["round"] == 1, "Frozen round")
+          and data["stage"] == f"119.{number}" and first["round"] == number, "Frozen round")
     check([(r["case"], r["arm"]) for r in rows] == order and len(set(order)) == 12, "Pair order")
     cases = [r["case"] for r in study["assignments"]]
     check(set(data["pairs"]) == set(cases), "Missing case")
@@ -55,7 +55,55 @@ def summarize(data, plan):
                 metrics=data["metrics"], account=acc)
 
 
+def crossover(first, second, plan):
+    rounds = [summarize(d, plan, i) for i, d in enumerate((first, second), 1)]
+    left, right = [r["study"] for r in plan["rounds"]]
+    check(first["run"] != second["run"] and first["batch"] != second["batch"]
+          and first["source"] == second["source"], "Not separate executions of one version")
+    check(all(a == dict(b, arms=b["arms"][::-1]) for a, b in
+              zip(left["assignments"], right["assignments"], strict=True)), "Crossover mismatch")
+    cases = [r["case"] for r in left["assignments"]]
+    arms = left["arms"]
+    check(len(set(cases)) == 6 and arms == ["native_baseline","native_cdea"], "Wrong cohort")
+    index = {(i,r["case"],r["arm"]):r for i,d in enumerate((first, second),1) for r in d["rows"]}
+    keys = list(first["metrics"][arms[0]])
+    totals, metrics, repeat, paired = {}, {}, {}, {}
+    for arm in arms:
+        totals[arm] = {k:round(sum(r["totals"][arm][k] for r in rounds), 2)
+                       for k in rounds[0]["totals"][arm]}
+        metrics[arm] = {k:mean(mean(index[i,c,arm]["metrics"][k] for i in (1,2)) for c in cases)
+                        for k in keys}
+        counts = Counter()
+        for c in cases:
+            prev, curr = index[1,c,arm], index[2,c,arm]
+            flags = curr["repeat"]
+            check(flags["initial_prompt_equal"] is True, "Changed initial input")
+            check(all(type(flags[k]) is bool for k in ("object_equal","mechanism_equal")), "Missing top pick")
+            counts["changed_object"] += not flags["object_equal"]
+            counts["changed_mechanism"] += not flags["mechanism_equal"]
+            counts["changed_top"] += not (flags["object_equal"] and flags["mechanism_equal"])
+            counts["changed_JRA"] += prev["metrics"]["JRA"] != curr["metrics"]["JRA"]
+            counts["first_reply_changed"] += flags["first_raw_difference"] == 1
+            counts["token_abs_change"] += abs(prev["tokens"] - curr["tokens"])
+        repeat[arm] = dict(counts)
+    for c in cases:
+        pairs = [(index[i,c,arms[0]], index[i,c,arms[1]]) for i in (1,2)]
+        by_metric = {k:mean(b["metrics"][k] - a["metrics"][k] for a,b in pairs) for k in keys}
+        paired[c] = dict(mean_delta=by_metric, token_delta=[b["tokens"]-a["tokens"] for a,b in pairs],
+                         tool_delta=[b["tools"]-a["tools"] for a,b in pairs],
+                         correct=[[a["metrics"]["JRA"], b["metrics"]["JRA"]] for a,b in pairs])
+    delta = {k:mean(paired[c]["mean_delta"][k] for c in cases) for k in keys}
+    for k in keys:
+        check(math.isclose(delta[k], metrics[arms[1]][k]-metrics[arms[0]][k], abs_tol=1e-10), k)
+    return dict(rounds=rounds, metrics=metrics, totals=totals, repeat=repeat, paired=paired,
+                case_weighted_delta=delta, complete_cases=len(cases))
+
+
 if __name__ == "__main__":
     folder = Path(__file__).resolve().parents[1]/"experiments/results"
-    data, plan = [json.loads((folder/(name+".json")).read_bytes()) for name in ("NATIVE119_1","PAIRED119")]
-    print(json.dumps(summarize(data, plan), sort_keys=True, indent=2))
+    inputs = [json.loads((folder/(key+".json")).read_bytes())
+              for key in ("NATIVE119_1", "NATIVE119_2", "PAIRED119")]
+    result = crossover(*inputs)
+    published = json.loads((folder/"CROSSOVER119.json").read_bytes())
+    check(result == published, "Published paired summary drift")
+    print(json.dumps(result, sort_keys=True, indent=2))

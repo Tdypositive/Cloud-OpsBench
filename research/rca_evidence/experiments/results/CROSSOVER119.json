@@ -1,0 +1,443 @@
+{
+  "rounds": [
+    {
+      "totals": {
+        "native_baseline": {
+          "tools": 25,
+          "extra": 0,
+          "calls": 37,
+          "prompt": 260490,
+          "output": 30711,
+          "tokens": 291201,
+          "debit": 317742,
+          "seconds": 597.56,
+          "offers": 0,
+          "immediate": 0,
+          "later": 0,
+          "unmatched": 0,
+          "correct": 5
+        },
+        "native_cdea": {
+          "tools": 34,
+          "extra": 1,
+          "calls": 45,
+          "prompt": 337323,
+          "output": 52457,
+          "tokens": 389780,
+          "debit": 437447,
+          "seconds": 911.39,
+          "offers": 8,
+          "immediate": 2,
+          "later": 2,
+          "unmatched": 4,
+          "correct": 5
+        }
+      },
+      "transitions": {
+        "1->1": 5,
+        "0->0": 1
+      },
+      "token_delta": {
+        "boutique/scheduling/164": 5614,
+        "boutique/admission/18": 72962,
+        "boutique/runtime/37": -8816,
+        "boutique/service/6": 30281,
+        "boutique/infrastructure/22": -1669,
+        "boutique/startup/56": 207
+      },
+      "metrics": {
+        "native_baseline": {
+          "CA": 0.8333333333333334,
+          "ECR": 0.6666666666666666,
+          "EE": 0.7916666666666666,
+          "EOC": 0.7083333333333334,
+          "FA": 0.8333333333333334,
+          "JRA": 0.8333333333333334,
+          "MC": 0.8333333333333334,
+          "RAR": 0,
+          "invalid_actions": 0,
+          "steps": 5.166666666666667
+        },
+        "native_cdea": {
+          "CA": 0.8333333333333334,
+          "ECR": 0.6666666666666666,
+          "EE": 0.734090909090909,
+          "EOC": 0.8194444444444443,
+          "FA": 0.8333333333333334,
+          "JRA": 0.8333333333333334,
+          "MC": 0.861111111111111,
+          "RAR": 0,
+          "invalid_actions": 0,
+          "steps": 6.5
+        }
+      },
+      "account": {
+        "charged": 755189,
+        "open": 0,
+        "peak": 2131463,
+        "requests": 82
+      }
+    },
+    {
+      "totals": {
+        "native_baseline": {
+          "tools": 27,
+          "extra": 0,
+          "calls": 39,
+          "prompt": 273593,
+          "output": 37620,
+          "tokens": 311213,
+          "debit": 344519,
+          "seconds": 685.9,
+          "offers": 0,
+          "immediate": 0,
+          "later": 0,
+          "unmatched": 0,
+          "correct": 5
+        },
+        "native_cdea": {
+          "tools": 29,
+          "extra": 1,
+          "calls": 40,
+          "prompt": 288829,
+          "output": 57588,
+          "tokens": 346417,
+          "debit": 399496,
+          "seconds": 893.23,
+          "offers": 6,
+          "immediate": 3,
+          "later": 0,
+          "unmatched": 3,
+          "correct": 6
+        }
+      },
+      "transitions": {
+        "1->1": 5,
+        "0->1": 1
+      },
+      "token_delta": {
+        "boutique/scheduling/164": 4256,
+        "boutique/admission/18": -6320,
+        "boutique/runtime/37": 87,
+        "boutique/service/6": 39711,
+        "boutique/infrastructure/22": -2576,
+        "boutique/startup/56": 46
+      },
+      "metrics": {
+        "native_baseline": {
+          "CA": 0.8333333333333334,
+          "ECR": 0.6666666666666666,
+          "EE": 0.7620370370370372,
+          "EOC": 0.7083333333333334,
+          "FA": 0.8333333333333334,
+          "JRA": 0.8333333333333334,
+          "MC": 0.8333333333333334,
+          "RAR": 0,
+          "invalid_actions": 0,
+          "steps": 5.5
+        },
+        "native_cdea": {
+          "CA": 1,
+          "ECR": 0.6666666666666666,
+          "EE": 0.8106060606060606,
+          "EOC": 0.7083333333333334,
+          "FA": 1,
+          "JRA": 1,
+          "MC": 0.875,
+          "RAR": 0,
+          "invalid_actions": 0,
+          "steps": 5.666666666666667
+        }
+      },
+      "account": {
+        "charged": 744015,
+        "open": 0,
+        "peak": 2120230,
+        "requests": 79
+      }
+    }
+  ],
+  "metrics": {
+    "native_baseline": {
+      "CA": 0.8333333333333334,
+      "ECR": 0.6666666666666666,
+      "EE": 0.7768518518518519,
+      "EOC": 0.7083333333333334,
+      "FA": 0.8333333333333334,
+      "JRA": 0.8333333333333334,
+      "MC": 0.8333333333333334,
+      "RAR": 0,
+      "invalid_actions": 0,
+      "steps": 5.333333333333333
+    },
+    "native_cdea": {
+      "CA": 0.9166666666666666,
+      "ECR": 0.6666666666666666,
+      "EE": 0.7723484848484848,
+      "EOC": 0.7638888888888888,
+      "FA": 0.9166666666666666,
+      "JRA": 0.9166666666666666,
+      "MC": 0.8680555555555556,
+      "RAR": 0,
+      "invalid_actions": 0,
+      "steps": 6.083333333333333
+    }
+  },
+  "totals": {
+    "native_baseline": {
+      "tools": 52,
+      "extra": 0,
+      "calls": 76,
+      "prompt": 534083,
+      "output": 68331,
+      "tokens": 602414,
+      "debit": 662261,
+      "seconds": 1283.46,
+      "offers": 0,
+      "immediate": 0,
+      "later": 0,
+      "unmatched": 0,
+      "correct": 10
+    },
+    "native_cdea": {
+      "tools": 63,
+      "extra": 2,
+      "calls": 85,
+      "prompt": 626152,
+      "output": 110045,
+      "tokens": 736197,
+      "debit": 836943,
+      "seconds": 1804.62,
+      "offers": 14,
+      "immediate": 5,
+      "later": 2,
+      "unmatched": 7,
+      "correct": 11
+    }
+  },
+  "repeat": {
+    "native_baseline": {
+      "changed_object": 0,
+      "changed_mechanism": 0,
+      "changed_top": 0,
+      "changed_JRA": 0,
+      "first_reply_changed": 6,
+      "token_abs_change": 26650
+    },
+    "native_cdea": {
+      "changed_object": 1,
+      "changed_mechanism": 1,
+      "changed_top": 1,
+      "changed_JRA": 1,
+      "first_reply_changed": 6,
+      "token_abs_change": 108217
+    }
+  },
+  "paired": {
+    "boutique/scheduling/164": {
+      "mean_delta": {
+        "CA": 0,
+        "ECR": 0,
+        "EE": 0,
+        "EOC": 0,
+        "FA": 0,
+        "JRA": 0,
+        "MC": 0,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 0
+      },
+      "token_delta": [
+        5614,
+        4256
+      ],
+      "tool_delta": [
+        1,
+        1
+      ],
+      "correct": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "boutique/admission/18": {
+      "mean_delta": {
+        "CA": 0,
+        "ECR": 0.5,
+        "EE": -0.07272727272727272,
+        "EOC": 0.5,
+        "FA": 0,
+        "JRA": 0,
+        "MC": 0.25,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 3
+      },
+      "token_delta": [
+        72962,
+        -6320
+      ],
+      "tool_delta": [
+        7,
+        -1
+      ],
+      "correct": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "boutique/runtime/37": {
+      "mean_delta": {
+        "CA": 0,
+        "ECR": -0.5,
+        "EE": 0,
+        "EOC": -0.16666666666666669,
+        "FA": 0,
+        "JRA": 0,
+        "MC": -0.16666666666666669,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": -0.5
+      },
+      "token_delta": [
+        -8816,
+        87
+      ],
+      "tool_delta": [
+        -1,
+        0
+      ],
+      "correct": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "boutique/service/6": {
+      "mean_delta": {
+        "CA": 0.5,
+        "ECR": 0,
+        "EE": 0.045707070707070724,
+        "EOC": 0,
+        "FA": 0.5,
+        "JRA": 0.5,
+        "MC": 0.125,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 2
+      },
+      "token_delta": [
+        30281,
+        39711
+      ],
+      "tool_delta": [
+        2,
+        2
+      ],
+      "correct": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    "boutique/infrastructure/22": {
+      "mean_delta": {
+        "CA": 0,
+        "ECR": 0,
+        "EE": 0,
+        "EOC": 0,
+        "FA": 0,
+        "JRA": 0,
+        "MC": 0,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 0
+      },
+      "token_delta": [
+        -1669,
+        -2576
+      ],
+      "tool_delta": [
+        0,
+        0
+      ],
+      "correct": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "boutique/startup/56": {
+      "mean_delta": {
+        "CA": 0,
+        "ECR": 0,
+        "EE": 0,
+        "EOC": 0,
+        "FA": 0,
+        "JRA": 0,
+        "MC": 0,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 0
+      },
+      "token_delta": [
+        207,
+        46
+      ],
+      "tool_delta": [
+        0,
+        0
+      ],
+      "correct": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  "case_weighted_delta": {
+    "CA": 0.08333333333333333,
+    "ECR": 0,
+    "EE": -0.004503367003367,
+    "EOC": 0.05555555555555555,
+    "FA": 0.08333333333333333,
+    "JRA": 0.08333333333333333,
+    "MC": 0.03472222222222222,
+    "RAR": 0,
+    "invalid_actions": 0,
+    "steps": 0.75
+  },
+  "complete_cases": 6
+}

@@ -22,6 +22,7 @@ done
 
 | 实验说明 | JSON 数据 |
 | --- | --- |
+| [第 119.2 阶段 · 反序复验](../archive/CDEA_VALIDATION.md#第-1192-阶段-反序复验与两轮结果) · [复算](../audits/aggregate_paired119.py) | [第二轮](results/NATIVE119_2.json) · [两轮统计](results/CROSSOVER119.json) |
 | [第 119.1 阶段 · 首轮真实配对](../archive/CDEA_VALIDATION.md#第-1191-阶段-原始-agent-与-cdea-首轮真实配对) · [汇总复算](../audits/aggregate_paired119.py) | [NATIVE119_1](results/NATIVE119_1.json) |
 | [第 119 阶段 · 开发版冻结与配对预检](../archive/CDEA_VALIDATION.md#第-119-阶段-开发版冻结与两轮配对预检) | [PAIRED119](results/PAIRED119.json) |
 | [第 118 阶段 · 三组原生入口回放](../archive/CDEA_VALIDATION.md#第-118-阶段-三组原生入口回放与多步取证) | [NATIVE118](results/NATIVE118.json) |
