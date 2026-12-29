@@ -29,6 +29,8 @@ jobs:
           python -m pip install -q -r "$p/runtime/requirements.txt" Pygments==2.19.2 tiktoken==0.9.0
           paths=$(python -B "$p/runtime/rca_layout.py" --tests)
           echo "PYTHONPATH=$paths" >> "$GITHUB_ENV"
+      - name: Rehearse paired native workers with archived responses and in-memory accounting
+        run: python -B research/rca_evidence/preflight/stages/tracking117.py
       - name: Check runtime and protocol paths
         run: python -B -m unittest discover -s research/rca_evidence/runtime
       - name: Check offline generation and the native single-action protocol

@@ -44,7 +44,17 @@ def arm_path(root,case,arm):
     return Path(root)/case/arm
 
 
-def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary_pair=False):
+def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,shared_output_protocol=True,provider_timeout_seconds=180,ranked_asrs=False,adaptive_asrs=False,joint_asrs=False,bounded_asrs=False,focused_cdea=False,selected_arms=None,selective_asrs=False,stateful_cdea=False,node_event_lines=False,quiet_placement=False,retain_after_symptom=False,gap_guidance=False,evidence_guidance=False,address_guidance=False,state_summary_pair=False,
+              gap_lifecycle=False, supplemental_checks=False, selective_supplement=False):
+    if any(type(flag) is not bool for flag in (gap_lifecycle, supplemental_checks, selective_supplement)):
+        raise ValueError("Expected boolean lifecycle and supplemental options")
+    if gap_lifecycle and (address_guidance is not True or shared_output_protocol is not True
+                          or state_summary_pair or ranked_asrs):
+        raise ValueError("Gap tracking requires standalone v3 and shared output without summary or ASRS")
+    if supplemental_checks and not gap_lifecycle:
+        raise ValueError("Supplemental checks require gap tracking")
+    if selective_supplement and not supplemental_checks:
+        raise ValueError("Selective admission requires supplemental checks")
     if type(retain_after_symptom) is not bool or (retain_after_symptom and not quiet_placement):
         raise ValueError("Symptom retention requires quiet placement")
     selected_arms=ARMS if selected_arms is None else selected_arms
@@ -116,6 +126,10 @@ def make_plan(root,cases,*,cohort_digest,model,temperature,qwen,settings,seed,sh
           "temperature":temperature,"qwen":qwen,"settings":settings,
           "arms":list(selected_arms),"arm_flags":{k:dict(cdea=FLAGS[k][0],asrs=FLAGS[k][1]) for k in selected_arms},
           "assignments":assignments,"automatic_retries":0,"provider_timeout_seconds":provider_timeout_seconds}
+    if gap_lifecycle:
+        plan.update(gap_lifecycle=True, supplemental_checks=supplemental_checks,
+                    selective_supplement=selective_supplement)
+        plan["arm_flags"]["native_cdea"].update(tracking_versions(plan, True))
     if state_summary_pair:
         # The branch ledger has two native execution slots. Both run the v3 harness here.
         plan["state_summary_pair"]=True
@@ -161,11 +175,14 @@ def verify_plan(root,plan):
         shared_output_protocol=plan.get("shared_output_protocol",False),
         provider_timeout_seconds=plan["provider_timeout_seconds"],
         ranked_asrs=plan.get("ranked_asrs",False),adaptive_asrs=plan.get("adaptive_asrs",False),joint_asrs=plan.get("joint_asrs",False),bounded_asrs=plan.get("bounded_asrs",False),focused_cdea=plan.get("focused_cdea",False),selected_arms=plan["arms"],selective_asrs=plan.get("selective_asrs",False),stateful_cdea=plan.get("stateful_cdea",False),node_event_lines=plan.get("node_event_lines",False),quiet_placement=plan.get("quiet_placement",False),
+        gap_lifecycle=plan.get("gap_lifecycle",False),
+        supplemental_checks=plan.get("supplemental_checks",False),
+        selective_supplement=plan.get("selective_supplement",False),
         state_summary_pair=plan.get("state_summary_pair",False),
         address_guidance=plan.get("address_guidance",False),
         evidence_guidance=plan.get("evidence_guidance",False),
         gap_guidance=plan.get("gap_guidance",False),retain_after_symptom=plan.get("retain_after_symptom",False))
-    if regenerated!=plan:
+    if regenerated!=plan or digest(regenerated)!=digest(plan):
         raise ValueError("Native main plan, source, data or order differs from frozen design")
     return plan
 
@@ -204,6 +221,16 @@ def frozen_cdea_policy(plan,cdea):
     return POLICY if cdea and plan.get("focused_cdea",False) else None
 
 
+def tracking_versions(plan, cdea):
+    if not (cdea and plan.get("gap_lifecycle")):
+        return {}
+    versions = {"gap_lifecycle_version": "cdea_lifecycle_v1"}
+    if plan["supplemental_checks"]:
+        from cdea_supplement import POLICY, SELECTIVE_POLICY
+        versions["supplement_version"] = SELECTIVE_POLICY if plan["selective_supplement"] else POLICY
+    return versions
+
+
 def arm_flags(plan,arm):
     return (True,False) if plan.get("state_summary_pair") else FLAGS[arm]
 
@@ -212,7 +239,7 @@ def write_execution(path,arm,plan,elapsed,*,fixture=False):
     cdea,asrs=arm_flags(plan,arm)
     write(path/"execution.json",{"plan_id":plan["plan_id"],"arm":arm,"cdea":cdea,"asrs":asrs,
         "semantic_mode":"assisted" if asrs else "off","elapsed_seconds":elapsed,
-        "fixture":fixture,**({"asrs_policy_version":frozen_asrs_policy(plan,asrs)}
+        "fixture":fixture,**tracking_versions(plan,cdea),**({"asrs_policy_version":frozen_asrs_policy(plan,asrs)}
             if frozen_asrs_policy(plan,asrs) is not None else {}),
         **({"cdea_policy_version":frozen_cdea_policy(plan,cdea)}
             if frozen_cdea_policy(plan,cdea) is not None else {})})
@@ -253,6 +280,9 @@ def worker(root,plan,case,arm,path,api_base):
                     selective_review=asrs and plan.get("selective_asrs",False),
                     focused_cdea=cdea and plan.get("focused_cdea",False),
                     stateful_cdea=cdea and plan.get("stateful_cdea",False),
+                    gap_lifecycle=cdea and plan.get("gap_lifecycle",False),
+                    supplemental_checks=cdea and plan.get("supplemental_checks",False),
+                    selective_supplement=cdea and plan.get("selective_supplement",False),
                     state_summary=plan.get("state_summary_pair",False) and arm=="native_cdea",
                     address_guidance=cdea and plan.get("address_guidance",False),
                     evidence_guidance=cdea and plan.get("evidence_guidance",False),
@@ -340,6 +370,14 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     cdea_policy=frozen_cdea_policy(plan,cdea)
     if execution.get("cdea_policy_version")!=cdea_policy or result.get("cdea_policy_version")!=cdea_policy:
         raise ValueError("Native CDEA policy differs from frozen assignment")
+    versions = tracking_versions(plan, cdea)
+    for key, filename in (("gap_lifecycle_version", "gap_history.json"), ("supplement_version", "supplement.json")):
+        if (any(record.get(key) != versions.get(key) for record in (execution, result))
+                or (path / filename).exists() != (key in versions)):
+            raise ValueError("Tracking artifacts differ from frozen assignment")
+    if "supplement_version" not in versions and any(
+            k in result for k in ("supplemental_reads", "budget_blocked_supplements")):
+        raise ValueError("Unexpected supplemental accounting")
     settings=plan["settings"]
     summary=bool(plan.get("state_summary_pair") and arm=="native_cdea")
     if result.get("state_summary_version")!=("local_evidence_delta_v1" if summary else None):
@@ -414,7 +452,11 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
                     or o["observation_sha256"]!=e["observation_sha256"]
                     or hashlib.sha256(o["observation"].encode()).hexdigest()!=e["observation_sha256"]):
                 raise ValueError("Raw observation receipt mismatch")
-        if cdea and plan.get("evidence_guidance"):
+        if versions:
+            from native_treatment import verify_tracking
+            verify_tracking(ROOT, case, path, trace, ledger, observations, advice, result,
+                            supplemental=plan["supplemental_checks"], selective=plan["selective_supplement"])
+        elif cdea and plan.get("evidence_guidance"):
             from cdea_integrated import verify
             verify(trace,ledger,advice,address=plan.get("address_guidance",False))
         if cdea and plan.get("gap_guidance"):
@@ -443,6 +485,10 @@ def arm_record(path,case,arm,plan,*,allow_fixture=False):
     row={"case":case,"arm":arm,"status":result["status"],"tools":result["tools"],
             "model_calls":result["model_calls"],"model_accounting":account,
             "automatic_reads":len(automatic),"elapsed_seconds":execution["elapsed_seconds"]}
+    row.update(versions)
+    if "supplement_version" in versions:
+        row.update(supplemental_reads=result["supplemental_reads"],
+                   budget_blocked_supplements=result["budget_blocked_supplements"])
     if cdea_policy is not None:
         row["cdea_policy_version"]=cdea_policy
     if policy is not None:
@@ -592,6 +638,9 @@ def main():
     prepare.add_argument("--selective-asrs",action="store_true",help="Use selective review including ranked, adaptive, joint and bounded policies")
     prepare.add_argument("--retain-after-symptom",action="store_true",
                           help="Repeat the same quiet placement packet once following a successful symptom choice")
+    prepare.add_argument("--gap-lifecycle",action="store_true",help="Track v3 gaps after each read")
+    prepare.add_argument("--supplemental-checks",action="store_true",help="Enable eligible supplemental reads with gap tracking")
+    prepare.add_argument("--selective-supplement",action="store_true",help="Also require selective joint or link impact")
     prepare.add_argument("--address-guidance",action="store_true",help="Extend --evidence-guidance with scoped service address comparisons")
     prepare.add_argument("--evidence-guidance",action="store_true",help="CDEA v2: compare observed restrictions or suggest one missing check")
     prepare.add_argument("--gap-guidance",action="store_true",help="Suggest one scoped evidence check without executing it")
@@ -624,6 +673,8 @@ def main():
                 "diagnostic_tokens":args.diagnostic_tokens,"review_tokens":args.review_tokens},seed=args.seed,
             shared_output_protocol=args.shared_output_protocol,provider_timeout_seconds=args.provider_timeout_seconds,
             ranked_asrs=args.ranked_asrs,adaptive_asrs=args.adaptive_asrs,joint_asrs=args.joint_asrs,bounded_asrs=args.bounded_asrs,focused_cdea=args.focused_cdea,selected_arms=args.arms,selective_asrs=args.selective_asrs,stateful_cdea=args.stateful_cdea,node_event_lines=args.node_event_lines,quiet_placement=args.quiet_placement,
+            gap_lifecycle=args.gap_lifecycle, supplemental_checks=args.supplemental_checks,
+            selective_supplement=args.selective_supplement,
             address_guidance=args.address_guidance,evidence_guidance=args.evidence_guidance,gap_guidance=args.gap_guidance,retain_after_symptom=args.retain_after_symptom)
         write(args.plan,plan)
         print(json.dumps({"plan_id":plan["plan_id"],**envelope(plan)}))

@@ -430,6 +430,7 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 json.dumps(ledger.priority_audit.frames, ensure_ascii=False, sort_keys=True),
                 encoding="utf-8")
         if gap_lifecycle:
+            result["gap_lifecycle_version"] = ledger.gap_history.export()["version"]
             (output/"gap_history.json").write_text(
                 json.dumps(ledger.gap_history.export(), ensure_ascii=False, sort_keys=True),
                 encoding="utf-8")
@@ -439,3 +440,85 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                                ("advice.json",acquisition.records if acquisition else [])):
             (output/filename).write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding="utf-8")
         return result
+
+
+def verify_tracking(root, case, path, trace, entries, observations, advice, result, *, supplemental, selective):
+    """Reconstruct v3 decisions in order from receipts. Never call tools or a model here."""
+    from cdea_integrated import advance, gap
+    from cdea_lifecycle import OnlineGapHistory
+    from cdea_quiet_placement import PlacementLedger
+    from cdea_supplement import MARKER, Supplements
+    from shared_output_protocol import REMINDER
+
+    def same(actual, expected, what):
+        # Compare JSON types too. Python's False, 0 and 0.0 are distinct on the wire.
+        if json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
+            raise ValueError("Tracking mismatch: " + what)
+
+    def saved(name):
+        return json.loads((path / name).read_bytes())
+
+    system, category, _ = case.split("/")
+    folder = Path(root) / "benchmark" / case
+    with engine(root) as runtime:
+        native = native_module(root)
+        meta = json.loads((folder / "metadata.json").read_bytes())
+        ns = str(meta.get("namespace") or native.DEFAULT_NAMESPACE[system])
+        registry = native.build_tool_registry(native.create_k8s_tools(
+            str(folder), system=native.TOOL_SYSTEM[system], fault_category=category))
+        component = runtime.component
+        rules = component.load_rules()
+        ledger = PlacementLedger(ns, component, rules)
+        ledger.gap_history = OnlineGapHistory()
+        history, limits = [], []
+        supplements = Supplements(selective=selective)
+
+        def recorded(tool, args):
+            # Only consume the next row after the planner independently admits the read.
+            pos = len(ledger.entries)
+            if pos >= len(observations):
+                raise ValueError("Missing supplemental receipt")
+            row = observations[pos]
+            same([row["step"], row["tool"], row["arguments"]],
+                 [-history[-1].step_id, tool, args], "supplement parent or action")
+            return dict(observation=row["observation"] or None, error=row["error"])
+
+        tools = ChargedNativeTools(SimpleNamespace(execute=recorded), result["settings"]["tools"])
+        acquisition = NativeCDEA(ledger, tools, registry, component, rules)
+        for index, data in enumerate(trace["steps"], 1):
+            step = SimpleNamespace(**data)
+            same(step.step_id, index, "native order")
+            prompt = step.prompt.removesuffix(REMINDER)
+            original = prompt.partition(gap.MARKER)[0].partition(MARKER)[0]
+            notice = advance(acquisition, supplements.steps + history, address=True)
+            if supplemental and history:
+                supplements.after_native(acquisition, history[-1], original, native.ContextBuilder._format_step)
+                notice += supplements.render()
+            if original + notice + REMINDER != step.prompt:
+                raise ValueError("Changed, missing or premature evidence delivery")
+            history.append(step)
+            if step.action_type != "tool":
+                continue
+            if not tools.remaining:
+                if step.error != "Shared tool budget exhausted":
+                    raise ValueError("Uncharged native tool")
+                limits.append(dict(status="execution_limit", resource="tools", step=index,
+                                   tool=step.action_name, arguments=step.action_input))
+                continue
+            if step.error == "Shared tool budget exhausted":
+                raise ValueError("Premature tool denial")
+            tools.calls += 1
+            ledger.append(step)
+            ledger.gap_history.observe(ledger, registry)
+
+        from independent_evidence import observation_rows
+        same(entries, ledger.entries, "ledger")
+        same(observations, observation_rows(ledger), "observations")
+        same(advice, acquisition.records, "v3 advice")
+        same(saved("gap_history.json"), ledger.gap_history.export(), "lifecycle")
+        same(result["native_execution_limits"], limits, "native limits")
+        same(result["tools"], tools.calls, "charged reads")
+        if supplemental:
+            same(saved("supplement.json"), supplements.events, "supplement decisions")
+            same(result.get("supplemental_reads"), len(supplements.steps), "supplement count")
+            same(result.get("budget_blocked_supplements"), tools.budget_blocked, "supplement limits")
