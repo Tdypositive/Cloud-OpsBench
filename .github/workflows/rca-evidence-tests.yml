@@ -29,6 +29,22 @@ jobs:
           python -m pip install -q -r "$p/runtime/requirements.txt" Pygments==2.19.2 tiktoken==0.9.0
           paths=$(python -B "$p/runtime/rca_layout.py" --tests)
           echo "PYTHONPATH=$paths" >> "$GITHUB_ENV"
+      - name: Replay native baseline, v3 and direct checks with identical offline responses
+        if: contains(github.event.head_commit.message, '[replay-118]')
+        run: |
+          set -euo pipefail
+          p=research/rca_evidence
+          out="$RUNNER_TEMP/native118.json"
+          PYTHONHASHSEED=99 python -B "$p/audits/analysis/native118.py" > "$out"
+          python - "$out" <<'PY'
+          from pathlib import Path
+          import base64, hashlib, sys, zlib
+          data = Path(sys.argv[1]).read_bytes()
+          print("SHA118", hashlib.sha256(data).hexdigest())
+          encoded = base64.b64encode(zlib.compress(data, 9)).decode()
+          for i in range(0, len(encoded), 1000):
+              print("DATA118", encoded[i:i+1000])
+          PY
       - name: Rehearse paired native workers with archived responses and in-memory accounting
         run: python -B research/rca_evidence/preflight/stages/tracking117.py
       - name: Check runtime and protocol paths
