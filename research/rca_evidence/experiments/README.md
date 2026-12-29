@@ -22,6 +22,7 @@ done
 
 | 实验说明 | JSON 数据 |
 | --- | --- |
+| [第 119 阶段 · 开发版冻结与配对预检](../archive/CDEA_VALIDATION.md#第-119-阶段-开发版冻结与两轮配对预检) | [PAIRED119](results/PAIRED119.json) |
 | [第 118 阶段 · 三组原生入口回放](../archive/CDEA_VALIDATION.md#第-118-阶段-三组原生入口回放与多步取证) | [NATIVE118](results/NATIVE118.json) |
 | [第 116 阶段 · 在线状态与模型输入](../archive/CDEA_VALIDATION.md#在线状态与模型输入核查) | [STATE_DELIVERY116](results/STATE_DELIVERY116.json) |
 | [候选动作生成与诊断增量](../archive/CDEA_VALIDATION.md#cdea-0353-至-0355-候选动作生成) | [PROPOSALS115](results/PROPOSALS115.json) |

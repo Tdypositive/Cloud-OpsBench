@@ -19,6 +19,7 @@
 
 | 研究问题 | 计划与证据 |
 | --- | --- |
+| 哪些开发案例和版本已冻结 | [第 119 阶段配对预检](CDEA_VALIDATION.md#第-119-阶段-开发版冻结与两轮配对预检) · [两轮原生计划](../experiments/results/PAIRED119.json) |
 | 三组输入如何分歧，哪些前置检查未执行 | [第 118 阶段原生回放](CDEA_VALIDATION.md#第-118-阶段-三组原生入口回放与多步取证) · [逐轨迹计数](../experiments/results/NATIVE118.json) |
 | 原生实验入口如何启用、核验和计入补查 | [第 117 阶段离线演练](CDEA_VALIDATION.md#第-117-阶段-原生实验入口与回执校验) |
 | 证据在状态里和在模型输入中有何区别 | [第 116 阶段交付核查](CDEA_VALIDATION.md#在线状态与模型输入核查) · [逐轨迹计数](../experiments/results/STATE_DELIVERY116.json) |
