@@ -37,6 +37,21 @@ jobs:
           out="$RUNNER_TEMP/native118.json"
           PYTHONHASHSEED=731 python -B "$p/audits/analysis/native118.py" > "$out"
           cmp "$p/experiments/results/NATIVE118.json" "$out"
+      - name: Validate the frozen six-case crossover with archived replies only
+        if: contains(github.event.head_commit.message, '[preflight-119]')
+        run: |
+          set -euo pipefail
+          git grep -lE 'branch_live_release|branch_preflight' -- '.github/workflows/*.yml'
+          out="$RUNNER_TEMP/paired119.json"
+          PYTHONHASHSEED=119 python -B research/rca_evidence/preflight/stages/paired119.py > "$out"
+          python - "$out" <<'PY'
+          import base64, hashlib, pathlib, sys, zlib
+          data = pathlib.Path(sys.argv[1]).read_bytes()
+          print('SHA119', hashlib.sha256(data).hexdigest())
+          encoded = base64.b64encode(zlib.compress(data, 9)).decode()
+          for i in range(0, len(encoded), 1000):
+              print('DATA119', encoded[i:i+1000])
+          PY
       - name: Rehearse paired native workers with archived responses and in-memory accounting
         run: python -B research/rca_evidence/preflight/stages/tracking117.py
       - name: Check runtime and protocol paths
