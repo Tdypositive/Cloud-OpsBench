@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from branch_execution import execute_guarded, native_spec
 from branch_ledger import SELECT, REPO, RESERVE, approval, batch_id, canonical, digest, fold, need
 from node_event_preflight import Fixture, Memory, read
-from replay_priority105 import stage, fixture
+from replay99 import stage, fixture
 from state_online import native, budget
 
 BASE = Path(__file__).resolve().parents[2]
