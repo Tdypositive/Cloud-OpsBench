@@ -31,6 +31,8 @@ jobs:
           echo "PYTHONPATH=$paths" >> "$GITHUB_ENV"
       - name: Check runtime and protocol paths
         run: python -B -m unittest discover -s research/rca_evidence/runtime
+      - name: Check offline generation and the native single-action protocol
+        run: python -B -m unittest -v test_proposals115
       - name: Exercise offline evidence and result readers
         run: |
           python -B -m unittest test_paired_replay_helpers test_runtime_inventory test_intent114 test_node_scope113 test_cdea_node_history test_causal112 test_ranking111 test_discrimination110 test_inheritance109 test_dependencies108 test_fixed107 test_selective107 test_supplement106 test_priority105 test_lifecycle104 test_gap101 test_symptom102 test_carry102 test_reuse103 test_forecast103 test_panel100 test_gap_panel101 test_prefix_handoff
@@ -57,6 +59,29 @@ jobs:
           p=research/rca_evidence
           PYTHONHASHSEED=99 python -B "$p/audits/stages_100_114/generation114.py" > "$RUNNER_TEMP/replay.json"
           cmp "$p/experiments/results/GENERATION114.json" "$RUNNER_TEMP/replay.json"
+
+      - name: Compare fixed-prefix candidate sources with isolated snapshot reads
+        if: contains(github.event.head_commit.message, '[replay-115]')
+        run: |
+          set -euo pipefail
+          p=research/rca_evidence
+          out="$RUNNER_TEMP/replay115.json"
+          PYTHONHASHSEED=99 python -B "$p/audits/analysis/replay115.py" > "$out"
+          if test -f "$p/experiments/results/PROPOSALS115.json"; then
+            cmp "$p/experiments/results/PROPOSALS115.json" "$out"
+          fi
+          python - "$out" <<'PY'
+          from pathlib import Path
+          import json, sys
+          report = json.loads(Path(sys.argv[1]).read_text())
+          for name in ("full", "wrong"):
+              for arm, counts in report[name]["arms"].items():
+                  print("PROBES", name, arm, json.dumps(counts, sort_keys=True))
+          summary = {k:v for k,v in report.items() if k != "rows"}
+          print("PANEL115", json.dumps(summary, sort_keys=True, separators=(",", ":")))
+          for row in report["rows"]:
+              print("TRACE115", json.dumps(row, sort_keys=True, separators=(",", ":")))
+          PY
 
   paired-replay:
     if: github.ref_name == 'research/rca-docs-2026-12-29' && contains(github.event.head_commit.message, '[replay-pairs]')
