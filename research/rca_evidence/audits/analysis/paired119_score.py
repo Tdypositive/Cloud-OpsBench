@@ -1,4 +1,4 @@
-"""119.1. Verify the sealed native runs before scoring. Export only numerical audits."""
+"""119.1 and 119.2. Verify the sealed native runs before scoring. Export only numerical audits."""
 from contextlib import redirect_stdout
 from io import StringIO
 import json
@@ -17,30 +17,33 @@ import quiet_native79_score as old
 from integrated94_score import public_actions, ranked, MARKER as GUIDANCE
 
 n = old.n
-PID = "62bad749c9b096f308cfe1c56c7205ae82db379626642df0e062c0da56f0b34a"
-RUN = "52548296734"
+BATCHES = {
+    1: ("62bad749c9b096f308cfe1c56c7205ae82db379626642df0e062c0da56f0b34a", "52548296734"),
+    2: ("4fe170ba66062473ac7e956aa092b18590a659fad33611348558f44edf872bb4", "52607415059"),
+}
 SOURCE = "85fa2e34affb2f7282dd15527e784624a875a749"
 ARMS = ("native_baseline", "native_cdea")
 
 
-def verify(out, control):
+def verify(out, control, number=1):
+    pid, run = BATCHES[number]
     home = control / paths(DOCS)
     act, opening, doc = [n.read(home/(k+".json")) for k in ("activation","opening","journal")]
     fold(doc, opening, DOCS, act["opening_sha256"])
-    a = n.read(home/"approvals"/(PID+".json"))
-    plan = n.read(home/"plans"/(PID+".json"))
+    a = n.read(home/"approvals"/(pid+".json"))
+    plan = n.read(home/"plans"/(pid+".json"))
     study = n.read(out/"frozen-native-plan.json")
-    frozen = n.read(control/"research/rca_evidence/experiments/results/PAIRED119.json")["rounds"][0]
-    need(approval(a, DOCS, PID) == act["authorized_plans"][PID]["approval_sha256"]
-         and digest(plan) == a["plan_document_sha256"] and plan["plan_id"] == PID
+    frozen = n.read(control/"research/rca_evidence/experiments/results/PAIRED119.json")["rounds"][number-1]
+    need(approval(a, DOCS, pid) == act["authorized_plans"][pid]["approval_sha256"]
+         and digest(plan) == a["plan_document_sha256"] and plan["plan_id"] == pid
          and digest(study) == digest(plan["study"]) == digest(frozen["study"])
          and study["plan_id"] == a["study_id"] and tuple(study["arms"]) == ARMS
          and study["code_revision"] == a["source_commit"] == SOURCE, "Plan binding")
     limit, seq, slots = native_spec(n, n.ROOT, study)
     need(slots == a["slots"] and len(slots) == a["calls"] == 480 and limit == 40
          and digest(slots) == frozen["slots_sha256"] and len(set(seq)) == len(seq) == 12, "Schedule")
-    events = [e for e in doc["events"] if e["plan"] == PID]
-    need(events[0]["approval"] == a and all(e["run"] == RUN for e in events), "Run binding")
+    events = [e for e in doc["events"] if e["plan"] == pid]
+    need(events[0]["approval"] == a and all(e["run"] == run for e in events), "Run binding")
     reserved = {e["index"]:e for e in events if e["kind"] == "reserve"}
     paid = {e["index"]:e for e in events if e["kind"] == "settle"}
     peak = spent = 0
@@ -61,13 +64,13 @@ def verify(out, control):
         for j, (step, call) in enumerate(zip(trace["steps"], calls, strict=True)):
             index = i*limit + j
             e, hold = paid[index], reserved[index]
-            saved = n.read(out/"receipts"/f"{PID}-{index}.json")
+            saved = n.read(out/"receipts"/f"{pid}-{index}.json")
             need(saved["confirmed"] == e and saved["branch"] == DOCS and saved["opening"] == doc["opening"]
                  and e["receipt"] == digest([call["model"],call["response_id"]])
                  and old.billed_tokens(call["usage"]) == e["debit"], "Receipt mismatch")
             payload = dict(model=study["model"], messages=[dict(role="user",content=step["prompt"])],
                            temperature=study["temperature"], max_tokens=study["settings"]["diagnostic_tokens"])
-            key = digest([DOCS, RUN, PID, slots[index], index, payload])
+            key = digest([DOCS, run, pid, slots[index], index, payload])
             need(step["prompt"] == call["prompt"] and step["raw_model_output"].strip() == call["text"].strip()
                  and step["prompt"].endswith(old.REMINDER) and hold["slot"] == slots[index]
                  and hold["request"] == e["request"] == key, "Request mismatch")
@@ -153,8 +156,9 @@ def audit(case, arm, path, trace, rt):
                 milestone_gain=len(full-initial), milestone_loss=len(initial-full))
 
 
-def analyze(out, control):
-    study, data, account = verify(out, control)
+def analyze(out, control, number=1):
+    pid, run = BATCHES[number]
+    study, data, account = verify(out, control, number)
     shutil.copyfile(out/"frozen-native-plan.json", out/"plan.json")
     scored = n.score(n.ROOT, out)
     metrics = {(s["case"],s["arm"]):s["metrics"] for s in scored["per_case_metrics"]}
@@ -186,14 +190,56 @@ def analyze(out, control):
         import traceback
         last = traceback.extract_tb(exc.__traceback__)
         account["secondary_error"] = [type(exc).__name__,[[Path(x.filename).name,x.lineno] for x in last[-4:]]]
-    return dict(stage="119.1", run=RUN, source=SOURCE, batch=PID, study=study["plan_id"],
+    return dict(stage=f"119.{number}", run=run, source=SOURCE, batch=pid, study=study["plan_id"],
                 account=account, rows=rows, pairs=pairs, metrics=scored["metrics_on_common_cases"])
+
+
+def repeat_checks(current, previous, control, result):
+    """Compare top picks locally without exposing object names or mechanism text."""
+    study, prior, account = verify(previous, control, 1)
+    published = n.read(control/"research/rca_evidence/experiments/results/NATIVE119_1.json")
+    need(account == published["account"] and published["study"] == study["plan_id"], "First round changed")
+    second = n.read(current/"frozen-native-plan.json")
+    for first, other in zip(study["assignments"], second["assignments"], strict=True):
+        need(first == dict(other, arms=other["arms"][::-1]), "Order reversal")
+
+    def top(path):
+        predictions = n.read(path/"result.json").get("predictions") or []
+        if not predictions:
+            return None
+        return tuple(predictions[0].get(k) for k in ("fault_object", "root_cause"))
+
+    same = {}
+    for row in result["rows"]:
+        case, arm = row["case"], row["arm"]
+        before, _, _, trace, _ = prior[case, arm]
+        after = n.arm_path(current, case, arm)
+        left, right = trace["steps"], n.read(after/"trace.json")["steps"]
+        a, b = top(before), top(after)
+        for_compare = {"first_raw_difference": old.first_difference(
+            [x["raw_model_output"] for x in left], [x["raw_model_output"] for x in right]),
+            "first_action_difference": old.first_difference(*[
+                [(x.get("action_type"), x.get("action_name"), x.get("action_input")) for x in seq]
+                for seq in (left, right)]),
+            "initial_prompt_equal": left[0]["prompt"] == right[0]["prompt"],
+            "object_equal": a[0] == b[0] if a and b else None,
+            "mechanism_equal": a[1] == b[1] if a and b else None}
+        row["repeat"] = for_compare
+        same.setdefault(case, {})[arm] = b
+    for c, picks in same.items():
+        a, b = [picks[arm] for arm in ARMS]
+        result["pairs"][c]["top_equal"] = a == b if a and b else None
 
 
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
         out = old.unpack(Path(sys.argv[1]), Path(tmp))
-        result = analyze(out, Path(sys.argv[2]))
+        control = Path(sys.argv[2])
+        number = 2 if len(sys.argv) == 4 else 1
+        result = analyze(out, control, number)
+        if number == 2:
+            first = old.unpack(Path(sys.argv[3]), Path(tmp)/"previous")
+            repeat_checks(out, first, control, result)
     for row in result.pop("rows"):
         print("R119", json.dumps(row, separators=(",",":"), sort_keys=True, allow_nan=False))
     print("RESULT119", json.dumps(result, separators=(",",":"), sort_keys=True, allow_nan=False))
