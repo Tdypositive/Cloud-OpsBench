@@ -4,6 +4,34 @@
 
 以下按研究任务保存当时的验收结果和限制。各节的后续设想以记录当时为准。
 
+## 第 117 阶段 原生实验入口与回执校验
+
+[实验计划和执行](../runtime/native_main_experiment.py) · [逐步复核](../runtime/native_treatment.py) · [离线演练](../preflight/stages/tracking117.py) · [首次直接补查演练](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52533333668)
+
+**范围。** 本轮验证真实执行入口能按冻结计划运行。使用存档回复、本地快照、模拟提供方和内存账本。没有新模型回复，不报告准确率收益。原始 Agent、Benchmark、官方评分器和动作选择规则保持不变。
+
+**配置。** 原始组使用 native_baseline，干预组使用 native_cdea，两组保持相同输出格式。v3 需同时启用 evidence_guidance 和 address_guidance。新增开关默认为关闭，依次要求前一项已启用。
+
+| 开关 | 作用 |
+| --- | --- |
+| `--gap-lifecycle` | 原生工具回执更新缺口，补查回执也按来源编号更新。单独启用时不补查。 |
+| `--supplemental-checks` | 允许现有直接补查，策略为 direct_supplement_v1。 |
+| `--selective-supplement` | 在直接补查上再要求可预期的局部联合支持或关联变化，策略为 scoped_joint_impact_v1。 |
+
+保持 ASRS、状态摘要、检查理由和旁路排序关闭。计划保存三项设置和实验组版本。执行与读回时校验计划、版本、缺口记录、模型请求和工具消耗。旧实验沿用原校验。新版按原生动作顺序重建当时的建议与准入决定，只在准入后读取下一份已保存的补查回执，再逐项比对账本和实际请求。负编号绑定紧邻的原生父步骤。重建不重复执行工具。原生流程评分保持原口径，自动读取在工具消耗中单计。
+
+**演练。** 复用第 100.3 阶段资料中的调度轨迹 17 和准入轨迹 30，分别预期直接补查一次和零次。两组均使用相同历史回复。首次直接补查演练完成 4 次模拟诊断、34 次模拟请求、408 个模拟 Token，额外读取 1 次。模拟 Token 来自固定测试用量，不能估算线上开销。16 项反例覆盖配置修改、版本缺失、账本和回执错位、重复决策、篡改引用和提前或遗漏交付。后续演练还覆盖仅跟踪与选择性补查。
+
+**授权边界。** [记账分支约束](../accounting/branch_ledger.py)与[发布预检](../accounting/branch_preflight.py)保持不变。现研究分支不在该付费入口允许的启动分支中。模拟只在内存里复用已有测试环境。真实批次仍须在获准的发布环境核对源提交祖先关系、冻结计划、独立授权、请求上限与 Token 上限。当前分支上的演练不会激活任何付费计划。
+
+按[测试说明](../tests/README.md)安装依赖后，从完整 Git 工作区根目录复算。临时输出随演练结束清理。
+
+```bash
+p=research/rca_evidence
+export PYTHONPATH="$(python -B "$p/runtime/rca_layout.py" --tests)"
+GITHUB_SHA="$(git rev-parse HEAD)" python -B "$p/preflight/stages/tracking117.py"
+```
+
 ## 在线状态与模型输入核查
 
 [第 116 阶段脚本](../audits/analysis/state_delivery116.py) · [逐轨迹计数](../experiments/results/STATE_DELIVERY116.json) · [独立核对](../tests/audits/test_state_delivery116.py) · [首次回放](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52516862733)

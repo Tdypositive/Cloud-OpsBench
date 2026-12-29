@@ -3,7 +3,9 @@ import contextlib,json,os,sys
 from pathlib import Path
 
 def main():
-    code,plan_file,case,arm,out,base=sys.argv[1:];code=Path(code);sys.path.insert(0,str(code/"research/rca_evidence/runtime"))
+    code,plan_file,case,arm,out,base=sys.argv[1:];code=Path(code)
+    runtime = code / "research/rca_evidence/runtime"
+    sys.path[:0] = [str(runtime), str(runtime / "experiments")]
     import overnight_budget as budget
     import native_main_experiment as n
     from openai.types.chat import ChatCompletion

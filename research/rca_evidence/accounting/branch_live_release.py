@@ -18,7 +18,9 @@ def execute_release(*,env,ev,code,control,output,store,sdk_factory,input_loader,
         a=pinned(base,home+"approvals/"+pid+".json");plan=pinned(base,home+"plans/"+pid+".json")
         revision=subprocess.check_output(["git","-C",str(code),"rev-parse","HEAD"],text=True).strip()
         need(revision==rel["source_commit"] and subprocess.check_output(["git","-C",str(code),"status","--porcelain","--untracked-files=no"])==b"","unverified source checkout")
-        sys.path.insert(0,str(code/"research/rca_evidence/runtime"));import overnight_budget as budget
+        runtime = code / "research/rca_evidence/runtime"
+        sys.path[:0] = [str(runtime), str(runtime / "experiments")]
+        import overnight_budget as budget
         native=None;payloads=None
         if a["kind"]=="native":import native_main_experiment as native
         else:payloads=input_loader(base,home+"inputs/"+pid+".gpg",a["encrypted_input_sha256"])

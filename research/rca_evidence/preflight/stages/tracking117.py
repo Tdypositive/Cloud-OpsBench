@@ -83,11 +83,24 @@ def run(temp):
         saved, _ = panel(temp / "history")
     # One case with an admitted read, one where v3 retains control.
     cases = [SAMPLE[17], SAMPLE[30]]
-    study = prepare(temp, cases, ["--supplemental-checks"])
-    for edits in (dict(supplemental_checks=False), dict(gap_lifecycle=False),
-                  dict(selective_supplement=True), dict(state_summary_pair=True),
-                  dict(supplemental_checks=1), dict(address_guidance=False)):
-        reject(lambda: native.verify_plan(native.ROOT, dict(study, **edits)))
+    for mode, flags in (("direct", ["--supplemental-checks"]),
+                        ("tracking", []),
+                        ("selective", ["--supplemental-checks", "--selective-supplement"])):
+        folder = temp / mode
+        folder.mkdir()
+        run_mode(folder, saved, cases, mode, flags)
+    print("Tracking117 OK")
+
+
+def run_mode(temp, saved, cases, mode, flags):
+    study = prepare(temp, cases, flags)
+    need(study["selective_supplement"] == (mode == "selective")
+         and study["supplemental_checks"] == (mode != "tracking"), "CLI flags")
+    if mode == "direct":
+        for edits in (dict(supplemental_checks=False), dict(gap_lifecycle=False),
+                      dict(selective_supplement=True), dict(state_summary_pair=True),
+                      dict(supplemental_checks=1), dict(address_guidance=False)):
+            reject(lambda: native.verify_plan(native.ROOT, dict(study, **edits)))
     source = os.environ["GITHUB_SHA"]
     limit, seq, slots = native_spec(native, native.ROOT, study)
     need(limit == 40 and len(slots) == 160 and study["code_revision"] == source, "Scope")
@@ -111,7 +124,7 @@ def run(temp):
     try:
         result = execute_guarded(store=store, env=env, at=source, approved_digest=approval(a, SELECT, pid),
                                  code=native.ROOT, revision=source, plan=plan, output=out,
-                                 budget=budget, sdk=sdk, native=native, dependency_path=os.environ["PYTHONPATH"])
+                                 budget=budget, sdk=sdk, native=native)
     except Exception:
         for log in sorted(out.glob("worker-*.txt")):
             for line in log.read_text().splitlines():
@@ -129,14 +142,17 @@ def run(temp):
     need(report["completed"] == 4 and score["common_scored_cases"] == 2, "Incomplete scoring")
     for row in report["runs"]:
         c, arm = row["case"], row["arm"]
-        extra = int(arm == "native_cdea" and c == SAMPLE[17])
+        extra = int(mode == "direct" and arm == "native_cdea" and c == SAMPLE[17])
         need(row["status"] == "accept" and row["automatic_reads"] == extra
              and row["tools"] == (3 if c == SAMPLE[17] else 10) + extra
              and row["model_accounting"]["total_tokens"] == len(saved[c]) * 12, "Read or usage drift")
-        need(("supplement_version" in row) == (arm == "native_cdea"), "Assignment")
-    mutations(out, study, SAMPLE[17])
-    print("Tracking117 OK", dict(pairs=2, mock_calls=sdk.calls, synthetic_tokens=sdk.calls*12,
-                                  supplements=1, paid=0, rejected_mutations=16))
+        need(("gap_lifecycle_version" in row) == (arm == "native_cdea")
+             and ("supplement_version" in row) == (arm == "native_cdea" and mode != "tracking"), "Assignment")
+    if mode == "direct":
+        mutations(out, study, SAMPLE[17])
+    print(mode, dict(pairs=score["common_scored_cases"], mock_calls=sdk.calls,
+                     synthetic_tokens=after["new_debit"]-before["new_debit"],
+                     supplements=report["arms"]["native_cdea"]["automatic_reads"], paid=0))
 
 
 if __name__ == "__main__":

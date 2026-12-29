@@ -430,9 +430,10 @@ def execute(root,case,output,*,cdea,asrs,settings,model,temperature,qwen,sdk,sha
                 json.dumps(ledger.priority_audit.frames, ensure_ascii=False, sort_keys=True),
                 encoding="utf-8")
         if gap_lifecycle:
-            result["gap_lifecycle_version"] = ledger.gap_history.export()["version"]
+            history_export = ledger.gap_history.export()
+            result["gap_lifecycle_version"] = history_export["version"]
             (output/"gap_history.json").write_text(
-                json.dumps(ledger.gap_history.export(), ensure_ascii=False, sort_keys=True),
+                json.dumps(history_export, ensure_ascii=False, sort_keys=True),
                 encoding="utf-8")
         from independent_evidence import observation_rows
         for filename,value in (("result.json",result),("ledger.json",ledger.entries),
@@ -481,7 +482,8 @@ def verify_tracking(root, case, path, trace, entries, observations, advice, resu
             row = observations[pos]
             same([row["step"], row["tool"], row["arguments"]],
                  [-history[-1].step_id, tool, args], "supplement parent or action")
-            return dict(observation=row["observation"] or None, error=row["error"])
+            return dict(observation=row["observation"] if row["observation"] or not row["error"] else None,
+                        error=row["error"])
 
         tools = ChargedNativeTools(SimpleNamespace(execute=recorded), result["settings"]["tools"])
         acquisition = NativeCDEA(ledger, tools, registry, component, rules)
