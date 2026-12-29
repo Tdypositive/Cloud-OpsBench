@@ -1,0 +1,65 @@
+name: 119.1 read-only development scoring
+on:
+  push:
+    branches: [research/rca-docs-2026-12-29]
+    paths: ['.github/workflows/rca-paired119-score.yml', 'research/rca_evidence/audits/analysis/paired119_score.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  score:
+    if: github.repository == 'Tdypositive/Cloud-OpsBench' && github.run_attempt == 1 && github.actor_id == '150166460' && !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: control
+          persist-credentials: false
+          sparse-checkout: |
+            .github/rca-accounting/v2/docs
+            research/rca_evidence/accounting
+            research/rca_evidence/experiments/results
+            research/rca_evidence/audits/analysis
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: frozen
+          ref: 85fa2e34affb2f7282dd15527e784624a875a749
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install pinned dependencies
+        run: python -m pip install -q -r frozen/research/rca_evidence/runtime/requirements.txt Pygments==2.19.2 tiktoken==0.9.0
+      - name: Verify the specific encrypted 119.1 artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          gh api repos/Tdypositive/Cloud-OpsBench/actions/artifacts/18158127975/zip > paired.zip
+          echo "0268c29f3001c6464cf1f72eeb7662b061c1c6a599be51c05d9602ff320e7280  paired.zip" | sha256sum -c -
+          unzip -p paired.zip v2-sealed.gpg > sealed.gpg
+      - name: Open only this batch in temporary storage
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          test -n "$PASS"
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --output paired.tar.gz --decrypt sealed.gpg 3<<<"$PASS"
+      - name: Reconcile every request and run the frozen evaluator offline
+        working-directory: frozen
+        run: |
+          set -euo pipefail
+          umask 077
+          u="$GITHUB_WORKSPACE/control"
+          p=research/rca_evidence
+          export PYTHONPATH="$u/$p/accounting:$(python -B "$p/runtime/rca_layout.py" --tests)"
+          export GITHUB_SHA="$(git rev-parse HEAD)"
+          python -B "$u/$p/audits/analysis/paired119_score.py" "$RUNNER_TEMP/paired.tar.gz" "$u"
+      - name: Remove temporary copies
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/{paired.tar.gz,sealed.gpg,paired.zip}
