@@ -1,0 +1,1266 @@
+{
+  "account": {
+    "charged": 755189,
+    "open": 0,
+    "peak": 2131463,
+    "requests": 82
+  },
+  "batch": "62bad749c9b096f308cfe1c56c7205ae82db379626642df0e062c0da56f0b34a",
+  "metrics": {
+    "native_baseline": {
+      "CA": 0.8333333333333334,
+      "ECR": 0.6666666666666666,
+      "EE": 0.7916666666666666,
+      "EOC": 0.7083333333333334,
+      "FA": 0.8333333333333334,
+      "JRA": 0.8333333333333334,
+      "MC": 0.8333333333333334,
+      "RAR": 0,
+      "invalid_actions": 0,
+      "steps": 5.166666666666667
+    },
+    "native_cdea": {
+      "CA": 0.8333333333333334,
+      "ECR": 0.6666666666666666,
+      "EE": 0.734090909090909,
+      "EOC": 0.8194444444444443,
+      "FA": 0.8333333333333334,
+      "JRA": 0.8333333333333334,
+      "MC": 0.861111111111111,
+      "RAR": 0,
+      "invalid_actions": 0,
+      "steps": 6.5
+    }
+  },
+  "pairs": {
+    "boutique/admission/18": {
+      "first_action": 2,
+      "first_intervention": 3,
+      "first_non_submit_action": 2,
+      "first_prompt": 2,
+      "first_text": 1,
+      "first_tool_args": 2,
+      "first_tool_receipt": 2
+    },
+    "boutique/infrastructure/22": {
+      "first_action": 3,
+      "first_intervention": null,
+      "first_non_submit_action": 3,
+      "first_prompt": 2,
+      "first_text": 1,
+      "first_tool_args": null,
+      "first_tool_receipt": null
+    },
+    "boutique/runtime/37": {
+      "first_action": 4,
+      "first_intervention": null,
+      "first_non_submit_action": 4,
+      "first_prompt": 2,
+      "first_text": 1,
+      "first_tool_args": 3,
+      "first_tool_receipt": 3
+    },
+    "boutique/scheduling/164": {
+      "first_action": 3,
+      "first_intervention": 3,
+      "first_non_submit_action": 3,
+      "first_prompt": 2,
+      "first_text": 1,
+      "first_tool_args": null,
+      "first_tool_receipt": null
+    },
+    "boutique/service/6": {
+      "first_action": 3,
+      "first_intervention": 3,
+      "first_non_submit_action": 3,
+      "first_prompt": 2,
+      "first_text": 1,
+      "first_tool_args": 3,
+      "first_tool_receipt": 3
+    },
+    "boutique/startup/56": {
+      "first_action": 3,
+      "first_intervention": null,
+      "first_non_submit_action": 3,
+      "first_prompt": 2,
+      "first_text": 1,
+      "first_tool_args": null,
+      "first_tool_receipt": null
+    }
+  },
+  "run": "52548296734",
+  "source": "85fa2e34affb2f7282dd15527e784624a875a749",
+  "stage": "119.1",
+  "study": "1a925667d0aa538c1a34f2e8158473a60c308dc3207cc55f99a038e1a786fcf1",
+  "rows": [
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "GetClusterConfiguration",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "audit": {
+        "auto": [
+          {
+            "later": null,
+            "parent": 2
+          }
+        ],
+        "context": [
+          4,
+          5
+        ],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": -2
+          },
+          {
+            "correct_bm": true,
+            "new_auto_milestones": 1,
+            "other_bm": 1,
+            "ref": 3
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 5,
+      "case": "boutique/scheduling/164",
+      "debit": 50147,
+      "extra": 1,
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 1,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 4
+      },
+      "output": 7821,
+      "prompt": 35180,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 109.41,
+      "status": "accept",
+      "tokens": 43001,
+      "tools": 4
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "SelectSymptom",
+        "GetClusterConfiguration",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 4
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 5,
+      "case": "boutique/scheduling/164",
+      "debit": 39394,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 1,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 4
+      },
+      "output": 2645,
+      "prompt": 34742,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 64.95,
+      "status": "accept",
+      "tokens": 37387,
+      "tools": 3
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "GetResources/deployments",
+        "DescribeResource/deployment",
+        "DescribeResource/replicaset",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 3
+          },
+          {
+            "correct_bm": true,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 4
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": true,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 6,
+      "case": "boutique/admission/18",
+      "debit": 45908,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 0,
+        "EE": 0.75,
+        "EOC": 0,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 0.5,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 5
+      },
+      "output": 2765,
+      "prompt": 41035,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 72.28,
+      "status": "accept",
+      "tokens": 43800,
+      "tools": 4
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetResources/services",
+        "GetResources/pods",
+        "GetClusterConfiguration",
+        "GetErrorLogs",
+        "DescribeResource/service",
+        "GetResources/deployments",
+        "DescribeResource/deployment",
+        "DescribeResource/replicaset",
+        "SelectSymptom",
+        "GetResources/resourcequotas",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "audit": {
+        "auto": [],
+        "context": [
+          3,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 3
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 4
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 5
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 6
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 7
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 8
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 9
+          },
+          {
+            "correct_bm": true,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 10
+          },
+          {
+            "correct_bm": true,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 12
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": true,
+        "offers": [
+          {
+            "comparable": true,
+            "match": null,
+            "request": 3
+          },
+          {
+            "comparable": true,
+            "match": 9,
+            "request": 9
+          },
+          {
+            "comparable": true,
+            "match": 10,
+            "request": 10
+          },
+          {
+            "comparable": true,
+            "match": 12,
+            "request": 11
+          },
+          {
+            "comparable": true,
+            "match": null,
+            "request": 13
+          }
+        ],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 13,
+      "case": "boutique/admission/18",
+      "debit": 124031,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 0.45454545454545453,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 12
+      },
+      "output": 8431,
+      "prompt": 108331,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 188.11,
+      "status": "accept",
+      "tokens": 116762,
+      "tools": 11
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "SelectSymptom",
+        "GetAppYAML",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 4
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 5,
+      "case": "boutique/runtime/37",
+      "debit": 36758,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 1,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 4
+      },
+      "output": 2117,
+      "prompt": 33114,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 57.3,
+      "status": "accept",
+      "tokens": 35231,
+      "tools": 3
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 4,
+      "case": "boutique/runtime/37",
+      "debit": 27339,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 0,
+        "EE": 1,
+        "EOC": 0.6666666666666666,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 0.6666666666666666,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 3
+      },
+      "output": 1474,
+      "prompt": 24941,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 42.64,
+      "status": "accept",
+      "tokens": 26415,
+      "tools": 2
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetErrorLogs",
+        "GetResources/services",
+        "CheckServiceConnectivity",
+        "SelectSymptom",
+        "GetAppYAML",
+        "other",
+        "DescribeResource/service",
+        "GetResources/services",
+        "GetResources/pods",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "audit": {
+        "auto": [],
+        "context": [
+          3,
+          5,
+          10
+        ],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 3
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 4
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 5
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 7
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 8
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 9
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 10
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 11
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [
+          {
+            "comparable": true,
+            "match": null,
+            "request": 3
+          },
+          {
+            "comparable": true,
+            "match": 9,
+            "request": 5
+          },
+          {
+            "comparable": true,
+            "match": null,
+            "request": 10
+          }
+        ],
+        "repeated": [],
+        "unclassified": 2
+      },
+      "calls": 12,
+      "case": "boutique/service/6",
+      "debit": 149811,
+      "extra": 0,
+      "metrics": {
+        "CA": 0,
+        "ECR": 0,
+        "EE": 0.2,
+        "EOC": 0.25,
+        "FA": 0,
+        "JRA": 0,
+        "MC": 0.5,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 11
+      },
+      "output": 28010,
+      "prompt": 94967,
+      "ranks": [
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 0,
+          "FA": 1,
+          "JRA": 0
+        }
+      ],
+      "seconds": 422.71,
+      "status": "accept",
+      "tokens": 122977,
+      "tools": 10
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "GetAlerts",
+        "GetResources/services",
+        "GetErrorLogs",
+        "SelectSymptom",
+        "DescribeResource/service",
+        "GetAppYAML",
+        "CheckServiceConnectivity",
+        "DescribeResource/pod",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 3
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 4
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 6
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 7
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 8
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 9
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 10,
+      "case": "boutique/service/6",
+      "debit": 109913,
+      "extra": 0,
+      "metrics": {
+        "CA": 0,
+        "ECR": 0,
+        "EE": 0.25,
+        "EOC": 0.25,
+        "FA": 0,
+        "JRA": 0,
+        "MC": 0.5,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 9
+      },
+      "output": 18263,
+      "prompt": 74433,
+      "ranks": [
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 0,
+          "FA": 1,
+          "JRA": 0
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 281.63,
+      "status": "accept",
+      "tokens": 92696,
+      "tools": 8
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "SelectSymptom",
+        "GetClusterConfiguration",
+        "other",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 4
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 5
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 6,
+      "case": "boutique/infrastructure/22",
+      "debit": 48619,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 0.75,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 5
+      },
+      "output": 2399,
+      "prompt": 44502,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 60.32,
+      "status": "accept",
+      "tokens": 46901,
+      "tools": 4
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "GetClusterConfiguration",
+        "other",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 0,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 3
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 4
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 6,
+      "case": "boutique/infrastructure/22",
+      "debit": 48519,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 0.75,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 5
+      },
+      "output": 3901,
+      "prompt": 41331,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 0,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 82.9,
+      "status": "accept",
+      "tokens": 45232,
+      "tools": 4
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "GetAppYAML",
+        "SelectSymptom",
+        "Submit"
+      ],
+      "arm": "native_cdea",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 3
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 5,
+      "case": "boutique/startup/56",
+      "debit": 37600,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 1,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 4
+      },
+      "output": 2820,
+      "prompt": 32573,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 65.62,
+      "status": "accept",
+      "tokens": 35393,
+      "tools": 3
+    },
+    {
+      "actions": [
+        "GetResources/pods",
+        "DescribeResource/pod",
+        "SelectSymptom",
+        "GetAppYAML",
+        "Submit"
+      ],
+      "arm": "native_baseline",
+      "audit": {
+        "auto": [],
+        "context": [],
+        "frames": [
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 1
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 2
+          },
+          {
+            "correct_bm": false,
+            "new_auto_milestones": 1,
+            "other_bm": 0,
+            "ref": 4
+          }
+        ],
+        "milestone_gain": 0,
+        "milestone_loss": 0,
+        "native_correct_bm": false,
+        "offers": [],
+        "repeated": [],
+        "unclassified": 0
+      },
+      "calls": 5,
+      "case": "boutique/startup/56",
+      "debit": 37150,
+      "extra": 0,
+      "metrics": {
+        "CA": 1,
+        "ECR": 1,
+        "EE": 1,
+        "EOC": 1,
+        "FA": 1,
+        "JRA": 1,
+        "MC": 1,
+        "RAR": 0,
+        "invalid_actions": 0,
+        "steps": 4
+      },
+      "output": 2522,
+      "prompt": 32664,
+      "ranks": [
+        {
+          "CA": 1,
+          "FA": 1,
+          "JRA": 1
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        },
+        {
+          "CA": 1,
+          "FA": 0,
+          "JRA": 0
+        }
+      ],
+      "seconds": 61.08,
+      "status": "accept",
+      "tokens": 35186,
+      "tools": 3
+    }
+  ]
+}
