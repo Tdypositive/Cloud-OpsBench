@@ -77,10 +77,12 @@ jobs:
           for name in ("full", "wrong"):
               for arm, counts in report[name]["arms"].items():
                   print("PROBES", name, arm, json.dumps(counts, sort_keys=True))
-          summary = {k:v for k,v in report.items() if k != "rows"}
-          print("PANEL115", json.dumps(summary, sort_keys=True, separators=(",", ":")))
-          for row in report["rows"]:
-              print("TRACE115", json.dumps(row, sort_keys=True, separators=(",", ":")))
+          import base64, hashlib, zlib
+          result = Path(sys.argv[1]).read_bytes()
+          print("SHA115", hashlib.sha256(result).hexdigest())
+          payload = base64.b64encode(zlib.compress(result, 9)).decode()
+          for i in range(0, len(payload), 1000):
+              print("DATA115", payload[i:i+1000])
           PY
 
   paired-replay:

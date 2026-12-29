@@ -138,6 +138,7 @@ def score(s, frozen):
     historical = auto(seq)
     arms = defaultdict(Counter)
     questions = defaultdict(Counter)
+    baseline_keys = {k for plan in s.plans.values() for k in plan["g0"]}
     seen = defaultdict(set)
     rejected = Counter()
     for plan in s.plans.values():
@@ -157,7 +158,10 @@ def score(s, frozen):
         gain = bool(r["observed"] and auto(seq1) - historical)
         joint = any(map(correct, r["added_end"])) and not any(map(correct, r["base_end"]))
         other = any(not correct(x) for x in r["added_end"])
-        flags = dict(probes=1, observed=r["observed"], scope_mismatch=r["mismatch"],
+        flags = dict(probes=1, never_g0=r["key"] not in baseline_keys,
+                     novel_milestone=gain and not r["later"] and r["key"] not in baseline_keys,
+                     novel_joint=joint and not r["later"] and r["key"] not in baseline_keys,
+                     observed=r["observed"], scope_mismatch=r["mismatch"],
                      local_verdict=r["tested"], explicit_target=any(x["targets"] for x in r["offers"]),
                      immediate=r["immediate"], later=r["later"], absent=not r["later"],
                      milestone=gain, absent_milestone=gain and not r["later"],
