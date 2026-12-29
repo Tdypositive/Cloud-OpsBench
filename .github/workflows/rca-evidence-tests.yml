@@ -29,6 +29,23 @@ jobs:
           python -m pip install -q -r "$p/runtime/requirements.txt" Pygments==2.19.2 tiktoken==0.9.0
           paths=$(python -B "$p/runtime/rca_layout.py" --tests)
           echo "PYTHONPATH=$paths" >> "$GITHUB_ENV"
+      - name: Verify state projection and evidence delivery on frozen histories
+        if: contains(github.event.head_commit.message, '[replay-116]')
+        run: |
+          set -euo pipefail
+          p=research/rca_evidence
+          out="$RUNNER_TEMP/state116.json"
+          PYTHONHASHSEED=99 python -B "$p/audits/analysis/state_delivery116.py" > "$out"
+          python - "$out" <<'PY'
+          from pathlib import Path
+          import base64, hashlib, sys, zlib
+          data = Path(sys.argv[1]).read_bytes()
+          print("SHA116", hashlib.sha256(data).hexdigest())
+          encoded = base64.b64encode(zlib.compress(data, 9)).decode()
+          for i in range(0, len(encoded), 1000):
+              print("DATA116", encoded[i:i+1000])
+          PY
+
       - name: Check runtime and protocol paths
         run: python -B -m unittest discover -s research/rca_evidence/runtime
       - name: Check offline generation and the native single-action protocol
