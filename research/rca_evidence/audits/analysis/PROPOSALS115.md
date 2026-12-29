@@ -20,3 +20,31 @@
 先固定所有候选，再在隔离快照逐项读取，最后按官方标注离线评价。候选数按位置计算，探测收益按每臂每轨迹首次出现的规范化动作计算，同一轨迹不同查询可分别计数。独立分叉的收益不能相加为完整诊断提升。主看原路径在首次提交前未执行且相对原路径全程新增自动里程碑的检查，以及其不同案例数。诊断状态另看同范围同命题的相反判定、正确对象与机制联合支持及非标注支持。记录原首选错误子集、随后重复、额外读取、空回执和身份风险。历史未查询不代表模型一定遗漏。多开独立分支的次数不能换算线上费用。
 
 先查增量是否来自多个案例，确认动作绑定、是否已有等价证据、是否能区分解释，再决定是否值得申请真实配对。若只有提前查询或局部支持，先复核已取得证据的交付。G2 未做真实验证，本轮不启动付费实验。
+
+## 如何复算
+
+从仓库根目录按[测试说明](../../tests/README.md)准备依赖与完整历史材料，使用与[第 114 阶段](../README.md#第-114-阶段复算)相同的快照环境。代码在临时目录重建输入，模型调用被禁用。不要把隔离探针接到线上工具执行器。
+
+```bash
+set -euo pipefail
+p=research/rca_evidence
+export PYTHONPATH="$(python -B "$p/runtime/rca_layout.py" --tests)"
+python -B -m unittest -v test_proposals115
+PYTHONHASHSEED=731 python -B "$p/audits/analysis/replay115.py" | cmp - "$p/experiments/results/PROPOSALS115.json"
+```
+
+[汇总及逐轨迹结果](../../experiments/results/PROPOSALS115.json)中 full 和 wrong 分别统计全体和历史首选错误，cases 按发生该现象的案例去重。rows 仅给轨迹序号和统计，不保留模型文本、工具回执和案例配置。缺少的计数为零。seal 是有序候选与拒绝计数的摘要。
+
+| 字段 | 分母与限制 |
+| --- | --- |
+| positions、multi、candidates | 位置有候选、有多个动作及位置内去重动作总数。多项可用不代表价值有差别 |
+| comparable、covered | 按第 114 阶段的可比较下一步动作数及上一位置已提出的数量 |
+| probes、immediate、later、absent | 各集合内按轨迹和动作取第一次。下一步即查包含在以后查过中。absent 指后续没有同一规范动作 |
+| added、never_g0 | added 是同一位置 G1 减 G0。never_g0 进一步排除同一轨迹其他位置 G0 曾提出的动作 |
+| observed、scope_mismatch | 工具返回通过既有检查，以及初检通过后额外身份复核失败数。只验证可见字段，不能保证语义归属 |
+| local_verdict、explicit_target | G1 的局部条件能判定、与已有可执行缺口同动作同依据的次数。G0 中只标注与 G1 重合部分 |
+| milestone、absent_milestone、novel_milestone | 相对整条原序列多覆盖至少一个自动里程碑的分叉数，依次再限于 absent、同时 absent 且 never_g0 |
+| now_correct_bm、end_gain、novel_joint | 当步新增一个正确组合的支持、末端从无正确联合支持到有、末端增量同时满足 absent 且 never_g0 |
+| end_nonlabel、mixed、end_loss、split | 末端新增非标注组合、同一分叉也出现 end_gain、失去正确组合支持、当步新增同范围同条件的相反判定。仅适用于已建模命题 |
+
+每个分叉只插入一项额外检查，保留所有后续原查询。该口径不估计自适应多步策略。各臂独立取首次，不能将 added 直接加到 G0。无标签运行时不得用事后分组或未来重复信息决定当前动作。

@@ -66,24 +66,8 @@ jobs:
           set -euo pipefail
           p=research/rca_evidence
           out="$RUNNER_TEMP/replay115.json"
-          PYTHONHASHSEED=99 python -B "$p/audits/analysis/replay115.py" > "$out"
-          if test -f "$p/experiments/results/PROPOSALS115.json"; then
-            cmp "$p/experiments/results/PROPOSALS115.json" "$out"
-          fi
-          python - "$out" <<'PY'
-          from pathlib import Path
-          import json, sys
-          report = json.loads(Path(sys.argv[1]).read_text())
-          for name in ("full", "wrong"):
-              for arm, counts in report[name]["arms"].items():
-                  print("PROBES", name, arm, json.dumps(counts, sort_keys=True))
-          import base64, hashlib, zlib
-          result = Path(sys.argv[1]).read_bytes()
-          print("SHA115", hashlib.sha256(result).hexdigest())
-          payload = base64.b64encode(zlib.compress(result, 9)).decode()
-          for i in range(0, len(payload), 1000):
-              print("DATA115", payload[i:i+1000])
-          PY
+          PYTHONHASHSEED=731 python -B "$p/audits/analysis/replay115.py" > "$out"
+          cmp "$p/experiments/results/PROPOSALS115.json" "$out"
 
   paired-replay:
     if: github.ref_name == 'research/rca-docs-2026-12-29' && contains(github.event.head_commit.message, '[replay-pairs]')

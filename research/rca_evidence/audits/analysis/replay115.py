@@ -218,6 +218,15 @@ def main():
         full = aggregate(False)
         need(full["arms"]["G0"]["covered"]==23 and full["arms"]["G0"]["comparable"]==434,
              "Baseline coverage drift")
+        previous = {r["trace"]: r for r in fixture.read(
+            BASE/"experiments/results/GENERATION114.json")["rows"]}
+        for row in rows:
+            prior = previous[row["trace"]]
+            stats, ref = row["arms"]["G0"], prior["counts"]
+            need(row["draft"] == prior["draft"] and
+                 stats["covered"] == ref.get("covered", 0) and
+                 stats["comparable"] == ref.get("outside", 0) + ref.get("covered", 0),
+                 "Per-trace baseline drift")
         result = dict(seal=digest, full=full, wrong=aggregate(True), rows=rows)
     print(encode(result))
 

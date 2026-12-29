@@ -19,6 +19,7 @@
 
 | 研究问题 | 计划与证据 |
 | --- | --- |
+| 新来源是提前查询还是发现遗漏证据 | [03.5.3–5 候选生成](CDEA_VALIDATION.md#cdea-0353-至-0355-候选动作生成) · [离线数据](../experiments/results/PROPOSALS115.json) |
 | 模型实际执行的动作有多少能提前生成 | [03.5.1–2 来源与历史行为](CDEA_VALIDATION.md#cdea-0351-与-0352-动作来源和历史模型行为) · [逐轨迹统计](../experiments/results/GENERATION114.json) |
 | 节点检查如何交付给模型 | [03.4.1 生成与交付](CDEA_VALIDATION.md#cdea-0341-节点检查的生成与交付) · [回放统计](../experiments/results/NODE_PREFIX113.json) |
 | 机制证据与因果关联还缺什么 | [03.4 机制与关联](CDEA_VALIDATION.md#cdea-034-机制与关联证据核查) · [核查统计](../experiments/results/LINKAGE112.json) |
