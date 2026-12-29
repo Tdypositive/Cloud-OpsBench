@@ -1,14 +1,1 @@
-{
-  "branch": "research/rca-docs-2026-12-29",
-  "history_bindings_sha256": "1f36f7fb65fcde69c2e6c34eca1e97aac1e62c87468df3734dbe85d269893652",
-  "legacy_writer_retired": true,
-  "limits": {
-    "cumulative": 30000000
-  },
-  "mode": "active",
-  "opening_sha256": "a0093d317edf71c639b76921ee12e55938ce2c1784e7556c88246b6d76593419",
-  "peer_genesis_commit": "a9658cf923f6956b99dd73526e573371119f9da5",
-  "schema": 2,
-  "validation_cap_qualification": null,
-  "authorized_plans": {}
-}
+{"authorized_plans":{"62bad749c9b096f308cfe1c56c7205ae82db379626642df0e062c0da56f0b34a":{"approval_sha256":"1f5c3ad0dfb3e8d3da0873cd1c80a538d96c52b95779775c441ebaf4136a12d1","auth_id":"ef35733a140fad3efa4236826a0ba57331767e99bf91afbf21121b04500ed93a","authority":"specific-owner-grant","batch_cap":5000000,"calls":480,"reviewed_authority_ref":"e2e83342ec641cef0444670ee2a6681d4d9fa4b1cb21984785945c9b0dcf2273","source_commit":"85fa2e34affb2f7282dd15527e784624a875a749"}},"branch":"research/rca-docs-2026-12-29","history_bindings_sha256":"1f36f7fb65fcde69c2e6c34eca1e97aac1e62c87468df3734dbe85d269893652","legacy_writer_retired":true,"limits":{"cumulative":30000000},"mode":"active","opening_sha256":"a0093d317edf71c639b76921ee12e55938ce2c1784e7556c88246b6d76593419","peer_genesis_commit":"a9658cf923f6956b99dd73526e573371119f9da5","schema":2,"validation_cap_qualification":null}
