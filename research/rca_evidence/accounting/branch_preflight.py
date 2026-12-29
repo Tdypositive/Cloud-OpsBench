@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
-from branch_ledger import TARGET, verified_cap_bound, batch_id, REPO, binding, paths, oid, approval, digest, fold, legacy, need
+from branch_ledger import CAP, DOCS, SELECT, TARGET, verified_cap_bound, batch_id, REPO, binding, paths, oid, approval, digest, fold, legacy, need
 
 
 def git(*args):
@@ -23,26 +23,35 @@ def preflight(repo,ref,attempt,actor,head,event):
     if isinstance(req,dict) and req.get("mode")=="accounting-readback":
         need(mode=="offline" and req=={"schema":2,"owner":branch,"mode":"accounting-readback","parent":base},"readback must have only the four allowed fields on its own preflight marker")
         act=pinned(base,home+"activation.json");opening=pinned(base,home+"opening.json");journal=pinned(base,home+"journal.json")
-        need(act["branch"]==branch and act["mode"]=="active" and act["limits"]=={"cumulative":(30_000_000 if branch==TARGET else None)} and oid(act["peer_genesis_commit"],40) and act["legacy_writer_retired"] is True,"unvalidated branch accounting")
+        need(act["branch"]==branch and act["mode"]=="active" and act["limits"]=={"cumulative":CAP[branch]} and oid(act["peer_genesis_commit"],40) and act["legacy_writer_retired"] is True,"unvalidated branch accounting")
         fold(journal,opening,branch,act["opening_sha256"])
         return {"status":"accounting-readback-only","source_commit":base,"plan":"","approval":"","owner":branch,"cutover":act["opening_sha256"],"cumulative_cap":act["limits"]["cumulative"],"registered_plans":len(act["authorized_plans"]),"journal_events":len(journal["events"]),"provider_calls":0,"writes":0}
     need(set(req)=={"schema","owner","mode","parent","plan","approval_sha256"} and req["schema"]==2 and req["mode"]==mode and req["parent"]==base and req["owner"]==branch and oid(req["plan"],64),"unapproved request envelope")
     manifest=pinned(base,home+"activation.json");cut=pinned(base,home+"opening.json");journal=pinned(base,home+"journal.json")
-    need(manifest["mode"]=="active" and manifest["branch"]==branch and manifest["limits"]=={"cumulative":(30000000 if home.endswith("/validation/") else None)},"inactive or wrong activation")
+    need(manifest["mode"]=="active" and manifest["branch"]==branch and manifest["limits"]=={"cumulative":CAP[branch]},"inactive or wrong activation")
     result=fold(journal,cut,branch,manifest["opening_sha256"])
     old=legacy(cut)[1];need(req["plan"] not in old and not any(e["kind"]=="claim" and e["plan"]==req["plan"] for e in journal["events"]),"historical/claimed plan")
     a=pinned(base,home+"approvals/"+req["plan"]+".json")
     need(approval(a,branch,req["plan"])==req["approval_sha256"],"unapproved budget binding")
-    if mode=="live":
-        need(oid(manifest["peer_genesis_commit"],40) and manifest["legacy_writer_retired"] is True,"two-branch cutover not approved")
+    if mode=="live" or branch==DOCS:
+        need(oid(manifest["peer_genesis_commit"],40) and manifest["legacy_writer_retired"] is True,"historical cutover not approved")
         need(git("merge-base","--is-ancestor",a["source_commit"],base)==b"","source outside branch ancestry")
+        if branch == DOCS:
+            need(a["reserve"] <= a["batch_cap"] and
+                 result["conservative_cap_occupancy"] + a["reserve"] <= CAP[DOCS],
+                 "insufficient docs headroom")
+            need(not any(e["kind"] == "claim" and
+                         (e["approval"]["study_id"] == a["study_id"] or
+                          e["approval"]["auth_id"] == a["auth_id"]) for e in journal["events"]),
+                 "docs study or owner grant already used")
         if branch==TARGET:
             upper=verified_cap_bound(cut,manifest.get("validation_cap_qualification"));need(upper is not None,"validation historical cap basis unavailable")
             need(upper+result["new_debit"]+a["reserve"]<=30_000_000,"remaining branch headroom inadequate")
         need(a["study_id"] not in old and req["plan"]==batch_id(branch,a["auth_id"],a["study_id"]),"legacy study or unbound batch identity")
+        need(req["plan"] in manifest["authorized_plans"], "batch not registered")
         record=manifest["authorized_plans"][req["plan"]]
         need(record["approval_sha256"]==req["approval_sha256"] and record["auth_id"]==a["auth_id"] and record["authority"] in ("specific-owner-grant","existing-standing-scope") and oid(record["reviewed_authority_ref"],64),"no prior reviewed authority for live release")
-        need(branch!= "research/rca-selective-intervention-2026-12-17" or record["authority"]=="specific-owner-grant","selective requires a specific batch grant")
+        need(branch not in (SELECT, DOCS) or record["authority"]=="specific-owner-grant","specific batch grant required")
         need(record["calls"]==a["calls"] and record["batch_cap"]==a["batch_cap"] and record["source_commit"]==a["source_commit"],"approved batch scope differs from immutable registration")
         plan=pinned(base,home+"plans/"+req["plan"]+".json")
         need(plan["plan_id"]==req["plan"] and digest(plan)==a["plan_document_sha256"],"unexpected frozen plan document")

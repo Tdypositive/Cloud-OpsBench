@@ -1,8 +1,10 @@
 name: Branch-scoped experiment accounting
 on:
   push:
-    branches: [research/rca-evidence-validation-2026-12-14, research/rca-selective-intervention-2026-12-17]
+    branches: [research/rca-evidence-validation-2026-12-14, research/rca-selective-intervention-2026-12-17, research/rca-docs-2026-12-29]
     paths:
+      - .github/rca-accounting/v2/docs/preflight-request.json
+      - .github/rca-accounting/v2/docs/live-request.json
       - .github/rca-accounting/v2/validation/preflight-request.json
       - .github/rca-accounting/v2/selective/preflight-request.json
       - .github/rca-accounting/v2/validation/live-request.json

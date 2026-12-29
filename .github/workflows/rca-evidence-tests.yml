@@ -67,7 +67,7 @@ jobs:
           python -B -m unittest test_paired_replay_helpers test_runtime_inventory test_intent114 test_node_scope113 test_cdea_node_history test_causal112 test_ranking111 test_discrimination110 test_inheritance109 test_dependencies108 test_fixed107 test_selective107 test_supplement106 test_priority105 test_lifecycle104 test_gap101 test_symptom102 test_carry102 test_reuse103 test_forecast103 test_panel100 test_gap_panel101 test_prefix_handoff
       - name: Check preflight fixtures and script paths without launching an experiment
         run: |
-          python -B -m unittest test_branch_budget test_cdea_process_metrics test_continuous_cas_wire test_provider_reply_escrow
+          python -B -m unittest test_docs_accounting test_branch_budget test_cdea_process_metrics test_continuous_cas_wire test_provider_reply_escrow
           p=research/rca_evidence
           python -B "$p/tests/check_layout.py"
           python -B "$p/audits/analysis/runtime_inventory.py" | cmp - "$p/experiments/results/runtime_inventory.csv"

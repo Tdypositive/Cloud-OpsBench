@@ -7,8 +7,10 @@ import re
 REPO = "Tdypositive/Cloud-OpsBench"
 TARGET = "research/rca-evidence-validation-2026-12-14"
 SELECT = "research/rca-selective-intervention-2026-12-17"
-OWN = {TARGET: "validation", SELECT: "selective"}
-CAP = {TARGET: 30_000_000, SELECT: None}
+DOCS = "research/rca-docs-2026-12-29"
+DOCS_OPENING = "a0093d317edf71c639b76921ee12e55938ce2c1784e7556c88246b6d76593419"
+OWN = {TARGET: "validation", SELECT: "selective", DOCS: "docs"}
+CAP = {TARGET: 30_000_000, SELECT: None, DOCS: 30_000_000}
 LEGACY = ".github/rca-pilot-ledger/continuous-20261214-1953.json"
 DIR = ".github/rca-accounting/v2"
 RESERVE = 1_385_024
@@ -66,6 +68,9 @@ def legacy(cutover):
         # An old plan may recur across real old rows. Keep all debits; block the plan once.
         seen_plans.add(plan); rows+=x["rows"];out[owner]["debit"]+=x["settled_debit"]+x["open_debit"];out[owner]["open"]+=x["open_debit"]
     need(rows==cutover["row_count"] and sum(v["debit"] for v in out.values())==cutover["conservative_total"] and sum(v["open"] for v in out.values())==cutover["open_total"],"legacy completeness mismatch")
+    # The docs branch was created after this frozen legacy cutover. Never
+    # accept reattribution of a historic debit or inherit another journal.
+    out[DOCS] = {"debit": 0, "open": 0}
     return out,seen_plans
 
 
@@ -99,6 +104,8 @@ def batch_id(branch,authorization,study):
 
 def fold(doc,cutover,branch,opening):
     need(doc.get("schema")==2 and doc.get("repo")==REPO and doc.get("owner")==branch and doc.get("opening")==opening and digest(cutover)==opening,"changed or foreign opening")
+    if branch == DOCS:
+        need(opening == DOCS_OPENING, "changed docs cutover")
     totals,old=legacy(cutover); used={}; plans={}; owners={}; held={}; seen_receipts=set(); authids=set(); request_ids=set()
     historic=totals[branch]["debit"]+(totals["unknown"]["debit"] if branch==TARGET else 0)
     certified=None
