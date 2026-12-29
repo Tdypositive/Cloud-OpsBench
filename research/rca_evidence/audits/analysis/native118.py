@@ -165,7 +165,10 @@ def inspect_trace(rec, old, controls, folder, tok, rt):
     counts = fixed.check_delivery(b, c, obs, tok)
     counts.update(fixed.inspect_reads(obs, events, history, rec[1], ns))
     for name in ("deliveries","receipt_copies","proxy_tokens","other_prompt_changes","later_native_duplicate"):
-        need(counts[name] == previous["direct"][name], "107 drift " + name)
+        # Phase 107 never created delivery counters for a run without extra reads.
+        control = previous["direct"]
+        expected = control[name] if control["extras"] else control.get(name, 0)
+        need(counts[name] == expected, f"107 drift {index} {name}")
     charged = [e for e in events if e["charged"]]
     parents = [e["native"] for e in charged]
     need(parents == previous["direct"]["parents"] and len(parents) == saved["direct"]["extra"], "Parent drift")
