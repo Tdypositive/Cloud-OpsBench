@@ -35,22 +35,14 @@ jobs:
           set -euo pipefail
           p=research/rca_evidence
           out="$RUNNER_TEMP/native118.json"
-          PYTHONHASHSEED=99 python -B "$p/audits/analysis/native118.py" > "$out"
-          python - "$out" <<'PY'
-          from pathlib import Path
-          import base64, hashlib, sys, zlib
-          data = Path(sys.argv[1]).read_bytes()
-          print("SHA118", hashlib.sha256(data).hexdigest())
-          encoded = base64.b64encode(zlib.compress(data, 9)).decode()
-          for i in range(0, len(encoded), 1000):
-              print("DATA118", encoded[i:i+1000])
-          PY
+          PYTHONHASHSEED=731 python -B "$p/audits/analysis/native118.py" > "$out"
+          cmp "$p/experiments/results/NATIVE118.json" "$out"
       - name: Rehearse paired native workers with archived responses and in-memory accounting
         run: python -B research/rca_evidence/preflight/stages/tracking117.py
       - name: Check runtime and protocol paths
         run: python -B -m unittest discover -s research/rca_evidence/runtime
       - name: Check offline generation and the native single-action protocol
-        run: python -B -m unittest -v test_proposals115 test_state_delivery116
+        run: python -B -m unittest -v test_proposals115 test_state_delivery116 test_native118
       - name: Exercise offline evidence and result readers
         run: |
           python -B -m unittest test_paired_replay_helpers test_runtime_inventory test_intent114 test_node_scope113 test_cdea_node_history test_causal112 test_ranking111 test_discrimination110 test_inheritance109 test_dependencies108 test_fixed107 test_selective107 test_supplement106 test_priority105 test_lifecycle104 test_gap101 test_symptom102 test_carry102 test_reuse103 test_forecast103 test_panel100 test_gap_panel101 test_prefix_handoff

@@ -22,6 +22,7 @@ done
 
 | 实验说明 | JSON 数据 |
 | --- | --- |
+| [第 118 阶段 · 三组原生入口回放](../archive/CDEA_VALIDATION.md#第-118-阶段-三组原生入口回放与多步取证) | [NATIVE118](results/NATIVE118.json) |
 | [第 116 阶段 · 在线状态与模型输入](../archive/CDEA_VALIDATION.md#在线状态与模型输入核查) | [STATE_DELIVERY116](results/STATE_DELIVERY116.json) |
 | [候选动作生成与诊断增量](../archive/CDEA_VALIDATION.md#cdea-0353-至-0355-候选动作生成) | [PROPOSALS115](results/PROPOSALS115.json) |
 | [第 112–114 阶段 · 机制关联、节点检查与动作来源](../archive/CDEA_VALIDATION.md) | [GENERATION114](results/GENERATION114.json) · [LINKAGE112](results/LINKAGE112.json) · [NODE_PREFIX113](results/NODE_PREFIX113.json) |
