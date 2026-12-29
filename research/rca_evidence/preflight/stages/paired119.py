@@ -124,7 +124,8 @@ def rehearse(temp, number, study, answers):
         return fold(store.doc, read(store.home / "opening.json"), SELECT, store.doc["opening"])
 
     before = balance()
-    need(before["open_new"] == 0, "Outstanding journal reservations")
+    prior = store.doc["events"][:]
+    prior_digest = digest(prior)
     replies = [s for c, arm in seq for s in answers[c]]
     sdk = Fixture(replies)
     out = temp / f"mock-{number}"
@@ -132,7 +133,12 @@ def rehearse(temp, number, study, answers):
                              code=native.ROOT, revision=source, plan=plan, output=out,
                              budget=budget, sdk=sdk, native=native)
     after = balance()
-    need(result["requests"] == sdk.calls == len(replies) and after["open_new"] == 0
+    events = store.doc["events"]
+    added = events[len(prior):]
+    need(digest(events[:len(prior)]) == prior_digest and all(e["plan"] == pid for e in added)
+         and [e["kind"] for e in added] == ["claim"] + ["reserve", "settle"]*sdk.calls,
+         "Historical mutation or incomplete batch journal")
+    need(result["requests"] == sdk.calls == len(replies) and after["open_new"] == before["open_new"]
          and after["new_debit"] - before["new_debit"] == sdk.calls*12, "Mock settlement")
     (out / "plan.json").write_bytes(canonical(study))
     score = native.score(native.ROOT, out, allow_fixture=True)
@@ -148,7 +154,8 @@ def rehearse(temp, number, study, answers):
         runs.append(dict(case=c, arm=arm, tools=row["tools"], automatic_reads=row["automatic_reads"]))
     need(sorted((r["case"], r["arm"]) for r in runs) == sorted(seq), "Missing run")
     return dict(round=number, study=study, slots_sha256=digest(slots), request_limit=len(slots),
-                batch_cap=CAP, mock_calls=sdk.calls, synthetic_tokens=sdk.calls*12,
+                batch_cap=CAP, prior_open_tokens=before["open_new"], new_open_tokens=0,
+                mock_calls=sdk.calls, synthetic_tokens=sdk.calls*12,
                 paired_scores=score["common_scored_cases"], mock_runs=runs)
 
 
