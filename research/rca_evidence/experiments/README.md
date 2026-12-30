@@ -26,6 +26,7 @@ done
 
 | 实验说明 | JSON 数据 |
 | --- | --- |
+| [第 126 阶段 · 未知回执的输入对照](../archive/stages/101-150/SCOPE126.md) · [复算](../audits/analysis/scope126.py) | [161 条历史输入与 948 组快照对照](results/SCOPE126.json) |
 | [第 125 阶段 · 前置检查价值](../archive/stages/101-150/PREREQ125.md) · [复算](../audits/analysis/prereq125.py) | [7 个历史位置与另 34 个开发案例](results/PREREQ125.json) |
 | [第 124 阶段 · 建议到取证](../archive/stages/101-150/OFFERS124.md) · [复算](../audits/analysis/offers124.py) | [14 项建议、2 次补查和 29 次让行](results/OFFERS124.json) |
 | [第 123 阶段 · 回执来源与不确定性](../archive/stages/101-150/RECEIPT123.md) · [复算](../audits/analysis/receipt123.py) | [115 条回执与 948 组离线对照](results/RECEIPT123.json) |

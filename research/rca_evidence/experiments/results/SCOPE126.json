@@ -1,0 +1,350 @@
+{
+  "boundaries": {
+    "both_visible": true,
+    "cluster_scope": true,
+    "duplicate_step": true,
+    "explicit_success": true,
+    "invalid_name": true,
+    "longer_failure": true,
+    "missing_current": true,
+    "missing_earlier": true,
+    "named": true,
+    "nonconsecutive": true,
+    "other_namespace": true,
+    "other_port": true,
+    "same_namespace": true,
+    "same_resource": true,
+    "same_text_distinct_sources": true,
+    "scope_mismatch": true,
+    "selector": true,
+    "short_case": true,
+    "structured_error": true,
+    "supplement": true,
+    "unrelated": true,
+    "wrong_args": true
+  },
+  "controls": {
+    "by_case": [
+      {
+        "case": "boutique/runtime/3",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2059,
+          "original_notes": 17,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/runtime/6",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2059,
+          "original_notes": 17,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/runtime/8",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2059,
+          "original_notes": 17,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/runtime/12",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 1942,
+          "original_notes": 16,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/runtime/16",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2059,
+          "original_notes": 17,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/runtime/19",
+        "counts": {
+          "erased_notes": 30,
+          "original_extra_chars": 1942,
+          "original_notes": 16,
+          "pairs": 42,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/runtime/22",
+        "counts": {
+          "erased_notes": 30,
+          "original_extra_chars": 2105,
+          "original_notes": 17,
+          "pairs": 42,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/runtime/32",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2222,
+          "original_notes": 18,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/runtime/40",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2222,
+          "original_notes": 18,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/startup/1",
+        "counts": {
+          "erased_notes": 30,
+          "original_extra_chars": 2105,
+          "original_notes": 17,
+          "pairs": 42,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/startup/6",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2217,
+          "original_notes": 18,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/startup/16",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2105,
+          "original_notes": 17,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/startup/24",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2106,
+          "original_notes": 17,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/service/8",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 1936,
+          "original_notes": 16,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/service/13",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2228,
+          "original_notes": 18,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/service/30",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2104,
+          "original_notes": 17,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/service/34",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2222,
+          "original_notes": 18,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/service/36",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2228,
+          "original_notes": 18,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/service/41",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2222,
+          "original_notes": 18,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/service/43",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2222,
+          "original_notes": 18,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/service/53",
+        "counts": {
+          "erased_notes": 29,
+          "original_extra_chars": 2104,
+          "original_notes": 17,
+          "pairs": 41,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/infrastructure/37",
+        "counts": {
+          "erased_notes": 30,
+          "original_extra_chars": 2566,
+          "original_notes": 19,
+          "pairs": 42,
+          "rejected": 1
+        }
+      },
+      {
+        "case": "boutique/infrastructure/40",
+        "counts": {
+          "erased_notes": 30,
+          "original_extra_chars": 2224,
+          "original_notes": 16,
+          "pairs": 42,
+          "rejected": 1
+        }
+      }
+    ],
+    "groups": {
+      "CheckServiceConnectivity/content/case_only/note/note": 26,
+      "CheckServiceConnectivity/content/different/silent/note": 227,
+      "GetAlerts/empty/different/silent/silent": 23,
+      "GetErrorLogs/content/different/silent/silent": 43,
+      "GetErrorLogs/empty/different/note/silent": 210,
+      "GetResources/content/different/silent/note": 258,
+      "GetResources/empty/identical/note/note": 161
+    },
+    "totals": {
+      "erased_notes": 672,
+      "original_extra_chars": 49258,
+      "original_notes": 397,
+      "pairs": 948,
+      "rejected": 23
+    }
+  },
+  "frozen119": "85fa2e34affb2f7282dd15527e784624a875a749",
+  "history": {
+    "changes": [
+      {
+        "case": "boutique/service/6",
+        "extra_chars": 130,
+        "historical_jra": 0,
+        "next_action": "GetResources",
+        "next_use": "E",
+        "refs": [
+          10
+        ],
+        "repeat": 1,
+        "request": 11,
+        "sentence": "Step 10 returned empty results for services in kube-system, which alone cannot establish absence because coverage is unverified.",
+        "source": "missing"
+      },
+      {
+        "case": "boutique/service/6",
+        "extra_chars": 147,
+        "historical_jra": 0,
+        "next_action": "Submit",
+        "next_use": "E",
+        "refs": [
+          10,
+          11
+        ],
+        "repeat": 1,
+        "request": 12,
+        "sentence": "Steps 10 and 11 returned empty results for services and pods in kube-system, which alone cannot establish absence because coverage is unverified.",
+        "source": "missing"
+      },
+      {
+        "case": "boutique/service/6",
+        "extra_chars": 118,
+        "historical_jra": 1,
+        "next_action": "GetAppYAML",
+        "next_use": "N",
+        "refs": [
+          10
+        ],
+        "repeat": 2,
+        "request": 11,
+        "sentence": "Step 10 returned no error logs for boutique/checkoutservice, which alone cannot rule out errors during the incident.",
+        "source": "empty"
+      },
+      {
+        "case": "boutique/service/6",
+        "extra_chars": 170,
+        "historical_jra": 1,
+        "next_action": "Submit",
+        "next_use": "E",
+        "refs": [
+          12
+        ],
+        "repeat": 2,
+        "request": 13,
+        "sentence": "Step 12 reports a failed connection check for boutique/productcatalogservice:3551, but this text alone cannot confirm a recorded probe failure or actual client traffic.",
+        "source": "missing"
+      }
+    ],
+    "checks": {
+      "advice_prompts": 20,
+      "extra_chars": 565,
+      "off_exact": 161,
+      "supplement_prompts": 6
+    },
+    "counts": {
+      "native_baseline/unchanged": 76,
+      "native_cdea/changed": 4,
+      "native_cdea/unchanged": 81
+    }
+  },
+  "snapshot_manifest_sha256": "cd930e13690f1d0db07776409f27688be559c723ab2d041c7232595f91f26eac"
+}
