@@ -8,7 +8,7 @@ from cdea_manifest_route import _UniqueLoader
 
 from asrs_decision import Finding
 from asrs_runtime_faults import probe_evidence
-from asrs_workload import PULL_SECRET, captured_credential_failure, image_failure, secret_context
+from asrs_workload import IMAGE, PULL_SECRET, captured_credential_failure, image_failure, secret_context
 from asrs_component_effect import COMPONENT_SERVICES, state
 from cdea_address_comparison import compare
 from cdea_candidate_sets import usable_refs
@@ -151,8 +151,87 @@ def _local_signal(ledger, app, pod_ref, candidates):
     return False
 
 
-def owner_check(ledger, registry):
-    """One shared prerequisite, only when an independent template matches a single pod.
+def _matched_template(ledger, manifests, app):
+    if len(manifests) != 1:
+        return None
+    manifest, = manifests
+    selector = manifest["facts"].get("manifest", {}).get("selector")
+    if (manifest["args"].get("namespace", ledger.namespace) != ledger.namespace
+            or not isinstance(selector, dict) or not selector or selector.get("app") != app
+            or not all(isinstance(k, str) and isinstance(v, str) for k, v in selector.items())):
+        return None
+    try:
+        docs = list(yaml.load_all(ledger.raw(manifest["step"]), Loader=_UniqueLoader))
+    except (yaml.YAMLError, ValueError, TypeError, RecursionError):
+        return None
+    deployments = [d for d in docs if isinstance(d, dict) and d.get("kind") == "Deployment"]
+    if (len(deployments) != 1 or not isinstance(deployments[0].get("spec"), dict)
+            or deployments[0]["spec"].get("selector") != {"matchLabels": selector}):
+        return None
+    return selector, {manifest["step"]}, deployments[0]["spec"]
+
+
+def _exact_owner(raw, ns, obj):
+    # The early path needs a unique displayed owner, never a Pod-name heuristic.
+    for field, expected in (("Name", obj["name"]), ("Namespace", ns), ("Controlled By", obj["owner"])):
+        values = re.findall(rf"(?m)^{field}:[ \t]*([^\r\n]*)$", raw)
+        if len(values) != 1 or values[0].strip() != expected:
+            return False
+    return bool(re.fullmatch(rf"(?:ReplicaSet|Deployment)/{RESOURCE_NAME}", obj["owner"]))
+
+
+def _unambiguous_app(raw, app):
+    blocks = re.findall(r"(?m)^Labels:[ \t]*([^\n]*(?:\n[ \t]+[\w./-]+=[^\n]*)*)", raw)
+    return (len(blocks) == 1 and re.findall(r"(?:^|[\s,])app=([^\s,]+)", blocks[0]) == [app])
+
+
+def _single_container(spec):
+    """Require a single ordinary workload container."""
+    template = spec.get("template")
+    if not isinstance(template, dict) or not isinstance(template.get("spec"), dict):
+        return None
+    spec = template["spec"]
+    containers = spec.get("containers")
+    if (spec.get("initContainers") or not isinstance(containers, list)
+            or len(containers) != 1 or not isinstance(containers[0], dict)):
+        return None
+    return containers[0]
+
+
+def _same_image(raw, spec):
+    container = _single_container(spec)
+    if not container:
+        return False
+    images = re.findall(r"(?m)^[ \t]+Image:[ \t]*(\S+)[ \t]*$", raw)
+    return images == [container.get("image")]
+
+
+def _matches_probes(raw, spec):
+    """Compare both probe transports and numeric ports, not request success or causality."""
+    container = _single_container(spec)
+    evidence = probe_evidence(raw)
+    if not container or not evidence["mechanisms"]:
+        return False
+    for kind in ("readiness", "liveness"):
+        probe = container.get(kind + "Probe")
+        if not isinstance(probe, dict):
+            return False
+        keys = set(probe) & {"grpc", "tcpSocket", "httpGet", "exec"}
+        if len(keys) != 1 or "exec" in keys:
+            return False
+        key, = keys
+        config = probe[key]
+        if (not isinstance(config, dict) or type(config.get("port")) is not int
+                or config.get("host") or config.get("scheme", "HTTP") != "HTTP"):
+            return False
+        proto = {"grpc": "grpc", "httpGet": "http", "tcpSocket": "tcp"}[key]
+        if evidence.get(kind) != [proto, config["port"]]:
+            return False
+    return True
+
+
+def owner_check(ledger, registry, *, early=False):
+    """One shared prerequisite. The optional early path requires direct Pod evidence.
 
     The template motivates investigation. Only the existing validator can establish B.
     """
@@ -172,27 +251,24 @@ def owner_check(ledger, registry):
     app = target[4:]
     manifests = [e for e in ledger.entries if e["tool"] == "GetAppYAML"
                  and e["args"].get("app_name") == app]
-    if len(manifests) != 1:
-        return None
-    manifest, = manifests
-    selector = manifest["facts"].get("manifest", {}).get("selector")
-    if (manifest["args"].get("namespace", ledger.namespace) != ledger.namespace
-            or not isinstance(selector, dict) or not selector or selector.get("app") != app
-            or not all(isinstance(k, str) and isinstance(v, str) for k, v in selector.items())):
-        return None
-    try:
-        docs = list(yaml.load_all(ledger.raw(manifest["step"]), Loader=_UniqueLoader))
-    except (yaml.YAMLError, ValueError, TypeError, RecursionError):
-        return None
-    deployments = [d for d in docs if isinstance(d, dict) and d.get("kind") == "Deployment"]
-    if (len(deployments) != 1 or not isinstance(deployments[0].get("spec"), dict)
-            or deployments[0]["spec"].get("selector") != {"matchLabels": selector}):
+    if manifests:
+        match = _matched_template(ledger, manifests, app)
+        if not match:
+            return None
+        selector, refs, spec = match
+    elif early and re.fullmatch(RESOURCE_NAME, app):
+        # A label only nominates the app. The normal owner chain must still verify it.
+        selector, refs = {"app": app}, set()
+    else:
         return None
     pods = [(ref, pod) for ref, pod in ledger.facts("pod")
             if selector.items() <= (pod.get("labels") or {}).items()]
     if len(pods) != 1:
         return None
     (pod_ref, pod), = pods
+    if early and (not _exact_owner(ledger.raw(pod_ref), ledger.namespace, pod)
+                  or not _unambiguous_app(ledger.raw(pod_ref), app)):
+        return None
     if not _local_signal(ledger, app, pod_ref, group["candidates"]):
         return None
     basis, = group["refs"]
@@ -202,13 +278,38 @@ def owner_check(ledger, registry):
             return None
     else:
         replica = dict(ledger.facts("replicasets"))[basis]
+        if early and not _exact_owner(ledger.raw(basis), ledger.namespace, replica):
+            return None
         if pod.get("owner") != "ReplicaSet/" + replica["name"] or needed["name"] != app:
             return None
-    refs = {basis, manifest["step"], pod_ref}
+    refs.update((basis, pod_ref))
     if ledger.entries[-1]["step"] not in refs or not refs <= usable_refs(ledger):
         return None
+    goal = "shared_binding"
+    if early:
+        raw = ledger.raw(pod_ref)
+        image_causes, limitation = image_failure(raw)
+        if not limitation and image_causes == {IMAGE}:
+            if not manifests:
+                # The event reports the image used. Check desired state before chasing ownership.
+                choice = ask(ledger, registry, "image_template", "GetAppYAML", {"app_name": app},
+                             pod_ref, "Compare the failed image reference with the workload template. "
+                             "A label alone cannot establish ownership.")
+                return (choice[0], choice[1], sorted(refs)) if choice else None
+            if not _same_image(raw, spec):
+                return None
+        elif probe_evidence(raw)["mechanisms"]:
+            if manifests and not _matches_probes(raw, spec):
+                return None
+            if needed["resource_type"] == "replicasets":
+                goal = "probe_template_binding" if manifests else "probe_pod_binding"
+        elif not manifests:
+            return None
     wire = agreement(ledger, registry, "broad")
     if (not wire or wire["basis"] != basis or resource_type(wire["arguments"]) != needed["resource_type"]
             or wire["arguments"]["name"] != needed["name"]):
         return None
-    return wire, sorted(refs)
+    if goal == "probe_template_binding":
+        wire = dict(wire, supports="Pod and template agree on both probe protocols and ports. "
+                    "Check the displayed controller before attributing this configuration.")
+    return goal, wire, sorted(refs)

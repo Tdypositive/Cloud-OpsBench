@@ -5,6 +5,8 @@ import json
 from types import SimpleNamespace as NS
 import unittest
 
+from pydantic import BaseModel
+
 from cdea_integrated import advance, decide, pending_decision, verify
 from cdea_quiet_placement import PlacementLedger
 from pending_evidence import PendingLedger
@@ -149,3 +151,110 @@ class PendingTests(unittest.TestCase):
                 self.assertEqual(row["bm_drop_one"], [False, False])
         self.assertEqual(sum(len(r["proposed"]) for r in result["cases"]), 5)
         self.assertEqual(sum(r["topology"] == ["displayed"] for r in result["cases"]), 1)
+
+
+class AppInput(BaseModel):
+    app_name: str
+
+
+REGISTRY = dict(REG, GetAppYAML=NS(args_schema=AppInput))
+POD = dict(namespace="n", resource_type="pod", name="delta")
+BASE = "Name: delta\nNamespace: n\nLabels: app=alpha\nControlled By: ReplicaSet/parent\n"
+PROBE = BASE + """Status: Running
+IP: 10.1.2.3
+Containers:
+  client:
+    Port: 4181/TCP
+    State: Running
+    Ready: False
+    Liveness: grpc <pod>:4181 delay=2s
+    Readiness: http-get http://:4181/check delay=2s
+Conditions:
+  Ready False
+Events:
+  Warning Unhealthy 1s kubelet Readiness probe failed: Get "http://10.1.2.3:4181/check": malformed HTTP response
+"""
+PULL = BASE + """Status: Pending
+Containers:
+  client:
+    Image: registry/server:old
+    State: Waiting
+      Reason: ErrImagePull
+    Ready: False
+Events:
+  Warning Failed 1s kubelet Failed to pull image "registry/server:old": failed to resolve reference registry/server:old: not found
+"""
+
+
+def template(port=4181, image="registry/server:old"):
+    labels = {"app": "alpha"}
+    container = dict(image=image, readinessProbe=dict(httpGet=dict(port=port)),
+                     livenessProbe=dict(grpc=dict(port=4181)))
+    spec = dict(selector=dict(matchLabels=labels),
+                template=dict(metadata=dict(labels=labels), spec=dict(containers=[container])))
+    return json.dumps(dict(kind="Deployment", metadata=dict(name="alpha", namespace="n"), spec=spec))
+
+
+def simulate(seq, early=True, registry=REGISTRY):
+    ledger = PendingLedger("n")
+    acq = NS(ledger=ledger, registry=registry, records=[])
+    prompt = ""
+    for row in seq:
+        add(ledger, *row, prompt=prompt)
+        prompt = advance(acq, ledger.steps, address=True, pending=True, early=early)
+    trace = dict(steps=[vars(s) for s in ledger.steps]+[dict(action_type="internal", step_id=len(seq)+1,
+                                                             prompt=prompt)])
+    verify(trace, ledger.entries, acq.records, address=True, pending=True, early=early)
+    return [r["packet"] for r in acq.records], ledger
+
+
+def config(**kwargs):
+    return ("GetAppYAML", {"app_name": "alpha"}, template(**kwargs))
+
+
+class EarlyBindingTests(unittest.TestCase):
+    def test_early_scope_without_verdict(self):
+        seq = [("DescribeResource", POD, PROBE)]
+        self.assertEqual(simulate(seq, early=False)[0], [None])
+        packets, ledger = simulate(seq)
+        self.assertEqual(packets[0]["check"]["arguments"]["name"], "parent")
+        self.assertEqual(packets[0]["refs"], [1])
+        self.assertTrue(ledger.evaluated)
+        self.assertTrue(all(c.conditions["B"] == "unknown" for c, _ in ledger.evaluated))
+        with self.assertRaises(ValueError):
+            advance(NS(), [], early=True, address=True)
+
+    def test_no_ambiguous_or_unrelated_owner(self):
+        for raw in [PROBE+"Controlled By: ReplicaSet/other\n",
+                    PROBE.replace("app=alpha", "app=beta,app=alpha"),
+                    PROBE.replace("ReplicaSet/parent", "ReplicaSet/parent/other"),
+                    PROBE.replace("malformed HTTP response", "timeout")]:
+            self.assertIsNone(simulate([("DescribeResource", POD, raw)])[0][0])
+
+    def test_only_matching_new_evidence_can_refresh(self):
+        row = ("DescribeResource", POD, PROBE)
+        packets, _ = simulate([row, ("GetAlerts", {}, "quiet"), config(), config()])
+        self.assertEqual([p and p["goals"][0] for p in packets],
+                         ["probe_pod_binding", None, "probe_template_binding", None])
+        self.assertEqual(packets[2]["refs"], [1, 3])
+        for port in (4182, "4181", True):
+            self.assertIsNone(simulate([row, config(port=port)])[0][-1])
+
+    def test_already_read_is_never_offered_again(self):
+        rs = ("DescribeResource", dict(namespace="n", resource_type="rs", name="parent"),
+              "Name: parent\nNamespace: n\nControlled By: Deployment/alpha")
+        packets, _ = simulate([("DescribeResource", POD, PROBE), rs, config()])
+        self.assertEqual([p["check"]["arguments"]["name"] for p in packets if p], ["parent", "alpha"])
+        self.assertEqual(packets[1]["refs"], [1, 2])
+        wrong = (*rs[:2], rs[2].replace("/alpha", "/other"))
+        self.assertIsNone(simulate([("DescribeResource", POD, PROBE), wrong])[0][-1])
+
+    def test_image_requires_a_matching_template(self):
+        row = ("DescribeResource", POD, PULL)
+        packets, _ = simulate([row, config()])
+        self.assertEqual([p["check"]["tool"] for p in packets], ["GetAppYAML", "DescribeResource"])
+        self.assertIsNone(simulate([row, config(image="registry/server:new")])[0][-1])
+        reg = dict(REGISTRY)
+        del reg["GetAppYAML"]
+        self.assertIsNone(simulate([row], registry=reg)[0][0])
+        self.assertIsNone(simulate([row, config() + ("failed",)])[0][-1])

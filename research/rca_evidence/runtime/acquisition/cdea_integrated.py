@@ -16,6 +16,7 @@ from observation_helpers import resource_type
 POLICY = "scoped_evidence_guidance_v2"
 ADDRESS_POLICY = "scoped_address_guidance_v3"
 PENDING_POLICY = "pending_dependency_v1"
+EARLY_POLICY = "pending_early_binding_v1"
 EMPTY = ([], "no_admissible_check")
 
 
@@ -167,17 +168,17 @@ def matches(entry, name, args, raw, error):
     )
 
 
-def pending_decision(ledger, registry):
+def pending_decision(ledger, registry, *, early=False):
     """Extend a fresh comparison or a quiet owner gap. Never displace an action."""
     from pending_evidence import PendingLedger, dependency_check, owner_check
     if not isinstance(ledger, PendingLedger):
         raise ValueError("Pending guidance requires a pending evidence ledger")
     rows, reason = decide(ledger, registry, address=True)
     if reason == "no_admissible_check":
-        shared = owner_check(ledger, registry)
+        shared = owner_check(ledger, registry, early=early)
         if shared:
-            wire, refs = shared
-            return proposal(ledger, registry, ("shared_binding", wire), refs)
+            goal, wire, refs = shared
+            return proposal(ledger, registry, (goal, wire), refs)
     if reason == "reuse" and len(rows) == 1 and "template_edge" in rows[0]:
         choice = dependency_check(ledger, registry, rows[0])
         offers, status = proposal(ledger, registry, choice, rows[0]["refs"])
@@ -186,15 +187,30 @@ def pending_decision(ledger, registry):
     return rows, reason
 
 
-def _policy(address, pending):
+def _early_repeat(old, new):
+    """Allow one updated notice only when a matching template adds evidence."""
+    if not repeated(old, new):
+        return False
+    return not (old.get("goals") == ["probe_pod_binding"]
+                and new.get("goals") == ["probe_template_binding"]
+                and old["check"]["basis"] == new["check"]["basis"]
+                and old["refs"] == [old["check"]["basis"]]
+                and len(new["refs"]) == 2 and set(old["refs"]) < set(new["refs"]))
+
+
+def _policy(address, pending, early):
+    if type(early) is not bool or (early and pending is not True):
+        raise ValueError("Early binding requires pending guidance")
     if type(pending) is not bool or (pending and address is not True):
         raise ValueError("Pending guidance requires v3 address comparison")
+    if early:
+        return EARLY_POLICY
     return PENDING_POLICY if pending else ADDRESS_POLICY if address else POLICY
 
 
-def advance(acquisition, history, *, address=False, pending=False):
+def advance(acquisition, history, *, address=False, pending=False, early=False):
     def planner(ledger, registry):
-        rows, reason = (pending_decision(ledger, registry) if pending
+        rows, reason = (pending_decision(ledger, registry, early=early) if pending
                         else decide(ledger, registry, address=address))
         if reason in ("offer", "reuse"):
             refs = set(rows[0]["refs"])
@@ -208,20 +224,22 @@ def advance(acquisition, history, *, address=False, pending=False):
                         return EMPTY
         return rows, reason
 
-    return gap.advance(acquisition, history, policy=_policy(address, pending), planner=planner, repeated=repeated)
+    return gap.advance(acquisition, history, policy=_policy(address, pending, early), planner=planner,
+                       repeated=_early_repeat if early else repeated)
 
 
-def verify(trace, ledger, records, *, address=False, pending=False):
-    gap.verify(trace, ledger, records, policy=_policy(address, pending))
+def verify(trace, ledger, records, *, address=False, pending=False, early=False):
+    gap.verify(trace, ledger, records, policy=_policy(address, pending, early))
     steps = {s["step_id"]: s for s in trace["steps"] if s["action_type"] == "tool"}
     entries = {e["step"]: e for e in ledger}
     seen = []
+    duplicate = _early_repeat if early else repeated
     for row in records:
         packet = row["packet"]
         if not packet:
             continue
         if row["reason"] != "carry":
-            if any(repeated(old, packet) for old in seen):
+            if any(duplicate(old, packet) for old in seen):
                 raise ValueError("Duplicate evidence guidance")
             seen.append(packet)
         for ref in packet["refs"]:
