@@ -19,6 +19,7 @@
 
 | 研究问题 | 计划与证据 |
 | --- | --- |
+| 建议为什么没有转成自动补查 | [第 124 阶段逐项核查](stages/101-150/OFFERS124.md) · [配对与让行明细](../experiments/results/OFFERS124.json) |
 | 工具返回失败时，模型能知道记录缺失吗 | [第 123 阶段回执来源与不确定性](stages/101-150/RECEIPT123.md) · [逐回执数据](../experiments/results/RECEIPT123.json) |
 | 第 119 阶段真实输入输出和介入怎样影响诊断 | [第 122 阶段逐请求复盘与回执来源复查](../experiments/results/REVIEW119.md) · [复盘标准](../experiments/TRACE_REVIEW.md) |
 | 两轮交叉验证表现如何 | [第 119.2 阶段反序复验](CDEA_VALIDATION.md#第-1192-阶段-反序复验与两轮结果) · [两轮统计](../experiments/results/CROSSOVER119.json) |

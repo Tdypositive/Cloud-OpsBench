@@ -1,0 +1,1018 @@
+{
+  "automatic": [
+    {
+      "b_supported": 7,
+      "case": "boutique/scheduling/164",
+      "combined_bm": [
+        [
+          1,
+          false,
+          0
+        ],
+        [
+          2,
+          false,
+          0
+        ],
+        [
+          -2,
+          false,
+          0
+        ],
+        [
+          3,
+          true,
+          1
+        ]
+      ],
+      "delivery": [
+        3,
+        4,
+        5
+      ],
+      "extra_milestones": 0,
+      "native_correct_bm": false,
+      "parent": 2,
+      "repeat": 1,
+      "same_read_in_a": [],
+      "target_count": 7,
+      "with_extra": [
+        "owner_bound"
+      ],
+      "without_extra": [
+        "pod_only"
+      ]
+    },
+    {
+      "b_supported": 7,
+      "case": "boutique/scheduling/164",
+      "combined_bm": [
+        [
+          1,
+          false,
+          0
+        ],
+        [
+          2,
+          false,
+          0
+        ],
+        [
+          -2,
+          false,
+          0
+        ],
+        [
+          4,
+          true,
+          1
+        ]
+      ],
+      "delivery": [
+        3,
+        4,
+        5
+      ],
+      "extra_milestones": 0,
+      "native_correct_bm": false,
+      "parent": 2,
+      "repeat": 2,
+      "same_read_in_a": [],
+      "target_count": 7,
+      "with_extra": [
+        "owner_bound"
+      ],
+      "without_extra": [
+        "pod_only"
+      ]
+    }
+  ],
+  "decision_counts": {
+    "defer_to_v3": 29,
+    "no_actionable_direct_gap": 26,
+    "no_observation": 4,
+    "observed": 2
+  },
+  "deferred": [
+    {
+      "advice": "reuse",
+      "case": "boutique/scheduling/164",
+      "repeat": 1,
+      "request": 4,
+      "shadow": {
+        "active_propositions": 28,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 3,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 4,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 5,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 6,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 7,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 8,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 9,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 10,
+      "shadow": {
+        "active_propositions": 16,
+        "matches_current_action": true,
+        "read": [
+          "DescribeResource",
+          "replicasets"
+        ],
+        "reason": "selected"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 11,
+      "shadow": {
+        "active_propositions": 16,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/admission/18",
+      "repeat": 1,
+      "request": 13,
+      "shadow": {
+        "active_propositions": 16,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/service/6",
+      "repeat": 1,
+      "request": 3,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/service/6",
+      "repeat": 1,
+      "request": 5,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/service/6",
+      "repeat": 1,
+      "request": 6,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/service/6",
+      "repeat": 1,
+      "request": 8,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/service/6",
+      "repeat": 1,
+      "request": 9,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/service/6",
+      "repeat": 1,
+      "request": 10,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "reuse",
+      "case": "boutique/scheduling/164",
+      "repeat": 2,
+      "request": 5,
+      "shadow": {
+        "active_propositions": 28,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/admission/18",
+      "repeat": 2,
+      "request": 3,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/admission/18",
+      "repeat": 2,
+      "request": 4,
+      "shadow": {
+        "active_propositions": 16,
+        "matches_current_action": true,
+        "read": [
+          "DescribeResource",
+          "replicasets"
+        ],
+        "reason": "selected"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/admission/18",
+      "repeat": 2,
+      "request": 5,
+      "shadow": {
+        "active_propositions": 16,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/service/6",
+      "repeat": 2,
+      "request": 3,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/service/6",
+      "repeat": 2,
+      "request": 4,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/service/6",
+      "repeat": 2,
+      "request": 5,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "offer",
+      "case": "boutique/service/6",
+      "repeat": 2,
+      "request": 6,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/service/6",
+      "repeat": 2,
+      "request": 7,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/service/6",
+      "repeat": 2,
+      "request": 9,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "reuse",
+      "case": "boutique/service/6",
+      "repeat": 2,
+      "request": 10,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    },
+    {
+      "advice": "unchanged",
+      "case": "boutique/service/6",
+      "repeat": 2,
+      "request": 12,
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      }
+    }
+  ],
+  "guidance_counts": {
+    "carry": 3,
+    "no_admissible_check": 28,
+    "no_new_receipt": 13,
+    "offer": 14,
+    "reuse": 3,
+    "unchanged": 12
+  },
+  "pairs": [
+    {
+      "case": "boutique/scheduling/164",
+      "delta_tokens": 5614,
+      "delta_tools": 1,
+      "first_raw_action_difference": 3,
+      "first_visible": 3,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 1,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/admission/18",
+      "delta_tokens": 72962,
+      "delta_tools": 7,
+      "first_raw_action_difference": 2,
+      "first_visible": 3,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 1,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/runtime/37",
+      "delta_tokens": -8816,
+      "delta_tools": -1,
+      "first_raw_action_difference": 4,
+      "first_visible": null,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 1,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/service/6",
+      "delta_tokens": 30281,
+      "delta_tools": 2,
+      "first_raw_action_difference": 3,
+      "first_visible": 3,
+      "jra": [
+        0,
+        0
+      ],
+      "repeat": 1,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/infrastructure/22",
+      "delta_tokens": -1669,
+      "delta_tools": 0,
+      "first_raw_action_difference": 3,
+      "first_visible": null,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 1,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/startup/56",
+      "delta_tokens": 207,
+      "delta_tools": 0,
+      "first_raw_action_difference": 3,
+      "first_visible": null,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 1,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/scheduling/164",
+      "delta_tokens": 4256,
+      "delta_tools": 1,
+      "first_raw_action_difference": 3,
+      "first_visible": 3,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 2,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/admission/18",
+      "delta_tokens": -6320,
+      "delta_tools": -1,
+      "first_raw_action_difference": 3,
+      "first_visible": 3,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 2,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/runtime/37",
+      "delta_tokens": 87,
+      "delta_tools": 0,
+      "first_raw_action_difference": 1,
+      "first_visible": null,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 2,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/service/6",
+      "delta_tokens": 39711,
+      "delta_tools": 2,
+      "first_raw_action_difference": 1,
+      "first_visible": 3,
+      "jra": [
+        0,
+        1
+      ],
+      "repeat": 2,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/infrastructure/22",
+      "delta_tokens": -2576,
+      "delta_tools": 0,
+      "first_raw_action_difference": 6,
+      "first_visible": null,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 2,
+      "repeated_b": []
+    },
+    {
+      "case": "boutique/startup/56",
+      "delta_tokens": 46,
+      "delta_tools": 0,
+      "first_raw_action_difference": 1,
+      "first_visible": null,
+      "jra": [
+        1,
+        1
+      ],
+      "repeat": 2,
+      "repeated_b": []
+    }
+  ],
+  "proposals": [
+    {
+      "actual_tool": "GetResources",
+      "carry": [],
+      "case": "boutique/admission/18",
+      "display_equivalent": [
+        8
+      ],
+      "goal": "coverage",
+      "match_added": null,
+      "matched": null,
+      "next_reference": null,
+      "prior_milestones": [],
+      "readiness_shortfalls": 1,
+      "refs": [
+        1,
+        2
+      ],
+      "repeat": 1,
+      "request": 3,
+      "same_read_in_a": [],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "actual_tool": "DescribeResource",
+      "carry": [],
+      "case": "boutique/admission/18",
+      "goal": "readiness",
+      "match_added": [],
+      "matched": 9,
+      "next_reference": "E",
+      "prior_milestones": [
+        "M0",
+        "M1"
+      ],
+      "refs": [
+        8
+      ],
+      "repeat": 1,
+      "request": 9,
+      "same_read_in_a": [
+        3
+      ],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "DescribeResource",
+      "carry": [],
+      "case": "boutique/admission/18",
+      "goal": "rejection",
+      "match_added": [
+        "M2"
+      ],
+      "matched": 10,
+      "next_reference": "E",
+      "prior_milestones": [
+        "M0",
+        "M1"
+      ],
+      "refs": [
+        9
+      ],
+      "repeat": 1,
+      "request": 10,
+      "same_read_in_a": [
+        4
+      ],
+      "shadow": {
+        "active_propositions": 16,
+        "matches_current_action": true,
+        "read": [
+          "DescribeResource",
+          "replicasets"
+        ],
+        "reason": "selected"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "SelectSymptom",
+      "carry": [
+        12
+      ],
+      "case": "boutique/admission/18",
+      "goal": "independent_state",
+      "match_added": [
+        "M3"
+      ],
+      "matched": 12,
+      "next_reference": "E",
+      "prior_milestones": [
+        "M0",
+        "M1",
+        "M2"
+      ],
+      "refs": [
+        9,
+        10
+      ],
+      "repeat": 1,
+      "request": 11,
+      "same_read_in_a": [],
+      "shadow": {
+        "active_propositions": 16,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "Submit",
+      "carry": [],
+      "case": "boutique/admission/18",
+      "goal": "service_impact",
+      "match_added": null,
+      "matched": null,
+      "next_reference": null,
+      "prior_milestones": [
+        "M0",
+        "M1",
+        "M2",
+        "M3"
+      ],
+      "refs": [
+        9,
+        10
+      ],
+      "repeat": 1,
+      "request": 13,
+      "same_read_in_a": [],
+      "shadow": {
+        "active_propositions": 16,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "GetErrorLogs",
+      "carry": [],
+      "case": "boutique/service/6",
+      "display_equivalent": [],
+      "goal": "coverage",
+      "match_added": null,
+      "matched": null,
+      "next_reference": null,
+      "prior_milestones": [],
+      "readiness_shortfalls": 0,
+      "refs": [
+        1,
+        2
+      ],
+      "repeat": 1,
+      "request": 3,
+      "same_read_in_a": [],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "CheckServiceConnectivity",
+      "carry": [],
+      "case": "boutique/service/6",
+      "goal": "route_service",
+      "match_added": [],
+      "matched": 9,
+      "next_reference": "N",
+      "prior_milestones": [
+        "M1",
+        "M4"
+      ],
+      "refs": [
+        3,
+        4
+      ],
+      "repeat": 1,
+      "request": 5,
+      "same_read_in_a": [
+        6
+      ],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": [
+        6,
+        8,
+        9
+      ]
+    },
+    {
+      "actual_tool": "GetResources",
+      "carry": [],
+      "case": "boutique/service/6",
+      "goal": "route_pod",
+      "match_added": null,
+      "matched": null,
+      "next_reference": null,
+      "prior_milestones": [
+        "M1",
+        "M4"
+      ],
+      "probe": {
+        "after_owner": "reuse",
+        "after_pod": [
+          "route_owner"
+        ],
+        "field_deletion": {
+          "Endpoints": [
+            "no_admissible_check",
+            null
+          ],
+          "Events": [
+            "offer",
+            [
+              "route_pod"
+            ]
+          ],
+          "Selector": [
+            "no_admissible_check",
+            null
+          ]
+        },
+        "limit": "Client overrides and incident path unknown.",
+        "listed_in_refs": false,
+        "pod_shows_address": true,
+        "service_detail": 9,
+        "without_detail_goal": null,
+        "without_detail_next": "unchanged"
+      },
+      "refs": [
+        1,
+        3
+      ],
+      "repeat": 1,
+      "request": 10,
+      "same_read_in_a": [],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "DescribeResource",
+      "carry": [],
+      "case": "boutique/admission/18",
+      "goal": "readiness",
+      "match_added": [],
+      "matched": 3,
+      "next_reference": "E",
+      "prior_milestones": [
+        "M1"
+      ],
+      "refs": [
+        2
+      ],
+      "repeat": 2,
+      "request": 3,
+      "same_read_in_a": [
+        3
+      ],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "DescribeResource",
+      "carry": [],
+      "case": "boutique/admission/18",
+      "goal": "rejection",
+      "match_added": [
+        "M2"
+      ],
+      "matched": 4,
+      "next_reference": "E",
+      "prior_milestones": [
+        "M1"
+      ],
+      "refs": [
+        3
+      ],
+      "repeat": 2,
+      "request": 4,
+      "same_read_in_a": [
+        5
+      ],
+      "shadow": {
+        "active_propositions": 16,
+        "matches_current_action": true,
+        "read": [
+          "DescribeResource",
+          "replicasets"
+        ],
+        "reason": "selected"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "SelectSymptom",
+      "carry": [
+        6
+      ],
+      "case": "boutique/admission/18",
+      "goal": "independent_state",
+      "match_added": null,
+      "matched": null,
+      "next_reference": null,
+      "prior_milestones": [
+        "M1",
+        "M2"
+      ],
+      "refs": [
+        3,
+        4
+      ],
+      "repeat": 2,
+      "request": 5,
+      "same_read_in_a": [],
+      "shadow": {
+        "active_propositions": 16,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "GetResources",
+      "carry": [],
+      "case": "boutique/service/6",
+      "display_equivalent": [],
+      "goal": "coverage",
+      "match_added": null,
+      "matched": null,
+      "next_reference": null,
+      "prior_milestones": [],
+      "readiness_shortfalls": 0,
+      "refs": [
+        1,
+        2
+      ],
+      "repeat": 2,
+      "request": 3,
+      "same_read_in_a": [],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": [
+        4
+      ]
+    },
+    {
+      "actual_tool": "DescribeResource",
+      "carry": [],
+      "case": "boutique/service/6",
+      "goal": "route_service",
+      "match_added": [],
+      "matched": 5,
+      "next_reference": "E",
+      "prior_milestones": [
+        "M1",
+        "M4"
+      ],
+      "refs": [
+        3,
+        4
+      ],
+      "repeat": 2,
+      "request": 5,
+      "same_read_in_a": [
+        7
+      ],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": []
+    },
+    {
+      "actual_tool": "CheckServiceConnectivity",
+      "carry": [],
+      "case": "boutique/service/6",
+      "goal": "route_pod",
+      "match_added": null,
+      "matched": null,
+      "next_reference": null,
+      "prior_milestones": [
+        "M1",
+        "M4"
+      ],
+      "probe": {
+        "after_owner": "reuse",
+        "after_pod": [
+          "route_owner"
+        ],
+        "field_deletion": {
+          "Endpoints": [
+            "no_admissible_check",
+            null
+          ],
+          "Events": [
+            "offer",
+            [
+              "route_pod"
+            ]
+          ],
+          "Selector": [
+            "no_admissible_check",
+            null
+          ]
+        },
+        "limit": "Client overrides and incident path unknown.",
+        "listed_in_refs": false,
+        "pod_shows_address": true,
+        "service_detail": 5,
+        "without_detail_goal": [
+          "route_service"
+        ],
+        "without_detail_next": "offer"
+      },
+      "refs": [
+        1,
+        4
+      ],
+      "repeat": 2,
+      "request": 6,
+      "same_read_in_a": [],
+      "shadow": {
+        "active_propositions": 0,
+        "reason": "no_actionable_direct_gap"
+      },
+      "suppressed": [
+        7,
+        9,
+        12
+      ]
+    }
+  ]
+}
