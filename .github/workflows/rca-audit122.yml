@@ -130,7 +130,90 @@ jobs:
                           "offers", count,
                           "matched_step_with_gain", hits
                       )
+            
+          print("=" * 60)
+          print("STAGE 122.2 - PAIRED TRACE AUDIT")
+          totals = {}
 
+          for i in (1, 2):
+              data = json.loads(
+                  (root / f"NATIVE119_{i}.json").read_text()
+              )
+
+              for case, pair in data["pairs"].items():
+                  group = [
+                      r for r in data["rows"]
+                      if r["case"] == case
+                  ]
+                  assert len(group) == 2
+
+                  a, b = sorted(group, key=lambda r: r["arm"])
+                  assert (a["arm"], b["arm"]) == (
+                      "native_baseline", "native_cdea"
+                  )
+
+                  delta = b["tokens"] - a["tokens"]
+                  totals[case] = totals.get(case, 0) + delta
+
+                  print(
+                      i, case,
+                      "JRA", a["metrics"]["JRA"], b["metrics"]["JRA"],
+                      "dTokens", delta,
+                      "dTools", b["tools"] - a["tools"],
+                      "firstDiff", pair["first_action"],
+                      "firstIntervention", pair["first_intervention"]
+                  )
+
+                  offers = [
+                      o for o in b["audit"]["offers"]
+                      if o["comparable"]
+                  ]
+
+                  if not offers and a["metrics"]["JRA"] == b["metrics"]["JRA"]:
+                      continue
+
+                  matches = {
+                      o["match"] for o in offers
+                      if o["match"] is not None
+                  }
+
+                  print(
+                      "  offers",
+                      [(o["request"], o["match"]) for o in offers]
+                  )
+
+                  for label, r in (("A", a), ("B", b)):
+                      gains = {
+                          f["ref"] for f in r["audit"]["frames"]
+                          if f["new_auto_milestones"] > 0
+                      }
+
+                      print(
+                          " ", label,
+                          "gains", sorted(gains),
+                          "context", r["audit"]["context"]
+                      )
+
+                      if label == "B":
+                          print(
+                              "  matched+gain",
+                              sorted(matches & gains)
+                          )
+
+                      print(
+                          " ",
+                          " ".join(
+                              f"{j}:{x}"
+                              for j, x in enumerate(r["actions"], 1)
+                          )
+                      )
+
+          for case, delta in sorted(
+              totals.items(), key=lambda p: -p[1]
+          ):
+              print("NET", case, delta)
+
+          print("TOTAL DELTA", sum(totals.values()))
           print("=" * 60)
           print("AUDIT COMPLETED")
           print("PAID MODEL CALLS: 0")
