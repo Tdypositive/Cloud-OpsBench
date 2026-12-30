@@ -19,6 +19,7 @@
 
 | 研究问题 | 计划与证据 |
 | --- | --- |
+| 历史回答如何使用清单、日志与连接失败 | [第 127 阶段旧提示复原和人工判读](stages/101-150/USE127.md) · [逐轨迹数据](../experiments/results/USE127.json) |
 | 证据标为未知时，模型能收到什么限制 | [第 126 阶段固定输入对照](stages/101-150/SCOPE126.md) · [提示差异及边界检查](../experiments/results/SCOPE126.json) |
 | 哪些前置动作值得优先执行 | [第 125 阶段清单与后端对照](stages/101-150/PREREQ125.md) · [逐位置数据](../experiments/results/PREREQ125.json) |
 | 建议为什么没有转成自动补查 | [第 124 阶段逐项核查](stages/101-150/OFFERS124.md) · [配对与让行明细](../experiments/results/OFFERS124.json) |

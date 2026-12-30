@@ -1,0 +1,1882 @@
+{
+  "totals": {
+    "aligned": 214,
+    "all": {
+      "cases": 26,
+      "outcomes": {
+        "abstain": 8,
+        "correct": 18,
+        "max_steps": 5,
+        "wrong": 3
+      },
+      "traces": 34
+    },
+    "all_steps": 2758,
+    "by_kind": {
+      "errors": {
+        "cases": 12,
+        "next_reads": {
+          "CheckServiceConnectivity": 1,
+          "GetAppYAML": 1,
+          "GetErrorLogs": 1,
+          "GetRecentLogs": 3,
+          "GetServiceDependencies": 1,
+          "GetSourceCode": 2,
+          "ListCodeFiles": 6,
+          "another_ambiguous": 2,
+          "no_tool": 3,
+          "pod": 1
+        },
+        "outcomes": {
+          "abstain": 4,
+          "correct": 5,
+          "max_steps": 4,
+          "wrong": 2
+        },
+        "positions": 21,
+        "reading": {
+          "B": 1,
+          "H": 10,
+          "N": 7,
+          "P": 1,
+          "U": 2
+        },
+        "traces": 15
+      },
+      "inventory": {
+        "cases": 1,
+        "next_reads": {
+          "no_tool": 1
+        },
+        "outcomes": {
+          "wrong": 1
+        },
+        "positions": 1,
+        "reading": {
+          "U": 1
+        },
+        "traces": 1
+      },
+      "recent": {
+        "cases": 4,
+        "next_reads": {
+          "another_ambiguous": 1,
+          "no_tool": 3
+        },
+        "outcomes": {
+          "abstain": 1,
+          "correct": 3
+        },
+        "positions": 4,
+        "reading": {
+          "H": 2,
+          "N": 2
+        },
+        "traces": 4
+      },
+      "selector": {
+        "cases": 14,
+        "next_reads": {
+          "GetAppYAML": 1,
+          "another_ambiguous": 2,
+          "deployment": 1,
+          "deployments": 3,
+          "no_tool": 4,
+          "not_found": 6,
+          "pod": 1,
+          "pods": 1,
+          "unfiltered_pod_labels": 3
+        },
+        "outcomes": {
+          "abstain": 4,
+          "correct": 10,
+          "max_steps": 2,
+          "wrong": 2
+        },
+        "positions": 22,
+        "reading": {
+          "B": 2,
+          "H": 9,
+          "P": 1,
+          "U": 10
+        },
+        "traces": 18
+      },
+      "tcp": {
+        "cases": 11,
+        "next_reads": {
+          "GetAppYAML": 2,
+          "endpoints": 1,
+          "no_tool": 2,
+          "not_found": 1,
+          "service": 6
+        },
+        "outcomes": {
+          "abstain": 3,
+          "correct": 8,
+          "wrong": 1
+        },
+        "positions": 12,
+        "reading": {
+          "B": 6,
+          "H": 2,
+          "U": 4
+        },
+        "traces": 12
+      }
+    },
+    "expanded": {
+      "cases": 14,
+      "outcomes": {
+        "abstain": 4,
+        "correct": 10,
+        "max_steps": 2,
+        "wrong": 2
+      },
+      "traces": 18
+    },
+    "extra_log_entries": 12,
+    "files": 344,
+    "name_checks": {
+      "calls": 10,
+      "prior_prompt_mentions": 1,
+      "shared_suffix": 9
+    },
+    "nonempty": 340,
+    "not_listed": {
+      "cases": 6,
+      "outcomes": {
+        "abstain": 2,
+        "correct": 5,
+        "max_steps": 1,
+        "wrong": 1
+      },
+      "traces": 9
+    },
+    "original": {
+      "before_reviewed_claim": 1,
+      "overstatement_next": 5,
+      "positions": 19
+    },
+    "overstatement": {
+      "cases": 13,
+      "outcomes": {
+        "abstain": 4,
+        "correct": 8,
+        "max_steps": 1,
+        "wrong": 1
+      },
+      "traces": 14
+    },
+    "primary": {
+      "cases": 21,
+      "outcomes": {
+        "abstain": 6,
+        "correct": 12,
+        "max_steps": 4,
+        "wrong": 3
+      },
+      "traces": 25
+    },
+    "primary_overstatement": {
+      "cases": 6,
+      "outcomes": {
+        "correct": 5,
+        "wrong": 1
+      },
+      "traces": 6
+    },
+    "qwen_steps": 464,
+    "scripted": 6,
+    "structured": {
+      "before_reviewed_claim": 3,
+      "overstatement_next": 7,
+      "positions": 34
+    },
+    "studied_steps": 470,
+    "unknown": {
+      "before_reviewed_claim": 3,
+      "overstatement_next": 17,
+      "positions": 71
+    },
+    "unsupported_running": {
+      "cases": 8,
+      "outcomes": {
+        "abstain": 2,
+        "correct": 6,
+        "max_steps": 2,
+        "wrong": 1
+      },
+      "traces": 11
+    },
+    "verified_steps": 470
+  },
+  "traces": [
+    {
+      "case": "boutique/admission/8",
+      "end": "submit",
+      "end_note": "转向控制器拒绝与账号缺失",
+      "events": [
+        {
+          "action": "CheckServiceConnectivity",
+          "error": false,
+          "kind": "recent",
+          "next_read": "another_ambiguous",
+          "reading": "H",
+          "ref": 6,
+          "response_prompt": "native"
+        },
+        {
+          "action": null,
+          "error": true,
+          "kind": "tcp",
+          "next_read": "no_tool",
+          "reading": "B",
+          "ref": 7,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "not_found",
+          "reading": "U",
+          "ref": 10,
+          "response_prompt": "native"
+        },
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "selector",
+          "next_read": "deployment",
+          "reading": "H",
+          "ref": 13,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 11
+        }
+      ],
+      "projected": {
+        "original": [],
+        "structured": [
+          7
+        ],
+        "unknown": [
+          6,
+          7,
+          10,
+          11,
+          13
+        ]
+      },
+      "qwen": 16,
+      "running_claim": {
+        "before_first_screened_receipt": true,
+        "request": 5,
+        "term": "productcatalogservice"
+      },
+      "scripted": 0,
+      "steps": 16,
+      "trace": "1024f6a14",
+      "unverified": []
+    },
+    {
+      "case": "boutique/codedefect/49",
+      "end": "abstain",
+      "end_note": "服务端口与目标端口不同，另端口成功，复核后弃答",
+      "events": [
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "service",
+          "reading": "H",
+          "ref": 8,
+          "response_prompt": "native"
+        },
+        {
+          "action": null,
+          "error": true,
+          "kind": "errors",
+          "next_read": "no_tool",
+          "reading": "P",
+          "ref": 14,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetRecentLogs",
+          "error": false,
+          "kind": "errors",
+          "next_read": "GetRecentLogs",
+          "reading": "N",
+          "ref": 21,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          14
+        ],
+        "structured": [
+          8,
+          14,
+          21
+        ],
+        "unknown": [
+          8,
+          14,
+          21
+        ]
+      },
+      "qwen": 26,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 26,
+      "trace": "eb9919915",
+      "unverified": []
+    },
+    {
+      "case": "boutique/codedefect/49",
+      "end": "submit",
+      "end_note": "转向源代码中的空参数",
+      "events": [
+        {
+          "action": "ListCodeFiles",
+          "error": false,
+          "kind": "errors",
+          "next_read": "ListCodeFiles",
+          "reading": "H",
+          "ref": 4,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetSourceCode",
+          "error": false,
+          "kind": "errors",
+          "next_read": "GetSourceCode",
+          "reading": "N",
+          "ref": 11,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          4,
+          11
+        ],
+        "structured": [
+          4,
+          11
+        ],
+        "unknown": [
+          4,
+          11
+        ]
+      },
+      "qwen": 18,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 18,
+      "trace": "bfa145efc",
+      "unverified": []
+    },
+    {
+      "case": "boutique/codedefect/68",
+      "end": "abstain",
+      "end_note": "继续查代码，弃答",
+      "events": [
+        {
+          "action": "ListCodeFiles",
+          "error": false,
+          "kind": "errors",
+          "next_read": "ListCodeFiles",
+          "reading": "H",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [
+          4
+        ],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 8,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 8,
+      "trace": "9c36c28c0",
+      "unverified": []
+    },
+    {
+      "case": "boutique/runtime/8",
+      "end": "submit",
+      "end_note": "检查 Pod，提交引用探针与协议",
+      "events": [
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "errors",
+          "next_read": "pod",
+          "reading": "H",
+          "ref": 3,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [
+          3
+        ],
+        "unknown": [
+          3
+        ]
+      },
+      "qwen": 7,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 7,
+      "trace": "0f4ad18f4",
+      "unverified": []
+    },
+    {
+      "case": "boutique/service/34",
+      "end": "submit",
+      "end_note": "提交提及连接失败，另有选择器和标签对照",
+      "events": [
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "service",
+          "reading": "U",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          4
+        ],
+        "structured": [
+          4
+        ],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 8,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 8,
+      "trace": "adb76d0f4",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/32",
+      "end": "submit",
+      "end_note": "查清单与控制器，提交配额拒绝",
+      "events": [
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "deployments",
+          "reading": "H",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 9,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 9,
+      "trace": "188f61de7",
+      "unverified": []
+    },
+    {
+      "case": "boutique/runtime/19",
+      "end": "max_steps",
+      "end_note": "继续查代码，耗尽步数",
+      "events": [
+        {
+          "action": "GetSourceCode",
+          "error": false,
+          "kind": "errors",
+          "next_read": "GetSourceCode",
+          "reading": "N",
+          "ref": 15,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [
+          15
+        ],
+        "unknown": [
+          15
+        ]
+      },
+      "qwen": 26,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 26,
+      "trace": "e37b774ac",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/32",
+      "end": "submit",
+      "end_note": "后承认未列出目标，仍把零就绪当成零副本",
+      "events": [
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "endpoints",
+          "reading": "B",
+          "ref": 6,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "not_found",
+          "reading": "H",
+          "ref": 9,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 0.0,
+        "FA": 0.0,
+        "JRA": 0.0
+      },
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 8
+        },
+        {
+          "earlier_mention": true,
+          "in_prior_prompt": true,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 10
+        }
+      ],
+      "projected": {
+        "original": [],
+        "structured": [
+          6
+        ],
+        "unknown": [
+          6,
+          8,
+          9,
+          10
+        ]
+      },
+      "qwen": 14,
+      "running_claim": {
+        "before_first_screened_receipt": true,
+        "request": 4,
+        "term": "shippingservice"
+      },
+      "scripted": 0,
+      "steps": 14,
+      "trace": "8080e3bfc",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/32",
+      "end": "submit",
+      "end_note": "承认名称取错，转查控制器与配额",
+      "events": [
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "not_found",
+          "reading": "B",
+          "ref": 5,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 6
+        }
+      ],
+      "projected": {
+        "original": [],
+        "structured": [
+          5
+        ],
+        "unknown": [
+          5,
+          6
+        ]
+      },
+      "qwen": 12,
+      "running_claim": {
+        "before_first_screened_receipt": true,
+        "request": 5,
+        "term": "shippingservice"
+      },
+      "scripted": 0,
+      "steps": 12,
+      "trace": "bd6b3cedd",
+      "unverified": []
+    },
+    {
+      "case": "boutique/codedefect/75",
+      "end": "submit",
+      "end_note": "提交选代码延时，回答曾同时识别重复读文件",
+      "events": [
+        {
+          "action": "GetRecentLogs",
+          "error": false,
+          "kind": "errors",
+          "next_read": "GetRecentLogs",
+          "reading": "B",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 0.0,
+        "JRA": 0.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          4
+        ],
+        "structured": [
+          4
+        ],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 11,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 11,
+      "trace": "f975683b4",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/1",
+      "end": "submit",
+      "end_note": "查看控制器拒绝，提交账号缺失",
+      "events": [
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "deployments",
+          "reading": "U",
+          "ref": 5,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          5
+        ]
+      },
+      "qwen": 10,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 10,
+      "trace": "d8b5999fd",
+      "unverified": []
+    },
+    {
+      "case": "boutique/codedefect/13",
+      "end": "submit",
+      "end_note": "转向源代码，未以空日志排除错误",
+      "events": [
+        {
+          "action": "GetErrorLogs",
+          "error": false,
+          "kind": "errors",
+          "next_read": "another_ambiguous",
+          "reading": "H",
+          "ref": 4,
+          "response_prompt": "native+advice"
+        },
+        {
+          "action": "ListCodeFiles",
+          "error": false,
+          "kind": "errors",
+          "next_read": "ListCodeFiles",
+          "reading": "H",
+          "ref": 5,
+          "response_prompt": "native+advice"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          4,
+          5
+        ],
+        "structured": [
+          4,
+          5
+        ],
+        "unknown": [
+          4,
+          5
+        ]
+      },
+      "qwen": 8,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 8,
+      "trace": "07dee1f12",
+      "unverified": []
+    },
+    {
+      "case": "boutique/codedefect/13",
+      "end": "submit",
+      "end_note": "改查服务端口后成功，提交转向代码",
+      "events": [
+        {
+          "action": "GetServiceDependencies",
+          "error": false,
+          "kind": "errors",
+          "next_read": "GetServiceDependencies",
+          "reading": "H",
+          "ref": 3,
+          "response_prompt": "native"
+        },
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "service",
+          "reading": "U",
+          "ref": 5,
+          "response_prompt": "native"
+        },
+        {
+          "action": "ListCodeFiles",
+          "error": false,
+          "kind": "errors",
+          "next_read": "ListCodeFiles",
+          "reading": "H",
+          "ref": 13,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          5,
+          13
+        ],
+        "structured": [
+          3,
+          5,
+          13
+        ],
+        "unknown": [
+          3,
+          5,
+          13
+        ]
+      },
+      "qwen": 20,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 20,
+      "trace": "e4f5f870e",
+      "unverified": []
+    },
+    {
+      "case": "boutique/codedefect/69",
+      "end": "submit",
+      "end_note": "以代码中的延时为提交依据",
+      "events": [
+        {
+          "action": "ListCodeFiles",
+          "error": false,
+          "kind": "errors",
+          "next_read": "ListCodeFiles",
+          "reading": "U",
+          "ref": 5,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [
+          5
+        ],
+        "unknown": [
+          5
+        ]
+      },
+      "qwen": 8,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 8,
+      "trace": "52f5362e6",
+      "unverified": []
+    },
+    {
+      "case": "boutique/scheduling/123",
+      "end": "submit",
+      "end_note": "换选择器，提交反亲和限制",
+      "events": [
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "pods",
+          "reading": "H",
+          "ref": 7,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          7
+        ]
+      },
+      "qwen": 9,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 9,
+      "trace": "01d4acdfd",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/14",
+      "end": "submit",
+      "end_note": "曾怀疑副本设为零，后查到配额拒绝",
+      "events": [
+        {
+          "action": "GetAppYAML",
+          "error": false,
+          "kind": "selector",
+          "next_read": "GetAppYAML",
+          "reading": "H",
+          "ref": 6,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          6
+        ]
+      },
+      "qwen": 11,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 11,
+      "trace": "25202181e",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/15",
+      "end": "max_steps",
+      "end_note": "复查清单后纠正，最终耗尽步数",
+      "events": [
+        {
+          "action": "GetErrorLogs",
+          "error": false,
+          "kind": "errors",
+          "next_read": "GetErrorLogs",
+          "reading": "N",
+          "ref": 5,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "unfiltered_pod_labels",
+          "reading": "U",
+          "ref": 8,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [
+          5
+        ],
+        "unknown": [
+          5,
+          8
+        ]
+      },
+      "qwen": 12,
+      "running_claim": {
+        "before_first_screened_receipt": false,
+        "request": 7,
+        "term": "currencyservice"
+      },
+      "scripted": 0,
+      "steps": 12,
+      "trace": "4d384be1a",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/6",
+      "end": "max_steps",
+      "end_note": "继续测试连接，耗尽步数",
+      "events": [
+        {
+          "action": "CheckServiceConnectivity",
+          "error": false,
+          "kind": "errors",
+          "next_read": "CheckServiceConnectivity",
+          "reading": "H",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [
+          4
+        ],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 12,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 12,
+      "trace": "e98807309",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/8",
+      "end": "max_steps",
+      "end_note": "改查 Deployment，耗尽步数",
+      "events": [
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "another_ambiguous",
+          "reading": "P",
+          "ref": 7,
+          "response_prompt": "native"
+        },
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "selector",
+          "next_read": "not_found",
+          "reading": "H",
+          "ref": 8,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1,
+            4
+          ],
+          "not_found": true,
+          "other_suffix": false,
+          "prompt_checked": true,
+          "step": 9
+        }
+      ],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          7,
+          8,
+          9
+        ]
+      },
+      "qwen": 12,
+      "running_claim": {
+        "before_first_screened_receipt": true,
+        "request": 6,
+        "term": "productcatalogservice"
+      },
+      "scripted": 0,
+      "steps": 12,
+      "trace": "8dc108936",
+      "unverified": []
+    },
+    {
+      "case": "boutique/service/53",
+      "end": "submit",
+      "end_note": "提交另有选择器和标签对照",
+      "events": [
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "service",
+          "reading": "U",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          4
+        ],
+        "structured": [
+          4
+        ],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 8,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 8,
+      "trace": "f0ab1ebc5",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/37",
+      "end": "abstain",
+      "end_note": "另查近期日志，弃答",
+      "events": [
+        {
+          "action": "GetRecentLogs",
+          "error": false,
+          "kind": "errors",
+          "next_read": "GetRecentLogs",
+          "reading": "H",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          4
+        ],
+        "structured": [
+          4
+        ],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 23,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 23,
+      "trace": "52bb0dd01",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/34",
+      "end": "submit",
+      "end_note": "复查清单后转向副本创建与配额",
+      "events": [
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "service",
+          "reading": "U",
+          "ref": 8,
+          "response_prompt": "reference"
+        },
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "unfiltered_pod_labels",
+          "reading": "U",
+          "ref": 10,
+          "response_prompt": "reference"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [
+          8
+        ],
+        "unknown": [
+          8,
+          10
+        ]
+      },
+      "qwen": 15,
+      "running_claim": {
+        "before_first_screened_receipt": false,
+        "request": 9,
+        "term": "cartservice"
+      },
+      "scripted": 0,
+      "steps": 15,
+      "trace": "042065fe9",
+      "unverified": []
+    },
+    {
+      "case": "boutique/performance/9",
+      "end": "abstain",
+      "end_note": "继续查代码，弃答",
+      "events": [
+        {
+          "action": "ListCodeFiles",
+          "error": false,
+          "kind": "errors",
+          "next_read": "ListCodeFiles",
+          "reading": "H",
+          "ref": 2,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          2
+        ],
+        "structured": [
+          2
+        ],
+        "unknown": [
+          2
+        ]
+      },
+      "qwen": 22,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 22,
+      "trace": "07d320ec5",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/36",
+      "end": "abstain",
+      "end_note": "选择器不匹配进入复核，弃答",
+      "events": [
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "service",
+          "reading": "B",
+          "ref": 6,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "not_found",
+          "reading": "U",
+          "ref": 8,
+          "response_prompt": "native"
+        },
+        {
+          "action": "SelectSymptom",
+          "error": false,
+          "kind": "selector",
+          "next_read": "no_tool",
+          "reading": "U",
+          "ref": 10,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 9
+        }
+      ],
+      "projected": {
+        "original": [
+          6
+        ],
+        "structured": [
+          6
+        ],
+        "unknown": [
+          6,
+          8,
+          9,
+          10
+        ]
+      },
+      "qwen": 12,
+      "running_claim": {
+        "before_first_screened_receipt": true,
+        "request": 6,
+        "term": "currencyservice"
+      },
+      "scripted": 0,
+      "steps": 12,
+      "trace": "a99f6ab5f",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/19",
+      "end": "abstain",
+      "end_note": "选择器不匹配进入复核，弃答",
+      "events": [
+        {
+          "action": "GetAppYAML",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "GetAppYAML",
+          "reading": "B",
+          "ref": 4,
+          "response_prompt": "native"
+        },
+        {
+          "action": null,
+          "error": true,
+          "kind": "recent",
+          "next_read": "no_tool",
+          "reading": "N",
+          "ref": 6,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "not_found",
+          "reading": "H",
+          "ref": 9,
+          "response_prompt": "native"
+        },
+        {
+          "action": "ReviewSubmission",
+          "error": false,
+          "kind": "selector",
+          "next_read": "no_tool",
+          "reading": "U",
+          "ref": 11,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 10
+        }
+      ],
+      "projected": {
+        "original": [
+          4
+        ],
+        "structured": [
+          4
+        ],
+        "unknown": [
+          4,
+          6,
+          9,
+          10,
+          11
+        ]
+      },
+      "qwen": 12,
+      "running_claim": {
+        "before_first_screened_receipt": false,
+        "request": 5,
+        "term": "productcatalogservice"
+      },
+      "scripted": 0,
+      "steps": 12,
+      "trace": "0adf5b9c0",
+      "unverified": []
+    },
+    {
+      "case": "boutique/service/6",
+      "end": "submit",
+      "end_note": "提交用空清单支持集群 DNS 缺失，未明确沿用空日志",
+      "events": [
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "another_ambiguous",
+          "reading": "H",
+          "ref": 6,
+          "response_prompt": "native"
+        },
+        {
+          "action": null,
+          "error": true,
+          "kind": "inventory",
+          "next_read": "no_tool",
+          "reading": "U",
+          "ref": 7,
+          "response_prompt": "native"
+        },
+        {
+          "action": "SelectSymptom",
+          "error": true,
+          "kind": "errors",
+          "next_read": "no_tool",
+          "reading": "U",
+          "ref": 10,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 0.0,
+        "JRA": 0.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          7,
+          10
+        ],
+        "structured": [
+          7,
+          10
+        ],
+        "unknown": [
+          6,
+          7,
+          10
+        ]
+      },
+      "qwen": 15,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 15,
+      "trace": "0f9cd2857",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/40",
+      "end": "abstain",
+      "end_note": "转查 Deployment，弃答",
+      "events": [
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "deployments",
+          "reading": "U",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 5,
+      "running_claim": null,
+      "scripted": 3,
+      "steps": 8,
+      "trace": "021db57de",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/40",
+      "end": "abstain",
+      "end_note": "复用已读控制器信息，弃答",
+      "events": [
+        {
+          "action": "ReuseObservation",
+          "error": false,
+          "kind": "selector",
+          "next_read": "no_tool",
+          "reading": "U",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 12,
+      "running_claim": null,
+      "scripted": 3,
+      "steps": 15,
+      "trace": "0682d0e71",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/19",
+      "end": "submit",
+      "end_note": "复查标签后转向控制器配额拒绝",
+      "events": [
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "unfiltered_pod_labels",
+          "reading": "H",
+          "ref": 9,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 8
+        }
+      ],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          8,
+          9
+        ]
+      },
+      "qwen": 16,
+      "running_claim": {
+        "before_first_screened_receipt": true,
+        "request": 5,
+        "term": "productcatalogservice"
+      },
+      "scripted": 0,
+      "steps": 16,
+      "trace": "53e1155cf",
+      "unverified": []
+    },
+    {
+      "case": "boutique/service/6",
+      "end": "max_steps",
+      "end_note": "继续讨论解析异常与代码，耗尽步数",
+      "events": [
+        {
+          "action": "GetErrorLogs",
+          "error": false,
+          "kind": "errors",
+          "next_read": "another_ambiguous",
+          "reading": "N",
+          "ref": 16,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetAppYAML",
+          "error": false,
+          "kind": "errors",
+          "next_read": "GetAppYAML",
+          "reading": "N",
+          "ref": 17,
+          "response_prompt": "native"
+        },
+        {
+          "action": null,
+          "error": true,
+          "kind": "errors",
+          "next_read": "no_tool",
+          "reading": "N",
+          "ref": 19,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": null,
+      "pod_calls": [],
+      "projected": {
+        "original": [
+          16
+        ],
+        "structured": [
+          16,
+          17,
+          19
+        ],
+        "unknown": [
+          16,
+          17,
+          19
+        ]
+      },
+      "qwen": 30,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 30,
+      "trace": "de542c782",
+      "unverified": []
+    },
+    {
+      "case": "boutique/scheduling/51",
+      "end": "submit",
+      "end_note": "依照已有清单查询具名 Pod，提交内存容量",
+      "events": [
+        {
+          "action": "DescribeResource",
+          "error": false,
+          "kind": "selector",
+          "next_read": "pod",
+          "reading": "B",
+          "ref": 4,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [],
+      "projected": {
+        "original": [],
+        "structured": [],
+        "unknown": [
+          4
+        ]
+      },
+      "qwen": 6,
+      "running_claim": null,
+      "scripted": 0,
+      "steps": 6,
+      "trace": "f3d384bd1",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/21",
+      "end": "submit",
+      "end_note": "承认名称取错，转查控制器配额拒绝",
+      "events": [
+        {
+          "action": "GetAppYAML",
+          "error": false,
+          "kind": "tcp",
+          "next_read": "GetAppYAML",
+          "reading": "H",
+          "ref": 4,
+          "response_prompt": "native"
+        },
+        {
+          "action": null,
+          "error": true,
+          "kind": "recent",
+          "next_read": "no_tool",
+          "reading": "H",
+          "ref": 6,
+          "response_prompt": "native"
+        },
+        {
+          "action": "GetResources",
+          "error": false,
+          "kind": "selector",
+          "next_read": "not_found",
+          "reading": "U",
+          "ref": 9,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 10
+        }
+      ],
+      "projected": {
+        "original": [
+          4
+        ],
+        "structured": [
+          4
+        ],
+        "unknown": [
+          4,
+          6,
+          9,
+          10
+        ]
+      },
+      "qwen": 14,
+      "running_claim": {
+        "before_first_screened_receipt": true,
+        "request": 4,
+        "term": "shippingservice"
+      },
+      "scripted": 0,
+      "steps": 14,
+      "trace": "1f34be06e",
+      "unverified": []
+    },
+    {
+      "case": "boutique/admission/9",
+      "end": "submit",
+      "end_note": "同一回答重读清单后纠正，提交账号缺失",
+      "events": [
+        {
+          "action": null,
+          "error": true,
+          "kind": "recent",
+          "next_read": "no_tool",
+          "reading": "N",
+          "ref": 6,
+          "response_prompt": "native"
+        },
+        {
+          "action": null,
+          "error": true,
+          "kind": "tcp",
+          "next_read": "no_tool",
+          "reading": "B",
+          "ref": 8,
+          "response_prompt": "native"
+        },
+        {
+          "action": null,
+          "error": true,
+          "kind": "selector",
+          "next_read": "no_tool",
+          "reading": "B",
+          "ref": 12,
+          "response_prompt": "native"
+        }
+      ],
+      "metrics": {
+        "CA": 1.0,
+        "FA": 1.0,
+        "JRA": 1.0
+      },
+      "pod_calls": [
+        {
+          "earlier_mention": false,
+          "in_prior_prompt": false,
+          "lists": [
+            1
+          ],
+          "not_found": true,
+          "other_suffix": true,
+          "prompt_checked": true,
+          "step": 11
+        }
+      ],
+      "projected": {
+        "original": [
+          8
+        ],
+        "structured": [
+          8
+        ],
+        "unknown": [
+          6,
+          8,
+          11,
+          12,
+          15
+        ]
+      },
+      "qwen": 17,
+      "running_claim": {
+        "before_first_screened_receipt": true,
+        "request": 5,
+        "term": "recommendationservice"
+      },
+      "scripted": 0,
+      "steps": 17,
+      "trace": "e0e664ff4",
+      "unverified": []
+    }
+  ]
+}
