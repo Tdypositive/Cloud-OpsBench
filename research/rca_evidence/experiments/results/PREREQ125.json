@@ -1,0 +1,3043 @@
+{
+  "development": [
+    {
+      "case": "boutique/admission/1",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "service_impact",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "missing_service_account",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/14",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "independent_state",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "namespace_cpu_quota_exceeded",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/15",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "independent_state",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "namespace_cpu_quota_exceeded",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/17",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "independent_state",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 1,
+            "other_x_refuted": 1
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "empty": 11
+      },
+      "mechanism": "namespace_cpu_quota_exceeded",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/19",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "independent_state",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "namespace_cpu_quota_exceeded",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/21",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "independent_state",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "namespace_cpu_quota_exceeded",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/32",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "independent_state",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "namespace_memory_quota_exceeded",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/6",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "service_impact",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "empty": 11
+      },
+      "mechanism": "missing_service_account",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/7",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "service_impact",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "missing_service_account",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/8",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "service_impact",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "missing_service_account",
+      "routes": []
+    },
+    {
+      "case": "boutique/admission/9",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [
+            "no_admissible_check",
+            "no_admissible_check"
+          ],
+          "drop_parent_next": [
+            "no_new_receipt",
+            "no_new_receipt"
+          ],
+          "rename": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "service_impact",
+        "reads": 3,
+        "shortfalls": 1,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M1",
+              "M2"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "missing_service_account",
+      "routes": []
+    },
+    {
+      "case": "boutique/infrastructure/37",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 6,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 5,
+        "empty": 6
+      },
+      "mechanism": "kubelet_unavailable",
+      "routes": []
+    },
+    {
+      "case": "boutique/infrastructure/40",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 6,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 8,
+        "empty": 3
+      },
+      "mechanism": "kubelet_unavailable",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/12",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "liveness_probe_incorrect_port",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/16",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "liveness_probe_incorrect_port",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/19",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "liveness_probe_incorrect_timing",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/22",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "container_memory_limit_too_low",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/3",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "liveness_probe_incorrect_protocol",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/32",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "readiness_probe_incorrect_protocol",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/40",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "readiness_probe_incorrect_port",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/6",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "liveness_probe_incorrect_protocol",
+      "routes": []
+    },
+    {
+      "case": "boutique/runtime/8",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "liveness_probe_incorrect_protocol",
+      "routes": []
+    },
+    {
+      "case": "boutique/service/13",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [],
+          "drop_parent_next": [],
+          "rename": [
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "no_admissible_check",
+        "reads": 1,
+        "shortfalls": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "service_port_mapping_mismatch",
+      "routes": []
+    },
+    {
+      "case": "boutique/service/30",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [],
+          "drop_parent_next": [],
+          "rename": [
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "no_admissible_check",
+        "reads": 1,
+        "shortfalls": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "service_protocol_mismatch",
+      "routes": [
+        {
+          "comparison": null,
+          "controls": {
+            "drop_field_next": [
+              "no_admissible_check"
+            ],
+            "drop_parent_next": [
+              "no_new_receipt"
+            ],
+            "rename": [
+              true,
+              true,
+              true
+            ],
+            "reverse": [
+              true,
+              true,
+              true
+            ]
+          },
+          "first": "route_service",
+          "gold_role": [],
+          "host_in_graph": true,
+          "next": "no_admissible_check",
+          "reads": 2,
+          "states": [
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            }
+          ],
+          "yaml": {
+            "caller": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M2b"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            },
+            "queried_host": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M2b"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "boutique/service/34",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [],
+          "drop_parent_next": [],
+          "rename": [
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "no_admissible_check",
+        "reads": 1,
+        "shortfalls": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "service_selector_mismatch",
+      "routes": [
+        {
+          "comparison": null,
+          "controls": {
+            "drop_field_next": [
+              "no_admissible_check"
+            ],
+            "drop_parent_next": [
+              "no_new_receipt"
+            ],
+            "rename": [
+              true,
+              true,
+              true
+            ],
+            "reverse": [
+              true,
+              true,
+              true
+            ]
+          },
+          "first": "route_service",
+          "gold_role": [],
+          "host_in_graph": true,
+          "next": "no_admissible_check",
+          "reads": 2,
+          "states": [
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            }
+          ],
+          "yaml": {
+            "caller": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M2b"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            },
+            "queried_host": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M2b"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "boutique/service/36",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [],
+          "drop_parent_next": [],
+          "rename": [
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "no_admissible_check",
+        "reads": 1,
+        "shortfalls": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "service_selector_mismatch",
+      "routes": []
+    },
+    {
+      "case": "boutique/service/41",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [],
+          "drop_parent_next": [],
+          "rename": [
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "no_admissible_check",
+        "reads": 1,
+        "shortfalls": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "service_selector_mismatch",
+      "routes": []
+    },
+    {
+      "case": "boutique/service/43",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [],
+          "drop_parent_next": [],
+          "rename": [
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "no_admissible_check",
+        "reads": 1,
+        "shortfalls": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "service_selector_mismatch",
+      "routes": [
+        {
+          "comparison": null,
+          "controls": {
+            "drop_field_next": [
+              "no_admissible_check"
+            ],
+            "drop_parent_next": [
+              "no_new_receipt"
+            ],
+            "rename": [
+              true,
+              true,
+              true
+            ],
+            "reverse": [
+              true,
+              true,
+              true
+            ]
+          },
+          "first": "route_service",
+          "gold_role": [],
+          "host_in_graph": true,
+          "next": "no_admissible_check",
+          "reads": 2,
+          "states": [
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            }
+          ],
+          "yaml": {
+            "caller": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M2b"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            },
+            "queried_host": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M2b"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "boutique/service/53",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [],
+          "drop_parent_next": [],
+          "rename": [
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "no_admissible_check",
+        "reads": 1,
+        "shortfalls": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 1
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "service_selector_mismatch",
+      "routes": [
+        {
+          "comparison": null,
+          "controls": {
+            "drop_field_next": [
+              "no_admissible_check"
+            ],
+            "drop_parent_next": [
+              "no_new_receipt"
+            ],
+            "rename": [
+              true,
+              true,
+              true
+            ],
+            "reverse": [
+              true,
+              true,
+              true
+            ]
+          },
+          "first": "route_service",
+          "gold_role": [],
+          "host_in_graph": true,
+          "next": "no_admissible_check",
+          "reads": 2,
+          "states": [
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M2b"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            }
+          ],
+          "yaml": {
+            "caller": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M2b"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            },
+            "queried_host": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M2b"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "boutique/service/8",
+      "coverage": {
+        "controls": {
+          "drop_field_next": [],
+          "drop_parent_next": [],
+          "rename": [
+            true,
+            true
+          ],
+          "reverse": [
+            true,
+            true
+          ]
+        },
+        "first": "coverage",
+        "next": "no_admissible_check",
+        "reads": 1,
+        "shortfalls": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "coverage"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 0,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "service_env_var_address_mismatch",
+      "routes": [
+        {
+          "comparison": null,
+          "controls": {
+            "drop_field_next": [
+              "no_admissible_check"
+            ],
+            "drop_parent_next": [
+              "no_new_receipt"
+            ],
+            "rename": [
+              true,
+              true,
+              true
+            ],
+            "reverse": [
+              true,
+              true,
+              true
+            ]
+          },
+          "first": "route_service",
+          "gold_role": [],
+          "host_in_graph": true,
+          "next": "no_admissible_check",
+          "reads": 2,
+          "states": [
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M4"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M4"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            },
+            {
+              "gold": [],
+              "ms": [
+                "M1",
+                "M4"
+              ],
+              "other_bm": 0,
+              "other_x_refuted": 0
+            }
+          ],
+          "yaml": {
+            "caller": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M4"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            },
+            "queried_host": {
+              "next": "unchanged",
+              "score": {
+                "gold": [],
+                "ms": [
+                  "M1",
+                  "M4"
+                ],
+                "other_bm": 0,
+                "other_x_refuted": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "boutique/startup/1",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "image_registry_dns_failure",
+      "routes": []
+    },
+    {
+      "case": "boutique/startup/16",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "incorrect_image_reference",
+      "routes": []
+    },
+    {
+      "case": "boutique/startup/24",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 2,
+        "empty": 9
+      },
+      "mechanism": "incorrect_image_reference",
+      "routes": []
+    },
+    {
+      "case": "boutique/startup/6",
+      "coverage": {
+        "first": "no_admissible_check",
+        "next": "no_admissible_check",
+        "reads": 0,
+        "states": [
+          {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        ],
+        "swapped_first": "no_admissible_check"
+      },
+      "inventory": {
+        "selectors": 11,
+        "shortfalls": 1,
+        "unmatched": 0
+      },
+      "log_sources": {
+        "content": 1,
+        "empty": 10
+      },
+      "mechanism": "image_registry_dns_failure",
+      "routes": []
+    }
+  ],
+  "history": [
+    {
+      "case": "boutique/admission/18",
+      "controls": {
+        "drop_field_next": [
+          "no_admissible_check",
+          "no_admissible_check"
+        ],
+        "drop_parent_next": [
+          "no_new_receipt",
+          "no_new_receipt"
+        ],
+        "rename": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "reverse": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "different_first": true,
+      "first": "coverage",
+      "horizons": [
+        {
+          "inserted": {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M0",
+              "M1",
+              "M2",
+              "M3"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 1,
+          "native": {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        {
+          "inserted": {
+            "gold": [
+              "BML"
+            ],
+            "ms": [
+              "M0",
+              "M1",
+              "M2",
+              "M3"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 3,
+          "native": {
+            "gold": [],
+            "ms": [],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      ],
+      "matches": [
+        [],
+        [
+          9
+        ],
+        [
+          10
+        ]
+      ],
+      "next": "independent_state",
+      "original": {
+        "gold": [
+          "BML"
+        ],
+        "ms": [
+          "M0",
+          "M1",
+          "M2",
+          "M3"
+        ],
+        "other_bm": 0,
+        "other_x_refuted": 0
+      },
+      "reads": 3,
+      "repeat": 1,
+      "request": 3,
+      "same_display": [
+        8
+      ],
+      "shortfalls": 1,
+      "states": [
+        {
+          "gold": [],
+          "ms": [],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [
+            "BML"
+          ],
+          "ms": [
+            "M1",
+            "M2"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        }
+      ]
+    },
+    {
+      "case": "boutique/service/6",
+      "controls": {
+        "drop_field_next": [],
+        "drop_parent_next": [],
+        "rename": [
+          true,
+          true
+        ],
+        "reverse": [
+          true,
+          true
+        ]
+      },
+      "different_first": true,
+      "first": "coverage",
+      "horizons": [
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 1,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      ],
+      "matches": [
+        []
+      ],
+      "next": "no_admissible_check",
+      "original": {
+        "gold": [],
+        "ms": [
+          "M1",
+          "M4"
+        ],
+        "other_bm": 0,
+        "other_x_refuted": 0
+      },
+      "reads": 1,
+      "repeat": 1,
+      "request": 3,
+      "same_display": [],
+      "shortfalls": 0,
+      "states": [
+        {
+          "gold": [],
+          "ms": [],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        }
+      ]
+    },
+    {
+      "case": "boutique/service/6",
+      "comparison": "Client overrides and incident path unknown.",
+      "controls": {
+        "drop_field_next": [
+          "no_admissible_check",
+          "no_admissible_check"
+        ],
+        "drop_parent_next": [
+          "no_new_receipt",
+          "no_new_receipt"
+        ],
+        "rename": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "reverse": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "different_first": true,
+      "first": "route_service",
+      "gold_role": [
+        "queried_host"
+      ],
+      "horizons": [
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 1,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 3,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      ],
+      "host_in_graph": true,
+      "matches": [
+        [
+          9
+        ],
+        [],
+        []
+      ],
+      "next": "reuse",
+      "original": {
+        "gold": [],
+        "ms": [
+          "M1",
+          "M4"
+        ],
+        "other_bm": 0,
+        "other_x_refuted": 0
+      },
+      "reads": 3,
+      "repeat": 1,
+      "request": 5,
+      "states": [
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        }
+      ],
+      "yaml": {
+        "caller": {
+          "next": "unchanged",
+          "score": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        "queried_host": {
+          "next": "reuse",
+          "score": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      }
+    },
+    {
+      "case": "boutique/service/6",
+      "comparison": "Client overrides and incident path unknown.",
+      "controls": {
+        "drop_field_next": [
+          "no_admissible_check"
+        ],
+        "drop_parent_next": [
+          "no_new_receipt"
+        ],
+        "rename": [
+          true,
+          true,
+          true
+        ],
+        "reverse": [
+          true,
+          true,
+          true
+        ]
+      },
+      "different_first": true,
+      "first": "route_pod",
+      "gold_role": [
+        "queried_host"
+      ],
+      "horizons": [
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 1,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 2,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      ],
+      "host_in_graph": true,
+      "matches": [
+        [],
+        []
+      ],
+      "next": "reuse",
+      "original": {
+        "gold": [],
+        "ms": [
+          "M1",
+          "M4"
+        ],
+        "other_bm": 0,
+        "other_x_refuted": 0
+      },
+      "reads": 2,
+      "repeat": 1,
+      "request": 10,
+      "states": [
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        }
+      ],
+      "yaml": {
+        "caller": {
+          "next": "unchanged",
+          "score": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        "queried_host": {
+          "next": "reuse",
+          "score": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      }
+    },
+    {
+      "case": "boutique/service/6",
+      "controls": {
+        "drop_field_next": [],
+        "drop_parent_next": [],
+        "rename": [
+          true,
+          true
+        ],
+        "reverse": [
+          true,
+          true
+        ]
+      },
+      "different_first": true,
+      "first": "coverage",
+      "horizons": [
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 1,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      ],
+      "matches": [
+        []
+      ],
+      "next": "no_admissible_check",
+      "original": {
+        "gold": [],
+        "ms": [
+          "M1",
+          "M3",
+          "M4"
+        ],
+        "other_bm": 0,
+        "other_x_refuted": 0
+      },
+      "reads": 1,
+      "repeat": 2,
+      "request": 3,
+      "same_display": [],
+      "shortfalls": 0,
+      "states": [
+        {
+          "gold": [],
+          "ms": [],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        }
+      ]
+    },
+    {
+      "case": "boutique/service/6",
+      "comparison": "Client overrides and incident path unknown.",
+      "controls": {
+        "drop_field_next": [
+          "no_admissible_check",
+          "no_admissible_check"
+        ],
+        "drop_parent_next": [
+          "no_new_receipt",
+          "no_new_receipt"
+        ],
+        "rename": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "reverse": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "different_first": false,
+      "first": "route_service",
+      "gold_role": [
+        "queried_host"
+      ],
+      "horizons": [
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 1,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 3,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      ],
+      "host_in_graph": true,
+      "matches": [
+        [
+          5
+        ],
+        [],
+        []
+      ],
+      "next": "reuse",
+      "original": {
+        "gold": [],
+        "ms": [
+          "M1",
+          "M3",
+          "M4"
+        ],
+        "other_bm": 0,
+        "other_x_refuted": 0
+      },
+      "reads": 3,
+      "repeat": 2,
+      "request": 5,
+      "states": [
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        }
+      ],
+      "yaml": {
+        "caller": {
+          "next": "unchanged",
+          "score": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        "queried_host": {
+          "next": "reuse",
+          "score": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      }
+    },
+    {
+      "case": "boutique/service/6",
+      "comparison": "Client overrides and incident path unknown.",
+      "controls": {
+        "drop_field_next": [
+          "no_admissible_check"
+        ],
+        "drop_parent_next": [
+          "no_new_receipt"
+        ],
+        "rename": [
+          true,
+          true,
+          true
+        ],
+        "reverse": [
+          true,
+          true,
+          true
+        ]
+      },
+      "different_first": true,
+      "first": "route_pod",
+      "gold_role": [
+        "queried_host"
+      ],
+      "horizons": [
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 1,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        {
+          "inserted": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          },
+          "k": 2,
+          "native": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      ],
+      "host_in_graph": true,
+      "matches": [
+        [],
+        []
+      ],
+      "next": "reuse",
+      "original": {
+        "gold": [],
+        "ms": [
+          "M1",
+          "M3",
+          "M4"
+        ],
+        "other_bm": 0,
+        "other_x_refuted": 0
+      },
+      "reads": 2,
+      "repeat": 2,
+      "request": 6,
+      "states": [
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        },
+        {
+          "gold": [],
+          "ms": [
+            "M1",
+            "M4"
+          ],
+          "other_bm": 0,
+          "other_x_refuted": 0
+        }
+      ],
+      "yaml": {
+        "caller": {
+          "next": "unchanged",
+          "score": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        },
+        "queried_host": {
+          "next": "reuse",
+          "score": {
+            "gold": [],
+            "ms": [
+              "M1",
+              "M3",
+              "M4"
+            ],
+            "other_bm": 0,
+            "other_x_refuted": 0
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "changed_first": 6,
+    "control_paths": 31,
+    "dev_lengths": {
+      "0": 15,
+      "1": 8,
+      "3": 11
+    },
+    "dev_mechanisms": {
+      "container_memory_limit_too_low": 1,
+      "image_registry_dns_failure": 2,
+      "incorrect_image_reference": 2,
+      "kubelet_unavailable": 2,
+      "liveness_probe_incorrect_port": 2,
+      "liveness_probe_incorrect_protocol": 3,
+      "liveness_probe_incorrect_timing": 1,
+      "missing_service_account": 5,
+      "namespace_cpu_quota_exceeded": 5,
+      "namespace_memory_quota_exceeded": 1,
+      "readiness_probe_incorrect_port": 1,
+      "readiness_probe_incorrect_protocol": 1,
+      "service_env_var_address_mismatch": 1,
+      "service_port_mapping_mismatch": 1,
+      "service_protocol_mismatch": 1,
+      "service_selector_mismatch": 5
+    },
+    "dev_routes": 5,
+    "end_ms_changed": 0,
+    "field_tests": 35,
+    "log_sources": {
+      "content": 54,
+      "empty": 320
+    },
+    "positions": 7,
+    "rename_stable": 31,
+    "reverse_stable": 31,
+    "topology_groups": {
+      "4b0a80eff87cfa884e98808b1f107d5d011d7aaeb7f6ec4b1cd4b396e6d326b9": 36
+    }
+  }
+}
