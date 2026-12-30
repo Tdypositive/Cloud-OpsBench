@@ -1,0 +1,68 @@
+name: 119 reviewed trajectory export
+on:
+  push:
+    branches: [research/rca-docs-2026-12-29]
+    paths: ['.github/workflows/rca-review119.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: >-
+      github.repository == 'Tdypositive/Cloud-OpsBench' &&
+      github.actor_id == '150166460' && github.run_attempt == 1 &&
+      github.event.before == 'e6e76a4e80c41e94f3def03cdc86eb4f754bae1f' &&
+      !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research/rca_evidence/audits/analysis
+            research/rca_evidence/experiments/results
+      - name: Check pinned exporter and both original ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          echo "c536a6ddf093d8bfdac252eebf52b0b4068d62b853a87870f97dc6ef70db662f  research/rca_evidence/audits/analysis/review119.py" | sha256sum -c -
+          mkdir -m 700 "$RUNNER_TEMP/records" "$RUNNER_TEMP/checked"
+          cd "$RUNNER_TEMP/records"
+          gh api repos/Tdypositive/Cloud-OpsBench/actions/artifacts/18158127975/zip > one.zip
+          gh api repos/Tdypositive/Cloud-OpsBench/actions/artifacts/18181643907/zip > two.zip
+          echo "0268c29f3001c6464cf1f72eeb7662b061c1c6a599be51c05d9602ff320e7280  one.zip" | sha256sum -c -
+          echo "d5f6bf5f3d1c09db99699ee2da9d24b1d263bd7f6b965e23d6ecb1fb44fb8df8  two.zip" | sha256sum -c -
+          for batch in one two; do unzip -p "$batch.zip" v2-sealed.gpg > "$batch.gpg"; done
+      - name: Open verified records in temporary storage
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/records"
+          test -n "$PASS"
+          for batch in one two; do
+            gpg --batch --quiet --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 --output "$batch.tar.gz" --decrypt "$batch.gpg" 3<<<"$PASS"
+          done
+      - name: Reconcile and redact both rounds without printing their contents
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -IB research/rca_evidence/audits/analysis/review119.py "$RUNNER_TEMP/records/one.tar.gz" "$RUNNER_TEMP/records/two.tar.gz" "$RUNNER_TEMP/checked/review119.json"
+          cp LICENSE "$RUNNER_TEMP/checked/LICENSE"
+      - name: Remove working copies
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/records/{one,two}.{zip,gpg,tar.gz}
+      - name: Publish only screened research fields and license
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: screened-119
+          path: |
+            ${{ runner.temp }}/checked/review119.json
+            ${{ runner.temp }}/checked/LICENSE
+          if-no-files-found: error
+          retention-days: 1
