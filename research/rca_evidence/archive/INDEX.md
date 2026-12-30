@@ -19,6 +19,7 @@
 
 | 研究问题 | 计划与证据 |
 | --- | --- |
+| 第 119 阶段真实输入输出和介入怎样影响诊断 | [第 122 阶段逐请求复盘与回执来源复查](../experiments/results/REVIEW119.md) · [复盘标准](../experiments/TRACE_REVIEW.md) |
 | 两轮交叉验证表现如何 | [第 119.2 阶段反序复验](CDEA_VALIDATION.md#第-1192-阶段-反序复验与两轮结果) · [两轮统计](../experiments/results/CROSSOVER119.json) |
 | 首轮真实诊断是否改善 | [第 119.1 阶段原始 Agent 与 CDEA](CDEA_VALIDATION.md#第-1191-阶段-原始-agent-与-cdea-首轮真实配对) · [逐例统计](../experiments/results/NATIVE119_1.json) |
 | 哪些开发案例和版本已冻结 | [第 119 阶段配对预检](CDEA_VALIDATION.md#第-119-阶段-开发版冻结与两轮配对预检) · [两轮原生计划](../experiments/results/PAIRED119.json) |

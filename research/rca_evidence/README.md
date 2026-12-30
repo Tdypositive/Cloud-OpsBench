@@ -25,6 +25,7 @@
 | 如何选择检查、判断何时停止 | [算法设计](ALGORITHM_DESIGN.md) · [领域知识边界](DOMAIN_KNOWLEDGE.md) |
 | 如何设计对照、隔离样本和核算失败 | [实验协议](EXPERIMENT_PROTOCOL.md) · [泛化协议](GENERALIZATION_PROTOCOL.md) · [暴露台账](EXPOSURE_INVENTORY.md) |
 | 如何接入原始 Agent | [运行入口](runtime/run_agent.py) · [原生实验封装](runtime/native_treatment.py) · [运行代码](runtime/) |
+| 真实 LLM 实验后如何复盘 | [逐请求核查标准与模板](experiments/TRACE_REVIEW.md) · [第 119 阶段完整轨迹分析](experiments/results/REVIEW119.md) |
 | 如何复算和追溯实验 | [离线分析](audits/) · [执行预检](preflight/) · [实验记账](accounting/) · [早期试点](pilots/) |
 
 ## 实验数据与配置

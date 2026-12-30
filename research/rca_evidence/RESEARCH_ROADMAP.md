@@ -4,17 +4,26 @@
 
 ## 当前任务
 
-**CDEA-06.3 · [第 120 阶段待核查假设与前置检查](archive/stages/101-150/PENDING120.md)完成首轮离线验证。** 36 个公开快照构造前缀中，3 个改变后续动作，增加 5 次读取，2 个获得正确 B/M。两例原诊断均已正确。新策略默认关闭，未接入付费实验。
+**第 122 阶段 · 已完成第 119 阶段的[逐请求复盘与回执来源复查](experiments/results/REVIEW119.md)。下一项是冻结原行为，离线核查回执可信度和未完成建议。** 暂停新的算法改动、局部规则、扩大付费验证和 ASRS 联合接入。先判断问题发生在取证、送达、解释、状态更新还是提交，再决定是否需要改动。
 
-**CDEA-06.1 · [两轮真实配对](archive/CDEA_VALIDATION.md#第-1192-阶段-反序复验与两轮结果)已完成。** 6 个已暴露案例，每组重复两轮。A 答对 10/12，B 答对 11/12，B 实际 Token 增加 22.21%。差异集中在服务 6，尚不能确认稳定增益。维持开发版冻结，暂不扩大付费实验或增写局部规则。
+| 已有证据 | 可以确认 | 仍不能确认 |
+| --- | --- | --- |
+| CDEA-06.1 · [第 119 阶段真实配对](archive/CDEA_VALIDATION.md#第-1192-阶段-反序复验与两轮结果) | 6 个已暴露开发案例，两轮 12 对。JRA 10/12 → 11/12，ECR 都是 8/12，EE 77.69% → 77.23%，实际 Token 增加 22.21% | 唯一错转对来自服务第二轮，未隔离组合干预与模型波动 |
+| CDEA-06.3 · [第 120 阶段](archive/stages/101-150/PENDING120.md) | 36 个构造前缀中 3 个改变路径，增加 5 次读取，2 个新增正确 B/M，原本均答对 | 真实采纳、纠错及正确路径负担 |
+| CDEA-06.4 · [第 121 阶段可选早期归属检查](https://github.com/Tdypositive/Cloud-OpsBench/commit/392e68070f2a2486153b64a1691f43b2955a5a59) | 本地离线复算覆盖另 23 个开发案例的 1,063 个构造前缀。相对 120 改变 4 条路径，前 4 次读取新增 4 个里程碑，再读 6 次新增 4 个正确 B/M、无额外里程碑 | 这是本地开发对照，链接为原型提交。120、121 均未在第 119 阶段运行，当前原生入口也未开启 |
+| 第 122 阶段 · 先统计初筛，再核对真实输入输出 | 24 条诊断、161 次请求、115 次工具读取。14 项建议中 7 项动作匹配，只有 2 次独立自动补查。4 次工具返回缺对应快照记录 | 匹配动机、未知证据是否被正确理解、提前调查的净效应。不能把准入第一轮介入前的绕路归给 CDEA |
 
 本分支 `research/rca-docs-2026-12-29` 从 [12-17 研究分支的 e15cf99](https://github.com/Tdypositive/Cloud-OpsBench/commit/e15cf99183311f2666e29643fea100a272093c1c) 整理而来。早期实验基于 [6d805c5](https://github.com/Tdypositive/Cloud-OpsBench/commit/6d805c5aa1d54aaef4d1e2b77bcb681d00437d91)（2026-12-29）。早期[离线运行版本](https://github.com/Tdypositive/Cloud-OpsBench/commit/0d3e0717148e705af859a362516b52de68daa2e7)与复算口径见验收记录。本页是本分支唯一的任务清单。原始 Agent、Benchmark、官方评分器保持不变。CDEA 单组关闭 ASRS，不拦截提交。排序仅作用于新增补查。
 
 ### 下一次从这里开始
 
-1. 扩展独立开发前缀对照。按新增检查、原路径重合、未取得支持、正确轨迹额外负担分别报告，避免把补齐 B/M 当成诊断收益。
-2. 服务地址差异仍缺实际使用和请求关联。核查准入调查首次分歧与干预顺序，先排除模型波动。未恢复完整提示的部分保持未知。
-3. 评估固定输入消融的必要性。新实验另行授权。当前[两轮汇总](experiments/results/CROSSOVER119.json)只比较原始 Agent 和组合开发版。
+**先做第 1 项，只读，不调用模型。** 沿用第 119 阶段的冻结入口与开关，按[完整复盘标准](experiments/TRACE_REVIEW.md)建立对照。下列顺序按研究问题安排，不规定 Agent 必须依次查询哪些工具。
+
+1. **回执来源与不确定性（CDEA-05、04）。** 对齐“可见文案、当时状态、下一提示、模型明确引用、事后来源”五列。以第 119 阶段的 105 次非空、6 次空值、4 次缺记录为回归基线。在其他已暴露开发前缀和合成样本中匹配相同文案但不同来源的正反例，加入真实否定、超时、范围不同和独立反证。验收时列出误判、漏判及不可区分的数量。若可见输入不足以区分，保留未知，不能通过读取隐藏缓存解决。
+2. **建议到证据的完整过程（CDEA-01、03、04）。** 逐项核对 14 条建议和 2 次自动补查，分清交付、匹配、已查等价来源、未查、让行、去重、失效和仍有价值的缺口。将首次分歧早于介入、无介入、两组均对和重复查询作为对照。验收时每项有对应回执或未执行原因，未知单列。若多数遗漏实际已有替代证据，不推进通用重复提醒或强制执行。
+3. **缺口何时值得追查（CDEA-02、03、05）。** 固定当前可见事实，分别检查预期对象与实际清单、静态依赖与真实调用、不同链路与竞争解释。比较原路径、仅首个前置动作、继续完整归属核查。保留既有正确路径及失败反例。报告可比较位置、实际改变的选择、解锁动作、提前取得与独有事实、冲突消解、失去的证据和额外读取。改名、置换和删除回执后复核。若没有可区分的选择或只增加内部支持，暂停排序升级。
+4. **只验证能解释失败的单项机制（CDEA-06）。** 前三项有跨案例、可重复的证据后，再决定是否开发默认关闭的最小改动。预先写明可证伪假设、主要指标、最小有意义差异、伤害与停止条件。先用相同历史做单因素离线消融和原生入口模拟，核查真实提示差异、无关路径不变、正确诊断保护和额外成本。若主要问题在证据已送达后的理解，转向证据解释对照。若问题仅在提交，另列 ASRS 假设。没有证据则保留基线。
+5. **再决定真实验证和扩展。** 离线结果满足预设条件后，单独申请需要的固定输入或小规模完整配对。固定输入只检验局部响应。完整诊断比较原始 Agent 与冻结的 CDEA，关闭 ASRS，按案例交叉重复并评估同组波动。每批先复盘，再决定是否扩大。退化优先追查原对后错，收益接近波动不作稳定提升结论，只有额外成本时缩减干预。固定 CDEA 且验证联合入口后，才单独评价 ASRS 的边际收益。
 
 ### 暂停的 CDEA-04.1 · 保留局部比较与独立事件
 
@@ -28,12 +37,12 @@
 
 | 任务 | 代码接入情况 | 离线证据 | 真实模型证据与缺口 |
 | --- | --- | --- | --- |
-| **CDEA-01 缺口生命周期** | [v3 旁路已接入](runtime/state/cdea_lifecycle.py)，默认关闭。来源耗尽和替代需显式核验 | [专项回归 49/49，原生回放 139/139](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52248527114)，[覆盖边界](archive/CDEA_VALIDATION.md#cdea-01-验收记录) | 尚未改变排序，真实收益由 CDEA-06 验证 |
+| **CDEA-01 缺口生命周期** | [v3 旁路已接入](runtime/state/cdea_lifecycle.py)，默认关闭。来源耗尽和替代需显式核验 | [专项回归 49/49，原生回放 139/139](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52248527114)，[覆盖边界](archive/CDEA_VALIDATION.md#cdea-01-验收记录) | 119 组合已启用跟踪，未隔离其贡献 |
 | **CDEA-02 动态优先级** | [五维和 P0–P5 排序](runtime/acquisition/cdea_priority.py)已接入旁路，默认关闭，未改变建议 | [59 项测试与 139 条轨迹](https://github.com/Tdypositive/Cloud-OpsBench/actions/runs/52252633395)。多动作位置 7 次，完整绑定 0 次。[限制及补查](archive/CDEA_VALIDATION.md#cdea-02-排序对照记录) | [03.3.5 复核](archive/stages/101-150/RANKING111.md)未改变可执行选择，真实增益未测 |
-| **CDEA-03 按需补查与前置动作优先级** | [直接补查已接入](archive/CDEA_VALIDATION.md#cdea-031-原生补查验收)，默认关闭。[03.3.1 识别器](archive/stages/101-150/DEPENDENCIES108.md)只旁路记录两类依赖。 [通用选择器](runtime/acquisition/cdea.py)已有可达性与反向依赖，[依赖规划](runtime/acquisition/cdea_dependency_plan.py)有局部目标优先级。[03.3.2 已离线实现优先级继承](archive/stages/101-150/INHERITANCE109.md)，未发现可比较位置 | [03.1](archive/CDEA_VALIDATION.md#cdea-031-原生补查验收)首次补查 73 次均有目标判定变化。[103.1–2](archive/stages/101-150/EVIDENCE_REUSE103.md)验证部分前置作用。[103.3](archive/stages/101-150/FORECAST103.md)重点标记中 22/31 达到两步目标，原 v3 分类可复现标记。[03.4](archive/CDEA_VALIDATION.md#cdea-034-机制与关联证据核查)节点历史与前置取证已离线复核。[03.4.1](archive/CDEA_VALIDATION.md#cdea-0341-节点检查的生成与交付)已验证 20 次追加交付。[03.5.1–2](archive/CDEA_VALIDATION.md#cdea-0351-与-0352-动作来源和历史模型行为)已完成来源与轨迹审计。[03.5.3–5](archive/CDEA_VALIDATION.md#cdea-0353-至-0355-候选动作生成)合并覆盖 116/434，G0 为 23/434 | 尚未验证模型采纳、误伤及优先级传递收益 |
+| **CDEA-03 按需补查与前置动作优先级** | [直接补查已接入](archive/CDEA_VALIDATION.md#cdea-031-原生补查验收)，默认关闭。[03.3.1 识别器](archive/stages/101-150/DEPENDENCIES108.md)只旁路记录两类依赖。 [通用选择器](runtime/acquisition/cdea.py)已有可达性与反向依赖，[依赖规划](runtime/acquisition/cdea_dependency_plan.py)有局部目标优先级。[03.3.2 已离线实现优先级继承](archive/stages/101-150/INHERITANCE109.md)，未发现可比较位置 | [03.1](archive/CDEA_VALIDATION.md#cdea-031-原生补查验收)首次补查 73 次均有目标判定变化。[103.1–2](archive/stages/101-150/EVIDENCE_REUSE103.md)验证部分前置作用。[103.3](archive/stages/101-150/FORECAST103.md)重点标记中 22/31 达到两步目标，原 v3 分类可复现标记。[03.4](archive/CDEA_VALIDATION.md#cdea-034-机制与关联证据核查)节点历史与前置取证已离线复核。[03.4.1](archive/CDEA_VALIDATION.md#cdea-0341-节点检查的生成与交付)已验证 20 次追加交付。[03.5.1–2](archive/CDEA_VALIDATION.md#cdea-0351-与-0352-动作来源和历史模型行为)已完成来源与轨迹审计。[03.5.3–5](archive/CDEA_VALIDATION.md#cdea-0353-至-0355-候选动作生成)合并覆盖 116/434，G0 为 23/434 | [119](experiments/results/REVIEW119.md) 确认 2 次自动补查，采纳动机、误伤风险和优先级传递收益未隔离 |
 | **CDEA-04 结构化提醒** | [状态摘要](runtime/state/cdea_state_summary.py)与[检查理由](runtime/acquisition/cdea_gap_decision.py)已有独立开关，默认关闭、互斥。[延续一轮](audits/stages_100_114/carry102.py)仅回放 | [102](archive/stages/101-150/SYMPTOM_TRANSITIONS.md)改变 13/909 处输入，未改变原建议 | [101.4](archive/stages/101-150/GAP_PANEL_RESULTS.md)当步新里程碑 6/16 → 7/16，未达扩试标准。101.5 未启动，延续效果未知。[04.1](archive/CDEA_VALIDATION.md#在线状态与模型输入核查)已核对交付，独立事件增益待测 |
-| **CDEA-05 快照能力边界** | [动作准入](runtime/acquisition/cdea_actions.py)、[局部覆盖](runtime/acquisition/cdea_observed_coverage.py)及部分观测复用已有实现，尚缺通用的来源耗尽证明 | [来源审计](archive/cdea/SOURCE_REACHABILITY.md)和[103 复用](archive/stages/101-150/EVIDENCE_REUSE103.md)仅覆盖部分情形 | 尚未隔离验证误判不可达、漏查和重复查询 |
-| **CDEA-06 完整诊断增益** | [原生实验入口](runtime/native_main_experiment.py)已支持 v3 缺口跟踪和可选补查 | [117 模拟演练](archive/CDEA_VALIDATION.md#第-117-阶段-原生实验入口与回执校验)完成，[118 三组回放](archive/CDEA_VALIDATION.md#第-118-阶段-三组原生入口回放与多步取证)完成，[119 配对预检](archive/CDEA_VALIDATION.md#第-119-阶段-开发版冻结与两轮配对预检)完成 | [94](archive/stages/051-100/INTEGRATED_NATIVE.md)原始与当时 CDEA 各 3/4。[100.3](archive/stages/051-100/STATE_ONLINE_RESULTS.md)两组各 4/4，均开 CDEA。[119 两轮](archive/CDEA_VALIDATION.md#第-1192-阶段-反序复验与两轮结果) A 10/12，B 11/12，增益待核查 |
+| **CDEA-05 快照能力边界** | [动作准入](runtime/acquisition/cdea_actions.py)、[局部覆盖](runtime/acquisition/cdea_observed_coverage.py)及部分观测复用已有实现，尚缺通用的来源耗尽证明 | [来源审计](archive/cdea/SOURCE_REACHABILITY.md)和[103 复用](archive/stages/101-150/EVIDENCE_REUSE103.md)仅覆盖部分情形 | [119 回执复查](experiments/results/REVIEW119.md#回执来源复查)发现 4 次缺记录。下一项检验来源不确定性 |
+| **CDEA-06 完整诊断增益** | [原生实验入口](runtime/native_main_experiment.py)已支持 v3 缺口跟踪和可选补查 | [117 模拟演练](archive/CDEA_VALIDATION.md#第-117-阶段-原生实验入口与回执校验)完成，[118 三组回放](archive/CDEA_VALIDATION.md#第-118-阶段-三组原生入口回放与多步取证)完成，[119 配对预检](archive/CDEA_VALIDATION.md#第-119-阶段-开发版冻结与两轮配对预检)完成 | [94](archive/stages/051-100/INTEGRATED_NATIVE.md)原始与当时 CDEA 各 3/4。[100.3](archive/stages/051-100/STATE_ONLINE_RESULTS.md)两组各 4/4，均开 CDEA。[119 两轮](archive/CDEA_VALIDATION.md#第-1192-阶段-反序复验与两轮结果) A 10/12，B 11/12，[复盘](experiments/results/REVIEW119.md)未证实稳定增益 |
 | **ASRS-01 停止决策增益** | 已有[严格判定](runtime/stopping/asrs_decision.py)与[分级判定](runtime/stopping/asrs_bounded.py)。当前原生封装禁止 `evidence_guidance` 与 ASRS 同开，须先验证联合入口 | [固定草稿](archive/asrs/FROZEN_GATE_RESULTS.md)和[v4.1 判定示例](audits/stages_071_099/decision_boundary95.py)不等于联合运行 | 同一新版 CDEA 下，纠错、误拒、错误放行和额外调查均待配对验证 |
 
 ## 后续验收条件
@@ -46,6 +55,8 @@
 - **ASRS-01** 固定同一 CDEA 和首稿，先核对提交前取证路径一致，再比较严格、已有分级与 v4.1 判定。按正确与错误首稿分层，核对选择性复核、有限提交依据、过早停止和过度调查，再做完整诊断配对。正式两项主比较、等知识消融和统计口径遵循[实验协议](EXPERIMENT_PROTOCOL.md)。
 
 ## 维护与发布
+
+**每批真实模型实验的固定交付**　无论成功、中止或结果不变，先按[复盘标准](experiments/TRACE_REVIEW.md)核查全体请求与完整轨迹，再更新结论和下一项检查。只做统计写“初筛”，关键原件缺失写“部分复盘”并列出补证办法。历史发现不自动进入经验库。
 
 1. 收到“继续”时，先核对最新用户要求、分支和提交，再读本页当前任务及其关联设计、实现和结果。历史报告中的“下一步”只代表当时判断。新发现先归入对应任务，只有阻塞当前验收或研究方向明确改变时才调整顺序，并写明原因。
 2. 同一次交付中更新当前任务、对应行、证据链接和下一项可执行检查。区分已提出、旁路原型、实际接入、真实验证与独立评测。未达阈值时写清停止扩大哪项实验，并返回尚未完成的主任务。常规进度直接改本页，独立实验需冻结时再保留专门方案。
@@ -65,7 +76,7 @@
 | 2 现有领域知识审计、整合与有效性验证 | 知识来源表、验证器及提示实际加载清单、K0 适配器 | 同一知识能在四个 K 组等量提供，静态检查与正反例通过 |
 | 3 CDEA | 记录动作池、依赖、同分集合、选择原因和实际证据变化 | 改名及置换测试通过，执行上限不影响排序，能区分实际补查与仅生成建议 |
 | 4 ASRS | 停止等级映射、固定首稿正确和错误对照、复核复用记录 | 关键冲突不放行，不可达不冒充确认，正确误拒和错误放行分别可测 |
-| 5 开发配对 | 原始 Agent、KC、KCS 的端到端轨迹与负面案例 | 定位首次决策分歧，核对工具返回是否进入下一请求，保留全部失败 |
+| 5 开发配对 | 原始 Agent、KC、KCS 的端到端轨迹与负面案例 | 按[复盘标准](experiments/TRACE_REVIEW.md)逐请求核查输入输出、介入、证据流和得失，保留全部失败 |
 | 6 归因与消融 | K0、KS 及组件消融，预先登记主比较和统计方案 | 明确知识与算法贡献，五组隔离验证通过，冻结代码、配置和样本 |
 | 7 正式评测 | 独立运行、盲审、官方得分、成本、置信区间和复现索引 | 报告全部计划分母、退化案例和适用范围。若无独立样本则降级为探索性研究 |
 

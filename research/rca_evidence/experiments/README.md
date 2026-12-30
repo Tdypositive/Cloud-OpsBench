@@ -4,6 +4,10 @@
 
 左列链接到实验说明，右列链接到原始统计文件。各阶段的样本、指标与模型设置可能不同，比较前请先核对对应协议。
 
+## 真实模型实验结束后
+
+按[完整轨迹复盘标准与记录模板](TRACE_REVIEW.md)逐次核验，按批登记结论和数据入口。第 119 阶段可对照[逐请求分析与回执来源更正](results/REVIEW119.md)、[两轮汇总](results/CROSSOVER119.json)和[归档核验程序](../audits/analysis/review119.py)。新进度统一更新[研究路线](../RESEARCH_ROADMAP.md)。
+
 ## 代码使用情况
 
 [运行时调用审计](../audits/README.md#运行时调用审计) · [逐模块清单](results/runtime_inventory.csv) · [函数覆盖统计](results/runtime_usage.json)
