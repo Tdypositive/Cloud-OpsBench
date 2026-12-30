@@ -15,6 +15,7 @@ from observation_helpers import resource_type
 
 POLICY = "scoped_evidence_guidance_v2"
 ADDRESS_POLICY = "scoped_address_guidance_v3"
+PENDING_POLICY = "pending_dependency_v1"
 EMPTY = ([], "no_admissible_check")
 
 
@@ -166,9 +167,35 @@ def matches(entry, name, args, raw, error):
     )
 
 
-def advance(acquisition, history, *, address=False):
+def pending_decision(ledger, registry):
+    """Extend a fresh comparison or a quiet owner gap. Never displace an action."""
+    from pending_evidence import PendingLedger, dependency_check, owner_check
+    if not isinstance(ledger, PendingLedger):
+        raise ValueError("Pending guidance requires a pending evidence ledger")
+    rows, reason = decide(ledger, registry, address=True)
+    if reason == "no_admissible_check":
+        shared = owner_check(ledger, registry)
+        if shared:
+            wire, refs = shared
+            return proposal(ledger, registry, ("shared_binding", wire), refs)
+    if reason == "reuse" and len(rows) == 1 and "template_edge" in rows[0]:
+        choice = dependency_check(ledger, registry, rows[0])
+        offers, status = proposal(ledger, registry, choice, rows[0]["refs"])
+        if status == "offer":
+            return [dict(rows[0], **offers[0])], status
+    return rows, reason
+
+
+def _policy(address, pending):
+    if type(pending) is not bool or (pending and address is not True):
+        raise ValueError("Pending guidance requires v3 address comparison")
+    return PENDING_POLICY if pending else ADDRESS_POLICY if address else POLICY
+
+
+def advance(acquisition, history, *, address=False, pending=False):
     def planner(ledger, registry):
-        rows, reason = decide(ledger, registry, address=address)
+        rows, reason = (pending_decision(ledger, registry) if pending
+                        else decide(ledger, registry, address=address))
         if reason in ("offer", "reuse"):
             refs = set(rows[0]["refs"])
             if not refs or not refs <= usable_refs(ledger):
@@ -181,11 +208,11 @@ def advance(acquisition, history, *, address=False):
                         return EMPTY
         return rows, reason
 
-    return gap.advance(acquisition, history, policy=ADDRESS_POLICY if address else POLICY, planner=planner, repeated=repeated)
+    return gap.advance(acquisition, history, policy=_policy(address, pending), planner=planner, repeated=repeated)
 
 
-def verify(trace, ledger, records, *, address=False):
-    gap.verify(trace, ledger, records, policy=ADDRESS_POLICY if address else POLICY)
+def verify(trace, ledger, records, *, address=False, pending=False):
+    gap.verify(trace, ledger, records, policy=_policy(address, pending))
     steps = {s["step_id"]: s for s in trace["steps"] if s["action_type"] == "tool"}
     entries = {e["step"]: e for e in ledger}
     seen = []

@@ -84,7 +84,8 @@ def backend(l, host, selector, key, target, refs):
     return unique(values) if len(values) <= 1 else "ambiguous"
 
 
-def compare(l):
+def compare(l, *, require_fresh=True):
+    """Default to delivery on a contributing step. A state view can recheck all sources."""
     logs = [(j, a.get("service_name"), h)
             for tool in ("GetErrorLogs", "GetRecentLogs")
             for j, a, raw in observed(l, tool) if a.get("namespace") == l.namespace
@@ -138,7 +139,7 @@ def compare(l):
             return None
         refs.add(tr)
     actual = backend(l, host, selector, key, target, refs)
-    if actual == "ambiguous" or l.entries[-1]["step"] not in refs:
+    if actual == "ambiguous" or (require_fresh and l.entries[-1]["step"] not in refs):
         return None
     result = dict(refs=sorted(refs), lookup_failed=[caller, host], template_edge=[host, target],
                   template_port=port, service_tcp_port=next(iter(exposed)),
