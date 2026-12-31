@@ -1,0 +1,89 @@
+name: 131.1 offline receipt review
+on:
+  push:
+    branches: [research/rca-docs-2026-12-29]
+    paths: ['.github/workflows/rca-review131.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  review:
+    if: >-
+      github.repository == 'Tdypositive/Cloud-OpsBench' &&
+      github.actor_id == '150166460' && github.run_attempt == 1 &&
+      github.event.before == 'd3b71dff964a1d9884dc87969b883c2ef6ed2d39' &&
+      !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 83
+          sparse-checkout: research/rca_evidence/audits/analysis
+      - name: Verify pinned reader and sealed run 52994517899
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          echo 'ddc98c3334175ba361b57283cb50e13a59da533304b992ff44acbde7680815be  research/rca_evidence/audits/analysis/extract131.py' | sha256sum -c -
+          test "$(git rev-parse HEAD~82)" = "10dddd69c7d8d06f316029c8c424d9df91a52397"
+          echo "ACCOUNTING_COMMIT_TIMES $(git log -81 --format=%ct HEAD^ | tac | paste -sd, -)"
+          mkdir -m 700 "$RUNNER_TEMP/offline131"
+          cd "$RUNNER_TEMP/offline131"
+          gh api repos/Tdypositive/Cloud-OpsBench/actions/artifacts/18343160444/zip > source.zip
+          echo '7387e52200c79b8d03ed3fcc9e5ec756641626baa3ce32b7bedc314c823ac767  source.zip' | sha256sum -c -
+          unzip -p source.zip v2-sealed.gpg > run.gpg
+      - name: Open only this verified run in ephemeral storage
+        env:
+          PASS: ${{ secrets.RCA_TRACE_ARCHIVE_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$PASS"
+          cd "$RUNNER_TEMP/offline131"
+          gpg --batch --quiet --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 --output run.tar.gz --decrypt run.gpg 3<<<"$PASS"
+      - name: Link receipts and protect the minimal review copy with a temporary recipient certificate
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/offline131"
+          python3 -IB "$GITHUB_WORKSPACE/research/rca_evidence/audits/analysis/extract131.py" run.tar.gz review.json 2>private-errors
+          cat > reviewer.crt <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEEzCCAnugAwIBAgIUPmZlzXY/njCYMAE2wrMpi1nKM/kwDQYJKoZIhvcNAQEL
+          BQAwGTEXMBUGA1UEAwwOU3RhZ2UxMzFSZXZpZXcwHhcNMjYxMjMxMTU1NjM5WhcN
+          MjcwMTAzMTU1NjM5WjAZMRcwFQYDVQQDDA5TdGFnZTEzMVJldmlldzCCAaIwDQYJ
+          KoZIhvcNAQEBBQADggGPADCCAYoCggGBAMVTz8hUT9n55WbNTDKanmv+wzP4iS0Y
+          bn5kfjFX+Ai7BAH9w9/UUDAD3BMeg1MiM0fK8oaUj0MWxuRYpNHm1GyAjboK0Zz8
+          K0JD83vnCJ5yPUR/Unfdax7dBQLfgT3uvbxFXp6FnUyiskEENwN2bXoby3oCQbPF
+          Eo+2kJ/U3RQkBcnaLJ2FyOpslzLihhN4/QWBEgTtc5yBHk0/BIoDdU7v3z8bdhw3
+          W4U3ljSJHef+ojogOr4jMWfISPQPP9w7k6DXqM8g3xJipQ8QHsGJ34QXMXoYm8BR
+          U4Kd9dueNVqvyJJsRliSDXMVFXqm+4yEySClFMi93KUcB9G4zRpDoGMM/a9Q4vhC
+          mxRg1LXYxm4IVT4SosBA4LL1K189g70ERhDYeSw2C+bzivSb3xm4CycnjszLervf
+          XQwyIUsSQ3y7Xa3T49LbwRrmC+OuV/lYxQZzQyeaJWZFy5poY7Obu7GzEBTdPo+t
+          lAaHQlKBVBjsOd1x5SwZF7SHctlg1Cs9wwIDAQABo1MwUTAdBgNVHQ4EFgQU9yPI
+          pUWfr1nzCulNfxAm3k/2zdswHwYDVR0jBBgwFoAU9yPIpUWfr1nzCulNfxAm3k/2
+          zdswDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAXRQ3AwxHDWpS
+          gikP9LLz8WSp/dUszMIMmquA9nKtZBLScbmQucRvupSdSSXRodyEhSRDYjJj20mo
+          By+lrympfLNftCTdAjIyStTNnwXpXqENMHtDv4hx2ezSCPLmhFroEtuaCOmPBtBX
+          jkPgxkBVMnPRNf9GqrO2evAgsthFz1Rdm6qfOd+xRHTTWfQOhhOdwTxkinSmfpxd
+          q9fRLRcBzk4bs8K+XRDQTLJ8NSCMzmujlWFT1kwUOQLiuKh3hQXgDfyTgXiAyeOy
+          CavW2jkcl35nEwlV12Aloe9/Gbhj3ybJLhQq5gXy/aizVOo43LOBSXYiTHIoPxTK
+          O0QT2Ac4I7a3a3++RFCEVxupmHPKJTGC/ncW0Rzlj8CA0drNZ9zywAyeKw57znTQ
+          vv+9Ro6efPJO8JNnUeEZ1WPYax5tE5iQOFcEyM/dT4iW0bbluGYKFnV9UwtWd8H7
+          y8WSHIEqkmf08XfZT+v/gqVd7qEv3zpENlf/6Ury2G5F3p3d51u9
+          -----END CERTIFICATE-----
+          CERT
+          openssl cms -encrypt -binary -aes256 -outform DER -in review.json -out "$RUNNER_TEMP/131.cms" reviewer.crt
+      - name: Remove private working files
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/offline131"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: encrypted-review-131
+          path: ${{ runner.temp }}/131.cms
+          if-no-files-found: error
+          retention-days: 1
