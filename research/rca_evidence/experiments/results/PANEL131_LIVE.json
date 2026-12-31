@@ -1,0 +1,1020 @@
+{
+  "inputs": [
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 30,
+      "case": "boutique/admission/8",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": false,
+      "pods": 10,
+      "prefix": "7913e919eef1b1a74f421c7003eecb5390fe5cf84ecd90b1b2dee9029bd0961b",
+      "trace": "836ab551e",
+      "wide": false
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 14,
+      "case": "boutique/service/36",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": false,
+      "pods": 11,
+      "prefix": "632b9c424e361aedb583e56d330213144c6ff0e9d519f144fcb8a7139eec3e78",
+      "trace": "eb66fd82a",
+      "wide": true
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 30,
+      "case": "boutique/service/43",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": true,
+      "pods": 11,
+      "prefix": "71c0f9e6cbd208c2fec0a140d3db7ce0fa21ba92ba08c85e5186f4c4a1e43830",
+      "trace": "3d624dda5",
+      "wide": true
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 30,
+      "case": "boutique/service/6",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": false,
+      "pods": 11,
+      "prefix": "040c6eb90c386f410dc6fb2ad3f13885ab4fd601e2298a4747107e25a1950e72",
+      "trace": "9f52c2bd4",
+      "wide": true
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 14,
+      "case": "boutique/admission/6",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": true,
+      "pods": 10,
+      "prefix": "0115d6475c01a3df33e957af4cc54b51d1dbe0df3303f872f788d7b77caafb76",
+      "trace": "e98807309",
+      "wide": true
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 14,
+      "case": "boutique/service/41",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": false,
+      "pods": 11,
+      "prefix": "691d5ab970796973e5d6606040c9ef404125e985e63d6392f5f5cdfa84971d8d",
+      "trace": "f1afe71a3",
+      "wide": false
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 30,
+      "case": "boutique/admission/19",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": false,
+      "pods": 10,
+      "prefix": "81daac305d093fa9ab0c62167a453217268a2d41ac85050a33f0a7c9b2bfcce3",
+      "trace": "53e1155cf",
+      "wide": false
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 30,
+      "case": "boutique/admission/32",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": false,
+      "pods": 10,
+      "prefix": "e654ab13fdc800992030b6f8b4c4a5ea97dd4e5725efb9539a936b348b3dfe7d",
+      "trace": "188f61de7",
+      "wide": false
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 30,
+      "case": "boutique/service/30",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": false,
+      "pods": 11,
+      "prefix": "2dac53f81f8985ccc627f5d210172713ff0705dfcc5ff3a1d975c1dca7667798",
+      "trace": "75eb52aca",
+      "wide": true
+    },
+    {
+      "alerts": "3d72383ea72d6e5c4cf196b6807afbc81f99816e31e1a617b28911966e9b3497",
+      "budget_steps": 30,
+      "case": "boutique/admission/21",
+      "dependency_bundle": "6cafeb9ea9273b2977ab01463505ebb675c7e19757180b898afab2623391a6d7",
+      "packet": "80bed65f5e3c89b57c3e3cde384c2f241fefecf8a2244a2c382975388f023d49",
+      "partial": false,
+      "pods": 10,
+      "prefix": "bee6e2dd306369360988bdbdf8faba862bc462ab37bcbb99635af08ce30f3766",
+      "trace": "1f34be06e",
+      "wide": true
+    }
+  ],
+  "peak": 1647585,
+  "plan": "7915fe356069654150707b7635e5c33e52559b77fb688ecd44762fd42901894d",
+  "run": "52994517899",
+  "study": "6d53b1ef3075cbed5457c27951c0a40d95d5485f5635ba4a4a71c8d1a60cb301",
+  "summary": {
+    "cases": {
+      "boutique/admission/19": {
+        "a": {
+          "costs": {
+            "charged": 12740,
+            "completion_tokens": 948,
+            "prompt_tokens": 10996,
+            "reasoning_tokens": 796,
+            "total_tokens": 11944
+          },
+          "gain": 0,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 12494,
+            "completion_tokens": 807,
+            "prompt_tokens": 11028,
+            "reasoning_tokens": 659,
+            "total_tokens": 11835
+          },
+          "gain": 1,
+          "matched_gain": 1,
+          "matches": 1,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 1
+      },
+      "boutique/admission/21": {
+        "a": {
+          "costs": {
+            "charged": 13036,
+            "completion_tokens": 842,
+            "prompt_tokens": 11502,
+            "reasoning_tokens": 692,
+            "total_tokens": 12344
+          },
+          "gain": 0,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 13993,
+            "completion_tokens": 1309,
+            "prompt_tokens": 11534,
+            "reasoning_tokens": 1150,
+            "total_tokens": 12843
+          },
+          "gain": 2,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 2
+      },
+      "boutique/admission/32": {
+        "a": {
+          "costs": {
+            "charged": 12878,
+            "completion_tokens": 1034,
+            "prompt_tokens": 10940,
+            "reasoning_tokens": 904,
+            "total_tokens": 11974
+          },
+          "gain": 1,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 11785,
+            "completion_tokens": 481,
+            "prompt_tokens": 10972,
+            "reasoning_tokens": 332,
+            "total_tokens": 11453
+          },
+          "gain": 2,
+          "matched_gain": 2,
+          "matches": 2,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 1
+      },
+      "boutique/admission/6": {
+        "a": {
+          "costs": {
+            "charged": 15138,
+            "completion_tokens": 1877,
+            "prompt_tokens": 11546,
+            "reasoning_tokens": 1715,
+            "total_tokens": 13423
+          },
+          "gain": 1,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 12400,
+            "completion_tokens": 489,
+            "prompt_tokens": 11578,
+            "reasoning_tokens": 333,
+            "total_tokens": 12067
+          },
+          "gain": 2,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 1
+      },
+      "boutique/admission/8": {
+        "a": {
+          "costs": {
+            "charged": 12339,
+            "completion_tokens": 772,
+            "prompt_tokens": 10940,
+            "reasoning_tokens": 627,
+            "total_tokens": 11712
+          },
+          "gain": 1,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 13351,
+            "completion_tokens": 1266,
+            "prompt_tokens": 10972,
+            "reasoning_tokens": 1113,
+            "total_tokens": 12238
+          },
+          "gain": 1,
+          "matched_gain": 1,
+          "matches": 1,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 0
+      },
+      "boutique/service/30": {
+        "a": {
+          "costs": {
+            "charged": 13004,
+            "completion_tokens": 788,
+            "prompt_tokens": 11584,
+            "reasoning_tokens": 632,
+            "total_tokens": 12372
+          },
+          "gain": 2,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 13855,
+            "completion_tokens": 1188,
+            "prompt_tokens": 11616,
+            "reasoning_tokens": 1051,
+            "total_tokens": 12804
+          },
+          "gain": 1,
+          "matched_gain": 0,
+          "matches": 1,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": -1
+      },
+      "boutique/service/36": {
+        "a": {
+          "costs": {
+            "charged": 13763,
+            "completion_tokens": 1122,
+            "prompt_tokens": 11644,
+            "reasoning_tokens": 997,
+            "total_tokens": 12766
+          },
+          "gain": 1,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 13710,
+            "completion_tokens": 1098,
+            "prompt_tokens": 11676,
+            "reasoning_tokens": 936,
+            "total_tokens": 12774
+          },
+          "gain": 2,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 1
+      },
+      "boutique/service/41": {
+        "a": {
+          "costs": {
+            "charged": 13532,
+            "completion_tokens": 1385,
+            "prompt_tokens": 10910,
+            "reasoning_tokens": 1237,
+            "total_tokens": 12295
+          },
+          "gain": 0,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 12271,
+            "completion_tokens": 726,
+            "prompt_tokens": 10942,
+            "reasoning_tokens": 603,
+            "total_tokens": 11668
+          },
+          "gain": 1,
+          "matched_gain": 0,
+          "matches": 1,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 1
+      },
+      "boutique/service/43": {
+        "a": {
+          "costs": {
+            "charged": 14275,
+            "completion_tokens": 1402,
+            "prompt_tokens": 11620,
+            "reasoning_tokens": 1253,
+            "total_tokens": 13022
+          },
+          "gain": 1,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 16158,
+            "completion_tokens": 2326,
+            "prompt_tokens": 11652,
+            "reasoning_tokens": 2180,
+            "total_tokens": 13978
+          },
+          "gain": 2,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 1
+      },
+      "boutique/service/6": {
+        "a": {
+          "costs": {
+            "charged": 13324,
+            "completion_tokens": 958,
+            "prompt_tokens": 11568,
+            "reasoning_tokens": 798,
+            "total_tokens": 12526
+          },
+          "gain": 2,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 15398,
+            "completion_tokens": 1973,
+            "prompt_tokens": 11600,
+            "reasoning_tokens": 1825,
+            "total_tokens": 13573
+          },
+          "gain": 2,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 2,
+          "repeat": 0
+        },
+        "net": 0
+      }
+    },
+    "decreased": 1,
+    "family": {
+      "admission": {
+        "a": {
+          "costs": {
+            "charged": 66131,
+            "completion_tokens": 5473,
+            "prompt_tokens": 55924,
+            "reasoning_tokens": 4734,
+            "total_tokens": 61397
+          },
+          "gain": 3,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 10,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 64023,
+            "completion_tokens": 4352,
+            "prompt_tokens": 56084,
+            "reasoning_tokens": 3587,
+            "total_tokens": 60436
+          },
+          "gain": 8,
+          "matched_gain": 4,
+          "matches": 4,
+          "n": 10,
+          "repeat": 0
+        },
+        "net": 5
+      },
+      "service": {
+        "a": {
+          "costs": {
+            "charged": 67898,
+            "completion_tokens": 5655,
+            "prompt_tokens": 57326,
+            "reasoning_tokens": 4917,
+            "total_tokens": 62981
+          },
+          "gain": 6,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 10,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 71392,
+            "completion_tokens": 7311,
+            "prompt_tokens": 57486,
+            "reasoning_tokens": 6595,
+            "total_tokens": 64797
+          },
+          "gain": 8,
+          "matched_gain": 0,
+          "matches": 2,
+          "n": 10,
+          "repeat": 0
+        },
+        "net": 2
+      }
+    },
+    "increased": 7,
+    "leave_one_out_net": {
+      "boutique/admission/19": 6,
+      "boutique/admission/21": 5,
+      "boutique/admission/32": 6,
+      "boutique/admission/6": 6,
+      "boutique/admission/8": 7,
+      "boutique/service/30": 8,
+      "boutique/service/36": 6,
+      "boutique/service/41": 6,
+      "boutique/service/43": 6,
+      "boutique/service/6": 7
+    },
+    "order": {
+      "ab": {
+        "a": {
+          "costs": {
+            "charged": 65231,
+            "completion_tokens": 4664,
+            "prompt_tokens": 56625,
+            "reasoning_tokens": 3942,
+            "total_tokens": 61289
+          },
+          "gain": 2,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 10,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 68750,
+            "completion_tokens": 6341,
+            "prompt_tokens": 56785,
+            "reasoning_tokens": 5624,
+            "total_tokens": 63126
+          },
+          "gain": 7,
+          "matched_gain": 2,
+          "matches": 4,
+          "n": 10,
+          "repeat": 0
+        },
+        "net": 5
+      },
+      "ba": {
+        "a": {
+          "costs": {
+            "charged": 68798,
+            "completion_tokens": 6464,
+            "prompt_tokens": 56625,
+            "reasoning_tokens": 5709,
+            "total_tokens": 63089
+          },
+          "gain": 7,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 10,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 66665,
+            "completion_tokens": 5322,
+            "prompt_tokens": 56785,
+            "reasoning_tokens": 4558,
+            "total_tokens": 62107
+          },
+          "gain": 9,
+          "matched_gain": 2,
+          "matches": 2,
+          "n": 10,
+          "repeat": 0
+        },
+        "net": 2
+      }
+    },
+    "pairs": [
+      {
+        "a": 0,
+        "b": 1,
+        "case": "boutique/admission/8",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 1,
+        "tokens": 130
+      },
+      {
+        "a": 21,
+        "b": 20,
+        "case": "boutique/admission/8",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": -1,
+        "rep": 2,
+        "tokens": 396
+      },
+      {
+        "a": 3,
+        "b": 2,
+        "case": "boutique/service/36",
+        "changed": [
+          "reply"
+        ],
+        "delta": 0,
+        "rep": 1,
+        "tokens": -296
+      },
+      {
+        "a": 22,
+        "b": 23,
+        "case": "boutique/service/36",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 2,
+        "tokens": 304
+      },
+      {
+        "a": 4,
+        "b": 5,
+        "case": "boutique/service/43",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 1,
+        "tokens": 873
+      },
+      {
+        "a": 25,
+        "b": 24,
+        "case": "boutique/service/43",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 0,
+        "rep": 2,
+        "tokens": 83
+      },
+      {
+        "a": 7,
+        "b": 6,
+        "case": "boutique/service/6",
+        "changed": [
+          "reply"
+        ],
+        "delta": 0,
+        "rep": 1,
+        "tokens": -218
+      },
+      {
+        "a": 26,
+        "b": 27,
+        "case": "boutique/service/6",
+        "changed": [
+          "reply"
+        ],
+        "delta": 0,
+        "rep": 2,
+        "tokens": 1265
+      },
+      {
+        "a": 8,
+        "b": 9,
+        "case": "boutique/admission/6",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 1,
+        "tokens": -998
+      },
+      {
+        "a": 29,
+        "b": 28,
+        "case": "boutique/admission/6",
+        "changed": [
+          "reply"
+        ],
+        "delta": 0,
+        "rep": 2,
+        "tokens": -358
+      },
+      {
+        "a": 11,
+        "b": 10,
+        "case": "boutique/service/41",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 1,
+        "tokens": -751
+      },
+      {
+        "a": 30,
+        "b": 31,
+        "case": "boutique/service/41",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation"
+        ],
+        "delta": 0,
+        "rep": 2,
+        "tokens": 124
+      },
+      {
+        "a": 12,
+        "b": 13,
+        "case": "boutique/admission/19",
+        "changed": [
+          "reply"
+        ],
+        "delta": 0,
+        "rep": 1,
+        "tokens": 183
+      },
+      {
+        "a": 33,
+        "b": 32,
+        "case": "boutique/admission/19",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 2,
+        "tokens": -292
+      },
+      {
+        "a": 15,
+        "b": 14,
+        "case": "boutique/admission/32",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 0,
+        "rep": 1,
+        "tokens": -420
+      },
+      {
+        "a": 34,
+        "b": 35,
+        "case": "boutique/admission/32",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 2,
+        "tokens": -101
+      },
+      {
+        "a": 16,
+        "b": 17,
+        "case": "boutique/service/30",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": -1,
+        "rep": 1,
+        "tokens": -212
+      },
+      {
+        "a": 37,
+        "b": 36,
+        "case": "boutique/service/30",
+        "changed": [
+          "reply"
+        ],
+        "delta": 0,
+        "rep": 2,
+        "tokens": 644
+      },
+      {
+        "a": 19,
+        "b": 18,
+        "case": "boutique/admission/21",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 1,
+        "tokens": 230
+      },
+      {
+        "a": 38,
+        "b": 39,
+        "case": "boutique/admission/21",
+        "changed": [
+          "reply",
+          "args",
+          "normalized",
+          "observation",
+          "added"
+        ],
+        "delta": 1,
+        "rep": 2,
+        "tokens": 269
+      }
+    ],
+    "repeat_changes": {
+      "a": {
+        "gain": 5,
+        "normalized": 8,
+        "observation": 8,
+        "reply": 10
+      },
+      "b": {
+        "gain": 4,
+        "normalized": 5,
+        "observation": 5,
+        "reply": 10
+      }
+    },
+    "rounds": [
+      {
+        "a": {
+          "costs": {
+            "charged": 69048,
+            "completion_tokens": 6571,
+            "prompt_tokens": 56625,
+            "reasoning_tokens": 5852,
+            "total_tokens": 63196
+          },
+          "gain": 4,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 10,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 65927,
+            "completion_tokens": 4932,
+            "prompt_tokens": 56785,
+            "reasoning_tokens": 4210,
+            "total_tokens": 61717
+          },
+          "gain": 8,
+          "matched_gain": 2,
+          "matches": 3,
+          "n": 10,
+          "repeat": 0
+        },
+        "net": 4
+      },
+      {
+        "a": {
+          "costs": {
+            "charged": 64981,
+            "completion_tokens": 4557,
+            "prompt_tokens": 56625,
+            "reasoning_tokens": 3799,
+            "total_tokens": 61182
+          },
+          "gain": 5,
+          "matched_gain": 0,
+          "matches": 0,
+          "n": 10,
+          "repeat": 0
+        },
+        "b": {
+          "costs": {
+            "charged": 69488,
+            "completion_tokens": 6731,
+            "prompt_tokens": 56785,
+            "reasoning_tokens": 5972,
+            "total_tokens": 63516
+          },
+          "gain": 8,
+          "matched_gain": 2,
+          "matches": 3,
+          "n": 10,
+          "repeat": 0
+        },
+        "net": 3
+      }
+    ],
+    "total": {
+      "a": {
+        "costs": {
+          "charged": 134029,
+          "completion_tokens": 11128,
+          "prompt_tokens": 113250,
+          "reasoning_tokens": 9651,
+          "total_tokens": 124378
+        },
+        "gain": 9,
+        "matched_gain": 0,
+        "matches": 0,
+        "n": 20,
+        "repeat": 0
+      },
+      "b": {
+        "costs": {
+          "charged": 135415,
+          "completion_tokens": 11663,
+          "prompt_tokens": 113570,
+          "reasoning_tokens": 10182,
+          "total_tokens": 125233
+        },
+        "gain": 16,
+        "matched_gain": 4,
+        "matches": 6,
+        "n": 20,
+        "repeat": 0
+      },
+      "net": 7
+    }
+  },
+  "totals_at_close": {
+    "conservative_cap_occupancy": 1768648,
+    "historical_bound_certified": true,
+    "legacy_owned": 0,
+    "legacy_unknown": 1565272,
+    "new_debit": 1768648,
+    "open_new": 0
+  },
+  "rows": [
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/8","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":0,"initial":[],"matches":false,"next_request":null,"normalized":"35a533645d4f703f571b9ca7b6b1fdf7580c8fd1b0ac83163c03f2f0a539be5e","observation":"a5ef85045b22e141e5611203b340a2405d420b0edec538d72c5e0f79cb06c3b1","panel":0,"payload":"309a6c96f539954667c82ff24600b49fd81d2a1ff9e0fc01f6443b94e7994998","prompt":"78ef8311802f7d2da40b64bb6b3a7f379b4c3d9a968339c9d4295506cef5bd74","receipt":"371b9b3be10dfc288c1965331f7bfe1bf05cdabc6be3d483811fa23e659251d0","rep":1,"repeat":false,"reply":"bcbac17cc5e63dc24b0e3d368387944cace84a47a8d0d788dcc43c9885aba1e9","resource":"services","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"836ab551e","usage":{"cached_tokens":0,"charged":5995,"completion_tokens":298,"prompt_tokens":5470,"reasoning_tokens":227,"total_tokens":5768},"wide":false},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/8","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":1,"initial":[],"matches":true,"next_request":null,"normalized":"b370b7584a365292638898dcc7ddc4d566c2752d0b3541d8e24bce895ab032fc","observation":"171e55fd02dd31710f2ee3c012f067f72f9f74226cd997989d2aba89b1c9a9a4","panel":0,"payload":"9af98081985bddfdbb689c4cdfd0701458fe1dce98f317d67fce015fac44a772","prompt":"f167022a698b7d81a61005cd11a9c02c8aae63fdbfd70f2a5f2162f100d5672e","receipt":"79e87670730cdf7c5f0a7363876fd31070be2b0a9bacc0a5b32966446e32bfa6","rep":1,"repeat":false,"reply":"15725ef39e19f475cea88da452db7ea00854e824b177ae6e758fa855bffb7677","resource":"deployments","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"836ab551e","usage":{"cached_tokens":5120,"charged":6242,"completion_tokens":412,"prompt_tokens":5486,"reasoning_tokens":344,"total_tokens":5898},"wide":false},
+    {"added":["M2b"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/36","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":2,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"423326ab0a73867bd3a34ef0495d4a6d56f0497d05d1434ea7af2cbd812efe6a","panel":1,"payload":"f5b20d324eed81cc0c356d8baa3459d2dab08f5e2d7bbf979852e37e8474c01a","prompt":"09132a959d4b3be587cbbd9102d92e623ad3d121346e8a3d25e02c834c679757","receipt":"fafa2b3a6bb98aad04c672c4248994d8d839d3651445b018fcf11e5d58d80cf1","rep":1,"repeat":false,"reply":"dcd3a81293dfaa4ab524fc3fa699a45ce2d8a25db5bdfb57ab1871a82990cf1e","resource":"services","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"eb66fd82a","usage":{"cached_tokens":4096,"charged":6598,"completion_tokens":421,"prompt_tokens":5838,"reasoning_tokens":339,"total_tokens":6259},"wide":true},
+    {"added":["M2b"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/36","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":3,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"423326ab0a73867bd3a34ef0495d4a6d56f0497d05d1434ea7af2cbd812efe6a","panel":1,"payload":"4afb0e16b474569dbaa31b34a71866bccb91f3910faab66a5bb0e47c43878c24","prompt":"cfa33f203feb1e07a2bee5c5aab0eb13aea54fb41bbaf1f4510d94d2a28dbb76","receipt":"a3bc70d80f9410425bd7e98963d065b43e23be1a53e91d3b06eecc724f6ba5e4","rep":1,"repeat":false,"reply":"976d1a9b5e79d1503d77ec6593bacad27af1a84b58b05364594353a5baec3561","resource":"services","slot_seconds":12,"status":"observed","strict_json":true,"tool":"GetResources","trace":"eb66fd82a","usage":{"cached_tokens":5120,"charged":7224,"completion_tokens":733,"prompt_tokens":5822,"reasoning_tokens":669,"total_tokens":6555},"wide":true},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/43","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":4,"initial":[],"matches":false,"next_request":null,"normalized":"35a533645d4f703f571b9ca7b6b1fdf7580c8fd1b0ac83163c03f2f0a539be5e","observation":"13e1789a2170b3f4786ec850e988e818775e4733666ea319f287e4328da93d91","panel":2,"payload":"d2ace661c0f4b2da5c3a83b9b92f34e87c5f21053f0facf39ff87deea411d4f0","prompt":"be838c4a9ac60fe81375022deb5b4bc158b20b621f633c12709458ae07e30228","receipt":"5926794cf57b7960900524d37a9250af29af659bba316ad7d75ea08d63f0ee48","rep":1,"repeat":false,"reply":"1fecbd6a4e1ec0b99ef4c3984df94162936d41dd7ec96f550889cc60f87a1d84","resource":"services","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"3d624dda5","usage":{"cached_tokens":4096,"charged":6745,"completion_tokens":502,"prompt_tokens":5810,"reasoning_tokens":433,"total_tokens":6312},"wide":false},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b84cc84fa89ed15b309fcc6af2728be4ef7a902ac87f32f45f8e4d48ef08231f","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/43","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":5,"initial":[],"matches":false,"next_request":null,"normalized":"d5437f3275d319507a24b53a6ed23cf708958a69d726f3c57e7fcefbd4e705c2","observation":"59156ddff7847b789b88747a05c777a429f1389f50b303396b53f24e85749a25","panel":2,"payload":"1d2ae98d58bd5d141d75f1a19778d27ccc4846e09bed0efe137a5dedb6ed9cd6","prompt":"18528139e36f656534487b6ece3a5b8f7d358ccaac9bfeb3ce2de46372ab1fed","receipt":"b5b0c6a20f4d1ab5205d465a826cd80a02f7aa8c9cdffb9d6ee4d637c46b6de6","rep":1,"repeat":false,"reply":"45e5e6ab657b1db5d6e137ddf28e12b5e68fe6a2bf02d20320b4014206f8c543","resource":"endpoints","slot_seconds":19,"status":"observed","strict_json":true,"tool":"GetResources","trace":"3d624dda5","usage":{"cached_tokens":5120,"charged":8476,"completion_tokens":1359,"prompt_tokens":5826,"reasoning_tokens":1291,"total_tokens":7185},"wide":false},
+    {"added":["M4"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/6","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":6,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"e99a13819dbc65f7570fbd07cbf9608bc1c67d4d43173529f55e5c80243273aa","panel":3,"payload":"6cf49c48dceb15661d2bcf4d1fa98323c071d5e8ced348a2d8cee47460c5635c","prompt":"b7dfef4d52430bddc3894e45a7623b6f31805b2c898d69bb234b940de0c84181","receipt":"2e22da5ec077354af000faa367f2b3a19967b4c1d5ff684f0d8df953f9fb1592","rep":1,"repeat":false,"reply":"366d644ac1a9bf92d6e930ebf7097c63db5f554401df8c5c93ceaed04544f2ce","resource":"services","slot_seconds":8,"status":"observed","strict_json":false,"tool":"GetResources","trace":"9f52c2bd4","usage":{"cached_tokens":4096,"charged":6556,"completion_tokens":420,"prompt_tokens":5800,"reasoning_tokens":336,"total_tokens":6220},"wide":true},
+    {"added":["M4"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/6","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":7,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"e99a13819dbc65f7570fbd07cbf9608bc1c67d4d43173529f55e5c80243273aa","panel":3,"payload":"9d617c18ab8cedecb2d241c971a017ecdd7255d5a6a6d044112d6d2cbafd9da4","prompt":"7e2b6b53134e4b501e982309ce6c5438115fe00a5a0485b6569c1e2554ba218f","receipt":"813e59e6f2782f659b4e08d5a0b2b585dd49602630ef91b061519ebd549533c7","rep":1,"repeat":false,"reply":"8c9d8f423cdc6774c933339461007fee4f07202f5b01efbbc71ee876da97563a","resource":"services","slot_seconds":11,"status":"observed","strict_json":true,"tool":"GetResources","trace":"9f52c2bd4","usage":{"cached_tokens":5120,"charged":7007,"completion_tokens":654,"prompt_tokens":5784,"reasoning_tokens":569,"total_tokens":6438},"wide":true},
+    {"added":[],"after":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"a20f8548f4c45c695b2e6cefdb553556e9fdbfbed579006ec20ef6fe6e432efd","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/6","effect":"no_snapshot","finish":"stop","index":8,"initial":[],"matches":false,"next_request":null,"normalized":"ca675db6fe8c7ddd87f9066063284585d4573b9114171a82edda5c4efbda4fab","observation":null,"panel":4,"payload":"06f172c84bfeb9dec23bd0e9f31dc1407a12cb9eee6017cae7bc8f4e9114ca0c","prompt":"327ebfe57cab1c9ef86859caec085e87106561831732772cf5fca71cd13165cc","receipt":"12de3b6679a103390b6937645944cc28619e410e2e4a8a3d97f061b2ed79d66e","rep":1,"repeat":false,"reply":"23c02507fce9955a4f3b4e8631e7731640dbf85dc64613dcaa0d57d6b514d748","resource":null,"slot_seconds":18,"status":"internal","strict_json":true,"tool":"SelectSymptom","trace":"e98807309","usage":{"cached_tokens":4096,"charged":8177,"completion_tokens":1238,"prompt_tokens":5773,"reasoning_tokens":1166,"total_tokens":7011},"wide":false},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"78f25e99e6505c71398ff2bd86f339806e72d9fae5d93d1dd08219886a26b63f","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/6","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":9,"initial":[],"matches":false,"next_request":null,"normalized":"c11764a087f3848831a4f2bdfce0c66bcc73b19f18b5dc32af55e1631d699909","observation":"9c40674845965d4c9c29e48d8bc4da884c49b60ecf2b300f421a5b7356ffc407","panel":4,"payload":"0a3b19b7e8cd56905480498176ba14906e317e372b13c2865d35665cd2fd0a59","prompt":"b2fd4b7df23012bc3e519b2fcc21e002e62c0e669c7b6fa01ab2f317c4ab666e","receipt":"69071940fe6e90832e2539dcdd9050fb8406e2279c8a6e5f689023e4d7eb58ef","rep":1,"repeat":false,"reply":"468cdd03349522c9612629b78074244ca6eb632a0297bb442faf486981acc86e","resource":"deployments","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"e98807309","usage":{"cached_tokens":5120,"charged":6160,"completion_tokens":224,"prompt_tokens":5789,"reasoning_tokens":147,"total_tokens":6013},"wide":true},
+    {"added":["M2c"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"78f25e99e6505c71398ff2bd86f339806e72d9fae5d93d1dd08219886a26b63f","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/41","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":10,"initial":[],"matches":false,"next_request":null,"normalized":"c11764a087f3848831a4f2bdfce0c66bcc73b19f18b5dc32af55e1631d699909","observation":"24a21913b523c0022ea2e4f6edbf91de9840993c2d9c039619dcc370e19ac555","panel":5,"payload":"c1f0bbe1c3a57dd625f4a7f6dad200adc32720edcf153fc2ce7114ad63b15684","prompt":"d2ca1b7aec4c33dd338ba2a29b9193b42b9d7ad80337d709e8b71259e6cf1175","receipt":"774ed228e101f932c96e14866bda6ea1916c873a2a1db24de6bf71149531bb6a","rep":1,"repeat":false,"reply":"0a3048055c85d7659721f1d928b9cb7f1ed97dbf3632e8bf27d70b859893e8dd","resource":"deployments","slot_seconds":6,"status":"observed","strict_json":true,"tool":"GetResources","trace":"f1afe71a3","usage":{"cached_tokens":4096,"charged":5961,"completion_tokens":276,"prompt_tokens":5471,"reasoning_tokens":214,"total_tokens":5747},"wide":true},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/41","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":11,"initial":[],"matches":false,"next_request":null,"normalized":"35a533645d4f703f571b9ca7b6b1fdf7580c8fd1b0ac83163c03f2f0a539be5e","observation":"93c1a3fe068811f04b6cbfdd9d542414c8838e3db948d5a90dcf7c2fdae3bd37","panel":5,"payload":"4d0a72e8bddbd56f3c7060f0fd59fba87f2d669bdce2e4ad1cb0fa3ffe86f708","prompt":"cdd259ca35f6bd56f1fcc97bafae3a3393dabb8e8cf6500acb47274e8424ff21","receipt":"b8f94bc6c92c04da699f67884ce4797db5f9bbe34e3ce0f10fb5f17d55bffa0b","rep":1,"repeat":false,"reply":"c92e5aea6a75f6e38d0e1ae41e711601088587bb00a4298b0a986422603ea502","resource":"services","slot_seconds":14,"status":"observed","strict_json":true,"tool":"GetResources","trace":"f1afe71a3","usage":{"cached_tokens":5120,"charged":7464,"completion_tokens":1043,"prompt_tokens":5455,"reasoning_tokens":966,"total_tokens":6498},"wide":false},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/19","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":12,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"ded09e46ab19e5bce93790a2988f993189e6b6aab18c522f7748d89d2e0f53f7","panel":6,"payload":"6771e174b916d4bc9f978ae952a836c7b5ee593a5407b0d5b6d58eb3fcbf59b8","prompt":"1870f01dbedf3b5961a14dff6fa2e49337d154cdc3cad3771fd09c58f671f512","receipt":"b51c893ca9a8b5e4a4ade419346f9cc432b7ae209e4f24db861817aea5bbb2e2","rep":1,"repeat":false,"reply":"0731b9bba6ffe46b4c0cb78f52da2f733ad0fd051c2d3c83f14186150bb906ca","resource":"services","slot_seconds":7,"status":"observed","strict_json":true,"tool":"GetResources","trace":"53e1155cf","usage":{"cached_tokens":4096,"charged":6161,"completion_tokens":370,"prompt_tokens":5498,"reasoning_tokens":293,"total_tokens":5868},"wide":true},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/19","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":13,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"ded09e46ab19e5bce93790a2988f993189e6b6aab18c522f7748d89d2e0f53f7","panel":6,"payload":"eca9641c912b42d24457312666f42ca727cddfdec58bc680b938e35a41fe72d7","prompt":"dbd5491109b04de98cbef8ea87429ada931e485b0f2acf6ae517d6348433335a","receipt":"7d25948b55078d798574b2914c3285e3de443ea53b830e9234c8f9c16a7d0957","rep":1,"repeat":false,"reply":"1701da015f49d48d08010847af73fd01dcdd7f0009b830ecab0bfc28b5c11a7e","resource":"services","slot_seconds":10,"status":"observed","strict_json":true,"tool":"GetResources","trace":"53e1155cf","usage":{"cached_tokens":5120,"charged":6514,"completion_tokens":537,"prompt_tokens":5514,"reasoning_tokens":463,"total_tokens":6051},"wide":true},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/32","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":14,"initial":[],"matches":true,"next_request":null,"normalized":"b370b7584a365292638898dcc7ddc4d566c2752d0b3541d8e24bce895ab032fc","observation":"473114591baf2e5eaff6a736c78dcba65649885301aa7fa4bb8c60edcf449ef6","panel":7,"payload":"789edec9a6beb65b9e25c65b6f7086d96e4223e1c53491b00cb738dbe544c905","prompt":"85b1492b0ef9acde9fe53e428860e511aa930a175f954ce68b7ca6bd6530506d","receipt":"8663b27f0f1a6e61a3bfbab3628f2d202586081756588bc7819ad05627a7d676","rep":1,"repeat":false,"reply":"a8650cec29b252d6bf0c9c3f77bf8c45defd6202d1debfa73472d3a7cb941a59","resource":"deployments","slot_seconds":7,"status":"observed","strict_json":true,"tool":"GetResources","trace":"188f61de7","usage":{"cached_tokens":4096,"charged":5942,"completion_tokens":266,"prompt_tokens":5486,"reasoning_tokens":190,"total_tokens":5752},"wide":false},
+    {"added":["M0"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/32","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":15,"initial":[],"matches":false,"next_request":null,"normalized":"5fef6bf86312b4c228b7988d3f3c82f888f90a17c28faa04634828445e27ecda","observation":"b10b6a94208e5e8201018eee5455fc630489fc11d2d5e1cd71c42ee6efd84e19","panel":7,"payload":"c95e21cf2a3fc0f755b906ae703c9eeacfadf799980629d1dff45939078e74be","prompt":"cc18327825b853d6c8e68e4a762cc90ee8445ea77c4db8c9d2a2f5afe7cd7803","receipt":"05c9424339182fe9357cacf694dcff9483f84f4e5cbf2822621d4c5ac8056906","rep":1,"repeat":false,"reply":"ca85ebeb6b19e8e49a964762604d2b28e0287c7eb32b618811968b9eeb5025e8","resource":null,"slot_seconds":12,"status":"observed","strict_json":true,"tool":"GetErrorLogs","trace":"188f61de7","usage":{"cached_tokens":5120,"charged":6818,"completion_tokens":702,"prompt_tokens":5470,"reasoning_tokens":646,"total_tokens":6172},"wide":false},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/30","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":16,"initial":[],"matches":false,"next_request":null,"normalized":"5fef6bf86312b4c228b7988d3f3c82f888f90a17c28faa04634828445e27ecda","observation":"6fde45faa816c067ced8beab78cc94a316dcdd922159f49d4ecacb651669bd6f","panel":8,"payload":"39e95c59a16c28ed2791e1a8df1095dd29bd220f78bf6116f1b928c55aef105f","prompt":"8dfd5ea945507a45bf4c4f4587f97bf49ca8991e91087115fc545a8a0b6f3448","receipt":"a9c3a53c3f1fb8ec63eb1f302481759e2ff4f91e27de33e3cf052d41039b0a61","rep":1,"repeat":false,"reply":"4b81b2d1e0d998a8ea4d55687da0199584c409c5e5d3dcda8a36a9f5e27188e1","resource":null,"slot_seconds":12,"status":"observed","strict_json":true,"tool":"GetErrorLogs","trace":"75eb52aca","usage":{"cached_tokens":4096,"charged":6795,"completion_tokens":539,"prompt_tokens":5792,"reasoning_tokens":464,"total_tokens":6331},"wide":false},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/30","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":17,"initial":[],"matches":true,"next_request":null,"normalized":"b370b7584a365292638898dcc7ddc4d566c2752d0b3541d8e24bce895ab032fc","observation":"d1e598d4e17970aca8799bbd37c7926ec2d380856dcd4da36cf682f8a6070bc5","panel":8,"payload":"bfbc386a8f0210fef88b4233b2ecd666c79c54cacb46a236a4beb25b3bc8686b","prompt":"9a1a124b21bd33a4b5481272bb3994a5547c928daa49ac6823c639b6e4a99ed3","receipt":"a3246dd5979dbb94b0f8f597cad35322450e00101487a57ed1051e335a15466d","rep":1,"repeat":false,"reply":"a9161ea58ca413d9ec723d1f1fccc3d437b0739e4e1be8583b1961b44479f95a","resource":"deployments","slot_seconds":7,"status":"observed","strict_json":true,"tool":"GetResources","trace":"75eb52aca","usage":{"cached_tokens":5120,"charged":6368,"completion_tokens":311,"prompt_tokens":5808,"reasoning_tokens":249,"total_tokens":6119},"wide":false},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"78f25e99e6505c71398ff2bd86f339806e72d9fae5d93d1dd08219886a26b63f","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/21","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":18,"initial":[],"matches":false,"next_request":null,"normalized":"c11764a087f3848831a4f2bdfce0c66bcc73b19f18b5dc32af55e1631d699909","observation":"95a79373c3a69c9a1b554a18ca9376f8fc34e02d26f81505c9c0c802092b3a44","panel":9,"payload":"e014aae5cc9d234fe13109b44b492e56979d7a6c6048f67f01d2619af6a531ce","prompt":"dd9f80cc1edd30b12d90e638e26900f33098b3a6e75e55f649add06e3768d8d6","receipt":"de9b5a37a9c2de34cca2be1c388224548fbfb4eb7e124d8f7ca08afe3459e710","rep":1,"repeat":false,"reply":"168a039ca61d7ee026bf30067f469491224c90b0f0d4c6662cce297798df0349","resource":"deployments","slot_seconds":12,"status":"observed","strict_json":true,"tool":"GetResources","trace":"1f34be06e","usage":{"cached_tokens":4096,"charged":7110,"completion_tokens":706,"prompt_tokens":5767,"reasoning_tokens":637,"total_tokens":6473},"wide":true},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"bf2b904172e645ef277e9ff4d7c1a85a25edef94eea5f94b79e9bfeffb1b241a","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/21","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":19,"initial":[],"matches":false,"next_request":null,"normalized":"d803a79bd1029055d788582c4a9368a950842fd7dc2d2d4a009bf70b3f7b9813","observation":"93372614af26ac914a4e4fd360b67ce7947df7d326edf9580adab3695cdd75b0","panel":9,"payload":"fab80beede1645dda15d017c47e14e3973577049b9817f02c1ef011bc41fb196","prompt":"e4abcbb2417d322987dd51356e2b307a6080fdea8b3e6ff7c712423125f390fc","receipt":"376ff5e2a6323b71fb91e5882074addaf2786743337ff820b4e09c967b14eda7","rep":1,"repeat":false,"reply":"fe0cf12201f60cd303dfcd00436b17351c3d5db5310ba066ba06196f632d258e","resource":"service","slot_seconds":10,"status":"observed","strict_json":true,"tool":"DescribeResource","trace":"1f34be06e","usage":{"cached_tokens":5120,"charged":6662,"completion_tokens":492,"prompt_tokens":5751,"reasoning_tokens":419,"total_tokens":6243},"wide":false},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/8","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":20,"initial":[],"matches":false,"next_request":null,"normalized":"35a533645d4f703f571b9ca7b6b1fdf7580c8fd1b0ac83163c03f2f0a539be5e","observation":"a5ef85045b22e141e5611203b340a2405d420b0edec538d72c5e0f79cb06c3b1","panel":0,"payload":"6846c51b3e00276b925dfdc9d92a9eacbe1b593a8622e2eb89d6d835332816a1","prompt":"f167022a698b7d81a61005cd11a9c02c8aae63fdbfd70f2a5f2162f100d5672e","receipt":"8d69e54b540810616c72239b6b88d70ba4613a8c633319ef877df02a755e697a","rep":2,"repeat":false,"reply":"b28a483189b0324a0b9e757cf426a7962c4c1883cc830f6e6c537bf57add5ca8","resource":"services","slot_seconds":13,"status":"observed","strict_json":true,"tool":"GetResources","trace":"836ab551e","usage":{"cached_tokens":5120,"charged":7109,"completion_tokens":854,"prompt_tokens":5486,"reasoning_tokens":769,"total_tokens":6340},"wide":false},
+    {"added":["M0"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/8","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":21,"initial":[],"matches":false,"next_request":null,"normalized":"5fef6bf86312b4c228b7988d3f3c82f888f90a17c28faa04634828445e27ecda","observation":"27f05a7b0f9b53f0bb03538c24d6b0ad6f17f48606c96bc7052219395d29df1b","panel":0,"payload":"9eca4b657577dcb235b096423de7f97bcd705a462c5ae799939aff23320b0645","prompt":"78ef8311802f7d2da40b64bb6b3a7f379b4c3d9a968339c9d4295506cef5bd74","receipt":"d69b0a9cef717f2b3573cd9ab160fb151d412c8e7a06660a3dbd6fe49e27f6a1","rep":2,"repeat":false,"reply":"d6c4d2994ee42dfdd0bfc87e931bd4f03ccd9911155b9614356ba26a1d1ccd0d","resource":null,"slot_seconds":9,"status":"observed","strict_json":true,"tool":"GetErrorLogs","trace":"836ab551e","usage":{"cached_tokens":5120,"charged":6344,"completion_tokens":474,"prompt_tokens":5470,"reasoning_tokens":400,"total_tokens":5944},"wide":false},
+    {"added":[],"after":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"e2afa22d030817c1ffe43e184044b490c8e33dbc2e3d5711c8fe450d89220569","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/36","effect":"no_snapshot","finish":"stop","index":22,"initial":[],"matches":false,"next_request":null,"normalized":"04271a1bf023f66089836dad3d07179b1f8028e9239b34354d9e4b86c58516d0","observation":null,"panel":1,"payload":"b36d00431773a9a1739dd82256082d6da8213f62d1db828a779166081be5177c","prompt":"cfa33f203feb1e07a2bee5c5aab0eb13aea54fb41bbaf1f4510d94d2a28dbb76","receipt":"f4868d65000708ad864cd69fc0e5bbf0f8152b5eebf3409c6ef6afd89dde4585","rep":2,"repeat":false,"reply":"3ff49d0ea5b1497f5b24e8016fd057a4217f355c6e525690733901eacc591d51","resource":null,"slot_seconds":10,"status":"internal","strict_json":true,"tool":"SelectSymptom","trace":"eb66fd82a","usage":{"cached_tokens":5120,"charged":6539,"completion_tokens":389,"prompt_tokens":5822,"reasoning_tokens":328,"total_tokens":6211},"wide":false},
+    {"added":["M2b"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/36","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":23,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"423326ab0a73867bd3a34ef0495d4a6d56f0497d05d1434ea7af2cbd812efe6a","panel":1,"payload":"2cc91f23a8ef34654f5056f4a19a4ef581a12e1e8892855d1287f88690b45bdc","prompt":"09132a959d4b3be587cbbd9102d92e623ad3d121346e8a3d25e02c834c679757","receipt":"b0bdf072630901eefd49a5c09e32507a16ce64dce1c4516b09f62867dfac4492","rep":2,"repeat":false,"reply":"3e92a56dc1943aefdf7d6db89eb817410ddb111ff0bb7e68203263cd521f86ef","resource":"services","slot_seconds":12,"status":"observed","strict_json":true,"tool":"GetResources","trace":"eb66fd82a","usage":{"cached_tokens":5120,"charged":7112,"completion_tokens":677,"prompt_tokens":5838,"reasoning_tokens":597,"total_tokens":6515},"wide":true},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/43","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":24,"initial":[],"matches":false,"next_request":null,"normalized":"5fef6bf86312b4c228b7988d3f3c82f888f90a17c28faa04634828445e27ecda","observation":"4b2d86c4297ab34ff802ec5dc6c648a1f72c100dff8bcccd188219ed417ad46d","panel":2,"payload":"2eb8fd665a8ee2c99a26ea287440f9a0822245a6933f4353ecf462fa04f5d441","prompt":"18528139e36f656534487b6ece3a5b8f7d358ccaac9bfeb3ce2de46372ab1fed","receipt":"b3b10a8fb042f888f1593aeaf2b61db4ec0a5be279bef512f8ddf92867362d88","rep":2,"repeat":false,"reply":"f20852f81befe4ddbf262113ad68c7c49d34d06bba0c5fdee94950b580872313","resource":null,"slot_seconds":19,"status":"observed","strict_json":true,"tool":"GetErrorLogs","trace":"3d624dda5","usage":{"cached_tokens":5760,"charged":7682,"completion_tokens":967,"prompt_tokens":5826,"reasoning_tokens":889,"total_tokens":6793},"wide":false},
+    {"added":["M2b"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/43","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":25,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"5cf78a69ad36e0beced83e3d595555bf87c3be9d7ba8da3015dc91f74fee2e4a","panel":2,"payload":"1c0b2dc180bafe198158a323c251bf399aef52d83a6cd557c9d809e957c34953","prompt":"be838c4a9ac60fe81375022deb5b4bc158b20b621f633c12709458ae07e30228","receipt":"0f42f866e03eac85c80d400a597d1de90269c7129894b52a9e577194937bd9e1","rep":2,"repeat":false,"reply":"a7599b314a0619728003662649ff866872afb68e067025a8f63e459db0669034","resource":"services","slot_seconds":14,"status":"observed","strict_json":true,"tool":"GetResources","trace":"3d624dda5","usage":{"cached_tokens":5120,"charged":7530,"completion_tokens":900,"prompt_tokens":5810,"reasoning_tokens":820,"total_tokens":6710},"wide":true},
+    {"added":["M4"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/6","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":26,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"e99a13819dbc65f7570fbd07cbf9608bc1c67d4d43173529f55e5c80243273aa","panel":3,"payload":"e4f2af78160a3c46c77b4a2786f13a4e732c91182209f73e91d761074cc235b7","prompt":"7e2b6b53134e4b501e982309ce6c5438115fe00a5a0485b6569c1e2554ba218f","receipt":"0c40815939afe969591c37b77622cbebe5b6cf0ec9cd8e0fc29d5cb2bccbcda4","rep":2,"repeat":false,"reply":"402d6db94ef858b44996ae34e8dcdd2580e7cf8fee1ca6c546a258f3e37ebfbe","resource":"services","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"9f52c2bd4","usage":{"cached_tokens":5760,"charged":6317,"completion_tokens":304,"prompt_tokens":5784,"reasoning_tokens":229,"total_tokens":6088},"wide":true},
+    {"added":["M4"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/6","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":27,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"e99a13819dbc65f7570fbd07cbf9608bc1c67d4d43173529f55e5c80243273aa","panel":3,"payload":"1d4615babd46066c0711c6589e05ccf95475debd4a47a770f886a85366e382fe","prompt":"b7dfef4d52430bddc3894e45a7623b6f31805b2c898d69bb234b940de0c84181","receipt":"edb3d7cb7af11cac662c67b5fd59d648f7394bd9391d206911fabe07f184f491","rep":2,"repeat":false,"reply":"1cc24f37c991652a3d034b927fafedaa43e93c35319911b3a095e9a977476681","resource":"services","slot_seconds":21,"status":"observed","strict_json":true,"tool":"GetResources","trace":"9f52c2bd4","usage":{"cached_tokens":5120,"charged":8842,"completion_tokens":1553,"prompt_tokens":5800,"reasoning_tokens":1489,"total_tokens":7353},"wide":true},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"78f25e99e6505c71398ff2bd86f339806e72d9fae5d93d1dd08219886a26b63f","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/6","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":28,"initial":[],"matches":false,"next_request":null,"normalized":"c11764a087f3848831a4f2bdfce0c66bcc73b19f18b5dc32af55e1631d699909","observation":"9c40674845965d4c9c29e48d8bc4da884c49b60ecf2b300f421a5b7356ffc407","panel":4,"payload":"f4eb9769a7025913577200adf7ae01adf0a56cc0b37f6dd09880335c9475fcf1","prompt":"b2fd4b7df23012bc3e519b2fcc21e002e62c0e669c7b6fa01ab2f317c4ab666e","receipt":"b2c40da0367dd24d6eb94979f4302da1029ed437bb79c865d99f10e5e71ace0b","rep":2,"repeat":false,"reply":"1040e309a1c9021f0a9dff88f12916c80b18ed57c92d3665a374e4cd1a29b983","resource":"deployments","slot_seconds":7,"status":"observed","strict_json":true,"tool":"GetResources","trace":"e98807309","usage":{"cached_tokens":5120,"charged":6240,"completion_tokens":265,"prompt_tokens":5789,"reasoning_tokens":186,"total_tokens":6054},"wide":true},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"78f25e99e6505c71398ff2bd86f339806e72d9fae5d93d1dd08219886a26b63f","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/6","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":29,"initial":[],"matches":false,"next_request":null,"normalized":"c11764a087f3848831a4f2bdfce0c66bcc73b19f18b5dc32af55e1631d699909","observation":"9c40674845965d4c9c29e48d8bc4da884c49b60ecf2b300f421a5b7356ffc407","panel":4,"payload":"e2a7e3313a1914be45e894c391eadf4b74d760fab715e30ae9d8e0b97d151cf8","prompt":"327ebfe57cab1c9ef86859caec085e87106561831732772cf5fca71cd13165cc","receipt":"eb86a75fee15111db5ea9c969cbf8c2e37ca7002cda22bbc2f1675939ab48277","rep":2,"repeat":false,"reply":"c0fe8924bb63d5f5031e5e0920a5841d41904e80935b06b58532299615eed0e9","resource":"deployments","slot_seconds":11,"status":"observed","strict_json":true,"tool":"GetResources","trace":"e98807309","usage":{"cached_tokens":5120,"charged":6961,"completion_tokens":639,"prompt_tokens":5773,"reasoning_tokens":549,"total_tokens":6412},"wide":true},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/41","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":30,"initial":[],"matches":false,"next_request":null,"normalized":"35a533645d4f703f571b9ca7b6b1fdf7580c8fd1b0ac83163c03f2f0a539be5e","observation":"93c1a3fe068811f04b6cbfdd9d542414c8838e3db948d5a90dcf7c2fdae3bd37","panel":5,"payload":"c3cfe61e984ca7e0d8d2c95c00e0d8ca6c7de547d432c695b3e064ad6bf34c4d","prompt":"cdd259ca35f6bd56f1fcc97bafae3a3393dabb8e8cf6500acb47274e8424ff21","receipt":"f7ca0f8f79bf4f25831396d7bc55833c88a4ef09c191085c740875215e2724c9","rep":2,"repeat":false,"reply":"1b8f3f45e809ab94c7f5585287990ce61575152db38c6cfbac6349b8e51fa40c","resource":"services","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"f1afe71a3","usage":{"cached_tokens":5120,"charged":6068,"completion_tokens":342,"prompt_tokens":5455,"reasoning_tokens":271,"total_tokens":5797},"wide":false},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/41","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":31,"initial":[],"matches":true,"next_request":null,"normalized":"b370b7584a365292638898dcc7ddc4d566c2752d0b3541d8e24bce895ab032fc","observation":"9681c23ece8d6827c36a7ecdbece194e27b73c980f5abdfe078269289ab8eb5a","panel":5,"payload":"4135972a995f8c918c882aab904b03c8b873cd5a6550319c40edf1e7bae366a4","prompt":"d2ca1b7aec4c33dd338ba2a29b9193b42b9d7ad80337d709e8b71259e6cf1175","receipt":"ef7ae23285fe0b75c7e433d08432850962d00a79e04e2322711849d070006ebd","rep":2,"repeat":false,"reply":"718b7143644508a13a71987924e53a4310dea2421d56c9aa11ecd37a6a9799ec","resource":"deployments","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"f1afe71a3","usage":{"cached_tokens":5120,"charged":6310,"completion_tokens":450,"prompt_tokens":5471,"reasoning_tokens":389,"total_tokens":5921},"wide":false},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/19","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":32,"initial":[],"matches":true,"next_request":null,"normalized":"b370b7584a365292638898dcc7ddc4d566c2752d0b3541d8e24bce895ab032fc","observation":"8b195be3146a5b445d663af7359e3e04fb59d1edd7b0081d35e9ea9f8773985e","panel":6,"payload":"a555fab80919305fb3efddd2f66bd128cd2fcc99a3ff09eb3c1073f9544e14e1","prompt":"dbd5491109b04de98cbef8ea87429ada931e485b0f2acf6ae517d6348433335a","receipt":"7bac1129cad903fbcbe0a4ae38b6b2b319c78c4db784b616632b08c30ecc4dda","rep":2,"repeat":false,"reply":"194f804dd791670a74ac23f5b0b46da2a65b728b228a21e0417976cd0d27f1b8","resource":"deployments","slot_seconds":7,"status":"observed","strict_json":true,"tool":"GetResources","trace":"53e1155cf","usage":{"cached_tokens":5120,"charged":5980,"completion_tokens":270,"prompt_tokens":5514,"reasoning_tokens":196,"total_tokens":5784},"wide":false},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/19","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":33,"initial":[],"matches":false,"next_request":null,"normalized":"35a533645d4f703f571b9ca7b6b1fdf7580c8fd1b0ac83163c03f2f0a539be5e","observation":"167c040f9f8b49619cae65c22856e454aae83fcb8e83b3bb410741fc568bd662","panel":6,"payload":"7841b79a4730b61961b6be9b881ce0f256e5e2eae0100a203aa13892f6d43caa","prompt":"1870f01dbedf3b5961a14dff6fa2e49337d154cdc3cad3771fd09c58f671f512","receipt":"0529e4c569171de4f2faebdab9ddb4325cd6c648ef2eb62e657def394e730d3d","rep":2,"repeat":false,"reply":"64f4e0c05cada10fd7f07221efb88153a33cd30d48e5b6f2da8cca091cc4c248","resource":"services","slot_seconds":11,"status":"observed","strict_json":true,"tool":"GetResources","trace":"53e1155cf","usage":{"cached_tokens":5120,"charged":6579,"completion_tokens":578,"prompt_tokens":5498,"reasoning_tokens":503,"total_tokens":6076},"wide":false},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/32","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":34,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"789cb60a385369ac4e41f9d734f3909d78b1e7ec6366dfdf57e4ef743a6b458a","panel":7,"payload":"f0705e9af62ddfc633f06d085cbe43f15c8cf8ffc7705818ba4587904cdba823","prompt":"cc18327825b853d6c8e68e4a762cc90ee8445ea77c4db8c9d2a2f5afe7cd7803","receipt":"5a720e49ce166810e4c37b21649fc2a4125bf928919d0ee6e2d7945fa2dd4836","rep":2,"repeat":false,"reply":"360490d9afea873324b4a01a4acc7fed609b4a9e98172a5079f9713fff21d23e","resource":"services","slot_seconds":8,"status":"observed","strict_json":true,"tool":"GetResources","trace":"188f61de7","usage":{"cached_tokens":5376,"charged":6060,"completion_tokens":332,"prompt_tokens":5470,"reasoning_tokens":258,"total_tokens":5802},"wide":true},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/32","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":35,"initial":[],"matches":true,"next_request":null,"normalized":"b370b7584a365292638898dcc7ddc4d566c2752d0b3541d8e24bce895ab032fc","observation":"473114591baf2e5eaff6a736c78dcba65649885301aa7fa4bb8c60edcf449ef6","panel":7,"payload":"1b4fd9f2328faa76fd02a80129095b19685057adcf802e05e797d3a0f5ff7bc6","prompt":"85b1492b0ef9acde9fe53e428860e511aa930a175f954ce68b7ca6bd6530506d","receipt":"d79c8a453df679747087426e03021da8d860f7f58d05e7bb6f94039de40c271f","rep":2,"repeat":false,"reply":"5349c392438d080f71fa29e3f86cc9a3a44598a20c271dbe15a4453c094de191","resource":"deployments","slot_seconds":6,"status":"observed","strict_json":true,"tool":"GetResources","trace":"188f61de7","usage":{"cached_tokens":5120,"charged":5843,"completion_tokens":215,"prompt_tokens":5486,"reasoning_tokens":142,"total_tokens":5701},"wide":false},
+    {"added":["M2b"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/30","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":36,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"4041801c6c3e064a5afbb2aa7918e3a39dac2276e58c6f3704a631df8d4bd24b","panel":8,"payload":"03f3ecb6f1f636f6becb9d09936e9d2c423f0115fcaa72c270d0659c88d79960","prompt":"9a1a124b21bd33a4b5481272bb3994a5547c928daa49ac6823c639b6e4a99ed3","receipt":"edac00edc32dcecd587c9bbdf6a1bbdfbf1deb06c224eea307d41888ecde455e","rep":2,"repeat":false,"reply":"0ce636bdcad7a82505a70392d0cc3cc4532051b117e8663da08ede1ea5e808f4","resource":"services","slot_seconds":15,"status":"observed","strict_json":true,"tool":"GetResources","trace":"75eb52aca","usage":{"cached_tokens":5120,"charged":7487,"completion_tokens":877,"prompt_tokens":5808,"reasoning_tokens":802,"total_tokens":6685},"wide":true},
+    {"added":["M2b"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/service/30","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":37,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"4041801c6c3e064a5afbb2aa7918e3a39dac2276e58c6f3704a631df8d4bd24b","panel":8,"payload":"9772a8dc97d8a4462fa8243e28aa83c3c98e380fe0be41c65c0786b4c9330265","prompt":"8dfd5ea945507a45bf4c4f4587f97bf49ca8991e91087115fc545a8a0b6f3448","receipt":"72e6ba5ce13d2cbca1777161a1071aa154ad2496e8d20448fb7bcf1183938ec9","rep":2,"repeat":false,"reply":"fefcdea8bc2ee3d59a5e797a2d34f62226f135d20467d278c860cad38b6c2434","resource":"services","slot_seconds":7,"status":"observed","strict_json":true,"tool":"GetResources","trace":"75eb52aca","usage":{"cached_tokens":5120,"charged":6209,"completion_tokens":249,"prompt_tokens":5792,"reasoning_tokens":168,"total_tokens":6041},"wide":true},
+    {"added":[],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"b1bd6e562664a02b7371c4fac9220a5e7cd77888e1610cc08bdc3c66d55e3f1c","arm":"a","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/21","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":38,"initial":[],"matches":false,"next_request":null,"normalized":"30c5bb337c97f9087045f16227df84fe8a75fced76ece5b26f46760bb8c69236","observation":"703e5bf219a248a39f7d5dbb788d35f0123ef160c0a51925136ef9db5fba254e","panel":9,"payload":"724d1900615fbc82f10ed2921f41a46f222a9c011a49757b446c3785f41488bc","prompt":"e4abcbb2417d322987dd51356e2b307a6080fdea8b3e6ff7c712423125f390fc","receipt":"f16f55f0bad301e16f4a42e7cd661f87e0c535d8be78c120b232bef2cbdb8a7a","rep":2,"repeat":false,"reply":"abb90553b7d1410db261a48286a0798a4592f2b92610189da4adab626f46bd65","resource":"services","slot_seconds":7,"status":"observed","strict_json":true,"tool":"GetResources","trace":"1f34be06e","usage":{"cached_tokens":5120,"charged":6374,"completion_tokens":350,"prompt_tokens":5751,"reasoning_tokens":273,"total_tokens":6101},"wide":true},
+    {"added":["M1"],"after":{"counts":{"A":3,"E":3,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"args":"78f25e99e6505c71398ff2bd86f339806e72d9fae5d93d1dd08219886a26b63f","arm":"b","before":{"counts":{"A":2,"E":2,"F":0,"H":0,"Q":0,"R":0,"V":0,"conflicts":0},"gaps":"0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f","verdicts":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"},"case":"boutique/admission/21","effect":"no_tracked_verdict_or_scope_change","finish":"stop","index":39,"initial":[],"matches":false,"next_request":null,"normalized":"c11764a087f3848831a4f2bdfce0c66bcc73b19f18b5dc32af55e1631d699909","observation":"95a79373c3a69c9a1b554a18ca9376f8fc34e02d26f81505c9c0c802092b3a44","panel":9,"payload":"73fd4b5c6c2f673176053889a646ead5d92a88e03f2f1716ad1704199a3affd3","prompt":"dd9f80cc1edd30b12d90e638e26900f33098b3a6e75e55f649add06e3768d8d6","receipt":"32cb48662faeebe38f4eb3d2fd0c261ae9fd914b5a3fa15a71753d1d1a0e1330","rep":2,"repeat":false,"reply":"e66daf8acfb68bbc478fed55e6dc2e3e994f1e82de2ca8f1acf700a2942558d7","resource":"deployments","slot_seconds":11,"status":"observed","strict_json":true,"tool":"GetResources","trace":"1f34be06e","usage":{"cached_tokens":5120,"charged":6883,"completion_tokens":603,"prompt_tokens":5767,"reasoning_tokens":513,"total_tokens":6370},"wide":true}
+  ]
+}
