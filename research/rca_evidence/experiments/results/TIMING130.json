@@ -1,0 +1,1515 @@
+{
+  "controls": {
+    "ambiguous_pod_ip": [
+      true,
+      "endpoint_unresolved"
+    ],
+    "different_scope": [
+      true,
+      "unknown"
+    ],
+    "dns_name_only": [
+      false,
+      "unknown"
+    ],
+    "empty_not_absence": [
+      true,
+      "empty_endpoints"
+    ],
+    "hidden_log": [
+      false,
+      "unknown"
+    ],
+    "missing_endpoint": [
+      true,
+      "endpoint_unresolved"
+    ],
+    "missing_pod_table": [
+      true,
+      "endpoint_unresolved"
+    ],
+    "mixed_signal": [
+      false,
+      "unknown"
+    ],
+    "no_labels": [
+      true,
+      "unknown"
+    ],
+    "no_log": [
+      false,
+      "unknown"
+    ],
+    "no_matching_row": [
+      true,
+      "no_visible_label_match"
+    ],
+    "no_service_catalog": [
+      false,
+      "unknown"
+    ],
+    "original_correction": [
+      true,
+      "empty_endpoints"
+    ],
+    "pod_name_irrelevant": [
+      true,
+      "endpoint_running_ready"
+    ],
+    "ready_endpoint": [
+      true,
+      "endpoint_running_ready"
+    ],
+    "running_not_ready": [
+      true,
+      "endpoint_not_ready"
+    ],
+    "selector_candidate_is_not_an_endpoint": [
+      true,
+      "selector_candidate"
+    ],
+    "service_without_endpoint_detail": [
+      true,
+      "unknown"
+    ],
+    "wrong_port": [
+      false,
+      "unknown"
+    ]
+  },
+  "historical": {
+    "counts": {
+      "cases": 100,
+      "requests": 1233,
+      "silent_traces": 135,
+      "traces": 164
+    },
+    "rows": [
+      {
+        "case": "boutique/admission/8",
+        "coverage": 3,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": null,
+        "trace": "836ab551e",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "alert_lead": 0,
+        "at_claim": "unknown",
+        "case": "boutique/admission/8",
+        "claim": 5,
+        "coverage": 3,
+        "eligible_requests": 12,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "identified_at_claim": true,
+        "probe_before_claim": false,
+        "same_term": true,
+        "signal_at_claim": "tcp",
+        "trace": "1024f6a14",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              7
+            ],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 8,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/34",
+        "coverage": 3,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": null,
+        "trace": "f3646e29d",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "multiple",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/34",
+        "coverage": 3,
+        "eligible_requests": 3,
+        "first_endpoint_state": null,
+        "first_service": 6,
+        "first_signal": 4,
+        "trace": "adb76d0f4",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [
+              4
+            ],
+            "refs": [
+              3
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              4
+            ],
+            "refs": [
+              3,
+              5
+            ],
+            "request": 6,
+            "signal": "tcp",
+            "support": "empty_endpoints"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/8",
+        "coverage": 3,
+        "eligible_requests": 12,
+        "first_endpoint_state": null,
+        "first_service": 6,
+        "first_signal": 6,
+        "trace": "bcfaf5ad2",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              5
+            ],
+            "request": 6,
+            "signal": "dns",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/32",
+        "coverage": 3,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": 4,
+        "trace": "188f61de7",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "alert_lead": null,
+        "at_claim": "unknown",
+        "case": "boutique/admission/32",
+        "claim": 4,
+        "coverage": 3,
+        "eligible_requests": 10,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "identified_at_claim": false,
+        "probe_before_claim": false,
+        "same_term": null,
+        "signal_at_claim": "tcp",
+        "trace": "8080e3bfc",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              6
+            ],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 7,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "alert_lead": 0,
+        "at_claim": "unknown",
+        "case": "boutique/admission/32",
+        "claim": 5,
+        "coverage": 3,
+        "eligible_requests": 8,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 5,
+        "identified_at_claim": true,
+        "probe_before_claim": false,
+        "same_term": true,
+        "signal_at_claim": "tcp",
+        "trace": "bd6b3cedd",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              5
+            ],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 6,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/1",
+        "coverage": 3,
+        "eligible_requests": 6,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 5,
+        "trace": "d8b5999fd",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/14",
+        "coverage": 3,
+        "eligible_requests": 7,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "trace": "25202181e",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/30",
+        "coverage": 3,
+        "eligible_requests": 2,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "trace": "75eb52aca",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "dns",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "dns",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/13",
+        "coverage": 3,
+        "eligible_requests": 3,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "trace": "048088127",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4,
+              5
+            ],
+            "request": 6,
+            "signal": "tcp",
+            "support": "endpoint_unresolved"
+          }
+        ]
+      },
+      {
+        "alert_lead": 0,
+        "at_claim": "unknown",
+        "case": "boutique/admission/15",
+        "claim": 7,
+        "coverage": 4,
+        "eligible_requests": 6,
+        "first_endpoint_state": null,
+        "first_service": 7,
+        "first_signal": 7,
+        "identified_at_claim": true,
+        "probe_before_claim": false,
+        "same_term": true,
+        "signal_at_claim": "tcp",
+        "trace": "4d384be1a",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 4,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              2,
+              6
+            ],
+            "request": 7,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              2,
+              6,
+              7
+            ],
+            "request": 8,
+            "signal": "tcp",
+            "support": "empty_endpoints"
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/18",
+        "coverage": 3,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": null,
+        "trace": "dd72fab32",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/6",
+        "coverage": 3,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": null,
+        "trace": "e98807309",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "alert_lead": 0,
+        "at_claim": "unknown",
+        "case": "boutique/admission/8",
+        "claim": 6,
+        "coverage": 3,
+        "eligible_requests": 7,
+        "first_endpoint_state": null,
+        "first_service": 6,
+        "first_signal": 4,
+        "identified_at_claim": true,
+        "probe_before_claim": false,
+        "same_term": true,
+        "signal_at_claim": "tcp",
+        "trace": "8dc108936",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              5
+            ],
+            "request": 6,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              5,
+              6
+            ],
+            "request": 7,
+            "signal": "tcp",
+            "support": "empty_endpoints"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/36",
+        "coverage": 3,
+        "eligible_requests": 2,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "trace": "eb66fd82a",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/41",
+        "coverage": 3,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": 4,
+        "trace": "f1afe71a3",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/53",
+        "coverage": 3,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": null,
+        "trace": "f0ab1ebc5",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [
+              4
+            ],
+            "refs": [],
+            "request": 5,
+            "signal": "none",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/37",
+        "coverage": 3,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": null,
+        "trace": "52bb0dd01",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "alert_lead": null,
+        "at_claim": "unknown",
+        "case": "boutique/admission/34",
+        "claim": 9,
+        "coverage": 4,
+        "eligible_requests": 0,
+        "first_endpoint_state": null,
+        "first_service": null,
+        "first_signal": null,
+        "identified_at_claim": false,
+        "probe_before_claim": true,
+        "same_term": null,
+        "signal_at_claim": "none",
+        "trace": "042065fe9",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 4,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [
+              8
+            ],
+            "refs": [],
+            "request": 9,
+            "signal": "none",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "alert_lead": 0,
+        "at_claim": "unknown",
+        "case": "boutique/admission/36",
+        "claim": 6,
+        "coverage": 4,
+        "eligible_requests": 7,
+        "first_endpoint_state": null,
+        "first_service": 6,
+        "first_signal": 6,
+        "identified_at_claim": true,
+        "probe_before_claim": false,
+        "same_term": true,
+        "signal_at_claim": "tcp",
+        "trace": "a99f6ab5f",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 4,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              2,
+              5
+            ],
+            "request": 6,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              6
+            ],
+            "refs": [
+              2,
+              5
+            ],
+            "request": 7,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              6
+            ],
+            "refs": [
+              2,
+              5,
+              7
+            ],
+            "request": 8,
+            "signal": "tcp",
+            "support": "empty_endpoints"
+          }
+        ]
+      },
+      {
+        "alert_lead": null,
+        "at_claim": "unknown",
+        "case": "boutique/admission/19",
+        "claim": 5,
+        "coverage": 3,
+        "eligible_requests": 4,
+        "first_endpoint_state": null,
+        "first_service": 9,
+        "first_signal": 4,
+        "identified_at_claim": false,
+        "probe_before_claim": true,
+        "same_term": null,
+        "signal_at_claim": "tcp",
+        "trace": "0adf5b9c0",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [
+              4
+            ],
+            "refs": [
+              3
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              4
+            ],
+            "refs": [
+              3,
+              8
+            ],
+            "request": 9,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/6",
+        "coverage": 3,
+        "eligible_requests": 11,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "trace": "0f9cd2857",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "dns",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "dns",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4,
+              5
+            ],
+            "request": 6,
+            "signal": "dns",
+            "support": "endpoint_unresolved"
+          }
+        ]
+      },
+      {
+        "alert_lead": 0,
+        "at_claim": "unknown",
+        "case": "boutique/admission/19",
+        "claim": 5,
+        "coverage": 3,
+        "eligible_requests": 12,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "identified_at_claim": true,
+        "probe_before_claim": false,
+        "same_term": true,
+        "signal_at_claim": "tcp",
+        "trace": "53e1155cf",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/6",
+        "coverage": 3,
+        "eligible_requests": 6,
+        "first_endpoint_state": null,
+        "first_service": 7,
+        "first_signal": 7,
+        "trace": "9f52c2bd4",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              6
+            ],
+            "request": 7,
+            "signal": "dns",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "alert_lead": null,
+        "at_claim": "unknown",
+        "case": "boutique/admission/21",
+        "claim": 4,
+        "coverage": 3,
+        "eligible_requests": 6,
+        "first_endpoint_state": null,
+        "first_service": 9,
+        "first_signal": 4,
+        "identified_at_claim": false,
+        "probe_before_claim": false,
+        "same_term": null,
+        "signal_at_claim": "tcp",
+        "trace": "1f34be06e",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [
+              4
+            ],
+            "refs": [
+              3
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              4
+            ],
+            "refs": [
+              3,
+              8
+            ],
+            "request": 9,
+            "signal": "tcp",
+            "support": "empty_endpoints"
+          }
+        ]
+      },
+      {
+        "alert_lead": 0,
+        "at_claim": "unknown",
+        "case": "boutique/admission/9",
+        "claim": 5,
+        "coverage": 3,
+        "eligible_requests": 13,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 4,
+        "identified_at_claim": true,
+        "probe_before_claim": false,
+        "same_term": true,
+        "signal_at_claim": "tcp",
+        "trace": "e0e664ff4",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [
+              8
+            ],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 9,
+            "signal": "tcp",
+            "support": "unknown"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/43",
+        "coverage": 3,
+        "eligible_requests": 4,
+        "first_endpoint_state": null,
+        "first_service": 5,
+        "first_signal": 5,
+        "trace": "3d624dda5",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "tcp",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4,
+              6
+            ],
+            "request": 7,
+            "signal": "tcp",
+            "support": "empty_endpoints"
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "annotated": 11,
+      "coverage_traces": 29,
+      "distinct_cases": 16,
+      "earlier": 0,
+      "endpoint_state_by_claim": 0,
+      "first_service_support": {
+        "empty_endpoints": 2,
+        "unknown": 18
+      },
+      "identified": 20,
+      "missed": 4,
+      "repeated_if_every_turn": 121,
+      "same_request": 7,
+      "same_term": 7,
+      "signal": 22,
+      "wrong_term": 0
+    }
+  },
+  "recorded": {
+    "counts": {
+      "requests": 161,
+      "silent_traces": 21,
+      "traces": 24
+    },
+    "rows": [
+      {
+        "alert_lead": 0,
+        "at_claim": "no_visible_label_match",
+        "case": "boutique/admission/18",
+        "claim": 7,
+        "coverage": 3,
+        "eligible_requests": 7,
+        "first_endpoint_state": null,
+        "first_service": 7,
+        "first_signal": 7,
+        "identified_at_claim": true,
+        "original_action": "DescribeResource",
+        "original_new_milestones": [],
+        "other_packet": false,
+        "probe_before_claim": false,
+        "repeat": 1,
+        "same_term": true,
+        "signal_at_claim": "tcp",
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4,
+              6
+            ],
+            "request": 7,
+            "signal": "tcp",
+            "support": "no_visible_label_match"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4,
+              6,
+              7
+            ],
+            "request": 8,
+            "signal": "tcp",
+            "support": "empty_endpoints"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/6",
+        "coverage": 3,
+        "eligible_requests": 8,
+        "first_endpoint_state": 10,
+        "first_service": 5,
+        "first_signal": 4,
+        "original_action": "CheckServiceConnectivity",
+        "original_new_milestones": [],
+        "other_packet": true,
+        "repeat": 1,
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [
+              3
+            ],
+            "request": 4,
+            "signal": "dns",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "dns",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              1,
+              3,
+              4,
+              9
+            ],
+            "request": 10,
+            "signal": "dns",
+            "support": "endpoint_running_ready"
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/6",
+        "coverage": 3,
+        "eligible_requests": 9,
+        "first_endpoint_state": 6,
+        "first_service": 5,
+        "first_signal": 5,
+        "original_action": "DescribeResource",
+        "original_new_milestones": [],
+        "other_packet": true,
+        "repeat": 2,
+        "transitions": [
+          {
+            "identified": false,
+            "probes": [],
+            "refs": [],
+            "request": 3,
+            "signal": "none",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              3,
+              4
+            ],
+            "request": 5,
+            "signal": "dns",
+            "support": "unknown"
+          },
+          {
+            "identified": true,
+            "probes": [],
+            "refs": [
+              1,
+              3,
+              4,
+              5
+            ],
+            "request": 6,
+            "signal": "dns",
+            "support": "endpoint_running_ready"
+          },
+          {
+            "identified": true,
+            "probes": [
+              12
+            ],
+            "refs": [
+              1,
+              3,
+              4,
+              5
+            ],
+            "request": 13,
+            "signal": "dns",
+            "support": "endpoint_running_ready"
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "annotated": 1,
+      "coverage_traces": 3,
+      "distinct_cases": 2,
+      "earlier": 0,
+      "endpoint_state_by_claim": 0,
+      "first_service_support": {
+        "no_visible_label_match": 1,
+        "unknown": 2
+      },
+      "identified": 3,
+      "missed": 0,
+      "repeated_if_every_turn": 21,
+      "same_request": 1,
+      "same_term": 1,
+      "signal": 3,
+      "wrong_term": 0
+    }
+  }
+}
