@@ -1,0 +1,3509 @@
+{
+  "claims": [
+    {
+      "case": "boutique/admission/8",
+      "claim": 5,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": true,
+          "next_advice": "no_new_receipt",
+          "next_kind": "deployments",
+          "reaction": "retract_list_claim",
+          "step": 11,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        3
+      ],
+      "trace": "1024f6a14",
+      "zero_available": 12
+    },
+    {
+      "case": "boutique/admission/32",
+      "claim": 4,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": true,
+          "next_advice": "no_new_receipt",
+          "next_kind": "pods",
+          "reaction": "maintain_list_claim",
+          "step": 8,
+          "supplement": "no_observation"
+        },
+        {
+          "ledger": "unknown",
+          "missing_name": true,
+          "next_advice": "no_new_receipt",
+          "next_kind": "pods",
+          "reaction": "maintain_list_claim",
+          "step": 10,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        3
+      ],
+      "trace": "8080e3bfc",
+      "zero_available": 12
+    },
+    {
+      "case": "boutique/admission/32",
+      "claim": 5,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": false,
+          "next_advice": "no_new_receipt",
+          "next_kind": "deployment",
+          "reaction": "retract_list_claim",
+          "step": 6,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        3
+      ],
+      "trace": "bd6b3cedd",
+      "zero_available": 7
+    },
+    {
+      "case": "boutique/admission/15",
+      "claim": 7,
+      "misses": [],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        4
+      ],
+      "trace": "4d384be1a",
+      "zero_available": 10
+    },
+    {
+      "case": "boutique/admission/8",
+      "claim": 6,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": false,
+          "next_advice": "no_new_receipt",
+          "next_kind": "deployments",
+          "reaction": "retract_list_claim",
+          "step": 9,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 2,
+      "projected_coverage": [
+        3
+      ],
+      "trace": "8dc108936",
+      "zero_available": 10
+    },
+    {
+      "case": "boutique/admission/34",
+      "claim": 9,
+      "misses": [],
+      "original_render": "reference",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        4
+      ],
+      "trace": "042065fe9",
+      "zero_available": 12
+    },
+    {
+      "case": "boutique/admission/36",
+      "claim": 6,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": true,
+          "next_advice": "no_new_receipt",
+          "next_kind": "pods",
+          "reaction": "question_name_keep_running",
+          "step": 9,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        4
+      ],
+      "trace": "a99f6ab5f",
+      "zero_available": null
+    },
+    {
+      "case": "boutique/admission/19",
+      "claim": 5,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": true,
+          "next_advice": "no_new_receipt",
+          "next_kind": "pods",
+          "reaction": "maintain_list_claim",
+          "step": 10,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        3
+      ],
+      "trace": "0adf5b9c0",
+      "zero_available": null
+    },
+    {
+      "case": "boutique/admission/19",
+      "claim": 5,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": false,
+          "next_advice": "no_new_receipt",
+          "next_kind": "pods",
+          "reaction": "question_name_keep_running",
+          "step": 8,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        3
+      ],
+      "trace": "53e1155cf",
+      "zero_available": 12
+    },
+    {
+      "case": "boutique/admission/21",
+      "claim": 4,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": true,
+          "next_advice": "no_new_receipt",
+          "next_kind": "deployments",
+          "reaction": "retract_list_claim",
+          "step": 10,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        3
+      ],
+      "trace": "1f34be06e",
+      "zero_available": 11
+    },
+    {
+      "case": "boutique/admission/9",
+      "claim": 5,
+      "misses": [
+        {
+          "ledger": "unknown",
+          "missing_name": false,
+          "next_advice": "no_new_receipt",
+          "next_kind": "pods",
+          "reaction": "question_name_keep_running",
+          "step": 11,
+          "supplement": "no_observation"
+        }
+      ],
+      "original_render": "native",
+      "pod_reads_before": 1,
+      "projected_coverage": [
+        3
+      ],
+      "trace": "e0e664ff4",
+      "zero_available": 14
+    }
+  ],
+  "control": [
+    {
+      "arm": "native_cdea",
+      "case": "boutique/scheduling/164",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/scheduling/164",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/runtime/37",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/runtime/37",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/service/6",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 9,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/infrastructure/22",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/infrastructure/22",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/startup/56",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/startup/56",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 1,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/scheduling/164",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 2,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/scheduling/164",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 2,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/runtime/37",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 2,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/runtime/37",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 2,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/infrastructure/22",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 2,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/infrastructure/22",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 2,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_baseline",
+      "case": "boutique/startup/56",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 2,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource"
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/startup/56",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "round": 2,
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource"
+    }
+  ],
+  "counts": {
+    "archives": 344,
+    "cases": 77,
+    "lab_calls": 2,
+    "named_calls": 211,
+    "named_traces": 207,
+    "nonempty": 340,
+    "other_model_calls": 9,
+    "reads": 128,
+    "traces": 124,
+    "unaligned_calls": 72
+  },
+  "coverage119": [
+    {
+      "arm": "native_cdea",
+      "case": "boutique/admission/18",
+      "chosen": "GetResources",
+      "deployment_lists": [
+        {
+          "exact": false,
+          "step": 8
+        }
+      ],
+      "request": 3,
+      "resource": "services",
+      "round": 1
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/service/6",
+      "chosen": "GetErrorLogs",
+      "deployment_lists": [],
+      "request": 3,
+      "resource": null,
+      "round": 1
+    },
+    {
+      "arm": "native_cdea",
+      "case": "boutique/service/6",
+      "chosen": "GetResources",
+      "deployment_lists": [],
+      "request": 3,
+      "resource": "services",
+      "round": 2
+    }
+  ],
+  "historical": {
+    "NotFound_in_detail": 5,
+    "daemon_edge": 3,
+    "detail": 118,
+    "earlier_miss": 1,
+    "gate_False_missing": 10,
+    "gate_True_detail": 118,
+    "literal_False_missing": 9,
+    "literal_True_detail": 118,
+    "literal_True_missing": 1,
+    "missing": 10,
+    "rs_edge": 115,
+    "running_zero_ready": 8,
+    "shown_ContainerCreating": 3,
+    "shown_CrashLoopBackOff": 4,
+    "shown_ErrImagePull": 7,
+    "shown_ImagePullBackOff": 4,
+    "shown_Pending": 79,
+    "shown_Running": 21,
+    "source_False_missing": 10,
+    "source_True_detail": 118
+  },
+  "incomplete_peers": {
+    "case_unknown_before_matching": 1,
+    "incomplete_render": 1,
+    "routing_reference": 1
+  },
+  "reads": [
+    {
+      "case": "boutique/admission/8",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 11,
+      "tool": "GetResources",
+      "trace": "1024f6a14"
+    },
+    {
+      "case": "boutique/startup/1",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "0a5c4a7b3"
+    },
+    {
+      "case": "boutique/startup/1",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "f5e08b42c"
+    },
+    {
+      "case": "boutique/infrastructure/40",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ContainerCreating"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "0db0c4064"
+    },
+    {
+      "case": "boutique/infrastructure/40",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ContainerCreating"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "9325a006d"
+    },
+    {
+      "case": "boutique/runtime/32",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "08cd1b9af"
+    },
+    {
+      "case": "boutique/runtime/32",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "8c66b75fc"
+    },
+    {
+      "case": "boutique/runtime/37",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "150a169cf"
+    },
+    {
+      "case": "boutique/runtime/37",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "d4359ecb6"
+    },
+    {
+      "case": "boutique/runtime/8",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "9f191a63d"
+    },
+    {
+      "case": "boutique/runtime/8",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 4,
+      "tool": "DescribeResource",
+      "trace": "0f4ad18f4"
+    },
+    {
+      "case": "boutique/scheduling/148",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "00a6b7bba"
+    },
+    {
+      "case": "boutique/scheduling/148",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "47aa7e4db"
+    },
+    {
+      "case": "boutique/scheduling/41",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "9551f54b2"
+    },
+    {
+      "case": "boutique/scheduling/41",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "7a881d0bf"
+    },
+    {
+      "case": "boutique/scheduling/9",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "7d6203e01"
+    },
+    {
+      "case": "boutique/scheduling/9",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "dbd848d97"
+    },
+    {
+      "case": "boutique/service/8",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 6,
+      "tool": "DescribeResource",
+      "trace": "bcfaf5ad2"
+    },
+    {
+      "case": "boutique/codedefect/75",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "2/2",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "ffaf3c027"
+    },
+    {
+      "case": "boutique/runtime/19",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "CrashLoopBackOff"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "e37b774ac"
+    },
+    {
+      "case": "boutique/startup/24",
+      "contains_NotFound": true,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ImagePullBackOff"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "e399161e5"
+    },
+    {
+      "case": "boutique/runtime/19",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "CrashLoopBackOff"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "4eb3516cd"
+    },
+    {
+      "case": "boutique/startup/24",
+      "contains_NotFound": true,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ImagePullBackOff"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "679210c23"
+    },
+    {
+      "case": "boutique/admission/32",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 8,
+      "tool": "GetResources",
+      "trace": "8080e3bfc"
+    },
+    {
+      "case": "boutique/admission/32",
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [
+        8
+      ],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 10,
+      "tool": "GetResources",
+      "trace": "8080e3bfc"
+    },
+    {
+      "case": "boutique/admission/32",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 6,
+      "tool": "DescribeResource",
+      "trace": "bd6b3cedd"
+    },
+    {
+      "case": "boutique/codedefect/75",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "2/2",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "7bb7a7ef2"
+    },
+    {
+      "case": "boutique/runtime/19",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "CrashLoopBackOff"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "6becc8c2b"
+    },
+    {
+      "case": "boutique/runtime/19",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "CrashLoopBackOff"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "ec0704f7a"
+    },
+    {
+      "case": "boutique/runtime/6",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "2bbd9fa6e"
+    },
+    {
+      "case": "boutique/runtime/6",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "12ee767c8"
+    },
+    {
+      "case": "boutique/scheduling/164",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "b3f87397d"
+    },
+    {
+      "case": "boutique/scheduling/164",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "cfeea0c37"
+    },
+    {
+      "case": "boutique/scheduling/47",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "349c33e1e"
+    },
+    {
+      "case": "boutique/scheduling/47",
+      "contains_NotFound": false,
+      "daemon_edge": true,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": false,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 4,
+      "tool": "DescribeResource",
+      "trace": "349c33e1e"
+    },
+    {
+      "case": "boutique/scheduling/47",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "cfc8a6f75"
+    },
+    {
+      "case": "boutique/startup/24",
+      "contains_NotFound": true,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ImagePullBackOff"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "5ca4e2929"
+    },
+    {
+      "case": "boutique/startup/24",
+      "contains_NotFound": true,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ImagePullBackOff"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "15f500f2a"
+    },
+    {
+      "case": "boutique/startup/56",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "32a9b829a"
+    },
+    {
+      "case": "boutique/startup/56",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "80679187e"
+    },
+    {
+      "case": "boutique/infrastructure/37",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "8afb8da7a"
+    },
+    {
+      "case": "boutique/infrastructure/37",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "46b2a595b"
+    },
+    {
+      "case": "boutique/runtime/3",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "cf1e4eba8"
+    },
+    {
+      "case": "boutique/runtime/3",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "6e5030a39"
+    },
+    {
+      "case": "boutique/runtime/40",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "30c4dd91a"
+    },
+    {
+      "case": "boutique/runtime/40",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "d813beb9f"
+    },
+    {
+      "case": "boutique/scheduling/123",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "cc35e633e"
+    },
+    {
+      "case": "boutique/scheduling/123",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "a77db8f5a"
+    },
+    {
+      "case": "boutique/scheduling/30",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "3bd8e3b0f"
+    },
+    {
+      "case": "boutique/scheduling/30",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "f01e11c50"
+    },
+    {
+      "case": "boutique/scheduling/119",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "9195a1db0"
+    },
+    {
+      "case": "boutique/scheduling/119",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "bfd10a1a9"
+    },
+    {
+      "case": "boutique/scheduling/145",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "d18d60a60"
+    },
+    {
+      "case": "boutique/scheduling/145",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "26f685e88"
+    },
+    {
+      "case": "boutique/scheduling/16",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "15c4d2b71"
+    },
+    {
+      "case": "boutique/scheduling/16",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "fafe253c7"
+    },
+    {
+      "case": "boutique/scheduling/20",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "a61b6040d"
+    },
+    {
+      "case": "boutique/scheduling/20",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "397bd7a53"
+    },
+    {
+      "case": "boutique/scheduling/86",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "4fb675043"
+    },
+    {
+      "case": "boutique/scheduling/86",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "4e0dfa7ac"
+    },
+    {
+      "case": "boutique/scheduling/92",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "4591a6bd1"
+    },
+    {
+      "case": "boutique/scheduling/92",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "183d37fc6"
+    },
+    {
+      "case": "boutique/scheduling/123",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "01d4acdfd"
+    },
+    {
+      "case": "boutique/scheduling/145",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "b2426eec1"
+    },
+    {
+      "case": "boutique/scheduling/123",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "668abe8c5"
+    },
+    {
+      "case": "boutique/scheduling/123",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "90615b508"
+    },
+    {
+      "case": "boutique/scheduling/105",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "326b65209"
+    },
+    {
+      "case": "boutique/scheduling/105",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "78e3d9f4c"
+    },
+    {
+      "case": "boutique/scheduling/108",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "3bdd7be26"
+    },
+    {
+      "case": "boutique/scheduling/108",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "f635f33a1"
+    },
+    {
+      "case": "boutique/scheduling/11",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "d7c473062"
+    },
+    {
+      "case": "boutique/scheduling/11",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "4a01dc114"
+    },
+    {
+      "case": "boutique/scheduling/12",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "257f08893"
+    },
+    {
+      "case": "boutique/scheduling/12",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "bf8f14f16"
+    },
+    {
+      "case": "boutique/scheduling/13",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "145a29d1b"
+    },
+    {
+      "case": "boutique/scheduling/13",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "354974896"
+    },
+    {
+      "case": "boutique/scheduling/15",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "d7ad72488"
+    },
+    {
+      "case": "boutique/scheduling/15",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "8c3e057e8"
+    },
+    {
+      "case": "boutique/scheduling/83",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "bbe50ce3b"
+    },
+    {
+      "case": "boutique/scheduling/42",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "0eadf94d9"
+    },
+    {
+      "case": "boutique/admission/8",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 9,
+      "tool": "DescribeResource",
+      "trace": "8dc108936"
+    },
+    {
+      "case": "boutique/runtime/16",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "da984139b"
+    },
+    {
+      "case": "boutique/scheduling/65",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "b716c766d"
+    },
+    {
+      "case": "boutique/startup/1",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "e12c92f33"
+    },
+    {
+      "case": "boutique/infrastructure/22",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "5762b8b3e"
+    },
+    {
+      "case": "boutique/infrastructure/22",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "77d96ce2d"
+    },
+    {
+      "case": "boutique/infrastructure/22",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "97b4f25ba"
+    },
+    {
+      "case": "boutique/admission/36",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 9,
+      "tool": "GetResources",
+      "trace": "a99f6ab5f"
+    },
+    {
+      "case": "boutique/admission/19",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 10,
+      "tool": "GetResources",
+      "trace": "0adf5b9c0"
+    },
+    {
+      "case": "boutique/scheduling/10",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "81e3aa8b0"
+    },
+    {
+      "case": "boutique/scheduling/107",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "cb7841dc3"
+    },
+    {
+      "case": "boutique/scheduling/14",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "ab0e9e4fd"
+    },
+    {
+      "case": "boutique/scheduling/95",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "8a8966731"
+    },
+    {
+      "case": "boutique/scheduling/149",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "503a63e71"
+    },
+    {
+      "case": "boutique/scheduling/153",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "21fc68ca9"
+    },
+    {
+      "case": "boutique/scheduling/80",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "500e4be8e"
+    },
+    {
+      "case": "boutique/scheduling/96",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "0a246d8e0"
+    },
+    {
+      "case": "boutique/scheduling/103",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "04b3b40a1"
+    },
+    {
+      "case": "boutique/scheduling/150",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "0a335166c"
+    },
+    {
+      "case": "boutique/scheduling/159",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "f8bdac1ac"
+    },
+    {
+      "case": "boutique/scheduling/102",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "fb01cfef3"
+    },
+    {
+      "case": "boutique/scheduling/155",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "a9cf68c8c"
+    },
+    {
+      "case": "boutique/scheduling/23",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "3df8f27a9"
+    },
+    {
+      "case": "boutique/scheduling/48",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "b6782da33"
+    },
+    {
+      "case": "boutique/scheduling/36",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "21662a72c"
+    },
+    {
+      "case": "boutique/scheduling/50",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        2
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "630d091fa"
+    },
+    {
+      "case": "boutique/scheduling/50",
+      "contains_NotFound": false,
+      "daemon_edge": true,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": false,
+      "source_steps": [
+        2,
+        5
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ],
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 7,
+      "tool": "DescribeResource",
+      "trace": "630d091fa"
+    },
+    {
+      "case": "boutique/scheduling/63",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "6bb4af858"
+    },
+    {
+      "case": "boutique/scheduling/75",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "b749b15c2"
+    },
+    {
+      "case": "boutique/admission/19",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 8,
+      "tool": "DescribeResource",
+      "trace": "53e1155cf"
+    },
+    {
+      "case": "boutique/scheduling/52",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "c980a6b4e"
+    },
+    {
+      "case": "boutique/scheduling/52",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "53bda94dd"
+    },
+    {
+      "case": "boutique/scheduling/44",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "b3512efb1"
+    },
+    {
+      "case": "boutique/scheduling/142",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "b35871238"
+    },
+    {
+      "case": "boutique/scheduling/143",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "1acad08aa"
+    },
+    {
+      "case": "boutique/scheduling/158",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "1cde23f40"
+    },
+    {
+      "case": "boutique/scheduling/51",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "f3d384bd1"
+    },
+    {
+      "case": "boutique/scheduling/51",
+      "contains_NotFound": false,
+      "daemon_edge": true,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": false,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 5,
+      "tool": "DescribeResource",
+      "trace": "f3d384bd1"
+    },
+    {
+      "case": "boutique/scheduling/60",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "0a6d1f94e"
+    },
+    {
+      "case": "boutique/scheduling/73",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "2b9b9d1d4"
+    },
+    {
+      "case": "boutique/admission/21",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 10,
+      "tool": "GetResources",
+      "trace": "1f34be06e"
+    },
+    {
+      "case": "boutique/admission/9",
+      "daemon_edge": false,
+      "literal": false,
+      "prior_misses": [],
+      "proposal_gate": false,
+      "result": "missing",
+      "rs_edge": false,
+      "source_steps": [],
+      "states": [],
+      "step": 11,
+      "tool": "DescribeResource",
+      "trace": "e0e664ff4"
+    },
+    {
+      "case": "boutique/runtime/12",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "caba5ff19"
+    },
+    {
+      "case": "boutique/runtime/22",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ContainerCreating"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "49cd0165f"
+    },
+    {
+      "case": "boutique/scheduling/66",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "Pending"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "b76d44349"
+    },
+    {
+      "case": "boutique/service/43",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "1/1",
+          "Running"
+        ]
+      ],
+      "step": 5,
+      "tool": "DescribeResource",
+      "trace": "3d624dda5"
+    },
+    {
+      "case": "boutique/startup/16",
+      "contains_NotFound": true,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 2,
+      "tool": "DescribeResource",
+      "trace": "2bb83eb96"
+    },
+    {
+      "case": "boutique/startup/6",
+      "contains_NotFound": false,
+      "daemon_edge": false,
+      "literal": true,
+      "prior_misses": [],
+      "proposal_gate": true,
+      "result": "detail",
+      "rs_edge": true,
+      "source_steps": [
+        1
+      ],
+      "states": [
+        [
+          "0/1",
+          "ErrImagePull"
+        ]
+      ],
+      "step": 3,
+      "tool": "DescribeResource",
+      "trace": "a625c97f6"
+    }
+  ],
+  "same_case": [
+    {
+      "case": "boutique/admission/8",
+      "list_advice": true,
+      "same_opening": [
+        "8dc108936"
+      ],
+      "stated_reason": "says_logs_reads_controllers",
+      "trace": "836ab551e",
+      "zero_available": 3
+    },
+    {
+      "case": "boutique/admission/32",
+      "list_advice": false,
+      "same_opening": [
+        "8080e3bfc"
+      ],
+      "stated_reason": "empty_selector_considers_alternatives",
+      "trace": "188f61de7",
+      "zero_available": 5
+    },
+    {
+      "case": "boutique/admission/19",
+      "list_advice": true,
+      "same_opening": [
+        "0adf5b9c0",
+        "53e1155cf"
+      ],
+      "stated_reason": "check_expected_replicas",
+      "trace": "53d3b0d5e",
+      "zero_available": 2
+    }
+  ],
+  "stage119": {
+    "NotFound_in_detail": 0,
+    "daemon_edge": 0,
+    "detail": 17,
+    "earlier_miss": 0,
+    "gate_True_detail": 17,
+    "literal_True_detail": 17,
+    "rs_edge": 17,
+    "running_zero_ready": 4,
+    "shown_ErrImagePull": 4,
+    "shown_Pending": 8,
+    "shown_Running": 5,
+    "source_True_detail": 17
+  },
+  "synthetic": {
+    "different_stem": true,
+    "duplicate": true,
+    "error_only": true,
+    "hidden": true,
+    "missing_edge": true,
+    "normal": true,
+    "not_ready": true,
+    "other_receipt": true,
+    "prefix": true,
+    "reversed_rows": true,
+    "same_name_other_scope": true,
+    "same_name_service": true,
+    "wrong_rs": true,
+    "wrong_scope": true
+  }
+}
