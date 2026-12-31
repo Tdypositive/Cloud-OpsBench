@@ -28,6 +28,7 @@ done
 | --- | --- |
 | [第 127 阶段 · 历史证据使用](../archive/stages/101-150/USE127.md) · [复算](../audits/analysis/use127.py) | [34 条轨迹与 60 个回执位置](results/USE127.json) |
 | [第 128 阶段 · 具名 Pod 查询与状态依据](../archive/stages/101-150/OBJECT128.md) · [复算](../audits/analysis/object128.py) | [历史 128 次、第 119 阶段另 17 次及状态对照](results/OBJECT128.json) |
+| [第 129 阶段 · 清单范围与出现时机](../archive/stages/101-150/COVERAGE129.md) · [复算](../audits/analysis/coverage129.py) | [161 个脱敏输入与 1,233 个历史投影](results/COVERAGE129.json) |
 | [第 126 阶段 · 未知回执的输入对照](../archive/stages/101-150/SCOPE126.md) · [复算](../audits/analysis/scope126.py) | [161 条历史输入与 948 组快照对照](results/SCOPE126.json) |
 | [第 125 阶段 · 前置检查价值](../archive/stages/101-150/PREREQ125.md) · [复算](../audits/analysis/prereq125.py) | [7 个历史位置与另 34 个开发案例](results/PREREQ125.json) |
 | [第 124 阶段 · 建议到取证](../archive/stages/101-150/OFFERS124.md) · [复算](../audits/analysis/offers124.py) | [14 项建议、2 次补查和 29 次让行](results/OFFERS124.json) |

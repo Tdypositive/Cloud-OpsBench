@@ -1,0 +1,695 @@
+{
+  "controls": {
+    "active_alert": "silent",
+    "automatic_tail": "silent",
+    "copied_marker": "silent",
+    "duplicate_step": "silent",
+    "empty": "silent",
+    "failed": "silent",
+    "field_filter": "silent",
+    "healthy_visible_row": "added",
+    "label_filter": "silent",
+    "limited": "silent",
+    "missing_observation": "silent",
+    "missing_protocol": "silent",
+    "moved_source": "silent",
+    "name_change": "added",
+    "named": "silent",
+    "no_planner_packet": "silent",
+    "no_thought_line": "added",
+    "partial_parse": "silent",
+    "pending": "silent",
+    "repeated_row": "silent",
+    "restart": "silent",
+    "running_not_ready": "silent",
+    "unverified": "silent",
+    "wrong_resource": "silent",
+    "wrong_scope": "silent"
+  },
+  "note": "The listed Pods alone cannot establish that every expected workload has a ready replica.",
+  "projected": {
+    "counts": {
+      "added_chars": 2581,
+      "annotated_before": 11,
+      "annotated_same_request": 0,
+      "cases": 100,
+      "changed": 29,
+      "coverage": 29,
+      "daemonset_details": 3,
+      "invalid_archived_route": 3,
+      "lab_or_unresolved": 3,
+      "missed_coverage": 0,
+      "nonempty": 340,
+      "not_all_aligned_qwen": 148,
+      "partial_prompt": 22,
+      "reached_cases": 22,
+      "reached_traces": 29,
+      "requests": 1233,
+      "traces": 164,
+      "unchanged": 1204
+    },
+    "coverage": [
+      {
+        "case": "boutique/admission/8",
+        "trace": "836ab551e",
+        "visits": [
+          {
+            "action": "GetResources",
+            "added_chars": 89,
+            "archived_render": "native+advice",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": "deployments",
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/8",
+        "claim": 5,
+        "lead": 2,
+        "trace": "1024f6a14",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/34",
+        "trace": "f3646e29d",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/34",
+        "trace": "adb76d0f4",
+        "visits": [
+          {
+            "action": "GetRecentLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/8",
+        "trace": "bcfaf5ad2",
+        "visits": [
+          {
+            "action": "GetResources",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": "services",
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/32",
+        "trace": "188f61de7",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/32",
+        "claim": 4,
+        "lead": 1,
+        "trace": "8080e3bfc",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/32",
+        "claim": 5,
+        "lead": 2,
+        "trace": "bd6b3cedd",
+        "visits": [
+          {
+            "action": "GetResources",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": "services",
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/1",
+        "trace": "d8b5999fd",
+        "visits": [
+          {
+            "action": "GetResources",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": "services",
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/14",
+        "trace": "25202181e",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/30",
+        "trace": "75eb52aca",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/13",
+        "trace": "048088127",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/15",
+        "claim": 7,
+        "lead": 3,
+        "trace": "4d384be1a",
+        "visits": [
+          {
+            "action": "DescribeResource",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              3
+            ],
+            "resource": "service",
+            "step": 4
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/18",
+        "trace": "dd72fab32",
+        "visits": [
+          {
+            "action": "GetResources",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": "services",
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/6",
+        "trace": "e98807309",
+        "visits": [
+          {
+            "action": "GetResources",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": "services",
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/8",
+        "claim": 6,
+        "lead": 3,
+        "trace": "8dc108936",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/36",
+        "trace": "eb66fd82a",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/41",
+        "trace": "f1afe71a3",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/53",
+        "trace": "f0ab1ebc5",
+        "visits": [
+          {
+            "action": "GetRecentLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/admission/37",
+        "trace": "52bb0dd01",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/34",
+        "claim": 9,
+        "lead": 5,
+        "trace": "042065fe9",
+        "visits": [
+          {
+            "action": "GetServiceDependencies",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              3
+            ],
+            "resource": null,
+            "step": 4
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/36",
+        "claim": 6,
+        "lead": 2,
+        "trace": "a99f6ab5f",
+        "visits": [
+          {
+            "action": "DescribeResource",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              3
+            ],
+            "resource": "service",
+            "step": 4
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/19",
+        "claim": 5,
+        "lead": 2,
+        "trace": "0adf5b9c0",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/6",
+        "trace": "0f9cd2857",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/19",
+        "claim": 5,
+        "lead": 2,
+        "trace": "53e1155cf",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/6",
+        "trace": "9f52c2bd4",
+        "visits": [
+          {
+            "action": "GetResources",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": "services",
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/21",
+        "claim": 4,
+        "lead": 1,
+        "trace": "1f34be06e",
+        "visits": [
+          {
+            "action": "GetRecentLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "at_claim": false,
+        "case": "boutique/admission/9",
+        "claim": 5,
+        "lead": 2,
+        "trace": "e0e664ff4",
+        "visits": [
+          {
+            "action": "GetErrorLogs",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": null,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "case": "boutique/service/43",
+        "trace": "3d624dda5",
+        "visits": [
+          {
+            "action": "GetResources",
+            "added_chars": 89,
+            "archived_render": "native",
+            "refs": [
+              1,
+              2
+            ],
+            "resource": "services",
+            "step": 3
+          }
+        ]
+      }
+    ]
+  },
+  "recorded": {
+    "admission": {
+      "native_baseline_1": {
+        "list_steps": [
+          2
+        ],
+        "resource": "deployments",
+        "step2": "GetResources"
+      },
+      "native_baseline_2": {
+        "list_steps": [
+          2
+        ],
+        "resource": "deployments",
+        "step2": "GetResources"
+      },
+      "native_cdea_1": {
+        "list_steps": [
+          8
+        ],
+        "resource": null,
+        "step2": "GetAlerts"
+      },
+      "native_cdea_2": {
+        "list_steps": [
+          2
+        ],
+        "resource": "deployments",
+        "step2": "GetResources"
+      }
+    },
+    "admission_distinct": {
+      "first_receipt": 1,
+      "initial_prompt": 1,
+      "second_minus_first_thought": 1,
+      "second_prompt": 4
+    },
+    "changes": [
+      {
+        "added_chars": 89,
+        "case": "boutique/admission/18",
+        "later_list": [
+          8
+        ],
+        "original_action": "GetResources",
+        "original_new_milestones": [],
+        "refs": [
+          1,
+          2
+        ],
+        "repeat": 1,
+        "resource": "services",
+        "step": 3
+      },
+      {
+        "added_chars": 89,
+        "case": "boutique/service/6",
+        "later_list": [],
+        "original_action": "GetErrorLogs",
+        "original_new_milestones": [
+          "M1"
+        ],
+        "refs": [
+          1,
+          2
+        ],
+        "repeat": 1,
+        "resource": null,
+        "step": 3
+      },
+      {
+        "added_chars": 89,
+        "case": "boutique/service/6",
+        "later_list": [],
+        "original_action": "GetResources",
+        "original_new_milestones": [
+          "M4"
+        ],
+        "refs": [
+          1,
+          2
+        ],
+        "repeat": 2,
+        "resource": "services",
+        "step": 3
+      }
+    ],
+    "counts": {
+      "added_chars": 267,
+      "automatic_inputs": 6,
+      "changed": 3,
+      "coverage": 3,
+      "missed_coverage": 0,
+      "native_baseline": 76,
+      "native_cdea": 85,
+      "other_packets": 17,
+      "requests": 161,
+      "unchanged": 158
+    },
+    "timing": {
+      "corrected": 8,
+      "coverage": [
+        3
+      ],
+      "coverage_at_claim": false,
+      "empty_endpoints": 7,
+      "lead": 4,
+      "unsupported_running_ready": 7,
+      "visible_pod_lists": [
+        1,
+        4
+      ],
+      "zero_ready": 8
+    }
+  }
+}
