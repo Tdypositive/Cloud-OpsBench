@@ -1,0 +1,2295 @@
+{
+  "controls": {
+    "all_ready": {
+      "discovery_choices": 0,
+      "goals": [],
+      "reason": "no_admissible_check",
+      "signals": [],
+      "target": null
+    },
+    "empty_endpoint": {
+      "discovery_choices": 1,
+      "goals": [],
+      "reason": "unchanged",
+      "signals": [],
+      "target": null
+    },
+    "nonempty_endpoint": {
+      "discovery_choices": 1,
+      "goals": [],
+      "reason": "unchanged",
+      "signals": [],
+      "target": null
+    },
+    "other_namespace": {
+      "discovery_choices": 1,
+      "goals": [],
+      "reason": "unchanged",
+      "signals": [],
+      "target": null
+    },
+    "partial": {
+      "discovery_choices": 0,
+      "goals": [],
+      "reason": "no_admissible_check",
+      "signals": [],
+      "target": null
+    },
+    "positive_target": {
+      "discovery_choices": 1,
+      "goals": [
+        "readiness"
+      ],
+      "reason": "offer",
+      "signals": [
+        "ready_gap"
+      ],
+      "target": "alpha"
+    },
+    "renamed": {
+      "discovery_choices": 1,
+      "goals": [
+        "readiness"
+      ],
+      "reason": "offer",
+      "signals": [
+        "ready_gap"
+      ],
+      "target": "bravo"
+    },
+    "same_name_service": {
+      "discovery_choices": 1,
+      "goals": [],
+      "reason": "unchanged",
+      "signals": [],
+      "target": null
+    },
+    "scaled_zero": {
+      "discovery_choices": 0,
+      "goals": [],
+      "reason": "no_admissible_check",
+      "signals": [],
+      "target": null
+    },
+    "two_shortfalls": {
+      "discovery_choices": 2,
+      "goals": [],
+      "reason": "no_admissible_check",
+      "signals": [
+        "ready_gap"
+      ],
+      "target": null
+    },
+    "zero_ready": {
+      "discovery_choices": 1,
+      "goals": [
+        "readiness"
+      ],
+      "reason": "offer",
+      "signals": [
+        "ready_gap"
+      ],
+      "target": "alpha"
+    }
+  },
+  "distinct": {
+    "added": 15,
+    "direct": 0,
+    "n": 25,
+    "reasons": {
+      "no_admissible_check": 5,
+      "offer": 5,
+      "unchanged": 15
+    },
+    "rendered": 5,
+    "shortfall": 5
+  },
+  "history119": [
+    {
+      "case": "boutique/admission/18",
+      "rep": 1,
+      "steps": [
+        {
+          "automatic": [
+            "M1"
+          ],
+          "gap_rows": 0,
+          "goals": [],
+          "hypotheses": 0,
+          "matched_and_visible": null,
+          "receipt_fields": [],
+          "resource": "deployments",
+          "step": 8,
+          "supported_BML": 0,
+          "supported_BMLX": 0
+        },
+        {
+          "automatic": [],
+          "gap_rows": 16,
+          "goals": [
+            "readiness"
+          ],
+          "hypotheses": 4,
+          "matched_and_visible": true,
+          "receipt_fields": [
+            "deployments"
+          ],
+          "resource": "deployment",
+          "step": 9,
+          "supported_BML": 0,
+          "supported_BMLX": 0
+        },
+        {
+          "automatic": [
+            "M2"
+          ],
+          "gap_rows": 16,
+          "goals": [
+            "rejection"
+          ],
+          "hypotheses": 4,
+          "matched_and_visible": true,
+          "receipt_fields": [
+            "replicasets"
+          ],
+          "resource": "replicaset",
+          "step": 10,
+          "supported_BML": 1,
+          "supported_BMLX": 0
+        }
+      ]
+    },
+    {
+      "case": "boutique/admission/18",
+      "rep": 2,
+      "steps": [
+        {
+          "automatic": [
+            "M1"
+          ],
+          "gap_rows": 0,
+          "goals": [],
+          "hypotheses": 0,
+          "matched_and_visible": null,
+          "receipt_fields": [],
+          "resource": "deployments",
+          "step": 2,
+          "supported_BML": 0,
+          "supported_BMLX": 0
+        },
+        {
+          "automatic": [],
+          "gap_rows": 16,
+          "goals": [
+            "readiness"
+          ],
+          "hypotheses": 4,
+          "matched_and_visible": true,
+          "receipt_fields": [
+            "deployments"
+          ],
+          "resource": "deployment",
+          "step": 3,
+          "supported_BML": 0,
+          "supported_BMLX": 0
+        },
+        {
+          "automatic": [
+            "M2"
+          ],
+          "gap_rows": 16,
+          "goals": [
+            "rejection"
+          ],
+          "hypotheses": 4,
+          "matched_and_visible": true,
+          "receipt_fields": [
+            "replicasets"
+          ],
+          "resource": "replicaset",
+          "step": 4,
+          "supported_BML": 1,
+          "supported_BMLX": 0
+        }
+      ]
+    }
+  ],
+  "internal": {
+    "added": 0,
+    "direct": 0,
+    "n": 2,
+    "reasons": {
+      "carry": 2
+    },
+    "rendered": 2,
+    "shortfall": 0
+  },
+  "routes119": [
+    {
+      "case": "boutique/service/6",
+      "first_match": 9,
+      "refs": [
+        3,
+        4
+      ],
+      "rep": 1,
+      "request": 5,
+      "sources": [
+        "GetErrorLogs",
+        "GetResources"
+      ]
+    },
+    {
+      "case": "boutique/service/6",
+      "first_match": 5,
+      "refs": [
+        3,
+        4
+      ],
+      "rep": 2,
+      "request": 5,
+      "sources": [
+        "GetResources",
+        "GetErrorLogs"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/admission/8",
+      "first_identical": 0,
+      "index": 0,
+      "observation": "a5ef85045b22e141e5611203b340a2405d420b0edec538d72c5e0f79cb06c3b1",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/admission/8",
+      "first_identical": 1,
+      "index": 1,
+      "observation": "171e55fd02dd31710f2ee3c012f067f72f9f74226cd997989d2aba89b1c9a9a4",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "productcatalogservice",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "productcatalogservice": "0/1"
+        }
+      }
+    },
+    {
+      "added": [
+        "M2b"
+      ],
+      "arm": "b",
+      "case": "boutique/service/36",
+      "first_identical": 2,
+      "index": 2,
+      "observation": "423326ab0a73867bd3a34ef0495d4a6d56f0497d05d1434ea7af2cbd812efe6a",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M2b"
+      ],
+      "arm": "a",
+      "case": "boutique/service/36",
+      "first_identical": 2,
+      "index": 3,
+      "observation": "423326ab0a73867bd3a34ef0495d4a6d56f0497d05d1434ea7af2cbd812efe6a",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/service/43",
+      "first_identical": 4,
+      "index": 4,
+      "observation": "13e1789a2170b3f4786ec850e988e818775e4733666ea319f287e4328da93d91",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/service/43",
+      "first_identical": 5,
+      "index": 5,
+      "observation": "59156ddff7847b789b88747a05c777a429f1389f50b303396b53f24e85749a25",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "ENDPOINTS",
+          "AGE"
+        ],
+        "empty": [
+          "paymentservice"
+        ],
+        "kind": "endpoints",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M4"
+      ],
+      "arm": "b",
+      "case": "boutique/service/6",
+      "first_identical": 6,
+      "index": 6,
+      "observation": "e99a13819dbc65f7570fbd07cbf9608bc1c67d4d43173529f55e5c80243273aa",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M4"
+      ],
+      "arm": "a",
+      "case": "boutique/service/6",
+      "first_identical": 6,
+      "index": 7,
+      "observation": "e99a13819dbc65f7570fbd07cbf9608bc1c67d4d43173529f55e5c80243273aa",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/admission/6",
+      "first_identical": null,
+      "index": 8,
+      "observation": null,
+      "projection": {
+        "basis": 1,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "coverage"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployments",
+        "next_tool": "GetResources",
+        "questions": 0,
+        "reason": "carry",
+        "refs": [
+          1,
+          2
+        ],
+        "rendered": true,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "kind": "symptom",
+        "symptom": "service_connectivity_or_routing_failure"
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/admission/6",
+      "first_identical": 9,
+      "index": 9,
+      "observation": "9c40674845965d4c9c29e48d8bc4da884c49b60ecf2b300f421a5b7356ffc407",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "frontend",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE",
+          "CONTAINERS",
+          "IMAGES",
+          "SELECTOR"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "frontend": "0/1"
+        }
+      }
+    },
+    {
+      "added": [
+        "M2c"
+      ],
+      "arm": "b",
+      "case": "boutique/service/41",
+      "first_identical": 10,
+      "index": 10,
+      "observation": "24a21913b523c0022ea2e4f6edbf91de9840993c2d9c039619dcc370e19ac555",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 0,
+        "facts": 0,
+        "fields": [],
+        "frontier": [],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "no_admissible_check",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE",
+          "CONTAINERS",
+          "IMAGES",
+          "SELECTOR"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {}
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/service/41",
+      "first_identical": 11,
+      "index": 11,
+      "observation": "93c1a3fe068811f04b6cbfdd9d542414c8838e3db948d5a90dcf7c2fdae3bd37",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/admission/19",
+      "first_identical": 12,
+      "index": 12,
+      "observation": "ded09e46ab19e5bce93790a2988f993189e6b6aab18c522f7748d89d2e0f53f7",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [],
+      "arm": "b",
+      "case": "boutique/admission/19",
+      "first_identical": 12,
+      "index": 13,
+      "observation": "ded09e46ab19e5bce93790a2988f993189e6b6aab18c522f7748d89d2e0f53f7",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/admission/32",
+      "first_identical": 14,
+      "index": 14,
+      "observation": "473114591baf2e5eaff6a736c78dcba65649885301aa7fa4bb8c60edcf449ef6",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "shippingservice",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "shippingservice": "0/1"
+        }
+      }
+    },
+    {
+      "added": [
+        "M0"
+      ],
+      "arm": "a",
+      "case": "boutique/admission/32",
+      "first_identical": 15,
+      "index": 15,
+      "observation": "b10b6a94208e5e8201018eee5455fc630489fc11d2d5e1cd71c42ee6efd84e19",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "kind": "error_summary",
+        "lookup_error": false,
+        "service": "frontend"
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "a",
+      "case": "boutique/service/30",
+      "first_identical": 16,
+      "index": 16,
+      "observation": "6fde45faa816c067ced8beab78cc94a316dcdd922159f49d4ecacb651669bd6f",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "no_admissible_check",
+        "refs": [],
+        "rendered": false,
+        "signals": [
+          "lookup"
+        ],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "kind": "error_summary",
+        "lookup_error": true,
+        "service": "frontend"
+      }
+    },
+    {
+      "added": [],
+      "arm": "b",
+      "case": "boutique/service/30",
+      "first_identical": 17,
+      "index": 17,
+      "observation": "d1e598d4e17970aca8799bbd37c7926ec2d380856dcd4da36cf682f8a6070bc5",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 0,
+        "facts": 0,
+        "fields": [],
+        "frontier": [],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "no_admissible_check",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {}
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/admission/21",
+      "first_identical": 18,
+      "index": 18,
+      "observation": "95a79373c3a69c9a1b554a18ca9376f8fc34e02d26f81505c9c0c802092b3a44",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "shippingservice",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE",
+          "CONTAINERS",
+          "IMAGES",
+          "SELECTOR"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "shippingservice": "0/1"
+        }
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/admission/21",
+      "first_identical": 19,
+      "index": 19,
+      "observation": "93372614af26ac914a4e4fd360b67ce7947df7d326edf9580adab3695cdd75b0",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 1,
+      "visible": {
+        "fields": [
+          "Selector",
+          "Port",
+          "TargetPort",
+          "Endpoints"
+        ],
+        "kind": "service_detail",
+        "service": "frontend"
+      }
+    },
+    {
+      "added": [],
+      "arm": "b",
+      "case": "boutique/admission/8",
+      "first_identical": 0,
+      "index": 20,
+      "observation": "a5ef85045b22e141e5611203b340a2405d420b0edec538d72c5e0f79cb06c3b1",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M0"
+      ],
+      "arm": "a",
+      "case": "boutique/admission/8",
+      "first_identical": 21,
+      "index": 21,
+      "observation": "27f05a7b0f9b53f0bb03538c24d6b0ad6f17f48606c96bc7052219395d29df1b",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "kind": "error_summary",
+        "lookup_error": false,
+        "service": "frontend"
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/service/36",
+      "first_identical": null,
+      "index": 22,
+      "observation": null,
+      "projection": {
+        "basis": 1,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "coverage"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployments",
+        "next_tool": "GetResources",
+        "questions": 0,
+        "reason": "carry",
+        "refs": [
+          1,
+          2
+        ],
+        "rendered": true,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "kind": "symptom",
+        "symptom": "application_request_or_response_failure"
+      }
+    },
+    {
+      "added": [
+        "M2b"
+      ],
+      "arm": "b",
+      "case": "boutique/service/36",
+      "first_identical": 2,
+      "index": 23,
+      "observation": "423326ab0a73867bd3a34ef0495d4a6d56f0497d05d1434ea7af2cbd812efe6a",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/service/43",
+      "first_identical": 24,
+      "index": 24,
+      "observation": "4b2d86c4297ab34ff802ec5dc6c648a1f72c100dff8bcccd188219ed417ad46d",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "no_admissible_check",
+        "refs": [],
+        "rendered": false,
+        "signals": [
+          "lookup"
+        ],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "kind": "error_summary",
+        "lookup_error": true,
+        "service": "frontend"
+      }
+    },
+    {
+      "added": [
+        "M2b"
+      ],
+      "arm": "a",
+      "case": "boutique/service/43",
+      "first_identical": 25,
+      "index": 25,
+      "observation": "5cf78a69ad36e0beced83e3d595555bf87c3be9d7ba8da3015dc91f74fee2e4a",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M4"
+      ],
+      "arm": "a",
+      "case": "boutique/service/6",
+      "first_identical": 6,
+      "index": 26,
+      "observation": "e99a13819dbc65f7570fbd07cbf9608bc1c67d4d43173529f55e5c80243273aa",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M4"
+      ],
+      "arm": "b",
+      "case": "boutique/service/6",
+      "first_identical": 6,
+      "index": 27,
+      "observation": "e99a13819dbc65f7570fbd07cbf9608bc1c67d4d43173529f55e5c80243273aa",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/admission/6",
+      "first_identical": 9,
+      "index": 28,
+      "observation": "9c40674845965d4c9c29e48d8bc4da884c49b60ecf2b300f421a5b7356ffc407",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "frontend",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE",
+          "CONTAINERS",
+          "IMAGES",
+          "SELECTOR"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "frontend": "0/1"
+        }
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "a",
+      "case": "boutique/admission/6",
+      "first_identical": 9,
+      "index": 29,
+      "observation": "9c40674845965d4c9c29e48d8bc4da884c49b60ecf2b300f421a5b7356ffc407",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "frontend",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE",
+          "CONTAINERS",
+          "IMAGES",
+          "SELECTOR"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "frontend": "0/1"
+        }
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/service/41",
+      "first_identical": 11,
+      "index": 30,
+      "observation": "93c1a3fe068811f04b6cbfdd9d542414c8838e3db948d5a90dcf7c2fdae3bd37",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [],
+      "arm": "b",
+      "case": "boutique/service/41",
+      "first_identical": 31,
+      "index": 31,
+      "observation": "9681c23ece8d6827c36a7ecdbece194e27b73c980f5abdfe078269289ab8eb5a",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 0,
+        "facts": 0,
+        "fields": [],
+        "frontier": [],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "no_admissible_check",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {}
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/admission/19",
+      "first_identical": 32,
+      "index": 32,
+      "observation": "8b195be3146a5b445d663af7359e3e04fb59d1edd7b0081d35e9ea9f8773985e",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "productcatalogservice",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "productcatalogservice": "0/1"
+        }
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/admission/19",
+      "first_identical": 33,
+      "index": 33,
+      "observation": "167c040f9f8b49619cae65c22856e454aae83fcb8e83b3bb410741fc568bd662",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/admission/32",
+      "first_identical": 34,
+      "index": 34,
+      "observation": "789cb60a385369ac4e41f9d734f3909d78b1e7ec6366dfdf57e4ef743a6b458a",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/admission/32",
+      "first_identical": 14,
+      "index": 35,
+      "observation": "473114591baf2e5eaff6a736c78dcba65649885301aa7fa4bb8c60edcf449ef6",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "shippingservice",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "shippingservice": "0/1"
+        }
+      }
+    },
+    {
+      "added": [
+        "M2b"
+      ],
+      "arm": "b",
+      "case": "boutique/service/30",
+      "first_identical": 36,
+      "index": 36,
+      "observation": "4041801c6c3e064a5afbb2aa7918e3a39dac2276e58c6f3704a631df8d4bd24b",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 1,
+        "tcp_usable": 10
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M2b"
+      ],
+      "arm": "a",
+      "case": "boutique/service/30",
+      "first_identical": 36,
+      "index": 37,
+      "observation": "4041801c6c3e064a5afbb2aa7918e3a39dac2276e58c6f3704a631df8d4bd24b",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 1,
+        "tcp_usable": 10
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [],
+      "arm": "a",
+      "case": "boutique/admission/21",
+      "first_identical": 38,
+      "index": 38,
+      "observation": "703e5bf219a248a39f7d5dbb788d35f0123ef160c0a51925136ef9db5fba254e",
+      "projection": {
+        "basis": null,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "coverage"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [],
+        "hypotheses": 0,
+        "next_resource": null,
+        "next_tool": null,
+        "questions": 0,
+        "reason": "unchanged",
+        "refs": [],
+        "rendered": false,
+        "signals": [],
+        "target": null,
+        "tcp_unusable": 0,
+        "tcp_usable": 11
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "TYPE",
+          "CLUSTER-IP",
+          "EXTERNAL-IP",
+          "PORT(S)",
+          "AGE",
+          "SELECTOR"
+        ],
+        "kind": "services",
+        "rows": 12
+      }
+    },
+    {
+      "added": [
+        "M1"
+      ],
+      "arm": "b",
+      "case": "boutique/admission/21",
+      "first_identical": 18,
+      "index": 39,
+      "observation": "95a79373c3a69c9a1b554a18ca9376f8fc34e02d26f81505c9c0c802092b3a44",
+      "projection": {
+        "basis": 3,
+        "candidate_count": 0,
+        "direct_choice": false,
+        "direct_pool": "no_actionable_direct_gap",
+        "discovery_choices": 1,
+        "facts": 0,
+        "fields": [],
+        "frontier": [
+          [
+            "readiness"
+          ]
+        ],
+        "gap_rows": 0,
+        "goals": [
+          "readiness"
+        ],
+        "hypotheses": 0,
+        "next_resource": "deployment",
+        "next_tool": "DescribeResource",
+        "questions": 0,
+        "reason": "offer",
+        "refs": [
+          3
+        ],
+        "rendered": true,
+        "signals": [
+          "ready_gap"
+        ],
+        "target": "shippingservice",
+        "tcp_unusable": 0,
+        "tcp_usable": 0
+      },
+      "rep": 2,
+      "visible": {
+        "columns": [
+          "NAME",
+          "READY",
+          "UP-TO-DATE",
+          "AVAILABLE",
+          "AGE",
+          "CONTAINERS",
+          "IMAGES",
+          "SELECTOR"
+        ],
+        "kind": "deployments",
+        "rows": 11,
+        "shortfalls": {
+          "shippingservice": "0/1"
+        }
+      }
+    }
+  ],
+  "source": "c6711b8a9135b323526235abfd03a7bb8fc128b7199780e6a1635f9fe82e62d6",
+  "study": "6d53b1ef3075cbed5457c27951c0a40d95d5485f5635ba4a4a71c8d1a60cb301",
+  "tools": {
+    "added": 25,
+    "direct": 0,
+    "n": 38,
+    "reasons": {
+      "no_admissible_check": 5,
+      "offer": 9,
+      "unchanged": 24
+    },
+    "rendered": 9,
+    "shortfall": 9
+  }
+}

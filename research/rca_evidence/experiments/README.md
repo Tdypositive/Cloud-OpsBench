@@ -32,6 +32,7 @@ done
 | [第 130 阶段 · 下游对象与核查时机](../archive/stages/101-150/TIMING130.md) · [复算](../audits/analysis/timing130.py) | [两组时机记录与 19 个对照](results/TIMING130.json) |
 | [第 131 阶段 · 清单范围单步对照设计](../archive/stages/101-150/PANEL131.md) · [复算](../audits/analysis/panel131.py) | [10 个案例、40 个模拟请求位置](results/PANEL131.json) |
 | [第 131.1 阶段 · 真实下一步与 40 条复盘](../archive/stages/101-150/PANEL131_RESULTS.md) · [复算](../audits/analysis/score131.py) | [配对、状态、用量和结算关联](results/PANEL131_LIVE.json) |
+| [第 132 阶段 · 清单、状态和下一步建议](../archive/stages/101-150/STATE132.md) · [复算](../audits/analysis/state132.py) | [40 个位置、11 组构造对照、119 实录核查](results/STATE132.json) |
 | [第 126 阶段 · 未知回执的输入对照](../archive/stages/101-150/SCOPE126.md) · [复算](../audits/analysis/scope126.py) | [161 条历史输入与 948 组快照对照](results/SCOPE126.json) |
 | [第 125 阶段 · 前置检查价值](../archive/stages/101-150/PREREQ125.md) · [复算](../audits/analysis/prereq125.py) | [7 个历史位置与另 34 个开发案例](results/PREREQ125.json) |
 | [第 124 阶段 · 建议到取证](../archive/stages/101-150/OFFERS124.md) · [复算](../audits/analysis/offers124.py) | [14 项建议、2 次补查和 29 次让行](results/OFFERS124.json) |
