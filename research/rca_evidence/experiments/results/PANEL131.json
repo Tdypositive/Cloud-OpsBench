@@ -1,0 +1,1031 @@
+{
+  "allowed_before_send": 614976,
+  "cap": 2000000,
+  "linked": {
+    "historical_charge": 344357,
+    "historical_peak": 1723354,
+    "linkage": "b6404ad02cc3b04f41f9406b400bd4db7391e541b17de78eb234755d7a326919",
+    "simulated_receipts": 40
+  },
+  "max_tokens": 4096,
+  "model": "qwen3.8-flash",
+  "offline_gains": {
+    "admission": {
+      "historical": 3,
+      "logs": 5,
+      "proposed": 5,
+      "services": 0
+    },
+    "service": {
+      "historical": 4,
+      "logs": 5,
+      "proposed": 0,
+      "services": 2
+    }
+  },
+  "order": [
+    {
+      "arm": "a",
+      "index": 0,
+      "panel": 0,
+      "payload": "309a6c96f539954667c82ff24600b49fd81d2a1ff9e0fc01f6443b94e7994998",
+      "prompt": "78ef8311802f7d2da40b64bb6b3a7f379b4c3d9a968339c9d4295506cef5bd74",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 1,
+      "panel": 0,
+      "payload": "9af98081985bddfdbb689c4cdfd0701458fe1dce98f317d67fce015fac44a772",
+      "prompt": "f167022a698b7d81a61005cd11a9c02c8aae63fdbfd70f2a5f2162f100d5672e",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 2,
+      "panel": 1,
+      "payload": "f5b20d324eed81cc0c356d8baa3459d2dab08f5e2d7bbf979852e37e8474c01a",
+      "prompt": "09132a959d4b3be587cbbd9102d92e623ad3d121346e8a3d25e02c834c679757",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 3,
+      "panel": 1,
+      "payload": "4afb0e16b474569dbaa31b34a71866bccb91f3910faab66a5bb0e47c43878c24",
+      "prompt": "cfa33f203feb1e07a2bee5c5aab0eb13aea54fb41bbaf1f4510d94d2a28dbb76",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 4,
+      "panel": 2,
+      "payload": "d2ace661c0f4b2da5c3a83b9b92f34e87c5f21053f0facf39ff87deea411d4f0",
+      "prompt": "be838c4a9ac60fe81375022deb5b4bc158b20b621f633c12709458ae07e30228",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 5,
+      "panel": 2,
+      "payload": "1d2ae98d58bd5d141d75f1a19778d27ccc4846e09bed0efe137a5dedb6ed9cd6",
+      "prompt": "18528139e36f656534487b6ece3a5b8f7d358ccaac9bfeb3ce2de46372ab1fed",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 6,
+      "panel": 3,
+      "payload": "6cf49c48dceb15661d2bcf4d1fa98323c071d5e8ced348a2d8cee47460c5635c",
+      "prompt": "b7dfef4d52430bddc3894e45a7623b6f31805b2c898d69bb234b940de0c84181",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 7,
+      "panel": 3,
+      "payload": "9d617c18ab8cedecb2d241c971a017ecdd7255d5a6a6d044112d6d2cbafd9da4",
+      "prompt": "7e2b6b53134e4b501e982309ce6c5438115fe00a5a0485b6569c1e2554ba218f",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 8,
+      "panel": 4,
+      "payload": "06f172c84bfeb9dec23bd0e9f31dc1407a12cb9eee6017cae7bc8f4e9114ca0c",
+      "prompt": "327ebfe57cab1c9ef86859caec085e87106561831732772cf5fca71cd13165cc",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 9,
+      "panel": 4,
+      "payload": "0a3b19b7e8cd56905480498176ba14906e317e372b13c2865d35665cd2fd0a59",
+      "prompt": "b2fd4b7df23012bc3e519b2fcc21e002e62c0e669c7b6fa01ab2f317c4ab666e",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 10,
+      "panel": 5,
+      "payload": "c1f0bbe1c3a57dd625f4a7f6dad200adc32720edcf153fc2ce7114ad63b15684",
+      "prompt": "d2ca1b7aec4c33dd338ba2a29b9193b42b9d7ad80337d709e8b71259e6cf1175",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 11,
+      "panel": 5,
+      "payload": "4d0a72e8bddbd56f3c7060f0fd59fba87f2d669bdce2e4ad1cb0fa3ffe86f708",
+      "prompt": "cdd259ca35f6bd56f1fcc97bafae3a3393dabb8e8cf6500acb47274e8424ff21",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 12,
+      "panel": 6,
+      "payload": "6771e174b916d4bc9f978ae952a836c7b5ee593a5407b0d5b6d58eb3fcbf59b8",
+      "prompt": "1870f01dbedf3b5961a14dff6fa2e49337d154cdc3cad3771fd09c58f671f512",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 13,
+      "panel": 6,
+      "payload": "eca9641c912b42d24457312666f42ca727cddfdec58bc680b938e35a41fe72d7",
+      "prompt": "dbd5491109b04de98cbef8ea87429ada931e485b0f2acf6ae517d6348433335a",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 14,
+      "panel": 7,
+      "payload": "789edec9a6beb65b9e25c65b6f7086d96e4223e1c53491b00cb738dbe544c905",
+      "prompt": "85b1492b0ef9acde9fe53e428860e511aa930a175f954ce68b7ca6bd6530506d",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 15,
+      "panel": 7,
+      "payload": "c95e21cf2a3fc0f755b906ae703c9eeacfadf799980629d1dff45939078e74be",
+      "prompt": "cc18327825b853d6c8e68e4a762cc90ee8445ea77c4db8c9d2a2f5afe7cd7803",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 16,
+      "panel": 8,
+      "payload": "39e95c59a16c28ed2791e1a8df1095dd29bd220f78bf6116f1b928c55aef105f",
+      "prompt": "8dfd5ea945507a45bf4c4f4587f97bf49ca8991e91087115fc545a8a0b6f3448",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 17,
+      "panel": 8,
+      "payload": "bfbc386a8f0210fef88b4233b2ecd666c79c54cacb46a236a4beb25b3bc8686b",
+      "prompt": "9a1a124b21bd33a4b5481272bb3994a5547c928daa49ac6823c639b6e4a99ed3",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 18,
+      "panel": 9,
+      "payload": "e014aae5cc9d234fe13109b44b492e56979d7a6c6048f67f01d2619af6a531ce",
+      "prompt": "dd9f80cc1edd30b12d90e638e26900f33098b3a6e75e55f649add06e3768d8d6",
+      "rep": 1
+    },
+    {
+      "arm": "a",
+      "index": 19,
+      "panel": 9,
+      "payload": "fab80beede1645dda15d017c47e14e3973577049b9817f02c1ef011bc41fb196",
+      "prompt": "e4abcbb2417d322987dd51356e2b307a6080fdea8b3e6ff7c712423125f390fc",
+      "rep": 1
+    },
+    {
+      "arm": "b",
+      "index": 20,
+      "panel": 0,
+      "payload": "6846c51b3e00276b925dfdc9d92a9eacbe1b593a8622e2eb89d6d835332816a1",
+      "prompt": "f167022a698b7d81a61005cd11a9c02c8aae63fdbfd70f2a5f2162f100d5672e",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 21,
+      "panel": 0,
+      "payload": "9eca4b657577dcb235b096423de7f97bcd705a462c5ae799939aff23320b0645",
+      "prompt": "78ef8311802f7d2da40b64bb6b3a7f379b4c3d9a968339c9d4295506cef5bd74",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 22,
+      "panel": 1,
+      "payload": "b36d00431773a9a1739dd82256082d6da8213f62d1db828a779166081be5177c",
+      "prompt": "cfa33f203feb1e07a2bee5c5aab0eb13aea54fb41bbaf1f4510d94d2a28dbb76",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 23,
+      "panel": 1,
+      "payload": "2cc91f23a8ef34654f5056f4a19a4ef581a12e1e8892855d1287f88690b45bdc",
+      "prompt": "09132a959d4b3be587cbbd9102d92e623ad3d121346e8a3d25e02c834c679757",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 24,
+      "panel": 2,
+      "payload": "2eb8fd665a8ee2c99a26ea287440f9a0822245a6933f4353ecf462fa04f5d441",
+      "prompt": "18528139e36f656534487b6ece3a5b8f7d358ccaac9bfeb3ce2de46372ab1fed",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 25,
+      "panel": 2,
+      "payload": "1c0b2dc180bafe198158a323c251bf399aef52d83a6cd557c9d809e957c34953",
+      "prompt": "be838c4a9ac60fe81375022deb5b4bc158b20b621f633c12709458ae07e30228",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 26,
+      "panel": 3,
+      "payload": "e4f2af78160a3c46c77b4a2786f13a4e732c91182209f73e91d761074cc235b7",
+      "prompt": "7e2b6b53134e4b501e982309ce6c5438115fe00a5a0485b6569c1e2554ba218f",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 27,
+      "panel": 3,
+      "payload": "1d4615babd46066c0711c6589e05ccf95475debd4a47a770f886a85366e382fe",
+      "prompt": "b7dfef4d52430bddc3894e45a7623b6f31805b2c898d69bb234b940de0c84181",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 28,
+      "panel": 4,
+      "payload": "f4eb9769a7025913577200adf7ae01adf0a56cc0b37f6dd09880335c9475fcf1",
+      "prompt": "b2fd4b7df23012bc3e519b2fcc21e002e62c0e669c7b6fa01ab2f317c4ab666e",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 29,
+      "panel": 4,
+      "payload": "e2a7e3313a1914be45e894c391eadf4b74d760fab715e30ae9d8e0b97d151cf8",
+      "prompt": "327ebfe57cab1c9ef86859caec085e87106561831732772cf5fca71cd13165cc",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 30,
+      "panel": 5,
+      "payload": "c3cfe61e984ca7e0d8d2c95c00e0d8ca6c7de547d432c695b3e064ad6bf34c4d",
+      "prompt": "cdd259ca35f6bd56f1fcc97bafae3a3393dabb8e8cf6500acb47274e8424ff21",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 31,
+      "panel": 5,
+      "payload": "4135972a995f8c918c882aab904b03c8b873cd5a6550319c40edf1e7bae366a4",
+      "prompt": "d2ca1b7aec4c33dd338ba2a29b9193b42b9d7ad80337d709e8b71259e6cf1175",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 32,
+      "panel": 6,
+      "payload": "a555fab80919305fb3efddd2f66bd128cd2fcc99a3ff09eb3c1073f9544e14e1",
+      "prompt": "dbd5491109b04de98cbef8ea87429ada931e485b0f2acf6ae517d6348433335a",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 33,
+      "panel": 6,
+      "payload": "7841b79a4730b61961b6be9b881ce0f256e5e2eae0100a203aa13892f6d43caa",
+      "prompt": "1870f01dbedf3b5961a14dff6fa2e49337d154cdc3cad3771fd09c58f671f512",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 34,
+      "panel": 7,
+      "payload": "f0705e9af62ddfc633f06d085cbe43f15c8cf8ffc7705818ba4587904cdba823",
+      "prompt": "cc18327825b853d6c8e68e4a762cc90ee8445ea77c4db8c9d2a2f5afe7cd7803",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 35,
+      "panel": 7,
+      "payload": "1b4fd9f2328faa76fd02a80129095b19685057adcf802e05e797d3a0f5ff7bc6",
+      "prompt": "85b1492b0ef9acde9fe53e428860e511aa930a175f954ce68b7ca6bd6530506d",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 36,
+      "panel": 8,
+      "payload": "03f3ecb6f1f636f6becb9d09936e9d2c423f0115fcaa72c270d0659c88d79960",
+      "prompt": "9a1a124b21bd33a4b5481272bb3994a5547c928daa49ac6823c639b6e4a99ed3",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 37,
+      "panel": 8,
+      "payload": "9772a8dc97d8a4462fa8243e28aa83c3c98e380fe0be41c65c0786b4c9330265",
+      "prompt": "8dfd5ea945507a45bf4c4f4587f97bf49ca8991e91087115fc545a8a0b6f3448",
+      "rep": 2
+    },
+    {
+      "arm": "a",
+      "index": 38,
+      "panel": 9,
+      "payload": "724d1900615fbc82f10ed2921f41a46f222a9c011a49757b446c3785f41488bc",
+      "prompt": "e4abcbb2417d322987dd51356e2b307a6080fdea8b3e6ff7c712423125f390fc",
+      "rep": 2
+    },
+    {
+      "arm": "b",
+      "index": 39,
+      "panel": 9,
+      "payload": "73fd4b5c6c2f673176053889a646ead5d92a88e03f2f1716ad1704199a3affd3",
+      "prompt": "dd9f80cc1edd30b12d90e638e26900f33098b3a6e75e55f649add06e3768d8d6",
+      "rep": 2
+    }
+  ],
+  "panel": [
+    {
+      "a": "78ef8311802f7d2da40b64bb6b3a7f379b4c3d9a968339c9d4295506cef5bd74",
+      "b": "f167022a698b7d81a61005cd11a9c02c8aae63fdbfd70f2a5f2162f100d5672e",
+      "case": "boutique/admission/8",
+      "chars": 23728,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "171e55fd02dd31710f2ee3c012f067f72f9f74226cd997989d2aba89b1c9a9a4",
+          "reply": "98fc8554a6316d60e05c7a1403cfd2f594e853e3871670201db5fdbbd2d2d7af",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "logs": {
+          "added": [
+            "M0"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "27f05a7b0f9b53f0bb03538c24d6b0ad6f17f48606c96bc7052219395d29df1b",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "171e55fd02dd31710f2ee3c012f067f72f9f74226cd997989d2aba89b1c9a9a4",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "a5ef85045b22e141e5611203b340a2405d420b0edec538d72c5e0f79cb06c3b1",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 0,
+      "prefix": "7913e919eef1b1a74f421c7003eecb5390fe5cf84ecd90b1b2dee9029bd0961b",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "836ab551e"
+    },
+    {
+      "a": "cfa33f203feb1e07a2bee5c5aab0eb13aea54fb41bbaf1f4510d94d2a28dbb76",
+      "b": "09132a959d4b3be587cbbd9102d92e623ad3d121346e8a3d25e02c834c679757",
+      "case": "boutique/service/36",
+      "chars": 24499,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "53c8cf0992187f52035d71969d98b4bbdc846e4264283c7bc8a40eebe420bf61",
+          "reply": "cfc44fed6e98194538f33d0215d70dc11a1f4533eb8e4e4ecac8a41a56f79015",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "logs": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "53c8cf0992187f52035d71969d98b4bbdc846e4264283c7bc8a40eebe420bf61",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "f02e04b29934357b2b2d7e673f75a9ad7acdd497604ec8edf5b59ea6b8744309",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "f47143c3063e2c2c1375e3eaf1ee01a89cb7b3b1b4cd32afd791887e3f95f57a",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 1,
+      "prefix": "632b9c424e361aedb583e56d330213144c6ff0e9d519f144fcb8a7139eec3e78",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "eb66fd82a"
+    },
+    {
+      "a": "be838c4a9ac60fe81375022deb5b4bc158b20b621f633c12709458ae07e30228",
+      "b": "18528139e36f656534487b6ece3a5b8f7d358ccaac9bfeb3ce2de46372ab1fed",
+      "case": "boutique/service/43",
+      "chars": 24475,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "13e1789a2170b3f4786ec850e988e818775e4733666ea319f287e4328da93d91",
+          "reply": "800bfb646ec8396cd382fed838d6fe4feab8634fd35cd71a92e56572a93052df",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "logs": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "4b2d86c4297ab34ff802ec5dc6c648a1f72c100dff8bcccd188219ed417ad46d",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "27761a7522b2c6ddffc7ddd744acf10dd1c91c9dada49e6182dd0b04e033a500",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "13e1789a2170b3f4786ec850e988e818775e4733666ea319f287e4328da93d91",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 2,
+      "prefix": "71c0f9e6cbd208c2fec0a140d3db7ce0fa21ba92ba08c85e5186f4c4a1e43830",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "3d624dda5"
+    },
+    {
+      "a": "7e2b6b53134e4b501e982309ce6c5438115fe00a5a0485b6569c1e2554ba218f",
+      "b": "b7dfef4d52430bddc3894e45a7623b6f31805b2c898d69bb234b940de0c84181",
+      "case": "boutique/service/6",
+      "chars": 24346,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [
+            "M4"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "6b57a412646d94dffa2e7f491f057c437a6aaf9b32b9bfc36aee206d764f672e",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "5ada5b9b02928cc61b6fe20a3f2d988b08eeb8307e18a3520fc5ce6b77be6bd6",
+          "reply": "e7bc9db494ff2b9ac5df0d905f1cde9e9dc1835983abc13caf3d35d4306d6752",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "logs": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "e825a07acf33db7f570d573f63af127aeec4d54e8e8f6de5b57a6ebd20cc9a3b",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "d877a69c3c3356cea6e7268fda933bb2a47a336dc1ff751e6784c9d4b916fd8f",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [
+            "M4"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "34cd17eff0999770672a91807b8fe2c26f17a49e2f9ea04a95e3f97f788a46e4",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 3,
+      "prefix": "040c6eb90c386f410dc6fb2ad3f13885ab4fd601e2298a4747107e25a1950e72",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "9f52c2bd4"
+    },
+    {
+      "a": "327ebfe57cab1c9ef86859caec085e87106561831732772cf5fca71cd13165cc",
+      "b": "b2fd4b7df23012bc3e519b2fcc21e002e62c0e669c7b6fa01ab2f317c4ab666e",
+      "case": "boutique/admission/6",
+      "chars": 24461,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "32810e9d7d1b2e8205aca4ecdcaf1164a7eec2249c34663a4c30c34cad1aab68",
+          "reply": "263b46225ed1d8cb00a78767e19283845e38532ec15310c9d49cd7ce33030200",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "logs": {
+          "added": [
+            "M0"
+          ],
+          "after": "8d521e083bca51e0d975c05f255c8685b96c434d463c9a01aaaf0f4a52c0452a",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "a911f9cacd4886473c821c84e0c845be3417f4240f270dc8b9a8119025efcda5",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "unknown",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "4bd3dc7416516c9fda8929bfb928b8bb916f4a9b930eeee3a00807b6accfb0f0",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "32810e9d7d1b2e8205aca4ecdcaf1164a7eec2249c34663a4c30c34cad1aab68",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 4,
+      "prefix": "0115d6475c01a3df33e957af4cc54b51d1dbe0df3303f872f788d7b77caafb76",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "e98807309"
+    },
+    {
+      "a": "cdd259ca35f6bd56f1fcc97bafae3a3393dabb8e8cf6500acb47274e8424ff21",
+      "b": "d2ca1b7aec4c33dd338ba2a29b9193b42b9d7ad80337d709e8b71259e6cf1175",
+      "case": "boutique/service/41",
+      "chars": 23571,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "e01c9826a2eed98254ad6acc0b567c5abad4ddb6dfa81f94fff11235891df05a",
+          "reply": "b94c0d19f4135ae294ff32923fb5b8879c1f531d335b17e16fc4f5871957eacb",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "logs": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "e01c9826a2eed98254ad6acc0b567c5abad4ddb6dfa81f94fff11235891df05a",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "9681c23ece8d6827c36a7ecdbece194e27b73c980f5abdfe078269289ab8eb5a",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "93c1a3fe068811f04b6cbfdd9d542414c8838e3db948d5a90dcf7c2fdae3bd37",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 5,
+      "prefix": "691d5ab970796973e5d6606040c9ef404125e985e63d6392f5f5cdfa84971d8d",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "f1afe71a3"
+    },
+    {
+      "a": "1870f01dbedf3b5961a14dff6fa2e49337d154cdc3cad3771fd09c58f671f512",
+      "b": "dbd5491109b04de98cbef8ea87429ada931e485b0f2acf6ae517d6348433335a",
+      "case": "boutique/admission/19",
+      "chars": 23894,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [
+            "M0"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "db39f60f9a2abcc45765e20d3b2420f81c56d6f77d8a9e2d9504a763cfeb3e42",
+          "reply": "518ac9223f0691fe53b2569c4ff07ded53308d372ab39515881913baa5671a65",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "logs": {
+          "added": [
+            "M0"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "db39f60f9a2abcc45765e20d3b2420f81c56d6f77d8a9e2d9504a763cfeb3e42",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "8b195be3146a5b445d663af7359e3e04fb59d1edd7b0081d35e9ea9f8773985e",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "167c040f9f8b49619cae65c22856e454aae83fcb8e83b3bb410741fc568bd662",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 6,
+      "prefix": "81daac305d093fa9ab0c62167a453217268a2d41ac85050a33f0a7c9b2bfcce3",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "53e1155cf"
+    },
+    {
+      "a": "cc18327825b853d6c8e68e4a762cc90ee8445ea77c4db8c9d2a2f5afe7cd7803",
+      "b": "85b1492b0ef9acde9fe53e428860e511aa930a175f954ce68b7ca6bd6530506d",
+      "case": "boutique/admission/32",
+      "chars": 23781,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [
+            "M0"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "b10b6a94208e5e8201018eee5455fc630489fc11d2d5e1cd71c42ee6efd84e19",
+          "reply": "4d0cdb3b069c7c967e7fec7d139fdea25324d6e376b83ce0f0eaa9c55fb59630",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "logs": {
+          "added": [
+            "M0"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "b10b6a94208e5e8201018eee5455fc630489fc11d2d5e1cd71c42ee6efd84e19",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "473114591baf2e5eaff6a736c78dcba65649885301aa7fa4bb8c60edcf449ef6",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "19ecdeabee34f1429f9c71e451e057e6f6b90526c2ea57c2f4d89fcb56f67623",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 7,
+      "prefix": "e654ab13fdc800992030b6f8b4c4a5ea97dd4e5725efb9539a936b348b3dfe7d",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "188f61de7"
+    },
+    {
+      "a": "8dfd5ea945507a45bf4c4f4587f97bf49ca8991e91087115fc545a8a0b6f3448",
+      "b": "9a1a124b21bd33a4b5481272bb3994a5547c928daa49ac6823c639b6e4a99ed3",
+      "case": "boutique/service/30",
+      "chars": 24413,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "6fde45faa816c067ced8beab78cc94a316dcdd922159f49d4ecacb651669bd6f",
+          "reply": "0021bb7d2a7e0f6cdf2fc8ad355a8a8c05d9e109825da98523e0112925cc8fc6",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "logs": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "6fde45faa816c067ced8beab78cc94a316dcdd922159f49d4ecacb651669bd6f",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "d1e598d4e17970aca8799bbd37c7926ec2d380856dcd4da36cf682f8a6070bc5",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [
+            "M2b"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "aabc9908d5c6ffda58e34043b3f768de6c0484c28cfaa87a1a1db11f674350b3",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 8,
+      "prefix": "2dac53f81f8985ccc627f5d210172713ff0705dfcc5ff3a1d975c1dca7667798",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "75eb52aca"
+    },
+    {
+      "a": "e4abcbb2417d322987dd51356e2b307a6080fdea8b3e6ff7c712423125f390fc",
+      "b": "dd9f80cc1edd30b12d90e638e26900f33098b3a6e75e55f649add06e3768d8d6",
+      "case": "boutique/admission/21",
+      "chars": 24339,
+      "delta": 89,
+      "fixtures": {
+        "historical": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "a4fa19fafc4b3c63187767b443211b1e220be5f10139396a9da6f3c1540856fa",
+          "reply": "b4e7233a7ca8c8b36d2c8fdef884e493da796a514e5717f20152a7f10c69aa4f",
+          "status": "observed",
+          "tool": "GetRecentLogs"
+        },
+        "logs": {
+          "added": [
+            "M0"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "ed1feb67b061eec2cf8fe06974928be5b680199739382db546a89d0a43ebaeef",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "e39f204e3315738843a48ab0aa08109eaf9021105dc5a8e02ed959627ab6dd2d",
+          "reply": "a33ecd4e337f59fd37731639669c7842490654b85faf1c003cc3f60960723f97",
+          "status": "observed",
+          "tool": "GetErrorLogs"
+        },
+        "proposed": {
+          "added": [
+            "M1"
+          ],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "28540f43cefa396b88d9f9137fbb233f52beb9d59cba11057f908e708ce4d171",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": true,
+          "observation": "a1fac2ba5e91e5780ad94dc7cad9578ebe90fe711b7468b19c4a91b1b52fca07",
+          "reply": "ff8362b8c3ec50cfc5367e331e65262c985275bceba907134405f8c5f44be688",
+          "status": "observed",
+          "tool": "GetResources"
+        },
+        "services": {
+          "added": [],
+          "after": "5e0174e14a21a79c21bae9348ee0aed0ca2157dbe19dd23270e136da038ead8d",
+          "arguments": "38a106a096a75ebc944b8a211deaf37ae70937875b6ee1d1016bc6d9dc88b8fa",
+          "before": "0dcbf72999b04cac05971cb07ce618ef89e1a466137c1f61372d0cddd99a3c0f",
+          "matches": false,
+          "observation": "d913e9d9e18c87c58bbe289d3b1b52678299038198b1ad4a8701b83edeb0a86f",
+          "reply": "7d8d9dd935815d23d1ab9bd7750a17ada3d618ec8b373c126786fce49fff6064",
+          "status": "observed",
+          "tool": "GetResources"
+        }
+      },
+      "index": 9,
+      "prefix": "bee6e2dd306369360988bdbdf8faba862bc462ab37bcbb99635af08ce30f3766",
+      "refs": [
+        1,
+        2
+      ],
+      "request": 3,
+      "same_input_101": null,
+      "trace": "1f34be06e"
+    }
+  ],
+  "provider_calls": 0,
+  "requests": 40,
+  "reserve": 1385024,
+  "sample": {
+    "at_third": 26,
+    "available": 29,
+    "cases": 19,
+    "previous_exact": 0
+  },
+  "signed_approval": false,
+  "study": "6d53b1ef3075cbed5457c27951c0a40d95d5485f5635ba4a4a71c8d1a60cb301",
+  "temperature": 0,
+  "timeout": 300
+}
